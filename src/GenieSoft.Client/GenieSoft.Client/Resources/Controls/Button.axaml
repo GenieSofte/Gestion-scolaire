@@ -1,0 +1,191 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:GenieSoft.Client.Controls"
+                    xmlns:conv="using:GenieSoft.Client.Converters">
+
+  <conv:RessourceEnPaddingHorizontal x:Key="RessourceEnPaddingHorizontal" />
+
+  <!-- Trois points de vérification du plan (tâche 3), tranchés ici :
+
+       1. Padding="16,0"/"12,0" — Avalonia refuse un DynamicResource par
+          champ de Thickness en XAML pur (AVLN3000, même piège que Task 2b
+          avec .skip-link/.role-grid). Une forme dérive bel et bien 16/12 de
+          Space4/Space3 : le converter RessourceEnPaddingHorizontal ci-dessus
+          (Converters/RessourceConverters.cs), même famille que
+          RessourcesEnEpaisseurHorizontaleVerticale/RessourceEnMargeHaute
+          déjà dans Utilitaires.axaml. Aucun littéral inventé n'a donc été
+          gardé.
+
+       2. Durées de Transitions ("0:0:0.12" dans le point de départ du plan)
+          — vérifié dans Avalonia.Base.dll : TransitionBase.DurationProperty
+          et EasingProperty sont des DirectProperty (AvaloniaProperty), pas
+          de simples champs CLR. Un DynamicResource s'y lie donc directement,
+          sans détour de converter : Duration="{DynamicResource DurationFast}"
+          Easing="{DynamicResource EaseStandard}" fonctionnent tels quels
+          (confirmé au build). Le point de départ du plan était trop prudent
+          sur ce point précis.
+
+       3. Sélecteur "/template/ controls|Spinner#PART_Rouet" — confirmé au
+          test (BoutonTests + vérification manuelle du rouet en chargement) :
+          la syntaxe préfixe|Type atteint bien la partie nommée du gabarit,
+          aucune adaptation nécessaire. -->
+
+  <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
+    <Setter Property="Height" Value="{DynamicResource ControlH}" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnPaddingHorizontal}"
+               ConverterParameter="Space4" />
+    </Setter>
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="FontSize" Value="{DynamicResource TextBase}" />
+    <Setter Property="FontWeight" Value="{DynamicResource WeightMedium}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+    <!-- Texte jamais coupé sur plusieurs lignes (règle de base du plan) -->
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <Panel>
+            <ContentPresenter Name="PART_ContentPresenter"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Padding="{TemplateBinding Padding}"
+                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+            <!-- Rouet de 16px, taille propre au bouton en chargement
+                 (design-system.css:222-227 : 16px, trait 2px — écrit en dur
+                 tel quel dans Spinner.axaml car ce ne sont pas des tokens,
+                 voir le commentaire de Spinner.axaml). Masqué tant que la
+                 classe "loading" n'est pas posée. -->
+            <controls:Spinner Name="PART_Rouet" Size="16"
+                              IsVisible="False"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <!-- Transition posée sur le Bouton lui-même, pas sur le Border du
+         gabarit : ce sont Background/BorderBrush/Foreground DU BOUTON que
+         les Style Selectors de variante (^.primary:pointerover, etc.)
+         modifient ; le Border ne fait que les relayer par TemplateBinding,
+         et suit donc automatiquement la valeur déjà interpolée. -->
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="{DynamicResource DurationFast}" Easing="{DynamicResource EaseStandard}" />
+        <BrushTransition Property="BorderBrush" Duration="{DynamicResource DurationFast}" Easing="{DynamicResource EaseStandard}" />
+        <BrushTransition Property="Foreground" Duration="{DynamicResource DurationFast}" Easing="{DynamicResource EaseStandard}" />
+      </Transitions>
+    </Setter>
+
+    <Style Selector="^.sm">
+      <Setter Property="Height" Value="{DynamicResource ControlHSm}" />
+      <Setter Property="Padding">
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                 ConverterParameter="Space3" />
+      </Setter>
+      <Setter Property="FontSize" Value="{DynamicResource TextSm}" />
+    </Style>
+
+    <!-- Classe icon (BEM d'origine : btn suivi de deux tirets puis icon,
+         exclus ici pour rester un commentaire XML valide) : largeur =
+         hauteur, padding nul (nul n'est pas un token, c'est l'absence de
+         padding, même logique que RessourceEnMargeHaute). -->
+    <Style Selector="^.icon">
+      <Setter Property="Width" Value="{DynamicResource ControlH}" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="^.icon.sm">
+      <Setter Property="Width" Value="{DynamicResource ControlHSm}" />
+    </Style>
+
+    <Style Selector="^.primary">
+      <Setter Property="Background" Value="{DynamicResource Sage600Brush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PaperBrush}" />
+    </Style>
+    <Style Selector="^.primary:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Sage700Brush}" />
+    </Style>
+    <Style Selector="^.primary:pressed">
+      <Setter Property="Background" Value="{DynamicResource Sage700Brush}" />
+    </Style>
+
+    <Style Selector="^.secondary">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
+    </Style>
+    <Style Selector="^.secondary:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+
+    <!-- [aria-pressed="true"].btn (BEM d'origine, deux tirets consécutifs
+         omis pour rester un commentaire XML valide) secondary
+         (design-system.css:252) : première consommatrice, presence-group de
+         PresencesView. -->
+    <Style Selector="^.secondary.pressed">
+      <Setter Property="Background" Value="{DynamicResource Sage600Brush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PaperBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+
+    <Style Selector="^.ghost">
+      <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+    </Style>
+    <Style Selector="^.ghost:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+    </Style>
+
+    <Style Selector="^.destructive">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
+    </Style>
+    <Style Selector="^.destructive:pointerover">
+      <Setter Property="Background" Value="{DynamicResource DangerTintBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+    </Style>
+
+    <!-- Désactivé : même rendu quelle que soit la variante (design-system.css:219).
+         Ce Style vient après les quatre variantes ci-dessus pour l'emporter
+         sur elles à spécificité de sélecteur égale (ordre de déclaration). -->
+    <Style Selector="^:disabled">
+      <Setter Property="Background" Value="{DynamicResource DisabledBgBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource DisabledInkBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource DisabledBgBrush}" />
+      <Setter Property="Cursor" Value="No" />
+    </Style>
+
+    <!-- En chargement : le libellé s'efface (Opacity, pas IsVisible=False —
+         le ContentPresenter garde sa place dans le Panel pour que le rouet
+         se centre exactement où était le texte), le rouet apparaît, le
+         bouton ne répond plus. Le trait du rouet suit Foreground, sauf pour
+         les variantes claires où le CSS le force en encre atténuée. -->
+    <Style Selector="^.loading">
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="^.loading /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="^.loading /template/ controls|Spinner#PART_Rouet">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^.loading.primary /template/ controls|Spinner#PART_Rouet">
+      <Setter Property="Foreground" Value="{DynamicResource PaperBrush}" />
+    </Style>
+    <Style Selector="^.loading.secondary /template/ controls|Spinner#PART_Rouet,
+                     ^.loading.ghost /template/ controls|Spinner#PART_Rouet,
+                     ^.loading.destructive /template/ controls|Spinner#PART_Rouet">
+      <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

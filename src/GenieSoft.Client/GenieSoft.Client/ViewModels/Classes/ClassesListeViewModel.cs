@@ -1,0 +1,130 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Services;
+
+namespace GenieSoft.Client.ViewModels.Classes;
+
+/// <summary>
+/// Alimente ClassesListeView avec les classes réelles de l'établissement du
+/// poste (GET /api/classes via <see cref="ServiceClasses"/>), groupées par
+/// cycle (Primaire/Collège/Lycée — le vrai enum Cycle, pas les deux
+/// collections figées ClassesCollege/ClassesLycee de la première
+/// transcription) : un groupe vide reste caché plutôt que d'afficher un
+/// titre de section au-dessus d'une grille vide.
+///
+/// Recherche (classes.html:89-92) non fonctionnelle, comme les listes
+/// Élèves/Enseignants : TermeRecherche reste liée pour que la saisie
+/// fonctionne comme un champ de texte ordinaire, sans filtrer aucune carte —
+/// dans classes.html, le filtrage est exécuté par un script inline propre à
+/// cet écran (:489-513), hors périmètre de la transcription Avalonia. Le
+/// menu "…" et le bouton "Voir la classe" de chaque carte (purement locaux,
+/// jamais liés à une donnée réelle même avant ce câblage) restent eux aussi
+/// affichés dans la vue — voir ClassesListeView.axaml.
+/// </summary>
+public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
+{
+    private readonly ServiceClasses _serviceClasses;
+
+    [ObservableProperty]
+    public partial string TermeRecherche { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstPret))]
+    public partial bool EstChargement { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstPret))]
+    [NotifyPropertyChangedFor(nameof(AErreur))]
+    public partial string? ErreurChargement { get; set; }
+
+    public bool EstPret => !EstChargement && ErreurChargement is null;
+    public bool AErreur => ErreurChargement is not null;
+
+    [ObservableProperty]
+    public partial string TexteEnTete { get; set; } = "Chargement…";
+
+    public ObservableCollection<ClasseCarte> ClassesPrimaire { get; } = [];
+    public ObservableCollection<ClasseCarte> ClassesCollege { get; } = [];
+    public ObservableCollection<ClasseCarte> ClassesLycee { get; } = [];
+
+    [ObservableProperty]
+    public partial bool GroupePrimaireVisible { get; set; }
+
+    [ObservableProperty]
+    public partial bool GroupeCollegeVisible { get; set; }
+
+    [ObservableProperty]
+    public partial bool GroupeLyceeVisible { get; set; }
+
+    public ClassesListeViewModel() : this(new ServiceClasses())
+    {
+    }
+
+    public ClassesListeViewModel(ServiceClasses serviceClasses)
+    {
+        _serviceClasses = serviceClasses;
+        _ = ChargerClassesAsync();
+    }
+
+    private async Task ChargerClassesAsync()
+    {
+        EstChargement = true;
+        ErreurChargement = null;
+
+        if (!SessionUtilisateur.EstConnecte)
+        {
+            ErreurChargement = "Vous devez être connecté pour consulter la liste des classes.";
+            EstChargement = false;
+            return;
+        }
+
+        try
+        {
+            var classes = await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
+
+            ClassesPrimaire.Clear();
+            ClassesCollege.Clear();
+            ClassesLycee.Clear();
+
+            foreach (var classe in classes)
+            {
+                var carte = new ClasseCarte(classe.Id, classe.Nom, classe.TypeEnseignement, classe.Capacite);
+                switch (classe.Cycle)
+                {
+                    case CycleApi.Primaire: ClassesPrimaire.Add(carte); break;
+                    case CycleApi.College: ClassesCollege.Add(carte); break;
+                    case CycleApi.Lycee: ClassesLycee.Add(carte); break;
+                }
+            }
+
+            GroupePrimaireVisible = ClassesPrimaire.Count > 0;
+            GroupeCollegeVisible = ClassesCollege.Count > 0;
+            GroupeLyceeVisible = ClassesLycee.Count > 0;
+
+            TexteEnTete = classes.Count switch
+            {
+                0 => "Aucune classe",
+                1 => "1 classe",
+                _ => $"{classes.Count} classes",
+            };
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurChargement = ex.Message;
+        }
+        finally
+        {
+            EstChargement = false;
+        }
+    }
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
+
+    [RelayCommand]
+    private void NaviguerVersNouvelleClasse() => NavigationDemandee?.Invoke(this, "classes-nouveau");
+}

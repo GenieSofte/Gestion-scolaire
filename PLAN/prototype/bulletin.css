@@ -1,0 +1,24 @@
+/* Écran Bulletin — contenu propre au bulletin (résultat chiffré, appréciation).
+   La mise en page "feuille imprimable" (.doc-sheet, .doc-letterhead, signatures,
+   @media print) est générique — design-system.css §13 — partagée avec le reçu. */
+
+.bulletin-result {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6);
+  margin-top: var(--space-4); padding: var(--space-4);
+  background: var(--surface-sunken); border-radius: var(--radius-card);
+}
+.bulletin-average, .bulletin-rank { display: grid; gap: 2px; }
+.bulletin-average strong { font-size: var(--text-xl); }
+.bulletin-rank strong { font-size: var(--text-lg); }
+
+.bulletin-remark { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.bulletin-remark p:first-child { font-style: italic; }
+.bulletin-remark p + p { margin-top: var(--space-2); color: var(--ink-muted); }
+
+@media (max-width: 640px) {
+  .bulletin-result { flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+}
+
+@media print {
+  .bulletin-result { background: none; border: 1px solid var(--line); }
+}

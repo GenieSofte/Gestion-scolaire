@@ -1,0 +1,49 @@
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace GenieSoft.Client.Services;
+
+/// <summary>Une matière telle que renvoyée par GET /api/matieres (voir backend/README.md, section Matières).</summary>
+public sealed record MatiereApiDto(Guid Id, string Nom, string? Code);
+
+/// <summary>Corps de la requête POST /api/matieres (voir backend/README.md, section Matières).</summary>
+public sealed record CreerMatiereApiRequest(string Nom, string? Code);
+
+/// <summary>Appelle les endpoints de gestion des matières de l'Api GénieSoft.</summary>
+public sealed class ServiceMatieres : ServiceApiBase
+{
+    /// <summary>Liste les matières de l'établissement du poste courant.</summary>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct)
+    {
+        using var requete = CreerRequeteAuthentifiee(HttpMethod.Get, "api/matieres");
+        using var reponse = await Http.SendAsync(requete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<MatiereApiDto>>(cancellationToken: ct) ?? [];
+    }
+
+    /// <summary>Crée une nouvelle matière dans l'établissement du poste courant.</summary>
+    /// <param name="requete">Les données de la matière à créer.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>L'identifiant de la matière créée.</returns>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, "api/matieres");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+}

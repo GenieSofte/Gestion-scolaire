@@ -1,0 +1,130 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:GenieSoft.Client"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             x:Class="GenieSoft.Client.App"
+             RequestedThemeVariant="Default">
+    <!-- "Default" suit le thème du système. Les autres valeurs possibles
+         sont "Dark" et "Light". -->
+
+    <Application.DataTemplates>
+        <local:ViewLocator />
+    </Application.DataTemplates>
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceInclude x:Key="Light" Source="avares://GenieSoft.Client/Resources/Theme.Light.axaml" />
+                <ResourceInclude x:Key="Dark" Source="avares://GenieSoft.Client/Resources/Theme.Dark.axaml" />
+            </ResourceDictionary.ThemeDictionaries>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Typography.axaml" />
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Dimensions.axaml" />
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Motion.axaml" />
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Icons.axaml" />
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/Icon.axaml" />
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/Spinner.axaml" />
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/Button.axaml" />
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/Champs.axaml" />
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/Selection.axaml" />
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/Badge.axaml" />
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/Onglets.axaml" />
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/EtatsSysteme.axaml" />
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/EnTetePage.axaml" />
+                <!-- Tâche « coquille + primitives » (P2a). Dropdown.axaml ne
+                     pose que le ControlTheme de FlyoutPresenter ; AppShell.axaml
+                     celui de la coquille. Les classes de style qui les
+                     accompagnent (dropdown-item, nav-item…) ne peuvent pas
+                     vivre dans un ResourceInclude sous clé x:Type — voir
+                     Application.Styles plus bas, même raison que
+                     ChampsStyles.axaml pour Champs.axaml. -->
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/Dropdown.axaml" />
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/AppShell.axaml" />
+                <!-- Tâche E1 (primitives de graphiques, P2a) : première des 3
+                     primitives du futur tableau de bord. -->
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/StatCard.axaml" />
+                <!-- Tâche E1 : le donut, verrou technique du lot (Arc à
+                     segments multiples, voir Controls/Donut.cs). -->
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/Donut.axaml" />
+                <!-- Tâche E1 : la mini-courbe, dernière des 3 primitives. -->
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/MiniCourbe.axaml" />
+                <!-- Tâche E4 (dashboards/portails, dernier lot de la Phase
+                     E) : la coquille dédiée aux portails parent/élève, imite
+                     AppShell (ci-dessus) en beaucoup plus simple. -->
+                <ResourceInclude Source="avares://GenieSoft.Client/Resources/Controls/PortalShell.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <conv:RessourceEnPinceau x:Key="RessourceEnPinceau" />
+            <conv:RessourceEnGeometrie x:Key="RessourceEnGeometrie" />
+            <conv:RessourceEnLargeur x:Key="RessourceEnLargeur" />
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme />
+
+        <!-- L'encre et le fond par defaut, poses une seule fois pour tout
+             l'arbre visuel. C'est la transposition de design-system.css:12 à
+             18, ou body prend color:ink et background:paper (les deux
+             variables CSS d'origine, non recopiées ici car leur nom porte un
+             tiret double, exclu d'un commentaire XML valide) : la maquette
+             les donne globalement, mais les deux proprietes Avalonia qui les
+             transposent ne se comportent pas pareil.
+
+             TextElement.Foreground transpose color : elle est heritee, et
+             c'est d'elle que depend tout element qui se fie a currentColor
+             sans fixer sa propre couleur (les icones, les textes qui ne
+             posent pas leur propre Foreground).
+
+             Background transpose background : elle n'est, elle, jamais
+             heritee en Avalonia — chaque TopLevel doit donc recevoir la
+             sienne explicitement, faute de quoi il retombe sur le fond par
+             defaut du controle qui l'implemente (ici FluentTheme sur Window).
+
+             Repeter l'attribut sur chaque racine de vue marcherait aussi,
+             mais il suffirait d'un oubli pour qu'une icone sorte en noir pur
+             au lieu de #12211B, ou qu'une fenetre affiche le blanc par
+             defaut de FluentTheme au lieu du papier de la maquette — c'est
+             exactement ce second cas que
+             BoutonTests.LeBoutonFantomeNaPasDeFondAuRepos a détecté
+             (tache 3) : le bouton .ghost n'a pas de fond propre, donc le
+             pixel lu derriere lui est celui de la fenetre, qui devient
+             visible au premier composant transparent teste.
+
+             :is(TopLevel) plutot que Window, parce que ce projet livre aussi
+             des hotes Android, iOS et navigateur : leur racine est un
+             EmbeddableControlRoot, jamais une Window, et un selecteur sur
+             Window les laisserait tous en noir/blanc. TopLevel est le seul
+             ancetre commun a toutes les racines livrees.
+             (Ce n'est PAS une question de sous-classes : mesure faite, un
+             selecteur de type nu « Window » atteint bien MainWindow, parce que
+             Window impose sa propre cle de style a ses sous-classes
+             (StyleKeyOverride vaut Avalonia.Controls.Window). Le piege du
+             selecteur de type nu existe, mais pas ici.)
+
+             Un Setter de Style prime sur un Setter de ControlTheme, donc sur
+             celui que FluentTheme pose sur Window ; il cede en revanche devant
+             toute valeur posee sur une instance ou heritee d'un ancetre plus
+             proche, ce qui laisse intact l'heritage dont vit currentColor. -->
+        <Style Selector=":is(TopLevel)">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource InkBrush}" />
+            <Setter Property="Background" Value="{DynamicResource PaperBrush}" />
+        </Style>
+
+        <StyleInclude Source="avares://GenieSoft.Client/Resources/Text.axaml" />
+        <StyleInclude Source="avares://GenieSoft.Client/Resources/Utilitaires.axaml" />
+
+        <!-- Style à sélecteur d'ancêtre (controls|Field:erreur ...) : ne
+             peut pas vivre dans le ResourceDictionary Champs.axaml, voir le
+             commentaire de tête de ce fichier. -->
+        <StyleInclude Source="avares://GenieSoft.Client/Resources/Controls/ChampsStyles.axaml" />
+
+        <!-- Tâche « coquille + primitives » (P2a) : Avatar.axaml (classes de
+             style pures, pas de ControlTheme) puis les compagnons Styles de
+             Dropdown.axaml et AppShell.axaml (mêmes sélecteurs de type nu
+             que ChampsStyles.axaml ci-dessus). -->
+        <StyleInclude Source="avares://GenieSoft.Client/Resources/Controls/Avatar.axaml" />
+        <StyleInclude Source="avares://GenieSoft.Client/Resources/Controls/DropdownStyles.axaml" />
+        <StyleInclude Source="avares://GenieSoft.Client/Resources/Controls/AppShellStyles.axaml" />
+    </Application.Styles>
+</Application>

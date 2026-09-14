@@ -1,0 +1,142 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:GenieSoft.Client.Controls">
+
+  <!-- Tâche E4 (dashboards/portails, P2a), dernier lot de la Phase E.
+       Coquille des portails parent/élève (portail.css:1-38) : imite AppShell
+       (Resources/Controls/AppShell.axaml) en BEAUCOUP plus simple — pas de
+       sidebar, pas de groupes de navigation, pas d'événement de routage. Voir
+       Controls/PortalShell.cs pour la justification complète du contrôle.
+
+       RessourcesEnEpaisseurHorizontaleVerticale (utilisé deux fois plus bas)
+       n'a pas besoin d'être redéclaré ici : il est déjà fusionné dans
+       Application.Resources par Champs.axaml/EtatsSysteme.axaml/StatCard.axaml
+       (entre autres), tous merged avant ce fichier dans App.axaml — un
+       StaticResource le résout donc en remontant l'arbre de ressources,
+       exactement comme ElevesFicheView.axaml le fait déjà sans jamais le
+       redéclarer lui-même. Pas de RessourceEnGridLength ici (contrairement à
+       AppShell.axaml) : aucune colonne de ce gabarit ne dépend d'une largeur
+       nommée par jeton, il n'y a pas de sidebar à dimensionner. -->
+  <ControlTheme x:Key="{x:Type controls:PortalShell}" TargetType="controls:PortalShell">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <!-- .portal-shell (:9-15) : max-width:720px, margin:0 auto,
+             min-height:100vh, flex column. Border MaxWidth=720
+             HorizontalAlignment="Center" enveloppant un DockPanel (2 zones
+             seulement : la hauteur pleine disponible vient déjà du parent,
+             pas besoin d'un min-height explicite). -->
+        <Border MaxWidth="720" HorizontalAlignment="Center">
+          <DockPanel>
+
+            <!-- .portal-topbar (:17-24 : flex, gap:space-3, padding:space-3
+                 space-4, border-bottom 1px line, flex-wrap:wrap — flex-wrap
+                 omis, sans équivalent Grid simple et jamais déclenché par les
+                 données de démonstration, qui ne dépassent jamais la largeur
+                 de 720px). -->
+            <Border DockPanel.Dock="Top"
+                    BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="0,0,0,1">
+              <Border.Padding>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                         ConverterParameter="Space4,Space3" />
+              </Border.Padding>
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+
+                <!-- .portal-brand/.portal-brand-mark (:26-38) : pastille "G"
+                     28×28 (littéral non tokenisé, comme le "G" lui-même —
+                     voir le commentaire équivalent d'AppShell.axaml sur son
+                     propre BrandMark/sidebar-brand-mark) + texte "GénieSoft"
+                     en gras. -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal"
+                            Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
+                  <Border Width="28" Height="28"
+                          CornerRadius="{DynamicResource RadiusControl}"
+                          Background="{DynamicResource Sage600Brush}">
+                    <TextBlock Text="G"
+                               Foreground="{DynamicResource PaperBrush}"
+                               FontWeight="{DynamicResource WeightBold}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                  </Border>
+                  <TextBlock Text="GénieSoft"
+                             FontWeight="{DynamicResource WeightSemibold}"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+
+                <!-- .portal-topbar-spacer (:40, flex:1) : colonne 1, largeur
+                     étoile, sans enfant — pousse sélecteur et actions vers la
+                     droite, aucun élément vide n'est nécessaire pour ça. -->
+
+                <!-- .portal-switcher-wrap/.portal-switcher (:43-56) : visible
+                     seulement si NomEnfant est renseigné (absent du portail
+                     élève, portail-eleve.html:14-22 — pas de
+                     portal-switcher-wrap, un élève n'a qu'un seul "enfant",
+                     lui-même). Réduit à un Border inerte : un seul enfant
+                     existe dans les données de démo (voir le commentaire de
+                     tête de Controls/PortalShell.cs), donc pas de vrai
+                     controls:Dropdown avec menu déroulant fonctionnel — un
+                     Border plutôt qu'un Button puisqu'aucune de ses
+                     fonctions usuelles (navigation, Flyout) ne s'applique
+                     ici. -->
+                <Border Grid.Column="2"
+                        VerticalAlignment="Center"
+                        BorderBrush="{DynamicResource LineStrongBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource RadiusPill}"
+                        Background="{DynamicResource SurfaceBrush}"
+                        IsVisible="{TemplateBinding NomEnfant, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                             ConverterParameter="Space3,Space1" />
+                  </Border.Padding>
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <Border Classes="avatar avatar-sm">
+                      <TextBlock Text="{TemplateBinding InitialesEnfant}" />
+                    </Border>
+                    <TextBlock Text="{TemplateBinding NomEnfant}"
+                               FontSize="{DynamicResource TextSm}"
+                               VerticalAlignment="Center" />
+                    <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
+                  </StackPanel>
+                </Border>
+
+                <!-- .portal-topbar-actions (:41, gap:space-1) : bascule de
+                     thème + déconnexion, ghost-icon sm, toutes deux inertes —
+                     aucun mécanisme de bascule de thème réel n'existe encore
+                     dans le projet (même limite déjà documentée sur le menu
+                     "Thème sombre" d'AppShell.axaml), et la déconnexion
+                     réelle est explicitement hors périmètre. -->
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                  <Button Classes="ghost icon sm" ToolTip.Tip="Changer de thème">
+                    <controls:Icon Data="{DynamicResource IconMoon}" Size="{DynamicResource IconSm}" />
+                  </Button>
+                  <Button Classes="ghost icon sm" ToolTip.Tip="Se déconnecter">
+                    <controls:Icon Data="{DynamicResource IconLogOut}" Size="{DynamicResource IconSm}" />
+                  </Button>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- .portal-page (:58-64 : padding:space-4, flex column,
+                 gap:space-4, flex:1) : ScrollViewer/ContentPresenter, comme
+                 .main-content d'AppShell.axaml. Content est un objet unique
+                 (voir Controls/PortalShell.cs) : un simple ContentPresenter
+                 suffit, gap:space-4 entre plusieurs enfants éventuels reste à
+                 la charge de la vue appelante (StackPanel Spacing=Space4). -->
+            <ScrollViewer>
+              <ContentPresenter Content="{TemplateBinding Content}">
+                <ContentPresenter.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                           ConverterParameter="Space4,Space4" />
+                </ContentPresenter.Padding>
+              </ContentPresenter>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

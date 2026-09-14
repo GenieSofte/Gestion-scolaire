@@ -1,0 +1,29 @@
+/* Écran Tableau de bord enseignant — aucun UC dédié dans la Synthèse (comme
+   certificat.html) ; construit par analogie avec tableau-de-bord.html et la
+   logique de périmètre déjà sourcée (AffectationEnseignant / role_principal
+   « confort d'affichage »). Exemple : Zeinabou Moussa, professeure principale
+   de 3ème A. Les graphiques du tableau de bord admin (courbe, donut) n'ont
+   pas d'équivalent pertinent pour un seul enseignant : remplacés ici par
+   l'emploi du temps du jour et un accès rapide à ses classes.
+   .stat-card*/.dash-columns/.attention-* vivent dans design-system.css §8
+   (2e écran consommateur) — ne pas les redéfinir ici. .today-schedule-*
+   promu au même endroit depuis que portail-eleve.html en est le 2e
+   consommateur — ne pas les redéfinir ici non plus. */
+
+.mini-class-grid { display: grid; gap: var(--space-3); }
+.mini-class-card {
+  display: block; border: 1px solid var(--line); border-radius: var(--radius-card);
+  padding: var(--space-4); text-decoration: none; color: inherit;
+}
+.mini-class-card:hover { background: var(--surface-sunken); text-decoration: none; }
+.mini-class-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-1); }
+
+.quicklink-list { display: grid; gap: var(--space-1); }
+.quicklink-item {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-3); border-radius: var(--radius-control);
+  color: inherit; text-decoration: none;
+}
+.quicklink-item:hover { background: var(--surface-sunken); text-decoration: none; }
+.quicklink-item .icon { color: var(--ink-faint); flex-shrink: 0; }
+.quicklink-item span { flex: 1; }

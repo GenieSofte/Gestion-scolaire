@@ -1,0 +1,5 @@
+/* Écran Emploi du temps (enseignant) — même grille que emploi-du-temps.html
+   (classe), lue dans l'autre sens : les cases varient par classe/salle plutôt
+   que par matière, puisque la matière est fixe pour l'enseignant. .doc-sheet,
+   .simple-table et .schedule-cell/.schedule-subject/.schedule-room/
+   .schedule-break/.schedule-footnote sont tous génériques — design-system.css. */

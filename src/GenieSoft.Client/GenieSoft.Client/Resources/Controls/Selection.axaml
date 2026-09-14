@@ -1,0 +1,199 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:GenieSoft.Client.Controls">
+
+  <!-- Trois points de vérification du plan (tâche 5), tranchés ici :
+
+       1. ":checked" / ":unchecked" sont bien les pseudo-classes Avalonia
+          12.1.2 pour CheckBox, RadioButton et ToggleSwitch — confirmé par
+          désassemblage (Avalonia.Base.dll porte littéralement les chaînes
+          ":checked" et ":unchecked", posées par ToggleButton, la base
+          commune aux trois contrôles).
+
+       2. Le focus des trois contrôles n'a besoin d'AUCUN code ici : le
+          décalage d'anneau à 2px/2px (design-system.css:310, :319 — même
+          valeurs que la règle générale :37-42) est déjà exactement ce que
+          pose AdornerLayer.DefaultFocusAdorner dans Utilitaires.axaml, sans
+          qu'aucun ControlTheme n'ait à le répéter. Seule la tâche 4 (champs)
+          avait besoin d'une exception à 1px, documentée dans Champs.axaml.
+
+       3. ToggleSwitch N'ACCEPTE PAS un gabarit sans ses parties nommées par
+          défaut, contrairement à ce que le plan envisageait comme
+          possibilité à vérifier : lecture du code source Avalonia 12.1.2
+          (ToggleSwitch.cs) — la partie "PART_MovingKnobs" est déclarée
+          [TemplatePart(..., IsRequired = true)] et récupérée par
+          "e.NameScope.Get<Panel>(...)", qui lève une exception si elle est
+          absente ; "PART_SwitchKnob" est récupérée en Find (silencieux),
+          mais du code ultérieur la déréférence ensuite sans garde
+          (_switchKnob!.Bounds.Width). Les DEUX doivent donc exister, sous
+          peine de plantage au premier ToggleSwitch affiché. Le gabarit
+          ci-dessous les pose donc, réduites à une taille nulle et
+          invisibles au pointeur : elles ne portent aucun rendu (la maquette
+          n'a pas le glisser-déposer ni les deux pastilles on/off que le
+          gabarit Fluent par défaut anime via elles), le pouce visible et son
+          déplacement de 16px sont un rendu entièrement séparé, piloté par
+          pseudo-classe. Écart assumé : le glisser-déposer natif de
+          ToggleSwitch (déplacer le pouce à la souris) ne fonctionne plus,
+          seul le clic (hérité de ToggleButton) bascule l'état — la maquette
+          CSS elle-même ne prévoit que le clic. -->
+
+  <ControlTheme x:Key="{x:Type CheckBox}" TargetType="CheckBox">
+    <Setter Property="MinHeight" Value="{DynamicResource TapTarget}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Orientation="Horizontal"
+                    Spacing="{DynamicResource Space2}"
+                    VerticalAlignment="Center">
+          <!-- 1,5px : design-system.css:302, .checkbox/.radio, épaisseur de
+               bordure écrite en dur — ce n'est pas un jeton. -->
+          <Border Name="PART_Boite"
+                  Width="{DynamicResource CheckboxSize}"
+                  Height="{DynamicResource CheckboxSize}"
+                  Background="{DynamicResource SurfaceBrush}"
+                  BorderBrush="{DynamicResource LineStrongBrush}"
+                  BorderThickness="1.5"
+                  CornerRadius="{DynamicResource RadiusXs}"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+            <!-- IconCheck (P1) plutôt que le bricolage CSS d'un rectangle
+                 5x9 tronqué et pivoté (design-system.css:308) : même forme,
+                 déjà testée, sans géométrie inventée. Écart assumé. -->
+            <controls:Icon Name="PART_Coche"
+                           Data="{DynamicResource IconCheck}"
+                           Size="{DynamicResource CheckboxSize}"
+                           Foreground="{DynamicResource PaperBrush}"
+                           IsVisible="False" />
+          </Border>
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            VerticalAlignment="Center" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:checked /template/ Border#PART_Boite">
+      <Setter Property="Background" Value="{DynamicResource Sage600Brush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+    <Style Selector="^:checked /template/ controls|Icon#PART_Coche">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^:disabled /template/ Border#PART_Boite">
+      <Setter Property="Background" Value="{DynamicResource DisabledBgBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type RadioButton}" TargetType="RadioButton">
+    <Setter Property="MinHeight" Value="{DynamicResource TapTarget}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Orientation="Horizontal"
+                    Spacing="{DynamicResource Space2}"
+                    VerticalAlignment="Center">
+          <!-- 1,5px : design-system.css:302 (voir CheckBox ci-dessus). -->
+          <Border Name="PART_Boite"
+                  Width="{DynamicResource CheckboxSize}"
+                  Height="{DynamicResource CheckboxSize}"
+                  Background="{DynamicResource SurfaceBrush}"
+                  BorderBrush="{DynamicResource LineStrongBrush}"
+                  BorderThickness="1.5"
+                  CornerRadius="{DynamicResource RadiusPill}"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+            <!-- 7px : design-system.css:309, .radio:checked::after, diamètre
+                 de la pastille écrit en dur — ce n'est pas un jeton. -->
+            <Ellipse Name="PART_Pastille"
+                     Width="7" Height="7"
+                     Fill="{DynamicResource PaperBrush}"
+                     IsVisible="False" />
+          </Border>
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            VerticalAlignment="Center" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:checked /template/ Border#PART_Boite">
+      <Setter Property="Background" Value="{DynamicResource Sage600Brush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+    <Style Selector="^:checked /template/ Ellipse#PART_Pastille">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^:disabled /template/ Border#PART_Boite">
+      <Setter Property="Background" Value="{DynamicResource DisabledBgBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type ToggleSwitch}" TargetType="ToggleSwitch">
+    <Setter Property="Width" Value="{DynamicResource SwitchW}" />
+    <Setter Property="Height" Value="{DynamicResource SwitchH}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border Name="PART_Rail"
+                  Background="{DynamicResource LineStrongBrush}"
+                  CornerRadius="{DynamicResource RadiusPill}">
+            <Border.Transitions>
+              <Transitions>
+                <BrushTransition Property="Background" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
+              </Transitions>
+            </Border.Transitions>
+          </Border>
+
+          <!-- Parties exigées par ToggleSwitch.cs, voir le commentaire de
+               tête ci-dessus (point de vérification 3). Sans rendu propre :
+               le pouce visible ci-dessous vit à côté, hors de leur portée. -->
+          <Canvas Name="PART_SwitchKnob" Width="0" Height="0" IsHitTestVisible="False">
+            <Panel Name="PART_MovingKnobs" />
+          </Canvas>
+
+          <!-- Pouce : Border plutôt que Ellipse (comme le suggérait le plan)
+               pour pouvoir porter BoxShadow (ShadowFloat, design-system.css:315
+               — Ellipse/Shape n'expose pas cette propriété, Border oui) ;
+               CornerRadius=RadiusPill donne le même rendu rond que
+               border-radius:50% pour un carré, même idiome déjà employé pour
+               .radio ci-dessus. Décalage initial de 3px (Canvas.Left/Top) :
+               design-system.css:314, top/left 3px, écrit en dur — pas un
+               jeton. Déplacement au coché de 16 = switch-w(40) moins
+               switch-thumb(18) moins 6, design-system.css:318 (noms de
+               variables CSS recopiés sans leur double tiret d'origine, pour
+               rester un commentaire XML valide) — calcul, pas un jeton non
+               plus : 3 (repos) + 16 = 19 (coché). -->
+          <Canvas>
+            <Border Name="PART_Pouce"
+                    Width="{DynamicResource SwitchThumb}"
+                    Height="{DynamicResource SwitchThumb}"
+                    Background="{DynamicResource SurfaceBrush}"
+                    CornerRadius="{DynamicResource RadiusPill}"
+                    BoxShadow="{DynamicResource ShadowFloat}"
+                    Canvas.Left="3"
+                    Canvas.Top="3"
+                    IsHitTestVisible="False">
+              <Border.Transitions>
+                <Transitions>
+                  <DoubleTransition Property="Canvas.Left" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
+                </Transitions>
+              </Border.Transitions>
+            </Border>
+          </Canvas>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:checked /template/ Border#PART_Rail">
+      <Setter Property="Background" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+    <Style Selector="^:checked /template/ Border#PART_Pouce">
+      <Setter Property="Canvas.Left" Value="19" />
+    </Style>
+    <Style Selector="^:disabled /template/ Border#PART_Rail">
+      <Setter Property="Background" Value="{DynamicResource DisabledBgBrush}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

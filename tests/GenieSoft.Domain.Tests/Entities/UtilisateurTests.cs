@@ -1,0 +1,105 @@
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
+using Xunit;
+
+namespace GenieSoft.Domain.Tests.Entities;
+
+public class UtilisateurTests
+{
+    private static readonly DateTime Maintenant = new(2026, 9, 5, 10, 0, 0, DateTimeKind.Utc);
+
+    private static Utilisateur CreerUtilisateur() =>
+        new(Guid.NewGuid(), "a.souley", "hash-fictif", "Aminata Souleymane");
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_utilisateur_vide()
+    {
+        Assert.Throws<DomainException>(() =>
+            new Utilisateur(Guid.NewGuid(), "", "hash", "Nom Complet"));
+    }
+
+    [Fact]
+    public void Constructeur_initialise_un_compte_actif_sans_tentative_echouee()
+    {
+        var utilisateur = CreerUtilisateur();
+
+        Assert.True(utilisateur.Actif);
+        Assert.Equal(0, utilisateur.TentativesEchec);
+        Assert.Null(utilisateur.VerrouilleJusquA);
+    }
+
+    [Fact]
+    public void EnregistrerConnexionReussie_reinitialise_les_tentatives_echouees()
+    {
+        var utilisateur = CreerUtilisateur();
+        utilisateur.EnregistrerEchecConnexion(Maintenant, seuilTentatives: 5, dureeVerrouillage: TimeSpan.FromMinutes(15));
+
+        utilisateur.EnregistrerConnexionReussie(Maintenant);
+
+        Assert.Equal(0, utilisateur.TentativesEchec);
+        Assert.Null(utilisateur.VerrouilleJusquA);
+        Assert.Equal(Maintenant, utilisateur.DerniereConnexion);
+    }
+
+    [Fact]
+    public void EnregistrerEchecConnexion_ne_verrouille_pas_avant_le_seuil()
+    {
+        var utilisateur = CreerUtilisateur();
+
+        for (var i = 0; i < 4; i++)
+            utilisateur.EnregistrerEchecConnexion(Maintenant, seuilTentatives: 5, dureeVerrouillage: TimeSpan.FromMinutes(15));
+
+        Assert.False(utilisateur.EstVerrouille(Maintenant));
+        Assert.Equal(4, utilisateur.TentativesEchec);
+    }
+
+    [Fact]
+    public void EnregistrerEchecConnexion_verrouille_exactement_au_seuil()
+    {
+        var utilisateur = CreerUtilisateur();
+
+        for (var i = 0; i < 5; i++)
+            utilisateur.EnregistrerEchecConnexion(Maintenant, seuilTentatives: 5, dureeVerrouillage: TimeSpan.FromMinutes(15));
+
+        Assert.True(utilisateur.EstVerrouille(Maintenant));
+        Assert.Equal(Maintenant.AddMinutes(15), utilisateur.VerrouilleJusquA);
+    }
+
+    [Fact]
+    public void EnregistrerEchecConnexion_pendant_le_verrouillage_prolonge_le_verrouillage()
+    {
+        var utilisateur = CreerUtilisateur();
+        for (var i = 0; i < 5; i++)
+            utilisateur.EnregistrerEchecConnexion(Maintenant, seuilTentatives: 5, dureeVerrouillage: TimeSpan.FromMinutes(15));
+
+        var uneMinutePlusTard = Maintenant.AddMinutes(1);
+        utilisateur.EnregistrerEchecConnexion(uneMinutePlusTard, seuilTentatives: 5, dureeVerrouillage: TimeSpan.FromMinutes(15));
+
+        Assert.True(utilisateur.EstVerrouille(uneMinutePlusTard));
+        Assert.Equal(uneMinutePlusTard.AddMinutes(15), utilisateur.VerrouilleJusquA);
+    }
+
+    [Fact]
+    public void EstVerrouille_redevient_faux_apres_expiration_du_delai()
+    {
+        var utilisateur = CreerUtilisateur();
+        for (var i = 0; i < 5; i++)
+            utilisateur.EnregistrerEchecConnexion(Maintenant, seuilTentatives: 5, dureeVerrouillage: TimeSpan.FromMinutes(15));
+
+        var apresExpiration = Maintenant.AddMinutes(16);
+
+        Assert.False(utilisateur.EstVerrouille(apresExpiration));
+    }
+
+    [Fact]
+    public void Desactiver_puis_Activer_bascule_correctement_le_statut()
+    {
+        var utilisateur = CreerUtilisateur();
+
+        utilisateur.Desactiver(Maintenant);
+        Assert.False(utilisateur.Actif);
+
+        utilisateur.Activer(Maintenant);
+        Assert.True(utilisateur.Actif);
+    }
+}

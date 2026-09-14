@@ -1,0 +1,117 @@
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Enums;
+using GenieSoft.Domain.Exceptions;
+
+namespace GenieSoft.Domain.Tests.Entities;
+
+public class EcheancierTests
+{
+    [Fact]
+    public void Constructeur_cree_un_echeancier_actif_avec_solde_egal_au_montant_total()
+    {
+        var etablissementId = Guid.NewGuid();
+        var eleveId = Guid.NewGuid();
+        var typeFraisId = Guid.NewGuid();
+        var periodeFraisId = Guid.NewGuid();
+        var echeance = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        var echeancier = new Echeancier(etablissementId, eleveId, typeFraisId, periodeFraisId, 50000m, echeance);
+
+        Assert.NotEqual(Guid.Empty, echeancier.Id);
+        Assert.Equal(eleveId, echeancier.EleveId);
+        Assert.Equal(typeFraisId, echeancier.TypeFraisId);
+        Assert.Equal(periodeFraisId, echeancier.PeriodeFraisId);
+        Assert.Equal(50000m, echeancier.MontantTotal);
+        Assert.Equal(0m, echeancier.MontantPaye);
+        Assert.Equal(50000m, echeancier.Solde);
+        Assert.Equal(StatutEcheancier.Actif, echeancier.Statut);
+    }
+
+    [Fact]
+    public void Constructeur_accepte_echeance_nulle()
+    {
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 10000m, null);
+        Assert.Null(echeancier.Echeance);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_eleve_vide()
+    {
+        Assert.Throws<DomainException>(() => new Echeancier(Guid.NewGuid(), Guid.Empty, Guid.NewGuid(), Guid.NewGuid(), 10000m, null));
+    }
+
+    [Fact]
+    public void Constructeur_refuse_montant_total_negatif_ou_nul()
+    {
+        Assert.Throws<DomainException>(() => new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 0m, null));
+        Assert.Throws<DomainException>(() => new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), -100m, null));
+    }
+
+    [Fact]
+    public void AppliquerPaiement_diminue_le_solde_et_reste_actif_si_partiel()
+    {
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+
+        echeancier.AppliquerPaiement(20000m, DateTime.UtcNow);
+
+        Assert.Equal(20000m, echeancier.MontantPaye);
+        Assert.Equal(30000m, echeancier.Solde);
+        Assert.Equal(StatutEcheancier.Actif, echeancier.Statut);
+    }
+
+    [Fact]
+    public void AppliquerPaiement_passe_au_statut_Solde_quand_le_solde_atteint_zero()
+    {
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+
+        echeancier.AppliquerPaiement(50000m, DateTime.UtcNow);
+
+        Assert.Equal(0m, echeancier.Solde);
+        Assert.Equal(StatutEcheancier.Solde, echeancier.Statut);
+    }
+
+    [Fact]
+    public void AppliquerPaiement_refuse_un_montant_superieur_au_solde_et_ne_mute_rien()
+    {
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+
+        Assert.Throws<DomainException>(() => echeancier.AppliquerPaiement(50001m, DateTime.UtcNow));
+        Assert.Equal(0m, echeancier.MontantPaye);
+        Assert.Equal(50000m, echeancier.Solde);
+        Assert.Equal(StatutEcheancier.Actif, echeancier.Statut);
+    }
+
+    [Fact]
+    public void AppliquerPaiement_refuse_montant_negatif_ou_nul()
+    {
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        Assert.Throws<DomainException>(() => echeancier.AppliquerPaiement(0m, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => echeancier.AppliquerPaiement(-10m, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void RetirerPaiement_reintegre_le_montant_et_repasse_actif()
+    {
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        echeancier.AppliquerPaiement(50000m, DateTime.UtcNow);
+
+        echeancier.RetirerPaiement(50000m, DateTime.UtcNow);
+
+        Assert.Equal(0m, echeancier.MontantPaye);
+        Assert.Equal(50000m, echeancier.Solde);
+        Assert.Equal(StatutEcheancier.Actif, echeancier.Statut);
+    }
+
+    [Fact]
+    public void RetirerPaiement_partiel_laisse_un_solde_actif()
+    {
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        echeancier.AppliquerPaiement(30000m, DateTime.UtcNow);
+
+        echeancier.RetirerPaiement(10000m, DateTime.UtcNow);
+
+        Assert.Equal(20000m, echeancier.MontantPaye);
+        Assert.Equal(30000m, echeancier.Solde);
+        Assert.Equal(StatutEcheancier.Actif, echeancier.Statut);
+    }
+}

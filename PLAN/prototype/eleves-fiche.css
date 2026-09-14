@@ -1,0 +1,7 @@
+/* Écran Fiche élève — vue détail : un dossier, son historique, ses actions.
+   L'utilisateur y vient pour une décision précise (contacter un tuteur,
+   vérifier un paiement, éditer un document) ; tout doit être visible sans
+   naviguer plus loin que les onglets secondaires. La mise en page générique
+   (.fiche-header, .fiche-columns, .contact-list, .timeline, .side-stat,
+   .doc-list) vit dans design-system.css §13 — partagée avec la fiche
+   enseignant. */

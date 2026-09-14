@@ -1,0 +1,169 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Matieres"
+             x:Class="GenieSoft.Client.Views.Matieres.MatieresNouveauView"
+             x:DataType="vm:MatieresNouveauViewModel">
+  <!-- Transcrit matieres-nouveau.html (222 lignes, main.main-content) : fil
+       d'Ariane, en-tête, UNE SEULE carte de formulaire ("Identité de la
+       matière"), barre d'action collante. La sidebar (lignes 16-69) est hors
+       périmètre : cette vue est faite pour être enveloppée dans un AppShell
+       NavActif="matieres" (voir MainViewModel.Ecrans), jamais affichée seule
+       — même convention que ClassesNouveauView.
+
+       Câblage Api réel (voir MatieresNouveauViewModel) : POST /api/matieres
+       au submit, avec Nom et Code (CreerMatiereCommand n'accepte que ça).
+       Coefficient (:106-110) et "Cycles concernés" (:112-119) restent
+       visibles et saisissables pour la fidélité de l'écran — Coefficient en
+       NumericUpDown (Minimum=1), même raisonnement que
+       ClassesNouveauView.EffectifMaximum ; NumericUpDown possède bel et bien
+       une propriété PlaceholderText (vérifié par désassemblage
+       d'Avalonia.Controls.dll, StyledProperty héritée de TextBox via
+       AddOwner), et matieres-nouveau.html:108 en pose un ("ex. 2") — mais
+       aucun des deux n'est plus validé ni envoyé (voir le commentaire de tête
+       du ViewModel) : un texte d'aide (Field.Help / TextBlock xs) le signale
+       à l'utilisateur, même politique que la carte "Tuteur principal"
+       d'ElevesNouveauView (commit 6a78c5f). -->
+  <UserControl.DataContext>
+    <vm:MatieresNouveauViewModel />
+  </UserControl.DataContext>
+
+  <!-- .form-actionbar (:126-132) est position:sticky;bottom:0 avec un
+       margin-left:sidebar-w dans la maquette — DockPanel.Dock="Bottom" en
+       est l'équivalent fonctionnel exact ici, sans le hack margin-left
+       (même commentaire que ClassesNouveauView.axaml). -->
+  <DockPanel>
+
+    <Border DockPanel.Dock="Bottom"
+            Background="{DynamicResource SurfaceBrush}"
+            BorderBrush="{DynamicResource LineBrush}"
+            BorderThickness="0,1,0,0">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space8,Space4" />
+      </Border.Padding>
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Grid.Column="0" Classes="small" Text="{Binding StatutFormulaire}" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+          <!-- "Annuler" (:129) cible matieres.html : inerte, navigation
+               réelle différée. -->
+          <Button Classes="ghost" Content="Annuler" IsEnabled="{Binding !EstEnvoiEnCours}" />
+          <Button Classes="primary" Content="Créer la matière" Command="{Binding CreerCommand}"
+                  IsEnabled="{Binding !EstEnvoiEnCours}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <ScrollViewer>
+      <!-- .page (design-system.css:190-194), même gabarit que ClassesNouveauView. -->
+      <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                   ConverterParameter="Space8,Space6,Space24" />
+        </Border.Padding>
+        <StackPanel Spacing="{DynamicResource Space4}">
+
+          <!-- .breadcrumb (:79-83). -->
+          <controls:Breadcrumb Items="{Binding FilAriane}" />
+
+          <!-- .page-header (:85-90) : ici seulement le texte, aucune action
+               (le HTML n'en pose pas non plus sur cet écran). -->
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <TextBlock Classes="page-title" Text="Créer une nouvelle matière" />
+            <TextBlock Classes="small" Text="Les champs marqués d'un astérisque sont obligatoires." />
+          </StackPanel>
+
+          <!-- #new-subject-form (:92) : une seule &lt;section class="card
+               card-pad"&gt; (:93-120). -->
+          <Border Classes="card card-pad">
+            <StackPanel>
+              <TextBlock Classes="card-title" Text="Identité de la matière" />
+
+              <!-- Grid.form-grid (Resources/Utilitaires.axaml:158). 3 champs :
+                   Nom, Code, Coefficient — Grid.Column/Grid.Row posés
+                   explicitement sur chacun (même raison que Classes/Élèves :
+                   le comportement attaché GrilleFormulaire les relit pour
+                   restaurer la disposition dépliée après un repli).
+                   Coefficient, 3e champ, seul sur sa propre rangée (2
+                   colonnes, 2 rangées : la dernière n'a qu'un seul champ
+                   occupé, fidèle à la maquette qui ne remplit pas
+                   artificiellement la cellule vide, matieres-nouveau.html:
+                   95-111). N'est plus obligatoire (pas d'IsRequired, pas
+                   d'Error) : non envoyé à l'Api aujourd'hui, voir Help. -->
+              <Grid Classes="form-grid">
+                <Grid.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </Grid.Margin>
+
+                <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom de la matière" Error="{Binding NomErreur}" IsRequired="True">
+                  <TextBox Text="{Binding Nom}" PlaceholderText="ex. Espagnol" />
+                </controls:Field>
+
+                <controls:Field Grid.Column="1" Grid.Row="0" Label="Code" Error="{Binding CodeErreur}" IsRequired="True">
+                  <TextBox Text="{Binding Code}" PlaceholderText="ex. ESP" />
+                </controls:Field>
+
+                <controls:Field Grid.Column="0" Grid.Row="1" Label="Coefficient"
+                                 Help="Pas encore envoyé à l'Api (à venir).">
+                  <NumericUpDown Value="{Binding Coefficient}" Minimum="1" FormatString="0" PlaceholderText="ex. 2" HorizontalAlignment="Stretch" />
+                </controls:Field>
+              </Grid>
+
+              <!-- "Cycles concernés" (:112-119) : champ SÉPARÉ, HORS du
+                   form-grid (le HTML le place dans un &lt;div class="field"&gt;
+                   distinct après le grid, pas dans une des 3 colonnes, brief
+                   D3). Pas de controls:Field ici (pas d'astérisque, pas
+                   d'erreur possible) : juste un TextBlock reproduisant le
+                   rendu ".field-label" (Resources/Controls/Champs.axaml:35-38)
+                   suivi d'un WrapPanel de 3 CheckBox indépendantes (pas de
+                   sélection exclusive : plusieurs cycles possibles
+                   simultanément). Même raisonnement de gap que le chip-group
+                   de MatieresFicheView : matieres-nouveau.html:114 réutilise
+                   la classe "chip-group" pour ce conteneur de checkbox-row
+                   (design-system.css:349, gap: space-2, valeur unique donc
+                   uniforme entre lignes et colonnes) —
+                   PAS .role-grid (:299, gap: space-1 space-5, jamais utilisé
+                   pour ce conteneur précis dans la maquette source), d'où
+                   ItemSpacing=Space2/LineSpacing=Space2 ici aussi.
+                   TextBlock "xs" ajouté à droite du libellé : non envoyé à
+                   l'Api aujourd'hui (CreerMatiereCommand n'a pas de Cycles),
+                   même patron que le Help du champ Coefficient ci-dessus. -->
+              <StackPanel Spacing="{DynamicResource Space1}">
+                <StackPanel.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </StackPanel.Margin>
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <TextBlock Text="Cycles concernés"
+                             FontSize="{DynamicResource TextSm}"
+                             FontWeight="{DynamicResource WeightMedium}"
+                             Foreground="{DynamicResource InkBrush}" />
+                  <TextBlock Classes="xs" Text="Pas encore envoyé à l'Api (à venir)"
+                             Foreground="{DynamicResource InkMutedBrush}"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+                <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+                  <CheckBox IsChecked="{Binding CyclePrimaire}">
+                    <TextBlock Classes="small" Text="Primaire" />
+                  </CheckBox>
+                  <CheckBox IsChecked="{Binding CycleCollege}">
+                    <TextBlock Classes="small" Text="Collège" />
+                  </CheckBox>
+                  <CheckBox IsChecked="{Binding CycleLycee}">
+                    <TextBlock Classes="small" Text="Lycée" />
+                  </CheckBox>
+                </WrapPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

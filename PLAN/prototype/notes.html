@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notes &amp; bulletins — GénieSoft</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="design-system.css">
+<link rel="stylesheet" href="notes.css">
+</head>
+<body>
+<a href="#main" class="skip-link">Aller au contenu principal</a>
+
+<div class="app-shell">
+  <div class="drawer-scrim" data-sidebar-close></div>
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="sidebar-brand-mark">G</div>
+      <span class="sidebar-brand-name">GénieSoft</span>
+      <button class="btn btn--ghost btn--icon btn--sm" style="margin-left:auto" data-sidebar-close aria-label="Fermer le menu"><svg class="icon icon--sm"><use href="#i-x"/></svg></button>
+    </div>
+    <button class="sidebar-search" data-modal-open="command-palette">
+      <svg class="icon icon--sm"><use href="#i-search"/></svg><span>Rechercher…</span><span class="command-palette-kbd">⌘K</span>
+    </button>
+    <nav class="sidebar-nav" aria-label="Navigation principale">
+      <div class="nav-group">
+        <a class="nav-item" href="tableau-de-bord.html"><svg class="icon"><use href="#i-dashboard"/></svg><span class="nav-item-label">Tableau de bord</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-label">Pédagogie</span>
+        <a class="nav-item" href="eleves.html"><svg class="icon"><use href="#i-users"/></svg><span class="nav-item-label">Élèves</span></a>
+        <a class="nav-item" href="enseignants.html"><svg class="icon"><use href="#i-user-check"/></svg><span class="nav-item-label">Enseignants</span></a>
+        <a class="nav-item" href="classes.html"><svg class="icon"><use href="#i-layers"/></svg><span class="nav-item-label">Classes</span></a>
+        <a class="nav-item" href="matieres.html"><svg class="icon"><use href="#i-book"/></svg><span class="nav-item-label">Matières</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-label">Suivi</span>
+        <a class="nav-item is-active" href="notes.html"><svg class="icon"><use href="#i-edit"/></svg><span class="nav-item-label">Notes &amp; bulletins</span></a>
+        <a class="nav-item" href="presences.html"><svg class="icon"><use href="#i-attendance"/></svg><span class="nav-item-label">Présences</span></a>
+        <a class="nav-item" href="examens.html"><svg class="icon"><use href="#i-graduation-cap"/></svg><span class="nav-item-label">Examens</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-label">Administration</span>
+        <a class="nav-item" href="finances.html"><svg class="icon"><use href="#i-wallet"/></svg><span class="nav-item-label">Finances</span><span class="nav-item-badge">47</span></a>
+        <a class="nav-item" href="documents.html"><svg class="icon"><use href="#i-file-text"/></svg><span class="nav-item-label">Documents</span></a>
+        <a class="nav-item" href="statistiques.html"><svg class="icon"><use href="#i-bar-chart"/></svg><span class="nav-item-label">Statistiques</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-label">Système</span>
+        <a class="nav-item" href="utilisateurs.html"><svg class="icon"><use href="#i-key"/></svg><span class="nav-item-label">Utilisateurs</span></a>
+        <a class="nav-item" href="parametres.html"><svg class="icon"><use href="#i-sliders"/></svg><span class="nav-item-label">Paramètres</span></a>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="sync-status" data-sync-demo><svg class="icon icon--sm"><use href="#i-cloud-check"/></svg><span data-sync-label>Synchronisé à l'instant</span></button>
+      <button class="org-switcher" data-dropdown-trigger="user-menu" aria-haspopup="true" aria-expanded="false">
+        <span class="avatar">HG</span>
+        <span class="org-switcher-text"><span class="org-switcher-name">Halima Garba</span><span class="org-switcher-detail">Secrétariat</span></span>
+        <svg class="icon icon--sm"><use href="#i-chevron-down"/></svg>
+      </button>
+      <div class="dropdown dropdown--sidebar-footer" id="user-menu">
+        <button class="dropdown-item"><svg class="icon"><use href="#i-user-circle"/></svg>Mon profil</button>
+        <button class="dropdown-item"><svg class="icon"><use href="#i-building"/></svg>Changer d'établissement</button>
+        <button class="dropdown-item" data-theme-toggle><svg class="icon"><use href="#i-moon"/></svg><span data-theme-toggle-label>Thème sombre</span></button>
+        <div class="dropdown-sep"></div>
+        <button class="dropdown-item is-danger"><svg class="icon"><use href="#i-log-out"/></svg>Se déconnecter</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="mobile-topbar">
+    <button class="btn btn--ghost btn--icon" data-sidebar-open aria-label="Ouvrir le menu"><svg class="icon"><use href="#i-grip"/></svg></button>
+    <span class="sidebar-brand-name">GénieSoft</span>
+  </div>
+
+  <main class="main-content" id="main">
+    <div class="page">
+      <div class="page-header">
+        <div class="page-header-text">
+          <div class="page-eyebrow"><svg class="icon icon--sm"><use href="#i-edit"/></svg>Trimestre 1 · 2026-2027</div>
+          <h1 class="text-page-title">Notes &amp; bulletins</h1>
+        </div>
+      </div>
+
+      <div class="tabs" data-tabs role="tablist">
+        <button class="tab is-active" data-tab-target="saisie" role="tab" aria-selected="true">Saisie des notes</button>
+        <button class="tab" data-tab-target="bulletins" role="tab" aria-selected="false">Bulletins</button>
+      </div>
+
+      <div data-tab-panel="saisie">
+        <section class="card card-pad entry-toolbar">
+          <div class="field">
+            <label class="field-label" for="grade-classe">Classe</label>
+            <div class="select-wrap">
+              <select class="select" id="grade-classe">
+                <option>6ème A</option><option>6ème B</option>
+                <option>5ème A</option><option>5ème B</option>
+                <option>4ème A</option><option>4ème B</option>
+                <option selected>3ème A</option><option>3ème B</option>
+                <option>2nde A</option><option>1ère A</option><option>Terminale A</option>
+              </select>
+              <svg class="icon"><use href="#i-chevron-down"/></svg>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="grade-matiere">Matière</label>
+            <div class="select-wrap">
+              <select class="select" id="grade-matiere">
+                <option selected>Mathématiques</option>
+                <option>Français</option>
+                <option>Sciences (SVT)</option>
+                <option>Physique-Chimie</option>
+                <option>Histoire-Géographie</option>
+                <option>Informatique</option>
+                <option>Anglais</option>
+                <option>Éducation physique et sportive</option>
+                <option>Éducation islamique</option>
+                <option>Philosophie</option>
+              </select>
+              <svg class="icon"><use href="#i-chevron-down"/></svg>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="grade-periode">Période</label>
+            <div class="select-wrap">
+              <select class="select" id="grade-periode">
+                <option selected>Trimestre 1</option>
+                <option>Trimestre 2</option>
+                <option>Trimestre 3</option>
+              </select>
+              <svg class="icon"><use href="#i-chevron-down"/></svg>
+            </div>
+          </div>
+        </section>
+
+        <section class="card card-pad" style="margin-top:var(--space-4)">
+          <div class="panel-title-row">
+            <div>
+              <h2 class="text-card-title">3ème A · Mathématiques · Moussa Illiassou</h2>
+              <p class="text-xs settings-hint" style="margin-top:2px">Une colonne par évaluation notée. La moyenne se recalcule automatiquement selon le coefficient de chaque évaluation.</p>
+            </div>
+            <button type="button" class="btn btn--ghost btn--sm" id="eval-add"><svg class="icon icon--sm"><use href="#i-plus"/></svg>Ajouter une évaluation</button>
+          </div>
+
+          <div class="table-scroll">
+            <table class="simple-table" role="table" id="grades-table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">Élève</th>
+                  <th role="columnheader" class="is-numeric eval-col" data-coefficient="1"><span class="eval-col-head">Devoir 1 /20<span class="text-xs">coeff. 1</span></span></th>
+                  <th role="columnheader" class="is-numeric eval-col" data-coefficient="1"><span class="eval-col-head">Devoir 2 /20<span class="text-xs">coeff. 1</span></span></th>
+                  <th role="columnheader" class="is-numeric eval-col" data-coefficient="2"><span class="eval-col-head">Composition /20<span class="text-xs">coeff. 2</span></span></th>
+                  <th role="columnheader" class="is-numeric">Moyenne /20</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+
+                <tr role="row">
+                  <td role="cell">
+                    <div class="cell-primary"><span class="avatar avatar--sm">MA</span>
+                      <div class="cell-primary-text"><div class="cell-primary-name">Moussa Abdou</div><div class="cell-primary-sub">NE-LSA-2026-0130</div></div>
+                    </div>
+                  </td>
+                  <td role="cell" data-label="Devoir 1 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="11" aria-label="Devoir 1 de Moussa Abdou"></td>
+                  <td role="cell" data-label="Devoir 2 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="12" aria-label="Devoir 2 de Moussa Abdou"></td>
+                  <td role="cell" data-label="Composition /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="12.5" aria-label="Composition de Moussa Abdou"></td>
+                  <td role="cell" data-label="Moyenne /20" class="is-numeric moyenne-cell"><strong>12,0</strong></td>
+                </tr>
+
+                <tr role="row">
+                  <td role="cell">
+                    <div class="cell-primary"><span class="avatar avatar--sm">RB</span>
+                      <div class="cell-primary-text"><div class="cell-primary-name">Rahinatou Boubacar</div><div class="cell-primary-sub">NE-LSA-2026-0119</div></div>
+                    </div>
+                  </td>
+                  <td role="cell" data-label="Devoir 1 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="15" aria-label="Devoir 1 de Rahinatou Boubacar"></td>
+                  <td role="cell" data-label="Devoir 2 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="16" aria-label="Devoir 2 de Rahinatou Boubacar"></td>
+                  <td role="cell" data-label="Composition /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="16.5" aria-label="Composition de Rahinatou Boubacar"></td>
+                  <td role="cell" data-label="Moyenne /20" class="is-numeric moyenne-cell"><strong>16,0</strong></td>
+                </tr>
+
+                <tr role="row">
+                  <td role="cell">
+                    <div class="cell-primary"><span class="avatar avatar--sm">AB</span>
+                      <div class="cell-primary-text"><div class="cell-primary-name">Ali Boureima</div><div class="cell-primary-sub">NE-LSA-2026-0121</div></div>
+                    </div>
+                  </td>
+                  <td role="cell" data-label="Devoir 1 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="9" aria-label="Devoir 1 de Ali Boureima"></td>
+                  <td role="cell" data-label="Devoir 2 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="7" aria-label="Devoir 2 de Ali Boureima"></td>
+                  <td role="cell" data-label="Composition /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="8" aria-label="Composition de Ali Boureima"></td>
+                  <td role="cell" data-label="Moyenne /20" class="is-numeric moyenne-cell"><strong>8,0</strong></td>
+                </tr>
+
+                <tr role="row">
+                  <td role="cell">
+                    <div class="cell-primary"><span class="avatar avatar--sm">RH</span>
+                      <div class="cell-primary-text"><div class="cell-primary-name">Rakia Halidou</div><div class="cell-primary-sub">NE-LSA-2026-0104</div></div>
+                    </div>
+                  </td>
+                  <td role="cell" data-label="Devoir 1 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="8" aria-label="Devoir 1 de Rakia Halidou"></td>
+                  <td role="cell" data-label="Devoir 2 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="9" aria-label="Devoir 2 de Rakia Halidou"></td>
+                  <td role="cell" data-label="Composition /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="9.5" aria-label="Composition de Rakia Halidou"></td>
+                  <td role="cell" data-label="Moyenne /20" class="is-numeric moyenne-cell"><strong>9,0</strong></td>
+                </tr>
+
+                <tr role="row">
+                  <td role="cell">
+                    <div class="cell-primary"><span class="avatar avatar--sm">YH</span>
+                      <div class="cell-primary-text"><div class="cell-primary-name">Yacouba Hamidou</div><div class="cell-primary-sub">NE-LSA-2026-0112</div></div>
+                    </div>
+                  </td>
+                  <td role="cell" data-label="Devoir 1 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="10" aria-label="Devoir 1 de Yacouba Hamidou"></td>
+                  <td role="cell" data-label="Devoir 2 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="11" aria-label="Devoir 2 de Yacouba Hamidou"></td>
+                  <td role="cell" data-label="Composition /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="11.5" aria-label="Composition de Yacouba Hamidou"></td>
+                  <td role="cell" data-label="Moyenne /20" class="is-numeric moyenne-cell"><strong>11,0</strong></td>
+                </tr>
+
+                <tr role="row">
+                  <td role="cell">
+                    <div class="cell-primary"><span class="avatar avatar--sm">ZH</span>
+                      <div class="cell-primary-text"><div class="cell-primary-name">Zeinabou Hassane</div><div class="cell-primary-sub">NE-LSA-2026-0125</div></div>
+                    </div>
+                  </td>
+                  <td role="cell" data-label="Devoir 1 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="14" aria-label="Devoir 1 de Zeinabou Hassane"></td>
+                  <td role="cell" data-label="Devoir 2 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="15" aria-label="Devoir 2 de Zeinabou Hassane"></td>
+                  <td role="cell" data-label="Composition /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="15.5" aria-label="Composition de Zeinabou Hassane"></td>
+                  <td role="cell" data-label="Moyenne /20" class="is-numeric moyenne-cell"><strong>15,0</strong></td>
+                </tr>
+
+                <tr role="row">
+                  <td role="cell">
+                    <div class="cell-primary"><span class="avatar avatar--sm">RI</span>
+                      <div class="cell-primary-text"><div class="cell-primary-name">Ramatou Issa</div><div class="cell-primary-sub">NE-LSA-2026-0134</div></div>
+                    </div>
+                  </td>
+                  <td role="cell" data-label="Devoir 1 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="16" aria-label="Devoir 1 de Ramatou Issa"></td>
+                  <td role="cell" data-label="Devoir 2 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="17" aria-label="Devoir 2 de Ramatou Issa"></td>
+                  <td role="cell" data-label="Composition /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="17.5" aria-label="Composition de Ramatou Issa"></td>
+                  <td role="cell" data-label="Moyenne /20" class="is-numeric moyenne-cell"><strong>17,0</strong></td>
+                </tr>
+
+                <tr role="row">
+                  <td role="cell">
+                    <div class="cell-primary"><span class="avatar avatar--sm">IK</span>
+                      <div class="cell-primary-text"><div class="cell-primary-name">Idi Karimou</div><div class="cell-primary-sub">NE-LSA-2026-0138</div></div>
+                    </div>
+                  </td>
+                  <td role="cell" data-label="Devoir 1 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="9" aria-label="Devoir 1 de Idi Karimou"></td>
+                  <td role="cell" data-label="Devoir 2 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="10" aria-label="Devoir 2 de Idi Karimou"></td>
+                  <td role="cell" data-label="Composition /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="10.5" aria-label="Composition de Idi Karimou"></td>
+                  <td role="cell" data-label="Moyenne /20" class="is-numeric moyenne-cell"><strong>10,0</strong></td>
+                </tr>
+
+                <tr role="row">
+                  <td role="cell">
+                    <div class="cell-primary"><span class="avatar avatar--sm">FO</span>
+                      <div class="cell-primary-text"><div class="cell-primary-name">Fati Oumarou</div><div class="cell-primary-sub">NE-LSA-2026-0142</div></div>
+                    </div>
+                  </td>
+                  <td role="cell" data-label="Devoir 1 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="12" aria-label="Devoir 1 de Fati Oumarou"></td>
+                  <td role="cell" data-label="Devoir 2 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="13" aria-label="Devoir 2 de Fati Oumarou"></td>
+                  <td role="cell" data-label="Composition /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="13.5" aria-label="Composition de Fati Oumarou"></td>
+                  <td role="cell" data-label="Moyenne /20" class="is-numeric moyenne-cell"><strong>13,0</strong></td>
+                </tr>
+
+                <tr role="row">
+                  <td role="cell">
+                    <div class="cell-primary"><span class="avatar avatar--sm">AS</span>
+                      <div class="cell-primary-text"><div class="cell-primary-name">Aminata Souleymane</div><div class="cell-primary-sub">NE-LSA-2026-0107</div></div>
+                    </div>
+                  </td>
+                  <td role="cell" data-label="Devoir 1 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="13" aria-label="Devoir 1 de Aminata Souleymane"></td>
+                  <td role="cell" data-label="Devoir 2 /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="14" aria-label="Devoir 2 de Aminata Souleymane"></td>
+                  <td role="cell" data-label="Composition /20" class="is-numeric"><input type="number" class="input note-input" min="0" max="20" step="0.5" value="14.5" aria-label="Composition de Aminata Souleymane"></td>
+                  <td role="cell" data-label="Moyenne /20" class="is-numeric moyenne-cell"><strong>14,0</strong></td>
+                </tr>
+
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pagination">
+            <span class="pagination-info">Affichage de 1 à 10 sur 40 élèves</span>
+          </div>
+
+          <div class="grade-summary" id="grade-summary">
+            <span>Moyenne affichée <strong id="gs-moyenne">12,5 / 20</strong></span>
+            <span>Note la plus haute <strong id="gs-max">17 / 20</strong></span>
+            <span>Note la plus basse <strong id="gs-min">8 / 20</strong></span>
+          </div>
+
+          <div class="entry-actions">
+            <button class="btn btn--primary" id="save-grades"><svg class="icon icon--sm"><use href="#i-check"/></svg>Enregistrer les notes</button>
+          </div>
+        </section>
+      </div>
+
+      <div data-tab-panel="bulletins" hidden>
+        <div class="banner banner--info">
+          <svg class="icon"><use href="#i-lock"/></svg>
+          <div class="banner-text">
+            <strong>Blocage du bulletin activé</strong>
+            Les élèves en impayé ne recevront pas leur bulletin tant que le paiement n'est pas régularisé (réglable dans Paramètres → Académique).
+          </div>
+        </div>
+
+        <div class="stat-grid" style="margin-top:var(--space-4)">
+          <div class="stat-card">
+            <div class="stat-card-label">Bulletins générés<svg class="icon icon--sm"><use href="#i-file-text"/></svg></div>
+            <div class="text-stat">1 / 1 284</div>
+            <div class="stat-card-delta text-muted">Trimestre 1 en cours</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">Classes prêtes<svg class="icon icon--sm"><use href="#i-check"/></svg></div>
+            <div class="text-stat">0 / 11</div>
+            <div class="stat-card-delta text-muted">Toutes les notes doivent être saisies</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">Bulletins bloqués (impayés)<svg class="icon icon--sm" style="color:var(--honey-ink)"><use href="#i-wallet"/></svg></div>
+            <div class="text-stat">47</div>
+            <div class="stat-card-delta" style="color:var(--honey-ink)">Voir Finances</div>
+          </div>
+        </div>
+
+        <section class="card card-pad" style="margin-top:var(--space-4)">
+          <h2 class="text-card-title">Génération par classe</h2>
+          <div class="table-scroll" style="margin-top:var(--space-3)">
+            <table class="data-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">Classe</th>
+                  <th role="columnheader" class="is-numeric">Effectif</th>
+                  <th role="columnheader" class="is-numeric">Moyenne de classe</th>
+                  <th role="columnheader">Statut</th>
+                  <th class="col-tap" role="columnheader"></th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                <tr role="row"><td role="cell" data-label="Classe">6ème A</td><td role="cell" data-label="Effectif" class="is-numeric">52</td><td role="cell" data-label="Moyenne de classe" class="is-numeric">—</td><td role="cell" data-label="Statut"><span class="badge badge--neutral">Non commencé</span></td><td role="cell"><button class="btn btn--secondary btn--sm bulletin-generate" data-classe="6ème A">Générer</button></td></tr>
+                <tr role="row"><td role="cell" data-label="Classe">6ème B</td><td role="cell" data-label="Effectif" class="is-numeric">49</td><td role="cell" data-label="Moyenne de classe" class="is-numeric">—</td><td role="cell" data-label="Statut"><span class="badge badge--neutral">Non commencé</span></td><td role="cell"><button class="btn btn--secondary btn--sm bulletin-generate" data-classe="6ème B">Générer</button></td></tr>
+                <tr role="row"><td role="cell" data-label="Classe">5ème A</td><td role="cell" data-label="Effectif" class="is-numeric">47</td><td role="cell" data-label="Moyenne de classe" class="is-numeric">—</td><td role="cell" data-label="Statut"><span class="badge badge--neutral">Non commencé</span></td><td role="cell"><button class="btn btn--secondary btn--sm bulletin-generate" data-classe="5ème A">Générer</button></td></tr>
+                <tr role="row"><td role="cell" data-label="Classe">5ème B</td><td role="cell" data-label="Effectif" class="is-numeric">44</td><td role="cell" data-label="Moyenne de classe" class="is-numeric">—</td><td role="cell" data-label="Statut"><span class="badge badge--neutral">Non commencé</span></td><td role="cell"><button class="btn btn--secondary btn--sm bulletin-generate" data-classe="5ème B">Générer</button></td></tr>
+                <tr role="row"><td role="cell" data-label="Classe">4ème A</td><td role="cell" data-label="Effectif" class="is-numeric">41</td><td role="cell" data-label="Moyenne de classe" class="is-numeric">—</td><td role="cell" data-label="Statut"><span class="badge badge--neutral">Non commencé</span></td><td role="cell"><button class="btn btn--secondary btn--sm bulletin-generate" data-classe="4ème A">Générer</button></td></tr>
+                <tr role="row"><td role="cell" data-label="Classe">4ème B</td><td role="cell" data-label="Effectif" class="is-numeric">38</td><td role="cell" data-label="Moyenne de classe" class="is-numeric">—</td><td role="cell" data-label="Statut"><span class="badge badge--neutral">Non commencé</span></td><td role="cell"><button class="btn btn--secondary btn--sm bulletin-generate" data-classe="4ème B">Générer</button></td></tr>
+                <tr role="row"><td role="cell" data-label="Classe">3ème A</td><td role="cell" data-label="Effectif" class="is-numeric">40</td><td role="cell" data-label="Moyenne de classe" class="is-numeric">12,4</td><td role="cell" data-label="Statut"><span class="badge badge--info">En cours</span></td><td role="cell"><button class="btn btn--secondary btn--sm bulletin-generate" data-classe="3ème A" data-classe-en-cours>Continuer</button></td></tr>
+                <tr role="row"><td role="cell" data-label="Classe">3ème B</td><td role="cell" data-label="Effectif" class="is-numeric">36</td><td role="cell" data-label="Moyenne de classe" class="is-numeric">—</td><td role="cell" data-label="Statut"><span class="badge badge--neutral">Non commencé</span></td><td role="cell"><button class="btn btn--secondary btn--sm bulletin-generate" data-classe="3ème B">Générer</button></td></tr>
+                <tr role="row"><td role="cell" data-label="Classe">2nde A</td><td role="cell" data-label="Effectif" class="is-numeric">35</td><td role="cell" data-label="Moyenne de classe" class="is-numeric">—</td><td role="cell" data-label="Statut"><span class="badge badge--neutral">Non commencé</span></td><td role="cell"><button class="btn btn--secondary btn--sm bulletin-generate" data-classe="2nde A">Générer</button></td></tr>
+                <tr role="row"><td role="cell" data-label="Classe">1ère A</td><td role="cell" data-label="Effectif" class="is-numeric">29</td><td role="cell" data-label="Moyenne de classe" class="is-numeric">—</td><td role="cell" data-label="Statut"><span class="badge badge--neutral">Non commencé</span></td><td role="cell"><button class="btn btn--secondary btn--sm bulletin-generate" data-classe="1ère A">Générer</button></td></tr>
+                <tr role="row"><td role="cell" data-label="Classe">Terminale A</td><td role="cell" data-label="Effectif" class="is-numeric">26</td><td role="cell" data-label="Moyenne de classe" class="is-numeric">—</td><td role="cell" data-label="Statut"><span class="badge badge--neutral">Non commencé</span></td><td role="cell"><button class="btn btn--secondary btn--sm bulletin-generate" data-classe="Terminale A">Générer</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<div class="overlay-scrim" id="command-palette" hidden>
+  <div class="command-palette" role="dialog" aria-label="Palette de commandes">
+    <div class="command-palette-input">
+      <svg class="icon"><use href="#i-search"/></svg>
+      <input type="text" placeholder="Rechercher un élève, une classe, une action…" data-autofocus>
+      <button class="btn btn--ghost btn--icon btn--sm" data-modal-close aria-label="Fermer"><svg class="icon icon--sm"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="command-palette-list">
+      <div class="command-palette-group-label">Actions</div>
+      <a class="command-palette-item is-highlighted" data-href="eleves.html"><svg class="icon"><use href="#i-users"/></svg>Ouvrir la liste des élèves</a>
+      <a class="command-palette-item" data-href="classes.html"><svg class="icon"><use href="#i-layers"/></svg>Ouvrir la liste des classes</a>
+      <a class="command-palette-item" data-href="tableau-de-bord.html"><svg class="icon"><use href="#i-dashboard"/></svg>Ouvrir le tableau de bord</a>
+    </div>
+  </div>
+</div>
+
+<div class="overlay-scrim" id="modal-nouvelle-evaluation" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-eval-title">
+    <div class="modal-header">
+      <h2 class="text-lg" id="modal-eval-title">Nouvelle évaluation</h2>
+      <button class="btn btn--ghost btn--icon btn--sm" data-modal-close aria-label="Fermer"><svg class="icon icon--sm"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label class="field-label" for="eval-type">Type d'évaluation<span class="is-required">*</span></label>
+        <div class="select-wrap">
+          <select class="select" id="eval-type">
+            <option value="Interrogation" data-coeff="1">Interrogation</option>
+            <option value="Devoir" data-coeff="1" selected>Devoir</option>
+            <option value="Devoir commun" data-coeff="1">Devoir commun</option>
+            <option value="Devoir de maison" data-coeff="1">Devoir de maison</option>
+            <option value="Composition" data-coeff="2">Composition</option>
+            <option value="Examen" data-coeff="2">Examen</option>
+          </select>
+          <svg class="icon icon--sm"><use href="#i-chevron-down"/></svg>
+        </div>
+        <p class="field-help">Liste définie dans Paramètres → Académique → Types d'évaluation.</p>
+      </div>
+      <div class="field">
+        <label class="field-label" for="eval-intitule">Intitulé<span class="is-required">*</span></label>
+        <input class="input" type="text" id="eval-intitule" value="Devoir 3" data-autofocus>
+      </div>
+      <div class="field">
+        <label class="field-label" for="eval-coeff">Coefficient<span class="is-required">*</span></label>
+        <input class="input" type="number" id="eval-coeff" min="1" max="10" step="1" value="1" style="max-width:120px">
+        <p class="field-help">Pré-rempli selon le type choisi, modifiable pour cette évaluation précise.</p>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn--secondary" data-modal-close>Annuler</button>
+      <button class="btn btn--primary" id="eval-add-confirm">Ajouter la colonne</button>
+    </div>
+  </div>
+</div>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><defs>
+<symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.3" cy="7.5" r="2.3"/><path d="M15 9.2c.7-.3 1.5-.5 2.3-.5 2.5 0 4.5 2 4.7 4.6"/></symbol>
+<symbol id="i-user-check" viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5"/><path d="M17 14.5l1.6 1.6L22 12.5"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><polygon points="12,3 21,8 12,13 3,8"/><polyline points="3,13 12,18 21,13"/><polyline points="3,17.5 12,22.5 21,17.5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5C3 4.7 3.7 4 4.5 4H11v16H4.5c-.8 0-1.5-.7-1.5-1.5z"/><path d="M21 5.5c0-.8-.7-1.5-1.5-1.5H13v16h6.5c.8 0 1.5-.7 1.5-1.5z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M14.5 5.5l4 4L8 20H4v-4z"/><line x1="13" y1="7" x2="17" y2="11"/></symbol>
+<symbol id="i-attendance" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="16" rx="2"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/><line x1="3.5" y1="9.5" x2="20.5" y2="9.5"/><polyline points="8.5,14.5 11,17 16,12"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 9.5h18"/><circle cx="16.5" cy="14" r="1.3"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="16" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2"/></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 3.5h9l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><polyline points="15,3.5 15,7.5 19,7.5"/><line x1="7.5" y1="12.5" x2="16.5" y2="12.5"/><line x1="7.5" y1="16" x2="14" y2="16"/></symbol>
+<symbol id="i-log-out" viewBox="0 0 24 24"><path d="M10 20.5H5.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1H10"/><line x1="15.5" y1="12" x2="21" y2="12"/><polyline points="17.5,8 21,12 17.5,16"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.3" y1="15.3" x2="20.5" y2="20.5"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><polyline points="5,9 12,16 19,9"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><line x1="5.5" y1="5.5" x2="18.5" y2="18.5"/><line x1="18.5" y1="5.5" x2="5.5" y2="18.5"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><polyline points="4.5,12.5 9.5,17.5 19.5,6.5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></symbol>
+<symbol id="i-cloud-check" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.5-9 5.5 5.5 0 0 1 10.7-1.7A4 4 0 0 1 17 18z"/><polyline points="8.5,12.5 11,15 15.5,9.5"/></symbol>
+<symbol id="i-sync" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 0 1 12.6-5.5"/><polyline points="17.5,3 17.5,7 13.5,7"/><path d="M19.5 12a7.5 7.5 0 0 1-12.6 5.5"/><polyline points="6.5,21 6.5,17 10.5,17"/></symbol>
+<symbol id="i-user-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6 18.2a6.5 6.5 0 0 1 12 0"/></symbol>
+<symbol id="i-building" viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="17" rx="1"/><line x1="2" y1="20.5" x2="22" y2="20.5"/><rect x="7.5" y="6.5" width="2.5" height="2.5"/><rect x="14" y="6.5" width="2.5" height="2.5"/><rect x="7.5" y="11.5" width="2.5" height="2.5"/><rect x="14" y="11.5" width="2.5" height="2.5"/><rect x="10" y="16.5" width="4" height="4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/><line x1="4.9" y1="4.9" x2="6.6" y2="6.6"/><line x1="17.4" y1="17.4" x2="19.1" y2="19.1"/><line x1="19.1" y1="4.9" x2="17.4" y2="6.6"/><line x1="6.6" y1="17.4" x2="4.9" y2="19.1"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="15" cy="18" r="1.2"/></symbol>
+<symbol id="i-bar-chart" viewBox="0 0 24 24"><line x1="3.5" y1="20.5" x2="20.5" y2="20.5"/><rect x="5.5" y="13" width="3.4" height="7.5" rx="0.8"/><rect x="10.3" y="8" width="3.4" height="12.5" rx="0.8"/><rect x="15.1" y="4" width="3.4" height="16.5" rx="0.8"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="4.5" x2="12" y2="19.5"/><line x1="4.5" y1="12" x2="19.5" y2="12"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4.2"/><line x1="11" y1="11" x2="20.5" y2="20.5"/><line x1="15.5" y1="15.5" x2="18.5" y2="12.5"/></symbol>
+<symbol id="i-graduation-cap" viewBox="0 0 24 24"><polygon points="12,4.5 21,9 12,13.5 3,9"/><path d="M6.5 10.5C6.5 13.6 9 15.8 12 15.8C15 15.8 17.5 13.6 17.5 10.5"/><line x1="18.5" y1="9.8" x2="18.5" y2="16"/><circle cx="18.5" cy="17" r="1"/></symbol>
+</defs></svg>
+
+<script src="app.js"></script>
+<script>
+  var table = document.getElementById('grades-table');
+
+  function recalcRow(row) {
+    var heads = Array.from(table.querySelectorAll('thead .eval-col'));
+    var inputs = Array.from(row.querySelectorAll('.note-input'));
+    var sum = 0, weight = 0;
+    inputs.forEach(function (input, i) {
+      var val = input.value.trim();
+      if (val === '') return;
+      var coeff = parseFloat(heads[i].getAttribute('data-coefficient')) || 1;
+      sum += parseFloat(val) * coeff;
+      weight += coeff;
+    });
+    var moyenne = weight > 0 ? sum / weight : null;
+    var cell = row.querySelector('.moyenne-cell strong');
+    cell.textContent = moyenne === null ? '—' : moyenne.toFixed(1).replace('.', ',');
+    return moyenne;
+  }
+
+  function recalcSummary() {
+    var moyennes = Array.from(table.querySelectorAll('tbody tr')).map(recalcRow).filter(function (m) { return m !== null; });
+    if (!moyennes.length) return;
+    var avg = moyennes.reduce(function (a, b) { return a + b; }, 0) / moyennes.length;
+    document.getElementById('gs-moyenne').textContent = avg.toFixed(1).replace('.', ',') + ' / 20';
+    document.getElementById('gs-max').textContent = Math.max.apply(null, moyennes).toFixed(1).replace(/\.0$/, '').replace('.', ',') + ' / 20';
+    document.getElementById('gs-min').textContent = Math.min.apply(null, moyennes).toFixed(1).replace(/\.0$/, '').replace('.', ',') + ' / 20';
+  }
+
+  table.addEventListener('input', function (e) {
+    if (e.target.classList.contains('note-input')) recalcSummary();
+  });
+  recalcSummary();
+
+  /* ---------- Ajouter une évaluation : nouvelle colonne dans le tableau ---------- */
+  var evalTypeSelect = document.getElementById('eval-type');
+  var evalCoeffInput = document.getElementById('eval-coeff');
+  var evalIntituleInput = document.getElementById('eval-intitule');
+
+  evalTypeSelect.addEventListener('change', function () {
+    var opt = evalTypeSelect.options[evalTypeSelect.selectedIndex];
+    evalCoeffInput.value = opt.getAttribute('data-coeff') || '1';
+  });
+
+  document.getElementById('eval-add').addEventListener('click', function () {
+    window.geniesoftOpenModal('modal-nouvelle-evaluation');
+  });
+
+  document.getElementById('eval-add-confirm').addEventListener('click', function () {
+    var intitule = evalIntituleInput.value.trim();
+    var coeff = parseFloat(evalCoeffInput.value) || 1;
+    if (!intitule) { evalIntituleInput.focus(); return; }
+
+    var th = document.createElement('th');
+    th.setAttribute('role', 'columnheader');
+    th.className = 'is-numeric eval-col';
+    th.setAttribute('data-coefficient', String(coeff));
+    th.innerHTML = '<span class="eval-col-head">' + intitule + ' /20<span class="text-xs">coeff. ' + coeff + '</span></span>';
+    table.querySelector('thead tr').insertBefore(th, table.querySelector('thead th:last-child'));
+
+    table.querySelectorAll('tbody tr').forEach(function (row) {
+      var td = document.createElement('td');
+      td.setAttribute('role', 'cell');
+      td.className = 'is-numeric';
+      td.setAttribute('data-label', intitule + ' /20');
+      var name = row.querySelector('.cell-primary-name').textContent;
+      td.innerHTML = '<input type="number" class="input note-input" min="0" max="20" step="0.5" aria-label="' + intitule + ' de ' + name + '">';
+      row.insertBefore(td, row.querySelector('td:last-child'));
+    });
+
+    window.geniesoftCloseModal('modal-nouvelle-evaluation');
+    recalcSummary();
+    geniesoftToast({ type: 'success', text: 'Évaluation « ' + intitule + ' » ajoutée.' });
+    evalIntituleInput.value = 'Devoir 3';
+  });
+
+  /* ---------- Enregistrer les notes ---------- */
+  var saveBtn = document.getElementById('save-grades');
+  if (saveBtn) {
+    saveBtn.addEventListener('click', function () {
+      saveBtn.classList.add('is-loading');
+      setTimeout(function () {
+        saveBtn.classList.remove('is-loading');
+        geniesoftToast({ type: 'success', text: '10 élèves · notes enregistrées pour 3ème A · Mathématiques.' });
+      }, 700);
+    });
+  }
+
+  /* ---------- Bulletins : génération par classe (démo) ---------- */
+  document.querySelectorAll('.bulletin-generate').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var classe = btn.getAttribute('data-classe');
+      if (btn.hasAttribute('data-classe-en-cours')) {
+        geniesoftToast({ type: 'success', text: 'Génération des bulletins T1 poursuivie pour ' + classe + '.' });
+      } else {
+        geniesoftToast({ type: 'danger', text: 'Impossible pour l\'instant : les notes de ' + classe + ' ne sont pas toutes saisies.' });
+      }
+    });
+  });
+</script>
+</body>
+</html>

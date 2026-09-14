@@ -1,0 +1,713 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Presences"
+             xmlns:services="using:GenieSoft.Client.Services"
+             x:Class="GenieSoft.Client.Views.Presences.PresencesView"
+             x:DataType="vm:PresencesViewModel">
+  <!-- Transcrit presences.html : en-tête de page, 2 onglets — "Faire l'appel"
+       et "Registre des absences" — TOUS DEUX réellement branchés sur l'Api
+       (contrairement à la maquette d'origine où rien n'était jamais
+       enregistré) : voir le commentaire de tête de PresencesViewModel pour
+       le détail du croisement Classes/Élèves/Inscriptions/Présences. La
+       sidebar est hors périmètre : cette vue est faite pour être enveloppée
+       dans un AppShell NavActif="presences" (voir MainViewModel.Ecrans),
+       jamais affichée seule.
+
+       L'eyebrow "96,4 % de présence aujourd'hui" reste TEXTE LITTÉRAL : ce
+       chiffre porterait sur TOUTES les classes de l'établissement pour le
+       jour même, une agrégation distincte des deux onglets (qui portent
+       chacun sur une classe/un sous-ensemble à la fois) — laissé en dur,
+       même politique que le graphique de tendance du Tableau de bord
+       (décision utilisateur : brancher ce qu'on a en main, laisser en dur le
+       reste). -->
+  <UserControl.DataContext>
+    <vm:PresencesViewModel />
+  </UserControl.DataContext>
+
+  <UserControl.Resources>
+    <!-- ItemContainerTheme partagé par les DEUX ListBox de cette vue
+         (LignesAppel et LignesRegistre) : le gabarit ne dépend d'aucun type
+         de donnée, seul le rendu de la ligne (posé par chaque DataTemplate)
+         varie — même patron que ConteneurLigneUtilisateur
+         (UtilisateursListeView.axaml), verrou D2 (ListBoxItem nu, tout le
+         rendu vit dans le Border de la ligne). -->
+    <ControlTheme x:Key="ConteneurLignePresence" TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <!-- Les quatre Style ci-dessous ne s'appliquent qu'au registre (onglet 2,
+         seul à porter data-row/row-actions/bulk-bar) : recopiés à l'identique
+         des listes précédentes (mêmes jetons, mêmes sélecteurs, mêmes
+         justifications déjà documentées là-bas). -->
+    <Style Selector="ListBoxItem:pointerover Border.data-row">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+    <Style Selector="Border.data-row.selectionnee">
+      <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+    </Style>
+    <Style Selector="Border.row-actions">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationFast}" Easing="{DynamicResource EaseStandard}" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Border.row-actions">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Border.bulk-bar Button:pointerover">
+      <Setter Property="Background" Value="#1FFBFAF7" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194), même gabarit que les modules
+         précédents. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .page-header (presences.html:78-83). Eyebrow IconAttendance +
+             "96,4 % de présence aujourd'hui" ; AUCUNE action ici (contrairement
+             à tous les modules de liste précédents) — les actions vivent
+             dans les onglets ("Enregistrer l'appel", "Filtrer"). -->
+        <controls:PageHeader Title="Présences">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconAttendance}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="96,4 % de présence aujourd'hui" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+        </controls:PageHeader>
+
+        <!-- .tabs (presences.html:85-88) : ControlTheme x:Type TabControl
+             déjà construit (Resources/Controls/Onglets.axaml), même patron
+             qu'ElevesFicheView (5 onglets là-bas, 2 ici). -->
+        <TabControl>
+
+          <!-- data-tab-panel="appel" (presences.html:91-289). -->
+          <TabItem Header="Faire l'appel">
+            <StackPanel>
+
+              <!-- .entry-toolbar (design-system.css:381-383 : flex-wrap,
+                   gap:space-4, margin-bottom:space-6) : en réalité une
+                   <section class="card card-pad entry-toolbar"> — Card+card-pad
+                   habituel, la disposition en 2 colonnes vient de
+                   Classes="form-grid" (déjà gap:Space4 sur les deux axes) plutôt
+                   que de reproduire flex-wrap littéralement. -->
+              <Border Classes="card card-pad">
+                <Border.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeBasse}"
+                           ConverterParameter="Space6" />
+                </Border.Margin>
+                <Grid Classes="form-grid">
+                  <!-- "Classe" : réel, chargé depuis GET /api/classes (remplace
+                       les 11 options figées de la maquette d'origine). -->
+                  <controls:Field Grid.Column="0" Grid.Row="0" Label="Classe">
+                    <ComboBox ItemsSource="{Binding ClassesDisponibles}"
+                              SelectedItem="{Binding ClasseSelectionnee}"
+                              HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate DataType="services:ClasseApiDto">
+                          <TextBlock Text="{Binding Nom}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </controls:Field>
+
+                  <!-- "Date" : DatePicker natif (même patron qu'ElevesNouveauView.
+                       DateNaissance), remplace le TextBox non câblé de la
+                       maquette d'origine — cette date pilote réellement quelle
+                       présence est chargée/enregistrée. -->
+                  <controls:Field Grid.Column="1" Grid.Row="0" Label="Date">
+                    <DatePicker SelectedDate="{Binding DateAppel}" HorizontalAlignment="Stretch" />
+                  </controls:Field>
+                </Grid>
+              </Border>
+
+              <!-- Chargement/erreur de l'onglet "Faire l'appel" (chargement
+                   initial de Classes/Élèves/Inscriptions/Présences). -->
+              <StackPanel IsVisible="{Binding EstChargementAppel}" Orientation="Horizontal"
+                          Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+                <StackPanel.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+                </StackPanel.Margin>
+                <controls:Spinner />
+                <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+              </StackPanel>
+
+              <controls:EmptyState IsVisible="{Binding AErreurAppel}"
+                                    Icon="{DynamicResource IconAlertCircle}"
+                                    Title="Impossible de charger l'appel"
+                                    Text="{Binding ErreurChargementAppel}" />
+
+              <StackPanel IsVisible="{Binding EstPretAppel}">
+
+              <!-- .simple-table (design-system.css:514-522), 2 colonnes
+                   "Élève"/"Présence" (:115-117) : ListBox+ItemContainerTheme
+                   (verrou D2) plutôt qu'un ItemsControl nu, car l'effectif réel
+                   d'une classe (~40-45 élèves) est du même ordre de grandeur que
+                   les listes déjà virtualisées — même si seules les 10
+                   premières lignes de la maquette (:122-270, sur 40 réelles,
+                   :276) sont transcrites ici. Colonnes dupliquées entre l'en-tête
+                   et le DataTemplate, même raison qu'ElevesFicheView pour son
+                   propre .simple-table (ColumnDefinitions n'est pas une
+                   ressource partageable). -->
+              <Border Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource LineBrush}"
+                      BorderThickness="1"
+                      CornerRadius="{DynamicResource RadiusCard}"
+                      ClipToBounds="True">
+                <StackPanel>
+                  <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="3*,2*">
+                      <TextBlock Grid.Column="0" Text="Élève" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                        <TextBlock.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                        </TextBlock.Padding>
+                      </TextBlock>
+                      <TextBlock Grid.Column="1" Text="Présence" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                        <TextBlock.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                        </TextBlock.Padding>
+                      </TextBlock>
+                    </Grid>
+                  </Border>
+
+                  <!-- tbody (presences.html:119-271). -->
+                  <ListBox ItemsSource="{Binding LignesAppel}"
+                           ItemContainerTheme="{StaticResource ConteneurLignePresence}"
+                           Background="Transparent"
+                           BorderThickness="0">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate DataType="vm:AppelLigne">
+                        <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                          <Grid ColumnDefinitions="3*,2*">
+
+                            <!-- .cell-primary (presences.html:123-125). -->
+                            <Border Grid.Column="0" VerticalAlignment="Center">
+                              <Border.Padding>
+                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                              </Border.Padding>
+                              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                                <Border Classes="avatar avatar-sm">
+                                  <TextBlock Text="{Binding Initiales}" />
+                                </Border>
+                                <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
+                                  <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
+                                  <TextBlock Classes="truncate xs" Text="{Binding Matricule}" />
+                                </StackPanel>
+                              </StackPanel>
+                            </Border>
+
+                            <!-- .btn-group.presence-group (:128-133,
+                                 design-system.css:248-252) — pas de vrai
+                                 btn-group CSS reproduit en Style partagé pour
+                                 seulement 3 boutons toujours dans le même
+                                 ordre : coins/chevauchement traités directement
+                                 sur chaque instance, comme les 2 exceptions
+                                 positionnelles des timelines d'ElevesFicheView.
+                                 MinWidth="64" (presences.css:5) et le "6" des
+                                 CornerRadius partiels (RadiusControl vaut 6,
+                                 Resources/Dimensions.axaml) sont deux littéraux
+                                 non tokenisés assumés, même esprit que
+                                 RessourceEnPaddingHorizontalVerticalFixe
+                                 ailleurs dans ce projet : CornerRadius étant une
+                                 struct à 4 champs, aucun DynamicResource
+                                 partiel n'est possible en XAML pur (même
+                                 contournement AVLN3000 que Thickness). -->
+                            <Border Grid.Column="1" VerticalAlignment="Center">
+                              <Border.Padding>
+                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                              </Border.Padding>
+                              <StackPanel Orientation="Horizontal" Spacing="0">
+                                <Button Classes="secondary sm" Classes.pressed="{Binding EstPresent}"
+                                        Content="Présent" MinWidth="64" CornerRadius="6,0,0,6"
+                                        Command="{Binding DefinirPresenceCommand}" CommandParameter="present" />
+                                <Button Classes="secondary sm" Classes.pressed="{Binding EstAbsent}"
+                                        Content="Absent" MinWidth="64" CornerRadius="0" Margin="-1,0,0,0"
+                                        Command="{Binding DefinirPresenceCommand}" CommandParameter="absent" />
+                                <Button Classes="secondary sm" Classes.pressed="{Binding EstRetard}"
+                                        Content="Retard" MinWidth="64" CornerRadius="0,6,6,0" Margin="-1,0,0,0"
+                                        Command="{Binding DefinirPresenceCommand}" CommandParameter="retard" />
+                              </StackPanel>
+                            </Border>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </StackPanel>
+              </Border>
+
+              <!-- .pagination (presences.html:275-277) : texte désormais
+                   dynamique (effectif réel de la classe choisie). -->
+              <TextBlock Classes="small" Text="{Binding TexteEffectifAppel}">
+                <TextBlock.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </TextBlock.Margin>
+              </TextBlock>
+
+              <!-- .grade-summary : désormais recalculé en direct depuis les
+                   statuts réels de LignesAppel (PresencesViewModel.
+                   RecalculerResumeAppel), pas le texte littéral de la
+                   maquette — les données sont maintenant réelles, contrairement
+                   à la maquette d'origine où rien n'était enregistré. -->
+              <Border Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusCard}">
+                <Border.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </Border.Margin>
+                <Border.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                           ConverterParameter="Space4,Space3" />
+                </Border.Padding>
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space6}">
+                  <TextBlock FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}"
+                             Text="{Binding TexteResumePresents}" />
+                  <TextBlock FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}"
+                             Text="{Binding TexteResumeAbsents}" />
+                  <TextBlock FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}"
+                             Text="{Binding TexteResumeRetards}" />
+                </StackPanel>
+              </Border>
+
+              <!-- .entry-actions (design-system.css:383, flex/justify-end,
+                   margin-top:space-4). "Enregistrer l'appel" est inerte : le
+                   setTimeout+toast du JS source (presences.html:551-560) est
+                   hors périmètre, comme tout enregistrement réel ailleurs. -->
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <StackPanel.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </StackPanel.Margin>
+                <Button Classes="primary" Command="{Binding EnregistrerAppelCommand}"
+                        IsEnabled="{Binding !EstEnregistrementAppelEnCours}">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconSm}" />
+                    <TextBlock Text="Enregistrer l'appel" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+
+              <TextBlock Classes="small" Text="{Binding StatutEnregistrementAppel}" HorizontalAlignment="Right"
+                         IsVisible="{Binding StatutEnregistrementAppel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
+                </TextBlock.Margin>
+              </TextBlock>
+              </StackPanel>
+            </StackPanel>
+          </TabItem>
+
+          <!-- data-tab-panel="registre" (presences.html:291-476). Reproduit
+               EXACTEMENT le patron UtilisateursListeView (toolbar+chip+
+               ListBox+dropdown+bulk-bar+pagination) : seules les colonnes et
+               les données changent. -->
+          <TabItem Header="Registre des absences">
+            <StackPanel>
+
+              <!-- .table-toolbar (presences.html:292-300). -->
+              <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                <Grid.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeBasse}"
+                           ConverterParameter="Space3" />
+                </Grid.Margin>
+
+                <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
+                  <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher un élève, une classe…">
+                    <TextBox.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                               ConverterParameter="Space8,Space3" />
+                    </TextBox.Padding>
+                  </TextBox>
+                  <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
+                                 Foreground="{DynamicResource InkFaintBrush}"
+                                 IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <controls:Icon.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                               ConverterParameter="Space3" />
+                    </controls:Icon.Margin>
+                  </controls:Icon>
+                </Grid>
+
+                <Button Grid.Column="1" Classes="secondary sm">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <controls:Icon Data="{DynamicResource IconFilter}" Size="{DynamicResource IconSm}" />
+                    <TextBlock Text="Filtrer" />
+                  </StackPanel>
+                </Button>
+
+                <!-- .table-toolbar-spacer (presences.html:298) : la colonne
+                     étoile ci-dessus en tient déjà lieu. -->
+
+                <!-- .table-result-count (:299) : désormais le vrai nombre de
+                     lignes du registre (pas de vrai tri/filtre câblé derrière,
+                     même simplification que les listes précédentes). -->
+                <TextBlock Grid.Column="3" Classes="small" Text="{Binding NombreLignesRegistre}" VerticalAlignment="Center" />
+              </Grid>
+
+              <!-- Chargement/erreur de l'onglet "Registre des absences". -->
+              <StackPanel IsVisible="{Binding EstChargementRegistre}" Orientation="Horizontal"
+                          Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+                <StackPanel.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+                </StackPanel.Margin>
+                <controls:Spinner />
+                <TextBlock Classes="small" Text="Chargement du registre…" VerticalAlignment="Center" />
+              </StackPanel>
+
+              <controls:EmptyState IsVisible="{Binding AErreurRegistre}"
+                                    Icon="{DynamicResource IconAlertCircle}"
+                                    Title="Impossible de charger le registre"
+                                    Text="{Binding ErreurChargementRegistre}" />
+
+              <!-- .table-filters (presences.html:302-304) : UN SEUL chip,
+                   "Justification : En attente". -->
+              <StackPanel IsVisible="{Binding EstPretRegistre}" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <StackPanel.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeBasse}"
+                           ConverterParameter="Space3" />
+                </StackPanel.Margin>
+                <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreJustificationVisible}" Retire="SurRetraitFiltreJustification">
+                  <TextBlock Text="Justification : En attente" />
+                </controls:Chip>
+              </StackPanel>
+
+              <!-- .table-scroll (presences.html:306, design-system.css:451). -->
+              <Border IsVisible="{Binding EstPretRegistre}"
+                      MinWidth="{DynamicResource TableMinW}"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource LineBrush}"
+                      BorderThickness="1"
+                      CornerRadius="{DynamicResource RadiusCard}"
+                      ClipToBounds="True">
+                <StackPanel>
+
+                  <!-- thead (presences.html:308-317). 7 colonnes : case à
+                       cocher, Élève, Classe, Date, Type, Justification,
+                       actions. Élève porte le tri visuel actif (chevron-up
+                       sage, :311), Date et Justification portent un bouton de
+                       tri inactif (icône sort grise, :313/:315) ; Classe et
+                       Type sont de simples en-têtes sans bouton (:312/:314) —
+                       reproduit fidèlement la maquette (pas de simplification
+                       supplémentaire par rapport à UtilisateursListeView : ici
+                       les boutons de tri visuels EXISTENT bel et bien sur 3
+                       colonnes dans le HTML source). Aucun vrai tri derrière. -->
+                  <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                          BorderBrush="{DynamicResource LineBrush}"
+                          BorderThickness="0,0,0,1"
+                          Height="{DynamicResource RowHeightHeader}">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition>
+                          <ColumnDefinition.Width>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                          </ColumnDefinition.Width>
+                        </ColumnDefinition>
+                        <ColumnDefinition Width="2.2*" />
+                        <ColumnDefinition Width="1*" />
+                        <ColumnDefinition Width="1.1*" />
+                        <ColumnDefinition Width="0.9*" />
+                        <ColumnDefinition Width="1.3*" />
+                        <ColumnDefinition>
+                          <ColumnDefinition.Width>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                          </ColumnDefinition.Width>
+                        </ColumnDefinition>
+                      </Grid.ColumnDefinitions>
+
+                      <CheckBox Grid.Column="0" MinHeight="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                IsChecked="{Binding ToutSelectionneRegistre}" />
+
+                      <!-- Élève (:311) : tri visuel actif, chevron-up sage. -->
+                      <Border Grid.Column="1" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                          <TextBlock Text="Élève" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                          <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
+                        </StackPanel>
+                      </Border>
+
+                      <Border Grid.Column="2" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Text="Classe" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                      </Border>
+
+                      <!-- Date (:313) : bouton de tri inactif. -->
+                      <Border Grid.Column="3" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                          <TextBlock Text="Date" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                          <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
+                        </StackPanel>
+                      </Border>
+
+                      <Border Grid.Column="4" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Text="Type" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                      </Border>
+
+                      <!-- Justification (:315) : bouton de tri inactif. -->
+                      <Border Grid.Column="5" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                          <TextBlock Text="Justification" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                          <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
+                        </StackPanel>
+                      </Border>
+
+                      <!-- Colonne 6 (:316, col-tap) : aucun texte. -->
+                    </Grid>
+                  </Border>
+
+                  <!-- tbody (presences.html:319-448). Verrou D2 : ListBox
+                       (VirtualizingStackPanel), jamais un ItemsControl nu.
+                       x:Name nécessaire pour que le DataTemplate (dont le
+                       DataContext est une AbsenceLigne) puisse remonter au
+                       PresencesViewModel — même patron que ParametresView.
+                       RetirerTrimestreCommand (ElementName). -->
+                  <ListBox x:Name="ListeRegistre"
+                           ItemsSource="{Binding LignesRegistre}"
+                           ItemContainerTheme="{StaticResource ConteneurLignePresence}"
+                           Background="Transparent"
+                           BorderThickness="0"
+                           SelectionMode="Multiple">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate DataType="vm:AbsenceLigne">
+                        <Border Classes="data-row" Classes.selectionnee="{Binding EstSelectionne}"
+                                Height="{DynamicResource RowHeightComfortable}"
+                                BorderBrush="{DynamicResource LineBrush}"
+                                BorderThickness="0,0,0,1">
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition>
+                                <ColumnDefinition.Width>
+                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                                </ColumnDefinition.Width>
+                              </ColumnDefinition>
+                              <ColumnDefinition Width="2.2*" />
+                              <ColumnDefinition Width="1*" />
+                              <ColumnDefinition Width="1.1*" />
+                              <ColumnDefinition Width="0.9*" />
+                              <ColumnDefinition Width="1.3*" />
+                              <ColumnDefinition>
+                                <ColumnDefinition.Width>
+                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                                </ColumnDefinition.Width>
+                              </ColumnDefinition>
+                            </Grid.ColumnDefinitions>
+
+                            <CheckBox Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      IsChecked="{Binding EstSelectionne}" />
+
+                            <!-- .cell-primary (presences.html:324-326). -->
+                            <Border Grid.Column="1" VerticalAlignment="Center">
+                              <Border.Padding>
+                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                              </Border.Padding>
+                              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                                <Border Classes="avatar avatar-sm">
+                                  <TextBlock Text="{Binding Initiales}" />
+                                </Border>
+                                <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
+                                  <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
+                                  <TextBlock Classes="truncate xs" Text="{Binding Matricule}" />
+                                </StackPanel>
+                              </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="2" VerticalAlignment="Center">
+                              <Border.Padding>
+                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                              </Border.Padding>
+                              <TextBlock Classes="truncate" Text="{Binding Classe}" />
+                            </Border>
+
+                            <Border Grid.Column="3" VerticalAlignment="Center">
+                              <Border.Padding>
+                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                              </Border.Padding>
+                              <TextBlock Classes="truncate" Text="{Binding Date}" />
+                            </Border>
+
+                            <!-- Type (:330/346/etc.) : badge warn "Absence" /
+                                 badge info "Retard". -->
+                            <Border Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Left">
+                              <Border.Padding>
+                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                              </Border.Padding>
+                              <controls:Badge Classes.warn="{Binding TypeEstAbsence}" Classes.info="{Binding TypeEstRetard}"
+                                              Content="{Binding TypeLibelle}" />
+                            </Border>
+
+                            <!-- Justification (:331/395/427) : badge neutral
+                                 "En attente" / badge success "Justifiée" /
+                                 badge danger "Non justifiée". -->
+                            <Border Grid.Column="5" VerticalAlignment="Center" HorizontalAlignment="Left">
+                              <Border.Padding>
+                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                              </Border.Padding>
+                              <controls:Badge Classes.neutral="{Binding EstEnAttente}" Classes.success="{Binding EstJustifiee}" Classes.danger="{Binding EstDelaiDepasse}"
+                                              Content="{Binding JustificationLibelle}" />
+                            </Border>
+
+                            <!-- .row-actions (presences.html:332-334/396-398/
+                                 412-414/428-430/444-446) — dropdown à 3 ÉTATS,
+                                 pas le même contenu partout (contrairement à
+                                 UtilisateursListeView où le dropdown est
+                                 identique sur toutes les lignes) :
+                                   - En attente (lignes 1-4) : 2 items —
+                                     "Marquer comme justifiée" (réellement câblé,
+                                     PresencesViewModel.MarquerJustifiee) +
+                                     "Voir la fiche élève".
+                                   - Justifiée (lignes 5-6) : 1 seul item —
+                                     "Voir la fiche élève".
+                                   - Non justifiée (lignes 7-8) : 1 seul item
+                                     "Voir la fiche élève" + un TextBlock "Délai
+                                     dépassé" À CÔTÉ du bouton "..." (:428).
+                                 Un seul Flyout avec des IsVisible bindés sur
+                                 EstEnAttente/EstDelaiDepasse (AbsenceLigne),
+                                 pas 3 DataTemplate différents. -->
+                            <Border Grid.Column="6" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
+                              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                <TextBlock Classes="xs" Text="Délai dépassé" Foreground="{DynamicResource InkMutedBrush}"
+                                           IsVisible="{Binding EstDelaiDepasse}" VerticalAlignment="Center" />
+                                <Button Classes="ghost icon sm">
+                                  <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+                                  <Button.Flyout>
+                                    <Flyout>
+                                      <StackPanel>
+                                        <Button Classes="dropdown-item" IsVisible="{Binding EstEnAttente}"
+                                                Command="{Binding ((vm:PresencesViewModel)DataContext).MarquerJustifieeCommand, ElementName=ListeRegistre}"
+                                                CommandParameter="{Binding}">
+                                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                            <controls:Icon Data="{DynamicResource IconCheck}" />
+                                            <TextBlock Text="Marquer comme justifiée" />
+                                          </StackPanel>
+                                        </Button>
+                                        <!-- "Voir la fiche élève" cible eleves.html,
+                                             hors périmètre (navigation réelle
+                                             différée) — inerte, présent dans
+                                             les 3 états. -->
+                                        <Button Classes="dropdown-item">
+                                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                            <controls:Icon Data="{DynamicResource IconUsers}" />
+                                            <TextBlock Text="Voir la fiche élève" />
+                                          </StackPanel>
+                                        </Button>
+                                      </StackPanel>
+                                    </Flyout>
+                                  </Button.Flyout>
+                                </Button>
+                              </StackPanel>
+                            </Border>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </StackPanel>
+              </Border>
+
+              <!-- .pagination (presences.html:463-465) : texte désormais
+                   dynamique (PresencesViewModel.TexteEnTeteRegistre). -->
+              <TextBlock Classes="small" Text="{Binding TexteEnTeteRegistre}" IsVisible="{Binding EstPretRegistre}">
+                <TextBlock.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </TextBlock.Margin>
+              </TextBlock>
+
+              <TextBlock Classes="small" Text="{Binding StatutActionRegistre}"
+                         IsVisible="{Binding StatutActionRegistre, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
+                </TextBlock.Margin>
+              </TextBlock>
+
+              <!-- .bulk-bar (presences.html:467-473). Seule visibilité
+                   réellement câblée à l'état des cases à cocher — même patron
+                   que les listes précédentes. "Marquer comme justifiées"
+                   (:470) remplace "Exporter" ; "Annuler" est identique. -->
+              <Border Classes="bulk-bar"
+                      IsVisible="{Binding BarreSelectionRegistreVisible}"
+                      Background="{DynamicResource Sage700Brush}"
+                      TextElement.Foreground="{DynamicResource PaperBrush}"
+                      CornerRadius="{DynamicResource RadiusCard}"
+                      BoxShadow="{DynamicResource ShadowFloat}">
+                <Border.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                           ConverterParameter="Space4,Space3" />
+                </Border.Padding>
+                <Border.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </Border.Margin>
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <TextBlock Grid.Column="0" Text="{Binding TexteSelectionRegistre}"
+                             FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
+                             VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <!-- "Marquer comme justifiées" en masse : réellement
+                         câblé (PresencesViewModel.MarquerSelectionJustifiees),
+                         une requête POST .../justifier par ligne sélectionnée
+                         (l'Api n'expose pas d'action en masse). -->
+                    <Button Classes="sm" Command="{Binding MarquerSelectionJustifieesCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconSm}" />
+                        <TextBlock Text="Marquer comme justifiées" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="sm" Content="Annuler" Command="{Binding AnnulerSelectionRegistreCommand}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </StackPanel>
+          </TabItem>
+        </TabControl>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

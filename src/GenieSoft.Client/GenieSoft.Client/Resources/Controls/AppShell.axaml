@@ -1,0 +1,281 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:GenieSoft.Client.Controls"
+                    xmlns:conv="using:GenieSoft.Client.Converters">
+
+  <conv:RessourceEnGeometrie x:Key="RessourceEnGeometrie" />
+  <conv:RessourceEnGridLength x:Key="RessourceEnGridLength" />
+  <conv:RessourcesEnPaddingHorizontalHautBas x:Key="RessourcesEnPaddingHorizontalHautBas" />
+  <conv:RessourcesEnMargeHorizontaleEtBasse x:Key="RessourcesEnMargeHorizontaleEtBasse" />
+
+  <!-- §3, design-system.css:72-186 (tâche « coquille + primitives », P2a).
+       Grid deux colonnes (SidebarW puis *) : sidebar en colonne 0, Content
+       (la page hôte) en colonne 1 — c'est TOUT ce qu'un futur écran métier
+       aura à faire pour obtenir la coquille complète (voir Views/
+       ShellDemoView.axaml pour l'usage le plus simple possible).
+
+       RowDefinitions du panneau sidebar : "Auto,Auto,*,Auto" (marque,
+       recherche, nav scrollable, pied de page) plutôt que le
+       grid-template-rows:"auto 1fr auto" à 3 pistes du CSS (:85) : la
+       maquette a 4 enfants directs (sidebar-brand, sidebar-search,
+       sidebar-nav, sidebar-footer) contre seulement 3 pistes déclarées, ce
+       qui suppose un regroupement implicite (marque+recherche dans une même
+       piste) que le HTML brut ne rend pas explicite. Plutôt que deviner ce
+       regroupement, 4 pistes explicites reproduisent le résultat visuel
+       voulu sans ambiguïté : marque et recherche à hauteur fixe, nav seule
+       piste flexible (scroll), pied de page à hauteur fixe. -->
+  <ControlTheme x:Key="{x:Type controls:AppShell}" TargetType="controls:AppShell">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition>
+              <ColumnDefinition.Width>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnGridLength}"
+                         ConverterParameter="SidebarW" />
+              </ColumnDefinition.Width>
+            </ColumnDefinition>
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+
+          <!-- .sidebar (:83-90). Position sticky/hauteur pleine page : sans
+               objet en Avalonia (pas de défilement de page à l'anglaise),
+               le Grid parent suffit déjà à occuper toute la hauteur
+               disponible. -->
+          <Border Grid.Column="0"
+                  Background="{DynamicResource SurfaceBrush}"
+                  BorderBrush="{DynamicResource LineBrush}"
+                  BorderThickness="0,0,1,0">
+            <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+              <!-- .sidebar-brand (:91-101). "G" recopié tel quel
+                   (sidebar-brand-mark, eleves.html:18) : la maquette ne
+                   tokenise jamais l'initiale de marque, c'est un texte
+                   libre comme "GénieSoft" juste à côté. -->
+              <StackPanel Grid.Row="0"
+                          Orientation="Horizontal"
+                          Spacing="{DynamicResource Space3}"
+                          VerticalAlignment="Center">
+                <StackPanel.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                           ConverterParameter="Space4,Space6,Space4" />
+                </StackPanel.Margin>
+                <Border Width="{DynamicResource BrandMark}"
+                        Height="{DynamicResource BrandMark}"
+                        CornerRadius="{DynamicResource RadiusControl}"
+                        Background="{DynamicResource Sage600Brush}">
+                  <TextBlock Text="G"
+                             Foreground="{DynamicResource PaperBrush}"
+                             FontWeight="{DynamicResource WeightBold}"
+                             FontSize="{DynamicResource TextMd}"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="GénieSoft"
+                           FontWeight="{DynamicResource WeightSemibold}"
+                           FontSize="{DynamicResource TextMd}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+
+              <!-- .sidebar-search (:106-116). Visuel seulement : aucune
+                   palette de commandes réelle derrière (hors périmètre de
+                   cette tâche, voir Controls/AppShell.cs). Aucun Command
+                   posé : un Button sans Command est déjà inerte au clic,
+                   nul besoin de le désactiver (IsEnabled=False changerait
+                   son rendu via le ^:disabled de Button.axaml, ce que le
+                   CSS ne demande pas ici). -->
+              <Button Grid.Row="1" Classes="sidebar-search">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                  <controls:Icon Grid.Column="0" Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Grid.Column="1" Text="Rechercher…" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                  <TextBlock Grid.Column="2" Text="⌘K" FontSize="{DynamicResource TextXs}" VerticalAlignment="Center" />
+                </Grid>
+              </Button>
+
+              <!-- .sidebar-nav (:118). overflow-y:auto -> ScrollViewer. -->
+              <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{TemplateBinding NavGroupsAffiches}">
+                  <ItemsControl.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                             ConverterParameter="Space3,Space2,Space2" />
+                  </ItemsControl.Padding>
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <!-- .nav-group + .nav-group (:119) : margin-top:space-4
+                           entre groupes, jamais avant le premier -->
+                      <StackPanel Spacing="{DynamicResource Space4}" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="controls:NavGroupeAffiche">
+                      <StackPanel>
+                        <!-- .nav-group-label (:120) : absent pour le premier
+                             groupe (Tableau de bord, eleves.html:27-28) —
+                             color:ink-faint, weight-medium, PAS la classe de
+                             texte "xs" (Resources/Text.axaml), qui pose
+                             ink-muted, une couleur différente. -->
+                        <TextBlock Text="{Binding Libelle}"
+                                   FontSize="{DynamicResource TextXs}"
+                                   FontWeight="{DynamicResource WeightMedium}"
+                                   Foreground="{DynamicResource InkFaintBrush}"
+                                   IsVisible="{Binding Libelle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                          <TextBlock.Margin>
+                            <Binding RelativeSource="{RelativeSource Self}"
+                                     Converter="{StaticResource RessourcesEnMargeHorizontaleEtBasse}"
+                                     ConverterParameter="Space3,Space1" />
+                          </TextBlock.Margin>
+                        </TextBlock>
+                        <ItemsControl ItemsSource="{Binding Elements}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="controls:NavElementAffiche">
+                              <!-- .nav-item (:123-138), voir
+                                   AppShellStyles.axaml pour le style de
+                                   base. Classes.actif bascule "actif" selon
+                                   EstActif (déjà résolu par AppShell.cs,
+                                   voir son commentaire de tête) — jamais de
+                                   comparaison de chaîne ici. -->
+                              <Button Classes="nav-item"
+                                      Classes.actif="{Binding EstActif}"
+                                      Command="{Binding $parent[controls:AppShell].NaviguerCommand}"
+                                      CommandParameter="{Binding Cle}">
+                                <Grid ColumnDefinitions="3,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                                  <!-- .nav-item.is-active::before (:134-137).
+                                       Colonne fixe 3px (jamais Auto) pour
+                                       que la présence/absence de la barre ne
+                                       décale jamais l'icône selon l'état
+                                       actif — voir AppShellStyles.axaml pour
+                                       la justification complète de cet
+                                       écart au ::before/position:absolute
+                                       d'origine. -->
+                                  <Border Grid.Column="0"
+                                          Width="3"
+                                          Height="{DynamicResource Space4}"
+                                          CornerRadius="{DynamicResource RadiusPill}"
+                                          Background="{DynamicResource HoneyBrush}"
+                                          VerticalAlignment="Center"
+                                          IsVisible="{Binding EstActif}" />
+                                  <controls:Icon Grid.Column="1"
+                                                  Data="{Binding IconeCle, Converter={StaticResource RessourceEnGeometrie}}" />
+                                  <TextBlock Grid.Column="2"
+                                             Classes="truncate"
+                                             Text="{Binding Libelle}"
+                                             VerticalAlignment="Center" />
+                                  <Border Grid.Column="3"
+                                          Classes="nav-item-badge"
+                                          VerticalAlignment="Center"
+                                          IsVisible="{Binding Badge, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <TextBlock Text="{Binding Badge}" />
+                                  </Border>
+                                </Grid>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+
+              <!-- .sidebar-footer (:145). Statut de synchronisation
+                   (statique, voir AppShellStyles.axaml) puis sélecteur
+                   d'organisation ouvrant le Flyout (eleves.html:61-67). -->
+              <StackPanel Grid.Row="3" Spacing="{DynamicResource Space2}">
+                <StackPanel.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                           ConverterParameter="Space3,Space3,Space3" />
+                </StackPanel.Margin>
+
+                <Border Classes="sync-status">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
+                    <controls:Icon Data="{DynamicResource IconCloudCheck}"
+                                    Size="{DynamicResource IconSm}"
+                                    Foreground="{DynamicResource Sage600Brush}" />
+                    <TextBlock Text="Synchronisé à l'instant"
+                               FontSize="{DynamicResource TextSm}"
+                               Foreground="{DynamicResource InkMutedBrush}"
+                               VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+
+                <!-- .org-switcher (:158-163) déclenche le Flyout ; son
+                     contenu (:61-66) reprend Mon profil / Changer
+                     d'établissement / bascule de thème (inerte, voir plus
+                     bas) / séparateur / Se déconnecter (danger). Placement
+                     "TopEdgeAlignedLeft" : le CSS ouvre ce dropdown vers le
+                     HAUT (:186, bottom: calc(100% + space-1)), pas vers le
+                     bas comme un Flyout par défaut — seul dropdown de toute
+                     la coquille dans ce cas, les autres s'ouvriraient sous
+                     leur déclencheur. -->
+                <Button Classes="org-switcher">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                    <Border Grid.Column="0" Classes="avatar">
+                      <TextBlock Text="HG" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center" MinWidth="0">
+                      <TextBlock Classes="truncate" Text="Halima Garba"
+                                 FontSize="{DynamicResource TextSm}"
+                                 FontWeight="{DynamicResource WeightMedium}" />
+                      <TextBlock Classes="truncate" Text="Secrétariat"
+                                 FontSize="{DynamicResource TextXs}"
+                                 Foreground="{DynamicResource InkFaintBrush}" />
+                    </StackPanel>
+                    <controls:Icon Grid.Column="2" Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconSm}" />
+                  </Grid>
+                  <Button.Flyout>
+                    <Flyout Placement="TopEdgeAlignedLeft">
+                      <StackPanel>
+                        <Button Classes="dropdown-item">
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                            <controls:Icon Data="{DynamicResource IconUserCircle}" />
+                            <TextBlock Text="Mon profil" />
+                          </StackPanel>
+                        </Button>
+                        <Button Classes="dropdown-item">
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                            <controls:Icon Data="{DynamicResource IconBuilding}" />
+                            <TextBlock Text="Changer d'établissement" />
+                          </StackPanel>
+                        </Button>
+                        <!-- Bascule de thème : aucun mécanisme de bascule de
+                             thème n'existe encore ailleurs dans le projet
+                             (recherché avant d'écrire ceci — seul
+                             RequestedThemeVariant="Default" figé dans
+                             App.axaml). Construire cette logique serait hors
+                             périmètre de cette tâche (l'énoncé l'exclut
+                             explicitement) : le bouton reste visuellement
+                             présent, sans Command, donc inerte au clic —
+                             comme .sidebar-search plus haut. -->
+                        <Button Classes="dropdown-item">
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                            <controls:Icon Data="{DynamicResource IconMoon}" />
+                            <TextBlock Text="Thème sombre" />
+                          </StackPanel>
+                        </Button>
+                        <Border Classes="dropdown-sep" />
+                        <Button Classes="dropdown-item danger">
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                            <controls:Icon Data="{DynamicResource IconLogOut}" />
+                            <TextBlock Text="Se déconnecter" />
+                          </StackPanel>
+                        </Button>
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <!-- .main-content (:189) : la page hôte, telle quelle. -->
+          <ContentPresenter Grid.Column="1"
+                             Content="{TemplateBinding Content}" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

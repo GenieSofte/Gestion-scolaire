@@ -1,0 +1,233 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
+             x:Class="GenieSoft.Client.Views.Documents.RecuView"
+             x:DataType="vm:RecuViewModel">
+  <!-- Transcrit recu.html (214 lignes, main.main-content) : fil d'Ariane,
+       en-tête de page, DocSheet (en-tête d'établissement + tableau de
+       paiement + solde restant + signatures). La sidebar (lignes 16—69) est
+       hors périmètre : cette vue est faite pour être enveloppée dans un
+       AppShell NavActif="eleves" (voir MainViewModel.Ecrans), jamais
+       affichée seule.
+
+       Document imprimable le plus simple de toute la Phase G (recu.css, 5
+       lignes) — réutilise INTÉGRALEMENT doc-sheet/doc-letterhead/
+       doc-info-grid (Phase F1) ET doc-signatures (Phase G2). Aucune
+       extension de patron partagé nécessaire. -->
+  <UserControl.DataContext>
+    <vm:RecuViewModel />
+  </UserControl.DataContext>
+
+  <ScrollViewer>
+    <!-- .page (design-system.css:190—194), même idiome
+         qu'EmploiDuTempsView/ElevesFicheView. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .breadcrumb (:78—83) : "Élèves" cible eleves.html, "Aminata
+             Souleymane" cible eleves-fiche.html, tous deux inertes. -->
+        <controls:Breadcrumb Items="{Binding FilAriane}">
+          <controls:Breadcrumb.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space2" />
+          </controls:Breadcrumb.Margin>
+        </controls:Breadcrumb>
+
+        <!-- .page-header (:86—94) : eyebrow icône+texte "Versement 2 sur 3",
+             titre "Reçu de paiement", 2 actions (ghost "Retour à la fiche"
+             inerte, primary "Imprimer" inerte). -->
+        <controls:PageHeader Title="Reçu de paiement">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconWallet}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Versement 2 sur 3" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+          <controls:PageHeader.Actions>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+              <Button Classes="ghost" Content="Retour à la fiche" />
+              <Button Classes="primary">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconPrinter}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Imprimer" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </controls:PageHeader.Actions>
+        </controls:PageHeader>
+
+        <!-- article.doc-sheet (:97—145). -->
+        <Border Classes="doc-sheet">
+          <StackPanel>
+
+            <!-- header.doc-letterhead (:98—106) : patron F1 réutilisé tel
+                 quel. "REÇU DE PAIEMENT" en majuscules écrites en dur. -->
+            <Border Classes="doc-letterhead">
+              <StackPanel HorizontalAlignment="Center">
+                <TextBlock Classes="doc-etab-name" Text="Complexe Scolaire Le Sahel" TextAlignment="Center" />
+                <TextBlock Classes="doc-etab-detail" Text="Niamey, Niger · Code établissement NE-NIA-00214" TextAlignment="Center" />
+                <StackPanel Classes="doc-title-row">
+                  <!-- Majuscules écrites en dur, même raison qu'EmploiDuTempsView. -->
+                  <TextBlock Classes="doc-title" Text="REÇU DE PAIEMENT" TextAlignment="Center" />
+                  <TextBlock Classes="doc-period" Text="N° REC-2026-000118 · 2 septembre 2026" TextAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- dl.info-grid.doc-info-grid (:108—112) : 4 paires -> 2
+                 colonnes x 2 lignes pleines. Margin bas Space6. -->
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+                  ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+              <Grid.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeBasse}"
+                         ConverterParameter="Space6" />
+              </Grid.Margin>
+              <StackPanel Grid.Row="0" Grid.Column="0" Spacing="0">
+                <TextBlock Classes="xs" Text="Élève" />
+                <TextBlock Classes="body" Text="Aminata Souleymane" />
+              </StackPanel>
+              <StackPanel Grid.Row="0" Grid.Column="1" Spacing="0">
+                <TextBlock Classes="xs" Text="Matricule" />
+                <TextBlock Classes="body" Text="NE-LSA-2026-0107" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="0" Spacing="0">
+                <TextBlock Classes="xs" Text="Classe" />
+                <TextBlock Classes="body" Text="3ème A" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="1" Spacing="0">
+                <TextBlock Classes="xs" Text="Mode de paiement" />
+                <TextBlock Classes="body" Text="Airtel Money" />
+              </StackPanel>
+            </Grid>
+
+            <!-- table.simple-table (:115—135, design-system.css:512—522) :
+                 UNE seule ligne de données fixe — écrite directement en
+                 XAML, pas d'ItemsControl pour une donnée unique, même idiome
+                 qu'EmploiDuTempsView pour son contenu entièrement statique. -->
+            <Border Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource RadiusCard}"
+                    ClipToBounds="True">
+              <StackPanel>
+
+                <!-- thead (:118—121). is-numeric = HorizontalAlignment=Right. -->
+                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <Grid ColumnDefinitions="*,1*">
+                    <TextBlock Grid.Column="0" Text="Motif" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                    <TextBlock Grid.Column="1" Text="Montant" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                  </Grid>
+                </Border>
+
+                <!-- tbody (:124—127). UNE seule ligne fixe. -->
+                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <Grid ColumnDefinitions="*,1*">
+                    <TextBlock Grid.Column="0" Text="Frais de scolarité 2026-2027 — Versement 2 sur 3" VerticalAlignment="Center">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                    <TextBlock Grid.Column="1" Text="60 000 FCFA" HorizontalAlignment="Right" VerticalAlignment="Center">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                  </Grid>
+                </Border>
+
+                <!-- tfoot, ligne "Total réglé" (:130—133) : filet HAUT 2px
+                     LineBrush (au lieu du filet bas 1px habituel), pas de
+                     filet bas, texte WeightSemibold. -->
+                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,2,0,0">
+                  <Grid ColumnDefinitions="*,1*">
+                    <TextBlock Grid.Column="0" Text="Total réglé" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                    <TextBlock Grid.Column="1" HorizontalAlignment="Right" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                      <Run Text="60 000 FCFA" />
+                    </TextBlock>
+                  </Grid>
+                </Border>
+
+              </StackPanel>
+            </Border>
+
+            <!-- .receipt-balance (html:138, recu.css:4—5) : "Solde restant sur
+                 l'année scolaire : " (InkMutedBrush) + "60 000 FCFA"
+                 (InkBrush ET WeightBold — recu.css:5 pose `.receipt-balance
+                 strong { color: var(ink) }`, qui ne fait qu'AJOUTER une
+                 couleur : le <strong> HTML reste gras par défaut du
+                 navigateur (UA stylesheet, font-weight:bold), même sans
+                 règle "strong {}" dans design-system.css — même précédent
+                 déjà établi et documenté dans TableauDeBordView.axaml pour
+                 un <strong> nu comparable ("47 élèves"), reproduit ici par
+                 FontWeight=WeightBold en plus du Foreground) +
+                 " — versement 3 sur 3, échéance 15 décembre 2026."
+                 (InkMutedBrush).
+                 TextBlock.Classes="body" reproduit .text-body
+                 (design-system.css:65 — TextBase, héritée). Margin top Space4
+                 (recu.css:4 — margin-top: var(space-4)). Foreground par
+                 défaut sur le TextBlock = InkMutedBrush (voir doc-info-grid
+                 hérité de BulletinView, qui pose Classes="xs" sur le label
+                 et Classes="body" sur la valeur, et en Avalonia les Classes
+                 "xs" posent Foreground=InkMutedBrush via Text.axaml:43).
+                 Ici, le TextBlock entier est en InkMutedBrush (aucune classe,
+                 juste l'héritage du StackPanel doc-sheet qui n'impose rien),
+                 donc il faut le poser explicitement sur le TextBlock. -->
+            <TextBlock Classes="body" Foreground="{DynamicResource InkMutedBrush}">
+              <TextBlock.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeHaute}"
+                         ConverterParameter="Space4" />
+              </TextBlock.Margin>
+              <Run Text="Solde restant sur l'année scolaire : " />
+              <Run Text="60 000 FCFA" Foreground="{DynamicResource InkBrush}" FontWeight="{DynamicResource WeightBold}" />
+              <Run Text=" — versement 3 sur 3, échéance 15 décembre 2026." />
+            </TextBlock>
+
+            <!-- .doc-signatures (:140—144, patron construit en G2, réutilisé
+                 TEL QUEL) : 3 .doc-signature — "Halima Garba, Secrétariat",
+                 "Amadou Souley, Directeur", "Parent ou tuteur". -->
+            <Grid Classes="doc-signatures" ColumnDefinitions="*,*,*">
+              <StackPanel Grid.Column="0" Classes="doc-signature">
+                <Border Classes="doc-signature-line" />
+                <TextBlock Classes="xs" Text="Halima Garba, Secrétariat" TextAlignment="Center" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Classes="doc-signature">
+                <Border Classes="doc-signature-line" />
+                <TextBlock Classes="xs" Text="Amadou Souley, Directeur" TextAlignment="Center" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Classes="doc-signature">
+                <Border Classes="doc-signature-line" />
+                <TextBlock Classes="xs" Text="Parent ou tuteur" TextAlignment="Center" />
+              </StackPanel>
+            </Grid>
+
+          </StackPanel>
+        </Border>
+
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

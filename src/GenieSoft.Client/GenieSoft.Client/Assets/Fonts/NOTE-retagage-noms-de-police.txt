@@ -1,0 +1,35 @@
+NOTE — nommage de famille des fichiers Public Sans dans ce dossier
+====================================================================
+
+Si vous êtes en train de régénérer ce dossier depuis
+PLAN/prototype/fonts/ avec un simple `cp`, LISEZ CECI D'ABORD.
+
+Fichiers concernés : PublicSans-Medium.otf et PublicSans-SemiBold.otf
+
+NE PAS copier ces deux fichiers directement depuis PLAN/prototype/fonts/.
+Utiliser à la place :
+
+    python3 tools/embarquer-public-sans.py
+
+(depuis la racine du dépôt ; nécessite `pip install fonttools`.)
+
+Pourquoi : les fichiers sources déclarent, pour ces deux graisses non
+RIBBI, un nom de famille "legacy" distinct ("Public Sans Medium" /
+"Public Sans SemiBold" au lieu de "Public Sans"). C'est une convention
+OpenType légitime, mais Avalonia/Skia rapporte ce nom via
+GlyphTypeface.FamilyName, ce qui fait échouer
+TypographieTests.LesQuatreGraissesSontDistinctes (le glyphe résolu
+pour Medium/SemiBold semble alors appartenir à une autre police que
+"Public Sans"). Le script ci-dessus copie les 4 fichiers et retague au
+passage les enregistrements name ID 1 (famille) et 2 (sous-famille) de
+Medium et SemiBold pour les aligner sur le schéma déjà utilisé par
+Bold.otf. Seuls ces deux champs texte changent ; les glyphes et le
+format CFF ne sont pas modifiés. PublicSans-Regular.otf et
+PublicSans-Bold.otf sont copiés sans modification.
+
+Détails complets : commentaire dans ../../Resources/Typography.axaml
+et rapport .superpowers/sdd/2026-09-06-p1-socle-de-ressources/task-2-report.md
+(section "Tour de correction 1").
+
+Licence : voir LICENSE-OFL-1.1-PublicSans.txt dans ce même dossier
+(SIL Open Font License 1.1 — aucun Reserved Font Name).

@@ -1,0 +1,61 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Les 9 classes de la section 2 de design-system.css. Chacune assemble
+       des ressources du socle ; aucune n'introduit de valeur nouvelle.
+       La couleur n'est posée que par les 4 classes qui le font en CSS : les
+       autres laissent le texte hériter de son contexte. -->
+
+  <Style Selector="TextBlock.page-title">
+    <Setter Property="FontSize" Value="{DynamicResource TextXl}" />
+    <Setter Property="LineHeight" Value="{DynamicResource LeadingXl}" />
+    <Setter Property="FontWeight" Value="{DynamicResource WeightSemibold}" />
+    <!-- CSS pose -0.01em ; a 21px de fonte cela vaut -0.21 unite de dessin -->
+    <Setter Property="LetterSpacing" Value="-0.21" />
+  </Style>
+
+  <Style Selector="TextBlock.section-title">
+    <Setter Property="FontSize" Value="{DynamicResource TextLg}" />
+    <Setter Property="LineHeight" Value="{DynamicResource LeadingLg}" />
+    <Setter Property="FontWeight" Value="{DynamicResource WeightSemibold}" />
+  </Style>
+
+  <Style Selector="TextBlock.card-title">
+    <Setter Property="FontSize" Value="{DynamicResource TextMd}" />
+    <Setter Property="LineHeight" Value="{DynamicResource LeadingMd}" />
+    <Setter Property="FontWeight" Value="{DynamicResource WeightSemibold}" />
+  </Style>
+
+  <Style Selector="TextBlock.body">
+    <Setter Property="FontSize" Value="{DynamicResource TextBase}" />
+    <Setter Property="LineHeight" Value="{DynamicResource LeadingBase}" />
+  </Style>
+
+  <Style Selector="TextBlock.small">
+    <Setter Property="FontSize" Value="{DynamicResource TextSm}" />
+    <Setter Property="LineHeight" Value="{DynamicResource LeadingSm}" />
+    <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.xs">
+    <Setter Property="FontSize" Value="{DynamicResource TextXs}" />
+    <Setter Property="LineHeight" Value="{DynamicResource LeadingXs}" />
+    <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.stat">
+    <Setter Property="FontSize" Value="{DynamicResource Text2Xl}" />
+    <Setter Property="LineHeight" Value="{DynamicResource Leading2Xl}" />
+    <Setter Property="FontWeight" Value="{DynamicResource WeightSemibold}" />
+    <!-- CSS pose -0.01em ; a 26px de fonte cela vaut -0.26 unite de dessin -->
+    <Setter Property="LetterSpacing" Value="-0.26" />
+  </Style>
+
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.faint">
+    <Setter Property="Foreground" Value="{DynamicResource InkFaintBrush}" />
+  </Style>
+</Styles>

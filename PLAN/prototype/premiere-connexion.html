@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Première connexion — GénieSoft</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="design-system.css">
+<link rel="stylesheet" href="connexion.css">
+</head>
+<body>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><defs>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="1.5"/><path d="M7.5 11V7.5a4.5 4.5 0 0 1 9 0V11"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+<symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M4 4l16 16"/><path d="M10.6 5.7C11 5.6 11.5 5.5 12 5.5c6 0 9.5 6.5 9.5 6.5s-1 1.9-2.9 3.6M6.8 7.4C4.4 9 2.5 12 2.5 12s3.5 6.5 9.5 6.5c1.3 0 2.5-.3 3.5-.8"/><path d="M9.9 10.1a2.6 2.6 0 0 0 3.6 3.7"/></symbol>
+<symbol id="i-alert-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="7.5" x2="12" y2="13"/><circle cx="12" cy="16.3" r="0.9" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-map-pin" viewBox="0 0 24 24"><path d="M12 21S4.5 14 4.5 9.5a7.5 7.5 0 0 1 15 0C19.5 14 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></symbol>
+<symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M12 3.5 19.5 6.5V11c0 5-3 8.3-7.5 9.5C7.5 19.3 4.5 16 4.5 11V6.5z"/><polyline points="8.5,11.7 11,14.2 15.5,9.2"/></symbol>
+</defs></svg>
+
+<div class="auth-shell">
+  <aside class="auth-brand">
+    <div class="auth-brand-top">
+      <div class="sidebar-brand-mark">G</div>
+      <span class="auth-brand-name">GénieSoft</span>
+    </div>
+    <div class="auth-brand-mid">
+      <p class="auth-brand-line">Le registre de l'établissement,<br>toujours à jour — même sans réseau.</p>
+    </div>
+    <div class="auth-brand-bottom">
+      <div class="auth-org-card">
+        <div class="auth-org-icon"><svg class="icon"><use href="#i-map-pin"/></svg></div>
+        <div>
+          <div class="auth-org-name">Complexe Scolaire Le Sahel</div>
+          <div class="auth-org-detail">Niamey, Niger · Année scolaire 2026–2027</div>
+        </div>
+      </div>
+      <p class="auth-brand-foot text-xs">Poste enregistré · dernière synchronisation aujourd'hui 07:42</p>
+    </div>
+  </aside>
+
+  <main class="auth-panel">
+    <div class="auth-form-wrap">
+      <div class="auth-form-head">
+        <h1 class="text-page-title">Bienvenue sur GénieSoft</h1>
+        <p class="text-small">Un mot de passe temporaire vous a été transmis. Pour la sécurité de votre compte, définissez votre mot de passe personnel avant de continuer.</p>
+      </div>
+
+      <div class="banner banner--info">
+        <svg class="icon"><use href="#i-shield-check"/></svg>
+        <div class="banner-text">
+          <strong>Ce changement est obligatoire</strong>
+          Vous ne pourrez pas accéder au tableau de bord tant qu'un mot de passe personnel n'est pas défini.
+        </div>
+      </div>
+
+      <form id="first-login-form" novalidate>
+        <div class="field" id="field-new-password">
+          <label class="field-label" for="new-password">Nouveau mot de passe</label>
+          <div class="input-wrap">
+            <svg class="icon"><use href="#i-lock"/></svg>
+            <input class="input" type="password" id="new-password" name="new-password" autocomplete="new-password" placeholder="••••••••••">
+            <button type="button" class="input-action" data-password-toggle="new-password" aria-label="Afficher le mot de passe">
+              <svg class="icon icon--sm"><use href="#i-eye"/></svg>
+            </button>
+          </div>
+          <p class="field-error" hidden><svg class="icon"><use href="#i-alert-circle"/></svg>Saisissez un nouveau mot de passe.</p>
+          <p class="text-xs" style="margin-top:var(--space-1)">Au moins 8 caractères.</p>
+        </div>
+
+        <div class="field" id="field-confirm-password">
+          <label class="field-label" for="confirm-password">Confirmer le mot de passe</label>
+          <div class="input-wrap">
+            <svg class="icon"><use href="#i-lock"/></svg>
+            <input class="input" type="password" id="confirm-password" name="confirm-password" autocomplete="new-password" placeholder="••••••••••">
+            <button type="button" class="input-action" data-password-toggle="confirm-password" aria-label="Afficher le mot de passe">
+              <svg class="icon icon--sm"><use href="#i-eye"/></svg>
+            </button>
+          </div>
+          <p class="field-error" hidden><svg class="icon"><use href="#i-alert-circle"/></svg>Les mots de passe ne correspondent pas.</p>
+        </div>
+
+        <button type="submit" class="btn btn--primary auth-submit">Définir mon mot de passe</button>
+      </form>
+    </div>
+  </main>
+</div>
+
+<script src="app.js"></script>
+<script>
+  var form = document.getElementById('first-login-form');
+
+  function setFieldError(fieldId, show) {
+    var field = document.getElementById(fieldId);
+    field.classList.toggle('is-error', show);
+    var err = field.querySelector('.field-error');
+    if (err) err.hidden = !show;
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pw = document.getElementById('new-password').value;
+    var pwConfirm = document.getElementById('confirm-password').value;
+    var pwEmpty = pw === '';
+    var mismatch = !pwEmpty && pw !== pwConfirm;
+
+    setFieldError('field-new-password', pwEmpty);
+    setFieldError('field-confirm-password', mismatch);
+
+    if (pwEmpty) { document.getElementById('new-password').focus(); return; }
+    if (mismatch) { document.getElementById('confirm-password').focus(); return; }
+
+    var btn = form.querySelector('.auth-submit');
+    btn.textContent = 'Enregistrement…';
+    btn.disabled = true;
+    setTimeout(function () {
+      window.location.href = 'tableau-de-bord.html';
+    }, 500);
+  });
+</script>
+</body>
+</html>

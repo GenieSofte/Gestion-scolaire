@@ -1,0 +1,104 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Primitive de la tâche « coquille + primitives » (P2a) :
+       design-system.css cherche ".org-avatar, .avatar" (section 3,
+       :164-179) puis ses trois variantes de taille (:171-173). Comme .card
+       dans Utilitaires.axaml, ce n'est pas un ControlTheme dédié : une
+       classe de style sur Border, composable avec un TextBlock ou un
+       controls:Icon centré posé dedans par l'appelant — pas besoin d'un
+       TemplatedControl, ces styles sont aussi simples que ceux de
+       Resources/Text.axaml.
+
+       Les quatre proprietes de texte (Foreground/FontWeight/FontSize) sont
+       posees sur le Border via les attached properties TextElement.* :
+       comme TextElement.Foreground/FontWeight/FontSize sont heritees,
+       tout TextBlock ou controls:Icon pose directement a l'interieur en
+       herite sans setter supplementaire — meme mecanisme que Border
+       PART_Pastille de LimitState (Resources/Controls/EtatsSysteme.axaml).
+
+       Centrage : Border n'a pas de HorizontalContentAlignment propre (ce
+       n'est pas un ContentControl). Le style ci-dessous centre donc
+       directement tout TextBlock pose dedans par selecteur descendant
+       (portee normale de l'arbre visuel, pas /template/ : l'element n'est
+       pas dans un gabarit, juste un enfant XAML ordinaire, et un
+       combinateur descendant Avalonia les atteint tout pareil). Un
+       controls:Icon n'a pas besoin de cette regle : son propre ControlTheme
+       (Resources/Controls/Icon.axaml) centre deja par defaut. -->
+
+  <Style Selector="Border.avatar">
+    <Setter Property="Width" Value="{DynamicResource AvatarMd}" />
+    <Setter Property="Height" Value="{DynamicResource AvatarMd}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusPill}" />
+    <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource Sage700Brush}" />
+    <Setter Property="TextElement.FontWeight" Value="{DynamicResource WeightSemibold}" />
+    <Setter Property="TextElement.FontSize" Value="{DynamicResource TextSm}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.avatar TextBlock">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- avatar suivi de deux tirets consécutifs puis sm en CSS (:171) : 24px,
+       texte xs. Nom de classe recopié en un seul tiret (avatar-sm) — même
+       convention BEM que field-full dans Utilitaires.axaml (deux tirets
+       d'origine, un seul ici, nécessaire pour rester un commentaire XML
+       valide). Classe additive posée à côté de "avatar" (Classes="avatar
+       avatar-sm"), même logique compositionnelle que Button.icon.sm
+       (Resources/Controls/Button.axaml) : "avatar-sm" ne porte que les
+       trois propriétés qui changent, "avatar" reste responsable du reste.
+       Nommée avatar-sm plutôt que le simple "sm" utilisé par Button, pour
+       ne jamais risquer de dépendre de l'ordre de déclaration entre deux
+       fichiers Styles distincts si "sm" venait un jour à viser autre chose
+       qu'un Border ici — Selector reste "Border.avatar.avatar-sm", sans
+       ambiguïté possible. -->
+  <Style Selector="Border.avatar.avatar-sm">
+    <Setter Property="Width" Value="{DynamicResource AvatarSm}" />
+    <Setter Property="Height" Value="{DynamicResource AvatarSm}" />
+    <Setter Property="TextElement.FontSize" Value="{DynamicResource TextXs}" />
+  </Style>
+
+  <!-- avatar suivi de deux tirets consécutifs puis lg en CSS (:172) : 56px, texte lg. -->
+  <Style Selector="Border.avatar.avatar-lg">
+    <Setter Property="Width" Value="{DynamicResource AvatarLg}" />
+    <Setter Property="Height" Value="{DynamicResource AvatarLg}" />
+    <Setter Property="TextElement.FontSize" Value="{DynamicResource TextLg}" />
+  </Style>
+
+  <!-- avatar suivi de deux tirets consécutifs puis 2xl en CSS (:173-175) :
+       96px, texte 2xl. Peut contenir un
+       controls:Icon (IconUserCircle, vu dans eleves-nouveau.html) plutôt que
+       des initiales — pas transcrit ici (hors périmètre de cette tâche),
+       seule la taille du conteneur est posée ; l'appelant choisit la taille
+       de l'icône (Icon2Xl, :174) lui-même via Icon.Size. Nom de classe
+       "avatar-2xl" (jamais "2xl" seul) : un sélecteur de classe ne doit pas
+       commencer par un chiffre, "avatar-2xl" commence par une lettre. -->
+  <Style Selector="Border.avatar.avatar-2xl">
+    <Setter Property="Width" Value="{DynamicResource Avatar2Xl}" />
+    <Setter Property="Height" Value="{DynamicResource Avatar2Xl}" />
+    <Setter Property="TextElement.FontSize" Value="{DynamicResource Text2Xl}" />
+  </Style>
+
+  <!-- avatar suivi de deux tirets consécutifs puis square en CSS
+       (parametres.css:109, PREMIÈRE consommatrice : le logo d'établissement
+       de ParametresView, tâche H1). Carré (RadiusCard, pas RadiusPill) sur
+       fond SurfaceSunkenBrush plutôt que le Sage-tint par défaut de .avatar
+       ci-dessus : un logo d'établissement n'est ni une initiale ni une photo
+       de personne, il n'a pas vocation à porter la même teinte "identité
+       d'utilisateur" que le reste du composant. Combinable avec avatar-2xl
+       (Classes="avatar avatar-2xl avatar-square", vu dans
+       ParametresView.axaml) : cette classe ne touche que Background/
+       CornerRadius, jamais Width/Height/TextElement.FontSize — aucun
+       conflit de Setter possible avec avatar-2xl/avatar-sm/avatar-lg
+       ci-dessus, qui ne touchent jamais Background/CornerRadius. Même
+       spécificité de sélecteur (2 classes) que ces trois tailles, donc même
+       garantie qu'elle l'emporte sur "Border.avatar" (1 classe) tout en
+       haut de ce fichier. -->
+  <Style Selector="Border.avatar.avatar-square">
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusCard}" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+  </Style>
+
+</Styles>

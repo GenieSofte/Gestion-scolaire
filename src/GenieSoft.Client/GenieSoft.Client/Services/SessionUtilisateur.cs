@@ -1,0 +1,46 @@
+using System;
+using System.Collections.Generic;
+
+namespace GenieSoft.Client.Services;
+
+/// <summary>
+/// Session de l'utilisateur actuellement connecté sur ce poste — remplie par
+/// <see cref="ServiceAuthentification"/> après une connexion réussie, et lue
+/// par le reste de l'application (permissions, jeton pour les futurs appels
+/// Api). Un seul utilisateur peut être connecté à la fois sur un poste.
+/// </summary>
+public static class SessionUtilisateur
+{
+    /// <summary>Jeton JWT à joindre aux appels Api authentifiés.</summary>
+    public static string? Jeton { get; private set; }
+
+    /// <summary>Identifiant de l'utilisateur connecté.</summary>
+    public static Guid? UtilisateurId { get; private set; }
+
+    /// <summary>Nom complet de l'utilisateur connecté.</summary>
+    public static string? NomComplet { get; private set; }
+
+    /// <summary>Codes de permission accordés à l'utilisateur connecté.</summary>
+    public static IReadOnlyList<string> Permissions { get; private set; } = [];
+
+    /// <summary>Vrai si un utilisateur est actuellement connecté sur ce poste.</summary>
+    public static bool EstConnecte => Jeton is not null;
+
+    /// <summary>Enregistre la session après une connexion réussie.</summary>
+    public static void Ouvrir(string jeton, Guid utilisateurId, string nomComplet, IReadOnlyList<string> permissions)
+    {
+        Jeton = jeton;
+        UtilisateurId = utilisateurId;
+        NomComplet = nomComplet;
+        Permissions = permissions;
+    }
+
+    /// <summary>Efface la session (déconnexion).</summary>
+    public static void Fermer()
+    {
+        Jeton = null;
+        UtilisateurId = null;
+        NomComplet = null;
+        Permissions = [];
+    }
+}

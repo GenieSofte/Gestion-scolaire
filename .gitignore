@@ -1,0 +1,16 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+
+# Superpowers / worktrees
+.superpowers/
+.worktrees/
+
+# Divers
+.DS_Store
+.~lock.*#

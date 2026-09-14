@@ -1,0 +1,81 @@
+using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Exceptions;
+
+namespace GenieSoft.Domain.Entities;
+
+public sealed class Utilisateur : EntiteEtablissement
+{
+    public string NomUtilisateur { get; private set; } = null!;
+    public string MotDePasseHash { get; private set; } = null!;
+    public string NomComplet { get; private set; } = null!;
+    public string? Telephone { get; private set; }
+    public string? Email { get; private set; }
+    public bool Actif { get; private set; }
+    public DateTime? DerniereConnexion { get; private set; }
+    public int TentativesEchec { get; private set; }
+    public DateTime? VerrouilleJusquA { get; private set; }
+    public int Version { get; private set; }
+
+    private Utilisateur()
+    {
+    }
+
+    public Utilisateur(Guid etablissementId, string nomUtilisateur, string motDePasseHash, string nomComplet)
+    {
+        if (string.IsNullOrWhiteSpace(nomUtilisateur))
+            throw new DomainException("Le nom d'utilisateur est obligatoire.");
+        if (string.IsNullOrWhiteSpace(motDePasseHash))
+            throw new DomainException("Le mot de passe est obligatoire.");
+        if (string.IsNullOrWhiteSpace(nomComplet))
+            throw new DomainException("Le nom complet est obligatoire.");
+
+        Id = Guid.NewGuid();
+        EtablissementId = etablissementId;
+        NomUtilisateur = nomUtilisateur;
+        MotDePasseHash = motDePasseHash;
+        NomComplet = nomComplet;
+        Actif = true;
+        TentativesEchec = 0;
+        Version = 1;
+        DateCreation = DateTime.UtcNow;
+    }
+
+    public bool EstVerrouille(DateTime maintenant) =>
+        VerrouilleJusquA.HasValue && VerrouilleJusquA.Value > maintenant;
+
+    public void EnregistrerEchecConnexion(DateTime maintenant, int seuilTentatives, TimeSpan dureeVerrouillage)
+    {
+        if (seuilTentatives <= 0)
+            throw new ArgumentOutOfRangeException(nameof(seuilTentatives), "Le seuil de tentatives doit être positif.");
+
+        TentativesEchec++;
+        if (TentativesEchec >= seuilTentatives)
+            VerrouilleJusquA = maintenant.Add(dureeVerrouillage);
+
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    public void EnregistrerConnexionReussie(DateTime maintenant)
+    {
+        TentativesEchec = 0;
+        VerrouilleJusquA = null;
+        DerniereConnexion = maintenant;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    public void Desactiver(DateTime maintenant)
+    {
+        Actif = false;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    public void Activer(DateTime maintenant)
+    {
+        Actif = true;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+}

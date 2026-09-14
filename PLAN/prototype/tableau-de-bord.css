@@ -1,0 +1,21 @@
+/* Écran Tableau de bord — vue d'ensemble, densité d'information maîtrisée.
+   L'utilisateur vient ici vérifier en un coup d'œil si tout va bien et
+   repérer ce qui réclame une action ce matin ; chaque carte répond à une
+   question précise plutôt que d'illustrer une donnée pour la forme. */
+
+/* .dash-charts/.chart-card/.line-chart*/.donut*/.chart-legend*/.chart-axis-label/
+   .chart-summary* vivent maintenant dans design-system.css §8 (Statistiques en
+   est devenu le 2e écran consommateur) — ne pas les redéfinir ici.
+   .stat-card-label .icon/.stat-card--attention/.dash-columns/.attention-*
+   y vivent aussi désormais (tableau-de-bord-enseignant.html en est devenu le
+   2e écran consommateur, y compris pour la version responsive de
+   .dash-columns, centralisée §15 aux côtés de .dash-charts). Seul
+   .activity-* reste propre à cet écran (aucun autre écran n'a encore
+   d'activité récente). */
+
+.activity-list { display: grid; gap: var(--space-4); }
+.activity-item { display: grid; grid-template-columns: auto auto 1fr; align-items: start; gap: var(--space-2); }
+.activity-time { font-size: var(--text-xs); color: var(--ink-faint); padding-top: 2px; font-variant-numeric: tabular-nums; }
+.activity-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); margin-top: 6px; }
+.activity-dot.is-success { background: var(--sage-600); }
+.activity-dot.is-warn { background: var(--honey); }

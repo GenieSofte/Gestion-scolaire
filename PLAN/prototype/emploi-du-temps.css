@@ -1,0 +1,7 @@
+/* Écran Emploi du temps (classe) — grille hebdomadaire de 3ème A. Réutilise
+   .doc-sheet (design-system.css §13, feuille imprimable) et .simple-table :
+   lignes = créneaux horaires, colonnes = jours, comme une vraie grille papier
+   — donc pas de bascule "cartes" en mobile ici, .simple-table empile déjà
+   chaque créneau en carte avec un jour par ligne libellée. .schedule-cell et
+   apparentés (contenu des cellules, ligne de récréation) sont génériques,
+   partagés avec emploi-du-temps-enseignant.html — design-system.css. */

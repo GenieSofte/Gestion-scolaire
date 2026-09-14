@@ -1,0 +1,209 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Auth"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.Auth.ConnexionView"
+             x:DataType="vm:ConnexionViewModel">
+  <!-- Transcrit connexion.html (design-system.css §16, :708-753). Pas de
+       Foreground posé ici : hérité de TextElement.Foreground, comme partout
+       ailleurs dans ce projet (voir le commentaire de tête d'App.axaml). -->
+  <UserControl.DataContext>
+    <vm:ConnexionViewModel />
+  </UserControl.DataContext>
+
+  <!-- .auth-shell (:711-715) : deux colonnes 5fr/7fr, pleine hauteur. -->
+  <Grid ColumnDefinitions="5*,7*" TextElement.FontFamily="{DynamicResource FontUi}">
+
+    <!-- .auth-brand (:717-724) : panneau de marque, fond/encre inversés. -->
+    <Border Grid.Column="0"
+            Background="{DynamicResource AuthBrandBgBrush}"
+            TextElement.Foreground="{DynamicResource AuthBrandFgBrush}">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <Grid.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                   ConverterParameter="Space8,Space8" />
+        </Grid.Margin>
+
+        <!-- .auth-brand-top (:725) -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+          <Border Width="{DynamicResource BrandMark}" Height="{DynamicResource BrandMark}"
+                  CornerRadius="{DynamicResource RadiusControl}"
+                  Background="{DynamicResource AuthBrandFgBrush}">
+            <TextBlock Text="G" FontWeight="{DynamicResource WeightBold}" FontSize="{DynamicResource TextMd}"
+                       Foreground="{DynamicResource AuthBrandBgBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Text="GénieSoft" FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightSemibold}" />
+        </StackPanel>
+
+        <!-- .auth-brand-mid (:728-729). "max-width:15ch" (:729) non repris :
+             aucun jeton ne le porte et la colonne 5fr suffit déjà à replier
+             le texte à une largeur proche de la maquette. -->
+        <TextBlock Grid.Row="1"
+                   Text="Le registre de l'établissement,&#x0a;toujours à jour — même sans réseau."
+                   FontSize="{DynamicResource Text2Xl}" LineHeight="{DynamicResource Leading2Xl}"
+                   FontWeight="{DynamicResource WeightMedium}"
+                   TextWrapping="Wrap" VerticalAlignment="Center" />
+
+        <!-- .auth-brand-bottom (:731-737) -->
+        <StackPanel Grid.Row="2" Spacing="{DynamicResource Space4}">
+          <!-- .auth-org-card (:732) : rgba(251,250,247,0.08/0.16) recopiées en
+               couleur ARGB directe, aucun jeton ne porte cette surcouche
+               d'opacité du blanc cassé (design-system.css:732). -->
+          <Border Background="#14FBFAF7" BorderBrush="#29FBFAF7" BorderThickness="1"
+                  CornerRadius="{DynamicResource RadiusCard}">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                       ConverterParameter="Space4,Space3" />
+            </Border.Padding>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+              <!-- .auth-org-icon (:733) : rgba(251,250,247,0.14), même raison. -->
+              <Border Width="{DynamicResource AvatarSm}" Height="{DynamicResource AvatarSm}"
+                      CornerRadius="{DynamicResource RadiusPill}" Background="#24FBFAF7">
+                <controls:Icon Data="{DynamicResource IconMapPin}" Size="{DynamicResource IconSm}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Complexe Scolaire Le Sahel" FontSize="{DynamicResource TextSm}"
+                           FontWeight="{DynamicResource WeightMedium}" />
+                <!-- .auth-org-detail (:736) : rgba(251,250,247,0.7). -->
+                <TextBlock Text="Niamey, Niger · Année scolaire 2026–2027"
+                           FontSize="{DynamicResource TextXs}" Foreground="#B3FBFAF7" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <!-- .auth-brand-foot (:737) : rgba(251,250,247,0.6). -->
+          <TextBlock Classes="xs" Foreground="#99FBFAF7"
+                     Text="Poste enregistré · dernière synchronisation aujourd'hui 07:42" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- .auth-panel (:739) -->
+    <Border Grid.Column="1" Background="{DynamicResource PaperBrush}">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space8,Space8" />
+      </Border.Padding>
+      <!-- .auth-form-wrap (:740) : largeur du jeton FormW, empilement vertical. -->
+      <StackPanel MaxWidth="{DynamicResource FormW}" Spacing="{DynamicResource Space6}"
+                  HorizontalAlignment="Center" VerticalAlignment="Center">
+
+        <!-- .auth-form-head (:741) -->
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <TextBlock Classes="page-title" Text="Connexion" />
+          <TextBlock Classes="small" TextWrapping="Wrap" Text="Accédez au dossier de votre établissement." />
+        </StackPanel>
+
+        <!-- #auth-error (connexion.html:54-60) -->
+        <controls:Banner Classes="danger"
+                          IsVisible="{Binding ErreurVisible}"
+                          Icon="{DynamicResource IconAlertCircle}"
+                          Title="{Binding ErreurTitre}"
+                          Text="{Binding ErreurMessage}" />
+
+        <!-- #login-form (:743-744) -->
+        <StackPanel Spacing="{DynamicResource Space4}">
+          <controls:Field Label="Identifiant" Error="{Binding IdentifiantErreur}">
+            <Grid>
+              <TextBox Text="{Binding Identifiant}" PlaceholderText="prenom.nom@lesahel-niamey.ne">
+                <TextBox.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                           ConverterParameter="Space8,Space3" />
+                </TextBox.Padding>
+              </TextBox>
+              <controls:Icon Data="{DynamicResource IconMail}" Foreground="{DynamicResource InkFaintBrush}"
+                             IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <controls:Icon.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                           ConverterParameter="Space3" />
+                </controls:Icon.Margin>
+              </controls:Icon>
+            </Grid>
+          </controls:Field>
+
+          <controls:Field Label="Mot de passe" Error="{Binding MotDePasseErreur}">
+            <Grid>
+              <TextBox Text="{Binding MotDePasse}" PlaceholderText="••••••••••"
+                       PasswordChar="•" RevealPassword="{Binding MotDePasseVisible}">
+                <TextBox.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                           ConverterParameter="Space8,Space3" />
+                </TextBox.Padding>
+              </TextBox>
+              <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}"
+                             IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <controls:Icon.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                           ConverterParameter="Space3" />
+                </controls:Icon.Margin>
+              </controls:Icon>
+              <Button Classes="icon ghost sm" Command="{Binding BasculerVisibiliteMotDePasseCommand}"
+                      HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                           ConverterParameter="Space1" />
+                </Button.Margin>
+                <Panel>
+                  <controls:Icon Data="{DynamicResource IconEye}" Size="{DynamicResource IconSm}"
+                                 IsVisible="{Binding MotDePasseVisible, Converter={x:Static convBase:BoolConverters.Not}}" />
+                  <controls:Icon Data="{DynamicResource IconEyeOff}" Size="{DynamicResource IconSm}"
+                                 IsVisible="{Binding MotDePasseVisible}" />
+                </Panel>
+              </Button>
+            </Grid>
+          </controls:Field>
+
+          <!-- .auth-form-row (:744) -->
+          <Grid ColumnDefinitions="*,Auto">
+            <CheckBox Grid.Column="0" IsChecked="{Binding ResterConnecte}">
+              <TextBlock Classes="small" Text="Rester connecté sur ce poste" />
+            </CheckBox>
+            <!-- connexion.html:89 : "a.text-small" — la classe posée
+                 directement sur le lien l'emporte sur la couleur sage-600 de
+                 la règle "a" (spécificité de classe supérieure au sélecteur
+                 de type), d'où l'encre atténuée plutôt que le vert. -->
+            <TextBlock Grid.Column="1" Classes="small" Text="Mot de passe oublié ?" VerticalAlignment="Center" />
+          </Grid>
+
+          <Button Classes="primary" Content="Se connecter" Command="{Binding SeConnecterCommand}"
+                  IsEnabled="{Binding !ConnexionEnCours}" IsDefault="True">
+            <Button.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnMargeHaute}"
+                       ConverterParameter="Space1" />
+            </Button.Margin>
+          </Button>
+          <Button Classes="ghost" Content="Voir l'état d'erreur (démo)" Command="{Binding AfficherErreurDemoCommand}">
+            <Button.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnMargeHaute}"
+                       ConverterParameter="Space1" />
+            </Button.Margin>
+          </Button>
+        </StackPanel>
+
+        <!-- .auth-offline-note (:747) : rgba/opacité non en jeu ici, mais la
+             couleur ink-faint gagne sur .text-xs (ink-muted) par ordre de
+             déclaration en CSS (même spécificité de classe, .auth-offline-note
+             déclarée après .text-xs) — d'où le Foreground explicite ci-dessous
+             plutôt que la seule classe "xs". -->
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+          <controls:Icon Data="{DynamicResource IconWifiOff}" Size="{DynamicResource IconSm}"
+                         Foreground="{DynamicResource InkFaintBrush}" />
+          <TextBlock Classes="xs" Foreground="{DynamicResource InkFaintBrush}" TextWrapping="Wrap"
+                     Text="Sans connexion, seule une session déjà ouverte sur cet appareil reste accessible." />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

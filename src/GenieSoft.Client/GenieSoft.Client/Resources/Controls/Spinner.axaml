@@ -1,0 +1,72 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:GenieSoft.Client.Controls">
+
+  <!-- Point de vérification 1 du plan (tâche 3) : le point de départ du
+       gabarit proposait une Ellipse à StrokeDashArray="16.5,5.5". Vérifié en
+       décompilant Avalonia.Controls.dll (Shape.CreateDefiningGeometry / Pen /
+       DashStyle) : les valeurs d'un StrokeDashArray sont bien des MULTIPLES
+       de StrokeThickness, exactement comme en WPF (DashStyle.Dash vaut
+       {2,2} pour l'échelle 1.0 fournie par Avalonia elle-même). Le problème
+       n'est pas là où le plan l'attendait : le vrai défaut de l'Ellipse à
+       tiret fixe est qu'un couple (16.5, 5.5) donné ne correspond à « un
+       quart de tour ouvert » que pour UNE circonférence précise. Comme Size
+       varie (16 dans un bouton, 18 seul, 48 dans LAnneauDuRouetEstOuvert),
+       la même paire de longueurs absolues se répète plusieurs fois autour
+       d'un grand cercle : le rouet à Size=48 ressortirait NON PAS ouvert
+       d'un quart, mais perlé de plusieurs petits tirets — un anneau en
+       pointillés, pas un anneau ouvert. Le test au pixel du plan compte une
+       fraction globale de « vides » sans vérifier leur contiguïté ; il
+       aurait donc pu passer sur un mauvais rendu visuel. Constaté au rendu :
+       confirmé — l'Ellipse+dash produit plusieurs arcs, pas un seul trou.
+
+       Solution retenue : Avalonia.Controls.Shapes.Arc (présent nativement
+       depuis Avalonia 12.1.2 — vérifié dans Avalonia.Controls.dll). Son
+       StartAngle/SweepAngle définissent une géométrie d'arc recalculée à
+       partir de Bounds à chaque changement de taille : SweepAngle=270 laisse
+       toujours exactement un quart de tour vide, quelle que soit Size. C'est
+       la voie « Path en arc de 270° » que le plan proposait en repli, mais
+       via le type Avalonia tout fait plutôt qu'un Path/StreamGeometry écrit
+       à la main. -->
+  <ControlTheme x:Key="{x:Type controls:Spinner}" TargetType="controls:Spinner">
+    <Setter Property="Width" Value="{Binding $self.Size}" />
+    <Setter Property="Height" Value="{Binding $self.Size}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <!-- 2px, écrit en dur dans les deux règles CSS que ce gabarit sert :
+             "border: 2px solid" du rouet autonome (design-system.css:605) et
+             du rouet en bouton (design-system.css:224). Les deux s'accordent
+             sur 2, ce n'est pas un token du design system. -->
+        <Arc Width="{TemplateBinding Size}"
+             Height="{TemplateBinding Size}"
+             Stroke="{TemplateBinding Foreground}"
+             StrokeThickness="2"
+             StrokeLineCap="Round"
+             StartAngle="0"
+             SweepAngle="270"
+             RenderTransformOrigin="50%,50%">
+          <Arc.RenderTransform>
+            <RotateTransform Angle="0" />
+          </Arc.RenderTransform>
+          <Arc.Styles>
+            <Style Selector="Arc">
+              <Style.Animations>
+                <!-- 0.7s lineaire et perpetuel : design-system.css ligne 225.
+                     Volontairement PAS EaseStandard, qui ferait saccader la
+                     rotation a chaque tour. -->
+                <Animation Duration="0:0:0.7" IterationCount="Infinite" Easing="LinearEasing">
+                  <KeyFrame Cue="0%">
+                    <Setter Property="RotateTransform.Angle" Value="0" />
+                  </KeyFrame>
+                  <KeyFrame Cue="100%">
+                    <Setter Property="RotateTransform.Angle" Value="360" />
+                  </KeyFrame>
+                </Animation>
+              </Style.Animations>
+            </Style>
+          </Arc.Styles>
+        </Arc>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

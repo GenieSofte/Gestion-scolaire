@@ -1,0 +1,715 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Etats"
+             x:Class="GenieSoft.Client.Views.Etats.EtatsView"
+             x:DataType="vm:EtatsViewModel">
+  <!-- Transcrit etats.html (300 lignes, main.main-content) : écran de
+       RÉFÉRENCE (catalogue interne, pas un écran métier) — tâche F7,
+       premier vrai consommateur de LimitState et Skeleton (construits en
+       amont du P2a, jamais encore utilisés dans un écran). 5 onglets, un
+       état-limite système par onglet (Vide/Chargement/Erreur/Hors ligne/
+       Accès refusé) : EmptyState/Banner/Chip/Badge sont déjà utilisés
+       ailleurs et se réutilisent ici tels quels (voir
+       Resources/Controls/EtatsSysteme.axaml pour les ControlTheme complets
+       des 3 premiers). La sidebar (lignes 16-69) est hors périmètre : cette
+       vue est faite pour être enveloppée dans un AppShell (voir
+       MainViewModel.Ecrans) — NavActif omis là-bas : aucune section
+       sidebar-nav de la maquette source ne correspond à ce catalogue
+       interne (voir le commentaire à l'entrée "États limites" de
+       MainViewModel.Ecrans pour le détail du choix). -->
+  <UserControl.DataContext>
+    <vm:EtatsViewModel />
+  </UserControl.DataContext>
+
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194), même gabarit que les modules
+         précédents. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .page-header (:78-83). PAS d'eyebrow (premier écran du portage
+             sans eyebrow) : PageHeader rend correctement quand Eyebrow n'est
+             pas posé (StackPanel.Spacing du gabarit ignore un enfant
+             IsVisible=False, voir EnTetePage.axaml) — omettre le bloc
+             Eyebrow suffit, aucun contournement nécessaire. Sous-titre
+             text-small (:81) en TextBlock séparé, même solution que
+             Statistiques/F6 (PageHeader n'expose pas de sous-titre natif,
+             Controls/PageHeader.cs : Title/Eyebrow/Actions seulement). -->
+        <StackPanel>
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space6" />
+          </StackPanel.Margin>
+          <controls:PageHeader Title="États limites" />
+          <TextBlock Classes="small" Text="Ce que voit l'utilisateur quand une page ne peut pas afficher son contenu normal." />
+        </StackPanel>
+
+        <!-- .tabs (:85-91), 5 onglets — même ControlTheme x:Type TabControl
+             qu'ElevesFicheView (5 onglets)/PresencesView (2 onglets). -->
+        <TabControl>
+
+          <!-- data-tab-panel="vide" (:93-113) : une recherche/filtre qui ne
+               correspond à aucun élève. -->
+          <TabItem Header="Vide">
+            <StackPanel>
+              <!-- .limit-caption (etats.css:5, text-xs + margin-bottom:space-3). -->
+              <TextBlock Classes="xs" Text="Apparaît quand une recherche ou une combinaison de filtres ne trouve aucun résultat.">
+                <TextBlock.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeBasse}"
+                           ConverterParameter="Space3" />
+                </TextBlock.Margin>
+              </TextBlock>
+
+              <!-- .table-toolbar (:97-103) réduit à un seul champ "readonly"
+                   contenant "Zaki" — IsEnabled="False" plutôt qu'un readonly
+                   réel (aucune propriété readonly distincte de disabled
+                   n'existe sur TextBox ; même simplification que les champs
+                   désactivés de F2/F4, ex. ExamensView.axaml). Grid+Icon en
+                   recouvrement, même patron que le champ de recherche du
+                   registre de PresencesView.axaml. -->
+              <Grid Width="{DynamicResource SearchFieldW}" HorizontalAlignment="Left">
+                <Grid.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeBasse}"
+                           ConverterParameter="Space3" />
+                </Grid.Margin>
+                <TextBox Text="Zaki" IsEnabled="False">
+                  <TextBox.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                             ConverterParameter="Space8,Space3" />
+                  </TextBox.Padding>
+                </TextBox>
+                <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
+                               Foreground="{DynamicResource InkFaintBrush}"
+                               IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+                  <controls:Icon.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                             ConverterParameter="Space3" />
+                  </controls:Icon.Margin>
+                </controls:Icon>
+              </Grid>
+
+              <!-- .table-filters (:104-106) : UN chip, "Classe : Terminale B".
+                   tabindex="-1" sur son bouton de retrait (:105) est purement
+                   visuel dans la maquette source ; IsRemovable="True" sans
+                   Retire câblé, comme le permet le brief (le retrait est de
+                   toute façon purement visuel partout ailleurs dans ce
+                   portage). -->
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <StackPanel.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeBasse}"
+                           ConverterParameter="Space3" />
+                </StackPanel.Margin>
+                <controls:Chip IsRemovable="True">
+                  <TextBlock Text="Classe : Terminale B" />
+                </controls:Chip>
+              </StackPanel>
+
+              <!-- .table-scroll (:107-113, design-system.css:451) contenant
+                   l'EmptyState — copie EXACTE du texte source, AUCUNE action. -->
+              <Border MinWidth="{DynamicResource TableMinW}"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource LineBrush}"
+                      BorderThickness="1"
+                      CornerRadius="{DynamicResource RadiusCard}"
+                      ClipToBounds="True">
+                <controls:EmptyState Icon="{DynamicResource IconSearch}"
+                                      Title="Aucun élève ne correspond"
+                                      Text="Vérifiez l'orthographe ou essayez un autre matricule. Vous pouvez aussi retirer un filtre ci-dessus." />
+              </Border>
+            </StackPanel>
+          </TabItem>
+
+          <!-- data-tab-panel="chargement" (:115-148) : la structure de la
+               page apparaît immédiatement, seules les données sont en
+               attente. -->
+          <TabItem Header="Chargement">
+            <StackPanel>
+              <TextBlock Classes="xs" Text="Apparaît pendant la lecture des données locales — le châssis de la page ne dépend jamais du réseau.">
+                <TextBlock.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeBasse}"
+                           ConverterParameter="Space3" />
+                </TextBlock.Margin>
+              </TextBlock>
+
+              <!-- .table-toolbar (:121-127) : champ désactivé (placeholder,
+                   pas de valeur) + bouton "Filtrer" désactivé. -->
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+                <Grid.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeBasse}"
+                           ConverterParameter="Space3" />
+                </Grid.Margin>
+                <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
+                  <TextBox IsEnabled="False" PlaceholderText="Rechercher un élève, un matricule…">
+                    <TextBox.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                               ConverterParameter="Space8,Space3" />
+                    </TextBox.Padding>
+                  </TextBox>
+                  <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
+                                 Foreground="{DynamicResource InkFaintBrush}"
+                                 IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <controls:Icon.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                               ConverterParameter="Space3" />
+                    </controls:Icon.Margin>
+                  </controls:Icon>
+                </Grid>
+                <Button Grid.Column="1" Classes="secondary sm" IsEnabled="False">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <controls:Icon Data="{DynamicResource IconFilter}" Size="{DynamicResource IconSm}" />
+                    <TextBlock Text="Filtrer" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+
+              <!-- .table-scroll (:128-146). En-tête (:130-137) : 4 colonnes
+                   sans aucun tri (contrairement à ElevesListeView/PresencesView,
+                   la maquette source ne pose ici ni th-sort ni is-active sur
+                   aucune colonne) — les 4 libellés restent donc uniformément
+                   InkMutedBrush (design-system.css:453-457, .data-table
+                   thead th, color:ink-muted par défaut). -->
+              <Border MinWidth="{DynamicResource TableMinW}"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource LineBrush}"
+                      BorderThickness="1"
+                      CornerRadius="{DynamicResource RadiusCard}"
+                      ClipToBounds="True">
+                <StackPanel>
+                  <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                          BorderBrush="{DynamicResource LineBrush}"
+                          BorderThickness="0,0,0,1"
+                          Height="{DynamicResource RowHeightHeader}">
+                    <Grid ColumnDefinitions="2.6*,1*,1.1*,1.4*">
+                      <Border Grid.Column="0" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Text="Élève" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                      </Border>
+                      <Border Grid.Column="1" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Text="Classe" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                      </Border>
+                      <Border Grid.Column="2" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Text="Paiement" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                      </Border>
+                      <Border Grid.Column="3" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Text="Dernière activité" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                      </Border>
+                    </Grid>
+                  </Border>
+
+                  <!-- tbody (:138-143) : 5 lignes IDENTIQUES, écrites en dur —
+                       aucune donnée ne varie (permis explicitement par le
+                       brief F7, alternative à un ItemsControl à 5 éléments
+                       fixes). Spacing="0" sur la colonne texte : le Margin
+                       bas d'.line-name (EtatsSysteme.axaml) fait déjà l'écart
+                       entre .line-name et .line-sub. -->
+                  <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Height="{DynamicResource RowHeightComfortable}">
+                    <Grid ColumnDefinitions="2.6*,1*,1.1*,1.4*">
+                      <Border Grid.Column="0" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                          <controls:Skeleton Classes="avatar" />
+                          <StackPanel VerticalAlignment="Center" Spacing="0">
+                            <controls:Skeleton Classes="line line-name" />
+                            <controls:Skeleton Classes="line line-sub" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+                      <Border Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="line line-sm" />
+                      </Border>
+                      <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="pill" />
+                      </Border>
+                      <Border Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="line line-md" />
+                      </Border>
+                    </Grid>
+                  </Border>
+                  <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Height="{DynamicResource RowHeightComfortable}">
+                    <Grid ColumnDefinitions="2.6*,1*,1.1*,1.4*">
+                      <Border Grid.Column="0" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                          <controls:Skeleton Classes="avatar" />
+                          <StackPanel VerticalAlignment="Center" Spacing="0">
+                            <controls:Skeleton Classes="line line-name" />
+                            <controls:Skeleton Classes="line line-sub" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+                      <Border Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="line line-sm" />
+                      </Border>
+                      <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="pill" />
+                      </Border>
+                      <Border Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="line line-md" />
+                      </Border>
+                    </Grid>
+                  </Border>
+                  <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Height="{DynamicResource RowHeightComfortable}">
+                    <Grid ColumnDefinitions="2.6*,1*,1.1*,1.4*">
+                      <Border Grid.Column="0" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                          <controls:Skeleton Classes="avatar" />
+                          <StackPanel VerticalAlignment="Center" Spacing="0">
+                            <controls:Skeleton Classes="line line-name" />
+                            <controls:Skeleton Classes="line line-sub" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+                      <Border Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="line line-sm" />
+                      </Border>
+                      <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="pill" />
+                      </Border>
+                      <Border Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="line line-md" />
+                      </Border>
+                    </Grid>
+                  </Border>
+                  <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Height="{DynamicResource RowHeightComfortable}">
+                    <Grid ColumnDefinitions="2.6*,1*,1.1*,1.4*">
+                      <Border Grid.Column="0" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                          <controls:Skeleton Classes="avatar" />
+                          <StackPanel VerticalAlignment="Center" Spacing="0">
+                            <controls:Skeleton Classes="line line-name" />
+                            <controls:Skeleton Classes="line line-sub" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+                      <Border Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="line line-sm" />
+                      </Border>
+                      <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="pill" />
+                      </Border>
+                      <Border Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="line line-md" />
+                      </Border>
+                    </Grid>
+                  </Border>
+                  <Border BorderThickness="0" Height="{DynamicResource RowHeightComfortable}">
+                    <Grid ColumnDefinitions="2.6*,1*,1.1*,1.4*">
+                      <Border Grid.Column="0" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                          <controls:Skeleton Classes="avatar" />
+                          <StackPanel VerticalAlignment="Center" Spacing="0">
+                            <controls:Skeleton Classes="line line-name" />
+                            <controls:Skeleton Classes="line line-sub" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+                      <Border Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="line line-sm" />
+                      </Border>
+                      <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="pill" />
+                      </Border>
+                      <Border Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Skeleton Classes="line line-md" />
+                      </Border>
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </TabItem>
+
+          <!-- data-tab-panel="erreur" (:150-165) : une lecture locale a
+               échoué de façon inattendue (distinct du hors-ligne, qui est un
+               état prévu). -->
+          <TabItem Header="Erreur">
+            <StackPanel>
+              <TextBlock Classes="xs" Text="Apparaît quand une action échoue de façon imprévue — jamais pour une simple absence de réseau.">
+                <TextBlock.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeBasse}"
+                           ConverterParameter="Space3" />
+                </TextBlock.Margin>
+              </TextBlock>
+
+              <!-- .card SANS .card-pad (:153) — LimitState porte déjà son
+                   propre padding (Space6,Space16, EtatsSysteme.axaml) : ne
+                   double pas le padding en ajoutant card-pad. -->
+              <Border Classes="card">
+                <controls:LimitState Classes="danger"
+                                      Icon="{DynamicResource IconAlertTriangle}"
+                                      Title="Une erreur est survenue"
+                                      Text="Le chargement de cette page a échoué. Vos données existantes n'ont pas été modifiées.">
+                  <controls:LimitState.Actions>
+                    <!-- "Réessayer"/"Retour au tableau de bord" (:159-160) :
+                         INERTES, comme tout bouton d'action non câblé
+                         ailleurs dans ce portage (aucun vrai rechargement,
+                         aucune navigation réelle). -->
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <Button Classes="primary" Content="Réessayer" />
+                      <Button Classes="ghost" Content="Retour au tableau de bord" />
+                    </StackPanel>
+                  </controls:LimitState.Actions>
+                  <controls:LimitState.Meta>
+                    <TextBlock Classes="xs" Text="Code d'erreur : ERR_LOCAL_DB_READ · Aujourd'hui, 09:14" />
+                  </controls:LimitState.Meta>
+                </controls:LimitState>
+              </Border>
+            </StackPanel>
+          </TabItem>
+
+          <!-- data-tab-panel="hors-ligne" (:167-215) : état prévu et non
+               bloquant — la donnée locale reste consultable et modifiable. -->
+          <TabItem Header="Hors ligne">
+            <StackPanel>
+              <TextBlock Classes="xs" Text="Apparaît sans connexion réseau — conformément au principe hors-ligne d'abord, l'écran reste utilisable.">
+                <TextBlock.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeBasse}"
+                           ConverterParameter="Space3" />
+                </TextBlock.Margin>
+              </TextBlock>
+
+              <controls:Banner Classes="warn"
+                                Icon="{DynamicResource IconCloudOff}"
+                                Title="Vous travaillez hors connexion"
+                                Text="Les modifications sont enregistrées localement et seront synchronisées automatiquement au retour du réseau." />
+
+              <!-- .offline-table (etats.css:9, margin-top:space-4) + en-tête
+                   identique à l'onglet "Chargement" (:179-185, mêmes 4
+                   colonnes, InkMutedBrush uniforme). -->
+              <Border MinWidth="{DynamicResource TableMinW}"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource LineBrush}"
+                      BorderThickness="1"
+                      CornerRadius="{DynamicResource RadiusCard}"
+                      ClipToBounds="True">
+                <Border.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </Border.Margin>
+                <StackPanel>
+                  <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                          BorderBrush="{DynamicResource LineBrush}"
+                          BorderThickness="0,0,0,1"
+                          Height="{DynamicResource RowHeightHeader}">
+                    <Grid ColumnDefinitions="2.6*,1*,1.1*,1.4*">
+                      <Border Grid.Column="0" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Text="Élève" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                      </Border>
+                      <Border Grid.Column="1" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Text="Classe" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                      </Border>
+                      <Border Grid.Column="2" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Text="Paiement" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                      </Border>
+                      <Border Grid.Column="3" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Text="Dernière activité" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                      </Border>
+                    </Grid>
+                  </Border>
+
+                  <!-- Ligne 1 : Hadiza Rabo (:188-193). -->
+                  <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Height="{DynamicResource RowHeightComfortable}">
+                    <Grid ColumnDefinitions="2.6*,1*,1.1*,1.4*">
+                      <Border Grid.Column="0" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                          <Border Classes="avatar avatar-sm">
+                            <TextBlock Text="HR" />
+                          </Border>
+                          <StackPanel VerticalAlignment="Center" Spacing="0">
+                            <TextBlock Text="Hadiza Rabo" FontWeight="{DynamicResource WeightMedium}" />
+                            <TextBlock Classes="xs" Text="NE-LSA-2026-0031" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+                      <Border Grid.Column="1" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Text="6ème A" />
+                      </Border>
+                      <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Badge Classes="success" Content="À jour" />
+                      </Border>
+                      <Border Grid.Column="3" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Classes="muted" Text="Aujourd'hui, 07:20" />
+                      </Border>
+                    </Grid>
+                  </Border>
+
+                  <!-- Ligne 2 : Oumarou Sani (:194-199). -->
+                  <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Height="{DynamicResource RowHeightComfortable}">
+                    <Grid ColumnDefinitions="2.6*,1*,1.1*,1.4*">
+                      <Border Grid.Column="0" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                          <Border Classes="avatar avatar-sm">
+                            <TextBlock Text="OS" />
+                          </Border>
+                          <StackPanel VerticalAlignment="Center" Spacing="0">
+                            <TextBlock Text="Oumarou Sani" FontWeight="{DynamicResource WeightMedium}" />
+                            <TextBlock Classes="xs" Text="NE-LSA-2026-0032" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+                      <Border Grid.Column="1" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Text="6ème A" />
+                      </Border>
+                      <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Badge Classes="warn" Content="En retard" />
+                      </Border>
+                      <Border Grid.Column="3" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Classes="muted" Text="Hier, 16:05" />
+                      </Border>
+                    </Grid>
+                  </Border>
+
+                  <!-- Ligne 3 : Aïchatou Ali (:200-205), tr.is-pending-sync
+                       (etats.css:10, tr.is-pending-sync td { background:
+                       honey-tint }) — fond posé sur le Border conteneur de
+                       TOUTE la ligne, pas sur une seule colonne. Dernière
+                       colonne : .pending-sync (etats.css:11-12) au lieu d'une
+                       date, IconSync + texte text-sm, tous deux HoneyInkBrush
+                       explicitement (color:inherit dans le CSS source, mais
+                       le Style TextBlock.small poserait InkMutedBrush par
+                       défaut si le Foreground n'était pas repris ici). -->
+                  <Border Background="{DynamicResource HoneyTintBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Height="{DynamicResource RowHeightComfortable}">
+                    <Grid ColumnDefinitions="2.6*,1*,1.1*,1.4*">
+                      <Border Grid.Column="0" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                          <Border Classes="avatar avatar-sm">
+                            <TextBlock Text="AA" />
+                          </Border>
+                          <StackPanel VerticalAlignment="Center" Spacing="0">
+                            <TextBlock Text="Aïchatou Ali" FontWeight="{DynamicResource WeightMedium}" />
+                            <TextBlock Classes="xs" Text="NE-LSA-2026-0058" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+                      <Border Grid.Column="1" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Text="5ème B" />
+                      </Border>
+                      <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Badge Classes="success" Content="À jour" />
+                      </Border>
+                      <Border Grid.Column="3" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                          <controls:Icon Data="{DynamicResource IconSync}" Size="{DynamicResource IconSm}" Foreground="{DynamicResource HoneyInkBrush}" />
+                          <TextBlock Classes="small" Text="En attente de synchronisation" Foreground="{DynamicResource HoneyInkBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Border>
+                    </Grid>
+                  </Border>
+
+                  <!-- Ligne 4 : Boubacar Tondi (:206-211), dernière ligne :
+                       pas de filet bas (le Border table-scroll referme déjà
+                       la carte), même écart mineur assumé qu'ElevesListeView
+                       (BorderThickness du filet du haut du Border enveloppant
+                       fait déjà foi). -->
+                  <Border BorderThickness="0" Height="{DynamicResource RowHeightComfortable}">
+                    <Grid ColumnDefinitions="2.6*,1*,1.1*,1.4*">
+                      <Border Grid.Column="0" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                          <Border Classes="avatar avatar-sm">
+                            <TextBlock Text="BT" />
+                          </Border>
+                          <StackPanel VerticalAlignment="Center" Spacing="0">
+                            <TextBlock Text="Boubacar Tondi" FontWeight="{DynamicResource WeightMedium}" />
+                            <TextBlock Classes="xs" Text="NE-LSA-2026-0061" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+                      <Border Grid.Column="1" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Text="5ème B" />
+                      </Border>
+                      <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Badge Classes="success" Content="À jour" />
+                      </Border>
+                      <Border Grid.Column="3" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Classes="muted" Text="2 sept. 2026" />
+                      </Border>
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </TabItem>
+
+          <!-- data-tab-panel="acces-refuse" (:217-230) : un rôle qui n'a pas
+               les droits nécessaires sur cette section. -->
+          <TabItem Header="Accès refusé">
+            <StackPanel>
+              <TextBlock Classes="xs" Text="Apparaît quand le rôle connecté n'a pas les droits nécessaires sur cette section.">
+                <TextBlock.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeBasse}"
+                           ConverterParameter="Space3" />
+                </TextBlock.Margin>
+              </TextBlock>
+
+              <!-- .card SANS .card-pad (:220), même raison que l'onglet
+                   "Erreur". Un seul bouton primary, PAS de Meta (absent du
+                   HTML source pour cet onglet — Meta est optionnel,
+                   IsVisible déjà conditionné dans le gabarit LimitState). -->
+              <Border Classes="card">
+                <controls:LimitState Classes="info"
+                                      Icon="{DynamicResource IconLock}"
+                                      Title="Accès non autorisé"
+                                      Text="Cette section est réservée au rôle Direction. Contactez Amadou Souley (Directeur) pour demander l'accès.">
+                  <controls:LimitState.Actions>
+                    <!-- "Retour au tableau de bord" (:226) : INERTE, même
+                         raison que l'onglet "Erreur". -->
+                    <Button Classes="primary" Content="Retour au tableau de bord" />
+                  </controls:LimitState.Actions>
+                </controls:LimitState>
+              </Border>
+            </StackPanel>
+          </TabItem>
+        </TabControl>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GenieSoft.Api/GenieSoft.Api.csproj" />
+    <Project Path="src/GenieSoft.Application/GenieSoft.Application.csproj" />
+    <Project Path="src/GenieSoft.Contracts/GenieSoft.Contracts.csproj" />
+    <Project Path="src/GenieSoft.Domain/GenieSoft.Domain.csproj" />
+    <Project Path="src/GenieSoft.Infrastructure/GenieSoft.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/GenieSoft.Client/">
+    <Project Path="src/GenieSoft.Client/GenieSoft.Client.Desktop/GenieSoft.Client.Desktop.csproj" />
+    <Project Path="src/GenieSoft.Client/GenieSoft.Client.Tests/GenieSoft.Client.Tests.csproj" />
+    <Project Path="src/GenieSoft.Client/GenieSoft.Client/GenieSoft.Client.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/GenieSoft.IconGen/GenieSoft.IconGen.csproj" />
+  </Folder>
+</Solution>

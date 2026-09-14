@@ -1,0 +1,125 @@
+/* Écran Paramètres — réglages d'établissement, regroupés par onglet vertical.
+   L'utilisateur vient ici ajuster une règle qui s'applique à tout le monde ;
+   chaque changement doit rester lisible sans avoir à deviner son effet. */
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: var(--settings-nav-w) 1fr;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.settings-nav { display: grid; gap: var(--space-1); position: sticky; top: var(--space-6); }
+.settings-nav-item {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: none; border: none; text-align: left;
+  font-size: var(--text-base); font-weight: var(--weight-medium); color: var(--ink-muted);
+  min-height: var(--tap-target);
+}
+.settings-nav-item .icon { color: var(--ink-faint); }
+.settings-nav-item:hover { background: var(--surface-sunken); color: var(--ink); }
+.settings-nav-item.is-active { background: var(--sage-tint); color: var(--sage-700); }
+.settings-nav-item.is-active .icon { color: var(--sage-700); }
+
+.settings-content { display: grid; gap: var(--space-4); min-width: 0; }
+.settings-content > div { display: grid; gap: var(--space-4); }
+
+.settings-hint { margin-top: calc(-1 * var(--space-2)); margin-bottom: var(--space-2); }
+
+/* ---------- Listes de paramètres scalaires ---------- */
+.param-list { display: grid; }
+.param-row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--line);
+}
+.param-list .param-row:first-child { border-top: none; padding-top: 0; }
+.param-row > div:first-child { min-width: 0; }
+.param-input { width: var(--param-input-w); flex-shrink: 0; text-align: right; }
+
+/* ---------- Appareils connectés ---------- */
+.device-list { display: grid; }
+.device-row {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+.device-list .device-row:first-child { border-top: none; padding-top: 0; }
+.device-row .icon { color: var(--ink-faint); }
+.device-text { flex: 1; min-width: 0; }
+
+/* ---------- Sélecteur de thème ---------- */
+.theme-options { display: flex; gap: var(--space-4); }
+.theme-option {
+  display: grid; gap: var(--space-2); justify-items: center;
+  background: none; border: none; padding: var(--space-2);
+  border-radius: var(--radius-card);
+  font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--ink-muted);
+}
+.theme-option:hover { background: var(--surface-sunken); }
+.theme-option.is-selected { color: var(--sage-700); }
+
+.theme-preview {
+  width: var(--theme-preview-w); height: var(--theme-preview-h);
+  border-radius: var(--radius-control); border: 2px solid var(--line-strong);
+  position: relative; overflow: hidden;
+}
+.theme-option.is-selected .theme-preview { border-color: var(--sage-600); }
+.theme-preview--light { background: var(--swatch-light-paper); }
+.theme-preview--dark { background: var(--swatch-dark-paper); }
+.theme-preview--system { background: var(--swatch-light-paper); }
+.theme-preview--system::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 50%;
+  background: var(--swatch-dark-paper);
+}
+
+@media (max-width: 767px) {
+  .settings-layout { grid-template-columns: 1fr; }
+  .settings-nav { position: static; display: flex; overflow-x: auto; gap: var(--space-2); padding-bottom: var(--space-2); }
+  .settings-nav-item { flex-shrink: 0; }
+}
+
+/* ---------- Frais de scolarité : grilles tarifaires ---------- */
+.tariff-scope { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: var(--space-1) 0; }
+.tariff-scope .badge { font-size: var(--text-xs); }
+.tariff-scope .badge--sector { background: var(--sage-tint); color: var(--sage-700); }
+
+.tariff-scope-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-top: var(--space-2); }
+
+.tariff-tranche-list { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+.tariff-tranche-row { display: grid; grid-template-columns: 1fr 1fr 1.4fr auto; gap: var(--space-2); align-items: center; }
+
+.tariff-extra-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--space-2); align-items: center; margin-bottom: var(--space-2); }
+
+.tariff-insc-row { display: flex; align-items: center; gap: var(--space-3); }
+.tariff-insc-row .input { max-width: 200px; }
+
+@media (max-width: 640px) {
+  .tariff-tranche-row, .tariff-extra-row { grid-template-columns: 1fr; }
+}
+
+/* ---------- Académique : types d'évaluation ---------- */
+.eval-type-add-row { display: flex; gap: var(--space-2); margin-top: var(--space-3); max-width: 420px; }
+.eval-type-add-row .input { flex: 1; }
+
+/* ---------- Général : logo + cycles proposés (UC-013) ---------- */
+/* .field--full promu vers design-system.css (2e consommateur : eleves-fiche.html) */
+.avatar--square { border-radius: var(--radius-card); background: var(--surface-sunken); }
+.cycle-toggle-row { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin-top: var(--space-2); }
+
+/* ---------- Académique : année scolaire et trimestres (UC-013) ---------- */
+.trimestre-list { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+.trimestre-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: var(--space-2); align-items: center; }
+
+@media (max-width: 640px) {
+  .trimestre-row { grid-template-columns: 1fr; }
+}
+
+/* ---------- Académique : niveaux scolaires (UC-017) ---------- */
+.niveau-cycle-group { padding: var(--space-3) 0; border-top: 1px solid var(--line); transition: opacity var(--duration-fast) var(--ease-standard); }
+.niveau-cycle-group:first-child { border-top: none; padding-top: 0; }
+.niveau-cycle-group.is-disabled { opacity: 0.55; }
+.niveau-cycle-title { font-weight: var(--weight-semibold); margin-bottom: var(--space-2); }
+.niveau-grid { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); }

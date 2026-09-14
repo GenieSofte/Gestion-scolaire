@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mon espace — GénieSoft</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="design-system.css">
+<link rel="stylesheet" href="portail.css">
+</head>
+<body>
+<a href="#main" class="skip-link">Aller au contenu principal</a>
+
+<div class="portal-shell">
+  <header class="portal-topbar">
+    <div class="portal-brand"><span class="portal-brand-mark">G</span>GénieSoft</div>
+    <div class="portal-topbar-spacer"></div>
+    <div class="portal-topbar-actions">
+      <button class="btn btn--ghost btn--icon btn--sm" data-theme-toggle aria-label="Changer de thème"><svg class="icon icon--sm"><use href="#i-moon"/></svg></button>
+      <button class="btn btn--ghost btn--icon btn--sm" aria-label="Se déconnecter"><svg class="icon icon--sm"><use href="#i-log-out"/></svg></button>
+    </div>
+  </header>
+
+  <main class="portal-page" id="main">
+    <div class="portal-identity">
+      <span class="avatar avatar--lg">AS</span>
+      <div>
+        <p class="text-page-title">Aminata Souleymane</p>
+        <p class="text-small">3ème A · Complexe Scolaire Le Sahel</p>
+      </div>
+    </div>
+
+    <div class="tabs" data-tabs role="tablist">
+      <button class="tab is-active" data-tab-target="apercu" role="tab" aria-selected="true">Vue d'ensemble</button>
+      <button class="tab" data-tab-target="notes" role="tab" aria-selected="false">Notes &amp; bulletin</button>
+      <button class="tab" data-tab-target="presences" role="tab" aria-selected="false">Présences</button>
+      <button class="tab" data-tab-target="emploi" role="tab" aria-selected="false">Emploi du temps</button>
+    </div>
+
+    <div data-tab-panel="apercu">
+      <div class="stat-grid portal-stat-grid">
+        <div class="stat-card">
+          <div class="stat-card-label">Moyenne générale<svg class="icon icon--sm"><use href="#i-edit"/></svg></div>
+          <div class="text-stat">13,60</div>
+          <div class="stat-card-delta text-muted">Rang 6e / 40 · Trimestre 1</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">Assiduité<svg class="icon icon--sm"><use href="#i-attendance"/></svg></div>
+          <div class="text-stat">98 %</div>
+          <div class="stat-card-delta text-muted">39 jours sur 40</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">Cours aujourd'hui<svg class="icon icon--sm"><use href="#i-clock"/></svg></div>
+          <div class="text-stat">4</div>
+          <div class="stat-card-delta text-muted">Aujourd'hui · lundi</div>
+        </div>
+      </div>
+
+      <div class="portal-shortcut-grid" style="margin-top:var(--space-4)">
+        <a class="portal-shortcut" href="bulletin.html">
+          <span class="portal-shortcut-icon"><svg class="icon"><use href="#i-file-text"/></svg></span>
+          <div><p class="text-body">Bulletin du Trimestre 1</p><p class="text-xs text-muted">Encouragements</p></div>
+        </a>
+        <a class="portal-shortcut" href="emploi-du-temps.html">
+          <span class="portal-shortcut-icon"><svg class="icon"><use href="#i-clock"/></svg></span>
+          <div><p class="text-body">Emploi du temps complet</p><p class="text-xs text-muted">3ème A · semaine</p></div>
+        </a>
+      </div>
+
+      <section class="card card-pad" style="margin-top:var(--space-4)">
+        <h2 class="text-card-title">Alertes</h2>
+        <div class="empty-state" style="padding:var(--space-6) var(--space-4)">
+          <svg class="icon empty-state-icon" style="width:var(--icon-lg);height:var(--icon-lg)"><use href="#i-check"/></svg>
+          <p class="text-small">Aucune alerte active.</p>
+        </div>
+      </section>
+    </div>
+
+    <div data-tab-panel="notes" hidden>
+      <section class="card card-pad">
+        <div class="panel-title-row">
+          <h2 class="text-card-title">Relevé de notes — Trimestre 1</h2>
+          <a class="btn btn--secondary btn--sm" href="bulletin.html"><svg class="icon icon--sm"><use href="#i-file-text"/></svg>Bulletin imprimable</a>
+        </div>
+        <div class="table-scroll">
+          <table class="simple-table" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader">Matière</th>
+                <th class="is-numeric" role="columnheader">Coef.</th>
+                <th class="is-numeric" role="columnheader">Note /20</th>
+                <th role="columnheader">Appréciation</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row"><td role="cell">Mathématiques</td><td role="cell" class="is-numeric" data-label="Coef.">4</td><td role="cell" class="is-numeric" data-label="Note /20">14</td><td role="cell" data-label="Appréciation">Bon trimestre</td></tr>
+              <tr role="row"><td role="cell">Français</td><td role="cell" class="is-numeric" data-label="Coef.">4</td><td role="cell" class="is-numeric" data-label="Note /20">13</td><td role="cell" data-label="Appréciation">Ensemble satisfaisant</td></tr>
+              <tr role="row"><td role="cell">Sciences (SVT)</td><td role="cell" class="is-numeric" data-label="Coef.">2</td><td role="cell" class="is-numeric" data-label="Note /20">15</td><td role="cell" data-label="Appréciation">Très bon niveau</td></tr>
+              <tr role="row"><td role="cell">Physique-Chimie</td><td role="cell" class="is-numeric" data-label="Coef.">3</td><td role="cell" class="is-numeric" data-label="Note /20">12</td><td role="cell" data-label="Appréciation">Peut mieux faire</td></tr>
+              <tr role="row"><td role="cell">Histoire-Géographie</td><td role="cell" class="is-numeric" data-label="Coef.">2</td><td role="cell" class="is-numeric" data-label="Note /20">11</td><td role="cell" data-label="Appréciation">Manque de régularité</td></tr>
+              <tr role="row"><td role="cell">Informatique</td><td role="cell" class="is-numeric" data-label="Coef.">1</td><td role="cell" class="is-numeric" data-label="Note /20">16</td><td role="cell" data-label="Appréciation">Excellent travail</td></tr>
+              <tr role="row"><td role="cell">Anglais</td><td role="cell" class="is-numeric" data-label="Coef.">2</td><td role="cell" class="is-numeric" data-label="Note /20">14</td><td role="cell" data-label="Appréciation">Bonne participation</td></tr>
+              <tr role="row"><td role="cell">Éducation physique et sportive</td><td role="cell" class="is-numeric" data-label="Coef.">1</td><td role="cell" class="is-numeric" data-label="Note /20">15</td><td role="cell" data-label="Appréciation">Très bon esprit</td></tr>
+              <tr role="row"><td role="cell">Éducation islamique</td><td role="cell" class="is-numeric" data-label="Coef.">1</td><td role="cell" class="is-numeric" data-label="Note /20">17</td><td role="cell" data-label="Appréciation">Excellents résultats</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="grade-summary">
+          <span>Moyenne générale <strong>13,60 / 20</strong></span>
+          <span>Rang <strong>6e / 40</strong></span>
+          <span class="badge badge--info">Encouragements</span>
+        </div>
+      </section>
+    </div>
+
+    <div data-tab-panel="presences" hidden>
+      <section class="card card-pad">
+        <h2 class="text-card-title">Assiduité — Trimestre 1</h2>
+        <div class="side-stat">
+          <span class="text-stat">98 %<span class="text-small"> de présence</span></span>
+          <span class="badge badge--success">Assidue</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:98%"></div></div>
+        <p class="text-xs">39 jours sur 40 depuis la rentrée · aucune absence non justifiée</p>
+        <div class="side-divider"></div>
+        <p class="text-small">Historique récent</p>
+        <ul class="timeline">
+          <li class="timeline-item is-current">
+            <span class="timeline-dot"></span>
+            <div><p class="text-body">28 août 2026 · Retard justifié</p><p class="text-xs">Consultation médicale — justifié par le tuteur</p></div>
+          </li>
+          <li class="timeline-item">
+            <span class="timeline-dot"></span>
+            <div><p class="text-body">Aucune autre absence enregistrée</p><p class="text-xs">Depuis la rentrée, le 1er septembre 2026</p></div>
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <div data-tab-panel="emploi" hidden>
+      <section class="card card-pad">
+        <div class="panel-title-row">
+          <div>
+            <h2 class="text-card-title">Emploi du temps</h2>
+            <p class="text-xs" style="margin-top:2px">Aujourd'hui · lundi</p>
+          </div>
+          <a href="emploi-du-temps.html" class="btn btn--secondary btn--sm">Semaine complète</a>
+        </div>
+        <ul class="today-schedule-list" style="margin-top:var(--space-3)">
+          <li class="today-schedule-item">
+            <span class="today-schedule-time">07h30 – 08h30</span>
+            <div class="schedule-cell"><span class="schedule-subject">Mathématiques</span><span class="schedule-teacher">Moussa Illiassou</span></div>
+          </li>
+          <li class="today-schedule-item">
+            <span class="today-schedule-time">08h30 – 09h30</span>
+            <div class="schedule-cell"><span class="schedule-subject">Français</span><span class="schedule-teacher">Zeinabou Moussa</span></div>
+          </li>
+          <li class="today-schedule-item">
+            <span class="today-schedule-time">10h00 – 11h00</span>
+            <div class="schedule-cell"><span class="schedule-subject">Physique-Chimie</span><span class="schedule-teacher">Adamou Chaibou</span></div>
+          </li>
+          <li class="today-schedule-item">
+            <span class="today-schedule-time">11h00 – 12h00</span>
+            <div class="schedule-cell"><span class="schedule-subject">Éducation physique et sportive</span><span class="schedule-teacher">Boureima Hamidou</span><span class="schedule-room">Terrain de sport</span></div>
+          </li>
+        </ul>
+        <p class="text-xs schedule-footnote">Récréation 09h30–10h00 non affichée.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer style="padding:var(--space-4);text-align:center">
+    <p class="text-xs text-muted">Compte élève direct (à partir du collège, F.2) — aucun accès aux finances, contrairement au portail parent.</p>
+  </footer>
+</div>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><defs>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/><line x1="4.9" y1="4.9" x2="6.6" y2="6.6"/><line x1="17.4" y1="17.4" x2="19.1" y2="19.1"/><line x1="19.1" y1="4.9" x2="17.4" y2="6.6"/><line x1="6.6" y1="17.4" x2="4.9" y2="19.1"/></symbol>
+<symbol id="i-log-out" viewBox="0 0 24 24"><path d="M10 20.5H5.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1H10"/><line x1="15.5" y1="12" x2="21" y2="12"/><polyline points="17.5,8 21,12 17.5,16"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M14.5 5.5l4 4L8 20H4v-4z"/><line x1="13" y1="7" x2="17" y2="11"/></symbol>
+<symbol id="i-attendance" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="16" rx="2"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/><line x1="3.5" y1="9.5" x2="20.5" y2="9.5"/><polyline points="8.5,14.5 11,17 16,12"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><polyline points="12,7 12,12 15.5,14"/></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 3.5h9l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><polyline points="15,3.5 15,7.5 19,7.5"/><line x1="7.5" y1="12.5" x2="16.5" y2="12.5"/><line x1="7.5" y1="16" x2="14" y2="16"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><polyline points="4.5,12.5 9.5,17.5 19.5,6.5"/></symbol>
+</defs></svg>
+
+<script src="app.js"></script>
+</body>
+</html>

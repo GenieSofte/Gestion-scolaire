@@ -1,0 +1,61 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Thème sombre — tokens.css, bloc :root[data-theme="dark"].
+       Conçu comme un thème à part entière, pas une inversion : mêmes cibles
+       de contraste que le clair, valeurs indépendantes. -->
+
+  <SolidColorBrush x:Key="PaperBrush">#12211B</SolidColorBrush>
+  <SolidColorBrush x:Key="SurfaceBrush">#182A22</SolidColorBrush>
+  <SolidColorBrush x:Key="SurfaceSunkenBrush">#0E1A15</SolidColorBrush>
+  <SolidColorBrush x:Key="SurfaceRaisedBrush">#1F332A</SolidColorBrush>
+
+  <SolidColorBrush x:Key="InkBrush">#FBFAF7</SolidColorBrush>           <!-- 15.98:1 sur Paper — AAA -->
+  <SolidColorBrush x:Key="InkMutedBrush">#9AA8A0</SolidColorBrush>      <!-- 6.74:1 sur Paper — AAA -->
+  <SolidColorBrush x:Key="InkFaintBrush">#7D8C83</SolidColorBrush>      <!-- 4.73:1 sur Paper — AA (texte fin : libellés nav, horodatages, placeholders) -->
+
+  <SolidColorBrush x:Key="LineBrush">#2A3B32</SolidColorBrush>          <!-- filet décoratif — jamais seul porteur d'une limite de composant -->
+  <SolidColorBrush x:Key="LineStrongBrush">#61816F</SolidColorBrush>    <!-- 3.50:1 sur Surface — AA composant (bordures de champs) -->
+
+  <SolidColorBrush x:Key="Sage600Brush">#8FBFA8</SolidColorBrush>       <!-- 8.09:1 sur Paper — AAA -->
+  <SolidColorBrush x:Key="Sage700Brush">#B7DBC7</SolidColorBrush>
+  <SolidColorBrush x:Key="SageTintBrush">#1E332A</SolidColorBrush>
+  <SolidColorBrush x:Key="SageTintStrongBrush">#26402F</SolidColorBrush>
+
+  <SolidColorBrush x:Key="HoneyBrush">#E9C46A</SolidColorBrush>         <!-- 9.98:1 sur Paper — AAA -->
+  <SolidColorBrush x:Key="HoneyInkBrush">#FBF3E0</SolidColorBrush>      <!-- 11.89:1 sur HoneyTint — AAA -->
+  <SolidColorBrush x:Key="HoneyTintBrush">#3A2F16</SolidColorBrush>
+
+  <SolidColorBrush x:Key="DangerBrush">#E29797</SolidColorBrush>        <!-- 7.23:1 sur Paper — AAA ; 6.47:1 sur DangerTint — AA -->
+  <SolidColorBrush x:Key="DangerInkBrush">#E29797</SolidColorBrush>
+  <SolidColorBrush x:Key="DangerTintBrush">#3A2020</SolidColorBrush>
+
+  <SolidColorBrush x:Key="WarnBrush">#D8B27C</SolidColorBrush>          <!-- 8.40:1 sur Paper — AAA ; 6.67:1 sur WarnTint — AA -->
+  <SolidColorBrush x:Key="WarnTintBrush">#3A2E1A</SolidColorBrush>
+
+  <SolidColorBrush x:Key="InfoBrush">#8FB4D8</SolidColorBrush>          <!-- 7.69:1 sur Paper — AAA ; 6.59:1 sur InfoTint — AA -->
+  <SolidColorBrush x:Key="InfoTintBrush">#1C2C3A</SolidColorBrush>
+
+  <SolidColorBrush x:Key="SuccessBrush">#8FBFA8</SolidColorBrush>       <!-- = Sage600 ; 6.52:1 sur SuccessTint — AA -->
+  <SolidColorBrush x:Key="SuccessTintBrush">#1E332A</SolidColorBrush>
+
+  <SolidColorBrush x:Key="FocusRingBrush">#8FBFA8</SolidColorBrush>     <!-- 7.31:1 sur Surface, 8.09:1 sur Paper -->
+  <SolidColorBrush x:Key="SelectedBgBrush">#1E332A</SolidColorBrush>
+  <SolidColorBrush x:Key="DisabledBgBrush">#1A2921</SolidColorBrush>
+  <SolidColorBrush x:Key="DisabledInkBrush">#52605A</SolidColorBrush>   <!-- 2.30:1 — sous AA, volontaire : WCAG 1.4.3 exempte le texte d'un composant désactivé -->
+  <SolidColorBrush x:Key="OverlayScrimBrush">#8C040A07</SolidColorBrush><!-- rgba(4,10,7,0.55) -->
+
+  <!-- Voir le commentaire de Theme.Light.axaml. Le sombre assombrit et
+       opacifie l'ombre au lieu de la reprendre telle quelle. -->
+  <BoxShadows x:Key="ShadowFloat">0 8 24 0 #73040A07</BoxShadows>  <!-- 0 8px 24px rgba(4,10,7,0.45) -->
+  <BoxShadows x:Key="ShadowModal">0 16 40 0 #99040A07</BoxShadows> <!-- 0 16px 40px rgba(4,10,7,0.6) -->
+
+  <!-- Identiques au thème clair — voir le commentaire de Theme.Light.axaml -->
+  <SolidColorBrush x:Key="AuthBrandBgBrush">#1E4636</SolidColorBrush>
+  <SolidColorBrush x:Key="AuthBrandFgBrush">#FBFAF7</SolidColorBrush>
+  <SolidColorBrush x:Key="SwatchLightPaperBrush">#FBFAF7</SolidColorBrush>
+  <SolidColorBrush x:Key="SwatchLightSurfaceBrush">#FFFFFF</SolidColorBrush>
+  <SolidColorBrush x:Key="SwatchLightAccentBrush">#2D6A4F</SolidColorBrush>
+  <SolidColorBrush x:Key="SwatchDarkPaperBrush">#12211B</SolidColorBrush>
+  <SolidColorBrush x:Key="SwatchDarkSurfaceBrush">#182A22</SolidColorBrush>
+  <SolidColorBrush x:Key="SwatchDarkAccentBrush">#8FBFA8</SolidColorBrush>
+</ResourceDictionary>

@@ -1,0 +1,342 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Avalonia.Controls;
+using CommunityToolkit.Mvvm.ComponentModel;
+using GenieSoft.Client.Controls;
+using GenieSoft.Client.ViewModels.Auth;
+using GenieSoft.Client.Views;
+using GenieSoft.Client.Views.Auth;
+using GenieSoft.Client.Views.Classes;
+using GenieSoft.Client.Views.Documents;
+using GenieSoft.Client.Views.Eleves;
+using GenieSoft.Client.Views.EmploiDuTemps;
+using GenieSoft.Client.Views.Enseignants;
+using GenieSoft.Client.Views.Etats;
+using GenieSoft.Client.Views.Examens;
+using GenieSoft.Client.Views.Finances;
+using GenieSoft.Client.Views.Inscriptions;
+using GenieSoft.Client.Views.JournalAudit;
+using GenieSoft.Client.Views.Matieres;
+using GenieSoft.Client.Views.Notes;
+using GenieSoft.Client.Views.Parametres;
+using GenieSoft.Client.Views.Portails;
+using GenieSoft.Client.Views.Presences;
+using GenieSoft.Client.Views.Statistiques;
+using GenieSoft.Client.Views.Utilisateurs;
+
+namespace GenieSoft.Client.ViewModels;
+
+/// <summary>
+/// Sélecteur d'écrans (voir <see cref="Ecrans"/>) qui reste la seule façon
+/// d'atteindre les écrans sans item de sidebar dédié (fiches, formulaires,
+/// documents imprimables — 21 des 34 entrées). Depuis le câblage de
+/// navigation ci-dessous, les 13 clés de sidebar réelles
+/// (<see cref="AppShell.NavigationDemandee"/>) sont EN PLUS
+/// réellement routées : cliquer un nav-item dans n'importe quel écran
+/// enveloppé d'un AppShell ramène à l'écran canonique de cette section
+/// (toujours reconstruit à neuf, jamais mis en cache — même convention que
+/// le sélecteur lui-même). Toujours pas de pile d'historique ni de retour
+/// arrière : chaque clic sidebar est une redirection plein écran vers la
+/// racine de sa section, jamais une navigation hiérarchique.
+/// </summary>
+public partial class MainViewModel : ViewModelBase
+{
+    /// <param name="Nom">Libellé affiché dans le sélecteur.</param>
+    /// <param name="Fabrique">Construit une instance fraîche de l'écran —
+    /// jamais mise en cache : ces écrans de démonstration n'ont pas besoin de
+    /// conserver leur état d'une sélection à l'autre.</param>
+    public sealed record EntreeEcran(string Nom, Func<object> Fabrique);
+
+    public IReadOnlyList<EntreeEcran> Ecrans { get; } =
+    [
+        new("Galerie de tokens", () => new GalerieTokensView { DataContext = new GalerieTokensViewModel() }),
+        new("Connexion", () => new ConnexionView()),
+        new("Mot de passe oublié", () => new MotDePasseOublieView()),
+        new("Première connexion", () => new PremiereConnexionView()),
+        new("Coquille (démo)", () => new ShellDemoView()),
+        new("Primitives graphiques (démo)", () => new PrimitivesGraphiquesDemoView { DataContext = new PrimitivesGraphiquesDemoViewModel() }),
+        new("Tableau de bord", () => new AppShell { NavActif = "tableau-de-bord", Content = new TableauDeBordView() }),
+        new("Tableau de bord enseignant", () => new AppShell { NavActif = "tableau-de-bord", Content = new TableauDeBordEnseignantView() }),
+        new("Élèves", () => new AppShell { NavActif = "eleves", Content = new ElevesListeView() }),
+        new("Fiche élève", () => new AppShell { NavActif = "eleves", Content = new ElevesFicheView() }),
+        new("Nouvel élève", () => new AppShell { NavActif = "eleves", Content = new ElevesNouveauView() }),
+        new("Nouvelle inscription", () => new AppShell { NavActif = "eleves", Content = new InscriptionsNouveauView() }),
+        new("Enseignants", () => new AppShell { NavActif = "enseignants", Content = new EnseignantsListeView() }),
+        new("Fiche enseignant", () => new AppShell { NavActif = "enseignants", Content = new EnseignantsFicheView() }),
+        new("Nouvel enseignant", () => new AppShell { NavActif = "enseignants", Content = new EnseignantsNouveauView() }),
+        new("Classes", () => new AppShell { NavActif = "classes", Content = new ClassesListeView() }),
+        new("Fiche classe", () => new AppShell { NavActif = "classes", Content = new ClassesFicheView() }),
+        new("Nouvelle classe", () => new AppShell { NavActif = "classes", Content = new ClassesNouveauView() }),
+        // Tâche F1 (Phase F, écrans opérationnels) : accessible depuis la
+        // fiche classe (bouton "Emploi du temps" à câbler plus tard), jamais
+        // depuis un item de menu dédié — d'où NavActif="classes", pas une
+        // nouvelle entrée de sidebar.
+        new("Emploi du temps (classe)", () => new AppShell { NavActif = "classes", Content = new EmploiDuTempsView() }),
+        new("Emploi du temps (enseignant)", () => new AppShell { NavActif = "enseignants", Content = new EmploiDuTempsEnseignantView() }),
+        new("Matières", () => new AppShell { NavActif = "matieres", Content = new MatieresListeView() }),
+        new("Fiche matière", () => new AppShell { NavActif = "matieres", Content = new MatieresFicheView() }),
+        new("Nouvelle matière", () => new AppShell { NavActif = "matieres", Content = new MatieresNouveauView() }),
+        new("Utilisateurs", () => new AppShell { NavActif = "utilisateurs", Content = new UtilisateursListeView() }),
+        new("Fiche utilisateur", () => new AppShell { NavActif = "utilisateurs", Content = new UtilisateursFicheView() }),
+        new("Nouvel utilisateur", () => new AppShell { NavActif = "utilisateurs", Content = new UtilisateursNouveauView() }),
+        // Tâche F2 (Phase F, écrans opérationnels) : "presences" est déjà un
+        // item de nav dédié (AppShell.GroupesParDefaut, groupe "Suivi"), donc
+        // NavActif="presences" ici, contrairement à l'emploi du temps
+        // ci-dessus qui réutilise "classes"/"enseignants".
+        new("Présences", () => new AppShell { NavActif = "presences", Content = new PresencesView() }),
+        // Tâche F3 (Phase F, écrans opérationnels) : "notes" est déjà un item
+        // de nav dédié (AppShell.GroupesParDefaut, groupe "Suivi"), même
+        // convention que "Présences" ci-dessus.
+        new("Notes & bulletins", () => new AppShell { NavActif = "notes", Content = new NotesView() }),
+        // Tâche E4 (dashboards/portails, dernier lot de la Phase E) : PAS
+        // enveloppés dans AppShell, ces deux écrans ont leur propre coquille
+        // (PortalShell) — voir Views/Portails/*.
+        new("Portail parent", () => new PortailParentView()),
+        new("Portail élève", () => new PortailEleveView()),
+        // Tâche F4 (Phase F, écrans opérationnels, dernier écran de la
+        // phase) : "examens" est déjà un item de nav dédié
+        // (AppShell.GroupesParDefaut, groupe "Suivi"), même convention que
+        // "Présences"/"Notes & bulletins" ci-dessus.
+        new("Examens nationaux", () => new AppShell { NavActif = "examens", Content = new ExamensView() }),
+        // Tâche F5 (Phase F, écrans opérationnels, dernier écran de la
+        // phase) : "finances" est déjà un item de nav dédié
+        // (AppShell.GroupesParDefaut, groupe "Administration"), même
+        // convention que "Présences"/"Notes & bulletins"/"Examens
+        // nationaux" ci-dessus.
+        new("Finances", () => new AppShell { NavActif = "finances", Content = new FinancesView() }),
+        // Tâche F6 (Phase F, écrans opérationnels, dernier écran de la
+        // phase) : "statistiques" est déjà un item de nav dédié
+        // (AppShell.GroupesParDefaut, groupe "Administration"), même
+        // convention que "Présences"/"Notes & bulletins"/"Examens
+        // nationaux"/"Finances" ci-dessus.
+        new("Statistiques", () => new AppShell { NavActif = "statistiques", Content = new StatistiquesView() }),
+        // Tâche F7 (Phase F, dernier écran du lot P2a) : catalogue de
+        // référence interne (5 démonstrations d'état-limite système), sans
+        // équivalent dans aucune section sidebar-nav de la maquette source
+        // (contrairement à tous les écrans précédents, qui réutilisent soit
+        // leur propre item dédié soit celui de l'écran parent le plus
+        // proche, ex. "Emploi du temps" ci-dessus). NavActif omis
+        // délibérément plutôt que de forcer un rattachement arbitraire (ex.
+        // "parametres") qui suggérerait à tort que cet écran vit sous
+        // Paramètres : AppShell.NavActif est nullable (Controls/AppShell.cs)
+        // et tolère l'absence de surlignage actif.
+        new("États limites", () => new AppShell { Content = new EtatsView() }),
+        // Tâche F8 (Phase F, écrans opérationnels, DERNIER écran de la
+        // phase) : journal-audit.html se dit lui-même "accessible depuis
+        // Paramètres" (fil d'Ariane "Paramètres" / "Journal d'audit",
+        // journal-audit.html:78-82) et la maquette source marque même le
+        // nav-item "Paramètres" is-active pour cet écran (journal-audit.
+        // html:51) — mais aucun ParametresView n'existe encore côté
+        // Avalonia à ce stade du portage : rattacher NavActif="parametres"
+        // ferait pointer le surlignage de sidebar vers un écran qui
+        // n'existe pas, contrairement à "Emploi du temps" ci-dessus qui
+        // réutilise la clé d'un écran RÉELLEMENT construit (ClassesListeView/
+        // EnseignantsListeView). NavActif omis, même choix qu'États
+        // limites/F7 : AppShell.NavActif est nullable (Controls/AppShell.cs)
+        // et tolère l'absence de surlignage actif.
+        new("Journal d'audit", () => new AppShell { Content = new JournalAuditView() }),
+        // Tâche G1 (Phase G, documents imprimables, PREMIER écran de la
+        // phase) : "documents" est déjà un item de nav dédié
+        // (AppShell.GroupesParDefaut, groupe "Administration"), même
+        // convention que "Présences"/"Notes & bulletins"/"Examens
+        // nationaux"/"Finances"/"Statistiques" ci-dessus. Ce répertoire liste
+        // les documents déjà générés (bulletins, reçus, cartes scolaires,
+        // certificats) — les documents imprimables individuels eux-mêmes
+        // viendront dans les tâches G2-G5 suivantes.
+        new("Documents", () => new AppShell { NavActif = "documents", Content = new DocumentsView() }),
+        // Tâche G2 (Phase G, documents imprimables) : PREMIER vrai document
+        // imprimable de la phase (documents.html/G1 n'était que le
+        // répertoire). Accessible depuis la fiche élève (bouton "Voir le
+        // bulletin complet" d'ElevesFicheView, à câbler plus tard), jamais
+        // depuis un item de menu dédié — d'où NavActif="eleves", même
+        // convention que "Emploi du temps (classe)"/F1 ci-dessus qui
+        // réutilise "classes".
+        new("Bulletin", () => new AppShell { NavActif = "eleves", Content = new BulletinView() }),
+        // Tâche G3 (Phase G, documents imprimables) : document imprimable le
+        // plus simple de toute la Phase G — réutilise INTÉGRALEMENT les
+        // patrons doc-sheet/doc-letterhead/doc-info-grid (Phase F1) et
+        // doc-signatures (Phase G2). Accessible depuis la fiche élève
+        // (bouton "Voir le reçu" d'ElevesFicheView, à câbler plus tard),
+        // jamais depuis un item de menu dédié — d'où NavActif="eleves", même
+        // convention que "Bulletin"/G2 ci-dessus.
+        new("Reçu", () => new AppShell { NavActif = "eleves", Content = new RecuView() }),
+        // Tâche G4 (Phase G, documents imprimables) : document imprimable le
+        // plus simple de toute la Phase G — réutilise INTÉGRALEMENT les
+        // patrons doc-sheet/doc-letterhead (Phase F1) et doc-signature-line
+        // SEUL (Phase G2, pas doc-signatures : un seul signataire ici).
+        // Accessible depuis la fiche élève (bouton "Certificat de
+        // scolarité" d'ElevesFicheView, à câbler plus tard), jamais depuis
+        // un item de menu dédié — d'où NavActif="eleves", même convention
+        // que "Bulletin"/G2 et "Reçu"/G3 ci-dessus.
+        new("Certificat", () => new AppShell { NavActif = "eleves", Content = new CertificatView() }),
+        // Tâche G5 (Phase G, documents imprimables, DERNIER écran de la
+        // phase) : introduit le patron .id-card* (carte ~CR80), entièrement
+        // NOUVEAU et page-scoped (carte-scolaire.css:1-5) — contrairement à
+        // Bulletin/Reçu/Certificat ci-dessus, ne réutilise PAS DocSheet.
+        // Accessible depuis la fiche élève (bouton "Carte scolaire"
+        // d'ElevesFicheView, à câbler plus tard), jamais depuis un item de
+        // menu dédié — d'où NavActif="eleves", même convention que
+        // "Bulletin"/G2, "Reçu"/G3 et "Certificat"/G4 ci-dessus.
+        new("Carte scolaire", () => new AppShell { NavActif = "eleves", Content = new CarteScolaireView() }),
+        // Tâche H1 (Phase H, dernier écran de tout le portage, PREMIER lot
+        // des 4 dispatchables H1-H4) : "parametres" est déjà un item de nav
+        // dédié (AppShell.GroupesParDefaut, groupe "Système") — contrairement
+        // aux documents de Phase G ci-dessus qui n'étaient accessibles que
+        // depuis une fiche, ParametresView est un VRAI item de menu, d'où
+        // NavActif="parametres" ici (jusqu'ici omis pour Journal d'audit,
+        // faute d'écran réel à pointer — voir son commentaire ci-dessus).
+        new("Paramètres", () => new AppShell { NavActif = "parametres", Content = new ParametresView() }),
+    ];
+
+    /// <summary>Les 13 clés de sidebar (Controls/AppShell.cs,
+    /// GroupesParDefaut) associées à l'entrée de <see cref="Ecrans"/> qui EST
+    /// l'écran canonique de cette section — chaque clé a exactement une
+    /// entrée correspondante ci-dessus (ex. "eleves" -&gt; "Élèves", jamais
+    /// "Fiche élève" ni "Nouvel élève", qui réutilisent la même clé pour leur
+    /// propre NavActif sans en être la racine). Construite par référence
+    /// directe aux mêmes objets EntreeEcran que Ecrans (pas une copie de leur
+    /// Fabrique) : un futur renommage de libellé casserait ce lookup au
+    /// démarrage plutôt que de router silencieusement vers le mauvais
+    /// écran — échec bruyant préféré à une régression muette pour un mapping
+    /// qui ne doit de toute façon changer qu'en même temps que Ecrans
+    /// lui-même.</summary>
+    private readonly Dictionary<string, EntreeEcran> _ecranParCleNav;
+
+    /// <summary>AppShell actuellement affiché par <see cref="EcranActuel"/>,
+    /// ou null si l'écran courant n'en enveloppe aucun (Auth, Portails,
+    /// démos) — conservé uniquement pour pouvoir se désabonner proprement de
+    /// son NavigationDemandee au prochain changement d'écran (voir
+    /// OnEcranActuelChanged).</summary>
+    private AppShell? _appShellAbonne;
+
+    /// <summary>ConnexionViewModel actuellement affiché par
+    /// <see cref="EcranActuel"/>, ou null sinon — même raison d'être et même
+    /// cycle de vie que <see cref="_appShellAbonne"/>, pour ConnexionReussie
+    /// plutôt que NavigationDemandee.</summary>
+    private ConnexionViewModel? _connexionAbonnee;
+
+    /// <summary>Contenu actuellement affiché (le DataContext de AppShell.Content)
+    /// qui expose <see cref="IDemandeNavigation"/>, ou null sinon — même
+    /// raison d'être et même cycle de vie que <see cref="_appShellAbonne"/>,
+    /// pour le bouton "Nouveau X" d'un écran de liste. Traité par le MÊME
+    /// gestionnaire que AppShell.NavigationDemandee (SurNavigationDemandee) :
+    /// les deux sources partagent exactement le même contrat (une clé de
+    /// <see cref="_ecranParCleNav"/>).</summary>
+    private IDemandeNavigation? _contenuAbonne;
+
+    [ObservableProperty]
+    public partial EntreeEcran? EcranSelectionne { get; set; }
+
+    [ObservableProperty]
+    public partial object? EcranActuel { get; set; }
+
+    public MainViewModel()
+    {
+        _ecranParCleNav = new Dictionary<string, EntreeEcran>
+        {
+            ["tableau-de-bord"] = TrouverEcran("Tableau de bord"),
+            ["eleves"] = TrouverEcran("Élèves"),
+            ["enseignants"] = TrouverEcran("Enseignants"),
+            ["classes"] = TrouverEcran("Classes"),
+            ["matieres"] = TrouverEcran("Matières"),
+            ["notes"] = TrouverEcran("Notes & bulletins"),
+            ["presences"] = TrouverEcran("Présences"),
+            ["examens"] = TrouverEcran("Examens nationaux"),
+            ["finances"] = TrouverEcran("Finances"),
+            ["documents"] = TrouverEcran("Documents"),
+            ["statistiques"] = TrouverEcran("Statistiques"),
+            ["utilisateurs"] = TrouverEcran("Utilisateurs"),
+            ["parametres"] = TrouverEcran("Paramètres"),
+            // Clés supplémentaires, pas des sections de sidebar : le bouton
+            // "Nouveau X" d'un écran de liste (IDemandeNavigation) demande
+            // par ces clés, jamais un nav-item — voir OnEcranActuelChanged.
+            ["eleves-nouveau"] = TrouverEcran("Nouvel élève"),
+            ["eleves-inscription"] = TrouverEcran("Nouvelle inscription"),
+            ["enseignants-nouveau"] = TrouverEcran("Nouvel enseignant"),
+            ["classes-nouveau"] = TrouverEcran("Nouvelle classe"),
+            ["matieres-nouveau"] = TrouverEcran("Nouvelle matière"),
+            ["utilisateurs-nouveau"] = TrouverEcran("Nouvel utilisateur"),
+        };
+
+        EcranSelectionne = Ecrans[0];
+    }
+
+    private EntreeEcran TrouverEcran(string nom) => Ecrans.First(e => e.Nom == nom);
+
+    partial void OnEcranSelectionneChanged(EntreeEcran? value)
+    {
+        EcranActuel = value?.Fabrique();
+    }
+
+    /// <summary>Abonnement au point d'extension NavigationDemandee
+    /// (Controls/AppShell.cs) : c'est ici, et seulement ici, que ce projet
+    /// décide enfin ce qu'un clic de sidebar signifie — AppShell lui-même ne
+    /// route jamais rien (voir son commentaire de tête). Se désabonne de
+    /// l'AppShell précédent avant de s'abonner au nouveau, pour ne jamais
+    /// accumuler de gestionnaires sur des instances devenues inutilisées
+    /// (chaque écran de Ecrans construit une AppShell fraîche à chaque
+    /// sélection, jamais réutilisée).</summary>
+    partial void OnEcranActuelChanged(object? value)
+    {
+        if (_appShellAbonne is not null)
+        {
+            _appShellAbonne.NavigationDemandee -= SurNavigationDemandee;
+        }
+
+        _appShellAbonne = value as AppShell;
+
+        if (_appShellAbonne is not null)
+        {
+            _appShellAbonne.NavigationDemandee += SurNavigationDemandee;
+        }
+
+        if (_connexionAbonnee is not null)
+        {
+            _connexionAbonnee.ConnexionReussie -= SurConnexionReussie;
+        }
+
+        _connexionAbonnee = (value as ConnexionView)?.DataContext as ConnexionViewModel;
+
+        if (_connexionAbonnee is not null)
+        {
+            _connexionAbonnee.ConnexionReussie += SurConnexionReussie;
+        }
+
+        if (_contenuAbonne is not null)
+        {
+            _contenuAbonne.NavigationDemandee -= SurNavigationDemandee;
+        }
+
+        _contenuAbonne = ((value as AppShell)?.Content as Control)?.DataContext as IDemandeNavigation;
+
+        if (_contenuAbonne is not null)
+        {
+            _contenuAbonne.NavigationDemandee += SurNavigationDemandee;
+        }
+    }
+
+    /// <summary>Une connexion réussie ramène toujours au tableau de bord —
+    /// même entrée du catalogue que le nav-item "tableau-de-bord"
+    /// (_ecranParCleNav), pas une AppShell construite à la main ici : une
+    /// seule source de vérité pour "l'écran canonique de cette section".</summary>
+    private void SurConnexionReussie(object? sender, EventArgs e)
+    {
+        EcranSelectionne = _ecranParCleNav["tableau-de-bord"];
+    }
+
+    /// <summary>Un clic de nav-item ramène TOUJOURS à la racine de sa
+    /// section (jamais une pile d'historique/retour arrière) : même en
+    /// pleine "Fiche élève", cliquer "Élèves" reconstruit l'écran de liste à
+    /// neuf. Une clé sans entrée canonique (ne devrait jamais arriver tant
+    /// que les 13 clés de GroupesParDefaut restent synchronisées avec ce
+    /// dictionnaire) est ignorée silencieusement plutôt que de lever une
+    /// exception sur un simple clic utilisateur.</summary>
+    private void SurNavigationDemandee(object? sender, string cle)
+    {
+        if (_ecranParCleNav.TryGetValue(cle, out var entree))
+        {
+            EcranSelectionne = entree;
+        }
+    }
+}

@@ -1,0 +1,43 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Public Sans embarquée — code-frontend.md §4 : ne jamais substituer
+       par une police système. Le nom après # est le nom de famille interne
+       de l'OTF, pas le nom de fichier.
+
+       Assets/Fonts/PublicSans-Medium.otf et -SemiBold.otf ont été retagués
+       (table `name`, ID 1/2) pour rapporter la famille "Public Sans" au
+       lieu de "Public Sans Medium" / "Public Sans SemiBold" — nom que ces
+       deux graisses non RIBBI portent dans les fichiers sources par
+       convention OpenType, et qu'Avalonia/Skia expose sinon via
+       GlyphTypeface.FamilyName (faisant échouer
+       TypographieTests.LesQuatreGraissesSontDistinctes). Régénérer ce
+       dossier avec `python3 tools/embarquer-public-sans.py`, jamais avec
+       un `cp` direct depuis PLAN/prototype/fonts/ — voir
+       Assets/Fonts/NOTE-retagage-noms-de-police.txt. -->
+  <FontFamily x:Key="FontUi">avares://GenieSoft.Client/Assets/Fonts#Public Sans</FontFamily>
+
+  <!-- Échelle typographique — tokens.css : taille / interligne, en px -->
+  <x:Double x:Key="TextXs">12</x:Double>
+  <x:Double x:Key="LeadingXs">16</x:Double>
+  <x:Double x:Key="TextSm">13</x:Double>
+  <x:Double x:Key="LeadingSm">20</x:Double>
+  <x:Double x:Key="TextBase">14</x:Double>
+  <x:Double x:Key="LeadingBase">21</x:Double>
+  <x:Double x:Key="TextMd">16</x:Double>
+  <x:Double x:Key="LeadingMd">24</x:Double>
+  <x:Double x:Key="TextLg">18</x:Double>
+  <x:Double x:Key="LeadingLg">26</x:Double>
+  <x:Double x:Key="TextXl">21</x:Double>
+  <x:Double x:Key="LeadingXl">28</x:Double>
+  <x:Double x:Key="Text2Xl">26</x:Double>
+  <x:Double x:Key="Leading2Xl">32</x:Double>
+  <x:Double x:Key="Text3Xl">32</x:Double>
+  <x:Double x:Key="Leading3Xl">40</x:Double>
+
+  <!-- Les 4 seules graisses autorisées : 400 / 500 / 600 / 700 -->
+  <FontWeight x:Key="WeightRegular">Normal</FontWeight>
+  <FontWeight x:Key="WeightMedium">Medium</FontWeight>
+  <FontWeight x:Key="WeightSemibold">SemiBold</FontWeight>
+  <FontWeight x:Key="WeightBold">Bold</FontWeight>
+</ResourceDictionary>

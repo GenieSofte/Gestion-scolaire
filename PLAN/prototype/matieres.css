@@ -1,0 +1,4 @@
+/* Écran Matières — même moteur de liste que Élèves/Enseignants/Classes (recherche,
+   tri, sélection, cartes empilées en mobile), réutilisé tel quel. Le coefficient
+   est la donnée que le secrétariat vient vérifier ici : elle pilote le calcul
+   des moyennes pondérées dans les bulletins (écran Notes & bulletins à venir). */

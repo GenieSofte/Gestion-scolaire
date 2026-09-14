@@ -1,0 +1,36 @@
+/* Écran Création — formulaire d'inscription, validation en ligne.
+   L'utilisateur vient créer un dossier complet en une seule visite ;
+   la barre d'action reste visible pour ne jamais perdre la sortie
+   du formulaire, et chaque erreur apparaît au bon endroit, pas en haut. */
+
+.page--form { display: grid; gap: var(--space-4); padding-bottom: var(--space-24); }
+.page--form form { display: grid; gap: var(--space-4); }
+
+.page--form .form-grid { margin-top: var(--space-4); }
+
+.identity-header {
+  display: flex; align-items: flex-start; gap: var(--space-6);
+  padding-bottom: var(--space-4); margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.identity-header .field { flex: 1; max-width: var(--form-w); }
+
+.form-actionbar {
+  position: sticky; bottom: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
+  background: var(--surface); border-top: 1px solid var(--line);
+  padding: var(--space-4) var(--space-8);
+  margin-left: var(--sidebar-w);
+}
+.form-actionbar-actions { display: flex; gap: var(--space-2); }
+
+@media (max-width: 1024px) { .form-actionbar { margin-left: var(--sidebar-w-collapsed); } }
+@media (max-width: 767px) {
+  .form-actionbar { margin-left: 0; flex-direction: column; align-items: stretch; }
+  .form-actionbar-actions .btn { flex: 1; }
+  .form-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .identity-header { flex-direction: column; align-items: stretch; }
+  .identity-header .field { max-width: none; }
+}

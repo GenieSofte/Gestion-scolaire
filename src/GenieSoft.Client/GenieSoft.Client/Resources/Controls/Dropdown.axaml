@@ -1,0 +1,69 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:conv="using:GenieSoft.Client.Converters">
+
+  <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+
+  <!-- §11, design-system.css:562-570 (tâche « coquille + primitives », P2a) :
+       le menu contextuel .dropdown. Le CSS le positionne lui-même en
+       position:absolute, une classe "is-open" bascule l'affichage — MAIS ce
+       mécanisme n'est PAS reproduit à la main ici. Avalonia porte déjà la
+       primitive exacte pour ce cas : Button.Flyout (le déclencheur est un
+       Button ordinaire posant son contenu dans Button.Flyout > Flyout), qui
+       gère seul l'ouverture au clic, le positionnement relatif au
+       déclencheur (Flyout.Placement, voir DropdownStyles.axaml et
+       Controls/AppShell.axaml pour son usage) et la fermeture au clic
+       extérieur — vérifié manuellement avant d'écrire ce fichier (voir le
+       rapport de tâche) : un Button.Flyout contenant un StackPanel de
+       Button.dropdown-item s'ouvre au clic et se ferme au clic ailleurs,
+       sans code supplémentaire.
+
+       Ce fichier ne pose que l'apparence du CONTENEUR que Flyout affiche à
+       l'ouverture : FlyoutPresenter, la classe qu'Avalonia instancie
+       elle-même autour du Content d'un Flyout (Avalonia.Controls.dll,
+       vérifié par désassemblage : FlyoutPresenter : ContentControl, aucune
+       propriété propre au-delà de celles héritées). Ce ControlTheme
+       remplace entièrement celui de FluentTheme, exactement comme le fait
+       déjà celui de Button (Resources/Controls/Button.axaml) : posé sous la
+       même clé {x:Type FlyoutPresenter}, inclus après <FluentTheme /> dans
+       App.axaml, il l'emporte à la résolution de ressource.
+
+       BoxShadow (:562, box-shadow: shadow-float) n'est PAS une propriété de
+       FlyoutPresenter ni de TemplatedControl (vérifié par désassemblage :
+       TemplatedControl ne déclare pas BoxShadowProperty) — seul
+       ContentPresenter la porte. Le Template ci-dessous doit donc être
+       entièrement réécrit (pas de simple Setter sur le ControlTheme) : un
+       ContentPresenter nommé, dont le BoxShadow est fixé en dur sur
+       DynamicResource ShadowFloat (pas de TemplateBinding possible, faute
+       de propriété source sur FlyoutPresenter lui-même). Background/
+       BorderBrush/BorderThickness/CornerRadius/Padding restent, eux, de
+       vraies propriétés de FlyoutPresenter (héritées de TemplatedControl) :
+       ils suivent le TemplateBinding habituel. -->
+  <ControlTheme x:Key="{x:Type FlyoutPresenter}" TargetType="FlyoutPresenter">
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusCard}" />
+    <Setter Property="MinWidth" Value="{DynamicResource DropdownWMin}" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space2,Space2" />
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter"
+                          Background="{TemplateBinding Background}"
+                          BorderBrush="{TemplateBinding BorderBrush}"
+                          BorderThickness="{TemplateBinding BorderThickness}"
+                          CornerRadius="{TemplateBinding CornerRadius}"
+                          Padding="{TemplateBinding Padding}"
+                          BoxShadow="{DynamicResource ShadowFloat}"
+                          Content="{TemplateBinding Content}"
+                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

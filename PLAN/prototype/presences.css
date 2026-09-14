@@ -1,0 +1,5 @@
+/* Écran Présences — deux vues : appel du jour (.simple-table, saisie rapide via
+   groupes de boutons Présent/Absent/Retard) et registre des absences
+   (.data-table classique, recherche/tri/cartes mobiles hérités tels quels). */
+
+.presence-group .btn { min-width: 64px; }

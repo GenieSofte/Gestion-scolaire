@@ -1,0 +1,213 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Classes"
+             x:Class="GenieSoft.Client.Views.Classes.ClassesNouveauView"
+             x:DataType="vm:ClassesNouveauViewModel">
+  <!-- Transcrit classes-nouveau.html (248 lignes, main.main-content) : fil
+       d'Ariane, en-tête, UNE SEULE carte de formulaire ("Identité de la
+       classe", contre 3 pour ElevesNouveauView — une classe n'a ni tuteur ni
+       établissement précédent), barre d'action collante. La sidebar (lignes
+       16-69) est hors périmètre : cette vue est faite pour être enveloppée
+       dans un AppShell NavActif="classes" (voir MainViewModel.Ecrans),
+       jamais affichée seule — même convention qu'ElevesNouveauView.
+
+       Effectif maximum (:136-140) est &lt;input type="number" min="1"
+       required&gt; dans le HTML : le contrôle Avalonia natif approprié pour
+       une valeur numérique bornée est NumericUpDown (Minimum=1), pas un
+       TextBox — même raisonnement que le DatePicker natif d'ElevesNouveauView
+       pour une date. Aucun style dédié n'existe encore dans Resources/
+       Controls (aucun ControlTheme x:Type NumericUpDown, vérifié avant
+       d'écrire ce XAML) : rendu Fluent par défaut, hors périmètre d'ajouter
+       ici (le brief D2 ne demande pas de nouveau composant de thème, comme
+       pour DatePicker en C4).
+
+       Câblage Api réel (POST /api/classes via ClassesNouveauViewModel)
+       fusionné avec la fidélité de la transcription d'origine : Niveau de
+       classe/Année scolaire/Type d'enseignement AJOUTÉS (exigés par l'Api,
+       absents de la maquette) ; Professeur principal/Salle habituelle
+       RESTAURÉS (retirés à tort par le premier câblage, voir le commentaire
+       de tête du ViewModel et celui du champ Professeur principal
+       ci-dessous). -->
+  <UserControl.DataContext>
+    <vm:ClassesNouveauViewModel />
+  </UserControl.DataContext>
+
+  <!-- .form-actionbar (:152-158) est position:sticky;bottom:0 avec un
+       margin-left:sidebar-w dans la maquette — DockPanel.Dock="Bottom" en
+       est l'équivalent fonctionnel exact ici, sans le hack margin-left
+       (même commentaire qu'ElevesNouveauView.axaml). -->
+  <DockPanel>
+
+    <Border DockPanel.Dock="Bottom"
+            Background="{DynamicResource SurfaceBrush}"
+            BorderBrush="{DynamicResource LineBrush}"
+            BorderThickness="0,1,0,0">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space8,Space4" />
+      </Border.Padding>
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Grid.Column="0" Classes="small" Text="{Binding StatutFormulaire}" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+          <!-- "Annuler" (:155) cible classes.html : inerte, navigation
+               réelle différée. -->
+          <Button Classes="ghost" Content="Annuler" IsEnabled="{Binding !EstEnvoiEnCours}" />
+          <Button Classes="primary" Content="Créer la classe" Command="{Binding CreerCommand}"
+                  IsEnabled="{Binding !EstEnvoiEnCours}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <ScrollViewer>
+      <!-- .page (design-system.css:190-194), même gabarit qu'ElevesNouveauView. -->
+      <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                   ConverterParameter="Space8,Space6,Space24" />
+        </Border.Padding>
+        <!-- .page suivi de deux tirets consécutifs puis form (classes-nouveau.css:6-9,
+             nom BEM d'origine, un seul tiret ici pour rester un commentaire
+             XML valide, même convention qu'ElevesNouveauView.axaml) : grid,
+             gap:space-4. -->
+        <StackPanel Spacing="{DynamicResource Space4}">
+
+          <!-- .breadcrumb (:79-83). -->
+          <controls:Breadcrumb Items="{Binding FilAriane}" />
+
+          <!-- .page-header (:85-90) : ici seulement le texte, aucune action
+               (le HTML n'en pose pas non plus sur cet écran). -->
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <TextBlock Classes="page-title" Text="Créer une nouvelle classe" />
+            <TextBlock Classes="small" Text="Les champs marqués d'un astérisque sont obligatoires." />
+          </StackPanel>
+
+          <!-- #new-class-form (:92) : une seule &lt;section class="card
+               card-pad"&gt; (:93-146), contre 3 pour ElevesNouveauView. -->
+          <Border Classes="card card-pad">
+            <StackPanel>
+              <TextBlock Classes="card-title" Text="Identité de la classe" />
+
+              <!-- Grid.form-grid (Resources/Utilitaires.axaml:158). 8 champs
+                   sur 4 rangées de 2 colonnes : Nom/Cycle, Niveau de
+                   classe/Année scolaire (ajoutés, exigés par l'Api), Type
+                   d'enseignement/Effectif maximum, Professeur principal/
+                   Salle habituelle (restaurés, fidélité de la maquette).
+                   Grid.Column/Grid.Row posés explicitement sur chacun (même
+                   raison qu'ElevesNouveauView : le comportement attaché
+                   GrilleFormulaire les relit pour restaurer la disposition
+                   dépliée après un repli). -->
+              <Grid Classes="form-grid">
+                <Grid.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </Grid.Margin>
+
+                <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom de la classe" Error="{Binding NomErreur}" IsRequired="True">
+                  <TextBox Text="{Binding Nom}" PlaceholderText="ex. 4ème C" />
+                </controls:Field>
+
+                <!-- Cycle (:101-113) : "Sélectionner…" (option value="")
+                     non repris comme ComboBoxItem — même choix que
+                     Classe/Sexe dans ElevesNouveauView (PlaceholderText
+                     natif du ComboBox déjà thémé). -->
+                <controls:Field Grid.Column="1" Grid.Row="0" Label="Cycle" Error="{Binding CycleErreur}" IsRequired="True">
+                  <ComboBox SelectedIndex="{Binding CycleIndex}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="Primaire" />
+                    <ComboBoxItem Content="Collège" />
+                    <ComboBoxItem Content="Lycée" />
+                  </ComboBox>
+                </controls:Field>
+
+                <!-- Niveau de classe et Année scolaire : absents de la
+                     maquette d'origine, AJOUTÉS ici — POST /api/classes les
+                     exige tous les deux (voir le commentaire de tête du
+                     ViewModel). Chargés respectivement depuis
+                     GET /api/niveaux-classes et GET /api/annees-scolaires. -->
+                <controls:Field Grid.Column="0" Grid.Row="1" Label="Niveau de classe" Error="{Binding NiveauErreur}" IsRequired="True">
+                  <ComboBox ItemsSource="{Binding NiveauxDisponibles}"
+                            SelectedItem="{Binding NiveauSelectionne}"
+                            PlaceholderText="Sélectionner…"
+                            HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Nom}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </controls:Field>
+
+                <controls:Field Grid.Column="1" Grid.Row="1" Label="Année scolaire" Error="{Binding AnneeErreur}" IsRequired="True">
+                  <ComboBox ItemsSource="{Binding AnneesDisponibles}"
+                            SelectedItem="{Binding AnneeSelectionnee}"
+                            PlaceholderText="Sélectionner…"
+                            HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Libelle}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </controls:Field>
+
+                <!-- Type d'enseignement : absent de la maquette d'origine,
+                     AJOUTÉ ici — 2 valeurs fixes (aucun endpoint nécessaire). -->
+                <controls:Field Grid.Column="0" Grid.Row="2" Label="Type d'enseignement" IsRequired="True">
+                  <ComboBox SelectedIndex="{Binding TypeEnseignementIndex}" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="Général" />
+                    <ComboBoxItem Content="Professionnel" />
+                  </ComboBox>
+                </controls:Field>
+
+                <!-- Effectif maximum (:136-140) : NumericUpDown, voir le
+                     commentaire de tête de ce fichier. -->
+                <controls:Field Grid.Column="1" Grid.Row="2" Label="Effectif maximum" Error="{Binding EffectifMaximumErreur}" IsRequired="True">
+                  <NumericUpDown Value="{Binding EffectifMaximum}" Minimum="1" FormatString="0" HorizontalAlignment="Stretch" />
+                </controls:Field>
+
+                <!-- Professeur principal (:114-135). Facultatif : Help
+                     signale explicitement que la sélection, bien que chargée
+                     depuis l'Api réelle (GET /api/enseignants), n'est PAS
+                     envoyée à la création — l'affectation d'un enseignant à
+                     une classe est un appel Api distinct, pas encore
+                     orchestré depuis cet écran (voir le commentaire de tête
+                     du ViewModel). "Aucun" (option value="" du HTML) ->
+                     PlaceholderText natif du ComboBox déjà thémé, aucune
+                     validation n'est jamais calculée sur ce champ. -->
+                <controls:Field Grid.Column="0" Grid.Row="3" Label="Professeur principal"
+                                 Help="Sélection chargée depuis les enseignants réels ; l'affectation n'est pas encore envoyée à la création (à venir).">
+                  <ComboBox ItemsSource="{Binding EnseignantsDisponibles}"
+                            SelectedItem="{Binding ProfPrincipalSelectionne}"
+                            PlaceholderText="Aucun"
+                            HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                          <TextBlock Text="{Binding Prenom}" />
+                          <TextBlock Text="{Binding Nom}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </controls:Field>
+
+                <!-- Salle habituelle (:146-148). Purement locale : aucun
+                     endpoint n'en a besoin (la salle n'est stockée nulle
+                     part côté Api), donc restaurée telle quelle plutôt que
+                     retirée — même statut que LieuNaissance/
+                     EtablissementPrecedent dans ElevesNouveauView. -->
+                <controls:Field Grid.Column="1" Grid.Row="3" Label="Salle habituelle">
+                  <TextBox Text="{Binding SalleHabituelle}" PlaceholderText="ex. Salle 4" />
+                </controls:Field>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

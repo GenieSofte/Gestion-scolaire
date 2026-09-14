@@ -1,0 +1,64 @@
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Enums;
+using GenieSoft.Domain.Exceptions;
+using Xunit;
+
+namespace GenieSoft.Domain.Tests.Entities;
+
+public class PresenceTests
+{
+    [Fact]
+    public void Constructeur_cree_une_presence_valide()
+    {
+        var etablissementId = Guid.NewGuid();
+        var eleveId = Guid.NewGuid();
+        var classeId = Guid.NewGuid();
+        var date = new DateTime(2026, 9, 7, 0, 0, 0, DateTimeKind.Utc);
+
+        var presence = new Presence(etablissementId, eleveId, classeId, date, StatutPresence.Present);
+
+        Assert.NotEqual(Guid.Empty, presence.Id);
+        Assert.Equal(eleveId, presence.EleveId);
+        Assert.Equal(classeId, presence.ClasseId);
+        Assert.Equal(StatutPresence.Present, presence.Statut);
+        Assert.Null(presence.MotifAbsenceId);
+        Assert.Null(presence.JustificationStatut);
+    }
+
+    [Fact]
+    public void Constructeur_accepte_motif_absence_et_justification_optionnels()
+    {
+        var motifAbsenceId = Guid.NewGuid();
+        var presence = new Presence(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow,
+            StatutPresence.Absent, motifAbsenceId, StatutJustification.EnAttente, Guid.NewGuid());
+
+        Assert.Equal(motifAbsenceId, presence.MotifAbsenceId);
+        Assert.Equal(StatutJustification.EnAttente, presence.JustificationStatut);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_eleve_vide()
+    {
+        Assert.Throws<DomainException>(() =>
+            new Presence(Guid.NewGuid(), Guid.Empty, Guid.NewGuid(), DateTime.UtcNow, StatutPresence.Present));
+    }
+
+    [Fact]
+    public void Constructeur_refuse_classe_vide()
+    {
+        Assert.Throws<DomainException>(() =>
+            new Presence(Guid.NewGuid(), Guid.NewGuid(), Guid.Empty, DateTime.UtcNow, StatutPresence.Present));
+    }
+
+    [Fact]
+    public void Justifier_met_a_jour_le_statut_de_justification()
+    {
+        var presence = new Presence(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, StatutPresence.Absent);
+        var maintenant = DateTime.UtcNow;
+
+        presence.Justifier(StatutJustification.Justifiee, maintenant);
+
+        Assert.Equal(StatutJustification.Justifiee, presence.JustificationStatut);
+        Assert.Equal(maintenant, presence.DateModification);
+    }
+}

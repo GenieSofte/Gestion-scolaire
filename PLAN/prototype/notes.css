@@ -1,0 +1,11 @@
+/* Écran Notes & bulletins — saisie des notes par classe/matière/trimestre.
+   Table volontairement différente de .data-table (design-system.css) : pas de
+   case à cocher ni d'actions de ligne à réordonner en mobile, donc .simple-table.
+   La barre de sélection (.entry-toolbar) et la barre d'action (.entry-actions)
+   sont génériques — design-system.css §8 — partagées avec Présences. */
+
+.note-input { width: 76px; text-align: center; }
+
+.eval-col-head { display: grid; gap: 2px; }
+.eval-col-head .text-xs { font-weight: var(--weight-regular); color: var(--ink-muted); }
+.moyenne-cell strong { font-variant-numeric: tabular-nums; }

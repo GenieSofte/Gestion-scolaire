@@ -1,0 +1,354 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels"
+             x:Class="GenieSoft.Client.Views.TableauDeBordEnseignantView"
+             x:DataType="vm:TableauDeBordEnseignantViewModel">
+  <!-- Transcrit tableau-de-bord-enseignant.html (lignes 92-207,
+       main.main-content) : variante du tableau de bord (E2,
+       TableauDeBordView.axaml) pour un enseignant (Zeinabou Moussa,
+       professeure principale de 3ème A). Réutilise PageHeader/StatCard/
+       attention-list TELS QUELS (voir TableauDeBordView.axaml, patron direct
+       cité par le brief E3) ; pas de Donut/MiniCourbe ici (pas pertinents
+       pour un seul enseignant) — remplacés par un emploi du temps du jour
+       (today-schedule-list, promu design-system.css:536-538) et un accès
+       rapide à ses classes (mini-class-grid/quicklink-list,
+       tableau-de-bord-enseignant.css, propres à cet écran). La sidebar
+       (lignes 16-90 du HTML) est hors périmètre : cette vue est faite pour
+       être enveloppée dans un AppShell NavActif="tableau-de-bord" (voir
+       MainViewModel.Ecrans), jamais affichée seule. -->
+  <UserControl.DataContext>
+    <vm:TableauDeBordEnseignantViewModel />
+  </UserControl.DataContext>
+
+  <UserControl.Styles>
+    <!-- mini-class-card (tableau-de-bord-enseignant.css:13-17) : carte
+         cliquable, bordure LineBrush 1px + RadiusCard + padding Space4, fond
+         transparent -> SurfaceSunkenBrush au survol (:17, .mini-class-card:hover)
+         — même idée que "ListBoxItem:pointerover Border.data-row" dans
+         ElevesListeView.axaml, mais posée directement sur le Button lui-même
+         (pas de ListBoxItem ici, juste un Button au gabarit par défaut de
+         Resources/Controls/Button.axaml dont on écrase Height/Padding/
+         alignements). Height="NaN" annule la hauteur fixe ControlH posée par
+         le gabarit de base : ces cartes doivent s'ajuster à un contenu de
+         deux lignes, pas rester à hauteur de contrôle standard.
+         HorizontalContentAlignment="Stretch" (au lieu du Center par défaut)
+         laisse le contenu (Grid tête + texte) occuper toute la largeur de la
+         carte, comme un <a class="mini-class-card"> en display:block. -->
+    <Style Selector="Button.mini-class">
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+      <Setter Property="Padding">
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space4,Space4" />
+      </Setter>
+      <Setter Property="CornerRadius" Value="{DynamicResource RadiusCard}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.mini-class:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+
+    <!-- quicklink-item (tableau-de-bord-enseignant.css:21-29) : même patron
+         de Button dépouillé que mini-class ci-dessus, mais horizontal
+         (padding Space3, RadiusControl, pas de bordure — le CSS source n'en
+         pose aucune, seul :hover colore le fond). -->
+    <Style Selector="Button.quicklink">
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding">
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space3,Space3" />
+      </Setter>
+      <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.quicklink:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- .main-content : la page entière défile. -->
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194), même idiome que TableauDeBordView.axaml. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .page-header (:94-102) : eyebrow icône+texte, titre — AUCUNE
+             action (page-actions absent du HTML source ici, contrairement au
+             tableau de bord admin qui a "Nouvel élève"). -->
+        <controls:PageHeader Title="Bonjour, Zeinabou">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconMapPin}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Complexe Scolaire Le Sahel · Année 2026–2027" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+        </controls:PageHeader>
+
+        <!-- .stat-grid (:104-125) : 4 cartes, delta neutre sauf la 4e. -->
+        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="{DynamicResource Space4}">
+          <controls:StatCard Grid.Column="0"
+                              Label="Mes classes"
+                              Icon="{DynamicResource IconLayers}"
+                              Valeur="2"
+                              Delta="3ème A · 2nde A" />
+          <controls:StatCard Grid.Column="1"
+                              Label="Élèves suivis"
+                              Icon="{DynamicResource IconUsers}"
+                              Valeur="75"
+                              Delta="40 en 3ème A · 35 en 2nde A" />
+          <controls:StatCard Grid.Column="2"
+                              Label="Cours aujourd'hui"
+                              Icon="{DynamicResource IconBook}"
+                              Valeur="2"
+                              Delta="Aujourd'hui · lundi" />
+          <!-- stat-card suivi de deux tirets puis attention (:120, honey) :
+               fond+bordure honey via Classes="attention", icône honey via
+               Foreground d'instance, delta en honey via DeltaVariante="honey"
+               depuis la prise en charge de cette variante. -->
+          <controls:StatCard Grid.Column="3"
+                              Classes="attention"
+                              Foreground="{DynamicResource HoneyInkBrush}"
+                              Label="Absences à traiter"
+                              Icon="{DynamicResource IconAlertTriangle}"
+                              Valeur="3"
+                              Delta="3ème A · en attente de justification"
+                              DeltaVariante="honey" />
+        </Grid>
+
+        <!-- .dash-charts (:127-169, grid-template-columns: 3fr 2fr) : emploi
+             du temps du jour à gauche, mes classes à droite. -->
+        <Grid ColumnDefinitions="3*,2*" ColumnSpacing="{DynamicResource Space4}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </Grid.Margin>
+
+          <!-- "Mon emploi du temps" (:129-147). .panel-title-row (:365,
+               margin-bottom:space-4) : titre + sous-texte xs à gauche (comme
+               p.text-xs style="margin-top:2px" :132, 2px littéral non
+               tokenisé), bouton secondary sm à droite (cible
+               emploi-du-temps-enseignant.html, pas encore construit —
+               inerte). -->
+          <Border Grid.Column="0" Classes="card card-pad chart-card">
+            <StackPanel Spacing="{DynamicResource Space4}">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                  <TextBlock Classes="section-title" Text="Mon emploi du temps" />
+                  <TextBlock Classes="xs" Text="Aujourd'hui · lundi" Margin="0,2,0,0" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="secondary sm" Content="Semaine complète" VerticalAlignment="Center" />
+              </Grid>
+
+              <!-- .today-schedule-list (design-system.css:536-538, promu
+                   depuis tableau-de-bord-enseignant.css : portail-eleve.html
+                   en est le 2e consommateur) : gap Space3 entre lignes.
+                   .today-schedule-item : gap Space3, align-items:center.
+                   .today-schedule-time : largeur fixe 92px (littéral non
+                   tokenisé, :538) pour aligner les colonnes, text-xs,
+                   ink-faint, tabular-nums (non modélisé : Avalonia TextBlock
+                   n'expose pas font-variant-numeric — écart mineur, aucun
+                   chiffre de démonstration ici ne change de largeur au
+                   rendu). -->
+              <StackPanel Spacing="{DynamicResource Space3}">
+                <Grid ColumnDefinitions="92,*" ColumnSpacing="{DynamicResource Space3}">
+                  <TextBlock Grid.Column="0" Classes="xs" Foreground="{DynamicResource InkFaintBrush}"
+                             Text="08h30 – 09h30" VerticalAlignment="Center" />
+                  <!-- .schedule-cell (design-system.css:531 : display:flex
+                       column, gap:2px littéral non tokenisé). -->
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Text="3ème A" FontWeight="{DynamicResource WeightMedium}" />
+                    <!-- .schedule-room (:532, text-xs ink-muted -> déjà la
+                         couleur de base de Classes="xs", voir Text.axaml). -->
+                    <TextBlock Classes="xs" Text="Salle 7" />
+                  </StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="92,*" ColumnSpacing="{DynamicResource Space3}">
+                  <TextBlock Grid.Column="0" Classes="xs" Foreground="{DynamicResource InkFaintBrush}"
+                             Text="10h00 – 11h00" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Text="2nde A" FontWeight="{DynamicResource WeightMedium}" />
+                    <TextBlock Classes="xs" Text="Salle 9" />
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+
+              <!-- .schedule-footnote (design-system.css:533, margin-top:
+                   space-4 — déjà obtenu par le Spacing du StackPanel parent,
+                   text-align:center). -->
+              <TextBlock Classes="xs" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
+                         Text="Créneaux libres non affichés · Charge allégée : professeure principale de 3ème A." />
+            </StackPanel>
+          </Border>
+
+          <!-- "Mes classes" (:149-168). mini-class-grid/mini-class-card
+               (tableau-de-bord-enseignant.css:13-19) : voir UserControl.Styles
+               en tête de fichier pour le style de survol. Cartes inertes
+               (cible classes-fiche.html, navigation réelle différée). -->
+          <Border Grid.Column="1" Classes="card card-pad chart-card">
+            <StackPanel Spacing="{DynamicResource Space4}">
+              <TextBlock Classes="section-title" Text="Mes classes" />
+
+              <StackPanel Spacing="{DynamicResource Space3}">
+                <!-- Carte 1/2 : badge "Professeure principale" (visible
+                     seulement ici). -->
+                <Button Classes="mini-class">
+                  <StackPanel>
+                    <!-- .mini-class-card-head (:18, margin-bottom:space-1). -->
+                    <Grid ColumnDefinitions="*,Auto">
+                      <Grid.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourceEnMargeBasse}"
+                                 ConverterParameter="Space1" />
+                      </Grid.Margin>
+                      <TextBlock Grid.Column="0" Classes="card-title" Text="3ème A" VerticalAlignment="Center" />
+                      <controls:Badge Grid.Column="1" Classes="neutral" Content="Professeure principale" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Classes="small" Text="40 élèves · Salle 7" />
+                  </StackPanel>
+                </Button>
+
+                <!-- Carte 2/2 : pas de badge -> pas de Grid nécessaire, la
+                     tête se réduit au seul titre. -->
+                <Button Classes="mini-class">
+                  <StackPanel>
+                    <TextBlock Classes="card-title" Text="2nde A">
+                      <TextBlock.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourceEnMargeBasse}"
+                                 ConverterParameter="Space1" />
+                      </TextBlock.Margin>
+                    </TextBlock>
+                    <TextBlock Classes="small" Text="35 élèves · Salle 9" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- .dash-columns (:171-206, grid-template-columns: 3fr 2fr, même
+             ratio que .dash-charts, align-items:start -> VerticalAlignment="Top"
+             sur chaque carte, même idiome que TableauDeBordView.axaml). -->
+        <Grid ColumnDefinitions="3*,2*" ColumnSpacing="{DynamicResource Space4}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </Grid.Margin>
+
+          <!-- "Attention requise" (:172-194) : patron attention-list repris
+               TEL QUEL de TableauDeBordView.axaml (E2), nouvelles données
+               (2 items ici au lieu de 3, danger puis info). -->
+          <Border Grid.Column="0" Classes="card card-pad" VerticalAlignment="Top">
+            <StackPanel Spacing="{DynamicResource Space4}">
+              <TextBlock Text="Attention requise" Classes="section-title" />
+
+              <!-- .attention-list (:430, gap:space-4). -->
+              <StackPanel Spacing="{DynamicResource Space4}">
+                <!-- .attention-item 1/2, is-danger (:177-184). -->
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                  <Border Grid.Column="0" VerticalAlignment="Top"
+                          Width="{DynamicResource AvatarSm}" Height="{DynamicResource AvatarSm}"
+                          CornerRadius="{DynamicResource RadiusPill}"
+                          Background="{DynamicResource DangerTintBrush}">
+                    <controls:Icon Data="{DynamicResource IconAlertTriangle}" Size="{DynamicResource IconSm}"
+                                    Foreground="{DynamicResource DangerBrush}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="0">
+                    <TextBlock Classes="body">
+                      <Run Text="3 absences et retards" FontWeight="{DynamicResource WeightBold}" />
+                      <Run Text=" de 3ème A en attente de justification" />
+                    </TextBlock>
+                    <TextBlock Classes="xs" Text="Délai de justification : 5 jours" />
+                  </StackPanel>
+                  <!-- Cible presences.html#registre, hors périmètre. -->
+                  <Button Grid.Column="2" Classes="secondary sm" Content="Traiter"
+                          VerticalAlignment="Top" Margin="0,2,0,0" />
+                </Grid>
+
+                <!-- .attention-item 2/2, is-info (:185-192). -->
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                  <Border Grid.Column="0" VerticalAlignment="Top"
+                          Width="{DynamicResource AvatarSm}" Height="{DynamicResource AvatarSm}"
+                          CornerRadius="{DynamicResource RadiusPill}"
+                          Background="{DynamicResource InfoTintBrush}">
+                    <controls:Icon Data="{DynamicResource IconFileText}" Size="{DynamicResource IconSm}"
+                                    Foreground="{DynamicResource InfoBrush}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="0">
+                    <TextBlock Classes="body">
+                      <Run Text="Saisie des notes du " />
+                      <Run Text="Trimestre 1" FontWeight="{DynamicResource WeightBold}" />
+                      <Run Text=" en cours" />
+                    </TextBlock>
+                    <TextBlock Classes="xs" Text="Échéance dans 14 semaines" />
+                  </StackPanel>
+                  <!-- Cible notes.html, hors périmètre. -->
+                  <Button Grid.Column="2" Classes="secondary sm" Content="Saisir"
+                          VerticalAlignment="Top" Margin="0,2,0,0" />
+                </Grid>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- "Accès rapides" (:196-205). quicklink-list/quicklink-item
+               (tableau-de-bord-enseignant.css:21-29) : voir UserControl.Styles
+               en tête de fichier. 3 lignes inertes (2 ciblent des écrans
+               hors périmètre de navigation réelle, la 3e cible
+               enseignants-fiche.html qui existe déjà côté Avalonia). -->
+          <Border Grid.Column="1" Classes="card card-pad" VerticalAlignment="Top">
+            <StackPanel Spacing="{DynamicResource Space4}">
+              <TextBlock Text="Accès rapides" Classes="section-title" />
+
+              <!-- .quicklink-list (:22, gap:space-1). -->
+              <StackPanel Spacing="{DynamicResource Space1}">
+                <Button Classes="quicklink">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                    <controls:Icon Grid.Column="0" Data="{DynamicResource IconEdit}" Foreground="{DynamicResource InkFaintBrush}" />
+                    <TextBlock Grid.Column="1" Text="Saisir mes notes" VerticalAlignment="Center" />
+                    <controls:Icon Grid.Column="2" Data="{DynamicResource IconArrowRight}" Size="{DynamicResource IconSm}"
+                                    Foreground="{DynamicResource InkFaintBrush}" />
+                  </Grid>
+                </Button>
+                <Button Classes="quicklink">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                    <controls:Icon Grid.Column="0" Data="{DynamicResource IconAttendance}" Foreground="{DynamicResource InkFaintBrush}" />
+                    <TextBlock Grid.Column="1" Text="Registre de présences" VerticalAlignment="Center" />
+                    <controls:Icon Grid.Column="2" Data="{DynamicResource IconArrowRight}" Size="{DynamicResource IconSm}"
+                                    Foreground="{DynamicResource InkFaintBrush}" />
+                  </Grid>
+                </Button>
+                <!-- Cible enseignants-fiche.html, navigation réelle différée
+                     (comme pour classes-fiche.html plus haut). -->
+                <Button Classes="quicklink">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                    <controls:Icon Grid.Column="0" Data="{DynamicResource IconUserCheck}" Foreground="{DynamicResource InkFaintBrush}" />
+                    <TextBlock Grid.Column="1" Text="Ma fiche enseignant" VerticalAlignment="Center" />
+                    <controls:Icon Grid.Column="2" Data="{DynamicResource IconArrowRight}" Size="{DynamicResource IconSm}"
+                                    Foreground="{DynamicResource InkFaintBrush}" />
+                  </Grid>
+                </Button>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

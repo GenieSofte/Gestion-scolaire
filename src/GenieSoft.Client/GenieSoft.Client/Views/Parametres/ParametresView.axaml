@@ -1,0 +1,1376 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.Parametres.ParametresView"
+             x:DataType="vm:ParametresViewModel">
+  <!-- Transcrit parametres.html (802 lignes, main.main-content) : le plus
+       dense écran du prototype (5 onglets, ~12 sections), découpé en 4 lots
+       dispatchables H1-H4, même logique que C1-C4/D1-D4/E1-E4. La sidebar
+       (lignes 16-69) est hors périmètre : cette vue est faite pour être
+       enveloppée dans un AppShell NavActif="parametres" (voir
+       MainViewModel.Ecrans), jamais affichée seule.
+
+       CE LOT (H1) construit : la coquille de page (en-tête SANS action,
+       premier écran du projet dans ce cas), la navigation verticale
+       "SettingsNav" (:86-92, remplace .settings-nav) et l'onglet « Général »
+       avec du vrai contenu (:96-153). Les 4 autres onglets (:156-419)
+       restent des panneaux minimaux "À venir" derrière IsVisible=False —
+       H2-H4 les rempliront un par un sans toucher au mécanisme de sélection
+       posé ici (ParametresViewModel.OngletActif / OngletEst*).
+
+       Palette de commandes, modale "Nouvelle grille tarifaire", upload réel
+       du logo, vrai changement de thème, navigation réelle : HORS PÉRIMÈTRE,
+       décision du contrôleur (brief H1). -->
+  <UserControl.DataContext>
+    <vm:ParametresViewModel />
+  </UserControl.DataContext>
+
+  <UserControl.Resources>
+    <conv:RessourceEnGridLength x:Key="RessourceEnGridLength" />
+    <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+    <conv:RessourceEnMargeHaute x:Key="RessourceEnMargeHaute" />
+    <conv:RessourceEnMargeBasse x:Key="RessourceEnMargeBasse" />
+    <conv:RessourcesEnPaddingHorizontalHautBas x:Key="RessourcesEnPaddingHorizontalHautBas" />
+    <!-- .tariff-scope (parametres.css:85 : margin: space-1 0) — H3. -->
+    <conv:RessourceEnMargeVerticale x:Key="RessourceEnMargeVerticale" />
+
+    <!-- ItemContainerTheme du ListBox SettingsNav ci-dessous : même patron
+         que ConteneurLigneEleve (ElevesListeView) — un ContentPresenter nu,
+         tout le rendu visuel (fond, texte, icône, états survol/actif) vit
+         dans le Border.settings-nav-item posé par chaque ListBoxItem, pas
+         ici. -->
+    <ControlTheme x:Key="ConteneurOngletParametre" TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <!-- .settings-nav-item (parametres.css:13-24). Base : fond transparent,
+         texte InkMutedBrush, icône InkFaintBrush (posés directement sur
+         chaque instance ci-dessous, pas ici, faute de valeur commune aux
+         deux styles à réutiliser sur PLUSIEURS types d'enfants). -->
+    <Style Selector="Border.settings-nav-item">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+      <Setter Property="MinHeight" Value="{DynamicResource TapTarget}" />
+    </Style>
+
+    <!-- :hover (:22) : fond SurfaceSunkenBrush, SEUL le texte passe à
+         InkBrush — l'icône reste InkFaintBrush, la maquette ne pose aucune
+         règle ".settings-nav-item:hover .icon". -->
+    <Style Selector="ListBoxItem:pointerover Border.settings-nav-item">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Border.settings-nav-item TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+    </Style>
+
+    <!-- .is-active (:23-24) : fond SageTintBrush, texte ET icône Sage700Brush.
+         Déclaré APRÈS :pointerover ci-dessus pour l'emporter sur un item à
+         la fois sélectionné et survolé, même ordre de priorité que le CSS
+         source (.is-active après :hover) et même convention que
+         ElevesListeView (Border.data-row.selectionnee après :pointerover). -->
+    <Style Selector="ListBoxItem:selected Border.settings-nav-item">
+      <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected Border.settings-nav-item TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Sage700Brush}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected Border.settings-nav-item controls|Icon">
+      <Setter Property="Foreground" Value="{DynamicResource Sage700Brush}" />
+    </Style>
+
+    <!-- .secondary.pressed (Resources/Controls/Button.axaml) pilote déjà
+         l'état [aria-pressed=true] du SegmentedControl Secteur ci-dessous
+         (voir son commentaire) : rien à ajouter ici. -->
+
+    <!-- .device-row (parametres.css:44-48), NOUVEAU page-scoped — H3, onglet
+         Frais de scolarité (#tariff-list). H4 (onglet Sécurité, "Appareils
+         connectés") réutilisera cette MÊME classe dans ce même fichier, brief
+         H3 décision 4 : pas de risque de divergence entre 2 consommateurs du
+         même fichier. Padding vertical (Space3, gap:Space3 non reproduit ici
+         — posé directement sur le Grid interne via ColumnSpacing à la place)
+         posé par instance (RessourcesEnPaddingHorizontalHautBas), seuls
+         BorderBrush/BorderThickness vivent dans ce Style commun aux deux
+         futurs consommateurs. :first-child (:49, supprime le filet et le
+         padding-top de la 1ère ligne) N'EST PAS reproduit : GrillesTarifaires
+         est rendue par une seule DataTemplate d'ItemsControl (toutes les
+         lignes identiques), pas des Border énumérés à la main comme
+         .param-row (H2, où le 1er est écrit sans BorderThickness) — aucune
+         pseudo-classe :nth-child/:first-child vérifiée sur cette version
+         d'Avalonia (12.1.2, même prudence que le verrou ItemsRepeater déjà
+         rencontré), donc écart assumé : la 1ère grille affiche aussi un filet
+         au-dessus (cosmétique, sous le sous-texte de la carte). -->
+    <Style Selector="Border.device-row">
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+
+    <!-- Sélecteur de thème, onglet Apparence — H4 (DERNIER lot du projet).
+         .theme-option (parametres.css:55-62) : fond transparent au repos,
+         SurfaceSunkenBrush au survol (:60). .theme-preview (:64-68) : bordure
+         LineStrongBrush au repos, Sage600Brush si l'option est sélectionnée
+         (:69). Libellé (:56) : InkMutedBrush au repos, Sage700Brush si
+         sélectionné (même :69, ".theme-option.is-selected"). Même patron
+         EXACT que "ListBoxItem:selected Border.settings-nav-item"/
+         "...TextBlock" plus haut dans ce fichier (H1) : 2 classes
+         page-scoped ("theme-preview"/"theme-label") posées sur les enfants,
+         un état "selected" posé sur le Button parent via Classes.selected
+         (binding, voir ParametresViewModel.ThemeEst*), reproduit ici plutôt
+         qu'un converter bool->Brush générique pour seulement 3 boutons fixes
+         (brief H4). -->
+    <Style Selector="Button.theme-option:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+    <Style Selector="Border.theme-preview">
+      <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
+    </Style>
+    <Style Selector="Button.theme-option.selected Border.theme-preview">
+      <Setter Property="BorderBrush" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+    <Style Selector="TextBlock.theme-label">
+      <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+    </Style>
+    <Style Selector="Button.theme-option.selected TextBlock.theme-label">
+      <Setter Property="Foreground" Value="{DynamicResource Sage700Brush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194), même gabarit que tous les écrans
+         précédents. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .page-header (:78-83) : SANS action, PREMIER écran du projet
+             dans ce cas (contrairement à tous les précédents). Sous-titre
+             text-small posé en TextBlock ordinaire juste après PageHeader,
+             même patron que StatistiquesView/CarteScolaireView (PageHeader
+             n'expose ni sous-titre natif ni surtitre à 2 lignes). -->
+        <StackPanel>
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space6" />
+          </StackPanel.Margin>
+          <controls:PageHeader Title="Paramètres" />
+          <TextBlock Classes="small"
+                     Text="Complexe Scolaire Le Sahel · les réglages ci-dessous s'appliquent à tout l'établissement, sauf indication contraire." />
+        </StackPanel>
+
+        <!-- .settings-layout (parametres.css:5-10) : Grid 2 colonnes,
+             SettingsNavW (220, Dimensions.axaml) puis *, écart Space6.
+             Column.Width via RessourceEnGridLength (même patron que la
+             colonne sidebar d'AppShell) : ColumnDefinition.Width EST une
+             AvaloniaProperty (contrairement à Grid.ColumnDefinitions
+             lui-même), donc bindable à une ressource sans détour de Style. -->
+        <Grid ColumnSpacing="{DynamicResource Space6}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition>
+              <ColumnDefinition.Width>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnGridLength}"
+                         ConverterParameter="SettingsNavW" />
+              </ColumnDefinition.Width>
+            </ColumnDefinition>
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+
+          <!-- SettingsNav (:86-92) : ListBox à sélection unique, PAS le
+               TabControl déjà construit (Resources/Controls/Onglets.axaml) —
+               brief H1, une navigation verticale en rail est visuellement et
+               structurellement différente des onglets horizontaux déjà bâtis
+               ailleurs (Bulletin/Reçu/PresencesView/etc.). Position:sticky
+               (parametres.css:12) non reproduite : cette page ne défile que
+               dans son ensemble (un seul ScrollViewer, comme tous les écrans
+               du projet), et 5 items tiennent largement dans la hauteur
+               visible — écart assumé, aucun écran précédent n'a eu besoin de
+               "sticky" pour un élément aussi court. -->
+          <ListBox Grid.Column="0"
+                   SelectedIndex="{Binding OngletActif}"
+                   ItemContainerTheme="{StaticResource ConteneurOngletParametre}"
+                   Background="Transparent"
+                   BorderThickness="0">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="{DynamicResource Space1}" />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+
+            <!-- 5 items statiques (pas de collection liée : 5 sections
+                 fixes, jamais dynamiques) — icônes déjà présentes dans
+                 Icons.axaml (vérifié), même ordre que parametres.html:87-91. -->
+            <ListBoxItem>
+              <Border Classes="settings-nav-item">
+                <Border.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
+                </Border.Padding>
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+                  <controls:Icon Data="{DynamicResource IconBuilding}" Foreground="{DynamicResource InkFaintBrush}" />
+                  <TextBlock Text="Général" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+            </ListBoxItem>
+            <ListBoxItem>
+              <Border Classes="settings-nav-item">
+                <Border.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
+                </Border.Padding>
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+                  <controls:Icon Data="{DynamicResource IconBook}" Foreground="{DynamicResource InkFaintBrush}" />
+                  <TextBlock Text="Académique" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+            </ListBoxItem>
+            <ListBoxItem>
+              <Border Classes="settings-nav-item">
+                <Border.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
+                </Border.Padding>
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+                  <controls:Icon Data="{DynamicResource IconWallet}" Foreground="{DynamicResource InkFaintBrush}" />
+                  <TextBlock Text="Frais de scolarité" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+            </ListBoxItem>
+            <ListBoxItem>
+              <Border Classes="settings-nav-item">
+                <Border.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
+                </Border.Padding>
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+                  <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}" />
+                  <TextBlock Text="Sécurité" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+            </ListBoxItem>
+            <ListBoxItem>
+              <Border Classes="settings-nav-item">
+                <Border.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
+                </Border.Padding>
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+                  <controls:Icon Data="{DynamicResource IconSun}" Foreground="{DynamicResource InkFaintBrush}" />
+                  <TextBlock Text="Apparence" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+            </ListBoxItem>
+          </ListBox>
+
+          <!-- .settings-content (parametres.css:26-27) : un seul panneau
+               visible à la fois (attribut "hidden" HTML sur les 4 autres,
+               :156/284/351/395) -> IsVisible bindé à OngletEst* du
+               ViewModel, jamais deux panneaux visibles ensemble. StackPanel
+               ignore l'espace des enfants IsVisible=False (même effet que
+               "hidden"), donc Spacing="Space4" ne compte jamais qu'un seul
+               panneau réel à la fois. -->
+          <StackPanel Grid.Column="1" Spacing="{DynamicResource Space4}">
+
+            <!-- Onglet « Général » (:96-153) — SEUL onglet à contenu réel
+                 dans ce lot H1. -->
+            <Border Classes="card card-pad" IsVisible="{Binding OngletEstGeneral}">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Identité de l'établissement" />
+
+                <!-- .settings-hint (parametres.css:29 : margin-top:
+                     calc(-1*space-2), margin-bottom: space-2) — classe non
+                     encore portée en Style Avalonia (aucun consommateur
+                     avant ce lot, vérifié dans Utilitaires.axaml/Text.axaml) :
+                     les 2 marges littérales sont donc posées directement ici,
+                     comme le permet explicitement le brief H1. -8/8 = -Space2/
+                     Space2 (Dimensions.axaml), même convention que les
+                     littéraux déjà assumés ailleurs dans le projet (ex. le
+                     -1 de TabItem, le -48 de Button.skip-link). -->
+                <TextBlock Classes="xs"
+                           Text="Utilisée sur les bulletins, cartes scolaires et documents officiels — jamais codée en dur dans un gabarit."
+                           Margin="0,-8,0,8" />
+
+                <!-- .identity-header (:101-122) : AUCUNE règle CSS dédiée
+                     dans parametres.css -> layout de bloc implicite,
+                     empilement vertical SANS écart entre les 3 enfants (ni
+                     .avatar-upload, ni .field, ni .field-full (deux tirets
+                     d'origine, un seul ici) ne posent de marge) : StackPanel
+                     par défaut (Spacing=0), fidèle à la
+                     lettre du CSS plutôt qu'à l'intuition visuelle (même
+                     consigne que le brief donne explicitement pour le champ
+                     Secteur plus bas). -->
+                <StackPanel>
+
+                  <!-- .avatar-upload (design-system.css:322 : flex,
+                       align-items:center, gap:space-4). Logo INERTE (brief
+                       H1, décision 2, même traitement que la photo élève de
+                       C4/ElevesNouveauView) : IconBuilding dans un carré
+                       avatar-2xl avatar-square (nom de classe CSS d'origine
+                       à deux tirets consécutifs, un seul ici — nouvelle
+                       classe, voir Resources/Controls/Avatar.axaml), bouton
+                       "Choisir un
+                       logo" et texte d'aide en littéral, aucun
+                       OpenFileDialog. "Retirer le logo" (:107, hidden par
+                       défaut) et le message d'erreur (:109, hidden) ne sont
+                       jamais montrés tant que rien n'est jamais uploadé
+                       (logo inerte) -> omis entièrement de l'arbre visuel,
+                       même choix que ElevesNouveauView pour son propre
+                       avatar-upload. -->
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space4}">
+                    <Border Classes="avatar avatar-2xl avatar-square">
+                      <controls:Icon Data="{DynamicResource IconBuilding}" Size="{DynamicResource Icon2Xl}" />
+                    </Border>
+                    <!-- .avatar-upload-actions (design-system.css:323-324 :
+                         grid, gap:space-2, align-content:start). -->
+                    <StackPanel Spacing="{DynamicResource Space2}" VerticalAlignment="Top">
+                      <Button Classes="secondary sm" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
+                          <TextBlock Text="Choisir un logo" />
+                        </StackPanel>
+                      </Button>
+                      <TextBlock Classes="xs" Text="JPG ou PNG, 5 Mo maximum" />
+                    </StackPanel>
+                  </StackPanel>
+
+                  <!-- "Afficher le logo sur" (:112-119, classes CSS "field
+                       field-full", deux tirets d'origine, un seul ici).
+                       field-full omis ici (Grid.ColumnSpan=2 n'aurait aucun
+                       effet hors d'un Grid : identity-header est un simple
+                       bloc, pas .settings-content ni .form-grid — même
+                       constat que le CSS source, où field-full ne s'active
+                       QUE dans un display:grid, donc no-op ici aussi dans le
+                       navigateur). 4 cases INERTES (brief H1, décision 2 :
+                       dépendent du logo, lui-même inerte), toutes cochées
+                       par défaut. -->
+                  <controls:Field Label="Afficher le logo sur">
+                    <WrapPanel Classes="role-grid">
+                      <CheckBox IsChecked="True"><TextBlock Classes="small" Text="Bulletin" /></CheckBox>
+                      <CheckBox IsChecked="True"><TextBlock Classes="small" Text="Reçu" /></CheckBox>
+                      <CheckBox IsChecked="True"><TextBlock Classes="small" Text="Carte scolaire" /></CheckBox>
+                      <CheckBox IsChecked="True"><TextBlock Classes="small" Text="Certificat" /></CheckBox>
+                    </WrapPanel>
+                  </controls:Field>
+
+                  <!-- Numéro d'agrément (:121). -->
+                  <controls:Field Label="Numéro d'agrément">
+                    <TextBox Text="{Binding NumeroAgrement}" PlaceholderText="ex. MEP/A-2019-00214" />
+                  </controls:Field>
+                </StackPanel>
+
+                <!-- .form-grid (:124-152), margin-top:Space4 — même patron
+                     GrilleFormulaire que C4 (Grid.Column/Row explicites sur
+                     chaque enfant direct, nécessaires à la restauration de
+                     disposition après repli <640px). -->
+                <Grid Classes="form-grid">
+                  <Grid.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space4" />
+                  </Grid.Margin>
+
+                  <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom de l'établissement">
+                    <TextBox Text="{Binding NomEtablissement}" />
+                  </controls:Field>
+                  <!-- Code établissement (:126, disabled natif HTML) :
+                       IsEnabled=False rend ce champ inerte pour de bon (ne
+                       peut jamais produire de "modification") -> littéral
+                       directement dans la vue, pas de propriété ViewModel,
+                       même choix que le "Zaki" désactivé d'EtatsView. -->
+                  <controls:Field Grid.Column="1" Grid.Row="0" Label="Code établissement">
+                    <TextBox Text="NE-NIA-00214" IsEnabled="False" />
+                  </controls:Field>
+
+                  <!-- Secteur (:127-134, JS :594-599) : field SIMPLE dans le
+                       HTML (pas de classe field-full ici) — respecté à la
+                       lettre malgré le paragraphe d'aide qui suggère
+                       visuellement la pleine largeur (brief H1 : ne pas
+                       ajouter field-full que le HTML ne pose pas).
+                       SegmentedControl : 2 Button Classes="secondary sm"
+                       côte à côte, coins/chevauchement traités par instance
+                       (CornerRadius/Margin -1), EXACTEMENT le patron déjà
+                       posé par AppelLigne.DefinirPresenceCommand
+                       (PresencesView, Phase F2) et resultat-group
+                       (ExamensView, Phase F4) — pas de nouveau Style
+                       ".btn-group" partagé pour seulement 2 boutons toujours
+                       dans le même ordre. Classes.pressed="{Binding
+                       SecteurEstPublic}" réutilise le Style
+                       "^.secondary.pressed" déjà existant
+                       (Resources/Controls/Button.axaml:134-138, premier
+                       consommateur : presence-group) plutôt que d'en poser
+                       un nouveau ".active" comme l'envisageait le brief à
+                       titre d'exemple — même rendu visuel exact
+                       ([aria-pressed=true].btn.secondary, design-system.css:
+                       252), zéro code ajouté. Commande RelayCommand sans
+                       paramètre (DefinirSecteurPublicCommand/
+                       DefinirSecteurPriveCommand) plutôt qu'un binding
+                       bidirectionnel bool<->string : plus simple à lire pour
+                       un choix binaire, même esprit que
+                       DefinirPresenceCommand mais réduit à 2 états. -->
+                  <controls:Field Grid.Column="0" Grid.Row="1" Label="Secteur" IsRequired="True"
+                                  Help="Détermine les grilles tarifaires applicables (voir l'onglet « Frais de scolarité »).">
+                    <StackPanel Orientation="Horizontal" Spacing="0" HorizontalAlignment="Left">
+                      <Button Classes="secondary sm" Content="Public" CornerRadius="6,0,0,6"
+                              Classes.pressed="{Binding SecteurEstPublic}"
+                              Command="{Binding DefinirSecteurPublicCommand}" />
+                      <Button Classes="secondary sm" Content="Privé" CornerRadius="0,6,6,0" Margin="-1,0,0,0"
+                              Classes.pressed="{Binding SecteurEstPublic, Converter={x:Static convBase:BoolConverters.Not}}"
+                              Command="{Binding DefinirSecteurPriveCommand}" />
+                    </StackPanel>
+                  </controls:Field>
+
+                  <!-- Pays (:135-137) : une seule option ("Niger") -> jamais
+                       une vraie sélection possible, littéral SelectedIndex=0
+                       sans propriété ViewModel (même raisonnement que Code
+                       établissement ci-dessus : rien ne peut jamais changer
+                       ici). Pas "disabled" dans le HTML source, donc pas
+                       IsEnabled=False non plus : juste un ComboBox normal à
+                       une seule entrée. -->
+                  <controls:Field Grid.Column="1" Grid.Row="1" Label="Pays">
+                    <ComboBox SelectedIndex="0" HorizontalAlignment="Stretch">
+                      <ComboBoxItem Content="Niger" />
+                    </ComboBox>
+                  </controls:Field>
+
+                  <controls:Field Grid.Column="0" Grid.Row="2" Label="Ville">
+                    <TextBox Text="{Binding Ville}" />
+                  </controls:Field>
+                  <controls:Field Grid.Column="1" Grid.Row="2" Label="Téléphone">
+                    <TextBox Text="{Binding Telephone}" />
+                  </controls:Field>
+
+                  <controls:Field Grid.Column="0" Grid.Row="3" Label="Email">
+                    <TextBox Text="{Binding Email}" />
+                  </controls:Field>
+                  <controls:Field Grid.Column="1" Grid.Row="3" Label="Signataire des documents">
+                    <TextBox Text="{Binding Signataire}" />
+                  </controls:Field>
+
+                  <controls:Field Grid.Column="0" Grid.Row="4" Label="Fonction du signataire">
+                    <TextBox Text="{Binding FonctionSignataire}" />
+                  </controls:Field>
+
+                  <!-- Cycles proposés (:143-151, classes CSS "field
+                       field-full", deux tirets d'origine, un seul ici) :
+                       ordre Label -> field-help -> rangée de cases, DIFFÉRENT de
+                       l'ordre Label -> Content -> Help de controls:Field
+                       (voir Controls/Field.cs/Champs.axaml) -> pas de
+                       controls:Field ici, StackPanel manuelle reproduisant
+                       le rendu ".field-label"/".field-help" (même patron que
+                       "Cycles concernés" de MatieresNouveauView). RÉELLEMENT
+                       interactif (brief H1, décision 4) : pilote H2
+                       (niveaux scolaires). cycle-toggle-row (parametres.css:
+                       110 : flex-wrap, gap: space-2 space-5, margin-top:
+                       space-2) : WrapPanel avec ItemSpacing=Space5/
+                       LineSpacing=Space2 posés directement sur l'instance
+                       (valeurs propres à CETTE rangée, différentes de
+                       .role-grid ci-dessus qui vaut Space5/Space1 — pas la
+                       même classe, pas le même Style partagé). -->
+                  <Border Classes="field-full" Grid.Row="5">
+                    <StackPanel Spacing="{DynamicResource Space1}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                        <TextBlock Text="Cycles proposés"
+                                   FontSize="{DynamicResource TextSm}"
+                                   FontWeight="{DynamicResource WeightMedium}"
+                                   Foreground="{DynamicResource InkBrush}" />
+                        <TextBlock Text="*"
+                                   FontSize="{DynamicResource TextSm}"
+                                   FontWeight="{DynamicResource WeightMedium}"
+                                   Foreground="{DynamicResource DangerBrush}" />
+                      </StackPanel>
+                      <TextBlock Classes="xs"
+                                 Text="Détermine le référentiel des niveaux configurables (onglet Académique) et les cycles proposés à la création d'une classe."
+                                 TextWrapping="Wrap" />
+                      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space5}" LineSpacing="{DynamicResource Space2}">
+                        <WrapPanel.Margin>
+                          <Binding RelativeSource="{RelativeSource Self}"
+                                   Converter="{StaticResource RessourceEnMargeHaute}"
+                                   ConverterParameter="Space2" />
+                        </WrapPanel.Margin>
+                        <CheckBox IsChecked="{Binding CyclePrimaireActif}"><TextBlock Classes="small" Text="Primaire" /></CheckBox>
+                        <CheckBox IsChecked="{Binding CycleCollegeActif}"><TextBlock Classes="small" Text="Collège" /></CheckBox>
+                        <CheckBox IsChecked="{Binding CycleLyceeActif}"><TextBlock Classes="small" Text="Lycée" /></CheckBox>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- Onglet « Académique » (:156-282) — CE LOT (H2). 4 sections
+                 indépendantes, chacune sa propre carte, empilées dans un
+                 StackPanel Spacing=Space4 (comme le panneau Grid.Column="1"
+                 parent, même patron). Onglets Frais de scolarité/Sécurité/
+                 Apparence : placeholders minimaux inchangés (H3/H4). -->
+            <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding OngletEstAcademique}">
+
+              <!-- 1. Année scolaire (:158-192, JS :755-798). -->
+              <Border Classes="card card-pad">
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Année scolaire" />
+                  <!-- .settings-hint (parametres.css:29) : même choix qu'en
+                       H1, classe non promue en Style partagé pour un 2e
+                       usage seulement (brief H2). -->
+                  <TextBlock Classes="xs"
+                             Text="Dates modifiables chaque année sans intervention technique. Deux trimestres ne peuvent jamais se chevaucher."
+                             Margin="0,-8,0,8" />
+
+                  <!-- .form-grid (:161-164), pas de margin-top littéral dans
+                       le HTML source à cet endroit (contrairement au
+                       form-grid de H1) : aucun Grid.Margin ici. -->
+                  <Grid Classes="form-grid">
+                    <controls:Field Grid.Column="0" Grid.Row="0" Label="Début de l'année scolaire">
+                      <DatePicker SelectedDate="{Binding DebutAnneeScolaire}" HorizontalAlignment="Stretch" />
+                    </controls:Field>
+                    <controls:Field Grid.Column="1" Grid.Row="0" Label="Fin de l'année scolaire">
+                      <DatePicker SelectedDate="{Binding FinAnneeScolaire}" HorizontalAlignment="Stretch" />
+                    </controls:Field>
+                  </Grid>
+
+                  <!-- Bloc "Trimestres" (:165-191, .field, margin-top:Space4). -->
+                  <StackPanel Spacing="{DynamicResource Space1}">
+                    <StackPanel.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourceEnMargeHaute}"
+                               ConverterParameter="Space4" />
+                    </StackPanel.Margin>
+
+                    <!-- .field-label (:166) : même reproduction littérale
+                         (TextBlock nu) qu'utilisée pour "Cycles proposés" en
+                         H1 et "Cycles concernés" de MatieresNouveauView —
+                         aucun Style ".field-label" partagé n'existe encore. -->
+                    <TextBlock Text="Trimestres"
+                               FontSize="{DynamicResource TextSm}"
+                               FontWeight="{DynamicResource WeightMedium}"
+                               Foreground="{DynamicResource InkBrush}" />
+
+                    <!-- .trimestre-list (:167-186, parametres.css:113-114 :
+                         Grid, gap Space2, margin-top Space2) -> ItemsControl
+                         empilant un Grid 4 colonnes par ligne. x:Name porté
+                         par l'ItemsControl (pas par le UserControl) : sa
+                         DataContext reste ParametresViewModel (seul le
+                         DataContext de CHAQUE ITEM devient TrimestreLigne),
+                         donc "((vm:ParametresViewModel)DataContext),
+                         ElementName=TrimestreItems" ci-dessous atteint bien
+                         RetirerTrimestreCommand depuis l'intérieur du
+                         DataTemplate — aucun précédent exact dans le projet
+                         pour un retrait paramétré par item dans un
+                         ItemsControl (les Chip.Retire existants ne prennent
+                         aucun paramètre), donc syntaxe de cast Avalonia
+                         documentée retenue plutôt qu'inventer un détour. -->
+                    <ItemsControl x:Name="TrimestreItems" ItemsSource="{Binding Trimestres}">
+                      <ItemsControl.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourceEnMargeHaute}"
+                                 ConverterParameter="Space2" />
+                      </ItemsControl.Margin>
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Spacing="{DynamicResource Space2}" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:TrimestreLigne">
+                          <Grid ColumnDefinitions="1*,1*,1*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                            <TextBox Grid.Column="0" Text="{Binding Nom}" />
+                            <DatePicker Grid.Column="1" SelectedDate="{Binding Debut}" HorizontalAlignment="Stretch" />
+                            <DatePicker Grid.Column="2" SelectedDate="{Binding Fin}" HorizontalAlignment="Stretch" />
+                            <!-- trimestre-remove (:172, visible même sur la
+                                 seule ligne restante — le JS ne masque
+                                 jamais ce bouton, il garde juste l'action
+                                 no-op, voir RetirerTrimestreCommand). -->
+                            <Button Grid.Column="3" Classes="ghost icon sm"
+                                    ToolTip.Tip="Retirer ce trimestre"
+                                    Command="{Binding ((vm:ParametresViewModel)DataContext).RetirerTrimestreCommand, ElementName=TrimestreItems}"
+                                    CommandParameter="{Binding}">
+                              <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+                            </Button>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- field-error (:187) : reproduction littérale du
+                         patron interne de controls:Field (Champs.axaml:54-63)
+                         — pas de controls:Field ici (ce n'est pas un message
+                         d'erreur de CHAMP unique, mais du bloc trimestre
+                         entier). -->
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}"
+                                IsVisible="{Binding ChevauchementTrimestres}">
+                      <controls:Icon Size="{DynamicResource IconXs}" Data="{DynamicResource IconAlertCircle}" Foreground="{DynamicResource DangerBrush}" />
+                      <TextBlock Text="Deux trimestres ne peuvent pas se chevaucher."
+                                 FontSize="{DynamicResource TextXs}"
+                                 Foreground="{DynamicResource DangerBrush}"
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <Button Classes="ghost sm" Command="{Binding AjouterTrimestreCommand}" HorizontalAlignment="Left">
+                      <Button.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourceEnMargeHaute}"
+                                 ConverterParameter="Space2" />
+                      </Button.Margin>
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                        <TextBlock Text="Ajouter un trimestre" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- 2. Paramètres académiques (:194-222). ul.param-list
+                   (parametres.css:32-40 : pas de gap propre, chaque
+                   param-row porte son propre filet haut sauf la 1ère) : 5
+                   param-row écrits directement (brief H2 — un ItemsControl
+                   ne convient pas, les 5 lignes ont des contrôles
+                   différents), chacun Grid ColumnDefinitions="*,Auto"
+                   (justify-content:space-between, :34). -->
+              <Border Classes="card card-pad">
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Paramètres académiques" />
+                  <TextBlock Classes="xs"
+                             Text="Modifiables par l'établissement — un changement ne s'applique jamais rétroactivement aux données déjà enregistrées."
+                             Margin="0,-8,0,8" />
+
+                  <StackPanel>
+                    <!-- 1ère ligne (:198-201) : padding-top:0, border-top:none (:38).
+                         Border requis pour porter Padding/BorderBrush/BorderThickness
+                         (Grid n'expose aucune de ces 3 propriétés, contrairement à
+                         Border — AVLN2000 constaté à la compilation en les posant
+                         directement sur le Grid) : même patron que les lignes de
+                         table de ClassesFicheView (Border BorderThickness enveloppant
+                         un Grid de contenu). -->
+                    <Border>
+                      <Border.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}" ConverterParameter="0,0,Space4" />
+                      </Border.Padding>
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0" Spacing="{DynamicResource Space1}">
+                          <TextBlock Classes="body" Text="Seuil de moyenne pour le passage en classe supérieure" />
+                          <TextBlock Classes="xs" Text="Utilisé lors du conseil de classe de fin d'année" />
+                        </StackPanel>
+                        <TextBox Grid.Column="1" Text="{Binding SeuilMoyennePassage}"
+                                 Width="{DynamicResource ParamInputW}" TextAlignment="Right" VerticalAlignment="Center" />
+                      </Grid>
+                    </Border>
+
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+                      <Border.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}" ConverterParameter="0,Space4,Space4" />
+                      </Border.Padding>
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0" Spacing="{DynamicResource Space1}">
+                          <TextBlock Classes="body" Text="Délai de justification d'une absence" />
+                          <TextBlock Classes="xs" Text="Au-delà, l'absence reste non justifiée" />
+                        </StackPanel>
+                        <TextBox Grid.Column="1" Text="{Binding DelaiJustificationAbsence}"
+                                 Width="{DynamicResource ParamInputW}" TextAlignment="Right" VerticalAlignment="Center" />
+                      </Grid>
+                    </Border>
+
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+                      <Border.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}" ConverterParameter="0,Space4,Space4" />
+                      </Border.Padding>
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0" Spacing="{DynamicResource Space1}">
+                          <TextBlock Classes="body" Text="Capacité maximale d'une classe" />
+                          <TextBlock Classes="xs" Text="Alerte à la secrétaire au-delà de ce seuil" />
+                        </StackPanel>
+                        <TextBox Grid.Column="1" Text="{Binding CapaciteMaxClasse}"
+                                 Width="{DynamicResource ParamInputW}" TextAlignment="Right" VerticalAlignment="Center" />
+                      </Grid>
+                    </Border>
+
+                    <!-- PREMIÈRE utilisation réelle du ControlTheme
+                         ToggleSwitch (Resources/Controls/Selection.axaml,
+                         Phase A lot 1) dans tout le projet. -->
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+                      <Border.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}" ConverterParameter="0,Space4,Space4" />
+                      </Border.Padding>
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0" Spacing="{DynamicResource Space1}">
+                          <TextBlock Classes="body" Text="Blocage du bulletin si impayé" />
+                          <TextBlock Classes="xs" Text="Empêche la génération tant que l'échéance n'est pas réglée" />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding BlocageBulletinImpaye}" VerticalAlignment="Center" />
+                      </Grid>
+                    </Border>
+
+                    <!-- SegmentedControl "Mode de génération du matricule"
+                         (:213-219) : EXACT même patron que Secteur (H1, voir
+                         son commentaire ci-dessus) — 2 Button "secondary sm",
+                         Classes.pressed sur "^.secondary.pressed", coins
+                         6,0,0,6 / 0,6,6,0, Margin -1 sur le 2e. -->
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+                      <Border.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}" ConverterParameter="0,Space4,Space4" />
+                      </Border.Padding>
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0" Spacing="{DynamicResource Space1}">
+                          <TextBlock Classes="body" Text="Génération du matricule élève" />
+                          <TextBlock Classes="xs" Text="S'applique à toute nouvelle inscription dans cet établissement" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
+                          <Button Classes="secondary sm" Content="Automatique" CornerRadius="6,0,0,6"
+                                  Classes.pressed="{Binding MatriculeAutomatique}"
+                                  Command="{Binding DefinirMatriculeAutomatiqueCommand}" />
+                          <Button Classes="secondary sm" Content="Manuel" CornerRadius="0,6,6,0" Margin="-1,0,0,0"
+                                  Classes.pressed="{Binding MatriculeAutomatique, Converter={x:Static convBase:BoolConverters.Not}}"
+                                  Command="{Binding DefinirMatriculeManuelCommand}" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- 3. Niveaux scolaires (:224-260, JS :737-753, UC-017). -->
+              <Border Classes="card card-pad">
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Niveaux scolaires" />
+                  <TextBlock Classes="xs"
+                             Text="Niveaux effectivement proposés, parmi le référentiel national — un cycle grisé n'est pas encore coché dans Général → Identité de l'établissement."
+                             Margin="0,-8,0,8" />
+
+                  <!-- niveau-cycle-group (parametres.css:121-125 : padding
+                       Space3 0, mais :first-child remet padding-top à 0 —
+                       padding-bottom Space3 reste donc sur LES TROIS
+                       groupes, seul padding-top et border-top sont "sauf le
+                       1er"). IsEnabled (au lieu d'opacity:0.55 + disabled
+                       littéral du CSS) suffit à la fois à griser ET décocher
+                       visuellement le contenu — Avalonia grise déjà
+                       nativement un Border désactivé, brief H1/H2. Border
+                       (pas StackPanel) : seul Border expose Padding/
+                       BorderBrush/BorderThickness (AVLN2000 constaté en les
+                       posant sur un StackPanel), même correction que pour
+                       les param-row ci-dessus. -->
+                  <Border IsEnabled="{Binding CyclePrimaireActif}">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}" ConverterParameter="0,0,Space3" />
+                    </Border.Padding>
+                    <StackPanel>
+                      <TextBlock Classes="small" Text="Primaire" FontWeight="{DynamicResource WeightSemibold}">
+                        <TextBlock.Margin>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
+                        </TextBlock.Margin>
+                      </TextBlock>
+                      <!-- .niveau-grid (:125 : gap Space1 Space5) — PAS
+                           Classes="role-grid" : ce Style partagé (Utilitaires.
+                           axaml) ajoute un margin-top:Space2 que .niveau-grid
+                           ne pose pas dans le CSS source, d'où les mêmes
+                           valeurs posées ici à la main plutôt que la classe. -->
+                      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space5}" LineSpacing="{DynamicResource Space1}">
+                        <CheckBox IsChecked="{Binding NiveauCiCoche}"><TextBlock Classes="small" Text="CI" /></CheckBox>
+                        <CheckBox IsChecked="{Binding NiveauCpCoche}"><TextBlock Classes="small" Text="CP" /></CheckBox>
+                        <CheckBox IsChecked="{Binding NiveauCe1Coche}"><TextBlock Classes="small" Text="CE1" /></CheckBox>
+                        <CheckBox IsChecked="{Binding NiveauCe2Coche}"><TextBlock Classes="small" Text="CE2" /></CheckBox>
+                        <CheckBox IsChecked="{Binding NiveauCm1Coche}"><TextBlock Classes="small" Text="CM1" /></CheckBox>
+                        <CheckBox IsChecked="{Binding NiveauCm2Coche}"><TextBlock Classes="small" Text="CM2" /></CheckBox>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+
+                  <Border IsEnabled="{Binding CycleCollegeActif}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}" ConverterParameter="0,Space3,Space3" />
+                    </Border.Padding>
+                    <StackPanel>
+                      <TextBlock Classes="small" Text="Collège" FontWeight="{DynamicResource WeightSemibold}">
+                        <TextBlock.Margin>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
+                        </TextBlock.Margin>
+                      </TextBlock>
+                      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space5}" LineSpacing="{DynamicResource Space1}">
+                        <CheckBox IsChecked="{Binding Niveau6emeCoche}"><TextBlock Classes="small" Text="6ème" /></CheckBox>
+                        <CheckBox IsChecked="{Binding Niveau5emeCoche}"><TextBlock Classes="small" Text="5ème" /></CheckBox>
+                        <CheckBox IsChecked="{Binding Niveau4emeCoche}"><TextBlock Classes="small" Text="4ème" /></CheckBox>
+                        <CheckBox IsChecked="{Binding Niveau3emeCoche}"><TextBlock Classes="small" Text="3ème" /></CheckBox>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+
+                  <Border IsEnabled="{Binding CycleLyceeActif}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}" ConverterParameter="0,Space3,Space3" />
+                    </Border.Padding>
+                    <StackPanel>
+                      <TextBlock Classes="small" Text="Lycée" FontWeight="{DynamicResource WeightSemibold}">
+                        <TextBlock.Margin>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
+                        </TextBlock.Margin>
+                      </TextBlock>
+                      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space5}" LineSpacing="{DynamicResource Space1}">
+                        <CheckBox IsChecked="{Binding NiveauSecondeCoche}"><TextBlock Classes="small" Text="2nde" /></CheckBox>
+                        <CheckBox IsChecked="{Binding NiveauPremiereCoche}"><TextBlock Classes="small" Text="1ère" /></CheckBox>
+                        <CheckBox IsChecked="{Binding NiveauTerminaleCoche}"><TextBlock Classes="small" Text="Terminale" /></CheckBox>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Note finale (:259, text-xs ink-faint, margin-top
+                       Space3) : texte littéral, aucune action requise
+                       (brief H2). Foreground posé en local (pas juste
+                       Classes="xs faint") : "xs" ET "faint" posent TOUTES
+                       LES DEUX un Foreground (Text.axaml), un cas de figure
+                       nouveau au projet (les combinaisons "xs faint"/
+                       "small faint" ne sont utilisées nulle part ailleurs) —
+                       plutôt que de compter sur l'ordre de déclaration des
+                       Style pour trancher le conflit, la valeur locale
+                       (priorité la plus haute, toujours gagnante face à un
+                       Setter de Style) lève toute ambiguïté. -->
+                  <TextBlock Classes="xs"
+                             Foreground="{DynamicResource InkFaintBrush}"
+                             Text="La nomenclature du Primaire n'est fournie par aucune des deux sources ni utilisée dans la maquette actuelle (qui s'arrête à 6ème) — convention externe."
+                             TextWrapping="Wrap">
+                    <TextBlock.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
+                    </TextBlock.Margin>
+                  </TextBlock>
+                </StackPanel>
+              </Border>
+
+              <!-- 4. Types d'évaluation (:262-281). -->
+              <Border Classes="card card-pad">
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Types d'évaluation" />
+                  <!-- settings-hint (:264) contenant &lt;strong&gt;Standard&lt;/strong&gt;
+                       SANS règle CSS dédiée dans parametres.css : piège déjà
+                       rencontré en Phase G3/G4/G5 (un &lt;strong&gt; nu est
+                       gras par défaut du NAVIGATEUR, pas de la feuille de
+                       style du projet) — FontWeight=WeightBold posé
+                       explicitement sur ce Run, sans exception. -->
+                  <TextBlock Classes="xs" TextWrapping="Wrap" Margin="0,-8,0,8">
+                    <Run Text="Ces types apparaissent dans le sélecteur au moment de la saisie des notes (Notes &amp; bulletins). Les types " />
+                    <Run Text="Standard" FontWeight="{DynamicResource WeightBold}" />
+                    <Run Text=" sont fournis par GénieSoft et ne peuvent pas être supprimés ; ajoutez les vôtres si votre établissement en utilise d'autres." />
+                  </TextBlock>
+
+                  <!-- chip-group (:266-273, design-system.css:349 : gap
+                       Space2, margin-top Space3) — même patron que
+                       MatieresFicheView (WrapPanel ItemSpacing=LineSpacing=
+                       Space2), mais ICI retirable et DYNAMIQUE : la
+                       ItemsPanel de l'ItemsControl EST directement le
+                       WrapPanel (pas de WrapPanel englobant redondant autour
+                       d'un ItemsControl à un seul "item" visuel, qui
+                       annulerait l'enroulement horizontal des puces
+                       elles-mêmes). Voir RetirerTypeEvaluation côté
+                       ViewModel et SurRetraitTypeEvaluation côté
+                       code-behind. -->
+                  <ItemsControl ItemsSource="{Binding TypesEvaluation}">
+                    <ItemsControl.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
+                    </ItemsControl.Margin>
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:TypeEvaluationLigne">
+                        <controls:Chip Content="{Binding Nom}"
+                                       IsRemovable="{Binding !EstStandard}"
+                                       ToolTip.Tip="{Binding Tooltip}"
+                                       Retire="SurRetraitTypeEvaluation" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <!-- eval-type-add-row (:275-280, parametres.css:104-105 :
+                       flex, gap Space2, max-width 420) : Grid *,Auto plutôt
+                       que StackPanel pour que le TextBox absorbe l'espace
+                       restant (flex:1 du CSS, :105), le Button restant à sa
+                       largeur naturelle. -->
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}" MaxWidth="420" HorizontalAlignment="Left">
+                    <Grid.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
+                    </Grid.Margin>
+                    <TextBox Grid.Column="0" Text="{Binding NouveauTypeEvaluation}"
+                             PlaceholderText="ex. Test surprise">
+                      <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding AjouterTypeEvaluationCommand}" />
+                      </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Grid.Column="1" Classes="secondary" Command="{Binding AjouterTypeEvaluationCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                        <TextBlock Text="Ajouter" />
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <!-- Onglet « Frais de scolarité » (:284-349) — CE LOT (H3). Une
+                 seule section.card.card-pad (:285-348), contrairement aux 4
+                 cartes indépendantes de l'onglet Académique (H2)
+                 ci-dessus. -->
+            <Border Classes="card card-pad" IsVisible="{Binding OngletEstFrais}">
+              <StackPanel>
+                <!-- .panel-title-row (:286-291, design-system.css:365) : ce
+                     panel-title-row précis ne contient qu'UN SEUL enfant
+                     direct dans le HTML source (le bloc titre+sous-texte,
+                     :287-290) — aucun second élément à droite via
+                     justify-content:space-between (contrairement à d'autres
+                     panel-title-row du projet qui portent un bouton
+                     d'action) : le bouton "Nouvelle grille tarifaire" vit
+                     SOUS la liste (:345-347), jamais dans cet en-tête. Un
+                     flex sans second enfant n'a aucun effet visible ->
+                     reproduit comme un StackPanel vertical ordinaire, sans
+                     Grid/ligne à 2 colonnes que le HTML ne pose pas ici
+                     (brief H3, décision 5). -->
+                <TextBlock Classes="card-title" Text="Grilles tarifaires" />
+                <!-- .settings-hint (:289) — marge haute 2px LITTÉRALE
+                     (style="margin-top:2px" dans le HTML source), PAS le
+                     jeton -Space2/Space2 habituel de .settings-hint ailleurs
+                     sur cet écran (H1/H2 : Margin="0,-8,0,8") : ce 2px est un
+                     littéral CSS non tokenisé, copié tel quel (brief H3,
+                     décision 5). -->
+                <TextBlock Classes="xs" Margin="0,2,0,0"
+                           Text="Chaque grille s'applique à une combinaison secteur × type d'enseignement, et se déclenche automatiquement selon la classe de l'élève." />
+
+                <!-- .device-list (:293-343, parametres.css:42-51, Style
+                     Border.device-row défini dans UserControl.Styles
+                     ci-dessus) : ItemsControl + StackPanel simple (pas de
+                     virtualisation, 3 lignes seulement, aucun risque de
+                     verrou D2). -->
+                <ItemsControl ItemsSource="{Binding GrillesTarifaires}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:GrilleTarifaireLigne">
+                      <Border Classes="device-row">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}"
+                                   Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                                   ConverterParameter="0,Space3,Space3" />
+                        </Border.Padding>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                          <controls:Icon Grid.Column="0" Data="{DynamicResource IconWallet}"
+                                          Foreground="{DynamicResource InkFaintBrush}"
+                                          VerticalAlignment="Center" />
+
+                          <!-- .device-text (parametres.css:51 : flex:1,
+                               min-width:0). -->
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <!-- Titre en gras (:297/314/330, style
+                                 "font-weight:var(weight-semibold)" inline,
+                                 PAS une classe CSS — littéral direct dans le
+                                 HTML source, brief H3 référence 2). -->
+                            <TextBlock Classes="body" Text="{Binding Nom}" FontWeight="{DynamicResource WeightSemibold}" />
+
+                            <!-- .tariff-scope (:298-302, parametres.css:85-86 :
+                                 flex-wrap, gap Space1, margin Space1 haut/bas
+                                 — .badge est déjà TextXs par défaut dans le
+                                 ControlTheme Badge, :86 donc déjà acquis,
+                                 aucune retouche nécessaire). Secteur (classe
+                                 CSS "badge badge-sector" d'origine, deux
+                                 tirets consécutifs dans le second mot, un seul
+                                 ici — même convention que "avatar-2xl
+                                 avatar-square" plus haut sur cet écran — :87 :
+                                 fond SageTintBrush/texte Sage700Brush) posé EN
+                                 PREMIER, avec Background/Foreground
+                                 DIRECTEMENT sur cette seule instance de Badge
+                                 plutôt qu'une 7e variante partagée dans le
+                                 ControlTheme (brief H3 référence 4, même règle
+                                 de promotion différée que .id-card*/G5 et
+                                 .stat-bars/F6) : ce badge-sector n'a qu'un
+                                 seul écran consommateur à ce jour. Types d'enseignement
+                                 (variante "neutral" déjà existante) ensuite,
+                                 via un ItemsControl imbriqué dont l'ItemsPanel
+                                 est un StackPanel horizontal (jamais plus de 2
+                                 éléments par ligne dans les données du brief,
+                                 donc pas besoin de son propre wrap — seul le
+                                 WrapPanel englobant, ci-dessous, gère le
+                                 retour à la ligne si l'espace manque). -->
+                            <WrapPanel>
+                              <WrapPanel.Margin>
+                                <Binding RelativeSource="{RelativeSource Self}"
+                                         Converter="{StaticResource RessourceEnMargeVerticale}"
+                                         ConverterParameter="Space1" />
+                              </WrapPanel.Margin>
+                              <controls:Badge Content="{Binding Secteur}"
+                                               Background="{DynamicResource SageTintBrush}"
+                                               Foreground="{DynamicResource Sage700Brush}" />
+                              <ItemsControl ItemsSource="{Binding TypesEnseignement}">
+                                <ItemsControl.ItemsPanel>
+                                  <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}" />
+                                  </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate>
+                                    <controls:Badge Classes="neutral" Content="{Binding}" />
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </WrapPanel>
+
+                            <TextBlock Classes="xs muted" Text="{Binding SousTexte}" />
+                          </StackPanel>
+
+                          <!-- Menu "..." (patron EXACT
+                               MatieresListeView.axaml:326-368, brief H3
+                               référence 3) : 2 items, tous INERTES (brief H3,
+                               hors périmètre). Classes="row-actions" reprend
+                               le nom déjà établi par ce patron ; aucun Style
+                               d'opacité-au-survol n'est posé ici (contraste
+                               avec MatieresListeView) : dans le HTML source,
+                               ce bouton n'est PAS enveloppé dans une div
+                               .row-actions (:305/321/337, un simple &lt;button&gt;
+                               frère du menu déroulant) — l'effet
+                               opacity:0→1 de design-system.css:486-488 ne
+                               s'applique de toute façon qu'à ".data-table
+                               tbody tr:hover", jamais à .device-row : le
+                               bouton reste donc visible en permanence, fidèle
+                               au rendu réel du prototype. -->
+                          <Border Grid.Column="2" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button Classes="ghost icon sm">
+                              <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+                              <Button.Flyout>
+                                <Flyout>
+                                  <StackPanel>
+                                    <Button Classes="dropdown-item">
+                                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                        <controls:Icon Data="{DynamicResource IconEdit}" />
+                                        <TextBlock Text="Modifier" />
+                                      </StackPanel>
+                                    </Button>
+                                    <!-- Classes="dropdown-item danger", PAS
+                                         "is-danger" : nom réel du Style
+                                         (DropdownStyles.axaml:72-76), même
+                                         convention que Badge (préfixe "is-"
+                                         retiré) — brief H3 référence 3,
+                                         vérifié comme demandé. -->
+                                    <Button Classes="dropdown-item danger">
+                                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                        <controls:Icon Data="{DynamicResource IconTrash}" />
+                                        <TextBlock Text="Archiver" />
+                                      </StackPanel>
+                                    </Button>
+                                  </StackPanel>
+                                </Flyout>
+                              </Button.Flyout>
+                            </Button>
+                          </Border>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- "Nouvelle grille tarifaire" (:345-347) — INERTE, ouvre
+                     data-modal-open="modal-tariff" (brief H3, décision H1
+                     déjà actée : hors périmètre, aucune modale n'existe dans
+                     le projet à ce stade). -->
+                <Button Classes="primary" HorizontalAlignment="Left">
+                  <Button.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space4" />
+                  </Button.Margin>
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                    <TextBlock Text="Nouvelle grille tarifaire" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </Border>
+            <!-- Onglet « Sécurité » (:351-393) — CE LOT (H4). 4 sections
+                 indépendantes, empilées, même patron que l'onglet Académique
+                 (H2) ci-dessus : StackPanel Spacing=Space4 portant
+                 IsVisible, 4 Border Classes="card card-pad" sans IsVisible
+                 individuel. -->
+            <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding OngletEstSecurite}">
+
+              <!-- 1. Mot de passe (:353-361). form-grid à 4 cellules,
+                   1 vide (:356) pour préserver la disposition 2 colonnes.
+                   3 champs TextBox PasswordChar="•" INERTES (brief H4,
+                   décision 1) : AUCUNE propriété ViewModel n'est bindée ici,
+                   contrairement à la règle habituelle de tout binder un
+                   champ de formulaire — un mot de passe ne doit jamais être
+                   conservé en clair, même à l'état "réglages". Bouton
+                   "Mettre à jour le mot de passe" (classe CSS d'origine "btn
+                   btn-secondary", deux tirets d'origine avant "secondary"
+                   omis pour rester un commentaire XML valide ; PAS "btn-sm",
+                   :360) — INERTE lui aussi, pas de Command. -->
+              <Border Classes="card card-pad">
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Mot de passe" />
+                  <Grid Classes="form-grid">
+                    <controls:Field Grid.Column="0" Grid.Row="0" Label="Mot de passe actuel">
+                      <TextBox PasswordChar="•" PlaceholderText="••••••••••" />
+                    </controls:Field>
+                    <!-- :356, <div></div> : cellule vide préservant la
+                         disposition 2 colonnes du form-grid. -->
+                    <Border Grid.Column="1" Grid.Row="0" />
+                    <controls:Field Grid.Column="0" Grid.Row="1" Label="Nouveau mot de passe">
+                      <TextBox PasswordChar="•" PlaceholderText="••••••••••" />
+                    </controls:Field>
+                    <controls:Field Grid.Column="1" Grid.Row="1" Label="Confirmer le mot de passe">
+                      <TextBox PasswordChar="•" PlaceholderText="••••••••••" />
+                    </controls:Field>
+                  </Grid>
+                  <Button Classes="secondary" Content="Mettre à jour le mot de passe">
+                    <Button.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourceEnMargeHaute}"
+                               ConverterParameter="Space2" />
+                    </Button.Margin>
+                  </Button>
+                </StackPanel>
+              </Border>
+
+              <!-- 2. Double authentification (:362-367). panel-title-row à
+                   2 enfants (titre+sous-texte à gauche, switch à droite) —
+                   PAS de marge basse Space4 sur ce Grid (contrairement aux
+                   autres panel-title-row du projet) : rien ne suit à
+                   l'intérieur de cette carte, la marge n'aurait donc jamais
+                   d'effet visible ici. Sous-texte text-xs SANS classe
+                   settings-hint (:364, vérifié : le HTML ne pose aucune
+                   classe settings-hint sur ce &lt;p&gt;, contrairement aux
+                   titres de carte habituels) -> pas de marge négative, un
+                   simple TextBlock Classes="xs". ToggleSwitch DÉCOCHÉ par
+                   défaut (:365, pas d'attribut "checked", contrairement à
+                   "Blocage du bulletin" de H2) — 3e usage réel du
+                   ControlTheme ToggleSwitch du projet. -->
+              <Border Classes="card card-pad">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Classes="card-title" Text="Double authentification" />
+                    <TextBlock Classes="xs" Text="Demande un code depuis votre téléphone à chaque nouvelle connexion" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding DoubleAuthentificationActive}" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+
+              <!-- 3. Appareils connectés (:368-382). Titre SEUL, SANS
+                   sous-texte (vérifié : aucun &lt;p&gt; d'aide ici,
+                   contrairement aux autres cartes de cet écran). device-list
+                   (RÉUTILISE Border.device-row posé en H3, UserControl.Styles
+                   ci-dessus) : 2 lignes à structure DIFFÉRENTE (badge vs
+                   bouton dans leur 3e colonne) -> écrites directement en
+                   XAML, pas de collection/DataTemplate/modèle
+                   "AppareilConnecteLigne" (brief H4 : un ItemsControl à
+                   DataTemplate unique n'apporterait rien pour 2 lignes
+                   hétérogènes, même raisonnement que param-list en H2 — et
+                   un modèle dédié pour 2 lignes jamais réutilisées ailleurs
+                   serait plus de code que le XAML littéral qu'il
+                   remplacerait). Icône IconAttendance sur les 2 lignes
+                   (:372/377, PAS IconWallet comme les grilles tarifaires de
+                   H3 — icône différente vérifiée dans le HTML source). -->
+              <Border Classes="card card-pad">
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Appareils connectés" />
+                  <StackPanel>
+                    <Border Classes="device-row">
+                      <Border.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                                 ConverterParameter="0,Space3,Space3" />
+                      </Border.Padding>
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                        <controls:Icon Grid.Column="0" Data="{DynamicResource IconAttendance}"
+                                        Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                          <TextBlock Classes="body" Text="Tablette Secrétariat — Android" />
+                          <TextBlock Classes="xs" Text="Cet appareil · dernière synchronisation aujourd'hui 07:42" />
+                        </StackPanel>
+                        <!-- Badge.axaml, variante "success" déjà existante. -->
+                        <controls:Badge Grid.Column="2" Classes="success" Content="Actif" VerticalAlignment="Center" />
+                      </Grid>
+                    </Border>
+                    <Border Classes="device-row">
+                      <Border.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                                 ConverterParameter="0,Space3,Space3" />
+                      </Border.Padding>
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                        <controls:Icon Grid.Column="0" Data="{DynamicResource IconAttendance}"
+                                        Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                          <TextBlock Classes="body" Text="PC Bureau Direction — Windows" />
+                          <TextBlock Classes="xs" Text="Dernière synchronisation hier 18:10" />
+                        </StackPanel>
+                        <!-- "Révoquer" (:379) — INERTE, pas de Command (brief H4, décision 1). -->
+                        <Button Grid.Column="2" Classes="ghost sm" Content="Révoquer" VerticalAlignment="Center" />
+                      </Grid>
+                    </Border>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- 4. Journal d'audit (:384-392). panel-title-row : titre +
+                   sous-texte settings-hint (marge littérale 0,-8,0,8, même
+                   patron que H1/H2) à gauche, bouton "Consulter" à droite —
+                   INERTE (brief H4, décision 1 : AUCUNE navigation réelle
+                   vers JournalAuditView, qui existe pourtant déjà dans le
+                   projet depuis la Phase F8 — le câblage de navigation entre
+                   écrans construits est réservé à un passage dédié séparé,
+                   après clôture de toute la Phase H, jamais fait écran par
+                   écran). -->
+              <Border Classes="card card-pad">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Classes="card-title" Text="Journal d'audit" />
+                    <TextBlock Classes="xs" TextWrapping="Wrap" Margin="0,-8,0,8"
+                               Text="Qui a fait quoi et quand — connexions, révocations, modifications de paramètres… Strictement en lecture seule, par aucun rôle (UC-016)." />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="secondary sm" Content="Consulter" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+            </StackPanel>
+
+            <!-- Onglet « Apparence » (:395-419) — CE LOT (H4), DERNIER
+                 onglet du DERNIER écran du portage complet du prototype
+                 (37 écrans). 2 sections indépendantes, même patron
+                 d'empilement que ci-dessus. -->
+            <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding OngletEstApparence}">
+
+              <!-- 1. Thème (:396-410, parametres.css:54-76). RÉELLEMENT
+                   interactif (brief H4, décision 2) : un theme-option actif
+                   à la fois (ThemeSelectionne, ParametresViewModel), MAIS ne
+                   touche JAMAIS Application.Current.RequestedThemeVariant
+                   (décision déjà actée en H1 — un vrai changement de thème
+                   app-wide n'a jamais été vérifié visuellement sur les 40+
+                   écrans déjà construits, hors périmètre d'une
+                   transcription d'écran). Chaque Button est "dépouillé"
+                   (Background transparent, BorderThickness=0, littéral —
+                   n'utilise aucune des classes de Button.axaml existantes,
+                   qui ne correspondent à aucune variante de ce bouton précis)
+                   : Height="NaN" ajouté (nécessité technique, absente du
+                   brief) car le ControlTheme de base de Button pose Height=
+                   ControlH (38, Dimensions.axaml) — bien inférieur aux 60px
+                   du theme-preview + libellé + espacement, ce qui rognerait
+                   le contenu si la hauteur n'était pas explicitement remise
+                   à l'automatique (aucune règle CSS ne fixe de hauteur sur
+                   .theme-option, :55-62 : hauteur intrinsèque au contenu).
+                   Padding Space2 uniforme (:57) via
+                   RessourcesEnEpaisseurHorizontaleVerticale, ConverterParameter
+                   "Space2,Space2" (horizontal=vertical=Space2, plutôt qu'un
+                   nouveau converter à un seul paramètre pour ce seul
+                   consommateur). -->
+              <Border Classes="card card-pad">
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Thème" />
+                  <TextBlock Classes="xs" Text="S'applique uniquement à cet appareil." Margin="0,-8,0,8" />
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space4}">
+
+                    <!-- Clair (:400-402). -->
+                    <Button Classes="theme-option" Classes.selected="{Binding ThemeEstClair}"
+                            Command="{Binding SelectionnerThemeClairCommand}"
+                            Background="Transparent" BorderThickness="0" Height="NaN"
+                            CornerRadius="{DynamicResource RadiusCard}">
+                      <Button.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                                 ConverterParameter="Space2,Space2" />
+                      </Button.Padding>
+                      <StackPanel Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+                        <Border Classes="theme-preview" Width="{DynamicResource ThemePreviewW}" Height="{DynamicResource ThemePreviewH}"
+                                BorderThickness="2" CornerRadius="{DynamicResource RadiusControl}"
+                                Background="{DynamicResource SwatchLightPaperBrush}" />
+                        <TextBlock Classes="theme-label" Text="Clair" HorizontalAlignment="Center"
+                                   FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" />
+                      </StackPanel>
+                    </Button>
+
+                    <!-- Sombre (:403-405). -->
+                    <Button Classes="theme-option" Classes.selected="{Binding ThemeEstSombre}"
+                            Command="{Binding SelectionnerThemeSombreCommand}"
+                            Background="Transparent" BorderThickness="0" Height="NaN"
+                            CornerRadius="{DynamicResource RadiusCard}">
+                      <Button.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                                 ConverterParameter="Space2,Space2" />
+                      </Button.Padding>
+                      <StackPanel Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+                        <Border Classes="theme-preview" Width="{DynamicResource ThemePreviewW}" Height="{DynamicResource ThemePreviewH}"
+                                BorderThickness="2" CornerRadius="{DynamicResource RadiusControl}"
+                                Background="{DynamicResource SwatchDarkPaperBrush}" />
+                        <TextBlock Classes="theme-label" Text="Sombre" HorizontalAlignment="Center"
+                                   FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" />
+                      </StackPanel>
+                    </Button>
+
+                    <!-- Système (:406-408, parametres.css:72-76 : fond clair
+                         puis un second rectangle collé à droite, largeur 50%,
+                         reproduisant ::after). ClipToBounds préserve les
+                         coins arrondis de l'aperçu (::after :76 ne pose pas
+                         explicitement overflow:hidden, mais l'hérite de
+                         .theme-preview :66 sur l'élément parent). 44 = moitié
+                         de 88 (ThemePreviewW) : littéral non tokenisé, hérité
+                         du CSS source (width:50% d'un parent à largeur fixe
+                         88, brief H4 référence). -->
+                    <Button Classes="theme-option" Classes.selected="{Binding ThemeEstSysteme}"
+                            Command="{Binding SelectionnerThemeSystemeCommand}"
+                            Background="Transparent" BorderThickness="0" Height="NaN"
+                            CornerRadius="{DynamicResource RadiusCard}">
+                      <Button.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                                 ConverterParameter="Space2,Space2" />
+                      </Button.Padding>
+                      <StackPanel Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+                        <Border Classes="theme-preview" Width="{DynamicResource ThemePreviewW}" Height="{DynamicResource ThemePreviewH}"
+                                BorderThickness="2" CornerRadius="{DynamicResource RadiusControl}"
+                                Background="{DynamicResource SwatchLightPaperBrush}" ClipToBounds="True">
+                          <Border HorizontalAlignment="Right" Width="44" Background="{DynamicResource SwatchDarkPaperBrush}" />
+                        </Border>
+                        <TextBlock Classes="theme-label" Text="Système" HorizontalAlignment="Center"
+                                   FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- 2. Densité des tableaux (:411-418). form-grid à 1 seule
+                   cellule, "field" SANS label (:414, aucun &lt;label&gt; dans
+                   le HTML source, contrairement à tous les autres "field" de
+                   cet écran) -> pas de controls:Field ici (son gabarit
+                   afficherait toujours une ligne de libellé vide au-dessus
+                   du ComboBox, même patron d'écart que "Cycles proposés" en
+                   H1) : ComboBox posé directement dans la cellule du Grid.
+                   2 options SANS attribut "value" nommé -> seul l'ORDRE
+                   compte (brief H4, décision 4, DensiteTableauIndex : int,
+                   pas string). -->
+              <Border Classes="card card-pad">
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Densité des tableaux" />
+                  <Grid Classes="form-grid">
+                    <ComboBox Grid.Column="0" Grid.Row="0" SelectedIndex="{Binding DensiteTableauIndex}" HorizontalAlignment="Stretch">
+                      <ComboBoxItem Content="Confortable" />
+                      <ComboBoxItem Content="Compacte" />
+                    </ComboBox>
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

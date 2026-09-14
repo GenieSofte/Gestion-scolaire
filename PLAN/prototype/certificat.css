@@ -1,0 +1,11 @@
+/* Écran Certificat de scolarité — le plus simple des documents imprimables :
+   reprend .doc-sheet/.doc-letterhead tels quels (bulletin.html/recu.html),
+   pas de tableau de données, juste un paragraphe de certification formel.
+   Contrairement à .doc-signatures (pensé pour plusieurs signataires côte à
+   côte), un seul signataire ici : bloc dédié aligné à droite. */
+
+.certificat-body { max-width: 560px; margin: var(--space-8) 0; line-height: var(--leading-lg); }
+.certificat-body p { margin-bottom: var(--space-4); }
+.certificat-body p:last-child { margin-bottom: 0; }
+
+.certificat-signature { margin-left: auto; width: 200px; text-align: center; margin-top: var(--space-16); }

@@ -1,0 +1,80 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:GenieSoft.Client.Controls">
+
+  <!-- design-system.css:407-415, tableau-de-bord.html:155-165 (tâche E1).
+       Toutes les tailles (côté du cercle, épaisseur du trait) viennent de
+       DonutSize/DonutStrokeW (Dimensions.axaml) plutôt que d'une propriété du
+       contrôle : la maquette ne connaît qu'une seule taille de donut, comme
+       Spinner avant lui n'exposait Size que parce que DEUX tailles
+       coexistaient réellement (18 et 16) — pas le cas ici.
+
+       Piste de fond + segments utilisent tous Avalonia.Controls.Shapes.Arc
+       avec Width/Height fixés en dur sur DonutSize (comme Spinner.axaml,
+       voir sa justification) : un Arc calcule sa géométrie à partir de ses
+       propres Bounds, jamais du Stretch hérité d'un parent Grid — laisser la
+       taille implicite risquerait un arc dégénéré si jamais le gabarit
+       changeait de disposition plus tard. -->
+  <ControlTheme x:Key="{x:Type controls:Donut}" TargetType="controls:Donut">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <!-- Grid, pas Panel/Canvas : il empile déjà ses enfants par défaut
+             (piste, segments, texte central) sans qu'aucun n'ait besoin d'un
+             positionnement absolu — même choix que documenté pour EmptyState/
+             LimitState (StackPanel vertical) et pour ce contrôle dans le
+             brief de tâche. -->
+        <Grid Width="{DynamicResource DonutSize}" Height="{DynamicResource DonutSize}">
+          <!-- .donut-track (:409). SweepAngle=360 : cercle plein, pas un
+               arc ouvert comme Spinner. -->
+          <Arc Width="{DynamicResource DonutSize}"
+               Height="{DynamicResource DonutSize}"
+               Stroke="{DynamicResource LineBrush}"
+               StrokeThickness="{DynamicResource DonutStrokeW}"
+               StartAngle="0"
+               SweepAngle="360" />
+
+          <!-- .donut-seg × N (:410-411), un Arc par segment, angles déjà
+               cumulés côté code-behind (Donut.cs, SegmentsAffiches) — voir
+               le commentaire de tête de Donut.cs pour la raison (le calcul
+               dépend de tous les segments précédents, pas d'un seul
+               binding). stroke-linecap:butt du CSS (:411) = le défaut
+               d'Arc, aucun StrokeLineCap à poser ici (à la différence de
+               Spinner, qui pose Round explicitement). -->
+          <ItemsControl ItemsSource="{TemplateBinding SegmentsAffiches}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <Grid />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="controls:SegmentDonutAffiche">
+                <Arc Width="{DynamicResource DonutSize}"
+                     Height="{DynamicResource DonutSize}"
+                     Stroke="{Binding Couleur}"
+                     StrokeThickness="{DynamicResource DonutStrokeW}"
+                     StartAngle="{Binding StartAngle}"
+                     SweepAngle="{Binding SweepAngle}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- .donut-center (:415) : superposé au milieu, second enfant du
+               même Grid (voir commentaire de tête). -->
+          <StackPanel HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Spacing="0">
+            <TextBlock Classes="stat"
+                       Text="{TemplateBinding TexteCentre}"
+                       Foreground="{DynamicResource InkBrush}"
+                       TextAlignment="Center"
+                       HorizontalAlignment="Center" />
+            <TextBlock Classes="xs"
+                       Text="{TemplateBinding LibelleCentre}"
+                       TextAlignment="Center"
+                       HorizontalAlignment="Center" />
+          </StackPanel>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

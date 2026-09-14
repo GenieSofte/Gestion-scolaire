@@ -1,0 +1,73 @@
+using GenieSoft.Application.Echeanciers.Commands.CreerEcheancier;
+using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Enums;
+using GenieSoft.Domain.Interfaces;
+using Moq;
+using Xunit;
+
+namespace GenieSoft.Application.Tests.Echeanciers;
+
+public class CreerEcheancierHandlerTests
+{
+    private static (Mock<IEcheancierRepository> echeanciers, Mock<IEleveRepository> eleves, Mock<ITypeFraisRepository> typesFrais, Mock<IPeriodeFraisRepository> periodesFrais, Mock<IUnitOfWork> uow, CreerEcheancierHandler handler) CreerHandler()
+    {
+        var echeanciers = new Mock<IEcheancierRepository>();
+        var eleves = new Mock<IEleveRepository>();
+        var typesFrais = new Mock<ITypeFraisRepository>();
+        var periodesFrais = new Mock<IPeriodeFraisRepository>();
+        var uow = new Mock<IUnitOfWork>();
+        var handler = new CreerEcheancierHandler(echeanciers.Object, eleves.Object, typesFrais.Object, periodesFrais.Object, uow.Object);
+        return (echeanciers, eleves, typesFrais, periodesFrais, uow, handler);
+    }
+
+    [Fact]
+    public async Task Handle_cree_un_echeancier_quand_toutes_les_references_sont_valides()
+    {
+        var (echeanciers, eleves, typesFrais, periodesFrais, uow, handler) = CreerHandler();
+        var etablissementId = Guid.NewGuid();
+        var eleveId = Guid.NewGuid();
+        var typeFraisId = Guid.NewGuid();
+        var periodeFraisId = Guid.NewGuid();
+
+        eleves.Setup(e => e.ObtenirParIdAsync(eleveId, etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Eleve(etablissementId, "MAT-001", "Amina", "Souley", new DateTime(2012, 1, 1, 0, 0, 0, DateTimeKind.Utc), Guid.NewGuid()));
+        typesFrais.Setup(t => t.ObtenirParIdAsync(typeFraisId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TypeFrais("Scolarité", null, true, true, null, true, null));
+        periodesFrais.Setup(p => p.ObtenirParIdAsync(periodeFraisId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PeriodeFrais("ANNUEL", "Annuel", true, null));
+
+        var commande = new CreerEcheancierCommand(etablissementId, eleveId, typeFraisId, periodeFraisId, 50000m, null);
+        var id = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.NotEqual(Guid.Empty, id);
+        echeanciers.Verify(r => r.Ajouter(It.Is<Echeancier>(e => e.Id == id && e.MontantTotal == 50000m)), Times.Once);
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_si_eleve_introuvable()
+    {
+        var (_, eleves, typesFrais, periodesFrais, _, handler) = CreerHandler();
+        eleves.Setup(e => e.ObtenirParIdAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync((Eleve?)null);
+
+        var commande = new CreerEcheancierCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1000m, null);
+
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_refuse_si_type_frais_dun_autre_etablissement()
+    {
+        var (_, eleves, typesFrais, periodesFrais, _, handler) = CreerHandler();
+        var etablissementId = Guid.NewGuid();
+        eleves.Setup(e => e.ObtenirParIdAsync(It.IsAny<Guid>(), etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Eleve(etablissementId, "MAT-002", "Ali", "Moussa", new DateTime(2011, 1, 1, 0, 0, 0, DateTimeKind.Utc), Guid.NewGuid()));
+        typesFrais.Setup(t => t.ObtenirParIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TypeFrais("Cantine", null, false, false, null, false, Guid.NewGuid()));
+
+        var commande = new CreerEcheancierCommand(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1000m, null);
+
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
+    }
+}

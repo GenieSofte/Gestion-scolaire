@@ -1,0 +1,431 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
+             x:Class="GenieSoft.Client.Views.Documents.DocumentsView"
+             x:DataType="vm:DocumentsViewModel">
+  <!-- Transcrit documents.html (lignes 76-239, main.main-content) : en-tête de
+       page, barre d'outils du tableau, filtre actif, le tableau lui-même (7
+       lignes de démonstration), pagination SANS boutons de page, barre de
+       sélection groupée. La sidebar (lignes 16-69) est hors périmètre : cette
+       vue est faite pour être enveloppée dans un AppShell NavActif="documents"
+       (voir MainViewModel.Ecrans), jamais affichée seule.
+
+       Premier écran de la Phase G (documents imprimables) — brief G1 :
+       documents.html est le RÉPERTOIRE/HUB listant tout ce que
+       l'établissement a généré, PAS un document imprimable lui-même (ceux-là
+       viendront dans G2-G5 : bulletin.html, certificat.html, recu.html,
+       carte-scolaire.html). documents.css (3 lignes) le confirme lui-même :
+       "même moteur de liste que Élèves… réutilisé tel quel" — ce fichier
+       recopie donc MatieresListeView.axaml (Phase D3, patron data-table sans
+       pagination à boutons, verrou D2 : ListBox + ItemContainerTheme propre à
+       l'instance) pour tout le moteur de liste. Seule vraie nuance : la
+       colonne d'action n'est PAS un dropdown (Flyout) comme partout ailleurs
+       dans le projet, mais DEUX Button à IsVisible opposés
+       (DocumentLigne.EstConsultable/EstTelechargeable) — voir le
+       DataTemplate plus bas et le rapport de tâche. -->
+  <UserControl.DataContext>
+    <vm:DocumentsViewModel />
+  </UserControl.DataContext>
+
+  <UserControl.Resources>
+    <!-- ItemContainerTheme propre à CETTE instance de ListBox — même
+         raisonnement que ConteneurLigneMatiere (MatieresListeView.axaml) : le
+         gabarit FluentTheme par défaut de ListBoxItem (fond bleu de
+         sélection, marges internes) est remplacé par un ContentPresenter nu,
+         tout le rendu visuel de la ligne vivant dans le Border "data-row" du
+         DataTemplate plus bas. -->
+    <ControlTheme x:Key="ConteneurLigneDocument" TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <!-- Les quatre Style ci-dessous sont recopiés à l'identique de
+         MatieresListeView/FinancesView/ElevesListeView (mêmes jetons, mêmes
+         sélecteurs, mêmes justifications déjà documentées là-bas) : survol de
+         ligne (design-system.css:477), ligne cochée (:478), actions de ligne
+         visibles au survol (:486-488), boutons de la bulk-bar (:499-500). -->
+    <Style Selector="ListBoxItem:pointerover Border.data-row">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+    <Style Selector="Border.data-row.selectionnee">
+      <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+    </Style>
+    <Style Selector="Border.row-actions">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationFast}" Easing="{DynamicResource EaseStandard}" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Border.row-actions">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Border.bulk-bar Button:pointerover">
+      <Setter Property="Background" Value="#1FFBFAF7" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- .main-content (documents.html:76) : la page entière défile, 7 lignes de
+       démonstration tiennent sans ScrollViewer dédié à la ListBox. -->
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194), même gabarit que les tableaux
+         déjà transcrits. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .page-header (documents.html:78-83). Eyebrow "7 documents
+             générés" + IconFileText ; AUCUNE action (pas de bouton "Nouveau"
+             ni "Importer" — ce répertoire ne génère rien lui-même, brief G1),
+             même absence de PageHeader.Actions qu'ExamensView/PresencesView/
+             NotesView. -->
+        <controls:PageHeader Title="Documents">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconFileText}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="7 documents générés" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+        </controls:PageHeader>
+
+        <!-- .table-toolbar (documents.html:86-94), même patron que
+             MatieresListeView (pas de bouton de densité : absent de
+             documents.html comme de matieres.html). data-table-count est vide
+             dans la maquette (rempli par app.js, hors périmètre) : "7 sur 7"
+             choisi comme littéral, même convention que MatieresListeView
+             ("10 sur 10" — les 7 lignes affichées sont l'intégralité des
+             documents, pas une page d'un plus grand total). -->
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space3" />
+          </Grid.Margin>
+
+          <!-- .input-wrap (design-system.css:282-285). -->
+          <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
+            <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher un document, un élève…">
+              <TextBox.Padding>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                         ConverterParameter="Space8,Space3" />
+              </TextBox.Padding>
+            </TextBox>
+            <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
+                           Foreground="{DynamicResource InkFaintBrush}"
+                           IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+              <controls:Icon.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                         ConverterParameter="Space3" />
+              </controls:Icon.Margin>
+            </controls:Icon>
+          </Grid>
+
+          <Button Grid.Column="1" Classes="secondary sm">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconFilter}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Filtrer" />
+            </StackPanel>
+          </Button>
+
+          <!-- .table-toolbar-spacer (documents.html:92) : la colonne étoile
+               ci-dessus en tient déjà lieu. -->
+
+          <TextBlock Grid.Column="3" Classes="small" Text="7 sur 7" VerticalAlignment="Center" />
+        </Grid>
+
+        <!-- .table-filters (documents.html:96-98) : chip UNIQUE "Type : Reçu",
+             purement visuel. -->
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space3" />
+          </StackPanel.Margin>
+          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreTypeVisible}" Retire="SurRetraitFiltreType">
+            <TextBlock Text="Type : Reçu" />
+          </controls:Chip>
+        </StackPanel>
+
+        <!-- .table-scroll (documents.html:100, design-system.css:451). -->
+        <Border MinWidth="{DynamicResource TableMinW}"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource RadiusCard}"
+                ClipToBounds="True">
+          <StackPanel>
+
+            <!-- thead (documents.html:102-111). 6 colonnes : case à cocher,
+                 Document, Type, Élève concerné, Date, actions — dupliquées
+                 ci-dessous dans le DataTemplate, même raisonnement que les
+                 tableaux déjà transcrits (ColumnDefinitions n'est pas une
+                 ressource partageable entre deux Grid). Proportions choisies
+                 pour laisser le plus de place à Document et Élève concerné,
+                 qui portent le texte le plus long des lignes de
+                 démonstration : aucune proportion n'est fixée par le CSS
+                 source, approximation assumée comme pour les tableaux
+                 précédents. -->
+            <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                    BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="0,0,0,1"
+                    Height="{DynamicResource RowHeightHeader}">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition>
+                    <ColumnDefinition.Width>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                    </ColumnDefinition.Width>
+                  </ColumnDefinition>
+                  <ColumnDefinition Width="2.4*" />
+                  <ColumnDefinition Width="1.1*" />
+                  <ColumnDefinition Width="1.8*" />
+                  <ColumnDefinition Width="1.1*" />
+                  <ColumnDefinition>
+                    <ColumnDefinition.Width>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                    </ColumnDefinition.Width>
+                  </ColumnDefinition>
+                </Grid.ColumnDefinitions>
+
+                <CheckBox Grid.Column="0" MinHeight="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                          IsChecked="{Binding ToutSelectionne}" />
+
+                <Border Grid.Column="1" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <TextBlock Text="Document" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                </Border>
+
+                <Border Grid.Column="2" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <TextBlock Text="Type" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                </Border>
+
+                <!-- Élève concerné (documents.html:107, data-sort-key="nom") :
+                     bouton de tri présent mais PAS actif ici (icône i-sort
+                     grise) — contrairement aux tableaux déjà transcrits
+                     (Élèves/Finances/Matières), c'est la colonne Date
+                     ci-dessous qui porte le tri actif dans CETTE maquette
+                     source (documents.html:108, th-sort is-active), pas la
+                     colonne "nom" : relu directement dans le HTML plutôt que
+                     supposé par analogie, brief G1. -->
+                <Border Grid.Column="3" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                    <TextBlock Text="Élève concerné" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                    <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
+                  </StackPanel>
+                </Border>
+
+                <!-- Date (documents.html:108, data-sort-key="date", th-sort
+                     is-active) : tri visuel actif ici, chevron-up en
+                     Sage600Brush — voir le commentaire ci-dessus. -->
+                <Border Grid.Column="4" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                    <TextBlock Text="Date" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                    <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
+                  </StackPanel>
+                </Border>
+
+                <!-- Colonne 5 (documents.html:109, col-tap) : aucun texte. -->
+              </Grid>
+            </Border>
+
+            <!-- tbody (documents.html:114-210). Verrou D2 : ListBox
+                 (VirtualizingStackPanel), jamais un ItemsControl nu. -->
+            <ListBox ItemsSource="{Binding Lignes}"
+                     ItemContainerTheme="{StaticResource ConteneurLigneDocument}"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     SelectionMode="Multiple">
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="vm:DocumentLigne">
+                  <!-- .data-table tbody tr (design-system.css:469-479). -->
+                  <Border Classes="data-row" Classes.selectionnee="{Binding EstSelectionne}"
+                          Height="{DynamicResource RowHeightComfortable}"
+                          BorderBrush="{DynamicResource LineBrush}"
+                          BorderThickness="0,0,0,1">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition>
+                          <ColumnDefinition.Width>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                          </ColumnDefinition.Width>
+                        </ColumnDefinition>
+                        <ColumnDefinition Width="2.4*" />
+                        <ColumnDefinition Width="1.1*" />
+                        <ColumnDefinition Width="1.8*" />
+                        <ColumnDefinition Width="1.1*" />
+                        <ColumnDefinition>
+                          <ColumnDefinition.Width>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                          </ColumnDefinition.Width>
+                        </ColumnDefinition>
+                      </Grid.ColumnDefinitions>
+
+                      <CheckBox Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                IsChecked="{Binding EstSelectionne}" />
+
+                      <!-- .cell-primary (documents.html:116-119) : avatar sm +
+                           nom SEUL, PAS de sous-titre (contrairement à
+                           MatiereLigne/PaiementLigne/EleveLigne) — brief G1 :
+                           un seul TextBlock, pas de StackPanel à deux
+                           lignes. -->
+                      <Border Grid.Column="1" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                          <Border Classes="avatar avatar-sm">
+                            <TextBlock Text="{Binding Initiales}" />
+                          </Border>
+                          <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Border>
+
+                      <!-- Type (documents.html:121 etc.) : Badge à 3
+                           variantes, Bulletin=info/Reçu=success/Carte
+                           scolaire et Certificat=neutral (DocumentLigne.
+                           EstBadgeInfo/EstBadgeSuccess/EstBadgeNeutral). -->
+                      <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Badge Classes.info="{Binding EstBadgeInfo}"
+                                        Classes.success="{Binding EstBadgeSuccess}"
+                                        Classes.neutral="{Binding EstBadgeNeutral}"
+                                        Content="{Binding TypeLibelle}" />
+                      </Border>
+
+                      <!-- Élève concerné (documents.html:122) : texte simple,
+                           PAS cell-primary (contrairement à la colonne
+                           Document). -->
+                      <Border Grid.Column="3" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Classes="truncate" Text="{Binding Eleve}" />
+                      </Border>
+
+                      <!-- Date (documents.html:123, class="text-muted"). -->
+                      <Border Grid.Column="4" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Classes="truncate" Text="{Binding Date}" Foreground="{DynamicResource InkMutedBrush}" />
+                      </Border>
+
+                      <!-- .row-actions (documents.html:124/138/152/etc.) :
+                           bouton icône UNIQUE par ligne, PAS un dropdown
+                           (Flyout) comme tous les tableaux précédents — brief
+                           G1. Deux Button à IsVisible opposés
+                           (DocumentLigne.EstConsultable/EstTelechargeable),
+                           un seul visible à la fois : Bulletin/Reçu montrent
+                           IconChevronRight "Voir" (cible bulletin.html/
+                           recu.html, écrans hors périmètre à ce stade —
+                           inerte) ; Carte scolaire/Certificat montrent
+                           IconDownload "Télécharger" (inerte, aucun
+                           téléchargement réel). -->
+                      <Border Grid.Column="5" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                          <Button Classes="ghost icon sm" IsVisible="{Binding EstConsultable}" ToolTip.Tip="Voir">
+                            <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+                          </Button>
+                          <Button Classes="ghost icon sm" IsVisible="{Binding EstTelechargeable}" ToolTip.Tip="Télécharger">
+                            <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                          </Button>
+                        </StackPanel>
+                      </Border>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+        </Border>
+
+        <!-- .pagination (documents.html:226-228). SEULEMENT le texte
+             pagination-info, littéral "7 documents au total" (brief G1) :
+             documents.html ne pose PAS de div pagination-controls
+             (contrairement à eleves.html/enseignants.html/finances.html) —
+             aucun bouton de page ici, même patron que MatieresListeView. -->
+        <TextBlock Classes="small" Text="7 documents au total">
+          <TextBlock.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </TextBlock.Margin>
+        </TextBlock>
+
+        <!-- .bulk-bar (documents.html:230-236). Deux actions (brief G1) :
+             "Télécharger" inerte, "Annuler" câblé (AnnulerSelectionCommand) —
+             seule visibilité réellement câblée à l'état des cases à
+             cocher. -->
+        <Border Classes="bulk-bar"
+                IsVisible="{Binding BarreSelectionVisible}"
+                Background="{DynamicResource Sage700Brush}"
+                TextElement.Foreground="{DynamicResource PaperBrush}"
+                CornerRadius="{DynamicResource RadiusCard}"
+                BoxShadow="{DynamicResource ShadowFloat}">
+          <Border.Padding>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                     ConverterParameter="Space4,Space3" />
+          </Border.Padding>
+          <Border.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </Border.Margin>
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Grid.Column="0" Text="{Binding TexteSelection}"
+                       FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
+                       VerticalAlignment="Center" />
+            <!-- .bulk-bar-actions (documents.html:232) : margin-left:auto en
+                 CSS -> la colonne étoile ci-dessus en tient déjà lieu. -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <!-- Télécharger (en masse) : inerte, comme le permet
+                   explicitement le brief (aucun téléchargement réel,
+                   individuel ou en masse). -->
+              <Button Classes="sm">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Télécharger" />
+                </StackPanel>
+              </Button>
+              <Button Classes="sm" Content="Annuler" Command="{Binding AnnulerSelectionCommand}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

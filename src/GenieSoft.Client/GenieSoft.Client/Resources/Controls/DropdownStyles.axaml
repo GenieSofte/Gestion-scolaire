@@ -1,0 +1,90 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:GenieSoft.Client.Controls"
+        xmlns:conv="using:GenieSoft.Client.Converters">
+
+  <!-- Compagnon de Dropdown.axaml, même raison d'être que ChampsStyles.axaml
+       pour Champs.axaml (voir son commentaire de tête) : un sélecteur de
+       type nu (Button.dropdown-item, Border.dropdown-sep) ne peut pas vivre
+       dans un ResourceDictionary sous une clé x:Type — seul un fichier
+       Styles le peut. Dropdown.axaml ne pose donc que le ControlTheme de
+       FlyoutPresenter ; ce fichier pose les items qu'un Flyout affiche
+       dedans.
+
+       Button.dropdown-item n'est PAS une variante ajoutée au ControlTheme
+       de Button (Resources/Controls/Button.axaml, ^.primary/^.ghost/etc.) :
+       en CSS, .dropdown-item (:565-569) n'étend jamais .btn — c'est un
+       bouton HTML nu, un composant à part, qui ne partage aucune classe
+       avec .btn dans eleves.html:62-66. Le reproduire comme sélecteur de
+       type nu ici, plutôt que comme variante Button, respecte cette même
+       filiation : rien n'y suppose la présence du gabarit ou des Setters de
+       base de Button (Height=ControlH, Padding dérivé de Space4...), seul
+       le Button natif d'Avalonia est réutilisé pour ses seules interactions
+       (clic, survol, focus). -->
+
+  <Styles.Resources>
+    <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+    <conv:RessourceEnMargeVerticale x:Key="RessourceEnMargeVerticale" />
+  </Styles.Resources>
+
+  <!-- .dropdown-item (:565) : pleine largeur, hauteur libre (Height="NaN"
+       annule tout Height hérité — le CSS ne fixe aucune hauteur, seul le
+       padding dimensionne l'élément), aligné à gauche, fond transparent au
+       repos. -->
+  <Style Selector="Button.dropdown-item">
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space2,Space2" />
+    </Setter>
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+    <Setter Property="FontSize" Value="{DynamicResource TextBase}" />
+    <Setter Property="FontWeight" Value="{DynamicResource WeightRegular}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.dropdown-item:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+  </Style>
+
+  <!-- .dropdown-item .icon (:569) : ink-faint, PAS currentColor — seul
+       endroit du projet où l'icône interne d'un bouton ne suit pas
+       Foreground par héritage (Icon.axaml ne pose jamais sa propre couleur,
+       voir son commentaire de tête ; ici on la force explicitement).
+       Sélecteur descendant simple (espace), pas /template/ : l'icône n'est
+       pas dans le gabarit de Button, c'est un enfant de son Content posé
+       par l'appelant (une StackPanel horizontale, comme les .dropdown-item
+       d'eleves.html:62-66) — un combinateur descendant ordinaire l'atteint
+       très bien, la portée /template/ ne concerne que les parties nommées
+       du GABARIT propre du contrôle stylé. S'applique aussi bien à un item
+       "danger" (:567-568 ne redéfinissent jamais la couleur de l'icône). -->
+  <Style Selector="Button.dropdown-item controls|Icon">
+    <Setter Property="Foreground" Value="{DynamicResource InkFaintBrush}" />
+  </Style>
+
+  <!-- .dropdown-item.is-danger (:567-568) -> "danger" ici, même convention
+       que Badge/Button (pas de préfixe "is-" conservé, voir Badge.axaml). -->
+  <Style Selector="Button.dropdown-item.danger">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Button.dropdown-item.danger:pointerover">
+    <Setter Property="Background" Value="{DynamicResource DangerTintBrush}" />
+  </Style>
+
+  <!-- .dropdown-sep (:570) : filet 1px, marge verticale Space2. -->
+  <Style Selector="Border.dropdown-sep">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource LineBrush}" />
+    <Setter Property="Margin">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnMargeVerticale}"
+               ConverterParameter="Space2" />
+    </Setter>
+  </Style>
+
+</Styles>

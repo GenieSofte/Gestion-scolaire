@@ -1,0 +1,278 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Eleves"
+             x:Class="GenieSoft.Client.Views.Eleves.ElevesNouveauView"
+             x:DataType="vm:ElevesNouveauViewModel">
+  <!-- Transcrit eleves-nouveau.html (408 lignes, main.main-content) : fil
+       d'Ariane, en-tête, 3 cartes de formulaire (Identité / Scolarité /
+       Tuteur principal), barre d'action collante. La sidebar (lignes 16-69)
+       est hors périmètre : cette vue est faite pour être enveloppée dans un
+       AppShell NavActif="eleves" (voir MainViewModel.Ecrans), jamais affichée
+       seule — même convention qu'ElevesListeView/ElevesFicheView.
+
+       Câblage Api réel (voir ElevesNouveauViewModel) : POST /api/eleves au
+       submit, Statut chargé depuis GET /api/statuts-eleves. Mode édition
+       (?edit=1, :275-336), mode matricule manuel (localStorage, :319-336) et
+       upload réel de photo (:338-370) restent hors périmètre. Le bloc
+       "Tuteur principal" reste visible et saisissable pour la fidélité de
+       l'écran mais n'est ni validé ni envoyé (voir sa note ci-dessous et le
+       commentaire de tête du ViewModel) : la création/liaison d'un tuteur
+       est un appel Api distinct, pas encore orchestré. -->
+  <UserControl.DataContext>
+    <vm:ElevesNouveauViewModel />
+  </UserControl.DataContext>
+
+  <!-- .form-actionbar (:215-221, design-system.css) est position:sticky;
+       bottom:0 avec un margin-left:sidebar-w dans la maquette — un
+       contournement nécessaire uniquement parce que le HTML pose la sidebar
+       et le contenu comme deux enfants indépendants de <body>. Ici, le
+       contenu passé à AppShell.Content vit déjà dans une colonne séparée de
+       la sidebar (Grid à colonnes) : DockPanel.Dock="Bottom" est l'équivalent
+       fonctionnel exact de "position:sticky;bottom:0" dans ce contexte, sans
+       avoir besoin du hack margin-left. -->
+  <DockPanel>
+
+    <!-- .form-actionbar (:215-221). Filet HAUT (pas bas, contrairement à
+         .form-actionbar-actions qui n'a pas de filet du tout) : design-
+         system.css pose border-top sur .form-actionbar. -->
+    <Border DockPanel.Dock="Bottom"
+            Background="{DynamicResource SurfaceBrush}"
+            BorderBrush="{DynamicResource LineBrush}"
+            BorderThickness="0,1,0,0">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space8,Space4" />
+      </Border.Padding>
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Grid.Column="0" Classes="small" Text="{Binding StatutFormulaire}" VerticalAlignment="Center" />
+        <!-- .form-actionbar-actions (:217, gap:space-2). -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+          <!-- "Annuler" (:218) cible eleves.html : inerte, comme le permet
+               explicitement le brief (navigation réelle différée). -->
+          <Button Classes="ghost" Content="Annuler" IsEnabled="{Binding !EstEnvoiEnCours}" />
+          <Button Classes="primary" Content="Inscrire l'élève" Command="{Binding InscrireCommand}"
+                  IsEnabled="{Binding !EstEnvoiEnCours}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Reste de la page : défile, sauf la barre d'action ci-dessus. -->
+    <ScrollViewer>
+      <!-- .page (design-system.css:190-194), même gabarit que
+           ElevesListeView/ElevesFicheView. -->
+      <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                   ConverterParameter="Space8,Space6,Space24" />
+        </Border.Padding>
+        <!-- .page suivi de deux tirets consécutifs puis form (eleves-nouveau.css:6,
+             nom BEM d'origine, un seul tiret ici pour rester un commentaire
+             XML valide, même convention que Border.avatar-2xl plus bas) :
+             grid, gap:space-4. -->
+        <StackPanel Spacing="{DynamicResource Space4}">
+
+          <!-- .breadcrumb (:78-82). -->
+          <controls:Breadcrumb Items="{Binding FilAriane}" />
+
+          <!-- .page-header (:83-88) : ici seulement le texte, aucune action
+               (le HTML n'en pose pas non plus sur cet écran). -->
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <TextBlock Classes="page-title" Text="Inscrire un nouvel élève" />
+            <TextBlock Classes="small" Text="Les champs marqués d'un astérisque sont obligatoires." />
+          </StackPanel>
+
+          <!-- #new-student-form (:90, eleves-nouveau.css:7 : grid, gap:space-4) :
+               3 <section class="card card-pad"> empilées -> StackPanel. -->
+
+          <!-- Carte "Identité" (:91-154). -->
+          <Border Classes="card card-pad">
+            <StackPanel>
+              <TextBlock Classes="card-title" Text="Identité" />
+
+              <!-- .identity-header (eleves-nouveau.css:11-16 : flex, gap:
+                   space-6, padding-bottom+margin-bottom:space-4, filet bas
+                   LineBrush). h2 a margin:0 (design-system.css:22) et
+                   .identity-header ne déclare aucun margin-top : AUCUN espace
+                   entre le titre et cette rangée dans la source — fidèle à
+                   la maquette, pas de marge haute posée ici. -->
+              <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                <Border.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeBasse}"
+                           ConverterParameter="Space4" />
+                </Border.Padding>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space6}">
+                  <!-- .avatar-upload (design-system.css:322 : flex,
+                       align-items:center, gap:space-4). -->
+                  <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{DynamicResource Space4}">
+                    <!-- avatar suivi de deux tirets consécutifs puis 2xl
+                         (Resources/Controls/Avatar.axaml:78-81, 96px). Contient
+                         IconUserCircle (comme #i-user-circle du HTML, :95) —
+                         pas des initiales, cet élève n'a pas encore de nom
+                         saisi au moment où le placeholder est visible (brief
+                         C4). Upload réel hors périmètre : ce placeholder ne
+                         change jamais. -->
+                    <Border Classes="avatar avatar-2xl">
+                      <controls:Icon Data="{DynamicResource IconUserCircle}" Size="{DynamicResource Icon2Xl}" />
+                    </Border>
+
+                    <!-- .avatar-upload-actions (design-system.css:323-324 :
+                         grid, gap:space-2, align-content:start -> VerticalAlignment
+                         Top sur la StackPanel puisqu'elle est déjà dans une ligne
+                         de hauteur Auto). Bouton + texte inertes (upload réel
+                         hors périmètre, brief C4). -->
+                    <StackPanel Spacing="{DynamicResource Space2}" VerticalAlignment="Top">
+                      <Button Classes="secondary sm" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
+                          <TextBlock Text="Choisir une photo" />
+                        </StackPanel>
+                      </Button>
+                      <TextBlock Classes="xs" Text="JPG ou PNG, 5 Mo maximum" />
+                    </StackPanel>
+                  </StackPanel>
+
+                  <!-- #field-matricule (:104-109). Généré automatiquement
+                       côté Api dans la maquette d'origine — en réalité,
+                       POST /api/eleves exige un matricule fourni par
+                       l'appelant (voir le commentaire de tête du
+                       ViewModel) : saisie réelle, pas un TextBox désactivé.
+                       max-width:form-w (eleves-nouveau.css:16,
+                       .identity-header .field) -> MaxWidth=FormW ici. -->
+                  <controls:Field Grid.Column="1"
+                                   Label="Matricule"
+                                   Error="{Binding MatriculeErreur}"
+                                   IsRequired="True"
+                                   MaxWidth="{DynamicResource FormW}">
+                    <TextBox Text="{Binding Matricule}" PlaceholderText="ex. NE-LSA-2026-0312" />
+                  </controls:Field>
+                </Grid>
+              </Border>
+
+              <!-- Grid.form-grid (Resources/Utilitaires.axaml:158, comportement
+                   attaché GrilleFormulaire pour le repli 1 colonne <640px —
+                   déjà entièrement automatique). Margin haut Space4
+                   (eleves-nouveau.css:9). 8 champs, 2 colonnes × 4 rangées,
+                   Grid.Column/Grid.Row posés explicitement sur chacun. -->
+              <Grid Classes="form-grid">
+                <Grid.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </Grid.Margin>
+                <controls:Field Grid.Column="0" Grid.Row="0" Label="Prénom" Error="{Binding PrenomErreur}" IsRequired="True">
+                  <TextBox Text="{Binding Prenom}" PlaceholderText="ex. Rahila" />
+                </controls:Field>
+                <controls:Field Grid.Column="1" Grid.Row="0" Label="Nom" Error="{Binding NomErreur}" IsRequired="True">
+                  <TextBox Text="{Binding Nom}" PlaceholderText="ex. Abdou" />
+                </controls:Field>
+
+                <!-- DatePicker natif Avalonia (pas un TextBox type="date") :
+                     le contrôle approprié pour une date, aucune stylisation
+                     dédiée n'existe encore dans Resources/Controls. -->
+                <controls:Field Grid.Column="0" Grid.Row="1" Label="Date de naissance" Error="{Binding DateNaissanceErreur}" IsRequired="True">
+                  <DatePicker SelectedDate="{Binding DateNaissance}" HorizontalAlignment="Stretch" />
+                </controls:Field>
+                <controls:Field Grid.Column="1" Grid.Row="1" Label="Lieu de naissance">
+                  <TextBox Text="{Binding LieuNaissance}" PlaceholderText="ex. Niamey" />
+                </controls:Field>
+
+                <!-- Sexe : réellement optionnel côté Api (Eleve.Sexe est
+                     nullable), donc pas d'astérisque ici — contrairement à la
+                     maquette d'origine qui l'affichait comme obligatoire sans
+                     jamais le valider. "Sélectionner…" affiché nativement par
+                     le ComboBox thémé tant que rien n'est choisi. -->
+                <controls:Field Grid.Column="0" Grid.Row="2" Label="Sexe">
+                  <ComboBox SelectedIndex="{Binding SexeIndex}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="Féminin" />
+                    <ComboBoxItem Content="Masculin" />
+                  </ComboBox>
+                </controls:Field>
+                <!-- Régime (:142-152) : pas d'option vide dans le HTML
+                     ("Externe" est le premier <option>, déjà sélectionné par
+                     défaut par un navigateur) -> SelectedIndex initial 0
+                     côté ViewModel, pas de PlaceholderText ici. Purement
+                     local (aucun endpoint n'en a besoin aujourd'hui). -->
+                <controls:Field Grid.Column="1" Grid.Row="2" Label="Régime">
+                  <ComboBox SelectedIndex="{Binding RegimeIndex}" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="Externe" />
+                    <ComboBoxItem Content="Demi-pensionnaire" />
+                    <ComboBoxItem Content="Interne" />
+                  </ComboBox>
+                </controls:Field>
+
+                <!-- Statut : remplace "Classe" de la maquette d'origine —
+                     l'affectation à une classe est un appel Api distinct
+                     (inscription), non orchestré ici (voir le commentaire de
+                     tête du ViewModel). Chargé depuis GET /api/statuts-eleves. -->
+                <controls:Field Grid.Column="0" Grid.Row="3" Label="Statut" Error="{Binding StatutErreur}" IsRequired="True">
+                  <ComboBox ItemsSource="{Binding StatutsDisponibles}"
+                            SelectedItem="{Binding StatutSelectionne}"
+                            PlaceholderText="Sélectionner…"
+                            HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Libelle}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </controls:Field>
+                <controls:Field Grid.Column="1" Grid.Row="3" Label="Établissement précédent">
+                  <TextBox Text="{Binding EtablissementPrecedent}" PlaceholderText="Facultatif" />
+                </controls:Field>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <!-- Carte "Tuteur principal" (:181-209). Conservée visible et
+               saisissable pour la fidélité de l'écran (voir le commentaire de
+               tête du ViewModel) — mais la création/liaison d'un tuteur est
+               un appel Api distinct, pas encore orchestré : le texte d'aide
+               ci-dessous le signale, ces champs ne sont ni validés ni envoyés
+               au submit. -->
+          <Border Classes="card card-pad">
+            <StackPanel>
+              <!-- .panel-title-row (design-system.css:365, margin-bottom:
+                   space-4). -->
+              <Grid ColumnDefinitions="*,Auto">
+                <Grid.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeBasse}"
+                           ConverterParameter="Space4" />
+                </Grid.Margin>
+                <TextBlock Grid.Column="0" Classes="card-title" Text="Tuteur principal" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes="xs" Text="Sera enregistré séparément (à venir)" VerticalAlignment="Center" />
+              </Grid>
+              <Grid Classes="form-grid">
+                <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom complet">
+                  <TextBox Text="{Binding TuteurNom}" PlaceholderText="ex. Abdou Rabiou" />
+                </controls:Field>
+                <!-- Lien avec l'élève (:189-197) : pas d'option vide, "Père"
+                     déjà sélectionné par défaut -> SelectedIndex initial 0,
+                     même raisonnement que Régime ci-dessus. -->
+                <controls:Field Grid.Column="1" Grid.Row="0" Label="Lien avec l'élève">
+                  <ComboBox SelectedIndex="{Binding TuteurRelationIndex}" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="Père" />
+                    <ComboBoxItem Content="Mère" />
+                    <ComboBoxItem Content="Tuteur légal" />
+                    <ComboBoxItem Content="Autre" />
+                  </ComboBox>
+                </controls:Field>
+                <controls:Field Grid.Column="0" Grid.Row="1" Label="Téléphone">
+                  <TextBox Text="{Binding TuteurTel}" PlaceholderText="+227 90 00 00 00" />
+                </controls:Field>
+                <controls:Field Grid.Column="1" Grid.Row="1" Label="Email">
+                  <TextBox Text="{Binding TuteurEmail}" PlaceholderText="Facultatif" />
+                </controls:Field>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

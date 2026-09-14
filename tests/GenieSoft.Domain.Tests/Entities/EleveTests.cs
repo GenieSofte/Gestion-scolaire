@@ -1,0 +1,81 @@
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
+using Xunit;
+
+namespace GenieSoft.Domain.Tests.Entities;
+
+public class EleveTests
+{
+    [Fact]
+    public void Constructeur_cree_un_eleve_actif_par_defaut()
+    {
+        var etablissementId = Guid.NewGuid();
+        var statutId = Guid.NewGuid();
+        var dateNaissance = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+
+        var eleve = new Eleve(etablissementId, "MAT-001", "Fatima", "Souley", dateNaissance, statutId);
+
+        Assert.NotEqual(Guid.Empty, eleve.Id);
+        Assert.Equal(etablissementId, eleve.EtablissementId);
+        Assert.Equal("MAT-001", eleve.NumeroMatricule);
+        Assert.Equal("Fatima", eleve.Prenom);
+        Assert.Equal("Souley", eleve.Nom);
+        Assert.Equal(dateNaissance, eleve.DateNaissance);
+        Assert.Equal(statutId, eleve.StatutEleveId);
+        Assert.True(eleve.Actif);
+        Assert.Null(eleve.Sexe);
+    }
+
+    [Fact]
+    public void Constructeur_normalise_la_date_de_naissance_en_kind_utc_quel_que_soit_le_kind_recu()
+    {
+        var dateNaissance = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Unspecified);
+
+        var eleve = new Eleve(Guid.NewGuid(), "MAT-002", "Amadou", "Ibrahim", dateNaissance, Guid.NewGuid());
+
+        Assert.Equal(DateTimeKind.Utc, eleve.DateNaissance.Kind);
+        Assert.Equal(dateNaissance.Ticks, eleve.DateNaissance.Ticks);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_numero_matricule_prenom_ou_nom_vide()
+    {
+        var statutId = Guid.NewGuid();
+        var date = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+        Assert.Throws<DomainException>(() => new Eleve(Guid.NewGuid(), "", "Fatima", "Souley", date, statutId));
+        Assert.Throws<DomainException>(() => new Eleve(Guid.NewGuid(), "MAT-001", "", "Souley", date, statutId));
+        Assert.Throws<DomainException>(() => new Eleve(Guid.NewGuid(), "MAT-001", "Fatima", "", date, statutId));
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_statut_eleve_vide()
+    {
+        var date = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+        Assert.Throws<DomainException>(() => new Eleve(Guid.NewGuid(), "MAT-001", "Fatima", "Souley", date, Guid.Empty));
+    }
+}
+
+public class EleveChangerStatutTests
+{
+    [Fact]
+    public void ChangerStatut_met_a_jour_le_statut_et_marque_modifie()
+    {
+        var ancienStatutId = Guid.NewGuid();
+        var nouveauStatutId = Guid.NewGuid();
+        var eleve = new Eleve(Guid.NewGuid(), "MAT-001", "Fatima", "Souley", new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc), ancienStatutId);
+        var maintenant = new DateTime(2026, 9, 6, 10, 0, 0, DateTimeKind.Utc);
+
+        eleve.ChangerStatut(nouveauStatutId, maintenant);
+
+        Assert.Equal(nouveauStatutId, eleve.StatutEleveId);
+        Assert.Equal(maintenant, eleve.DateModification);
+    }
+
+    [Fact]
+    public void ChangerStatut_refuse_un_nouveauStatutId_vide()
+    {
+        var eleve = new Eleve(Guid.NewGuid(), "MAT-001", "Fatima", "Souley", new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc), Guid.NewGuid());
+
+        Assert.Throws<DomainException>(() => eleve.ChangerStatut(Guid.Empty, DateTime.UtcNow));
+    }
+}

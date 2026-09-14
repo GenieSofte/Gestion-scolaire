@@ -1,0 +1,399 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Utilisateurs"
+             x:Class="GenieSoft.Client.Views.Utilisateurs.UtilisateursListeView"
+             x:DataType="vm:UtilisateursListeViewModel">
+  <!-- Transcrit utilisateurs.html : en-tête de page, barre d'outils du
+       tableau, filtre actif, le tableau, barre de sélection groupée, puis un
+       avertissement UC-011. La sidebar est hors périmètre : cette vue est
+       faite pour être enveloppée dans un AppShell NavActif="utilisateurs"
+       (voir MainViewModel.Ecrans), jamais affichée seule.
+
+       Colonnes Rôle(s) et Dernière connexion RETIRÉES : UtilisateurResumeDto
+       (GET /api/utilisateurs) ne porte que Id/NomUtilisateur/NomComplet/Actif
+       — aucune des deux données n'existe côté Api aujourd'hui (voir la
+       mémoire "Rôles utilisateur à construire"). Le badge Statut, lui, EST
+       branché sur la vraie donnée Actif (contrairement au badge "Actif" figé
+       en dur de la maquette d'origine) : c'est un champ réel, il reste. -->
+
+  <UserControl.DataContext>
+    <vm:UtilisateursListeViewModel />
+  </UserControl.DataContext>
+
+  <UserControl.Resources>
+    <!-- ItemContainerTheme, même patron que MatieresListeView.ConteneurLigneMatiere
+         (voir son commentaire détaillé) : ListBoxItem nu, tout le rendu de la
+         ligne vit dans le Border "data-row" posé par le DataTemplate. -->
+    <ControlTheme x:Key="ConteneurLigneUtilisateur" TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <!-- Les quatre Style ci-dessous sont recopiés à l'identique des trois
+         listes précédentes (mêmes jetons, mêmes sélecteurs, mêmes
+         justifications déjà documentées là-bas) : survol de ligne
+         (design-system.css:477), ligne cochée (:478), actions de ligne
+         visibles au survol (:486-488), boutons de la bulk-bar (:499-500). -->
+    <Style Selector="ListBoxItem:pointerover Border.data-row">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+    <Style Selector="Border.data-row.selectionnee">
+      <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+    </Style>
+    <Style Selector="Border.row-actions">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationFast}" Easing="{DynamicResource EaseStandard}" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Border.row-actions">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Border.bulk-bar Button:pointerover">
+      <Setter Property="Background" Value="#1FFBFAF7" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- .main-content (utilisateurs.html:76) : la page entière défile, 16
+       lignes de démonstration tiennent sans ScrollViewer dédié à la
+       ListBox. -->
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194), même gabarit que les trois listes
+         précédentes. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .page-header (utilisateurs.html:78-86). Eyebrow "16 utilisateurs"
+             + IconKey (icône du nav-item "Utilisateurs", utilisateurs.html:50
+             et :80) ; un seul bouton d'action "Nouvel utilisateur" (primary). -->
+        <controls:PageHeader Title="Utilisateurs">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconKey}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="{Binding TexteEnTete}" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+          <controls:PageHeader.Actions>
+            <Button Classes="primary" Command="{Binding NaviguerVersNouvelUtilisateurCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="Nouvel utilisateur" />
+              </StackPanel>
+            </Button>
+          </controls:PageHeader.Actions>
+        </controls:PageHeader>
+
+        <!-- .table-toolbar (utilisateurs.html:89-97). -->
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space3" />
+          </Grid.Margin>
+
+          <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
+            <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher un utilisateur, un rôle…">
+              <TextBox.Padding>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                         ConverterParameter="Space8,Space3" />
+              </TextBox.Padding>
+            </TextBox>
+            <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
+                           Foreground="{DynamicResource InkFaintBrush}"
+                           IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+              <controls:Icon.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                         ConverterParameter="Space3" />
+              </controls:Icon.Margin>
+            </controls:Icon>
+          </Grid>
+
+          <Button Grid.Column="1" Classes="secondary sm">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconFilter}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Filtrer" />
+            </StackPanel>
+          </Button>
+
+          <!-- .table-toolbar-spacer (utilisateurs.html:95) : la colonne
+               étoile ci-dessus en tient déjà lieu. -->
+
+          <TextBlock Grid.Column="3" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
+
+          <!-- Bouton de densité : pas dans utilisateurs.html — omis, fidèle
+               à la source. -->
+        </Grid>
+
+        <!-- .table-filters (utilisateurs.html:99-101) : UN SEUL chip,
+             "Statut : Actif" — conservé, Actif est une donnée réelle. -->
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space3" />
+          </StackPanel.Margin>
+          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreStatutVisible}" Retire="SurRetraitFiltreStatut">
+            <TextBlock Text="Statut : Actif" />
+          </controls:Chip>
+        </StackPanel>
+
+        <!-- Chargement : affiché pendant l'appel GET /api/utilisateurs. -->
+        <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                    Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+          </StackPanel.Margin>
+          <controls:Spinner />
+          <TextBlock Classes="small" Text="Chargement des utilisateurs…" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Erreur : l'Api a refusé ou échoué la requête (ex. session expirée). -->
+        <controls:EmptyState IsVisible="{Binding AErreur}"
+                              Icon="{DynamicResource IconAlertCircle}"
+                              Title="Impossible de charger les utilisateurs"
+                              Text="{Binding ErreurChargement}" />
+
+        <!-- .table-scroll (utilisateurs.html:103, design-system.css:451). -->
+        <Border IsVisible="{Binding EstPret}"
+                MinWidth="{DynamicResource TableMinW}"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource RadiusCard}"
+                ClipToBounds="True">
+          <StackPanel>
+
+            <!-- thead : 4 colonnes (case à cocher, Utilisateur, Statut,
+                 actions) — Rôle(s)/Dernière connexion retirées, non fournies
+                 par UtilisateurResumeDto aujourd'hui (voir le commentaire de
+                 tête du fichier). -->
+            <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                    BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="0,0,0,1"
+                    Height="{DynamicResource RowHeightHeader}">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition>
+                    <ColumnDefinition.Width>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                    </ColumnDefinition.Width>
+                  </ColumnDefinition>
+                  <ColumnDefinition Width="2.2*" />
+                  <ColumnDefinition Width="1.3*" />
+                  <ColumnDefinition>
+                    <ColumnDefinition.Width>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                    </ColumnDefinition.Width>
+                  </ColumnDefinition>
+                </Grid.ColumnDefinitions>
+
+                <CheckBox Grid.Column="0" MinHeight="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                          IsChecked="{Binding ToutSelectionne}" />
+
+                <!-- Utilisateur : tri visuel actif, chevron-up en
+                     Sage600Brush. -->
+                <Border Grid.Column="1" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                    <TextBlock Text="Utilisateur" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                    <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
+                  </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <TextBlock Text="Statut" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                </Border>
+
+                <!-- Colonne actions : aucun texte. -->
+              </Grid>
+            </Border>
+
+            <!-- tbody (utilisateurs.html:115-356). Verrou D2 : ListBox
+                 (VirtualizingStackPanel), jamais un ItemsControl nu — voir
+                 PerformanceListeTests.cs. -->
+            <ListBox ItemsSource="{Binding Lignes}"
+                     ItemContainerTheme="{StaticResource ConteneurLigneUtilisateur}"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     SelectionMode="Multiple">
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="vm:UtilisateurLigne">
+                  <Border Classes="data-row" Classes.selectionnee="{Binding EstSelectionne}"
+                          Height="{DynamicResource RowHeightComfortable}"
+                          BorderBrush="{DynamicResource LineBrush}"
+                          BorderThickness="0,0,0,1">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition>
+                          <ColumnDefinition.Width>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                          </ColumnDefinition.Width>
+                        </ColumnDefinition>
+                        <ColumnDefinition Width="2.2*" />
+                        <ColumnDefinition Width="1.3*" />
+                        <ColumnDefinition>
+                          <ColumnDefinition.Width>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                          </ColumnDefinition.Width>
+                        </ColumnDefinition>
+                      </Grid.ColumnDefinitions>
+
+                      <CheckBox Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                IsChecked="{Binding EstSelectionne}" />
+
+                      <!-- .cell-primary (utilisateurs.html:120-122) : avatar
+                           sm + nom + identifiant de connexion en sous-texte
+                           (ex. "amadou.souley"). -->
+                      <Border Grid.Column="1" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                          <Border Classes="avatar avatar-sm">
+                            <TextBlock Text="{Binding Initiales}" />
+                          </Border>
+                          <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
+                            <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
+                            <TextBlock Classes="truncate xs" Text="{Binding Identifiant}" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+
+                      <!-- Statut : branché sur la vraie donnée Actif
+                           (UtilisateurLigne.EstActif/EstInactif), pas figé en
+                           dur comme dans la maquette d'origine. -->
+                      <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Badge Classes.success="{Binding EstActif}"
+                                        Classes.neutral="{Binding EstInactif}"
+                                        Content="{Binding StatutLibelle}" />
+                      </Border>
+
+                      <!-- .row-actions (utilisateurs.html:127-129) : UNIQUEMENT
+                           "Voir la fiche" — pas de "Modifier" ici, contrairement
+                           à tous les autres modules (brief D4, Écran 1) : il
+                           n'y a pas de modal d'édition rapide depuis la liste
+                           pour les utilisateurs. -->
+                      <Border Grid.Column="3" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Classes="ghost icon sm">
+                          <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+                          <Button.Flyout>
+                            <Flyout>
+                              <StackPanel>
+                                <!-- "Voir la fiche" cible utilisateurs-fiche.html
+                                     (construit dans cette même tâche), mais
+                                     aucune navigation réelle n'existe entre
+                                     écrans (MainViewModel) : inerte, comme les
+                                     menus de ligne déjà posés. -->
+                                <Button Classes="dropdown-item">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconKey}" />
+                                    <TextBlock Text="Voir la fiche" />
+                                  </StackPanel>
+                                </Button>
+                              </StackPanel>
+                            </Flyout>
+                          </Button.Flyout>
+                        </Button>
+                      </Border>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+        </Border>
+
+        <!-- .pagination (utilisateurs.html:371-373). SEULEMENT le texte
+             pagination-info, désormais dynamique (TexteEnTete, déjà réel). -->
+        <TextBlock Classes="small" Text="{Binding TexteEnTete}" IsVisible="{Binding EstPret}">
+          <TextBlock.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </TextBlock.Margin>
+        </TextBlock>
+
+        <!-- .bulk-bar (utilisateurs.html:375-381). Seule visibilité
+             réellement câblée à l'état des cases à cocher — même patron que
+             les trois listes précédentes. Deux boutons seulement (Exporter,
+             Annuler). -->
+        <Border Classes="bulk-bar"
+                IsVisible="{Binding BarreSelectionVisible}"
+                Background="{DynamicResource Sage700Brush}"
+                TextElement.Foreground="{DynamicResource PaperBrush}"
+                CornerRadius="{DynamicResource RadiusCard}"
+                BoxShadow="{DynamicResource ShadowFloat}">
+          <Border.Padding>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                     ConverterParameter="Space4,Space3" />
+          </Border.Padding>
+          <Border.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </Border.Margin>
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Grid.Column="0" Text="{Binding TexteSelection}"
+                       FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
+                       VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <!-- Exporter : inerte, comme le permet explicitement le brief
+                   (aucun écran d'export n'existe encore côté Avalonia). -->
+              <Button Classes="sm">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Exporter" />
+                </StackPanel>
+              </Button>
+              <Button Classes="sm" Content="Annuler" Command="{Binding AnnulerSelectionCommand}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- Avertissement UC-011 (utilisateurs.html:384), en DEHORS de la
+             carte data-table, en text-xs InkFaintBrush : reproduit tel quel,
+             c'est une contrainte métier documentée dans le HTML source, pas
+             un détail cosmétique (brief D4, Écran 1). -->
+        <TextBlock Classes="xs" Foreground="{DynamicResource InkFaintBrush}" TextWrapping="Wrap"
+                   Text="Autorité de tutelle et Support technique GénieSoft n'apparaissent jamais dans cette liste ni dans les rôles attribuables (UC-011) — le premier est hors périmètre applicatif, le second est provisionné exclusivement par GénieSoft.">
+          <TextBlock.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </TextBlock.Margin>
+        </TextBlock>
+
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

@@ -1,0 +1,12 @@
+/* Écran États limites — référence des 5 états prévus par le brief.
+   L'utilisateur (ici, l'équipe produit) vient vérifier qu'aucun état n'a
+   été oublié et que chacun propose une sortie plutôt qu'une impasse. */
+
+.limit-caption { margin-bottom: var(--space-3); }
+
+.table-filters .chip-remove { pointer-events: none; }
+
+.offline-table { margin-top: var(--space-4); }
+tr.is-pending-sync td { background: var(--honey-tint); }
+.pending-sync { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--honey-ink); font-size: var(--text-sm); }
+.pending-sync .icon { color: inherit; }

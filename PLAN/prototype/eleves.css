@@ -1,0 +1,7 @@
+/* Écran Élèves — vue liste/tableau, le cœur du produit (brief §7).
+   L'utilisateur vient ici retrouver un élève précis ou agir sur un groupe
+   (export, cartes) ; la recherche et le tri doivent rester la voie la
+   plus rapide, avant tout classement visuel par couleur ou icône. */
+
+/* Transformation mobile (tableau → cartes empilées) : générique, dans
+   design-system.css §13 — s'applique ici automatiquement. */

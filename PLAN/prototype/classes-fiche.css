@@ -1,0 +1,3 @@
+/* Écran Fiche classe — même gabarit que les fiches élève/enseignant
+   (design-system.css §13 : .fiche-header, .fiche-columns, .side-stat,
+   .doc-list…), sans onglets : tout tient dans une seule vue. */

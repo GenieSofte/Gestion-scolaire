@@ -1,0 +1,114 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:conv="using:GenieSoft.Client.Converters">
+
+  <conv:RessourceEnMargeHaute x:Key="RessourceEnMargeHaute" />
+  <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+
+  <!-- §10, design-system.css:545-553 (tâche 7).
+
+       Point de vérification du plan : le margin-bottom négatif de :549
+       (l'onglet actif remonté de 1px) fait-il vraiment RECOUVRIR le filet
+       gris de la barre sous Avalonia 12.1.2, plutôt que de se poser dessous ?
+
+       Vérifié empiriquement (rendu headless hors suite de tests, lecture de
+       pixel) avant d'écrire ce fichier : OUI, sans contournement. Un Border
+       peint son propre fond et son trait AVANT d'arranger et peindre son
+       contenu (Panel/Border ne "clippe" pas leurs enfants par défaut en
+       Avalonia 12.1.2), exactement l'ordre de peinture CSS où le contenu
+       d'un élément recouvre la bordure de son parent. Un Margin négatif est
+       honoré tel quel par le moteur de disposition (jamais ramené à 0) :
+       TabItem, avec Margin="0,0,0,-1", est donc arrangé 1px plus bas que
+       l'espace que le Border du dessus lui réserverait normalement — soit
+       exactement dans l'épaisseur du filet de 1px du Border qui l'enveloppe
+       — et son propre trait bas (PART_Trait, 2px) y est peint PAR-DESSUS.
+       Aucun dessin de filet déplacé dans le gabarit de la bande n'a donc été
+       nécessaire : Margin="0,0,0,-1" sur TabItem + BorderThickness="0,0,0,1"
+       sur le Border qui enveloppe l'ItemsPresenter de la barre reproduisent
+       fidèlement design-system.css:549. -->
+
+  <ControlTheme x:Key="{x:Type TabControl}" TargetType="TabControl">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <!-- Écart : space-4 (deux tirets d'origine omis pour rester un
+         commentaire XML valide) est le "gap" horizontal ENTRE onglets
+         (design-system.css:545, .tabs). ItemsPanel est le seul point
+         d'Avalonia où poser cet écart, StackPanel.Spacing n'existant que là. -->
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space4}" />
+      </ItemsPanelTemplate>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <DockPanel>
+          <!-- Filet gris de la barre (:546, .tabs, border-bottom: 1px solid line). -->
+          <Border DockPanel.Dock="Top"
+                  BorderBrush="{DynamicResource LineBrush}"
+                  BorderThickness="0,0,0,1">
+            <ItemsPresenter Name="PART_ItemsPresenter"
+                            ItemsPanel="{TemplateBinding ItemsPanel}" />
+          </Border>
+          <!-- margin-bottom: space-6 de .tabs (:546) reporté ici en
+               marge haute du contenu : même écart visuel, RessourceEnMargeHaute
+               ne sachant poser qu'un seul côté à la fois (voir
+               Converters/RessourceConverters.cs) et aucun élément ne
+               s'intercale entre la barre et le contenu sélectionné. -->
+          <ContentPresenter Name="PART_SelectedContentHost"
+                            Content="{TemplateBinding SelectedContent}"
+                            ContentTemplate="{TemplateBinding SelectedContentTemplate}">
+            <ContentPresenter.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnMargeHaute}"
+                       ConverterParameter="Space6" />
+            </ContentPresenter.Margin>
+          </ContentPresenter>
+        </DockPanel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type TabItem}" TargetType="TabItem">
+    <!-- padding: space-3 puis space-1 (:547 — vertical puis
+         horizontal en CSS) ; RessourcesEnEpaisseurHorizontaleVerticale
+         attend (horizontale,verticale), d'où "Space1,Space3" ci-dessous. -->
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space1,Space3" />
+    </Setter>
+    <!-- margin-bottom: -1px (:549), voir le commentaire de tête ci-dessus. -->
+    <Setter Property="Margin" Value="0,0,0,-1" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="FontSize" Value="{DynamicResource TextBase}" />
+    <Setter Property="FontWeight" Value="{DynamicResource WeightMedium}" />
+    <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Background="{TemplateBinding Background}">
+          <ContentPresenter Content="{TemplateBinding Header}"
+                            ContentTemplate="{TemplateBinding HeaderTemplate}"
+                            Padding="{TemplateBinding Padding}" />
+          <!-- Trait bas de 2px, transparent au repos, Sage600 sélectionné
+               (:548, border-bottom: 2px solid transparent ; :552). -->
+          <Border Name="PART_Trait" Height="2" Background="Transparent" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+
+    <!-- :hover -> ink (:551). -->
+    <Style Selector="^:pointerover">
+      <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+    </Style>
+
+    <!-- .is-active -> sage-700 pour le texte, sage-600 pour le trait (:552) —
+         deux verts différents, ce n'est pas une erreur de transcription. -->
+    <Style Selector="^:selected">
+      <Setter Property="Foreground" Value="{DynamicResource Sage700Brush}" />
+    </Style>
+    <Style Selector="^:selected /template/ Border#PART_Trait">
+      <Setter Property="Background" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

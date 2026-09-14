@@ -1,0 +1,94 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:GenieSoft.Client.Controls"
+                    xmlns:conv="using:GenieSoft.Client.Converters">
+
+  <conv:RessourceEnMargeBasse x:Key="RessourceEnMargeBasse" />
+
+  <!-- §4, design-system.css:189-208 (tâche 9) : le cadre commun à tous les
+       écrans. -->
+
+  <!-- PageHeader (:195-201). Colonne de texte (surtitre + titre) à gauche,
+       actions à droite, alignés en haut, écart Space4 — porté par
+       ColumnSpacing sur le Grid du gabarit (une propriété réellement
+       stylable, contrairement à ColumnDefinitions, cf. le commentaire de
+       Utilitaires.axaml sur .form-grid) plutôt que par un converter de
+       marge. MinWidth="0" sur la colonne de texte reprend :199
+       (.page-header-text, min-width:0), qui permet au titre de se réduire
+       au lieu de pousser les actions hors du conteneur. -->
+  <ControlTheme x:Key="{x:Type controls:PageHeader}" TargetType="controls:PageHeader">
+    <Setter Property="Margin">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnMargeBasse}"
+               ConverterParameter="Space6" />
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space4}">
+          <!-- Surtitre (:200, .page-eyebrow) suivi du titre, écart Space1
+               (:200, margin-bottom: space-1) — StackPanel.Spacing ne compte
+               que les enfants IsVisible=True, donc l'écart disparaît de
+               lui-même quand Eyebrow est nul. -->
+          <StackPanel Grid.Column="0"
+                      Spacing="{DynamicResource Space1}"
+                      VerticalAlignment="Top"
+                      MinWidth="0">
+            <ContentPresenter Content="{TemplateBinding Eyebrow}"
+                               TextElement.FontSize="{DynamicResource TextSm}"
+                               TextElement.Foreground="{DynamicResource InkMutedBrush}"
+                               IsVisible="{TemplateBinding Eyebrow, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <!-- "page-title" : classe de texte réutilisable de la tâche 2
+                 (Resources/Text.axaml) plutôt que TextXl/WeightSemibold
+                 reposés à la main. -->
+            <TextBlock Classes="page-title" Text="{TemplateBinding Title}" />
+          </StackPanel>
+          <ContentPresenter Grid.Column="1"
+                             Content="{TemplateBinding Actions}"
+                             VerticalAlignment="Top" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- Breadcrumb (:203-207). La construction des maillons et de leurs
+       séparateurs se fait en code (Controls/Breadcrumb.cs) : seule la
+       coquille (StackPanel horizontal nommé PART_Hote, écart Space1) vit
+       ici. Les deux styles ci-dessous visent les Border que le code-behind y
+       ajoute, par les classes "lien"/"courant" qu'il leur pose — un sélecteur
+       de ControlTheme retrouve ces enfants ajoutés dynamiquement exactement
+       comme s'ils étaient écrits en XAML, la correspondance se fait sur
+       l'arbre visuel réel, pas sur l'origine des noeuds. -->
+  <ControlTheme x:Key="{x:Type controls:Breadcrumb}" TargetType="controls:Breadcrumb">
+    <Setter Property="FontSize" Value="{DynamicResource TextSm}" />
+    <Setter Property="Margin">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnMargeBasse}"
+               ConverterParameter="Space2" />
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Name="PART_Hote"
+                    Orientation="Horizontal"
+                    Spacing="{DynamicResource Space1}"
+                    VerticalAlignment="Center" />
+      </ControlTemplate>
+    </Setter>
+
+    <!-- Maillon cliquable (:205) : InkMutedBrush au repos, Sage600Brush au
+         survol (:206). -->
+    <Style Selector="^ /template/ StackPanel#PART_Hote Border.lien">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource InkMutedBrush}" />
+    </Style>
+    <Style Selector="^ /template/ StackPanel#PART_Hote Border.lien:pointerover">
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+
+    <!-- Dernier maillon (:207, .breadcrumb-current) : pas un lien, ne réagit
+         jamais au survol — aucun Style :pointerover pour la classe "courant". -->
+    <Style Selector="^ /template/ StackPanel#PART_Hote Border.courant">
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource InkBrush}" />
+      <Setter Property="TextElement.FontWeight" Value="{DynamicResource WeightMedium}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

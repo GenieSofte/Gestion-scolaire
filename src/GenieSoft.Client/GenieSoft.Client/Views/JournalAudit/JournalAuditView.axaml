@@ -1,0 +1,313 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.JournalAudit"
+             x:Class="GenieSoft.Client.Views.JournalAudit.JournalAuditView"
+             x:DataType="vm:JournalAuditViewModel">
+  <!-- Transcrit journal-audit.html (291 lignes, main.main-content) : fil
+       d'Ariane, en-tête de page (AUCUNE action), un bandeau info, le tableau
+       lui-même (9 lignes fixes), pagination SANS boutons de page. La sidebar
+       (lignes 16-69) est hors périmètre : cette vue est faite pour être
+       enveloppée dans un AppShell (voir MainViewModel.Ecrans) — NavActif
+       omis là-bas, voir le commentaire à l'entrée "Journal d'audit" de
+       MainViewModel.Ecrans pour le détail du choix. Dernier écran de la
+       Phase F (tâche F8).
+
+       journal-audit.css (5 lignes) le dit lui-même explicitement : "Réutilise
+       entièrement .data-table/.banner/.badge déjà partagés — aucune règle
+       propre à cet écran". Écran STRICTEMENT en lecture seule (UC-016) :
+       PREMIER data-table du portage sans case à cocher NI colonne d'actions
+       (contrairement à toutes les listes précédentes, ex.
+       UtilisateursListeView) — ItemsControl nu, PAS ListBox (verrou D2,
+       Controls/ tests de virtualisation) : 9 lignes fixes, effectif bien
+       trop petit pour justifier la virtualisation, même raisonnement
+       qu'ExamensView (Phase F4). -->
+  <UserControl.DataContext>
+    <vm:JournalAuditViewModel />
+  </UserControl.DataContext>
+
+  <UserControl.Resources>
+    <!-- Ligne du tableau (:129-217). Un seul DataTemplate, consommé par
+         l'ItemsControl plus bas — même patron que GabaritLigneCandidat
+         (ExamensView), pas un partage entre plusieurs listes. -->
+    <DataTemplate x:Key="GabaritLigneJournal" DataType="vm:EntreeJournalLigne">
+      <Border Height="{DynamicResource RowHeightComfortable}"
+              BorderBrush="{DynamicResource LineBrush}"
+              BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="1.3*,1.7*,1.5*,1.1*,2.6*">
+
+          <!-- Horodatage (:130 etc., class="text-muted") : proportions des 5
+               colonnes non fixées par le CSS source (aucune règle propre à
+               cet écran) — approximation assumée, comme pour les tableaux
+               précédents (ex. UtilisateursListeView), Détail portant le
+               texte le plus long. -->
+          <Border Grid.Column="0" VerticalAlignment="Center">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+            </Border.Padding>
+            <TextBlock Classes="truncate" Text="{Binding Horodatage}" Foreground="{DynamicResource InkMutedBrush}" />
+          </Border>
+
+          <!-- Utilisateur (:131-133) : cell-primary RÉDUIT à avatar+nom, PAS
+               de matricule/sous-titre — ce journal ne porte pas d'identifiant
+               élève, contrairement aux listes d'élèves/utilisateurs. -->
+          <Border Grid.Column="1" VerticalAlignment="Center">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+            </Border.Padding>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+              <Border Classes="avatar avatar-sm">
+                <TextBlock Text="{Binding Initiales}" />
+              </Border>
+              <!-- StackPanel MinWidth="0" : même patron que les cell-primary
+                   précédentes (ex. ExamensView.axaml:55) — nécessaire pour
+                   que TextTrimming="CharacterEllipsis" (Classes="truncate")
+                   ait un effet réel plutôt que de laisser le nom pousser la
+                   colonne. -->
+              <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
+                <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- Action (:134 etc.) : les 5 variantes de Badge, une par ligne au
+               minimum — voir VarianteBadgeAudit/EntreeJournalLigne. -->
+          <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+            </Border.Padding>
+            <controls:Badge Classes.success="{Binding EstSuccess}"
+                            Classes.info="{Binding EstInfo}"
+                            Classes.neutral="{Binding EstNeutral}"
+                            Classes.warn="{Binding EstWarn}"
+                            Classes.danger="{Binding EstDanger}"
+                            Content="{Binding Action}" />
+          </Border>
+
+          <!-- Module (:135 etc.) : PAS text-muted, contrairement à
+               Horodatage/Détail (le HTML source ne pose class="text-muted"
+               que sur ces deux colonnes-là). -->
+          <Border Grid.Column="3" VerticalAlignment="Center">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+            </Border.Padding>
+            <TextBlock Classes="truncate" Text="{Binding Module}" />
+          </Border>
+
+          <!-- Détail (:136 etc., class="text-muted"). -->
+          <Border Grid.Column="4" VerticalAlignment="Center">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+            </Border.Padding>
+            <TextBlock Classes="truncate" Text="{Binding Detail}" Foreground="{DynamicResource InkMutedBrush}" />
+          </Border>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <!-- .main-content (journal-audit.html:76) : la page entière défile, 9
+       lignes tiennent sans défilement interne dédié. -->
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194), même gabarit que les modules
+         précédents. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .breadcrumb (:78-82). -->
+        <controls:Breadcrumb Items="{Binding FilAriane}">
+          <controls:Breadcrumb.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space2" />
+          </controls:Breadcrumb.Margin>
+        </controls:Breadcrumb>
+
+        <!-- .page-header (:84-89). Eyebrow IconLock + "9 entrées" ; AUCUNE
+             action (pas de bouton "Exporter" — cohérent avec UC-016, le
+             journal n'accorde jamais "Exporter", même aux administrateurs). -->
+        <controls:PageHeader Title="Journal d'audit">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconLock}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="9 entrées" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+        </controls:PageHeader>
+
+        <!-- .banner.banner (variante info) (:91-96). Copie EXACTE du texte (UC-016). -->
+        <controls:Banner Classes="info"
+                          Icon="{DynamicResource IconLock}"
+                          Title="Lecture seule, sans exception"
+                          Text="Ce journal n'est jamais modifiable, par aucun rôle — y compris les administrateurs (UC-016).">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space6" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
+        <!-- .table-toolbar (:100-108) : recherche visuelle + bouton "Filtrer"
+             (inerte) + compteur littéral "9" (nombre total de lignes, comme
+             les listes précédentes sans vrai tri/filtre — PAS "9 sur 9",
+             le HTML source ne pose ici que le nombre total). -->
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space3" />
+          </Grid.Margin>
+
+          <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
+            <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher un utilisateur, une action…">
+              <TextBox.Padding>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                         ConverterParameter="Space8,Space3" />
+              </TextBox.Padding>
+            </TextBox>
+            <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
+                           Foreground="{DynamicResource InkFaintBrush}"
+                           IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+              <controls:Icon.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                         ConverterParameter="Space3" />
+              </controls:Icon.Margin>
+            </controls:Icon>
+          </Grid>
+
+          <Button Grid.Column="1" Classes="secondary sm">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconFilter}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Filtrer" />
+            </StackPanel>
+          </Button>
+
+          <!-- .table-toolbar-spacer (:106) : la colonne étoile ci-dessus en
+               tient déjà lieu. -->
+
+          <TextBlock Grid.Column="3" Classes="small" Text="9" VerticalAlignment="Center" />
+        </Grid>
+
+        <!-- .table-filters (:110-114) : TROIS chips, contre un seul pour les
+             listes précédentes — tous visuels, retrait purement visuel. -->
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space3" />
+          </StackPanel.Margin>
+          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreUtilisateurVisible}" Retire="SurRetraitFiltreUtilisateur">
+            <TextBlock Text="Utilisateur : tous" />
+          </controls:Chip>
+          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreTypeActionVisible}" Retire="SurRetraitFiltreTypeAction">
+            <TextBlock Text="Type d'action : tous" />
+          </controls:Chip>
+          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreDateVisible}" Retire="SurRetraitFiltreDate">
+            <TextBlock Text="Date : 7 derniers jours" />
+          </controls:Chip>
+        </StackPanel>
+
+        <!-- .table-scroll (:116, design-system.css:451). -->
+        <Border MinWidth="{DynamicResource TableMinW}"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource RadiusCard}"
+                ClipToBounds="True">
+          <StackPanel>
+
+            <!-- thead (:118-125). 5 colonnes SEULEMENT : Horodatage,
+                 Utilisateur, Action, Module, Détail — AUCUNE colonne case à
+                 cocher, AUCUNE colonne actions (contrairement à toutes les
+                 listes précédentes) : premier data-table du portage sans
+                 l'une ni l'autre, cohérence directe avec le caractère
+                 strictement lecture-seule de cet écran (UC-016). Horodatage
+                 porte le tri visuel actif (chevron-up sage, :120) ;
+                 Utilisateur porte un bouton de tri inactif (icône sort
+                 grise, :121) ; Action/Module/Détail sont de simples en-têtes
+                 sans bouton (:122-124, pas de data-sort-key dans le HTML
+                 source). Aucun vrai tri derrière (limite déjà documentée). -->
+            <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                    BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="0,0,0,1"
+                    Height="{DynamicResource RowHeightHeader}">
+              <Grid ColumnDefinitions="1.3*,1.7*,1.5*,1.1*,2.6*">
+
+                <!-- Horodatage (:120) : tri visuel actif. -->
+                <Border Grid.Column="0" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                    <TextBlock Text="Horodatage" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                    <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
+                  </StackPanel>
+                </Border>
+
+                <!-- Utilisateur (:121) : tri visuel inactif. -->
+                <Border Grid.Column="1" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                    <TextBlock Text="Utilisateur" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                    <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
+                  </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <TextBlock Text="Action" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                </Border>
+
+                <Border Grid.Column="3" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <TextBlock Text="Module" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                </Border>
+
+                <Border Grid.Column="4" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <TextBlock Text="Détail" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                </Border>
+              </Grid>
+            </Border>
+
+            <!-- tbody (:127-229 côté maquette, données réelles :129-217). 9
+                 lignes EXACTES, ItemsControl nu — PAS ListBox (verrou D2) :
+                 effectif bien trop petit pour justifier la virtualisation,
+                 même raisonnement qu'ExamensView.CandidatsBepc/CandidatsBac
+                 (Phase F4). L'état vide (data-empty-row, :219-227) est hors
+                 périmètre, non transcrit. -->
+            <ItemsControl ItemsSource="{Binding Entrees}" ItemTemplate="{StaticResource GabaritLigneJournal}" />
+          </StackPanel>
+        </Border>
+
+        <!-- .pagination (:233-235). SEULEMENT le texte pagination-info, copie
+             EXACTE — PAS de boutons de page (contrairement à Finances/F5,
+             ici l'effectif réel affiché correspond exactement aux 9 lignes
+             montrées, aucune page supplémentaire n'existe dans la maquette). -->
+        <TextBlock Classes="small" Text="9 entrées sur les 7 derniers jours">
+          <TextBlock.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </TextBlock.Margin>
+        </TextBlock>
+
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

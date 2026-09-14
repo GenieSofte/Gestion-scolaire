@@ -1,0 +1,75 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Espacement — grille 4px stricte. Aucune valeur hors de cette suite.
+       L'indice reprend celui de tokens.css : Space6 correspond à space-6, soit 24px. -->
+  <x:Double x:Key="Space1">4</x:Double>
+  <x:Double x:Key="Space2">8</x:Double>
+  <x:Double x:Key="Space3">12</x:Double>
+  <x:Double x:Key="Space4">16</x:Double>
+  <!-- Space5 : tokens.css ne déclare jamais la variable space-5 (lacune du
+       fichier source), alors que design-system.css:299 (.role-grid) et
+       parametres.css l'utilisent bel et bien. La valeur suit la même grille
+       stricte que ses voisines (4, 8, 12, 16, [ici 20], 24…) : ce n'est pas
+       une valeur inventée, c'est le barreau manquant de l'échelle. Ajoutée
+       par la tâche 2b, qui est la première à en avoir besoin (role-grid). -->
+  <x:Double x:Key="Space5">20</x:Double>
+  <x:Double x:Key="Space6">24</x:Double>
+  <x:Double x:Key="Space8">32</x:Double>
+  <x:Double x:Key="Space12">48</x:Double>
+  <x:Double x:Key="Space16">64</x:Double>
+  <x:Double x:Key="Space24">96</x:Double>
+
+  <!-- Rayons — différenciés par hiérarchie, jamais uniformisés -->
+  <CornerRadius x:Key="RadiusXs">4</CornerRadius>
+  <CornerRadius x:Key="RadiusControl">6</CornerRadius>
+  <CornerRadius x:Key="RadiusCard">10</CornerRadius>
+  <CornerRadius x:Key="RadiusFloat">16</CornerRadius>
+  <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+
+  <!-- Densité de tableau — les deux modes doivent exister -->
+  <x:Double x:Key="RowHeightComfortable">48</x:Double>
+  <x:Double x:Key="RowHeightCompact">36</x:Double>
+  <x:Double x:Key="RowHeightHeader">40</x:Double>
+
+  <!-- Cible tactile minimale (Android) -->
+  <x:Double x:Key="TapTarget">44</x:Double>
+
+  <!-- Dimensions de composants réutilisables -->
+  <x:Double x:Key="ControlH">38</x:Double>
+  <x:Double x:Key="ControlHSm">32</x:Double>
+  <x:Double x:Key="IconXs">14</x:Double>
+  <x:Double x:Key="IconSm">16</x:Double>
+  <x:Double x:Key="IconMd">20</x:Double>
+  <x:Double x:Key="IconLg">24</x:Double>
+  <x:Double x:Key="Icon2Xl">48</x:Double>
+  <x:Double x:Key="AvatarSm">24</x:Double>
+  <x:Double x:Key="AvatarMd">32</x:Double>
+  <x:Double x:Key="AvatarLg">56</x:Double>
+  <x:Double x:Key="Avatar2Xl">96</x:Double>
+  <x:Double x:Key="SidebarW">248</x:Double>
+  <x:Double x:Key="SidebarWCollapsed">72</x:Double>
+  <x:Double x:Key="BrandMark">32</x:Double>
+  <x:Double x:Key="SwitchW">40</x:Double>
+  <x:Double x:Key="SwitchH">24</x:Double>
+  <x:Double x:Key="SwitchThumb">18</x:Double>
+  <x:Double x:Key="CheckboxSize">18</x:Double>
+  <x:Double x:Key="ContentMax">1280</x:Double>
+  <x:Double x:Key="SearchFieldW">280</x:Double>
+  <x:Double x:Key="ToastW">340</x:Double>
+  <x:Double x:Key="EmptyMax">360</x:Double>
+  <x:Double x:Key="FormW">360</x:Double>
+  <x:Double x:Key="ModalW">480</x:Double>
+  <x:Double x:Key="ModalWLg">640</x:Double>
+  <x:Double x:Key="DropdownWMin">200</x:Double>
+  <x:Double x:Key="PaletteW">560</x:Double>
+  <x:Double x:Key="PaletteListMaxH">360</x:Double>
+  <x:Double x:Key="TableMinW">720</x:Double>
+  <x:Double x:Key="DonutSize">120</x:Double>
+  <x:Double x:Key="DonutStrokeW">14</x:Double>
+  <x:Double x:Key="SettingsNavW">220</x:Double>
+  <x:Double x:Key="ParamInputW">160</x:Double>
+  <x:Double x:Key="ThemePreviewW">88</x:Double>
+  <x:Double x:Key="ThemePreviewH">60</x:Double>
+  <x:Double x:Key="SkelBtnW">96</x:Double>
+</ResourceDictionary>

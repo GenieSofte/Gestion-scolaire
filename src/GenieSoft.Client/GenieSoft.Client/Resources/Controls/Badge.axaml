@@ -1,0 +1,147 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:GenieSoft.Client.Controls"
+                    xmlns:conv="using:GenieSoft.Client.Converters">
+
+  <conv:RessourceEnPaddingHorizontalVerticalFixe x:Key="RessourceEnPaddingHorizontalVerticalFixe" />
+  <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+
+  <!-- §7, design-system.css:328-350 (tâche 6). Deux points tranchés ici :
+
+       1. Padding="2,8" du badge (:331, padding: 2px puis space-2, deux
+          tirets d'origine omis pour rester un commentaire XML valide) — le
+          converter RessourceEnPaddingHorizontalVerticalFixe ci-dessus
+          (Converters/RessourceConverters.cs) : Avalonia refuse un
+          DynamicResource par champ de Thickness en XAML pur (AVLN3000, même
+          piège que Task 2b/3/4). Ici les 2px verticaux sont écrits en dur
+          dans le CSS (pas un jeton), tandis que l'horizontal vient bien de
+          space-2 : aucun des converters déjà en place ne couvrait cette
+          combinaison précise (ressource + littéral non nul), d'où ce
+          nouveau converter, distinct de RessourceEnPaddingHorizontal
+          (littéral toujours nul) et de RessourcesEnEpaisseurHorizontaleVerticale
+          (deux ressources).
+
+       2. Le point du badge (:333, .badge::before, background: currentColor)
+          est lié à Foreground du Badge par TemplateBinding : il n'a pas sa
+          propre couleur, contrairement au fond/texte posés variante par
+          variante ci-dessous. 6px de diamètre écrit en dur (même ligne),
+          pas un jeton non plus. -->
+
+  <ControlTheme x:Key="{x:Type controls:Badge}" TargetType="controls:Badge">
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnPaddingHorizontalVerticalFixe}"
+               ConverterParameter="Space2,2" />
+    </Setter>
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusPill}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <StackPanel Orientation="Horizontal"
+                      Spacing="{DynamicResource Space1}"
+                      VerticalAlignment="Center">
+            <!-- 6px : design-system.css:333, .badge::before, diamètre du
+                 point écrit en dur — pas un jeton. -->
+            <Ellipse Width="6" Height="6"
+                     Fill="{TemplateBinding Foreground}"
+                     VerticalAlignment="Center" />
+            <ContentPresenter Content="{TemplateBinding Content}"
+                               Foreground="{TemplateBinding Foreground}"
+                               FontSize="{DynamicResource TextXs}"
+                               FontWeight="{DynamicResource WeightMedium}"
+                               LineHeight="{DynamicResource LeadingXs}"
+                               VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <!-- Les six variantes, relevées dans design-system.css:334-340. -->
+    <Style Selector="^.success">
+      <Setter Property="Background" Value="{DynamicResource SuccessTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+    </Style>
+    <Style Selector="^.warn">
+      <Setter Property="Background" Value="{DynamicResource WarnTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource WarnBrush}" />
+    </Style>
+    <Style Selector="^.danger">
+      <Setter Property="Background" Value="{DynamicResource DangerTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <Style Selector="^.info">
+      <Setter Property="Background" Value="{DynamicResource InfoTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource InfoBrush}" />
+    </Style>
+    <Style Selector="^.neutral">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+    </Style>
+    <Style Selector="^.honey">
+      <Setter Property="Background" Value="{DynamicResource HoneyTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource HoneyInkBrush}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- Chip (design-system.css:342-350) : étiquette teintée sauge, croix de
+       retrait optionnelle.
+
+       Padding="Space1,Space2" (:344, padding: space-1 puis space-2, deux
+       tirets d'origine omis pour rester un commentaire XML valide ;
+       vertical puis horizontal en CSS) — RessourcesEnEpaisseurHorizontaleVerticale
+       prend (horizontale,verticale), donc "Space2,Space1" ci-dessous.
+
+       La croix reprend les classes de bouton existantes (ghost icon sm,
+       Resources/Controls/Button.axaml) plutôt que de réinventer un style :
+       taille carrée cohérente avec le reste de l'application. Deux écarts
+       assumés par rapport au CSS littéral :
+         - .chip-remove pose color:inherit (:346) — le survol muet InkMutedBrush
+           de .ghost par défaut colore donc légèrement plus gris qu'un simple
+           héritage du Sage700 du chip. Écart mineur, cohérent avec la
+           réutilisation demandée de la classe .ghost.
+         - border-radius:50% (:346) n'est pas ce que donnent .icon/.sm (qui
+           posent RadiusControl) : un Setter dédié RadiusPill ci-dessous vise
+           PART_Retirer par son nom pour restaurer le cercle. -->
+  <ControlTheme x:Key="{x:Type controls:Chip}" TargetType="controls:Chip">
+    <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource Sage700Brush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space2,Space1" />
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <StackPanel Orientation="Horizontal"
+                      Spacing="{DynamicResource Space1}"
+                      VerticalAlignment="Center">
+            <ContentPresenter Content="{TemplateBinding Content}"
+                               Foreground="{TemplateBinding Foreground}"
+                               FontSize="{DynamicResource TextSm}"
+                               FontWeight="{DynamicResource WeightMedium}"
+                               VerticalAlignment="Center" />
+            <Button Name="PART_Retirer"
+                    Classes="ghost icon sm"
+                    CornerRadius="{DynamicResource RadiusPill}"
+                    IsVisible="{TemplateBinding IsRemovable}"
+                    VerticalAlignment="Center">
+              <controls:Icon Data="{DynamicResource IconX}"
+                              Size="{DynamicResource IconXs}" />
+            </Button>
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <!-- Survol de la croix en danger (:348, .chip-remove:hover). -->
+    <Style Selector="^ /template/ Button#PART_Retirer:pointerover">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.ShellDemoView">
+  <!-- Vérification visuelle de la coquille (tâche « coquille + primitives »,
+       P2a) : AppShell posée avec son seul contenu réellement nécessaire —
+       un TextBlock. NavActif="eleves" pour vérifier que l'état actif (barre
+       honey + fond sage-tint) se voit bien sur "Élèves", exactement comme
+       eleves.html:31. Reste utile au-delà de cette tâche : premier gabarit
+       où poser un futur écran métier transcrit avec la coquille déjà en
+       place. -->
+  <controls:AppShell NavActif="eleves">
+    <Border>
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space8,Space8" />
+      </Border.Padding>
+      <TextBlock Text="Contenu de démonstration"
+                 Classes="page-title"
+                 Foreground="{DynamicResource InkBrush}" />
+    </Border>
+  </controls:AppShell>
+</UserControl>

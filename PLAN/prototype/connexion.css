@@ -1,0 +1,4 @@
+/* Écran Connexion — tout le CSS de l'écrin .auth-shell/.auth-brand*/.auth-panel/
+   .auth-form-* a été promu dans design-system.css §16 (3 écrans consommateurs :
+   connexion.html, mot-de-passe-oublie.html, premiere-connexion.html). Rien à
+   ajouter ici tant qu'une règle reste propre à cette seule page. */

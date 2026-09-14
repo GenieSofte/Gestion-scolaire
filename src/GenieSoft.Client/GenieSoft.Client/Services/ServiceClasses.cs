@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace GenieSoft.Client.Services;
+
+/// <summary>Cycle pédagogique d'une classe. L'ordre DOIT rester identique à
+/// GenieSoft.Domain.Enums.Cycle (System.Text.Json sérialise les enums comme
+/// des entiers par défaut).</summary>
+public enum CycleApi
+{
+    Primaire,
+    College,
+    Lycee,
+}
+
+/// <summary>Type d'enseignement d'une classe. L'ordre DOIT rester identique à
+/// GenieSoft.Domain.Enums.TypeEnseignement.</summary>
+public enum TypeEnseignementApi
+{
+    General,
+    Professionnel,
+}
+
+/// <summary>Une classe telle que renvoyée par GET /api/classes (voir backend/README.md, section Classes).</summary>
+public sealed record ClasseApiDto(
+    Guid Id, string Nom, Guid NiveauClasseId, Guid? FiliereId, Guid AnneeScolaireId,
+    int? Capacite, CycleApi Cycle, TypeEnseignementApi TypeEnseignement);
+
+/// <summary>Corps de la requête POST /api/classes (voir backend/README.md, section Classes).</summary>
+public sealed record CreerClasseApiRequest(
+    string Nom, Guid NiveauClasseId, Guid AnneeScolaireId,
+    CycleApi Cycle, TypeEnseignementApi TypeEnseignement, Guid? FiliereId, int? Capacite);
+
+/// <summary>Appelle les endpoints de gestion des classes de l'Api GénieSoft.</summary>
+public sealed class ServiceClasses : ServiceApiBase
+{
+    /// <summary>Liste les classes de l'établissement du poste courant.</summary>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct)
+    {
+        using var requete = CreerRequeteAuthentifiee(HttpMethod.Get, "api/classes");
+        using var reponse = await Http.SendAsync(requete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<ClasseApiDto>>(cancellationToken: ct) ?? [];
+    }
+
+    /// <summary>Crée une nouvelle classe dans l'établissement du poste courant.</summary>
+    /// <param name="requete">Les données de la classe à créer.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>L'identifiant de la classe créée.</returns>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, "api/classes");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+}

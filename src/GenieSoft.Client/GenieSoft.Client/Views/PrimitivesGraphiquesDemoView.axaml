@@ -1,0 +1,127 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels"
+             x:Class="GenieSoft.Client.Views.PrimitivesGraphiquesDemoView"
+             x:DataType="vm:PrimitivesGraphiquesDemoViewModel">
+  <!-- Vérification visuelle des 3 primitives de graphique (tâche E1, P2a) :
+       StatCard, Donut, MiniCourbe, posées avec les données EXACTES de
+       tableau-de-bord.html:108-170, avant que le futur tableau de bord
+       (Phase E2) n'en ait réellement besoin — même démarche que ShellDemoView
+       pour la coquille. NavActif="tableau-de-bord" : ces 3 contrôles sont les
+       primitives DU tableau de bord, même si cette vue n'EST pas le tableau
+       de bord lui-même (hors périmètre de cette tâche). -->
+  <controls:AppShell NavActif="tableau-de-bord">
+    <ScrollViewer>
+      <Border>
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                   ConverterParameter="Space8,Space8" />
+        </Border.Padding>
+        <StackPanel Spacing="{DynamicResource Space6}">
+          <TextBlock Text="Primitives graphiques (démo)"
+                     Classes="page-title"
+                     Foreground="{DynamicResource InkBrush}" />
+
+          <!-- .stat-grid (design-system.css:369, tableau-de-bord.html:
+               108-127) : 4 cartes, valeurs et libellés recopiés tels quels. -->
+          <UniformGrid Columns="4"
+                       ColumnSpacing="{DynamicResource Space4}"
+                       RowSpacing="{DynamicResource Space4}">
+            <controls:StatCard Label="Élèves inscrits"
+                                Icon="{DynamicResource IconUsers}"
+                                Valeur="1 284"
+                                Delta="+18 cette semaine"
+                                DeltaVariante="up" />
+            <controls:StatCard Label="Présence aujourd'hui"
+                                Icon="{DynamicResource IconAttendance}"
+                                Valeur="96,4 %"
+                                Delta="1 238 sur 1 284 élèves" />
+            <!-- stat-card suivi de deux tirets puis attention en CSS (:127) :
+                 fond+bordure honey via Classes="attention" (ControlTheme,
+                 StatCard.axaml) ; l'icône honey (style="color:honey-ink"
+                 posé sur l'instance côté HTML, deux tirets d'origine de
+                 var() omis pour rester un commentaire XML valide) se pose
+                 ici en donnant HoneyInkBrush au Foreground de l'INSTANCE —
+                 voir Controls/StatCard.cs pour la justification complète.
+                 Écart assumé : le delta reste InkMutedBrush (neutre) plutôt
+                 que honey comme dans le HTML source (le même style honey-ink
+                 y est aussi posé sur la ligne delta) — DeltaVariante ne
+                 modélise que up/down/neutre par choix du brief de tâche, pas
+                 de 4e variante honey ; voir le rapport de tâche pour la
+                 discussion. -->
+            <controls:StatCard Classes="attention"
+                                Foreground="{DynamicResource HoneyInkBrush}"
+                                Label="Paiements en retard"
+                                Icon="{DynamicResource IconWallet}"
+                                Valeur="47 élèves"
+                                Delta="3,2 M FCFA en attente" />
+            <controls:StatCard Label="Bulletins T1 générés"
+                                Icon="{DynamicResource IconFileText}"
+                                Valeur="1 / 1 284"
+                                Delta="Trimestre en cours" />
+          </UniformGrid>
+
+          <!-- .dash-charts (:394, grid-template-columns: 3fr 2fr) :
+               MiniCourbe à gauche (3fr), Donut+légende à droite (2fr). -->
+          <Grid ColumnDefinitions="3*,2*" ColumnSpacing="{DynamicResource Space4}">
+            <Border Grid.Column="0" Classes="card card-pad">
+              <StackPanel Spacing="{DynamicResource Space4}">
+                <TextBlock Text="Évolution des inscriptions" Classes="section-title" />
+                <controls:MiniCourbe Points="{Binding Points}"
+                                      EtiquetteDebut="3 août"
+                                      EtiquetteFin="Aujourd'hui" />
+                <!-- .chart-summary (tableau-de-bord.html:148). -->
+                <TextBlock Classes="small">
+                  <Run Text="1 122 → 1 284" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                  <Run Text=" élèves depuis début août · " />
+                  <Run Text="+162" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource Sage600Brush}" />
+                </TextBlock>
+              </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1" Classes="card card-pad">
+              <StackPanel Spacing="{DynamicResource Space4}">
+                <TextBlock Text="Répartition des paiements" Classes="section-title" />
+                <controls:Donut Segments="{Binding Segments}"
+                                 TexteCentre="89 %"
+                                 LibelleCentre="à jour"
+                                 HorizontalAlignment="Center" />
+
+                <!-- .chart-legend (tableau-de-bord.html:166-170) : hors du
+                     contrôle Donut lui-même (voir Controls/Donut.cs), XAML
+                     ordinaire ici. Grid 3 colonnes par ligne (puce, libellé,
+                     valeur) : chart-legend-value pousse la valeur à droite
+                     via margin-left:auto côté CSS, une colonne * suffit ici. -->
+                <StackPanel Spacing="{DynamicResource Space2}">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                    <Border Grid.Column="0" Width="10" Height="10"
+                            CornerRadius="{DynamicResource RadiusXs}"
+                            Background="{DynamicResource SuccessBrush}" />
+                    <TextBlock Grid.Column="1" Classes="small" Text="À jour" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="1 145" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                  </Grid>
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                    <Border Grid.Column="0" Width="10" Height="10"
+                            CornerRadius="{DynamicResource RadiusXs}"
+                            Background="{DynamicResource WarnBrush}" />
+                    <TextBlock Grid.Column="1" Classes="small" Text="En retard" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="47" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                  </Grid>
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                    <Border Grid.Column="0" Width="10" Height="10"
+                            CornerRadius="{DynamicResource RadiusXs}"
+                            Background="{DynamicResource DangerBrush}" />
+                    <TextBlock Grid.Column="1" Classes="small" Text="Impayé" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="92" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                  </Grid>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+  </controls:AppShell>
+</UserControl>

@@ -1,0 +1,293 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:GenieSoft.Client.Controls"
+                    xmlns:conv="using:GenieSoft.Client.Converters">
+
+  <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+  <conv:RessourceEnMargeHaute x:Key="RessourceEnMargeHaute" />
+  <conv:RessourceEnMargeBasse x:Key="RessourceEnMargeBasse" />
+
+  <!-- §12, design-system.css:595-638 (tâche 8) : ce que montre un écran
+       quand il n'a rien à montrer, qu'il attend, ou qu'il refuse. -->
+
+  <!-- Banner (:607-613). Padding="Space4,Space3" : le converter attend
+       (horizontale,verticale) et le CSS pose "space-3 space-4" (vertical
+       puis horizontal en raccourci CSS). -->
+  <ControlTheme x:Key="{x:Type controls:Banner}" TargetType="controls:Banner">
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusCard}" />
+    <Setter Property="FontSize" Value="{DynamicResource TextSm}" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space4,Space3" />
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <!-- Grid, pas StackPanel Orientation="Horizontal" comme le posait
+               la version d'origine de ce gabarit : un StackPanel horizontal
+               mesure TOUJOURS chacun de ses enfants avec une largeur infinie
+               le long de son axe d'empilement (comportement WPF/Avalonia
+               documenté, indépendant de la largeur reçue par le StackPanel
+               lui-même) — la colonne de texte ne voyait donc jamais de
+               largeur bornée, si bien que TextWrapping="Wrap" restait sans
+               effet et le texte long débordait, tronqué au bord du Border
+               plutôt que replié sur plusieurs lignes. Trouvé en construisant
+               ConnexionView (Phase B) : #auth-error, sur 360px de large
+               (jeton FormW), en est le premier appelant à porter un texte
+               assez long pour révéler le problème. Un Grid à deux colonnes
+               (Auto pour l'icône, * pour le texte) borne réellement la
+               seconde colonne à la largeur restante, où le retour à la ligne
+               fonctionne. ColumnSpacing plutôt que Spacing : Grid ne connaît
+               pas Spacing, seul RowSpacing/ColumnSpacing en tient lieu (voir
+               GrilleFormulaire.cs, même constat pour Grid). -->
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
+            <controls:Icon Grid.Column="0"
+                            Data="{TemplateBinding Icon}"
+                            Foreground="{TemplateBinding Foreground}"
+                            VerticalAlignment="Top" />
+            <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center">
+              <!-- 2px sous le titre, écrit en dur (:613, .banner strong,
+                   margin-bottom: 2px) — pas un jeton. -->
+              <TextBlock Text="{TemplateBinding Title}"
+                         FontWeight="{DynamicResource WeightSemibold}"
+                         Foreground="{TemplateBinding Foreground}"
+                         TextWrapping="Wrap"
+                         Margin="0,0,0,2"
+                         IsVisible="{TemplateBinding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <TextBlock Text="{TemplateBinding Text}"
+                         Foreground="{TemplateBinding Foreground}"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <!-- Les quatre variantes (:608-611). -->
+    <Style Selector="^.warn">
+      <Setter Property="Background" Value="{DynamicResource WarnTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource WarnBrush}" />
+    </Style>
+    <Style Selector="^.danger">
+      <Setter Property="Background" Value="{DynamicResource DangerTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <Style Selector="^.info">
+      <Setter Property="Background" Value="{DynamicResource InfoTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource InfoBrush}" />
+    </Style>
+    <Style Selector="^.success">
+      <Setter Property="Background" Value="{DynamicResource SuccessTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- EmptyState (:595-598) : réservé à l'intérieur d'une liste vide.
+       Padding="Space6,Space16" (horizontale,verticale ; le CSS pose
+       "space-16 space-6", vertical puis horizontal). Le texte du conteneur
+       hérite d'InkMutedBrush (posé sur le contrôle lui-même, TemplateBinding
+       plus bas) sauf le titre, explicitement en InkBrush (:597). -->
+  <ControlTheme x:Key="{x:Type controls:EmptyState}" TargetType="controls:EmptyState">
+    <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space16" />
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Padding="{TemplateBinding Padding}">
+          <StackPanel Spacing="{DynamicResource Space3}" HorizontalAlignment="Center">
+            <controls:Icon Data="{TemplateBinding Icon}"
+                            Size="{DynamicResource Icon2Xl}"
+                            Foreground="{DynamicResource InkFaintBrush}" />
+            <TextBlock Text="{TemplateBinding Title}"
+                       FontSize="{DynamicResource TextMd}"
+                       FontWeight="{DynamicResource WeightSemibold}"
+                       Foreground="{DynamicResource InkBrush}"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="{TemplateBinding Text}"
+                       FontSize="{DynamicResource TextSm}"
+                       Foreground="{TemplateBinding Foreground}"
+                       MaxWidth="{DynamicResource EmptyMax}"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap" />
+            <ContentPresenter Content="{TemplateBinding Actions}"
+                               HorizontalAlignment="Center"
+                               IsVisible="{TemplateBinding Actions, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- LimitState (:617-629) : interruption de la page entière, bornée à
+       EmptyMax et centrée (margin:0 auto -> HorizontalAlignment="Center"
+       sur le contrôle lui-même). Pastille 96px (Avatar2Xl) teintée par
+       variante, icône interne 24px (IconLg) — à ne pas confondre avec
+       Icon2Xl (48) d'EmptyState, l'erreur naturelle citée par le brief.
+       Actions et Meta reçoivent chacun leur propre marge haute (Space2,
+       Space4 — :628-629) via RessourceEnMargeHaute plutôt que la Spacing
+       uniforme du StackPanel qui porte icône/titre/texte : cette dernière
+       ne vaudrait que Space3 pour tous les écarts, alors que actions et
+       meta demandent des valeurs différentes l'une de l'autre. -->
+  <ControlTheme x:Key="{x:Type controls:LimitState}" TargetType="controls:LimitState">
+    <Setter Property="MaxWidth" Value="{DynamicResource EmptyMax}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space16" />
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Padding="{TemplateBinding Padding}">
+          <StackPanel HorizontalAlignment="Center">
+            <StackPanel Spacing="{DynamicResource Space3}" HorizontalAlignment="Center">
+              <Border Name="PART_Pastille"
+                      Width="{DynamicResource Avatar2Xl}"
+                      Height="{DynamicResource Avatar2Xl}"
+                      CornerRadius="{DynamicResource RadiusPill}"
+                      Background="{DynamicResource SurfaceSunkenBrush}"
+                      TextElement.Foreground="{DynamicResource InkMutedBrush}"
+                      HorizontalAlignment="Center">
+                <controls:Icon Data="{TemplateBinding Icon}"
+                                Size="{DynamicResource IconLg}" />
+              </Border>
+              <TextBlock Text="{TemplateBinding Title}"
+                         FontSize="{DynamicResource TextLg}"
+                         LineHeight="{DynamicResource LeadingLg}"
+                         FontWeight="{DynamicResource WeightSemibold}"
+                         TextAlignment="Center"
+                         TextWrapping="Wrap" />
+              <TextBlock Text="{TemplateBinding Text}"
+                         FontSize="{DynamicResource TextBase}"
+                         LineHeight="{DynamicResource LeadingBase}"
+                         Foreground="{DynamicResource InkMutedBrush}"
+                         TextAlignment="Center"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+            <ContentPresenter Content="{TemplateBinding Actions}"
+                               HorizontalAlignment="Center"
+                               IsVisible="{TemplateBinding Actions, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <ContentPresenter.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeHaute}"
+                         ConverterParameter="Space2" />
+              </ContentPresenter.Margin>
+            </ContentPresenter>
+            <ContentPresenter Content="{TemplateBinding Meta}"
+                               HorizontalAlignment="Center"
+                               IsVisible="{TemplateBinding Meta, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <ContentPresenter.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeHaute}"
+                         ConverterParameter="Space4" />
+              </ContentPresenter.Margin>
+            </ContentPresenter>
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <!-- Les trois variantes de pastille (:623-625). -->
+    <Style Selector="^.danger /template/ Border#PART_Pastille">
+      <Setter Property="Background" Value="{DynamicResource DangerTintBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <Style Selector="^.warn /template/ Border#PART_Pastille">
+      <Setter Property="Background" Value="{DynamicResource WarnTintBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource WarnBrush}" />
+    </Style>
+    <Style Selector="^.info /template/ Border#PART_Pastille">
+      <Setter Property="Background" Value="{DynamicResource InfoTintBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource InfoBrush}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- Skeleton (:602-603, :631-637). Pas de balayage en dégradé (interdit
+       explicitement par le spec, non portable en Avalonia) : un aplat
+       SurfaceSunkenBrush dont l'opacité oscille 1 -> 0.55 -> 1 (aller-retour,
+       PlaybackDirection="Alternate"). 1.1s est écrit en dur dans le CSS
+       (:602-603) et n'a pas de jeton ; EaseStandard est bien le jeton posé
+       par le CSS (deux tirets d'origine omis pour rester un commentaire
+       XML valide, ease-standard). -->
+  <ControlTheme x:Key="{x:Type controls:Skeleton}" TargetType="controls:Skeleton">
+    <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <Border.Styles>
+            <Style Selector="Border">
+              <Style.Animations>
+                <Animation Duration="0:0:1.1"
+                           IterationCount="Infinite"
+                           PlaybackDirection="Alternate"
+                           Easing="{DynamicResource EaseStandard}">
+                  <KeyFrame Cue="0%">
+                    <Setter Property="Opacity" Value="1" />
+                  </KeyFrame>
+                  <KeyFrame Cue="100%">
+                    <Setter Property="Opacity" Value="0.55" />
+                  </KeyFrame>
+                </Animation>
+              </Style.Animations>
+            </Style>
+          </Border.Styles>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <!-- avatar (:631). -->
+    <Style Selector="^.avatar">
+      <Setter Property="Width" Value="{DynamicResource AvatarSm}" />
+      <Setter Property="Height" Value="{DynamicResource AvatarSm}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource RadiusPill}" />
+    </Style>
+
+    <!-- line (:632) : 10px de hauteur, écrit en dur dans le CSS. -->
+    <Style Selector="^.line">
+      <Setter Property="Height" Value="10" />
+      <Setter Property="CornerRadius" Value="{DynamicResource RadiusXs}" />
+    </Style>
+
+    <!-- line-name (:633) : 120px, écrit en dur. -->
+    <Style Selector="^.line-name">
+      <Setter Property="Width" Value="120" />
+      <Setter Property="Margin">
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourceEnMargeBasse}"
+                 ConverterParameter="Space1" />
+      </Setter>
+    </Style>
+
+    <!-- line-sub (:634) : 90x8, écrit en dur. -->
+    <Style Selector="^.line-sub">
+      <Setter Property="Width" Value="90" />
+      <Setter Property="Height" Value="8" />
+    </Style>
+
+    <!-- line-sm (:635) : 50px, écrit en dur. -->
+    <Style Selector="^.line-sm">
+      <Setter Property="Width" Value="50" />
+    </Style>
+
+    <!-- line-md (:636) : 80px, écrit en dur. -->
+    <Style Selector="^.line-md">
+      <Setter Property="Width" Value="80" />
+    </Style>
+
+    <!-- pill (:637) : 64x20, écrit en dur. -->
+    <Style Selector="^.pill">
+      <Setter Property="Width" Value="64" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="CornerRadius" Value="{DynamicResource RadiusPill}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

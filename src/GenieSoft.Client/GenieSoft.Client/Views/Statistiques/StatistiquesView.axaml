@@ -1,0 +1,463 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Statistiques"
+             x:Class="GenieSoft.Client.Views.Statistiques.StatistiquesView"
+             x:DataType="vm:StatistiquesViewModel">
+  <!-- Transcrit statistiques.html (319 lignes, main.main-content) : en-tête
+       de page (action "Exporter" inerte), 4 filtres visuels (entry-toolbar,
+       aucun filtrage réel), 4 StatCard, 2 graphiques (dash-charts, MÊME
+       patron que TableauDeBordView — MiniCourbe à 2 séries + Donut) et 2
+       listes à barres (stats-row-2col, patron PourcentageEnColonneProgression
+       de ClassesListeView, brief D2). La sidebar (lignes 16-69) est hors
+       périmètre : cette vue est faite pour être enveloppée dans un AppShell
+       NavActif="statistiques" (voir MainViewModel.Ecrans), jamais affichée
+       seule — même convention que tous les modules précédents. Tâche F6
+       (Phase F, écrans opérationnels, dernier écran de la phase).
+
+       Seule vraie extension de code de cette tâche : MiniCourbe apprend une
+       2e série optionnelle (PointsSecondaires, Controls/MiniCourbe.cs) pour
+       la courbe BEPC/BAC ci-dessous — voir le commentaire de tête de ce
+       fichier pour le détail. Tout le reste de cet écran est diff-only
+       (StatCard/Donut de Phase E1, PourcentageEnColonneProgression de la
+       Phase D2). -->
+  <UserControl.DataContext>
+    <vm:StatistiquesViewModel />
+  </UserControl.DataContext>
+
+  <UserControl.Resources>
+    <conv:PourcentageEnColonneProgression x:Key="PourcentageEnColonneProgression" />
+
+    <!-- Gabarit d'une ligne de liste à barres (statistiques.css:17,
+         .stat-bar-row : grid 96px/1fr/40px, littéraux non tokenisés exacts,
+         propres à cet écran, contrairement à ClassesListeView qui n'a que 2
+         colonnes). Un seul DataTemplate partagé entre les 3 ItemsControl
+         (âge, classe Collège, classe Lycée) ci-dessous : les lignes sont
+         visuellement identiques, seules leurs données changent — même
+         principe que GabaritCarteClasse (ClassesListeView.axaml). -->
+    <DataTemplate x:Key="GabaritLigneBarre" DataType="vm:EffectifBarLigne">
+      <Grid ColumnDefinitions="96,*,40" ColumnSpacing="{DynamicResource Space3}">
+        <!-- .stat-bar-label (:19, text-sm/ink-muted). -->
+        <TextBlock Grid.Column="0"
+                   Text="{Binding Libelle}"
+                   FontSize="{DynamicResource TextSm}"
+                   Foreground="{DynamicResource InkMutedBrush}"
+                   VerticalAlignment="Center" />
+
+        <!-- .progress-track/.progress-fill (design-system.css:662-663),
+             MAIS margin:0 ici (statistiques.css:18, .stat-bar-row
+             .progress-track) — contrairement à ClassesListeView qui garde la
+             marge haute/basse space-3/space-2 par défaut du progress-track :
+             ici l'alignement est horizontal (align-items:center du
+             stat-bar-row), pas de marge verticale à reporter. -->
+        <Border Grid.Column="1"
+                Height="6"
+                CornerRadius="{DynamicResource RadiusPill}"
+                Background="{DynamicResource SurfaceSunkenBrush}"
+                ClipToBounds="True"
+                VerticalAlignment="Center">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="{Binding Pourcentage, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=remplissage}" />
+              <ColumnDefinition Width="{Binding Pourcentage, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=reste}" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
+          </Grid>
+        </Border>
+
+        <!-- .stat-bar-value (:20, text-sm/weight-medium/ink, text-align:right). -->
+        <TextBlock Grid.Column="2"
+                   Text="{Binding Valeur}"
+                   FontSize="{DynamicResource TextSm}"
+                   FontWeight="{DynamicResource WeightMedium}"
+                   Foreground="{DynamicResource InkBrush}"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Center" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194), même gabarit que les modules
+         précédents. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .page-header (:79-87). PageHeader n'expose ni sous-titre natif
+             ni surtitre à 2 lignes (Controls/PageHeader.cs : Title/Eyebrow/
+             Actions seulement) : le sous-titre text-small (:83) est donc posé
+             en TextBlock ordinaire juste après le contrôle, même solution
+             déjà appliquée ailleurs quand PageHeader ne porte pas tout le
+             contenu du page-header source. -->
+        <StackPanel>
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space6" />
+          </StackPanel.Margin>
+          <controls:PageHeader Title="Statistiques">
+            <controls:PageHeader.Eyebrow>
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconBarChart}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="Rapport pour le ministère" VerticalAlignment="Center" />
+              </StackPanel>
+            </controls:PageHeader.Eyebrow>
+            <controls:PageHeader.Actions>
+              <!-- "Exporter" (:86) : INERTE, aucun export réel — le title=
+                   HTML source devient ToolTip.Tip, comme le permet
+                   explicitement le brief de tâche. -->
+              <Button Classes="secondary"
+                      ToolTip.Tip="Une fois exporté, ce rapport est journalisé dans Documents comme les bulletins et reçus.">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Exporter" />
+                </StackPanel>
+              </Button>
+            </controls:PageHeader.Actions>
+          </controls:PageHeader>
+
+          <!-- Sous-titre text-small (:83). Classes="small" pose déjà
+               InkMutedBrush (Resources/Text.axaml:34-38), même couleur que
+               .text-small (design-system.css). -->
+          <TextBlock Classes="small"
+                     Text="Complexe Scolaire Le Sahel · année scolaire 2026-2027 — chiffres pour le rapport statistique annuel." />
+        </StackPanel>
+
+        <!-- .entry-toolbar (:90-138, design-system.css:381-383) : 4 champs
+             (Année scolaire/Cycle/Classe/Sexe) -> Grid ORDINAIRE à 4 colonnes
+             explicites, PAS Classes="form-grid" : Classes="form-grid"
+             déclenche GrilleFormulaire.AppliquerColonnes
+             (Controls/GrilleFormulaire.cs), qui fige en dur "colonnesVoulues"
+             à 1 (replié) ou 2 (déplié) — JAMAIS 4 — et RÉÉCRIT
+             ColumnDefinitions en conséquence dès le premier passage, quel que
+             soit ce que l'instance avait posé. Même piège déjà rencontré et
+             contourné en Phase F3 pour un toolbar à 3 champs
+             (Views/Notes/NotesView.axaml:80-99, commentaire complet). -->
+        <Border Classes="card card-pad">
+          <Border.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space6" />
+          </Border.Margin>
+          <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+            <!-- "Année scolaire" (:94-98) : "2026-2027" (:97, 3e option)
+                 sélectionnée -> index 2. -->
+            <controls:Field Grid.Column="0" Label="Année scolaire">
+              <ComboBox SelectedIndex="{Binding AnneeIndex}" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="2024-2025" />
+                <ComboBoxItem Content="2025-2026" />
+                <ComboBoxItem Content="2026-2027" />
+              </ComboBox>
+            </controls:Field>
+
+            <!-- "Cycle" (:105-109) : "Tous les cycles" -> index 0. -->
+            <controls:Field Grid.Column="1" Label="Cycle">
+              <ComboBox SelectedIndex="{Binding CycleIndex}" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="Tous les cycles" />
+                <ComboBoxItem Content="Collège" />
+                <ComboBoxItem Content="Lycée" />
+              </ComboBox>
+            </controls:Field>
+
+            <!-- "Classe" (:116-123) : "Toutes les classes" + les 11 classes
+                 déjà connues (mêmes libellés que ClassesListeView/Notes),
+                 "Toutes les classes" -> index 0. -->
+            <controls:Field Grid.Column="2" Label="Classe">
+              <ComboBox SelectedIndex="{Binding ClasseIndex}" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="Toutes les classes" />
+                <ComboBoxItem Content="6ème A" />
+                <ComboBoxItem Content="6ème B" />
+                <ComboBoxItem Content="5ème A" />
+                <ComboBoxItem Content="5ème B" />
+                <ComboBoxItem Content="4ème A" />
+                <ComboBoxItem Content="4ème B" />
+                <ComboBoxItem Content="3ème A" />
+                <ComboBoxItem Content="3ème B" />
+                <ComboBoxItem Content="2nde A" />
+                <ComboBoxItem Content="1ère A" />
+                <ComboBoxItem Content="Terminale A" />
+              </ComboBox>
+            </controls:Field>
+
+            <!-- "Sexe" (:130-134) : "Tous" -> index 0. -->
+            <controls:Field Grid.Column="3" Label="Sexe">
+              <ComboBox SelectedIndex="{Binding SexeIndex}" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="Tous" />
+                <ComboBoxItem Content="Filles" />
+                <ComboBoxItem Content="Garçons" />
+              </ComboBox>
+            </controls:Field>
+          </Grid>
+        </Border>
+
+        <!-- .stat-grid (design-system.css:355, :140-161) : 4 StatCard,
+             réutilisées telles quelles (Phase E1). -->
+        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="{DynamicResource Space4}">
+          <controls:StatCard Grid.Column="0"
+                              Label="Effectif total"
+                              Icon="{DynamicResource IconUsers}"
+                              Valeur="1 284"
+                              Delta="+18 depuis la rentrée"
+                              DeltaVariante="up" />
+          <controls:StatCard Grid.Column="1"
+                              Label="Nombre de classes"
+                              Icon="{DynamicResource IconLayers}"
+                              Valeur="11"
+                              Delta="8 Collège · 3 Lycée" />
+          <controls:StatCard Grid.Column="2"
+                              Label="Répartition filles / garçons"
+                              Icon="{DynamicResource IconUsers}"
+                              Valeur="48 % · 52 %"
+                              Delta="616 filles · 668 garçons" />
+          <!-- "Taux de réussite global" (:156-159) : la maquette source a un
+               vrai lien <a href="examens.html"> DANS le texte du delta, mais
+               StatCard.Delta est une simple string (aucun Inlines/Run exposé
+               par le gabarit, Resources/Controls/StatCard.axaml) —
+               SIMPLIFICATION ASSUMÉE ET DÉFINITIVE (contrairement à un écart
+               "à corriger plus tard") : texte reproduit en littéral plat,
+               sans lien cliquable ni couleur distincte pour "voir Examens",
+               plutôt que de modifier le gabarit partagé pour une seule
+               instance sur tout le projet — voir le rapport de tâche. -->
+          <controls:StatCard Grid.Column="3"
+                              Label="Taux de réussite global"
+                              Icon="{DynamicResource IconBarChart}"
+                              Valeur="76 %"
+                              Delta="Exemple — voir Examens" />
+        </Grid>
+
+        <!-- .dash-charts (:163-205, design-system.css:390 : grid 3fr/2fr) —
+             MÊME patron que TableauDeBordView.axaml:106-169 (marge haute
+             Space4 via RessourceEnMargeHaute). -->
+        <Grid ColumnDefinitions="3*,2*" ColumnSpacing="{DynamicResource Space4}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </Grid.Margin>
+
+          <!-- Carte gauche (3fr) "Taux de réussite par année" (:164-186).
+               Classes="chart-card" (design-system.css:390-391 : display:
+               grid, gap:space-4, align-content:start) -> StackPanel
+               Spacing=Space4 enveloppant les 4 enfants directs (titre, note,
+               MiniCourbe, légende), même transposition que TableauDeBordView. -->
+          <Border Grid.Column="0" Classes="card card-pad chart-card">
+            <StackPanel Spacing="{DynamicResource Space4}">
+              <TextBlock Text="Taux de réussite par année" Classes="card-title" />
+
+              <!-- .example-note (:181, statistiques.css:24-25 — NOUVEAU,
+                   mais page-scoped comme le documente le CSS lui-même : pas
+                   de Style partagé). Warn (:27, color:warn) ; icône
+                   IconAlertTriangle IconXs avec margin-top:2px propre
+                   (statistiques.css:28, .example-note .icon), littéral non
+                   tokenisé -> Margin="0,2,0,0". La marge haute Space1 propre
+                   à .example-note (:27, margin-top:space-1) s'AJOUTE à
+                   l'espacement Space4 de la StackPanel englobante (comme le
+                   gap d'un display:grid CSS, un margin sur l'un des enfants
+                   s'ajoute au gap plutôt que de le remplacer) : posée ici en
+                   Margin haute supplémentaire sur la StackPanel de la note. -->
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                <StackPanel.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space1" />
+                </StackPanel.Margin>
+                <controls:Icon Data="{DynamicResource IconAlertTriangle}"
+                               Size="{DynamicResource IconXs}"
+                               Foreground="{DynamicResource WarnBrush}"
+                               Margin="0,2,0,0" />
+                <!-- Lien "Examens" (:166) traité comme le reste du texte,
+                     même simplification assumée que le delta de la StatCard
+                     ci-dessus — pas de lien cliquable. -->
+                <TextBlock Classes="xs"
+                           Foreground="{DynamicResource WarnBrush}"
+                           TextWrapping="Wrap"
+                           Text="Données d'exemple — nécessite une table des résultats d'examens (non encore construite dans le schéma). Les résultats officiels sont saisis candidat par candidat depuis Examens." />
+              </StackPanel>
+
+              <!-- MiniCourbe à 2 séries (:167-180) : PointsSecondaires,
+                   nouvelle propriété (Phase F6, Controls/MiniCourbe.cs) —
+                   primaire=BEPC (Sage600Brush, fixe dans le contrôle),
+                   secondaire=BAC (InfoBrush, fixe dans le contrôle). Points
+                   copiés EXACTEMENT du viewBox SVG source (:169-177, aucun
+                   recalcul, voir StatistiquesViewModel.Points/
+                   PointsSecondaires). EtiquetteDebut/Fin="2024"/"2026" :
+                   l'étiquette du milieu "2025" (x=260, :179) n'existe pas
+                   comme propriété de MiniCourbe (contrôle scope=2 étiquettes
+                   depuis la Phase E1) — omission mineure assumée, cohérente
+                   avec la portée déjà fixée du contrôle. -->
+              <controls:MiniCourbe Points="{Binding Points}"
+                                    PointsSecondaires="{Binding PointsSecondaires}"
+                                    EtiquetteDebut="2024"
+                                    EtiquetteFin="2026" />
+
+              <!-- .chart-legend (:182-185, patron XAML brut de
+                   TableauDeBordView.axaml:144-166, PAS un contrôle partagé). -->
+              <StackPanel Spacing="{DynamicResource Space2}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                  <Border Grid.Column="0" Width="10" Height="10"
+                          CornerRadius="{DynamicResource RadiusXs}"
+                          Background="{DynamicResource Sage600Brush}" />
+                  <TextBlock Grid.Column="1" Classes="small" Text="BEPC (Collège)" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="85 %" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                  <Border Grid.Column="0" Width="10" Height="10"
+                          CornerRadius="{DynamicResource RadiusXs}"
+                          Background="{DynamicResource InfoBrush}" />
+                  <TextBlock Grid.Column="1" Classes="small" Text="BAC (Lycée général)" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="74 %" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                </Grid>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- Carte droite (2fr) "Effectif par sexe" (:188-204). -->
+          <Border Grid.Column="1" Classes="card card-pad chart-card">
+            <StackPanel Spacing="{DynamicResource Space4}">
+              <TextBlock Text="Effectif par sexe" Classes="card-title" />
+              <controls:Donut Segments="{Binding Segments}"
+                               TexteCentre="52 %"
+                               LibelleCentre="garçons"
+                               HorizontalAlignment="Center" />
+
+              <!-- .chart-legend (:200-203) : garçons puis filles, ordre du
+                   HTML source. -->
+              <StackPanel Spacing="{DynamicResource Space2}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                  <Border Grid.Column="0" Width="10" Height="10"
+                          CornerRadius="{DynamicResource RadiusXs}"
+                          Background="{DynamicResource Sage600Brush}" />
+                  <TextBlock Grid.Column="1" Classes="small" Text="Garçons" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="668" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                  <Border Grid.Column="0" Width="10" Height="10"
+                          CornerRadius="{DynamicResource RadiusXs}"
+                          Background="{DynamicResource InfoBrush}" />
+                  <TextBlock Grid.Column="1" Classes="small" Text="Filles" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="616" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                </Grid>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- .stats-row-2col (:207-239, statistiques.css:9 : grid 1fr/1fr,
+             margin-top:space-4). -->
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space4}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </Grid.Margin>
+
+          <!-- "Effectif par âge" (:208-217). Classes="card card-pad" SANS
+               "chart-card" (pas de display:grid+gap ici, contrairement à
+               .dash-charts ci-dessus) : h2.text-card-title et
+               ul.stat-bars ont chacun margin:0 en CSS source (reset :22/:27
+               design-system.css), donc littéralement AUCUN espacement entre
+               le titre et la première ligne — écart assumé : Space3 posé
+               explicitement en marge haute de l'ItemsControl, même patron
+               déjà établi par ExamensView.axaml (.table-scroll, brief F4)
+               pour la même situation (titre à margin:0 suivi directement
+               d'un enfant à margin:0, sans gap CSS explicite). -->
+          <Border Grid.Column="0" Classes="card card-pad" VerticalAlignment="Top">
+            <StackPanel>
+              <TextBlock Text="Effectif par âge" Classes="card-title" />
+              <ItemsControl ItemsSource="{Binding EffectifParAge}" ItemTemplate="{StaticResource GabaritLigneBarre}">
+                <ItemsControl.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space3" />
+                </ItemsControl.Margin>
+                <!-- .stat-bars (statistiques.css:16, display:grid;gap:space-3) :
+                     une seule colonne -> StackPanel Spacing=Space3 reproduit
+                     ce gap exactement. -->
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="{DynamicResource Space3}" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!-- "Effectif par classe" (:219-238) : 2 groupes (Collège 8 lignes,
+               Lycée 3 lignes) séparés par un titre .stat-bar-group-title
+               (statistiques.css:21-22, text-xs/ink-faint/weight-medium/
+               MAJUSCULES/letter-spacing:.02em — même traitement que doc-title
+               de la Phase F1 pour les majuscules+letter-spacing : Avalonia
+               TextBlock n'a pas d'équivalent de text-transform, donc texte en
+               majuscules directement dans le XAML ; LetterSpacing = em ×
+               taille-police-px = 0.02 × 12(TextXs) = 0.24, même calcul déjà
+               fait pour .doc-title, Resources/Utilitaires.axaml:331-347).
+
+               Marges (statistiques.css:21-22) : base "margin: space-1 0"
+               (haut=bas=space-1) PUIS ":not(:first-child) { margin-top:
+               space-2 }" — cette 2e règle s'applique aux DEUX titres ici
+               (h2.text-card-title est le VRAI premier enfant de la section,
+               donc ni "Collège" ni "Lycée" n'est jamais :first-child) :
+               vérifié en lisant le CSS littéralement plutôt que par analogie
+               avec ClassesListeView (qui utilise :first-of-type sur une
+               section-title JAMAIS précédée d'un titre de carte — sélecteur
+               et contexte différents). D'où Margin identique sur les deux
+               instances : haut=Space2, bas=Space1.
+
+               Margin="0,8,0,4" en dur plutôt qu'un converter : aucun des
+               converters de ce projet ne compose deux jetons DIFFÉRENTS en un
+               seul Thickness haut+bas indépendants (seuls
+               RessourceEnMargeVerticale, haut=bas égaux, et
+               RessourcesEnMargeHorizontaleEtBasse, horizontale+bas, haut
+               toujours nul, existent — voir le commentaire de tête de
+               ClassesListeView.axaml, même limite déjà documentée). 8 et 4
+               sont les valeurs exactes de Space2/Space1 (Resources/
+               Dimensions.axaml), pas des littéraux inventés — ni h2 ni les
+               ul.stat-bars adjacents ne portent de marge propre (margin:0),
+               donc rien ne s'additionne à cette valeur côté Avalonia
+               (contrairement à un margin CSS qui, lui, collationnerait avec
+               un voisin non nul). -->
+          <Border Grid.Column="1" Classes="card card-pad" VerticalAlignment="Top">
+            <StackPanel>
+              <TextBlock Text="Effectif par classe" Classes="card-title" />
+
+              <TextBlock Text="COLLÈGE"
+                         FontSize="{DynamicResource TextXs}"
+                         FontWeight="{DynamicResource WeightMedium}"
+                         Foreground="{DynamicResource InkFaintBrush}"
+                         LetterSpacing="0.24"
+                         Margin="0,8,0,4" />
+              <ItemsControl ItemsSource="{Binding EffectifClasseCollege}" ItemTemplate="{StaticResource GabaritLigneBarre}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="{DynamicResource Space3}" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+
+              <TextBlock Text="LYCÉE"
+                         FontSize="{DynamicResource TextXs}"
+                         FontWeight="{DynamicResource WeightMedium}"
+                         Foreground="{DynamicResource InkFaintBrush}"
+                         LetterSpacing="0.24"
+                         Margin="0,8,0,4" />
+              <ItemsControl ItemsSource="{Binding EffectifClasseLycee}" ItemTemplate="{StaticResource GabaritLigneBarre}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="{DynamicResource Space3}" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

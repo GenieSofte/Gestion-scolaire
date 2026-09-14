@@ -1,0 +1,77 @@
+using GenieSoft.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace GenieSoft.Infrastructure.Persistence;
+
+public sealed class GenieSoftDbContext : DbContext
+{
+    public GenieSoftDbContext(DbContextOptions<GenieSoftDbContext> options) : base(options)
+    {
+    }
+
+    public DbSet<Pays> Pays => Set<Pays>();
+    public DbSet<Etablissement> Etablissements => Set<Etablissement>();
+    public DbSet<Utilisateur> Utilisateurs => Set<Utilisateur>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<Permission> Permissions => Set<Permission>();
+    public DbSet<UtilisateurRole> UtilisateurRoles => Set<UtilisateurRole>();
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<JournalAudit> JournauxAudit => Set<JournalAudit>();
+    public DbSet<AnneeScolaire> AnneesScolaires => Set<AnneeScolaire>();
+    public DbSet<TypeFiliere> TypesFilieres => Set<TypeFiliere>();
+    public DbSet<Filiere> Filieres => Set<Filiere>();
+    public DbSet<StatutEnseignant> StatutsEnseignants => Set<StatutEnseignant>();
+    public DbSet<Enseignant> Enseignants => Set<Enseignant>();
+    public DbSet<Matiere> Matieres => Set<Matiere>();
+    public DbSet<NiveauClasse> NiveauxClasses => Set<NiveauClasse>();
+    public DbSet<Classe> Classes => Set<Classe>();
+    public DbSet<AffectationEnseignant> AffectationsEnseignants => Set<AffectationEnseignant>();
+    public DbSet<EtablissementCycleActif> EtablissementsCyclesActifs => Set<EtablissementCycleActif>();
+    public DbSet<StatutEleve> StatutsEleves => Set<StatutEleve>();
+    public DbSet<Eleve> Eleves => Set<Eleve>();
+    public DbSet<Inscription> Inscriptions => Set<Inscription>();
+    public DbSet<PeriodeNotation> PeriodesNotation => Set<PeriodeNotation>();
+    public DbSet<CoefficientMatiere> CoefficientsMatiere => Set<CoefficientMatiere>();
+    public DbSet<BaremeNotation> BaremesNotation => Set<BaremeNotation>();
+    public DbSet<TypeEvaluation> TypesEvaluation => Set<TypeEvaluation>();
+    public DbSet<Evaluation> Evaluations => Set<Evaluation>();
+    public DbSet<Note> Notes => Set<Note>();
+    public DbSet<JournalAuditNotes> JournalAuditNotes => Set<JournalAuditNotes>();
+    public DbSet<Tuteur> Tuteurs => Set<Tuteur>();
+    public DbSet<EleveTuteur> ElevesTuteurs => Set<EleveTuteur>();
+    public DbSet<TypeDocument> TypesDocument => Set<TypeDocument>();
+    public DbSet<DocumentEleve> DocumentsEleve => Set<DocumentEleve>();
+    public DbSet<HistoriqueScolaire> HistoriquesScolaires => Set<HistoriqueScolaire>();
+    public DbSet<HistoriqueStatutEleve> HistoriquesStatutsEleves => Set<HistoriqueStatutEleve>();
+    public DbSet<MotifAbsence> MotifsAbsence => Set<MotifAbsence>();
+    public DbSet<Presence> Presences => Set<Presence>();
+    public DbSet<AutorisationSortie> AutorisationsSortie => Set<AutorisationSortie>();
+    public DbSet<AlerteAbsence> AlertesAbsence => Set<AlerteAbsence>();
+    public DbSet<TypeIncident> TypesIncident => Set<TypeIncident>();
+    public DbSet<IncidentDisciplinaire> IncidentsDisciplinaires => Set<IncidentDisciplinaire>();
+    public DbSet<TypeSanction> TypesSanction => Set<TypeSanction>();
+    public DbSet<Sanction> Sanctions => Set<Sanction>();
+    public DbSet<SynthesePeriodeEleve> SynthesesPeriodeEleve => Set<SynthesePeriodeEleve>();
+    public DbSet<TypeFrais> TypesFrais => Set<TypeFrais>();
+    public DbSet<PeriodeFrais> PeriodesFrais => Set<PeriodeFrais>();
+    public DbSet<ModePaiement> ModesPaiement => Set<ModePaiement>();
+    public DbSet<Echeancier> Echeanciers => Set<Echeancier>();
+    public DbSet<Recu> Recus => Set<Recu>();
+    public DbSet<Paiement> Paiements => Set<Paiement>();
+    public DbSet<GabaritBulletin> GabaritsBulletin => Set<GabaritBulletin>();
+    public DbSet<Bulletin> Bulletins => Set<Bulletin>();
+    public DbSet<LigneBulletin> LignesBulletin => Set<LigneBulletin>();
+    public DbSet<SyntheseBulletin> SynthesesBulletin => Set<SyntheseBulletin>();
+    public DbSet<SyntheseFinanciereEleve> SynthesesFinancieresEleve => Set<SyntheseFinanciereEleve>();
+    public DbSet<Appareil> Appareils => Set<Appareil>();
+    public DbSet<JournalSynchronisation> JournauxSynchronisation => Set<JournalSynchronisation>();
+    public DbSet<JournalConflit> JournauxConflit => Set<JournalConflit>();
+    public DbSet<CreneauEdt> CreneauxEdt => Set<CreneauEdt>();
+    public DbSet<DocumentGenere> DocumentsGeneres => Set<DocumentGenere>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(GenieSoftDbContext).Assembly);
+        base.OnModelCreating(modelBuilder);
+    }
+}

@@ -1,0 +1,5 @@
+/* Écran Journal d'audit — UC-016 (Domaine 26, Sécurité). Strictement en
+   lecture seule : aucune case à cocher, aucune action de ligne, aucun export
+   (le F.2 n'accorde que « Consulter » sur la ressource Audit, jamais
+   « Exporter »). Réutilise entièrement .data-table/.banner/.badge déjà
+   partagés — aucune règle propre à cet écran pour l'instant. */

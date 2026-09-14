@@ -1,0 +1,63 @@
+using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Application.SynthesesFinancieres;
+using GenieSoft.Domain.Interfaces;
+using MediatR;
+
+namespace GenieSoft.Application.Recus.Commands.AnnulerRecu;
+
+public sealed class AnnulerRecuHandler : IRequestHandler<AnnulerRecuCommand, Unit>
+{
+    private readonly IRecuRepository _recus;
+    private readonly IPaiementRepository _paiements;
+    private readonly IEcheancierRepository _echeanciers;
+    private readonly ISyntheseFinanciereEleveRepository _syntheses;
+    private readonly IUnitOfWork _uow;
+
+    public AnnulerRecuHandler(
+        IRecuRepository recus, IPaiementRepository paiements, IEcheancierRepository echeanciers,
+        ISyntheseFinanciereEleveRepository syntheses, IUnitOfWork uow)
+    {
+        _recus = recus;
+        _paiements = paiements;
+        _echeanciers = echeanciers;
+        _syntheses = syntheses;
+        _uow = uow;
+    }
+
+    public async Task<Unit> Handle(AnnulerRecuCommand request, CancellationToken ct)
+    {
+        var recu = await _recus.ObtenirParIdAsync(request.RecuId, request.EtablissementId, ct);
+        if (recu is null)
+            throw new RessourceReferenceeIntrouvableException("reçu");
+
+        var maintenant = DateTime.UtcNow;
+
+        // Lève DomainException si déjà annulé — garde-fou load-bearing contre la double-soustraction ci-dessous.
+        recu.Annuler(request.MotifAnnulation, maintenant);
+
+        if (recu.PaiementId.HasValue)
+        {
+            var paiement = await _paiements.ObtenirParIdAsync(recu.PaiementId.Value, request.EtablissementId, ct);
+            if (paiement is not null)
+            {
+                var echeancier = await _echeanciers.ObtenirParIdAsync(paiement.EcheancierId, request.EtablissementId, ct);
+                if (echeancier is not null)
+                {
+                    echeancier.RetirerPaiement(paiement.Montant, maintenant);
+
+                    var tousEcheanciers = await _echeanciers.ObtenirTousAsync(request.EtablissementId, ct);
+                    var echeanciersEleve = tousEcheanciers.Where(e => e.EleveId == recu.EleveId).ToList();
+                    var (totalDu, totalPaye, soldeRestant, statut) = SyntheseFinanciereCalculateur.Calculer(echeanciersEleve);
+
+                    var synthesesExistantes = await _syntheses.ObtenirTousAsync(request.EtablissementId, ct);
+                    var syntheseExistante = synthesesExistantes.FirstOrDefault(s => s.EleveId == recu.EleveId);
+                    syntheseExistante?.Recalculer(totalDu, totalPaye, soldeRestant, statut, maintenant);
+                }
+            }
+        }
+
+        await _uow.EnregistrerAsync(ct);
+
+        return Unit.Value;
+    }
+}

@@ -1,0 +1,434 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:conv="using:GenieSoft.Client.Converters"
+        xmlns:ctrl="using:GenieSoft.Client.Controls">
+
+  <!-- Trouvé par l'auto-revue du plan (tâche 2b) : l'anneau de focus global
+       et les utilitaires de mise en page que la maquette emploie partout
+       (design-system.css:37-57 et :255-299), mais qu'aucune tâche de
+       composant ne possédait. -->
+
+  <Styles.Resources>
+    <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+    <conv:RessourceEnMargeHaute x:Key="RessourceEnMargeHaute" />
+    <!-- Réutilisé ci-dessous (section DocSheet, §14) pour un Padding, pas
+         seulement un Margin : le converter ne connaît que la forme du
+         Thickness qu'il produit (0,0,0,d), pas la propriété qui le consomme
+         — aucune raison d'écrire un second converter identique juste pour
+         changer de nom. -->
+    <conv:RessourceEnMargeBasse x:Key="RessourceEnMargeBasse" />
+  </Styles.Resources>
+
+  <!-- Anneau de focus global (:focus-visible), design-system.css:37-42.
+
+       Le CSS (recopié en substance ; le nom des variables CSS emploie deux
+       tirets consécutifs, exclus ici pour rester un commentaire XML valide) :
+       ":focus" retire l'anneau natif du navigateur, puis ":focus-visible" en
+       repose un propre : 2px pleins à la couleur "focus-ring" (jeton
+       FocusRingBrush), décalé de 2px, au rayon "radius-control" (jeton
+       RadiusControl).
+
+       Avalonia n'a pas d'« outline » CSS, mais il porte déjà, en propre, la
+       distinction focus / focus-visible : InputElement calcule un état interne
+       de « focus visible » selon que le focus est arrivé par clavier
+       (NavigationMethod.Tab / Directional) ou par pointeur
+       (NavigationMethod.Pointer), et l'expose comme pseudo-classe de
+       sélecteur ":focus-visible" — vérifié par désassemblage de
+       Avalonia.Base.dll 12.1.2 (constantes ":focus", ":focus-visible",
+       ":focus-within" et enum NavigationMethod{Unspecified,Tab,Directional,
+       Pointer}), puis confirmé par le test ci-dessous (clavier -> anneau,
+       pointeur -> rien).
+
+       MÉCANISME CHOISI : Control.FocusAdorner / AdornerLayer.DefaultFocusAdorner
+       plutôt qu'un Setter de BorderBrush/Background. C'est la voie que le
+       framework réserve lui-même à cet usage (présente dans
+       Avalonia.Controls.dll comme dans Avalonia.Themes.Fluent.dll, sous la
+       même paire de noms) : un Border dessiné par la couche d'adorners,
+       au-dessus du contrôle, complètement indépendant de son propre gabarit.
+       Posé UNE FOIS ici, au niveau de AdornerLayer (un par TopLevel), il
+       s'applique à tout contrôle focusable du projet sans qu'aucun gabarit
+       de composant n'ait à le répéter — et surtout sans jamais toucher
+       BorderBrush ni Background. C'est le point important : les tâches 3 à 5
+       de ce plan (Button, TextBox/ComboBox, CheckBox/RadioButton/ToggleSwitch)
+       posent chacune leurs propres Setters de BorderBrush/Background par
+       pseudo-classe (:pointerover, :disabled, .primary, .secondary…). Un
+       anneau qui vivrait sur BorderBrush serait un Setter parmi d'autres et
+       perdrait la bataille de priorité au moment focus — silencieusement,
+       sans qu'un survol manuel au clavier ne le révèle avant longtemps. Un
+       adorner ne rentre jamais en collision avec ces Setters : il peint sur
+       une couche à part.
+
+       Un FocusAdorner par instance de contrôle (Control.FocusAdorner) existe
+       aussi, mais il faudrait le reposer sur CHAQUE ControlTheme à venir : le
+       défaut global de AdornerLayer couvre tout, y compris les contrôles que
+       ce plan n'a pas encore stylés.
+
+       Le disque de 2px + décalage de 2px n'a pas de jeton P1 dédié (seul le
+       1px de la tâche 4, sur les champs de saisie, est nommé comme
+       exception) : ils sont recopiés en dur depuis design-system.css:39-41,
+       comme le seuil de 640px de .form-grid plus bas. Le Margin négatif
+       (-4) est la traduction géométrique de outline-offset(2) + largeur(2) :
+       l'anneau doit commencer 2px hors du contrôle et faire 2px d'épaisseur,
+       donc le cadre qui le porte doit dépasser le contrôle de 2+2 = 4px de
+       chaque côté.
+
+       AdornerLayer.IsClipEnabled="False" est nécessaire ici et n'est pas
+       cosmétique : cette propriété attachée vaut True par défaut pour tout
+       adorner (AdornerLayer.cs, IsClipEnabledProperty), et son effet est de
+       réduire le Clip de l'adorner aux bornes exactes du contrôle adossé —
+       or l'anneau entier vit hors de ces bornes, dans la zone que le Margin
+       négatif ci-dessus ouvre. Sans ce False, le tracé du Border est
+       intégralement rogné et rien ne s'affiche jamais (constaté : le test
+       ci-dessous échouait silencieusement, sans aucune exception, tant que
+       ce Setter était absent — l'adorner était bien créé et posé, seul son
+       rendu était invisible). -->
+  <Style Selector="AdornerLayer">
+    <Setter Property="DefaultFocusAdorner">
+      <Setter.Value>
+        <FocusAdornerTemplate>
+          <Border BorderBrush="{DynamicResource FocusRingBrush}"
+                  BorderThickness="2"
+                  CornerRadius="{DynamicResource RadiusControl}"
+                  Margin="-4"
+                  IsHitTestVisible="False"
+                  AdornerLayer.IsClipEnabled="False" />
+        </FocusAdornerTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- ================= .u-truncate (design-system.css:55) ================= -->
+  <Style Selector="TextBlock.truncate">
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+
+  <!-- ================= .u-hidden-visually (design-system.css:51-54) =================
+       Reste dans l'arbre visuel (donc atteignable par l'automation / les
+       lecteurs d'écran) mais n'occupe visuellement rien : 1x1px, opacité
+       nulle, non cliquable. JAMAIS IsVisible=False, qui retirerait le
+       contrôle de l'arbre et le rendrait invisible aux lecteurs d'écran —
+       exactement l'inverse du rôle de cette classe. -->
+  <Style Selector=":is(Control).hidden-visually">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+
+  <!-- ================= .skip-link (design-system.css:43-46) =================
+       Lien d'évitement : posé hors écran vers le haut, ramené à Space2 du
+       bord quand il prend le focus. Suppose un parent Canvas (Canvas.Left /
+       Canvas.Top ne s'appliquent qu'à un enfant direct de Canvas) : c'est la
+       traduction directe de "position: absolute" du CSS, qui suppose lui
+       aussi un ancêtre positionné.
+
+       Le -48 du repos est la négation de Space12 (48px, Dimensions.axaml) :
+       Thickness/les propriétés Canvas.Top sont des double simples, donc
+       Space2 se lie directement en DynamicResource pour l'état focus, mais
+       Avalonia n'offre aucune extension de négation de ressource en XAML —
+       -48 est recopié en dur plutôt que deviné, avec cette note pour trace. -->
+  <Style Selector="Button.skip-link">
+    <Setter Property="Canvas.Left" Value="{DynamicResource Space2}" />
+    <Setter Property="Canvas.Top" Value="-48" />
+    <Setter Property="Background" Value="{DynamicResource Sage600Brush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PaperBrush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space4,Space2" />
+    </Setter>
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Canvas.Top" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.skip-link:focus-visible">
+    <Setter Property="Canvas.Top" Value="{DynamicResource Space2}" />
+  </Style>
+
+  <!-- ================= .form-grid / .field, deux tirets, full (design-system.css:255-257) =================
+       Deux colonnes égales, écart Space4. Le repli à une colonne sous 640px
+       (ligne 256, seuil propre à cette grille — ce n'est PAS un des points
+       de rupture D3 du projet, 1024/767, qui n'existent qu'au plan P3) est
+       implémenté ici même, par le comportement attaché GrilleFormulaire
+       (Controls/GrilleFormulaire.cs), lié à la largeur mesurée du Grid — pas
+       de nouvelle classe de taille, seulement sa propre largeur réelle.
+
+       ColumnDefinitions n'est setté nulle part ici : ce n'est PAS un
+       AvaloniaProperty (Avalonia refuse tout Setter de Style qui le cible),
+       seul RowSpacing/ColumnSpacing le sont. D'où le détour par
+       GrilleFormulaire.EstActif, qui est lui bien stylable. -->
+  <Style Selector="Grid.form-grid">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource Space4}" />
+    <!-- Le "gap" du CSS pose la même valeur (Space4) sur les deux axes -->
+    <Setter Property="RowSpacing" Value="{DynamicResource Space4}" />
+    <Setter Property="ctrl:GrilleFormulaire.EstActif" Value="True" />
+  </Style>
+
+  <!-- Le nom CSS d'origine (BEM, deux tirets consécutifs) devient field-full
+       ici, un seul tiret — même convention que les autres classes de ce
+       fichier, et nécessaire pour rester un commentaire XML valide. form-grid ne compte
+       jamais plus de deux colonnes : un ColumnSpan de 2 couvre le cas
+       replié (une seule colonne, le span est simplement borné par Grid) et
+       le cas déplié (les deux). -->
+  <Style Selector="Border.field-full">
+    <Setter Property="Grid.ColumnSpan" Value="2" />
+  </Style>
+
+  <!-- ================= .role-grid (design-system.css:299) =================
+       Rangée de cases à cocher qui s'enroule : WrapPanel horizontal,
+       ItemSpacing (écart entre éléments d'une même ligne) = Space5,
+       LineSpacing (écart entre lignes) = Space1 — exactement gap: space-1
+       space-5 du CSS (row-gap puis column-gap).
+
+       Le Space2 de marge haute passe par le même contournement que le
+       Padding de .skip-link ci-dessus (RessourceEnMargeHaute plutôt qu'un
+       x:Arguments de Thickness) : les trois autres côtés valent à zéro
+       — zéro n'est pas une valeur du design system, c'est l'absence de
+       marge sur ces côtés). -->
+  <Style Selector="WrapPanel.role-grid">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="ItemSpacing" Value="{DynamicResource Space5}" />
+    <Setter Property="LineSpacing" Value="{DynamicResource Space1}" />
+    <Setter Property="Margin">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnMargeHaute}"
+               ConverterParameter="Space2" />
+    </Setter>
+  </Style>
+
+  <!-- ================= .card / .card-pad (design-system.css:352-353, §8) =================
+       Primitive de la tâche « coquille + primitives » (P2a) : un conteneur
+       simple, sans ControlTheme dédié — deux classes de style sur Border,
+       combinables (Border Classes="card card-pad"), au même titre que les
+       classes .truncate/.hidden-visually/.skip-link ci-dessus. Posées ici
+       plutôt que dans un nouveau fichier : Utilitaires.axaml est déjà le
+       point de chute des classes de style qui n'appartiennent à aucun
+       ControlTheme de composant (voir son commentaire de tête), et .card
+       n'en a pas besoin — un Border seul suffit, comme .card-title
+       (Resources/Text.axaml) suffit à TextBlock.
+
+       Padding="Space4,Space4" (uniforme) : RessourcesEnEpaisseurHorizontaleVerticale
+       attend (horizontale,verticale) — passer deux fois la même clé donne
+       les quatre côtés égaux sans qu'un nouveau converter ne soit
+       nécessaire (Avalonia refuse toujours un DynamicResource par champ de
+       Thickness en XAML pur, AVLN3000, même piège que les classes
+       ci-dessus). -->
+  <Style Selector="Border.card">
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusCard}" />
+  </Style>
+  <Style Selector="Border.card-pad">
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space4,Space4" />
+    </Setter>
+  </Style>
+
+  <!-- ================= DocSheet : .doc-sheet/.doc-letterhead/.doc-etab-name/
+       .doc-etab-detail/.doc-title-row/.doc-title/.doc-period
+       (design-system.css:680-690, §14 "Documents imprimables") =================
+       Première consommatrice : les 2 écrans d'emploi du temps (tâche F1,
+       Phase F). Posé ici, comme .card/.card-pad ci-dessus : un habillage de
+       conteneur/texte sans ControlTheme dédié, seulement des classes de
+       style sur Border/TextBlock/StackPanel — car la Phase G (bulletin,
+       certificat, reçu, carte scolaire) RÉUTILISERA CE PATRON TEL QUEL.
+       Chaque classe est autosuffisante (elle pose elle-même sa police/couleur
+       complète, jamais seulement un différentiel par-dessus .xs/.small) :
+       un futur appelant de Phase G n'a qu'à écrire Classes="doc-etab-detail"
+       sans se souvenir d'y ajouter aussi "xs" en combinaison.
+
+       .doc-info-grid (:689) N'A PAS sa propre Style ici : la seule règle
+       qu'ajoute cette classe par rapport à .info-grid (déjà répliqué en XAML
+       inline dans ElevesFicheView.axaml, jamais promu en Style partagé lui
+       non plus) est margin-bottom:space-6. Dupliquer .info-grid ici pour n'y
+       ajouter qu'un Margin serait plus de code que le poser directement sur
+       l'instance (voir EmploiDuTempsView.axaml) — d'autant que .info-grid
+       pose lui-même margin-top:space-3, qui SE COLLAPSERAIT en CSS avec le
+       margin-bottom:space-6 du doc-letterhead qui précède toujours ce grid
+       dans doc-sheet (la plus grande des deux valeurs gagne, soit 24px) ;
+       Avalonia n'a pas de collapse de marges, donc reposer ce margin-top
+       ici additionnerait 12px en trop. Ne poser QUE le margin-bottom sur
+       l'instance reproduit exactement le rendu du navigateur. -->
+  <Style Selector="Border.doc-sheet">
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusCard}" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space8,Space8" />
+    </Setter>
+    <!-- max-width:840px (:680) : littéral non tokenisé, propre à ce gabarit
+         de document (ni ContentMax=1280 ni aucune autre largeur du design
+         system ne vaut 840). -->
+    <Setter Property="MaxWidth" Value="840" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+
+  <!-- .doc-letterhead (:682) : centré, filet bas 2px InkBrush — PAS LineBrush,
+       la maquette source pose explicitement border-bottom:2px solid, couleur
+       "ink" (deux tirets consécutifs exclus ici, comme ailleurs dans ce
+       fichier, pour rester un commentaire XML valide), un filet plus marqué
+       que le 1px LineBrush habituel des tableaux/cartes. InkBrush est la
+       ressource de base la plus sombre de l'échelle ink (Theme.Light/
+       Dark.axaml:12), déjà utilisée ailleurs pour du texte jamais pour un
+       filet — vérifié par recherche dans Resources/*.axaml avant de la
+       choisir : aucune ressource "InkLineBrush" ou apparentée n'existe,
+       InkBrush est bien celle que le CSS nomme "ink" (même exclusion de
+       tirets consécutifs qu'au-dessus).
+       Padding bas (space-4, avant le filet) + Margin bas (space-6, après)
+       via le même converter RessourceEnMargeBasse réutilisé pour les deux
+       propriétés (voir Styles.Resources ci-dessus). Le HorizontalAlignment
+       Center et le TextAlignment Center des TextBlock enfants sont posés
+       par écran appelant (StackPanel hôte), pas ici : Border n'a qu'un seul
+       enfant, il ne peut pas lui-même centrer plusieurs paragraphes. -->
+  <Style Selector="Border.doc-letterhead">
+    <Setter Property="BorderBrush" Value="{DynamicResource InkBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnMargeBasse}"
+               ConverterParameter="Space4" />
+    </Setter>
+    <Setter Property="Margin">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnMargeBasse}"
+               ConverterParameter="Space6" />
+    </Setter>
+  </Style>
+
+  <!-- .doc-etab-name (:683). -->
+  <Style Selector="TextBlock.doc-etab-name">
+    <Setter Property="FontSize" Value="{DynamicResource TextLg}" />
+    <Setter Property="FontWeight" Value="{DynamicResource WeightSemibold}" />
+  </Style>
+
+  <!-- .doc-etab-detail (:684) : margin-top:2px, littéral non tokenisé (comme
+       les .contact-text p + p d'ElevesFicheView.axaml). -->
+  <Style Selector="TextBlock.doc-etab-detail">
+    <Setter Property="FontSize" Value="{DynamicResource TextXs}" />
+    <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+    <Setter Property="Margin" Value="0,2,0,0" />
+  </Style>
+
+  <!-- .doc-title-row (:686, margin-top:space-4). -->
+  <Style Selector="StackPanel.doc-title-row">
+    <Setter Property="Margin">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnMargeHaute}"
+               ConverterParameter="Space4" />
+    </Setter>
+  </Style>
+
+  <!-- .doc-title (:687) : MAJUSCULES + letter-spacing 0.04em. Avalonia
+       TextBlock n'a pas d'équivalent de text-transform:uppercase (vérifié :
+       aucune propriété de ce nom sur TextBlock/Run dans Avalonia.Controls),
+       donc le texte est écrit directement en majuscules dans le XAML
+       appelant (EmploiDuTempsView.axaml/EmploiDuTempsEnseignantView.axaml) —
+       plus simple qu'un convertisseur pour cette seule paire d'écrans, comme
+       le permet explicitement le brief.
+       LetterSpacing : l'échelle Avalonia n'est PAS le millième d'em supposé
+       par le brief, mais un nombre de unités de dessin identique à FontSize
+       (vérifié sur les 2 seuls précédents du projet, Resources/Text.axaml:14
+       et :51 — "-0.01em" à 21px de fonte y vaut -0.21, à 26px vaut -0.26 :
+       LetterSpacing = em * taille-de-fonte-px). Ici 0.04em à TextMd (16px)
+       vaut donc 0.04 * 16 = 0.64. -->
+  <Style Selector="TextBlock.doc-title">
+    <Setter Property="FontSize" Value="{DynamicResource TextMd}" />
+    <Setter Property="FontWeight" Value="{DynamicResource WeightSemibold}" />
+    <Setter Property="LetterSpacing" Value="0.64" />
+  </Style>
+
+  <!-- .doc-period (:689) : margin-top:2px, même littéral non tokenisé que
+       .doc-etab-detail ci-dessus. -->
+  <Style Selector="TextBlock.doc-period">
+    <Setter Property="FontSize" Value="{DynamicResource TextSm}" />
+    <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+    <Setter Property="Margin" Value="0,2,0,0" />
+  </Style>
+
+  <!-- ================= DocSignatures (extension de DocSheet ci-dessus) :
+       .doc-signatures/.doc-signature/.doc-signature-line
+       (design-system.css:692-694, MÊME §14 "Documents imprimables" que la
+       section DocSheet précédente) =================
+       bulletin.css:1-3 documente lui-même ce partage : la mise en page
+       "feuille imprimable" (.doc-sheet, .doc-letterhead, signatures,
+       @media print) est générique — "partagée avec le reçu". Phase F1
+       (emploi du temps) n'avait eu besoin que de l'en-tête (doc-letterhead/
+       doc-info-grid) : ses deux écrans n'ont pas de pied de page à
+       signatures. Le bulletin (tâche G2, Phase G) est le premier écran à en
+       avoir besoin ; le reçu/certificat/carte scolaire (G3-G5 à venir) le
+       réutiliseront tel quel — une vraie extension du patron partagé, pas
+       un ajout page-scoped. Même idiome que le reste de cette section :
+       classes de style sur Grid/StackPanel/Border, aucun ControlTheme
+       dédié. -->
+
+  <!-- .doc-signatures (:692) : grid CSS 3 colonnes égales (repeat(3, 1fr)),
+       gap space-6, margin-top space-16 (le plus grand espacement de
+       Dimensions.axaml — cohérent avec un pied de page volontairement très
+       détaché du reste du document). Un Grid Avalonia à 3 colonnes *,*,*
+       plutôt qu'un StackPanel horizontal à espacement uniforme : le CSS
+       source pose 3 colonnes de largeur STRICTEMENT ÉGALE, un vrai patron
+       de grille (chaque .doc-signature doit occuper le même tiers, pas
+       seulement être espacé de ses voisins).
+       ColumnDefinitions N'EST PAS posé ici (essayé, échoue à la compilation :
+       AVLN3000 "ColumnDefinitions is not an AvaloniaProperty" — c'est une
+       propriété CLR ordinaire sur Grid, pas une AvaloniaProperty, donc un
+       Setter de Style ne peut pas la cibler). Même limite que TOUS les
+       autres Grid de ce projet (ex. ElevesFicheView/NotesView pour leurs
+       .simple-table, EmploiDuTempsView pour son tableau horaire) : chaque
+       écran appelant pose ColumnDefinitions="*,*,*" directement sur son
+       instance de Grid.doc-signatures. -->
+  <Style Selector="Grid.doc-signatures">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource Space6}" />
+    <Setter Property="Margin">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnMargeHaute}"
+               ConverterParameter="Space16" />
+    </Setter>
+  </Style>
+
+  <!-- .doc-signature (:693) : text-align:center. Un StackPanel, pas un
+       Border : chaque signature empile verticalement 2 enfants (le filet
+       .doc-signature-line puis la légende texte), et Border ne peut
+       accueillir qu'UN SEUL enfant direct. HorizontalAlignment=Center
+       centre ce StackPanel dans sa colonne du Grid.doc-signatures ci-dessus ;
+       le TextAlignment=Center du TextBlock de légende est posé par l'écran
+       appelant (même convention que .doc-letterhead plus haut dans ce
+       fichier, voir son commentaire : Border/StackPanel n'a qu'un enfant
+       direct à centrer, jamais le texte interne de ses descendants). -->
+  <Style Selector="StackPanel.doc-signature">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+
+  <!-- .doc-signature-line (:694) : filet plein de 1px, LineStrongBrush —
+       PAS LineBrush, même raisonnement que .doc-letterhead ci-dessus
+       (BorderBrush=InkBrush) : la maquette source distingue explicitement
+       "line" (filets discrets de tableaux/cartes) de "line-strong" (plus
+       marqué, ex. bordures de champs de formulaire) — une ligne À SIGNER
+       doit rester visible même imprimée en niveaux de gris, donc le filet
+       renforcé. Un Border vide de Height=1 avec Background plein (pas
+       BorderThickness="0,0,0,1" comme les filets de tableau du reste du
+       projet) : .doc-signature-line n'entoure aucun contenu, c'est
+       elle-même le trait, donc Background est la propriété correcte, pas
+       une bordure. Margin bas space-2 via RessourceEnMargeBasse, même
+       converter que .doc-letterhead ci-dessus. -->
+  <Style Selector="Border.doc-signature-line">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource LineStrongBrush}" />
+    <Setter Property="Margin">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnMargeBasse}"
+               ConverterParameter="Space2" />
+    </Setter>
+  </Style>
+
+</Styles>

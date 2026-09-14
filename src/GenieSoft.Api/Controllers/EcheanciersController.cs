@@ -1,0 +1,57 @@
+using GenieSoft.Api.Authorization;
+using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.Echeanciers.Commands.CreerEcheancier;
+using GenieSoft.Application.Echeanciers.Queries.ObtenirEcheanciers;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GenieSoft.Api.Controllers;
+
+/// <summary>Gère les échéanciers de paiement des frais scolaires pour les élèves.</summary>
+[ApiController]
+[Route("api/echeanciers")]
+public sealed class EcheanciersController : ControllerBase
+{
+    private readonly ISender _mediateur;
+    private readonly ICurrentUserService _utilisateurCourant;
+
+    /// <summary>Initialise une nouvelle instance de <see cref="EcheanciersController"/>.</summary>
+    public EcheanciersController(ISender mediateur, ICurrentUserService utilisateurCourant)
+    {
+        _mediateur = mediateur;
+        _utilisateurCourant = utilisateurCourant;
+    }
+
+    /// <summary>Liste les échéanciers de l'établissement courant. Requiert la permission "echeancier.consulter".</summary>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>La liste des échéanciers correspondants.</returns>
+    [HttpGet]
+    [RequierPermission("echeancier.consulter")]
+    public async Task<ActionResult<IReadOnlyList<EcheancierDto>>> ObtenirListe(CancellationToken ct)
+    {
+        var resultat = await _mediateur.Send(new ObtenirEcheanciersQuery(_utilisateurCourant.EtablissementId!.Value), ct);
+        return Ok(resultat);
+    }
+
+    /// <summary>Enregistre un nouvel échéancier pour un élève. Retourne 404 si l'élève n'existe pas dans l'établissement courant. Requiert la permission "echeancier.creer".</summary>
+    /// <param name="requete">Les données de l'échéancier à créer.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>L'identifiant de l'échéancier créé.</returns>
+    [HttpPost]
+    [RequierPermission("echeancier.creer")]
+    public async Task<ActionResult<Guid>> Creer(CreerEcheancierRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new CreerEcheancierCommand(
+            _utilisateurCourant.EtablissementId!.Value, requete.EleveId, requete.TypeFraisId, requete.PeriodeFraisId, requete.MontantTotal, requete.Echeance);
+        var id = await _mediateur.Send(commande, ct);
+        return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
+    }
+}
+
+/// <summary>Corps de la requête pour créer un échéancier.</summary>
+/// <param name="EleveId">Identifiant de l'élève concerné.</param>
+/// <param name="TypeFraisId">Identifiant du type de frais.</param>
+/// <param name="PeriodeFraisId">Identifiant de la période de frais.</param>
+/// <param name="MontantTotal">Montant total de l'échéancier.</param>
+/// <param name="Echeance">Date d'échéance du paiement (optionnelle).</param>
+public sealed record CreerEcheancierRequeteApi(Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance);

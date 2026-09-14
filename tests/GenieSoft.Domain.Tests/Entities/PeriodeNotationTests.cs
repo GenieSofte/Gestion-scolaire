@@ -1,0 +1,65 @@
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
+using Xunit;
+
+namespace GenieSoft.Domain.Tests.Entities;
+
+public class PeriodeNotationTests
+{
+    [Fact]
+    public void Constructeur_cree_une_periode_non_cloturee_et_non_en_cours_par_defaut()
+    {
+        var etablissementId = Guid.NewGuid();
+        var anneeScolaireId = Guid.NewGuid();
+        var debut = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+        var fin = new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc);
+
+        var periode = new PeriodeNotation(etablissementId, anneeScolaireId, "1er trimestre", debut, fin);
+
+        Assert.NotEqual(Guid.Empty, periode.Id);
+        Assert.Equal(anneeScolaireId, periode.AnneeScolaireId);
+        Assert.Equal("1er trimestre", periode.Nom);
+        Assert.Equal(debut, periode.DateDebut);
+        Assert.Equal(fin, periode.DateFin);
+        Assert.False(periode.Cloturee);
+        Assert.False(periode.EnCours);
+    }
+
+    [Fact]
+    public void Constructeur_normalise_les_dates_en_kind_utc_quel_que_soit_le_kind_recu()
+    {
+        var debut = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        var fin = new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Unspecified);
+
+        var periode = new PeriodeNotation(Guid.NewGuid(), Guid.NewGuid(), "1er trimestre", debut, fin);
+
+        Assert.Equal(DateTimeKind.Utc, periode.DateDebut.Kind);
+        Assert.Equal(DateTimeKind.Utc, periode.DateFin.Kind);
+        Assert.Equal(debut.Ticks, periode.DateDebut.Ticks);
+        Assert.Equal(fin.Ticks, periode.DateFin.Ticks);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_vide()
+    {
+        var debut = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+        var fin = new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc);
+        Assert.Throws<DomainException>(() => new PeriodeNotation(Guid.NewGuid(), Guid.NewGuid(), "", debut, fin));
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_date_de_fin_anterieure_ou_egale_a_la_date_de_debut()
+    {
+        var debut = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+        Assert.Throws<DomainException>(() => new PeriodeNotation(Guid.NewGuid(), Guid.NewGuid(), "1er trimestre", debut, debut));
+        Assert.Throws<DomainException>(() => new PeriodeNotation(Guid.NewGuid(), Guid.NewGuid(), "1er trimestre", debut, debut.AddDays(-1)));
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_annee_scolaire_vide()
+    {
+        var debut = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+        var fin = new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc);
+        Assert.Throws<DomainException>(() => new PeriodeNotation(Guid.NewGuid(), Guid.Empty, "1er trimestre", debut, fin));
+    }
+}

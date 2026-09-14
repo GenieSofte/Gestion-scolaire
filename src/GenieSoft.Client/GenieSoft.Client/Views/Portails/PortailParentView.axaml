@@ -1,0 +1,473 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Portails"
+             xmlns:ve="using:GenieSoft.Client.ViewModels.Eleves"
+             x:Class="GenieSoft.Client.Views.Portails.PortailParentView"
+             x:DataType="vm:PortailParentViewModel">
+  <!-- Transcrit portail-parent.html (209 lignes) : le portail que consultent
+       les tuteurs d'Aminata Souleymane (3ème A, Complexe Scolaire Le Sahel).
+       Enveloppé dans controls:PortalShell NomEnfant="Aminata Souleymane" —
+       PAS un AppShell, ce portail a sa propre coquille minimale (voir
+       Controls/PortalShell.cs). Très proche de PortailEleveView (E4, même
+       lot) : identité identique, mêmes onglets Notes/Présences en structure
+       et données, seule l'onglet "Finances" (ici) diffère de "Emploi du
+       temps" (là-bas) — un élève n'a pas accès aux finances. -->
+  <UserControl.DataContext>
+    <vm:PortailParentViewModel />
+  </UserControl.DataContext>
+
+  <UserControl.Styles>
+    <!-- .portal-shortcut/.portal-shortcut-grid (portail.css:70-91) : même
+         patron de Button dépouillé avec survol que .mini-class-card/
+         .quicklink-item (tableau-de-bord-enseignant.css:13-29, E3, voir
+         TableauDeBordEnseignantView.axaml) — Height="NaN" annule la hauteur
+         fixe ControlH du gabarit de base, HorizontalContentAlignment=Stretch
+         laisse le Grid interne occuper toute la largeur de la carte. À la
+         différence de mini-class-card (qui ne pose aucun fond au repos, la
+         maquette n'en spécifiant aucun), .portal-shortcut EN pose un
+         explicitement (:78, propriété background posée à la valeur surface)
+         — Background=SurfaceBrush au repos plutôt que Transparent, seul
+         écart avec le patron E3. -->
+    <Style Selector="Button.portal-shortcut">
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding">
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space3,Space3" />
+      </Setter>
+      <Setter Property="CornerRadius" Value="{DynamicResource RadiusCard}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    </Style>
+    <Style Selector="Button.portal-shortcut:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Grid deux rangées : le pied de page (:190-192) est hors PortalShell
+       (voir le commentaire de tête de Controls/PortalShell.cs — le contrôle
+       lui-même n'en porte aucun), donc posé ici comme second enfant du
+       gabarit de la vue plutôt qu'à l'intérieur de PortalShell.Content. -->
+  <Grid RowDefinitions="*,Auto">
+    <controls:PortalShell Grid.Row="0" NomEnfant="Aminata Souleymane" InitialesEnfant="AS">
+      <StackPanel Spacing="{DynamicResource Space4}">
+
+        <!-- .portal-identity (:35-41, flex, gap:space-3). -->
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+          <Border Classes="avatar avatar-lg">
+            <TextBlock Text="AS" />
+          </Border>
+          <StackPanel Spacing="0" VerticalAlignment="Center">
+            <TextBlock Classes="page-title" Text="Aminata Souleymane" />
+            <TextBlock Classes="small" Text="3ème A · Complexe Scolaire Le Sahel" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- .tabs (:43-48) : ControlTheme x:Type TabControl déjà construit
+             (Resources/Controls/Onglets.axaml), 4 onglets. -->
+        <TabControl>
+
+          <!-- data-tab-panel="apercu" (:50-87). -->
+          <TabItem Header="Vue d'ensemble">
+            <StackPanel Spacing="{DynamicResource Space4}">
+
+              <!-- .stat-grid.portal-stat-grid (:51-67, portail.css:68 :
+                   3 colonnes, contre 4 pour les tableaux de bord admin/
+                   enseignant). -->
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}">
+                <controls:StatCard Grid.Column="0"
+                                    Label="Moyenne générale"
+                                    Icon="{DynamicResource IconEdit}"
+                                    Valeur="13,60"
+                                    Delta="Rang 6e / 40 · Trimestre 1" />
+                <controls:StatCard Grid.Column="1"
+                                    Label="Assiduité"
+                                    Icon="{DynamicResource IconAttendance}"
+                                    Valeur="98 %"
+                                    Delta="39 jours sur 40" />
+                <!-- (:62-66) : "À jour" en style="color:success" dans la
+                     maquette, posé via DeltaVariante="success" depuis la
+                     prise en charge de cette variante. -->
+                <controls:StatCard Grid.Column="2"
+                                    Label="Situation financière"
+                                    Icon="{DynamicResource IconWallet}"
+                                    Valeur="120 000 / 180 000"
+                                    Delta="À jour"
+                                    DeltaVariante="success" />
+              </Grid>
+
+              <!-- .portal-shortcut-grid (:69-78, 2 colonnes, gap:space-3). -->
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space3}">
+                <!-- Cible bulletin.html, pas encore construit — inerte. -->
+                <Button Grid.Column="0" Classes="portal-shortcut">
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
+                    <Border Grid.Column="0" Width="36" Height="36"
+                            CornerRadius="{DynamicResource RadiusControl}"
+                            Background="{DynamicResource SageTintBrush}">
+                      <controls:Icon Data="{DynamicResource IconFileText}" Foreground="{DynamicResource Sage600Brush}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center">
+                      <TextBlock Classes="body" Text="Bulletin du Trimestre 1" />
+                      <!-- text-xs text-muted (:72) : Classes="xs" suffit déjà,
+                           TextBlock.xs pose InkMutedBrush par défaut
+                           (Resources/Text.axaml) — "muted" serait redondant. -->
+                      <TextBlock Classes="xs" Text="Encouragements" />
+                    </StackPanel>
+                  </Grid>
+                </Button>
+                <!-- Cible recu.html, pas encore construit — inerte. -->
+                <Button Grid.Column="1" Classes="portal-shortcut">
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
+                    <Border Grid.Column="0" Width="36" Height="36"
+                            CornerRadius="{DynamicResource RadiusControl}"
+                            Background="{DynamicResource SageTintBrush}">
+                      <controls:Icon Data="{DynamicResource IconWallet}" Foreground="{DynamicResource Sage600Brush}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center">
+                      <TextBlock Classes="body" Text="Dernier reçu de paiement" />
+                      <TextBlock Classes="xs" Text="60 000 FCFA · 2 sept. 2026" />
+                    </StackPanel>
+                  </Grid>
+                </Button>
+              </Grid>
+
+              <!-- "Alertes" (:80-86) : EmptyState, aucune alerte. -->
+              <Border Classes="card card-pad">
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Alertes" />
+                  <controls:EmptyState Icon="{DynamicResource IconCheck}"
+                                        Text="Aucune alerte active pour Aminata.">
+                    <controls:EmptyState.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                               ConverterParameter="Space4,Space6" />
+                    </controls:EmptyState.Padding>
+                  </controls:EmptyState>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </TabItem>
+
+          <!-- data-tab-panel="notes" (:89-124) : .simple-table/.grade-summary
+               copiés verbatim de l'onglet Notes d'ElevesFicheView.axaml (même
+               élève, mêmes 9 lignes). -->
+          <TabItem Header="Notes &amp; bulletin">
+            <Border Classes="card card-pad">
+              <StackPanel>
+                <!-- .panel-title-row (:91-94, margin-bottom:space-4). -->
+                <Grid ColumnDefinitions="*,Auto">
+                  <Grid.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeBasse}"
+                             ConverterParameter="Space4" />
+                  </Grid.Margin>
+                  <TextBlock Grid.Column="0" Classes="card-title" Text="Relevé de notes — Trimestre 1" VerticalAlignment="Center" />
+                  <!-- Cible bulletin.html, pas encore construit — inerte. -->
+                  <Button Grid.Column="1" Classes="secondary sm">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconFileText}" Size="{DynamicResource IconSm}" />
+                      <TextBlock Text="Bulletin imprimable" />
+                    </StackPanel>
+                  </Button>
+                </Grid>
+
+                <Border Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource LineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource RadiusCard}"
+                        ClipToBounds="True">
+                  <StackPanel>
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                      <Grid ColumnDefinitions="3*,1*,1*,3*">
+                        <TextBlock Grid.Column="0" Text="Matière" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                          <TextBlock.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                          </TextBlock.Padding>
+                        </TextBlock>
+                        <TextBlock Grid.Column="1" Text="Coef." HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                          <TextBlock.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                          </TextBlock.Padding>
+                        </TextBlock>
+                        <TextBlock Grid.Column="2" Text="Note /20" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                          <TextBlock.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                          </TextBlock.Padding>
+                        </TextBlock>
+                        <TextBlock Grid.Column="3" Text="Appréciation" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                          <TextBlock.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                          </TextBlock.Padding>
+                        </TextBlock>
+                      </Grid>
+                    </Border>
+
+                    <ItemsControl ItemsSource="{Binding Notes}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="ve:NoteLigne">
+                          <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                            <Grid ColumnDefinitions="3*,1*,1*,3*">
+                              <TextBlock Grid.Column="0" Text="{Binding Matiere}" VerticalAlignment="Center">
+                                <TextBlock.Padding>
+                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                                </TextBlock.Padding>
+                              </TextBlock>
+                              <TextBlock Grid.Column="1" Text="{Binding Coefficient}" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock.Padding>
+                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                                </TextBlock.Padding>
+                              </TextBlock>
+                              <TextBlock Grid.Column="2" Text="{Binding Note}" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock.Padding>
+                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                                </TextBlock.Padding>
+                              </TextBlock>
+                              <TextBlock Grid.Column="3" Text="{Binding Appreciation}" VerticalAlignment="Center">
+                                <TextBlock.Padding>
+                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                                </TextBlock.Padding>
+                              </TextBlock>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+
+                <!-- .grade-summary (:118-122). -->
+                <Border Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusCard}">
+                  <Border.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space4" />
+                  </Border.Margin>
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                             ConverterParameter="Space4,Space3" />
+                  </Border.Padding>
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space6}">
+                    <TextBlock FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}">
+                      <Run Text="Moyenne générale " />
+                      <Run Text="13,60 / 20" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                    </TextBlock>
+                    <TextBlock FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}">
+                      <Run Text="Rang " />
+                      <Run Text="6e / 40" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                    </TextBlock>
+                    <controls:Badge Classes="info" Content="Encouragements" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Border>
+          </TabItem>
+
+          <!-- data-tab-panel="presences" (:126-148) : timeline copiée
+               verbatim de l'onglet Présences d'ElevesFicheView.axaml (2
+               entrées, même choix d'implémentation main-écrite — voir le
+               commentaire détaillé posé là-bas). -->
+          <TabItem Header="Présences">
+            <Border Classes="card card-pad">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Assiduité — Trimestre 1" />
+
+                <Grid ColumnDefinitions="*,Auto">
+                  <Grid.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space2" />
+                  </Grid.Margin>
+                  <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <TextBlock Classes="stat" Text="98 %" />
+                    <TextBlock Classes="small" Text=" de présence" VerticalAlignment="Bottom" />
+                  </StackPanel>
+                  <controls:Badge Grid.Column="1" Classes="success" Content="Assidue" VerticalAlignment="Center" />
+                </Grid>
+
+                <Border Height="6" CornerRadius="{DynamicResource RadiusPill}" Background="{DynamicResource SurfaceSunkenBrush}" ClipToBounds="True">
+                  <Border.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space3" />
+                  </Border.Margin>
+                  <Grid ColumnDefinitions="98*,2*">
+                    <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
+                  </Grid>
+                </Border>
+                <TextBlock Classes="xs" Text="39 jours sur 40 depuis la rentrée · aucune absence non justifiée">
+                  <TextBlock.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space2" />
+                  </TextBlock.Margin>
+                </TextBlock>
+
+                <Border Height="1" Background="{DynamicResource LineBrush}">
+                  <Border.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeVerticale}"
+                             ConverterParameter="Space4" />
+                  </Border.Margin>
+                </Border>
+
+                <TextBlock Classes="small" Text="Historique récent" />
+
+                <StackPanel Spacing="{DynamicResource Space4}">
+                  <StackPanel.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space3" />
+                  </StackPanel.Margin>
+
+                  <!-- Item 1/2, is-current. -->
+                  <Grid ColumnDefinitions="11,*" ColumnSpacing="{DynamicResource Space3}">
+                    <Grid Grid.Column="0" RowDefinitions="Auto,*">
+                      <Ellipse Grid.Row="0" Width="11" Height="11" Margin="0,3,0,0"
+                               Fill="{DynamicResource Sage600Brush}" Stroke="{DynamicResource Sage600Brush}" StrokeThickness="2" />
+                      <Rectangle Grid.Row="1" Width="1" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                                 Fill="{DynamicResource LineBrush}" />
+                    </Grid>
+                    <StackPanel Grid.Column="1" Spacing="0">
+                      <TextBlock Classes="body" Text="28 août 2026 · Retard justifié" />
+                      <TextBlock Classes="xs" Text="Consultation médicale — justifié par le tuteur" />
+                    </StackPanel>
+                  </Grid>
+
+                  <!-- Item 2/2, DERNIER : pas de Rectangle de connexion. -->
+                  <Grid ColumnDefinitions="11,*" ColumnSpacing="{DynamicResource Space3}">
+                    <Ellipse Grid.Column="0" Width="11" Height="11" Margin="0,3,0,0" VerticalAlignment="Top"
+                             Fill="{DynamicResource SurfaceSunkenBrush}" Stroke="{DynamicResource LineStrongBrush}" StrokeThickness="2" />
+                    <StackPanel Grid.Column="1" Spacing="0">
+                      <TextBlock Classes="body" Text="Aucune autre absence enregistrée" />
+                      <TextBlock Classes="xs" Text="Depuis la rentrée, le 1er septembre 2026" />
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </TabItem>
+
+          <!-- data-tab-panel="finances" (:150-187) : identique à l'onglet
+               Finances d'ElevesFicheView.axaml (même side-stat/progress-track/
+               simple-table, 3 lignes). -->
+          <TabItem Header="Finances">
+            <Border Classes="card card-pad">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Échéancier — Année scolaire 2026-2027" />
+
+                <Grid ColumnDefinitions="*,Auto">
+                  <Grid.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space2" />
+                  </Grid.Margin>
+                  <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <TextBlock Classes="stat" Text="120 000" />
+                    <TextBlock Classes="small" Text=" FCFA réglés sur 180 000" VerticalAlignment="Bottom" />
+                  </StackPanel>
+                  <controls:Badge Grid.Column="1" Classes="success" Content="À jour" VerticalAlignment="Center" />
+                </Grid>
+
+                <Border Height="6" CornerRadius="{DynamicResource RadiusPill}" Background="{DynamicResource SurfaceSunkenBrush}" ClipToBounds="True">
+                  <Border.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space3" />
+                  </Border.Margin>
+                  <Grid ColumnDefinitions="66*,34*">
+                    <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
+                  </Grid>
+                </Border>
+
+                <Border Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource LineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource RadiusCard}"
+                        ClipToBounds="True">
+                  <Border.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space4" />
+                  </Border.Margin>
+                  <StackPanel>
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                      <Grid ColumnDefinitions="2*,1.2*,2.5*">
+                        <TextBlock Grid.Column="0" Text="Versement" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                          <TextBlock.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                          </TextBlock.Padding>
+                        </TextBlock>
+                        <TextBlock Grid.Column="1" Text="Montant" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                          <TextBlock.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                          </TextBlock.Padding>
+                        </TextBlock>
+                        <TextBlock Grid.Column="2" Text="Statut" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                          <TextBlock.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                          </TextBlock.Padding>
+                        </TextBlock>
+                      </Grid>
+                    </Border>
+
+                    <ItemsControl ItemsSource="{Binding Versements}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="ve:VersementLigne">
+                          <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                            <Grid ColumnDefinitions="2*,1.2*,2.5*">
+                              <TextBlock Grid.Column="0" Text="{Binding Versement}" VerticalAlignment="Center">
+                                <TextBlock.Padding>
+                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                                </TextBlock.Padding>
+                              </TextBlock>
+                              <TextBlock Grid.Column="1" Text="{Binding Montant}" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock.Padding>
+                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                                </TextBlock.Padding>
+                              </TextBlock>
+                              <Border Grid.Column="2" VerticalAlignment="Center">
+                                <Border.Padding>
+                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                                </Border.Padding>
+                                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                                  <TextBlock Text="{Binding StatutTexte}"
+                                             IsVisible="{Binding StatutTexte, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                  <TextBlock Text="·" Foreground="{DynamicResource InkMutedBrush}" IsVisible="{Binding AvecRecu}" />
+                                  <TextBlock Text="Voir le reçu" Foreground="{DynamicResource Sage600Brush}" IsVisible="{Binding AvecRecu}" />
+                                  <controls:Badge Classes="neutral" Content="À venir" IsVisible="{Binding AVenir}" />
+                                  <TextBlock Text="{Binding Echeance}" IsVisible="{Binding AVenir}" />
+                                </StackPanel>
+                              </Border>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Border>
+          </TabItem>
+        </TabControl>
+      </StackPanel>
+    </controls:PortalShell>
+
+    <!-- Pied de page (:190-192), hors PortalShell (voir le commentaire de
+         tête de Controls/PortalShell.cs) — mêmes MaxWidth/centrage que la
+         coquille pour rester aligné visuellement sous elle. -->
+    <Border Grid.Row="1" MaxWidth="720" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space4,Space4" />
+      </Border.Padding>
+      <TextBlock Classes="xs" TextAlignment="Center" TextWrapping="Wrap"
+                 Text="Un seul enfant établi dans cette maquette — le sélecteur ci-dessus illustre la prise en charge d'une fratrie (UC-022) sans second exemple réel disponible." />
+    </Border>
+  </Grid>
+</UserControl>

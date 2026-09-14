@@ -1,0 +1,12 @@
+/* Écran Nouvel utilisateur — UC-011 (Créer un compte et attribuer des rôles).
+   Gabarit .page--form/.form-actionbar standard, avec une particularité propre
+   à cette UC : la vue formulaire est remplacée par une vue de confirmation
+   (#success-view) au lieu d'une redirection immédiate, pour laisser le temps
+   de relever le mot de passe temporaire généré. */
+
+/* .role-grid vit désormais dans design-system.css (2e écran consommateur :
+   le modal "Modifier les rôles" d'utilisateurs-fiche.html) — ne pas le
+   redéfinir ici. */
+
+.password-reveal { display: flex; gap: var(--space-2); }
+.password-reveal .input { font-family: monospace; letter-spacing: 0.04em; }

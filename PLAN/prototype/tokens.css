@@ -1,0 +1,240 @@
+/* ============================================================
+   GénieSoft — Design tokens ("Sage & Honey")
+   Source : brief-maquette-ui.md section 4. tokens.json et
+   build_tokens.py n'étaient pas fournis dans Ma-maquette/ — ce
+   fichier tient lieu de source unique en attendant ce pipeline.
+   Aucun hex, px ou durée en dur ailleurs : tout passe par var(--…).
+   Contrainte Avalonia : pas de dégradé, pas d'ombre multi-couche,
+   pas de graisse variable, espacements alignés sur la grille 4px.
+   ============================================================ */
+
+@font-face { font-family: "Public Sans"; src: url("fonts/PublicSans-Regular.otf") format("opentype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Public Sans"; src: url("fonts/PublicSans-Medium.otf") format("opentype"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Public Sans"; src: url("fonts/PublicSans-SemiBold.otf") format("opentype"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Public Sans"; src: url("fonts/PublicSans-Bold.otf") format("opentype"); font-weight: 700; font-style: normal; font-display: swap; }
+
+:root {
+  color-scheme: light;
+
+  /* ---------- Couleur — thème clair ----------
+     Ratios calculés (formule WCAG 2 relative luminance). Cible texte :
+     4.5:1 AA / 7:1 AAA. Cible bordures/composants non textuels : 3:1. */
+  --paper: #FBFAF7;
+  --surface: #FFFFFF;
+  --surface-sunken: #F4F2EC;
+  --surface-raised: #FFFFFF;
+  --ink: #12211B;          /* 15.98:1 sur --paper — AAA */
+  --ink-muted: #5A6B62;    /* 5.42:1 sur --paper — AA */
+  --ink-faint: #66756C;    /* 4.65:1 sur --paper — AA (texte fin : libellés nav, horodatages, placeholders) */
+  --line: #E5E2D9;         /* filet décoratif — jamais seul porteur d'une limite de composant */
+  --line-strong: #928869;  /* 3.53:1 sur --surface — AA composant (bordures de champs) */
+
+  --sage-600: #2D6A4F;     /* 6.12:1 sur --paper — AA ; 6.12:1 pour --paper sur --sage-600 (texte de bouton primaire) */
+  --sage-700: #1E4636;
+  --sage-tint: #EAF2ED;
+  --sage-tint-strong: #D7E8DE;
+
+  --honey: #E9C46A;
+  --honey-ink: #5C4415;    /* 8.29:1 sur --honey-tint — AAA */
+  --honey-tint: #FBF3E0;
+
+  --danger: #9B2C2C;       /* 7.21:1 sur --paper — AAA ; 6.37:1 sur --danger-tint — AA */
+  --danger-ink: #9B2C2C;
+  --danger-tint: #F7E9E9;
+
+  --warn: #8A5A2B;         /* 5.62:1 sur --paper — AA ; 4.98:1 sur --warn-tint — AA */
+  --warn-tint: #F5EBDF;
+
+  --info: #2B5F8A;         /* 6.48:1 sur --paper — AA ; 5.83:1 sur --info-tint — AA */
+  --info-tint: #E8EFF5;
+
+  --success: #2D6A4F;      /* = --sage-600 ; 5.61:1 sur --success-tint — AA */
+  --success-tint: #EAF2ED;
+
+  /* Focus, sélection, désactivé */
+  --focus-ring: #2D6A4F;   /* 6.39:1 sur --surface, 6.12:1 sur --paper — largement au-dessus du 3:1 requis */
+  --selected-bg: #EAF2ED;
+  --disabled-bg: #F4F2EC;
+  --disabled-ink: #A9B3AC; /* 1.93:1 — sous AA, volontaire : WCAG 1.4.3 exempte le texte d'un composant désactivé */
+  --overlay-scrim: rgba(18, 33, 27, 0.32);
+
+  /* Ombre unique (jamais multi-couche), teintée avec --ink — réservée
+     aux surfaces flottantes (menus, modales, popovers), jamais aux cartes */
+  --shadow-float: 0 8px 24px rgba(18, 33, 27, 0.14);
+  --shadow-modal: 0 16px 40px rgba(18, 33, 27, 0.20);
+
+  /* ---------- Typographie ---------- */
+  --font-ui: "Public Sans", -apple-system, "Segoe UI", sans-serif;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --text-xs: 12px;   --leading-xs: 16px;
+  --text-sm: 13px;   --leading-sm: 20px;
+  --text-base: 14px; --leading-base: 21px;
+  --text-md: 16px;   --leading-md: 24px;
+  --text-lg: 18px;   --leading-lg: 26px;
+  --text-xl: 21px;   --leading-xl: 28px;
+  --text-2xl: 26px;  --leading-2xl: 32px;
+  --text-3xl: 32px;  --leading-3xl: 40px;
+
+  /* ---------- Espacement — grille 4px ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+
+  /* ---------- Rayons — différenciés par hiérarchie ---------- */
+  --radius-xs: 4px;
+  --radius-control: 6px;
+  --radius-card: 10px;
+  --radius-float: 16px;
+  --radius-pill: 999px;
+
+  /* ---------- Densité de tableau ---------- */
+  --row-height-comfortable: 48px;
+  --row-height-compact: 36px;
+
+  /* ---------- Mouvement ---------- */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 220ms;
+  --ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ---------- Cibles tactiles ---------- */
+  --tap-target: 44px;
+
+  /* Nuances fixes pour le sélecteur de thème (Paramètres > Apparence) :
+     doivent rester constantes quel que soit le thème actif de la page,
+     donc volontairement en dehors du système de tokens sémantiques. */
+  --swatch-light-paper: #FBFAF7;
+  --swatch-light-surface: #FFFFFF;
+  --swatch-light-accent: #2D6A4F;
+  --swatch-dark-paper: #12211B;
+  --swatch-dark-surface: #182A22;
+  --swatch-dark-accent: #8FBFA8;
+  /* Panneau de marque des écrans d'authentification (.auth-brand) : reste
+     vert foncé/texte clair quel que soit le thème actif — un panneau de
+     marque ne s'inverse pas comme une surface UI ordinaire. = --sage-700 /
+     --paper du thème clair, figés à dessein, même logique que les nuances
+     ci-dessus. */
+  --auth-brand-bg: #1E4636;
+  --auth-brand-fg: #FBFAF7;
+  --theme-preview-w: 88px;
+  --theme-preview-h: 60px;
+  --settings-nav-w: 220px;
+  --param-input-w: 160px;
+  --skel-btn-w: 96px;
+  --row-height-header: 40px;
+  --palette-list-max-h: 360px;
+
+  /* ---------- Dimensions de composants réutilisables ----------
+     Toute taille qui se répète devient un token — seules les valeurs
+     structurelles atomiques (épaisseurs de filet 1/1.5/2px, micro-
+     géométrie d'une icône interne comme le point d'un badge) restent
+     littérales, au même titre que l'intérieur de --shadow-float. */
+  --control-h: 38px;
+  --control-h-sm: 32px;
+  --icon-xs: 14px;
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+  --icon-2xl: 48px;
+  --avatar-sm: 24px;
+  --avatar-md: 32px;
+  --avatar-lg: 56px;
+  --avatar-2xl: 96px;
+  --sidebar-w: 248px;
+  --sidebar-w-collapsed: 72px;
+  --brand-mark: 32px;
+  --switch-w: 40px;
+  --switch-h: 24px;
+  --switch-thumb: 18px;
+  --checkbox-size: 18px;
+  --content-max: 1280px;
+  --search-field-w: 280px;
+  --toast-w: 340px;
+  --empty-max: 360px;
+  --form-w: 360px;
+  --modal-w: 480px;
+  --modal-w-lg: 640px;
+  --dropdown-w-min: 200px;
+  --palette-w: 560px;
+  --table-min-w: 720px;
+  --donut-size: 120px;
+  --donut-stroke-w: 14px;
+}
+
+/* ---------- Thème sombre — conçu comme un thème à part entière ---------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  /* Thème conçu à part entière, pas une inversion — mêmes cibles de contraste que le clair. */
+
+  --paper: #12211B;
+  --surface: #182A22;
+  --surface-sunken: #0E1A15;
+  --surface-raised: #1F332A;
+  --ink: #FBFAF7;          /* 15.98:1 sur --paper — AAA */
+  --ink-muted: #9AA8A0;    /* 6.74:1 sur --paper — AAA */
+  --ink-faint: #7D8C83;    /* 4.73:1 sur --paper — AA (texte fin : libellés nav, horodatages, placeholders) */
+  --line: #2A3B32;         /* filet décoratif — jamais seul porteur d'une limite de composant */
+  --line-strong: #61816F;  /* 3.50:1 sur --surface — AA composant (bordures de champs) */
+
+  --sage-600: #8FBFA8;     /* 8.09:1 sur --paper — AAA */
+  --sage-700: #B7DBC7;
+  --sage-tint: #1E332A;
+  --sage-tint-strong: #26402F;
+
+  --honey: #E9C46A;        /* 9.98:1 sur --paper — AAA */
+  --honey-ink: #FBF3E0;    /* 11.89:1 sur --honey-tint — AAA */
+  --honey-tint: #3A2F16;
+
+  --danger: #E29797;       /* 7.23:1 sur --paper — AAA ; 6.47:1 sur --danger-tint — AA */
+  --danger-ink: #E29797;
+  --danger-tint: #3A2020;
+
+  --warn: #D8B27C;         /* 8.40:1 sur --paper — AAA ; 6.67:1 sur --warn-tint — AA */
+  --warn-tint: #3A2E1A;
+
+  --info: #8FB4D8;         /* 7.69:1 sur --paper — AAA ; 6.59:1 sur --info-tint — AA */
+  --info-tint: #1C2C3A;
+
+  --success: #8FBFA8;      /* = --sage-600 ; 6.52:1 sur --success-tint — AA */
+  --success-tint: #1E332A;
+
+  --focus-ring: #8FBFA8;   /* 7.31:1 sur --surface, 8.09:1 sur --paper */
+  --selected-bg: #1E332A;
+  --disabled-bg: #1A2921;
+  --disabled-ink: #52605A; /* 2.30:1 — sous AA, volontaire : WCAG 1.4.3 exempte le texte d'un composant désactivé */
+  --overlay-scrim: rgba(4, 10, 7, 0.55);
+
+  --shadow-float: 0 8px 24px rgba(4, 10, 7, 0.45);
+  --shadow-modal: 0 16px 40px rgba(4, 10, 7, 0.6);
+}
+
+/* Respect du thème système si l'utilisateur n'a pas fait de choix explicite.
+   Miroir exact du bloc [data-theme="dark"] ci-dessus — ratios documentés là-bas. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+    --paper: #12211B; --surface: #182A22; --surface-sunken: #0E1A15; --surface-raised: #1F332A;
+    --ink: #FBFAF7; --ink-muted: #9AA8A0; --ink-faint: #7D8C83;
+    --line: #2A3B32; --line-strong: #61816F;
+    --sage-600: #8FBFA8; --sage-700: #B7DBC7; --sage-tint: #1E332A; --sage-tint-strong: #26402F;
+    --honey: #E9C46A; --honey-ink: #FBF3E0; --honey-tint: #3A2F16;
+    --danger: #E29797; --danger-ink: #E29797; --danger-tint: #3A2020;
+    --warn: #D8B27C; --warn-tint: #3A2E1A;
+    --info: #8FB4D8; --info-tint: #1C2C3A;
+    --success: #8FBFA8; --success-tint: #1E332A;
+    --focus-ring: #8FBFA8; --selected-bg: #1E332A; --disabled-bg: #1A2921; --disabled-ink: #52605A;
+    --overlay-scrim: rgba(4, 10, 7, 0.55);
+    --shadow-float: 0 8px 24px rgba(4, 10, 7, 0.45);
+    --shadow-modal: 0 16px 40px rgba(4, 10, 7, 0.6);
+  }
+}

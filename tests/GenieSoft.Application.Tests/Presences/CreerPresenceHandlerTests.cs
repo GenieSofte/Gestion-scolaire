@@ -1,0 +1,86 @@
+using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Application.Presences.Commands.CreerPresence;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Enums;
+using GenieSoft.Domain.Interfaces;
+using Moq;
+
+namespace GenieSoft.Application.Tests.Presences;
+
+public class CreerPresenceHandlerTests
+{
+    private static CreerPresenceHandler CreerHandler(
+        Guid etablissementId, out Mock<IPresenceRepository> presences, out Mock<IEleveRepository> eleves,
+        out Mock<IClasseRepository> classes, out Mock<IMotifAbsenceRepository> motifs, out Mock<IUnitOfWork> uow,
+        bool eleveTrouve = true, bool classeTrouve = true, MotifAbsence? motifRetourne = null, bool motifIntrouvable = false)
+    {
+        presences = new Mock<IPresenceRepository>();
+        eleves = new Mock<IEleveRepository>();
+        eleves.Setup(e => e.ObtenirParIdAsync(It.IsAny<Guid>(), etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(eleveTrouve ? new Eleve(etablissementId, "M001", "Aïcha", "Moussa", DateTime.UtcNow.AddYears(-12), Guid.NewGuid()) : null);
+        classes = new Mock<IClasseRepository>();
+        classes.Setup(c => c.ObtenirParIdAsync(It.IsAny<Guid>(), etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(classeTrouve ? new Classe(etablissementId, "6e A", Guid.NewGuid(), Guid.NewGuid(), Cycle.College, TypeEnseignement.General) : null);
+        motifs = new Mock<IMotifAbsenceRepository>();
+        motifs.Setup(m => m.ObtenirParIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(motifIntrouvable ? null : motifRetourne);
+        uow = new Mock<IUnitOfWork>();
+
+        return new CreerPresenceHandler(presences.Object, eleves.Object, classes.Object, motifs.Object, uow.Object);
+    }
+
+    [Fact]
+    public async Task Handle_cree_une_presence_sans_motif_et_retourne_son_identifiant()
+    {
+        var etablissementId = Guid.NewGuid();
+        var handler = CreerHandler(etablissementId, out var presences, out _, out _, out _, out var uow);
+        var commande = new CreerPresenceCommand(etablissementId, Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, StatutPresence.Present, null, null);
+
+        var id = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.NotEqual(Guid.Empty, id);
+        presences.Verify(p => p.Ajouter(It.IsAny<Presence>()), Times.Once);
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_si_eleve_introuvable()
+    {
+        var etablissementId = Guid.NewGuid();
+        var handler = CreerHandler(etablissementId, out _, out _, out _, out _, out _, eleveTrouve: false);
+        var commande = new CreerPresenceCommand(etablissementId, Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, StatutPresence.Present, null, null);
+
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_refuse_si_classe_introuvable()
+    {
+        var etablissementId = Guid.NewGuid();
+        var handler = CreerHandler(etablissementId, out _, out _, out _, out _, out _, classeTrouve: false);
+        var commande = new CreerPresenceCommand(etablissementId, Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, StatutPresence.Present, null, null);
+
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_refuse_si_motif_absence_introuvable()
+    {
+        var etablissementId = Guid.NewGuid();
+        var handler = CreerHandler(etablissementId, out _, out _, out _, out _, out _, motifIntrouvable: true);
+        var commande = new CreerPresenceCommand(etablissementId, Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, StatutPresence.Absent, Guid.NewGuid(), null);
+
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_refuse_si_motif_absence_appartient_a_un_autre_etablissement()
+    {
+        var etablissementId = Guid.NewGuid();
+        var motifDunAutreEtablissement = new MotifAbsence("MALADIE", "Maladie", systeme: false, etablissementId: Guid.NewGuid());
+        var handler = CreerHandler(etablissementId, out _, out _, out _, out _, out _, motifRetourne: motifDunAutreEtablissement);
+        var commande = new CreerPresenceCommand(etablissementId, Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, StatutPresence.Absent, Guid.NewGuid(), null);
+
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
+    }
+}

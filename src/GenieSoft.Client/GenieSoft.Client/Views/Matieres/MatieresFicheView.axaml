@@ -1,0 +1,297 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Matieres"
+             x:Class="GenieSoft.Client.Views.Matieres.MatieresFicheView"
+             x:DataType="vm:MatieresFicheViewModel">
+  <!-- Transcrit matieres-fiche.html (268 lignes, main.main-content) : fil
+       d'Ariane, en-tête de fiche (bouton retour, avatar, nom+badge, actions),
+       PUIS DIRECTEMENT .fiche-columns — PAS d'onglets (brief D3, même choix
+       que ClassesFicheView en Phase D2, à la différence d'ElevesFicheView/
+       EnseignantsFicheView, toutes deux à TabControl). La sidebar (lignes
+       16-69) est hors périmètre : cette vue est faite pour être enveloppée
+       dans un AppShell NavActif="matieres" (voir MainViewModel.Ecrans),
+       jamais affichée seule — même convention que les fiches précédentes. -->
+  <UserControl.DataContext>
+    <vm:MatieresFicheViewModel />
+  </UserControl.DataContext>
+
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194), même gabarit que les fiches
+         Élèves/Enseignants/Classes. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .breadcrumb (matieres-fiche.html:78-82). -->
+        <controls:Breadcrumb Items="{Binding FilAriane}">
+          <controls:Breadcrumb.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space2" />
+          </controls:Breadcrumb.Margin>
+        </controls:Breadcrumb>
+
+        <!-- .fiche-header (matieres-fiche.html:84-103). -->
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space4}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space6" />
+          </Grid.Margin>
+
+          <!-- Bouton retour (:85) : cible matieres.html, hors périmètre
+               (navigation réelle différée) — inerte, même patron que les
+               fiches précédentes. -->
+          <Button Grid.Column="0" Classes="ghost icon" ToolTip.Tip="Retour à la liste">
+            <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
+          </Button>
+
+          <Border Grid.Column="1" Classes="avatar avatar-lg">
+            <TextBlock Text="MA" />
+          </Border>
+
+          <!-- .fiche-header-text (:87-93). Badge "info" (PAS success/neutral,
+               vérifié dans Resources/Controls/Badge.axaml:74-77, classe
+               présente) "Coefficient 4" ; sous-texte "Code MATH · Collège ·
+               Lycée". -->
+          <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center" MinWidth="0">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+              <TextBlock Classes="page-title" Text="Mathématiques" VerticalAlignment="Center" />
+              <controls:Badge Classes="info" Content="Coefficient 4" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Classes="small" Text="Code MATH · Collège · Lycée" />
+          </StackPanel>
+
+          <!-- .page-actions (:94-102). "Modifier" visible DIRECTEMENT ici
+               (pas seulement dans le dropdown, comme Enseignants/Classes) —
+               ouvre modal-matiere, hors périmètre comme tous les modaux
+               d'édition déjà différés : inerte. -->
+          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <Button Classes="secondary">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconEdit}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="Modifier" />
+              </StackPanel>
+            </Button>
+
+            <!-- "…" (:96-101, dropdown "fiche-menu") : menu PLUS COURT que
+                 Classes/Enseignants — seulement "Voir les enseignants" (cible
+                 enseignants.html, inerte) puis séparateur puis "Archiver la
+                 matière" en danger (inerte). PAS de "Emploi du temps" ni
+                 "Imprimer" ici, fidèle à matieres-fiche.html:97-101 qui ne
+                 pose que ces deux items. -->
+            <Button Classes="ghost icon" ToolTip.Tip="Plus d'actions">
+              <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedRight">
+                  <StackPanel>
+                    <Button Classes="dropdown-item">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconUserCheck}" />
+                        <TextBlock Text="Voir les enseignants" />
+                      </StackPanel>
+                    </Button>
+                    <Border Classes="dropdown-sep" />
+                    <Button Classes="dropdown-item danger">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconTrash}" />
+                        <TextBlock Text="Archiver la matière" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </StackPanel>
+        </Grid>
+
+        <!-- .fiche-columns (design-system.css:644 : 2fr 1fr, gap:space-4).
+             PAS de TabControl ici (voir le commentaire de tête du fichier) :
+             ce Grid suit directement .fiche-header, comme dans la maquette. -->
+        <Grid ColumnDefinitions="2*,1*" ColumnSpacing="{DynamicResource Space4}">
+
+          <!-- .fiche-main (:645, grid gap:space-4), 3 cartes. -->
+          <StackPanel Grid.Column="0" Spacing="{DynamicResource Space4}">
+
+            <!-- "Informations générales" (matieres-fiche.html:107-115).
+                 info-grid à 4 paires (2 rangées de 2) : Code/Coefficient,
+                 Cycles concernés/Enseignants assignés. -->
+            <Border Classes="card card-pad">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Informations générales" />
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+                      ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+                  <Grid.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space3" />
+                  </Grid.Margin>
+                  <StackPanel Grid.Column="0" Grid.Row="0" Spacing="0">
+                    <TextBlock Classes="xs" Text="Code" />
+                    <TextBlock Classes="body" Text="MATH" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Grid.Row="0" Spacing="0">
+                    <TextBlock Classes="xs" Text="Coefficient" />
+                    <TextBlock Classes="body" Text="4" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="0" Grid.Row="1" Spacing="0">
+                    <TextBlock Classes="xs" Text="Cycles concernés" />
+                    <TextBlock Classes="body" Text="Collège, Lycée" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Grid.Row="1" Spacing="0">
+                    <TextBlock Classes="xs" Text="Enseignants assignés" />
+                    <TextBlock Classes="body" Text="2" />
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- "Enseignants assignés" (:117-135). contact-list à 2 contacts :
+                 même structure que contact-row déjà connu (avatar sm + nom +
+                 sous-texte), mais le badge "Titulaire" (success) est SUR LA
+                 MÊME LIGNE que le nom (comme eleves-fiche.html le fait déjà
+                 pour ses contacts, voir ElevesFicheView.axaml:230-234) et le
+                 sous-texte ne porte PAS d'icônes téléphone/email ici — juste
+                 la liste de classes en texte simple (:124, :131). -->
+            <Border Classes="card card-pad">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Enseignants assignés" />
+                <StackPanel Spacing="{DynamicResource Space4}">
+                  <StackPanel.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space3" />
+                  </StackPanel.Margin>
+
+                  <!-- contact-row 1 : Moussa Illiassou (:120-125). -->
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
+                    <Border Grid.Column="0" Classes="avatar avatar-sm" VerticalAlignment="Top">
+                      <TextBlock Text="MI" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="0" MinWidth="0">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <TextBlock Classes="body" Text="Moussa Illiassou" FontWeight="{DynamicResource WeightSemibold}" />
+                        <controls:Badge Classes="success" Content="Titulaire" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <TextBlock Classes="small" Text="3ème A, 3ème B, 4ème A" Margin="0,2,0,0" />
+                    </StackPanel>
+                  </Grid>
+
+                  <!-- contact-row 2 : Halima Issoufou (:127-132). -->
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
+                    <Border Grid.Column="0" Classes="avatar avatar-sm" VerticalAlignment="Top">
+                      <TextBlock Text="HI" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="0" MinWidth="0">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <TextBlock Classes="body" Text="Halima Issoufou" FontWeight="{DynamicResource WeightSemibold}" />
+                        <controls:Badge Classes="success" Content="Titulaire" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <TextBlock Classes="small" Text="6ème A, 6ème B, 5ème A" Margin="0,2,0,0" />
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- "Classes où la matière est enseignée" (:137-146) : NOUVEAU
+                 contenu (brief D3) — chip-group de 6 Chip simples, NON
+                 retirables (IsRemovable par défaut/absent, Controls/Chip.cs :
+                 la croix n'existe que si IsRemovable vaut vrai). WrapPanel
+                 plutôt que StackPanel pour l'enroulement horizontal du groupe
+                 (design-system.css:349, .chip-group, gap: space-2, une seule
+                 valeur — donc row-gap = column-gap = space-2, contrairement
+                 à .role-grid qui distingue les deux, :299) :
+                 ItemSpacing et LineSpacing valent donc tous deux Space2 ici. -->
+            <Border Classes="card card-pad">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Classes où la matière est enseignée" />
+                <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+                  <WrapPanel.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space3" />
+                  </WrapPanel.Margin>
+                  <controls:Chip><TextBlock Text="6ème A" /></controls:Chip>
+                  <controls:Chip><TextBlock Text="6ème B" /></controls:Chip>
+                  <controls:Chip><TextBlock Text="5ème A" /></controls:Chip>
+                  <controls:Chip><TextBlock Text="4ème A" /></controls:Chip>
+                  <controls:Chip><TextBlock Text="3ème A" /></controls:Chip>
+                  <controls:Chip><TextBlock Text="3ème B" /></controls:Chip>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- .fiche-side (:645), SEULEMENT 2 cartes (pas 3, brief D3) : pas
+               de "Documents" ni "Emploi du temps" côté ici. -->
+          <StackPanel Grid.Column="1" Spacing="{DynamicResource Space4}">
+
+            <!-- "Exemple de résultat" (:151-160). side-stat (14/20 + badge
+                 neutral "3ème A") + texte xs + side-divider + bouton
+                 secondary sm "Voir le bulletin" (inerte, cible bulletin.html,
+                 pas encore construit). -->
+            <Border Classes="card card-pad">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Exemple de résultat" />
+
+                <Grid ColumnDefinitions="*,Auto">
+                  <Grid.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space2" />
+                  </Grid.Margin>
+                  <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <TextBlock Classes="stat" Text="14" />
+                    <TextBlock Classes="small" Text=" / 20" VerticalAlignment="Bottom" />
+                  </StackPanel>
+                  <controls:Badge Grid.Column="1" Classes="neutral" Content="3ème A" VerticalAlignment="Center" />
+                </Grid>
+
+                <TextBlock Classes="xs" Text="Aminata Souleymane · Trimestre 1 · « Bon trimestre »">
+                  <TextBlock.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space2" />
+                  </TextBlock.Margin>
+                </TextBlock>
+
+                <Border Height="1" Background="{DynamicResource LineBrush}">
+                  <Border.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeVerticale}"
+                             ConverterParameter="Space4" />
+                  </Border.Margin>
+                </Border>
+
+                <Button Classes="secondary sm" Content="Voir le bulletin" HorizontalAlignment="Left" />
+              </StackPanel>
+            </Border>
+
+            <!-- "Alertes" (:162-168), identique au patron déjà établi
+                 (Élèves/Enseignants/Classes) : EmptyState, aucune alerte. -->
+            <Border Classes="card card-pad">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Alertes" />
+                <controls:EmptyState Icon="{DynamicResource IconCheck}"
+                                      Text="Aucune alerte active pour cette matière.">
+                  <controls:EmptyState.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                             ConverterParameter="Space4,Space6" />
+                  </controls:EmptyState.Padding>
+                </controls:EmptyState>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

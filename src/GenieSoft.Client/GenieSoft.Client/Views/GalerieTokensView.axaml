@@ -1,0 +1,252 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels"
+             x:Class="GenieSoft.Client.Views.GalerieTokensView"
+             x:DataType="vm:GalerieTokensViewModel"
+             Background="{DynamicResource PaperBrush}">
+  <!-- Pas de Foreground ici : l'encre est posée une seule fois, par le Style
+       :is(TopLevel) d'App.axaml, comme design-system.css:12 la pose une seule
+       fois sur body. Les icônes en héritent par currentColor, comme dans la
+       maquette ; aucune ne porte de couleur à elle. -->
+
+  <ScrollViewer Padding="24">
+    <StackPanel Spacing="32">
+
+      <TextBlock Text="Socle de tokens — GénieSoft"
+                 FontFamily="{DynamicResource FontUi}"
+                 FontSize="{DynamicResource Text3Xl}"
+                 FontWeight="{DynamicResource WeightBold}"
+                 Foreground="{DynamicResource InkBrush}" />
+
+      <!-- Couleurs -->
+      <StackPanel Spacing="12">
+        <TextBlock Text="Couleur"
+                   FontFamily="{DynamicResource FontUi}"
+                   FontSize="{DynamicResource TextXl}"
+                   FontWeight="{DynamicResource WeightSemibold}"
+                   Foreground="{DynamicResource InkBrush}" />
+        <ItemsControl ItemsSource="{Binding Couleurs}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:EntreeToken">
+              <Border Width="280" Margin="0,0,16,16" Padding="12"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource LineBrush}"
+                      BorderThickness="1"
+                      CornerRadius="{DynamicResource RadiusCard}">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <Border Width="48" Height="48"
+                          CornerRadius="{DynamicResource RadiusControl}"
+                          BorderBrush="{DynamicResource LineStrongBrush}"
+                          BorderThickness="1"
+                          Background="{DynamicResource PaperBrush}">
+                    <Border CornerRadius="{DynamicResource RadiusControl}"
+                            Background="{Binding Nom, Converter={StaticResource RessourceEnPinceau}}" />
+                  </Border>
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="{Binding Nom}"
+                               FontFamily="{DynamicResource FontUi}"
+                               FontSize="{DynamicResource TextSm}"
+                               FontWeight="{DynamicResource WeightMedium}"
+                               Foreground="{DynamicResource InkBrush}" />
+                    <TextBlock Text="{Binding Description}"
+                               FontFamily="{DynamicResource FontUi}"
+                               FontSize="{DynamicResource TextXs}"
+                               Foreground="{DynamicResource InkFaintBrush}"
+                               TextWrapping="Wrap" MaxWidth="180" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <!-- Typographie : les 8 paliers -->
+      <StackPanel Spacing="12">
+        <TextBlock Text="Typographie" FontFamily="{DynamicResource FontUi}"
+                   FontSize="{DynamicResource TextXl}"
+                   FontWeight="{DynamicResource WeightSemibold}"
+                   Foreground="{DynamicResource InkBrush}" />
+        <TextBlock Text="3xl 32/40 — Aminata Souleymane" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource Text3Xl}" LineHeight="{DynamicResource Leading3Xl}" Foreground="{DynamicResource InkBrush}" />
+        <TextBlock Text="2xl 26/32 — Aminata Souleymane" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource Text2Xl}" LineHeight="{DynamicResource Leading2Xl}" Foreground="{DynamicResource InkBrush}" />
+        <TextBlock Text="xl 21/28 — Aminata Souleymane" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextXl}" LineHeight="{DynamicResource LeadingXl}" Foreground="{DynamicResource InkBrush}" />
+        <TextBlock Text="lg 18/26 — Aminata Souleymane" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextLg}" LineHeight="{DynamicResource LeadingLg}" Foreground="{DynamicResource InkBrush}" />
+        <TextBlock Text="md 16/24 — Aminata Souleymane" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextMd}" LineHeight="{DynamicResource LeadingMd}" Foreground="{DynamicResource InkBrush}" />
+        <TextBlock Text="base 14/21 — Aminata Souleymane" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextBase}" LineHeight="{DynamicResource LeadingBase}" Foreground="{DynamicResource InkBrush}" />
+        <TextBlock Text="sm 13/20 — Aminata Souleymane" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextSm}" LineHeight="{DynamicResource LeadingSm}" Foreground="{DynamicResource InkMutedBrush}" />
+        <TextBlock Text="xs 12/16 — Aminata Souleymane" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextXs}" LineHeight="{DynamicResource LeadingXs}" Foreground="{DynamicResource InkFaintBrush}" />
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <TextBlock Text="400 Regular" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightRegular}" Foreground="{DynamicResource InkBrush}" />
+          <TextBlock Text="500 Medium" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" />
+          <TextBlock Text="600 SemiBold" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+          <TextBlock Text="700 Bold" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightBold}" Foreground="{DynamicResource InkBrush}" />
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Rayons -->
+      <StackPanel Spacing="12">
+        <TextBlock Text="Rayons" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextXl}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <Border Width="72" Height="72" Background="{DynamicResource SageTintBrush}" CornerRadius="{DynamicResource RadiusXs}" />
+          <Border Width="72" Height="72" Background="{DynamicResource SageTintBrush}" CornerRadius="{DynamicResource RadiusControl}" />
+          <Border Width="72" Height="72" Background="{DynamicResource SageTintBrush}" CornerRadius="{DynamicResource RadiusCard}" />
+          <Border Width="72" Height="72" Background="{DynamicResource SageTintBrush}" CornerRadius="{DynamicResource RadiusFloat}" />
+          <Border Width="72" Height="72" Background="{DynamicResource SageTintBrush}" CornerRadius="{DynamicResource RadiusPill}" />
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Ombres — traitées comme les rayons : deux surfaces fixes, sans
+           machinerie de ViewModel. La marge laisse la place au flou. -->
+      <StackPanel Spacing="12">
+        <TextBlock Text="Ombres — surfaces flottantes uniquement" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextXl}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+        <StackPanel Orientation="Horizontal" Spacing="48" Margin="16,16,16,32">
+          <Border Width="200" Height="96" Padding="16"
+                  Background="{DynamicResource SurfaceRaisedBrush}"
+                  CornerRadius="{DynamicResource RadiusFloat}"
+                  BoxShadow="{DynamicResource ShadowFloat}">
+            <StackPanel VerticalAlignment="Center" Spacing="4">
+              <TextBlock Text="ShadowFloat" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" />
+              <TextBlock Text="menus, listes, popovers" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkFaintBrush}" />
+            </StackPanel>
+          </Border>
+          <Border Width="200" Height="96" Padding="16"
+                  Background="{DynamicResource SurfaceRaisedBrush}"
+                  CornerRadius="{DynamicResource RadiusFloat}"
+                  BoxShadow="{DynamicResource ShadowModal}">
+            <StackPanel VerticalAlignment="Center" Spacing="4">
+              <TextBlock Text="ShadowModal" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" />
+              <TextBlock Text="modales" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkFaintBrush}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Espacement -->
+      <StackPanel Spacing="12">
+        <TextBlock Text="Espacement — grille 4px" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextXl}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+        <ItemsControl ItemsSource="{Binding Espacements}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:EntreeToken">
+              <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,4">
+                <TextBlock Text="{Binding Nom}" Width="80" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}" />
+                <Border Height="12" Background="{DynamicResource Sage600Brush}"
+                        Width="{Binding Nom, Converter={StaticResource RessourceEnLargeur}}" />
+                <TextBlock Text="{Binding Description}" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkFaintBrush}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <!-- Dimensions de composants — les 40 clés de Dimensions.axaml qui ne
+           sont ni un pas d'espacement ni un rayon. Un tableau nom/valeur
+           plutôt que des barres : ContentMax vaut 1280 px et TableMinW 720 px,
+           une barre à l'échelle déborderait de la page et serait rognée dans
+           l'export PNG. -->
+      <StackPanel Spacing="12">
+        <TextBlock Text="Dimensions de composants" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextXl}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+        <ItemsControl ItemsSource="{Binding Dimensions}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:EntreeToken">
+              <Border Width="288" Margin="0,0,8,8" Padding="10,6"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                      CornerRadius="{DynamicResource RadiusXs}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Grid.Column="0" Text="{Binding Nom}"
+                             FontFamily="{DynamicResource FontUi}"
+                             FontSize="{DynamicResource TextSm}"
+                             FontWeight="{DynamicResource WeightMedium}"
+                             Foreground="{DynamicResource InkBrush}"
+                             TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Text="{Binding Description}" Margin="12,0,0,0"
+                             FontFamily="{DynamicResource FontUi}"
+                             FontSize="{DynamicResource TextSm}"
+                             Foreground="{DynamicResource InkMutedBrush}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <!-- Mouvement — un PNG ne peut pas montrer une transition : la galerie
+           en montre les valeurs, seule chose qu'un rendu statique puisse
+           vérifier. -->
+      <StackPanel Spacing="12">
+        <TextBlock Text="Mouvement — transitions subtiles uniquement" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextXl}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+        <ItemsControl ItemsSource="{Binding Mouvements}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:EntreeToken">
+              <Border Width="288" Margin="0,0,8,8" Padding="10,6"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                      CornerRadius="{DynamicResource RadiusXs}">
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Grid.Column="0" Text="{Binding Nom}"
+                             FontFamily="{DynamicResource FontUi}"
+                             FontSize="{DynamicResource TextSm}"
+                             FontWeight="{DynamicResource WeightMedium}"
+                             Foreground="{DynamicResource InkBrush}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Description}" Margin="12,0,0,0"
+                             HorizontalAlignment="Right"
+                             FontFamily="{DynamicResource FontUi}"
+                             FontSize="{DynamicResource TextSm}"
+                             Foreground="{DynamicResource InkMutedBrush}"
+                             TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <!-- Les 57 icônes -->
+      <StackPanel Spacing="12">
+        <TextBlock Text="Icônes — 57" FontFamily="{DynamicResource FontUi}" FontSize="{DynamicResource TextXl}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+        <ItemsControl ItemsSource="{Binding Icones}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border Width="96" Height="72" Margin="0,0,8,8" Padding="8"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                      CornerRadius="{DynamicResource RadiusControl}">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                  <controls:Icon Size="24"
+                                 Data="{Binding Converter={StaticResource RessourceEnGeometrie}}"
+                                 HorizontalAlignment="Center" />
+                  <TextBlock Text="{Binding}" FontFamily="{DynamicResource FontUi}"
+                             FontSize="{DynamicResource TextXs}"
+                             Foreground="{DynamicResource InkFaintBrush}"
+                             TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

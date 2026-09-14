@@ -1,0 +1,27 @@
+/* Écran Classes — grille de cartes groupées par cycle (Collège/Lycée), pas
+   .data-table : une classe est une petite collection bornée (~11 ici), le tri/
+   la sélection multiple/l'export en masse valent moins que le survol visuel de
+   l'effectif. La recherche reste utile (JS dédié ci-dessous, pas initTables). */
+
+.class-search { max-width: var(--search-field-w); margin-bottom: var(--space-6); }
+.class-group-title { margin-bottom: var(--space-3); }
+.class-group-title:not(:first-of-type) { margin-top: var(--space-8); }
+.class-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4); }
+.class-card { display: grid; gap: var(--space-3); align-content: start; }
+.class-card-head { display: flex; align-items: flex-start; gap: var(--space-2); position: relative; }
+.class-card-head h3 { flex: 1; min-width: 0; }
+.class-card-titulaire { display: flex; align-items: center; gap: var(--space-3); }
+.class-card-effectif { display: flex; align-items: baseline; justify-content: space-between; }
+.class-card-action { width: 100%; }
+
+@media (max-width: 1024px) {
+  .class-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 767px) {
+  .page-actions { flex-wrap: wrap; }
+  .page-actions .btn { flex: 1 1 100%; }
+}
+@media (max-width: 640px) {
+  .class-grid { grid-template-columns: 1fr; }
+  .class-search { max-width: none; }
+}

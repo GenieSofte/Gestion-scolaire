@@ -1,0 +1,83 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:GenieSoft.Client.Controls"
+                    xmlns:conv="using:GenieSoft.Client.Converters">
+
+  <conv:DeltaVarianteEnPinceau x:Key="DeltaVarianteEnPinceau" />
+  <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+
+  <!-- design-system.css:355-362, tableau-de-bord.html:108-127 (tâche E1).
+       Foreground par défaut = InkFaintBrush (:360, .stat-card-label .icon) :
+       seule l'icône du gabarit s'y abonne (TemplateBinding plus bas), Label/
+       Valeur/Delta fixent chacun leur propre couleur ci-dessous et n'en
+       héritent donc jamais — voir le commentaire de tête de StatCard.cs pour
+       la justification complète de ce choix (reproduire l'icône honey
+       "posée sur l'instance" du HTML source sans coder cette teinte ici). -->
+  <ControlTheme x:Key="{x:Type controls:StatCard}" TargetType="controls:StatCard">
+    <Setter Property="Foreground" Value="{DynamicResource InkFaintBrush}" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusCard}" />
+    <!-- Padding="Space4,Space4" (uniforme, quatre côtés égaux) : Avalonia
+         refuse un DynamicResource de type double directement sur un Setter
+         Thickness (constaté ici à l'exécution : InvalidCastException, même
+         piège AVLN3000 que Border.card-pad dans Utilitaires.axaml) — le
+         converter le résout en Thickness explicite. -->
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space4,Space4" />
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <StackPanel Spacing="{DynamicResource Space2}">
+            <!-- .stat-card-label (:356) : libellé à gauche, icône à droite. -->
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0"
+                         Classes="small"
+                         Text="{TemplateBinding Label}"
+                         VerticalAlignment="Center" />
+              <controls:Icon Grid.Column="1"
+                              Data="{TemplateBinding Icon}"
+                              Size="{DynamicResource IconSm}"
+                              Foreground="{TemplateBinding Foreground}"
+                              VerticalAlignment="Center" />
+            </Grid>
+
+            <!-- .text-stat (:47 de Text.axaml, classe "stat") : couleur
+                 d'encre normale, jamais celle (InkFaintBrush) que porte
+                 StatCard.Foreground par défaut pour l'icône ci-dessus. -->
+            <TextBlock Classes="stat"
+                       Text="{TemplateBinding Valeur}"
+                       Foreground="{DynamicResource InkBrush}" />
+
+            <!-- .stat-card-delta (:358, text-xs/weight-semibold) : la classe
+                 "xs" pose déjà FontSize/LineHeight/InkMutedBrush ; seul le
+                 Foreground est réécrit ici selon DeltaVariante (Setter direct
+                 sur l'élément, priorité supérieure au Setter de style "xs"). -->
+            <TextBlock Classes="xs"
+                       FontWeight="{DynamicResource WeightSemibold}"
+                       Text="{TemplateBinding Delta}"
+                       Foreground="{TemplateBinding DeltaVariante, Converter={StaticResource DeltaVarianteEnPinceau}}" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <!-- stat-card suivi de deux tirets puis attention en CSS (:362) : recolore
+         fond+bordure seulement, en honey. Aucune couleur d'icône ici (voir
+         commentaire de tête ci-dessus et de StatCard.cs) — la vue appelante
+         pose Foreground="HoneyInkBrush" sur l'instance quand elle a aussi
+         besoin de l'icône honey. -->
+    <Style Selector="^.attention">
+      <Setter Property="Background" Value="{DynamicResource HoneyTintBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource HoneyBrush}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

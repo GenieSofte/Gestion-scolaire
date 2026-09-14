@@ -1,0 +1,115 @@
+using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.Utilisateurs.Commands.AuthentifierUtilisateur;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Interfaces;
+using Moq;
+using Xunit;
+
+namespace GenieSoft.Application.Tests.Utilisateurs;
+
+public class AuthentifierUtilisateurHandlerTests
+{
+    private static readonly DateTime Maintenant = new(2026, 9, 5, 10, 0, 0, DateTimeKind.Utc);
+    private const string MotDePasseClair = "MotDePasseSolide123!";
+    private const string HashValide = "hash-valide";
+
+    private static Utilisateur CreerUtilisateurActif(Guid etablissementId) =>
+        new(etablissementId, "a.souley", HashValide, "Aminata Souleymane");
+
+    private static (AuthentifierUtilisateurHandler handler, Mock<IUtilisateurRepository> utilisateurs, Mock<IUnitOfWork> uow) CreerHandler(
+        Utilisateur? utilisateur, bool motDePasseValide, IReadOnlyList<string>? permissions = null)
+    {
+        var utilisateurs = new Mock<IUtilisateurRepository>();
+        utilisateurs.Setup(r => r.ObtenirParNomUtilisateurAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(utilisateur);
+
+        var utilisateurRoles = new Mock<IUtilisateurRoleRepository>();
+        utilisateurRoles.Setup(r => r.ObtenirParUtilisateurAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<UtilisateurRole>());
+
+        var permissionsRepo = new Mock<IPermissionRepository>();
+        permissionsRepo.Setup(r => r.ObtenirParRolesAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((permissions ?? Array.Empty<string>()).Select(c =>
+            {
+                var parties = c.Split('.');
+                return new Permission(parties[0], parties[1]);
+            }).ToList());
+
+        var hasher = new Mock<IPasswordHasher>();
+        hasher.Setup(h => h.Verifier(MotDePasseClair, HashValide)).Returns(motDePasseValide);
+
+        var jwt = new Mock<IJwtTokenGenerator>();
+        jwt.Setup(j => j.GenererToken(It.IsAny<Utilisateur>(), It.IsAny<IReadOnlyList<string>>())).Returns("jeton-fictif");
+
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(Maintenant);
+
+        var uow = new Mock<IUnitOfWork>();
+
+        var handler = new AuthentifierUtilisateurHandler(
+            utilisateurs.Object, utilisateurRoles.Object, permissionsRepo.Object,
+            hasher.Object, jwt.Object, horloge.Object, uow.Object);
+
+        return (handler, utilisateurs, uow);
+    }
+
+    [Fact]
+    public async Task Handle_retourne_un_jeton_si_les_identifiants_sont_corrects()
+    {
+        var utilisateur = CreerUtilisateurActif(Guid.NewGuid());
+        var (handler, _, uow) = CreerHandler(utilisateur, motDePasseValide: true, permissions: new[] { "utilisateur.consulter" });
+
+        var resultat = await handler.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, utilisateur.EtablissementId), CancellationToken.None);
+
+        Assert.Equal("jeton-fictif", resultat.Token);
+        Assert.Contains("utilisateur.consulter", resultat.Permissions);
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_leve_IdentifiantsInvalidesException_si_lutilisateur_nexiste_pas()
+    {
+        var (handler, _, _) = CreerHandler(utilisateur: null, motDePasseValide: false);
+
+        await Assert.ThrowsAsync<IdentifiantsInvalidesException>(() =>
+            handler.Handle(new AuthentifierUtilisateurCommand("inconnu", MotDePasseClair, Guid.NewGuid()), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_leve_IdentifiantsInvalidesException_si_le_mot_de_passe_est_faux_et_incremente_les_tentatives()
+    {
+        var utilisateur = CreerUtilisateurActif(Guid.NewGuid());
+        var (handler, _, uow) = CreerHandler(utilisateur, motDePasseValide: false);
+
+        await Assert.ThrowsAsync<IdentifiantsInvalidesException>(() =>
+            handler.Handle(new AuthentifierUtilisateurCommand("a.souley", "mauvais-mot-de-passe", utilisateur.EtablissementId), CancellationToken.None));
+
+        Assert.Equal(1, utilisateur.TentativesEchec);
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_verrouille_le_compte_apres_cinq_echecs_puis_refuse_meme_avec_le_bon_mot_de_passe()
+    {
+        var utilisateur = CreerUtilisateurActif(Guid.NewGuid());
+        for (var i = 0; i < 5; i++)
+            utilisateur.EnregistrerEchecConnexion(Maintenant, seuilTentatives: 5, dureeVerrouillage: TimeSpan.FromMinutes(15));
+
+        var (handler, _, _) = CreerHandler(utilisateur, motDePasseValide: true);
+
+        await Assert.ThrowsAsync<CompteVerrouilleException>(() =>
+            handler.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, utilisateur.EtablissementId), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_leve_CompteDesactiveException_si_le_compte_est_desactive()
+    {
+        var utilisateur = CreerUtilisateurActif(Guid.NewGuid());
+        utilisateur.Desactiver(Maintenant);
+        var (handler, _, _) = CreerHandler(utilisateur, motDePasseValide: true);
+
+        await Assert.ThrowsAsync<CompteDesactiveException>(() =>
+            handler.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, utilisateur.EtablissementId), CancellationToken.None));
+    }
+}

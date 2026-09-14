@@ -1,0 +1,224 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Utilisateurs"
+             x:Class="GenieSoft.Client.Views.Utilisateurs.UtilisateursFicheView"
+             x:DataType="vm:UtilisateursFicheViewModel">
+  <!-- Transcrit utilisateurs-fiche.html (298 lignes, main.main-content) : fil
+       d'Ariane, en-tête de fiche (bouton retour, avatar, nom+badge, actions),
+       PUIS DIRECTEMENT .fiche-columns — PAS d'onglets (brief D4, même choix
+       que MatieresFicheView/ClassesFicheView). La sidebar (lignes 16-69) est
+       hors périmètre : cette vue est faite pour être enveloppée dans un
+       AppShell NavActif="utilisateurs" (voir MainViewModel.Ecrans), jamais
+       affichée seule — même convention que les fiches précédentes. -->
+  <UserControl.DataContext>
+    <vm:UtilisateursFicheViewModel />
+  </UserControl.DataContext>
+
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194), même gabarit que les fiches
+         précédentes. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .breadcrumb (utilisateurs-fiche.html:78-82). -->
+        <controls:Breadcrumb Items="{Binding FilAriane}">
+          <controls:Breadcrumb.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space2" />
+          </controls:Breadcrumb.Margin>
+        </controls:Breadcrumb>
+
+        <!-- .fiche-header (utilisateurs-fiche.html:84-101). -->
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space4}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space6" />
+          </Grid.Margin>
+
+          <!-- Bouton retour (:85) : cible utilisateurs.html, hors périmètre
+               (navigation réelle différée) — inerte, même patron que les
+               fiches précédentes. -->
+          <Button Grid.Column="0" Classes="ghost icon" ToolTip.Tip="Retour à la liste">
+            <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
+          </Button>
+
+          <Border Grid.Column="1" Classes="avatar avatar-lg">
+            <TextBlock Text="AS" />
+          </Border>
+
+          <!-- .fiche-header-text (:87-93). Badge success "Actif" ; sous-texte
+               listant TOUS les rôles séparés par " · " — texte fixe de
+               démonstration (utilisateurs-fiche.html:92), pas calculé
+               dynamiquement depuis la liste de rôles ci-dessous (brief D4). -->
+          <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center" MinWidth="0">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+              <TextBlock Classes="page-title" Text="Amadou Souley" VerticalAlignment="Center" />
+              <controls:Badge Classes="success" Content="Actif" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Classes="small" Text="Directeur / Proviseur / Censeur · Comptable / Économe" />
+          </StackPanel>
+
+          <!-- .page-actions (:94-100). "Modifier les rôles" (secondary, IconKey)
+               ouvre modal-roles, hors périmètre comme tous les overlays
+               modaux déjà différés : inerte. Menu "…" réduit à UN SEUL item,
+               "Désactiver ce compte" (IconLock, danger) — contrairement aux
+               fiches précédentes qui posent plusieurs items dans ce menu. -->
+          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <Button Classes="secondary">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconKey}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="Modifier les rôles" />
+              </StackPanel>
+            </Button>
+
+            <Button Classes="ghost icon" ToolTip.Tip="Plus d'actions">
+              <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedRight">
+                  <StackPanel>
+                    <Button Classes="dropdown-item danger">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconLock}" />
+                        <TextBlock Text="Désactiver ce compte" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </StackPanel>
+        </Grid>
+
+        <!-- .fiche-columns (design-system.css:644 : 2fr 1fr, gap:space-4).
+             PAS de TabControl ici, comme la maquette. -->
+        <Grid ColumnDefinitions="2*,1*" ColumnSpacing="{DynamicResource Space4}">
+
+          <!-- .fiche-main (:103-125), 2 cartes SEULEMENT (pas 3, brief D4). -->
+          <StackPanel Grid.Column="0" Spacing="{DynamicResource Space4}">
+
+            <!-- "Identité" (utilisateurs-fiche.html:105-113). info-grid à 4
+                 paires (2x2) : Nom complet/Nom d'utilisateur, Téléphone/Email. -->
+            <Border Classes="card card-pad">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Identité" />
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+                      ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+                  <Grid.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space3" />
+                  </Grid.Margin>
+                  <StackPanel Grid.Column="0" Grid.Row="0" Spacing="0">
+                    <TextBlock Classes="xs" Text="Nom complet" />
+                    <TextBlock Classes="body" Text="Amadou Souley" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Grid.Row="0" Spacing="0">
+                    <TextBlock Classes="xs" Text="Nom d'utilisateur" />
+                    <TextBlock Classes="body" Text="amadou.souley" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="0" Grid.Row="1" Spacing="0">
+                    <TextBlock Classes="xs" Text="Téléphone" />
+                    <TextBlock Classes="body" Text="+227 96 05 71 44" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Grid.Row="1" Spacing="0">
+                    <TextBlock Classes="xs" Text="Email" />
+                    <TextBlock Classes="body" Text="a.souley@lesahel-niamey.ne" />
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- "Rôles" (utilisateurs-fiche.html:115-124). NOUVEAU composant
+                 (brief D4) : role-list/role-row (utilisateurs-fiche.css:10-11,
+                 empilement vertical, row-gap:space-2 -> StackPanel
+                 Spacing=Space2, même technique que les autres listes
+                 verticales de l'application, ex. contact-list de
+                 MatieresFicheView, plutôt qu'un Grid à RowDefinitions
+                 explicites — équivalent visuel, plus simple). Chaque ligne :
+                 StackPanel horizontal Spacing=Space2 avec un badge neutral
+                 (le rôle) suivi, SEULEMENT pour le rôle principal, d'un
+                 second badge honey "Rôle principal". 2 lignes de démo :
+                 Directeur (principal), Comptable (seul). -->
+            <Border Classes="card card-pad">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Rôles" />
+                <TextBlock Classes="xs" Text="Les droits effectifs sont l'union de tous les rôles ci-dessous, en même temps, sans bascule (F.3) — le rôle principal ne fait que choisir le tableau de bord par défaut.">
+                  <TextBlock.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space3" />
+                  </TextBlock.Margin>
+                </TextBlock>
+                <StackPanel Spacing="{DynamicResource Space2}">
+                  <StackPanel.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space3" />
+                  </StackPanel.Margin>
+
+                  <!-- role-row 1 (:121) : rôle principal. -->
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <controls:Badge Classes="neutral" Content="Directeur" />
+                    <controls:Badge Classes="honey" Content="Rôle principal" />
+                  </StackPanel>
+
+                  <!-- role-row 2 (:122) : rôle secondaire, seul. -->
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <controls:Badge Classes="neutral" Content="Comptable" />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- .fiche-side (:127-137), 1 SEULE carte (pas de "Documents" ni
+               "Alertes" ici, brief D4). -->
+          <StackPanel Grid.Column="1" Spacing="{DynamicResource Space4}">
+
+            <!-- "Sécurité du compte" (:128-136). info-grid à UNE SEULE
+                 colonne (style="grid-template-columns:1fr" dans le HTML,
+                 :130) -> StackPanel vertical de 4 paires dt/dd, PAS un Grid
+                 2 colonnes comme "Identité" ci-dessus. -->
+            <Border Classes="card card-pad">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Sécurité du compte" />
+                <StackPanel Spacing="{DynamicResource Space4}">
+                  <StackPanel.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space3" />
+                  </StackPanel.Margin>
+                  <StackPanel Spacing="0">
+                    <TextBlock Classes="xs" Text="Statut" />
+                    <TextBlock Classes="body" Text="Actif" />
+                  </StackPanel>
+                  <StackPanel Spacing="0">
+                    <TextBlock Classes="xs" Text="Dernière connexion" />
+                    <TextBlock Classes="body" Text="Aujourd'hui, 07:15" />
+                  </StackPanel>
+                  <StackPanel Spacing="0">
+                    <TextBlock Classes="xs" Text="Tentatives d'échec" />
+                    <TextBlock Classes="body" Text="0" />
+                  </StackPanel>
+                  <StackPanel Spacing="0">
+                    <TextBlock Classes="xs" Text="Verrouillé jusqu'à" />
+                    <TextBlock Classes="body muted" Text="—" />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

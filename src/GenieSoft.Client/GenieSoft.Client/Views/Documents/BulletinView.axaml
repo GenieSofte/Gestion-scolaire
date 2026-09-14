@@ -1,0 +1,365 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
+             x:Class="GenieSoft.Client.Views.Documents.BulletinView"
+             x:DataType="vm:BulletinViewModel">
+  <!-- Transcrit bulletin.html (294 lignes, main.main-content) : fil
+       d'Ariane, en-tête de page, DocSheet (en-tête d'établissement +
+       tableau de notes + résultat chiffré + appréciation + signatures). La
+       sidebar (lignes 16-69) est hors périmètre : cette vue est faite pour
+       être enveloppée dans un AppShell NavActif="eleves" (voir
+       MainViewModel.Ecrans), jamais affichée seule — même convention que
+       les autres écrans de fiche.
+
+       PREMIER vrai document imprimable de la Phase G (documents.html/G1
+       n'était que le répertoire, tâche G2). Réutilise TEL QUEL le patron
+       .doc-sheet/.doc-letterhead/.doc-info-grid posé par EmploiDuTempsView
+       (Phase F1, 1er consommateur) et ÉTEND ce même patron avec
+       .doc-signatures/.doc-signature/.doc-signature-line (Resources/
+       Utilitaires.axaml, extension posée par cette même tâche G2) : F1
+       n'avait besoin que de l'en-tête, ce document imprimable a aussi
+       besoin du pied de page à signatures — patron partagé que le
+       reçu/certificat/carte scolaire (G3-G5 à venir) réutiliseront
+       également tel quel. -->
+  <UserControl.DataContext>
+    <vm:BulletinViewModel />
+  </UserControl.DataContext>
+
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194), même idiome
+         qu'EmploiDuTempsView/ElevesFicheView. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .breadcrumb (:78-83) : "Élèves" cible eleves.html, "Aminata
+             Souleymane" cible eleves-fiche.html, tous deux inertes — vraie
+             navigation hors périmètre, même convention que
+             EmploiDuTempsView/ElevesFicheView. -->
+        <controls:Breadcrumb Items="{Binding FilAriane}">
+          <controls:Breadcrumb.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space2" />
+          </controls:Breadcrumb.Margin>
+        </controls:Breadcrumb>
+
+        <!-- .page-header (:86-95) : eyebrow icône+texte, titre, 2 actions
+             (ghost "Retour à la fiche" cible eleves-fiche.html, primary
+             "Imprimer" — l'impression réelle, window.print() du JS source,
+             est hors périmètre de ce portage, même convention que
+             EmploiDuTempsView). -->
+        <controls:PageHeader Title="Bulletin de notes">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconFileText}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="3ème A · Trimestre 1" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+          <controls:PageHeader.Actions>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+              <Button Classes="ghost" Content="Retour à la fiche" />
+              <Button Classes="primary">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconPrinter}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Imprimer" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </controls:PageHeader.Actions>
+        </controls:PageHeader>
+
+        <!-- article.doc-sheet (:97-225). -->
+        <Border Classes="doc-sheet">
+          <StackPanel>
+
+            <!-- header.doc-letterhead (:98-106) : patron F1 réutilisé tel
+                 quel, seules les valeurs de titre/période changent. -->
+            <Border Classes="doc-letterhead">
+              <StackPanel HorizontalAlignment="Center">
+                <TextBlock Classes="doc-etab-name" Text="Complexe Scolaire Le Sahel" TextAlignment="Center" />
+                <TextBlock Classes="doc-etab-detail" Text="Niamey, Niger · Code établissement NE-NIA-00214" TextAlignment="Center" />
+                <StackPanel Classes="doc-title-row">
+                  <!-- .doc-title (:687) : MAJUSCULES écrites en dur, même
+                       raison que EmploiDuTempsView (voir le commentaire de
+                       Utilitaires.axaml, section DocSheet, sur .doc-title —
+                       Avalonia n'a pas d'équivalent de text-transform). -->
+                  <TextBlock Classes="doc-title" Text="BULLETIN DE NOTES" TextAlignment="Center" />
+                  <TextBlock Classes="doc-period" Text="Trimestre 1 · Année scolaire 2026-2027" TextAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- dl.info-grid.doc-info-grid (:108-113) : 4 paires -> 2
+                 colonnes x 2 lignes pleines (contrairement aux 5 paires de
+                 EmploiDuTempsView, qui laissaient une 3e ligne à moitié
+                 vide). Margin bas Space6 posée sur l'instance (voir le
+                 commentaire de Utilitaires.axaml, section DocSheet, sur
+                 .doc-info-grid) : PAS de margin haut, pour ne pas
+                 additionner au margin bas du doc-letterhead ci-dessus, qui
+                 reproduit déjà le collapse CSS. -->
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+                  ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+              <Grid.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeBasse}"
+                         ConverterParameter="Space6" />
+              </Grid.Margin>
+              <StackPanel Grid.Row="0" Grid.Column="0" Spacing="0">
+                <TextBlock Classes="xs" Text="Élève" />
+                <TextBlock Classes="body" Text="Aminata Souleymane" />
+              </StackPanel>
+              <StackPanel Grid.Row="0" Grid.Column="1" Spacing="0">
+                <TextBlock Classes="xs" Text="Matricule" />
+                <TextBlock Classes="body" Text="NE-LSA-2026-0107" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="0" Spacing="0">
+                <TextBlock Classes="xs" Text="Classe" />
+                <TextBlock Classes="body" Text="3ème A (40 élèves)" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="1" Spacing="0">
+                <TextBlock Classes="xs" Text="Date de naissance" />
+                <TextBlock Classes="body" Text="12 mars 2012 · 14 ans" />
+              </StackPanel>
+            </Grid>
+
+            <!-- table.simple-table (:115-201, design-system.css:512-522) :
+                 ItemsControl, PAS ListBox — 9 lignes FIXES de démonstration
+                 (même raisonnement que le tableau "Génération par classe"
+                 de NotesView/F3, pas le cas d'usage ~40-45 lignes du verrou
+                 D2). 5 colonnes proportionnées en étoiles dupliquées entre
+                 l'en-tête, le DataTemplate et la ligne Total ci-dessous —
+                 même idiome qu'ElevesFicheView/NotesView pour leurs propres
+                 .simple-table (ColumnDefinitions n'est pas une ressource
+                 partageable, et de toute façon ne peut pas être posée par
+                 un Style de Resources/*.axaml, voir le commentaire de
+                 Grid.doc-signatures plus bas). -->
+            <Border Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource RadiusCard}"
+                    ClipToBounds="True">
+              <StackPanel>
+
+                <!-- thead (:118-124). is-numeric = HorizontalAlignment=Right
+                     (design-system.css:519), même style que ElevesFicheView/
+                     NotesView pour leurs .simple-table (TextSm/WeightMedium/
+                     InkMutedBrush, PAS SurfaceSunkenBrush — contrairement au
+                     .data-table de "Génération par classe"/NotesView, un
+                     patron différent). -->
+                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <Grid ColumnDefinitions="3*,1*,1*,1*,3*">
+                    <TextBlock Grid.Column="0" Text="Matière" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                    <TextBlock Grid.Column="1" Text="Coef." HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                    <TextBlock Grid.Column="2" Text="Note /20" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                    <TextBlock Grid.Column="3" Text="Points" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                    <TextBlock Grid.Column="4" Text="Appréciation" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                  </Grid>
+                </Border>
+
+                <!-- tbody (:126-190). Filet bas LineBrush 1px sur chaque
+                     ligne, y compris la dernière — même écart mineur assumé
+                     par tous les ItemsControl/ListBox de ce projet
+                     (ElevesFicheView, PresencesView…) : pas de moyen simple
+                     de savoir qu'un DataTemplate rend le dernier élément
+                     sans convertisseur d'index. -->
+                <ItemsControl ItemsSource="{Binding Lignes}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:MatiereNoteLigne">
+                      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="3*,1*,1*,1*,3*">
+                          <TextBlock Grid.Column="0" Text="{Binding Matiere}" VerticalAlignment="Center">
+                            <TextBlock.Padding>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                            </TextBlock.Padding>
+                          </TextBlock>
+                          <TextBlock Grid.Column="1" Text="{Binding Coefficient}" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock.Padding>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                            </TextBlock.Padding>
+                          </TextBlock>
+                          <TextBlock Grid.Column="2" Text="{Binding Note}" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock.Padding>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                            </TextBlock.Padding>
+                          </TextBlock>
+                          <TextBlock Grid.Column="3" Text="{Binding Points}" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock.Padding>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                            </TextBlock.Padding>
+                          </TextBlock>
+                          <TextBlock Grid.Column="4" Text="{Binding Appreciation}" VerticalAlignment="Center">
+                            <TextBlock.Padding>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                            </TextBlock.Padding>
+                          </TextBlock>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- tfoot, ligne "Total" (:191-199, design-system.css:522) :
+                     UNE SEULE ligne fixe, posée à part hors de la collection
+                     Lignes — pas la peine d'un Footer/ItemsControl.Footer
+                     générique pour un seul consommateur. Filet HAUT 2px
+                     LineBrush (au lieu du filet bas 1px habituel entre
+                     lignes de tbody), PAS de filet bas, texte WeightSemibold.
+                     Cellules Note/20 et Appréciation vides (:195, :197). -->
+                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,2,0,0">
+                  <Grid ColumnDefinitions="3*,1*,1*,1*,3*">
+                    <TextBlock Grid.Column="0" Text="Total" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                    <TextBlock Grid.Column="1" Text="20" HorizontalAlignment="Right" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                    <TextBlock Grid.Column="2" Text="" HorizontalAlignment="Right" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                    <TextBlock Grid.Column="3" Text="272" HorizontalAlignment="Right" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                    <TextBlock Grid.Column="4" Text="" FontWeight="{DynamicResource WeightSemibold}" VerticalAlignment="Center">
+                      <TextBlock.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                      </TextBlock.Padding>
+                    </TextBlock>
+                  </Grid>
+                </Border>
+
+              </StackPanel>
+            </Border>
+
+            <!-- .bulletin-result (:203-213, bulletin.css:5-11) : NOUVEAU
+                 patron page-scoped — bulletin.css se dit lui-même "contenu
+                 propre au bulletin", contrairement à .doc-sheet — donc posé
+                 en dur ici, pas dans Resources/Utilitaires.axaml. -->
+            <Border Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusCard}">
+              <Border.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeHaute}"
+                         ConverterParameter="Space4" />
+              </Border.Margin>
+              <Border.Padding>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                         ConverterParameter="Space4,Space4" />
+              </Border.Padding>
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space6}">
+                <!-- .bulletin-average (bulletin.css:10-11) : "strong" du
+                     HTML source vaut WeightBold (gras par défaut du
+                     navigateur pour &lt;strong&gt;, jamais surchargé par le
+                     CSS ici) à TextXl. -->
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="xs" Text="Moyenne générale" />
+                  <TextBlock Text="13,60 / 20" FontSize="{DynamicResource TextXl}" FontWeight="{DynamicResource WeightBold}" />
+                </StackPanel>
+                <!-- .bulletin-rank (bulletin.css:10,12) : même raisonnement,
+                     TextLg au lieu de TextXl. -->
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="xs" Text="Rang" />
+                  <TextBlock Text="6e / 40" FontSize="{DynamicResource TextLg}" FontWeight="{DynamicResource WeightBold}" />
+                </StackPanel>
+                <controls:Badge Classes="info" Content="Encouragements" VerticalAlignment="Center" />
+              </StackPanel>
+            </Border>
+
+            <!-- .bulletin-remark (:215-218, bulletin.css:13-15) : NOUVEAU
+                 patron page-scoped, même raison qu'au-dessus. Filet HAUT
+                 1px LineBrush (border-top, PAS le filet 2px InkBrush du
+                 doc-letterhead) + padding haut Space4 + margin haut
+                 Space6. -->
+            <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+              <Border.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeHaute}"
+                         ConverterParameter="Space6" />
+              </Border.Margin>
+              <Border.Padding>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeHaute}"
+                         ConverterParameter="Space4" />
+              </Border.Padding>
+              <StackPanel>
+                <TextBlock Classes="body" FontStyle="Italic" TextWrapping="Wrap"
+                           Text="« Trimestre satisfaisant. Aminata doit continuer ses efforts en Histoire-Géographie et en Physique-Chimie pour progresser davantage. »" />
+                <!-- Classes="xs" pose déjà Foreground=InkMutedBrush
+                     (Resources/Text.axaml:43), qui reproduit exactement la
+                     règle "p + p { color: var(ink-muted) }" (bulletin.css:16,
+                     tirets consécutifs exclus ici pour rester un commentaire
+                     XML valide, même exclusion qu'ailleurs dans ce projet)
+                     sans avoir besoin de la répéter ici. -->
+                <TextBlock Classes="xs" Text="— Zeinabou Moussa, Professeure principale de 3ème A">
+                  <TextBlock.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space2" />
+                  </TextBlock.Margin>
+                </TextBlock>
+              </StackPanel>
+            </Border>
+
+            <!-- .doc-signatures (:220-224, patron ÉTENDU par cette même
+                 tâche G2, voir Resources/Utilitaires.axaml) : 3
+                 .doc-signature. ColumnDefinitions="*,*,*" posé directement
+                 sur cette instance (le Style Grid.doc-signatures ne peut
+                 pas la poser lui-même, voir son commentaire dans
+                 Utilitaires.axaml). -->
+            <Grid Classes="doc-signatures" ColumnDefinitions="*,*,*">
+              <!-- "Professeur principal" (:221) : ligne de signature VIDE,
+                   aucun nom — c'est la ligne à faire signer. -->
+              <StackPanel Grid.Column="0" Classes="doc-signature">
+                <Border Classes="doc-signature-line" />
+                <TextBlock Classes="xs" Text="Professeur principal" TextAlignment="Center" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Classes="doc-signature">
+                <Border Classes="doc-signature-line" />
+                <TextBlock Classes="xs" Text="Amadou Souley, Directeur" TextAlignment="Center" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Classes="doc-signature">
+                <Border Classes="doc-signature-line" />
+                <TextBlock Classes="xs" Text="Parent ou tuteur" TextAlignment="Center" />
+              </StackPanel>
+            </Grid>
+
+          </StackPanel>
+        </Border>
+
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

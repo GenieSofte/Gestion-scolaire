@@ -1,0 +1,493 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Eleves"
+             x:Class="GenieSoft.Client.Views.Eleves.ElevesListeView"
+             x:DataType="vm:ElevesListeViewModel">
+  <!-- Transcrit eleves.html (lignes 76-401, main.main-content) : en-tête de
+       page, barre d'outils du tableau, filtres actifs, le tableau lui-même
+       (15 lignes de démonstration), pagination, barre de sélection groupée.
+       La sidebar (lignes 16-69) est hors périmètre : cette vue est faite pour
+       être enveloppée dans un AppShell NavActif="eleves" (voir
+       MainViewModel.Ecrans), jamais affichée seule. -->
+  <UserControl.DataContext>
+    <vm:ElevesListeViewModel />
+  </UserControl.DataContext>
+
+  <UserControl.Resources>
+    <!-- ItemContainerTheme : un gabarit de ListBoxItem propre à CETTE
+         instance de ListBox (pas une redéfinition globale du ListBoxItem de
+         l'application, comme le sont Button/TextBox/CheckBox dans
+         Resources/Controls) — remplace le gabarit FluentTheme par défaut
+         (fond bleu de sélection, marges internes) par un ContentPresenter nu.
+         Tout le rendu visuel de la ligne (survol, sélection, filet de
+         séparation) vit dans le Border "data-row" que pose le DataTemplate
+         plus bas, pas ici : même séparation des responsabilités que Button
+         (le Border du ControlTheme ne fait qu'obéir aux Setters des Style de
+         variante). -->
+    <ControlTheme x:Key="ConteneurLigneEleve" TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <!-- Survol de ligne (design-system.css:477, tbody tr:hover td). Sélecteur
+         descendant ordinaire (pas /template/) : Border.data-row vit dans le
+         CONTENU du ListBoxItem (posé par le DataTemplate), pas dans le
+         gabarit de ConteneurLigneEleve ci-dessus — même raisonnement que
+         "Button.dropdown-item controls|Icon" dans DropdownStyles.axaml.
+         Déclaré AVANT la règle "selectionnee" ci-dessous pour perdre face à
+         elle sur une ligne à la fois survolée et cochée, comme le fait le CSS
+         d'origine (.is-selected déclaré après :hover, même spécificité de
+         sélecteur -> il l'emporte à l'affichage, design-system.css:477-478). -->
+    <Style Selector="ListBoxItem:pointerover Border.data-row">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+
+    <!-- Ligne cochée (design-system.css:478, tr.is-selected td). -->
+    <Style Selector="Border.data-row.selectionnee">
+      <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+    </Style>
+
+    <!-- Actions de ligne visibles seulement au survol (design-system.css:486-488 :
+         .row-actions à opacité nulle au repos, 1 au survol de la ligne).
+         Transition reprise des mêmes jetons que le CSS. -->
+    <Style Selector="Border.row-actions">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationFast}" Easing="{DynamicResource EaseStandard}" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Border.row-actions">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <!-- Boutons de la barre de sélection groupée (design-system.css:499-500,
+         .bulk-bar .btn suivi de deux tirets puis ghost). Pas la classe "ghost"
+         du design system : elle
+         pose son propre Foreground=InkMutedBrush (Resources/Controls/
+         Button.axaml), alors qu'ici le texte doit rester PaperBrush (hérité
+         du TextElement.Foreground posé sur Border.bulk-bar plus bas) même
+         hors survol. Un Button "sm" nu (aucune classe de couleur) n'a pas de
+         Foreground propre dans le ControlTheme de base : il hérite donc déjà
+         correctement, seul le survol a besoin d'un Setter dédié ici.
+         rgba(251,250,247,0.12) du CSS recopié en ARGB direct (#1F ≈ 0.12) :
+         même convention que ConnexionView.axaml pour les surcouches
+         translucides du panneau de marque, aucun jeton ne porte cette
+         opacité précise. -->
+    <Style Selector="Border.bulk-bar Button:pointerover">
+      <Setter Property="Background" Value="#1FFBFAF7" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- .main-content (eleves.html:76) : la page entière défile, le tableau
+       n'a pas son propre défilement interne — 15 lignes de démonstration
+       tiennent de toute façon sans qu'un ScrollViewer dédié à la ListBox soit
+       nécessaire (voir le commentaire sur .table-scroll plus bas). -->
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194) : largeur maximale ContentMax,
+         centrée, padding 3 valeurs (horizontale=Space8, haute=Space6,
+         basse=Space24). -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .page-header (eleves.html:78-87) -->
+        <controls:PageHeader Title="Élèves">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconUsers}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="{Binding TexteEnTete}" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+          <controls:PageHeader.Actions>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+              <Button Classes="secondary">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Importer" />
+                </StackPanel>
+              </Button>
+              <!-- "Inscrire un élève" : absent de la maquette d'origine
+                   (aucun écran d'inscription n'y existait), AJOUTÉ à la
+                   demande de l'utilisateur — voir le commentaire de tête
+                   d'InscriptionsNouveauViewModel. -->
+              <Button Classes="secondary" Command="{Binding NaviguerVersNouvelleInscriptionCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconLayers}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Inscrire un élève" />
+                </StackPanel>
+              </Button>
+              <Button Classes="primary" Command="{Binding NaviguerVersNouvelEleveCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Nouvel élève" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </controls:PageHeader.Actions>
+        </controls:PageHeader>
+
+        <!-- .table-toolbar (eleves.html:90-101) -->
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space3" />
+          </Grid.Margin>
+
+          <!-- .input-wrap (design-system.css:282-285) : icône superposée à
+               gauche, TextBox avec padding gauche élargi — même idiome que le
+               champ Identifiant de ConnexionView.axaml. -->
+          <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
+            <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher un élève, un matricule…">
+              <TextBox.Padding>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                         ConverterParameter="Space8,Space3" />
+              </TextBox.Padding>
+            </TextBox>
+            <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
+                           Foreground="{DynamicResource InkFaintBrush}"
+                           IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+              <controls:Icon.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                         ConverterParameter="Space3" />
+              </controls:Icon.Margin>
+            </controls:Icon>
+          </Grid>
+
+          <Button Grid.Column="1" Classes="secondary sm">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconFilter}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Filtrer" />
+            </StackPanel>
+          </Button>
+
+          <!-- .table-toolbar-spacer (eleves.html:96) : la colonne étoile du
+               Grid ci-dessus en tient déjà lieu, rien à poser dedans. -->
+
+          <TextBlock Grid.Column="3" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
+
+          <!-- Bouton de densité (eleves.html:99, aria-pressed="true") :
+               "visuellement actif" au sens de la tâche -> fond
+               SurfaceSunkenBrush posé par-dessus la variante "secondary"
+               (dont le fond par défaut est SurfaceBrush), sans aucune
+               bascule de densité réelle derrière (inerte, comme le permet
+               explicitement l'énoncé). -->
+          <Button Grid.Column="4" Classes="secondary sm icon"
+                  Background="{DynamicResource SurfaceSunkenBrush}"
+                  ToolTip.Tip="Densité confortable">
+            <controls:Icon Data="{DynamicResource IconAttendance}" Size="{DynamicResource IconSm}" />
+          </Button>
+        </Grid>
+
+        <!-- .table-filters (eleves.html:103-106) : purement local, aucun
+             rapport avec le chargement Api ci-dessous — fusion du câblage
+             réel de l'ami avec ces 2 chips déjà construites. -->
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space3" />
+          </StackPanel.Margin>
+          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreCycleVisible}" Retire="SurRetraitFiltreCycle">
+            <TextBlock Text="Cycle : Secondaire" />
+          </controls:Chip>
+          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreStatutVisible}" Retire="SurRetraitFiltreStatut">
+            <TextBlock Text="Statut : Actif" />
+          </controls:Chip>
+        </StackPanel>
+
+        <!-- Chargement : affiché pendant l'appel GET /api/eleves. -->
+        <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                    Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+          </StackPanel.Margin>
+          <controls:Spinner />
+          <TextBlock Classes="small" Text="Chargement des élèves…" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Erreur : l'Api a refusé ou échoué la requête (ex. session expirée). -->
+        <controls:EmptyState IsVisible="{Binding AErreur}"
+                              Icon="{DynamicResource IconAlertCircle}"
+                              Title="Impossible de charger les élèves"
+                              Text="{Binding ErreurChargement}" />
+
+        <!-- .table-scroll (eleves.html:108, design-system.css:451) -->
+        <Border IsVisible="{Binding EstPret}"
+                MinWidth="{DynamicResource TableMinW}"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource RadiusCard}"
+                ClipToBounds="True">
+          <StackPanel>
+
+            <!-- thead (eleves.html:110-119). Un Grid séparé de la ListBox,
+                 aux mêmes colonnes que chaque ligne (dupliquées ci-dessous à
+                 dessein : ColumnDefinitions n'est pas une ressource
+                 partageable entre deux Grid, voir Utilitaires.axaml sur
+                 form-grid) : la maquette fixe l'en-tête en haut
+                 (position:sticky), et ListBox n'a pas d'en-tête natif. -->
+            <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                    BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="0,0,0,1"
+                    Height="{DynamicResource RowHeightHeader}">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition>
+                    <ColumnDefinition.Width>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                    </ColumnDefinition.Width>
+                  </ColumnDefinition>
+                  <ColumnDefinition Width="2.6*" />
+                  <ColumnDefinition Width="1.4*" />
+                  <ColumnDefinition>
+                    <ColumnDefinition.Width>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                    </ColumnDefinition.Width>
+                  </ColumnDefinition>
+                </Grid.ColumnDefinitions>
+
+                <CheckBox Grid.Column="0" MinHeight="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                          IsChecked="{Binding ToutSelectionne}" />
+
+                <!-- Élève (eleves.html:113) : tri visuel actif, chevron-up en
+                     Sage600Brush — aucun vrai tri derrière (permis
+                     explicitement par l'énoncé). -->
+                <Border Grid.Column="1" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                    <TextBlock Text="Élève" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                    <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
+                  </StackPanel>
+                </Border>
+
+                <!-- Statut (actif/inactif) : remplace les colonnes Classe/Tuteur/Paiement/Dernière
+                     activité de la maquette d'origine — non fournies par l'Api aujourd'hui
+                     (voir backend/README.md, EleveDto : Id, NumeroMatricule, Prenom, Nom,
+                     StatutEleveId, Actif). -->
+                <Border Grid.Column="2" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <TextBlock Text="Statut" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                </Border>
+
+                <!-- Colonne actions (eleves.html:118, col-tap) : aucun texte. -->
+              </Grid>
+            </Border>
+
+            <!-- tbody (eleves.html:121-373). Le verrou D2 impose ListBox
+                 (VirtualizingStackPanel), jamais un ItemsControl nu — voir le
+                 commentaire de tête de PerformanceListeTests.cs, la garde
+                 anti-régression permanente de cette décision. -->
+            <ListBox ItemsSource="{Binding Lignes}"
+                     ItemContainerTheme="{StaticResource ConteneurLigneEleve}"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     SelectionMode="Multiple">
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="vm:EleveLigne">
+                  <!-- .data-table tbody tr (design-system.css:469-479). Le
+                       filet de séparation se dessine sur CHAQUE ligne, y
+                       compris la dernière (design-system.css:476 l'exclut
+                       spécifiquement du filet, ce qu'un DataTemplate n'a pas
+                       de moyen simple de savoir sans convertisseur d'index) :
+                       écart mineur assumé, une ligne de trait quasi invisible
+                       se superpose alors à la bordure basse de
+                       Border.table-scroll ci-dessus. -->
+                  <Border Classes="data-row" Classes.selectionnee="{Binding EstSelectionne}"
+                          Height="{DynamicResource RowHeightComfortable}"
+                          BorderBrush="{DynamicResource LineBrush}"
+                          BorderThickness="0,0,0,1">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition>
+                          <ColumnDefinition.Width>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                          </ColumnDefinition.Width>
+                        </ColumnDefinition>
+                        <ColumnDefinition Width="2.6*" />
+                        <ColumnDefinition Width="1.4*" />
+                        <ColumnDefinition>
+                          <ColumnDefinition.Width>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                          </ColumnDefinition.Width>
+                        </ColumnDefinition>
+                      </Grid.ColumnDefinitions>
+
+                      <CheckBox Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                IsChecked="{Binding EstSelectionne}" />
+
+                      <!-- .cell-primary (eleves.html:126-128) -->
+                      <Border Grid.Column="1" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                          <Border Classes="avatar avatar-sm">
+                            <TextBlock Text="{Binding Initiales}" />
+                          </Border>
+                          <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
+                            <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
+                            <TextBlock Classes="truncate xs" Text="{Binding Matricule}" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+
+                      <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <controls:Badge Classes.success="{Binding EstActif}"
+                                        Classes.danger="{Binding EstInactif}"
+                                        Content="{Binding StatutLibelle}" />
+                      </Border>
+
+                      <!-- .row-actions (eleves.html:134-136) : opacité pilotée
+                           par les Style du survol de ligne, voir
+                           UserControl.Styles en tête de fichier. -->
+                      <Border Grid.Column="3" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Classes="ghost icon sm">
+                          <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+                          <Button.Flyout>
+                            <Flyout>
+                              <StackPanel>
+                                <Button Classes="dropdown-item">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconUsers}" />
+                                    <TextBlock Text="Voir la fiche" />
+                                  </StackPanel>
+                                </Button>
+                                <Button Classes="dropdown-item">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconEdit}" />
+                                    <TextBlock Text="Modifier" />
+                                  </StackPanel>
+                                </Button>
+                                <Button Classes="dropdown-item">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconIdCard}" />
+                                    <TextBlock Text="Carte scolaire" />
+                                  </StackPanel>
+                                </Button>
+                              </StackPanel>
+                            </Flyout>
+                          </Button.Flyout>
+                        </Button>
+                      </Border>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+        </Border>
+
+        <!-- .pagination (eleves.html:377-388). Statique : aucune page
+             réelle derrière (permis explicitement par l'énoncé). -->
+        <Grid ColumnDefinitions="*,Auto">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </Grid.Margin>
+          <TextBlock Grid.Column="0" Classes="small" VerticalAlignment="Center"
+                     Text="{Binding TexteAffichage}" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+            <Button Classes="ghost icon sm" IsEnabled="False" ToolTip.Tip="Page précédente">
+              <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
+            </Button>
+            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}"
+                    Background="{DynamicResource SageTintBrush}"
+                    Foreground="{DynamicResource Sage700Brush}"
+                    FontWeight="{DynamicResource WeightSemibold}"
+                    Content="1" />
+            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}" Content="2" />
+            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}" Content="3" />
+            <TextBlock Classes="muted" Text="…" VerticalAlignment="Center">
+              <TextBlock.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                         ConverterParameter="Space1" />
+              </TextBlock.Margin>
+            </TextBlock>
+            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}" Content="86" />
+            <Button Classes="ghost icon sm" ToolTip.Tip="Page suivante">
+              <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </StackPanel>
+        </Grid>
+
+        <!-- .bulk-bar (eleves.html:390-397). Seule visibilité réellement
+             câblée à l'état des cases à cocher — voir le commentaire de tête
+             d'ElevesListeViewModel. -->
+        <Border Classes="bulk-bar"
+                IsVisible="{Binding BarreSelectionVisible}"
+                Background="{DynamicResource Sage700Brush}"
+                TextElement.Foreground="{DynamicResource PaperBrush}"
+                CornerRadius="{DynamicResource RadiusCard}"
+                BoxShadow="{DynamicResource ShadowFloat}">
+          <Border.Padding>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                     ConverterParameter="Space4,Space3" />
+          </Border.Padding>
+          <Border.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </Border.Margin>
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Grid.Column="0" Text="{Binding TexteSelection}"
+                       FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
+                       VerticalAlignment="Center" />
+            <!-- .bulk-bar-actions (eleves.html:392) : margin-left:auto en CSS
+                 -> la colonne étoile ci-dessus en tient déjà lieu. -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <!-- Exporter/Générer les cartes : inertes, comme le permet
+                   explicitement l'énoncé (aucun écran d'export ni de planche
+                   de cartes n'existe encore côté Avalonia). -->
+              <Button Classes="sm">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Exporter" />
+                </StackPanel>
+              </Button>
+              <Button Classes="sm">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconIdCard}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Générer les cartes" />
+                </StackPanel>
+              </Button>
+              <Button Classes="sm" Content="Annuler" Command="{Binding AnnulerSelectionCommand}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

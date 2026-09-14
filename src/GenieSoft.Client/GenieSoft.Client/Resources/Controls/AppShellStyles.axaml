@@ -1,0 +1,160 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:conv="using:GenieSoft.Client.Converters">
+
+  <!-- Compagnon de AppShell.axaml, même raison d'être que ChampsStyles.axaml
+       pour Champs.axaml / DropdownStyles.axaml pour Dropdown.axaml : les
+       sélecteurs de type nu ci-dessous ne peuvent pas vivre dans le
+       ResourceDictionary d'AppShell.axaml (clé x:Type). §3, design-system.css
+       :83-186 (tâche « coquille + primitives », P2a).
+
+       Comme .dropdown-item, .nav-item et .sidebar-search ne sont JAMAIS
+       .btn en CSS (eleves.html:20-56 : ce sont des <a>/<button> nus, sans
+       classe "btn") — ces styles ciblent donc Button par sélecteur de type
+       nu, jamais une variante du ControlTheme de Button. -->
+
+  <Styles.Resources>
+    <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+    <conv:RessourceEnPaddingHorizontal x:Key="RessourceEnPaddingHorizontal" />
+    <conv:RessourceEnPaddingHorizontalVerticalFixe x:Key="RessourceEnPaddingHorizontalVerticalFixe" />
+    <conv:RessourcesEnMargeHorizontaleEtBasse x:Key="RessourcesEnMargeHorizontaleEtBasse" />
+  </Styles.Resources>
+
+  <!-- .nav-item (:123-131). Hauteur libre (Height="NaN" annule tout Height
+       hérité), min-height=tap-target (:129). La barre honey de l'état actif
+       (:134-137, .nav-item.is-active::before) n'est pas un ::before ici :
+       Avalonia n'a pas de pseudo-élément générique sur Button — c'est un
+       Border dédié posé dans le gabarit d'AppShell (Resources/Controls/
+       AppShell.axaml), dans une colonne de grille réservée à gauche de
+       l'icône plutôt qu'en position absolue hors boîte (écart assumé : la
+       largeur de cette colonne ne varie pas entre l'état actif et inactif,
+       pour ne jamais faire sauter la mise en page de l'icône/libellé d'un
+       item à l'autre — seule la visibilité du Border interne change). -->
+  <Style Selector="Button.nav-item">
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="MinHeight" Value="{DynamicResource TapTarget}" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space3,Space2" />
+    </Setter>
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+    <Setter Property="FontSize" Value="{DynamicResource TextBase}" />
+    <Setter Property="FontWeight" Value="{DynamicResource WeightMedium}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.nav-item:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+  </Style>
+
+  <!-- .nav-item.is-active (:133) -> "actif" ici, même convention que
+       Badge/Button (pas de préfixe "is-" conservé). -->
+  <Style Selector="Button.nav-item.actif">
+    <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource Sage700Brush}" />
+  </Style>
+
+  <!-- .nav-item-badge (:139-143). Padding="Space2,1" (horizontale,verticale
+       littérale) : même converter et même lecture du CSS que Badge
+       (Resources/Controls/Badge.axaml) — 1px vertical écrit en dur dans le
+       CSS (pas un jeton), space-2 horizontal vient bien de la ressource. -->
+  <Style Selector="Border.nav-item-badge">
+    <Setter Property="Background" Value="{DynamicResource HoneyTintBrush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusPill}" />
+    <Setter Property="MinWidth" Value="{DynamicResource IconMd}" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnPaddingHorizontalVerticalFixe}"
+               ConverterParameter="Space2,1" />
+    </Setter>
+  </Style>
+  <Style Selector="Border.nav-item-badge TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource HoneyInkBrush}" />
+    <Setter Property="FontSize" Value="{DynamicResource TextXs}" />
+    <Setter Property="FontWeight" Value="{DynamicResource WeightSemibold}" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+
+  <!-- .sidebar-search (:106-114). Visuel seulement (loupe, texte, raccourci
+       ⌘K) : n'ouvre aucune palette de commandes, hors périmètre de cette
+       tâche (voir le commentaire de tête de Controls/AppShell.cs).
+       Margin="Space3,Space3" (horizontale,basse) : traduit le raccourci CSS
+       margin:0 space-3 space-3 (haut=0, gauche=droite=bas=space-3).
+       Width: calc(100% - space-6) du CSS n'a pas besoin de converter :
+       HorizontalAlignment="Stretch" + les deux marges horizontales
+       Space3+Space3=Space6 produisent exactement le même résultat par la
+       disposition, sans Width explicite. -->
+  <Style Selector="Button.sidebar-search">
+    <Setter Property="Height" Value="{DynamicResource ControlHSm}" />
+    <Setter Property="Margin">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnMargeHorizontaleEtBasse}"
+               ConverterParameter="Space3,Space3" />
+    </Setter>
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnPaddingHorizontal}"
+               ConverterParameter="Space3" />
+    </Setter>
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource InkFaintBrush}" />
+    <Setter Property="FontSize" Value="{DynamicResource TextSm}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.sidebar-search:pointerover">
+    <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+  </Style>
+
+  <!-- .sync-status (:145-154). Statut statique (:146-151 uniquement — les
+       variantes is-offline/is-syncing, :152-156, ne sont pas câblées à une
+       vraie synchronisation, hors périmètre de cette tâche) : un Border
+       inerte, pas un Button, pour ne jamais paraître cliquable alors qu'il
+       ne l'est pas — écart volontaire par rapport au <button> HTML
+       d'origine, qui ne réagissait déjà à aucun clic réel dans la maquette
+       (data-sync-demo n'anime que app.js, absent de ce portage). -->
+  <Style Selector="Border.sync-status">
+    <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space3,Space2" />
+    </Setter>
+  </Style>
+
+  <!-- .org-switcher (:158-163). Bouton pleine largeur, transparent au repos —
+       déclencheur du Flyout de pied de sidebar (Resources/Controls/
+       AppShell.axaml). -->
+  <Style Selector="Button.org-switcher">
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space2,Space2" />
+    </Setter>
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.org-switcher:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+  </Style>
+
+</Styles>

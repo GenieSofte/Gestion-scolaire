@@ -1,0 +1,14 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="using:System"
+                    xmlns:anim="using:Avalonia.Animation.Easings">
+
+  <!-- tokens.css — transitions subtiles uniquement (couleur, ombre, position
+       légère). Jamais de rebond ni d'effet spectaculaire. -->
+  <sys:TimeSpan x:Key="DurationFast">00:00:00.120</sys:TimeSpan>
+  <sys:TimeSpan x:Key="DurationBase">00:00:00.180</sys:TimeSpan>
+  <sys:TimeSpan x:Key="DurationSlow">00:00:00.220</sys:TimeSpan>
+
+  <!-- cubic-bezier(0.16, 1, 0.3, 1) -->
+  <anim:SplineEasing x:Key="EaseStandard" X1="0.16" Y1="1" X2="0.3" Y2="1" />
+</ResourceDictionary>

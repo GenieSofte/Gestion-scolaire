@@ -1,0 +1,11 @@
+/* Écran Fiche utilisateur — identité, cumul de rôles (F.3) et statut du
+   compte. Exemple : Amadou Souley, Directeur + Comptable — cumul choisi
+   volontairement car c'est l'exemple donné par la Synthèse elle-même
+   (F.3 : « un directeur souvent aussi comptable »), pour illustrer l'union
+   des permissions plutôt qu'un seul rôle. Modal "Modifier les rôles"
+   propre à cet écran (comme la grille tarifaire de parametres.html),
+   pas le système générique data-edit-modal (peu adapté à des cases à cocher
+   multiples + un select qui en dépend). */
+
+.role-list { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.role-row { display: flex; align-items: center; gap: var(--space-2); }

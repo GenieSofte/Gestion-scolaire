@@ -1,0 +1,97 @@
+/* Shell dédié au portail Parent/Tuteur et Élève (UC-022, Domaine 4).
+   Volontairement distinct de l'app-shell admin (pas de sidebar Élèves/
+   Enseignants/Finances-admin/Utilisateurs/Paramètres — aucun sens pour ce
+   public) : le besoin source insiste explicitement sur un accès simple pour
+   parents/élèves (faible pénétration internet, usage mobile dominant).
+   Partagé par portail-parent.html et portail-eleve.html — 2 consommateurs
+   dès la création, donc exceptionnellement mutualisé plutôt que page-scoped. */
+
+.portal-shell {
+  max-width: 720px;
+  margin: 0 auto;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.portal-topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.portal-brand { display: flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-semibold); }
+.portal-brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  background: var(--sage-600);
+  color: var(--paper);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: var(--weight-bold);
+  flex-shrink: 0;
+}
+
+.portal-topbar-spacer { flex: 1; }
+.portal-topbar-actions { display: flex; align-items: center; gap: var(--space-1); }
+
+.portal-switcher-wrap { position: relative; }
+.portal-switcher {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+.portal-switcher:hover { background: var(--surface-sunken); }
+.portal-switcher-wrap .dropdown { top: calc(100% + var(--space-1)); left: 0; right: auto; min-width: 220px; }
+
+.portal-page {
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  flex: 1;
+}
+
+.portal-identity { display: flex; align-items: center; gap: var(--space-3); }
+
+.portal-stat-grid { grid-template-columns: repeat(3, 1fr); }
+
+.portal-shortcut-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); }
+.portal-shortcut {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.portal-shortcut:hover { background: var(--surface-sunken); text-decoration: none; }
+.portal-shortcut-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+  background: var(--sage-tint);
+  color: var(--sage-600);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .portal-page { padding: var(--space-3); }
+  .portal-shortcut-grid { grid-template-columns: 1fr; }
+  .portal-stat-grid { grid-template-columns: 1fr; }
+}

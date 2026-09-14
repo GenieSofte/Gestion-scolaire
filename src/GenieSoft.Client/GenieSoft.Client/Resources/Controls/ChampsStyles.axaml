@@ -1,0 +1,21 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:GenieSoft.Client.Controls">
+
+  <!-- Correction apportée au plan de la tâche 4 : un Style à sélecteur (par
+       opposition à une ressource à clé) ne peut pas vivre dans un
+       ResourceDictionary — Avalonia le refuse à la compilation. Le sélecteur
+       ci-dessous regarde un ANCÊTRE (controls|Field:erreur), ce que
+       Champs.axaml (un ResourceDictionary, comme Button.axaml) ne peut donc
+       pas porter ; il lui fallait son propre fichier <Styles>, déclaré via
+       StyleInclude dans App.axaml — même mécanisme que Utilitaires.axaml.
+
+       design-system.css:280 — un champ logé dans un Field en erreur rougit
+       sa bordure : ".field.is-error .input, .select, .textarea". -->
+  <Style Selector="controls|Field:erreur TextBox">
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="controls|Field:erreur ComboBox /template/ Border#PART_Cadre">
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+  </Style>
+</Styles>

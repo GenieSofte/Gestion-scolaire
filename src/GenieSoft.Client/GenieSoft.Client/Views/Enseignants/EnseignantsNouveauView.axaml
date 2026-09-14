@@ -1,0 +1,160 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Enseignants"
+             x:Class="GenieSoft.Client.Views.Enseignants.EnseignantsNouveauView"
+             x:DataType="vm:EnseignantsNouveauViewModel">
+  <!-- Transcrit enseignants-nouveau.html (248 lignes, main.main-content) : fil
+       d'Ariane, en-tête, UNE SEULE carte de formulaire (Identité et
+       affectation), barre d'action collante — bien plus simple
+       qu'ElevesNouveauView (3 cartes, avatar-upload, matricule, tuteur
+       principal), voir le commentaire de tête d'EnseignantsNouveauViewModel.
+       La sidebar (lignes 16-69) est hors périmètre : cette vue est faite pour
+       être enveloppée dans un AppShell NavActif="enseignants" (voir
+       MainViewModel.Ecrans), jamais affichée seule.
+
+       Appelle réellement POST /api/enseignants (EnseignantsNouveauViewModel.
+       AjouterCommand) — fusion du câblage Api de l'ami avec la fidélité de
+       transcription d'origine : "Matière principale" et "Email" sont
+       restaurées visibles/saisissables (voir le commentaire de tête du
+       ViewModel) plutôt que supprimées silencieusement. -->
+  <UserControl.DataContext>
+    <vm:EnseignantsNouveauViewModel />
+  </UserControl.DataContext>
+
+  <!-- .form-actionbar (:152-158) est position:sticky;bottom:0 avec un
+       margin-left:sidebar-w dans la maquette — DockPanel.Dock="Bottom" en
+       est l'équivalent fonctionnel exact ici, sans le hack margin-left (même
+       raisonnement qu'ElevesNouveauView, brief C4). -->
+  <DockPanel>
+
+    <!-- .form-actionbar (:152-158). Filet HAUT (border-top). -->
+    <Border DockPanel.Dock="Bottom"
+            Background="{DynamicResource SurfaceBrush}"
+            BorderBrush="{DynamicResource LineBrush}"
+            BorderThickness="0,1,0,0">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space8,Space4" />
+      </Border.Padding>
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Grid.Column="0" Classes="small" Text="{Binding StatutFormulaire}" VerticalAlignment="Center" />
+        <!-- .form-actionbar-actions (:154). -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+          <!-- "Annuler" (:155) cible enseignants.html : inerte, comme le
+               permet explicitement le brief D1 (navigation réelle
+               différée). Désactivé pendant l'envoi, même patron
+               qu'ElevesNouveauView. -->
+          <Button Classes="ghost" Content="Annuler" IsEnabled="{Binding !EstEnvoiEnCours}" />
+          <Button Classes="primary" Content="Ajouter l'enseignant" Command="{Binding AjouterCommand}"
+                  IsEnabled="{Binding !EstEnvoiEnCours}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Reste de la page : défile, sauf la barre d'action ci-dessus. -->
+    <ScrollViewer>
+      <!-- .page (design-system.css:190-194), même gabarit qu'ElevesNouveauView. -->
+      <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                   ConverterParameter="Space8,Space6,Space24" />
+        </Border.Padding>
+        <StackPanel Spacing="{DynamicResource Space4}">
+
+          <!-- .breadcrumb (:79-83). -->
+          <controls:Breadcrumb Items="{Binding FilAriane}" />
+
+          <!-- .page-header (:85-90). -->
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <TextBlock Classes="page-title" Text="Ajouter un enseignant" />
+            <TextBlock Classes="small" Text="Les champs marqués d'un astérisque sont obligatoires." />
+          </StackPanel>
+
+          <!-- #new-teacher-form (:92) : UNE SEULE &lt;section class="card
+               card-pad"&gt; (:93-146), contre trois pour ElevesNouveauView. -->
+          <Border Classes="card card-pad">
+            <StackPanel>
+              <TextBlock Classes="card-title" Text="Identité et affectation" />
+
+              <!-- Grid.form-grid (Resources/Utilitaires.axaml:158, comportement
+                   attaché GrilleFormulaire) : 6 champs, 2 colonnes × 3 rangées.
+                   Margin haut Space4, même raisonnement qu'ElevesNouveauView
+                   (h2 a margin:0, seule source d'espacement disponible). -->
+              <Grid Classes="form-grid">
+                <Grid.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </Grid.Margin>
+
+                <controls:Field Grid.Column="0" Grid.Row="0" Label="Prénom" Error="{Binding PrenomErreur}" IsRequired="True">
+                  <TextBox Text="{Binding Prenom}" PlaceholderText="ex. Moussa" />
+                </controls:Field>
+                <controls:Field Grid.Column="1" Grid.Row="0" Label="Nom" Error="{Binding NomErreur}" IsRequired="True">
+                  <TextBox Text="{Binding Nom}" PlaceholderText="ex. Illiassou" />
+                </controls:Field>
+
+                <!-- Matière principale (:106-124), restaurée : ne correspond
+                     à aucun champ de POST /api/enseignants (l'affectation
+                     d'une matière est un appel Api distinct, pas encore
+                     orchestré — voir le commentaire de tête du ViewModel).
+                     Conservée visible et sélectionnable pour la fidélité de
+                     l'écran, mais chargée depuis les vraies matières de
+                     l'établissement (GET /api/matieres) plutôt que les 10
+                     options en dur de la maquette d'origine, et jamais
+                     envoyée à l'Api. -->
+                <controls:Field Grid.Column="0" Grid.Row="1" Label="Matière principale"
+                                 Help="Sera affectée séparément (à venir) : non envoyée à la création.">
+                  <ComboBox ItemsSource="{Binding MatieresDisponibles}"
+                            SelectedItem="{Binding MatiereSelectionnee}"
+                            PlaceholderText="Sélectionner…"
+                            HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Nom}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </controls:Field>
+
+                <!-- Statut (:125-136) : chargé depuis GET /api/statuts-enseignants
+                     plutôt que les deux ComboBoxItem "Titulaire"/"Vacataire"
+                     en dur de la maquette d'origine, même raisonnement
+                     qu'ElevesNouveauView.StatutSelectionne (Phase C). -->
+                <controls:Field Grid.Column="1" Grid.Row="1" Label="Statut" Error="{Binding StatutErreur}" IsRequired="True">
+                  <ComboBox ItemsSource="{Binding StatutsDisponibles}"
+                            SelectedItem="{Binding StatutSelectionne}"
+                            PlaceholderText="Sélectionner…"
+                            HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Libelle}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </controls:Field>
+
+                <controls:Field Grid.Column="0" Grid.Row="2" Label="Téléphone">
+                  <TextBox Text="{Binding Telephone}" PlaceholderText="+227 …" />
+                </controls:Field>
+                <!-- Email, restaurée : CreerEnseignantApiRequest n'a pas de
+                     champ Email (l'entité Enseignant n'en porte pas du tout
+                     côté backend, voir le commentaire de tête du ViewModel).
+                     Conservée visible et saisissable, toujours validée
+                     localement, mais jamais envoyée. -->
+                <controls:Field Grid.Column="1" Grid.Row="2" Label="Email" Error="{Binding EmailErreur}"
+                                 Help="Non transmis à l'Api : l'entité Enseignant n'a pas encore de champ email (à venir).">
+                  <TextBox Text="{Binding Email}" PlaceholderText="ex. prenom.nom@gmail.com" />
+                </controls:Field>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

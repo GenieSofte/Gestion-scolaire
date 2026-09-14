@@ -1,0 +1,11 @@
+﻿<Solution>
+  <Project Path="GenieSoft.Client.Android/GenieSoft.Client.Android.csproj">
+    <Deploy />
+  </Project>
+  <Project Path="GenieSoft.Client.Browser/GenieSoft.Client.Browser.csproj" />
+  <Project Path="GenieSoft.Client.Desktop/GenieSoft.Client.Desktop.csproj" />
+  <Project Path="GenieSoft.Client.iOS/GenieSoft.Client.iOS.csproj">
+    <Deploy />
+  </Project>
+  <Project Path="GenieSoft.Client/GenieSoft.Client.csproj" />
+</Solution>

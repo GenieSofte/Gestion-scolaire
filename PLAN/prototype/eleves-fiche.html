@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aminata Souleymane — GénieSoft</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="design-system.css">
+<link rel="stylesheet" href="eleves-fiche.css">
+</head>
+<body>
+<a href="#main" class="skip-link">Aller au contenu principal</a>
+
+<div class="app-shell">
+  <div class="drawer-scrim" data-sidebar-close></div>
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="sidebar-brand-mark">G</div>
+      <span class="sidebar-brand-name">GénieSoft</span>
+      <button class="btn btn--ghost btn--icon btn--sm" style="margin-left:auto" data-sidebar-close aria-label="Fermer le menu"><svg class="icon icon--sm"><use href="#i-x"/></svg></button>
+    </div>
+    <button class="sidebar-search" data-modal-open="command-palette">
+      <svg class="icon icon--sm"><use href="#i-search"/></svg><span>Rechercher…</span><span class="command-palette-kbd">⌘K</span>
+    </button>
+    <nav class="sidebar-nav" aria-label="Navigation principale">
+      <div class="nav-group">
+        <a class="nav-item" href="tableau-de-bord.html"><svg class="icon"><use href="#i-dashboard"/></svg><span class="nav-item-label">Tableau de bord</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-label">Pédagogie</span>
+        <a class="nav-item is-active" href="eleves.html"><svg class="icon"><use href="#i-users"/></svg><span class="nav-item-label">Élèves</span></a>
+        <a class="nav-item" href="enseignants.html"><svg class="icon"><use href="#i-user-check"/></svg><span class="nav-item-label">Enseignants</span></a>
+        <a class="nav-item" href="classes.html"><svg class="icon"><use href="#i-layers"/></svg><span class="nav-item-label">Classes</span></a>
+        <a class="nav-item" href="matieres.html"><svg class="icon"><use href="#i-book"/></svg><span class="nav-item-label">Matières</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-label">Suivi</span>
+        <a class="nav-item" href="notes.html"><svg class="icon"><use href="#i-edit"/></svg><span class="nav-item-label">Notes &amp; bulletins</span></a>
+        <a class="nav-item" href="presences.html"><svg class="icon"><use href="#i-attendance"/></svg><span class="nav-item-label">Présences</span></a>
+        <a class="nav-item" href="examens.html"><svg class="icon"><use href="#i-graduation-cap"/></svg><span class="nav-item-label">Examens</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-label">Administration</span>
+        <a class="nav-item" href="finances.html"><svg class="icon"><use href="#i-wallet"/></svg><span class="nav-item-label">Finances</span><span class="nav-item-badge">47</span></a>
+        <a class="nav-item" href="documents.html"><svg class="icon"><use href="#i-file-text"/></svg><span class="nav-item-label">Documents</span></a>
+        <a class="nav-item" href="statistiques.html"><svg class="icon"><use href="#i-bar-chart"/></svg><span class="nav-item-label">Statistiques</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-label">Système</span>
+        <a class="nav-item" href="utilisateurs.html"><svg class="icon"><use href="#i-key"/></svg><span class="nav-item-label">Utilisateurs</span></a>
+        <a class="nav-item" href="parametres.html"><svg class="icon"><use href="#i-sliders"/></svg><span class="nav-item-label">Paramètres</span></a>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="sync-status" data-sync-demo><svg class="icon icon--sm"><use href="#i-cloud-check"/></svg><span data-sync-label>Synchronisé à l'instant</span></button>
+      <button class="org-switcher" data-dropdown-trigger="user-menu" aria-haspopup="true" aria-expanded="false">
+        <span class="avatar">HG</span>
+        <span class="org-switcher-text"><span class="org-switcher-name">Halima Garba</span><span class="org-switcher-detail">Secrétariat</span></span>
+        <svg class="icon icon--sm"><use href="#i-chevron-down"/></svg>
+      </button>
+      <div class="dropdown dropdown--sidebar-footer" id="user-menu">
+        <button class="dropdown-item"><svg class="icon"><use href="#i-user-circle"/></svg>Mon profil</button>
+        <button class="dropdown-item"><svg class="icon"><use href="#i-building"/></svg>Changer d'établissement</button>
+        <button class="dropdown-item" data-theme-toggle><svg class="icon"><use href="#i-moon"/></svg><span data-theme-toggle-label>Thème sombre</span></button>
+        <div class="dropdown-sep"></div>
+        <button class="dropdown-item is-danger"><svg class="icon"><use href="#i-log-out"/></svg>Se déconnecter</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="mobile-topbar">
+    <button class="btn btn--ghost btn--icon" data-sidebar-open aria-label="Ouvrir le menu"><svg class="icon"><use href="#i-grip"/></svg></button>
+    <span class="sidebar-brand-name">GénieSoft</span>
+  </div>
+
+  <main class="main-content" id="main">
+    <div class="page">
+      <nav class="breadcrumb" aria-label="Fil d'Ariane">
+        <a href="eleves.html">Élèves</a>
+        <svg class="icon"><use href="#i-chevron-right"/></svg>
+        <span class="breadcrumb-current">Aminata Souleymane</span>
+      </nav>
+
+      <div class="fiche-header">
+        <a href="eleves.html" class="btn btn--ghost btn--icon" aria-label="Retour à la liste"><svg class="icon"><use href="#i-arrow-left"/></svg></a>
+        <span class="avatar avatar--lg">AS</span>
+        <div class="fiche-header-text">
+          <div class="fiche-header-name-row">
+            <h1 class="text-page-title">Aminata Souleymane</h1>
+            <span class="badge badge--success">Actif</span>
+          </div>
+          <p class="text-small">NE-LSA-2026-0107 · 3ème A · 14 ans</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn--secondary" href="eleves-nouveau.html?edit=1"><svg class="icon icon--sm"><use href="#i-edit"/></svg>Modifier</a>
+          <button class="btn btn--ghost btn--icon" data-dropdown-trigger="fiche-menu" aria-label="Plus d'actions"><svg class="icon"><use href="#i-more"/></svg></button>
+          <div class="dropdown dropdown--end" id="fiche-menu">
+            <a class="dropdown-item" href="carte-scolaire.html"><svg class="icon"><use href="#i-id-card"/></svg>Générer la carte scolaire</a>
+            <a class="dropdown-item" href="certificat.html"><svg class="icon"><use href="#i-file-text"/></svg>Générer le certificat de scolarité</a>
+            <button class="dropdown-item"><svg class="icon"><use href="#i-file-text"/></svg>Imprimer le relevé</button>
+            <div class="dropdown-sep"></div>
+            <a class="dropdown-item" href="portail-parent.html"><svg class="icon"><use href="#i-users"/></svg>Aperçu — portail parent</a>
+            <a class="dropdown-item" href="portail-eleve.html"><svg class="icon"><use href="#i-user-circle"/></svg>Aperçu — portail élève</a>
+            <div class="dropdown-sep"></div>
+            <button class="dropdown-item is-danger"><svg class="icon"><use href="#i-trash"/></svg>Désinscrire l'élève</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tabs" data-tabs role="tablist">
+        <button class="tab is-active" data-tab-target="apercu" role="tab" aria-selected="true">Vue d'ensemble</button>
+        <button class="tab" data-tab-target="notes" role="tab" aria-selected="false">Notes</button>
+        <button class="tab" data-tab-target="presences" role="tab" aria-selected="false">Présences</button>
+        <button class="tab" data-tab-target="finances" role="tab" aria-selected="false">Finances</button>
+        <button class="tab" data-tab-target="documents" role="tab" aria-selected="false">Documents</button>
+      </div>
+
+      <div data-tab-panel="apercu">
+        <div class="fiche-columns">
+          <div class="fiche-main">
+            <section class="card card-pad">
+              <h2 class="text-card-title">Informations personnelles</h2>
+              <dl class="info-grid">
+                <div><dt class="text-xs">Date de naissance</dt><dd class="text-body">12 mars 2012 · Niamey</dd></div>
+                <div><dt class="text-xs">Sexe</dt><dd class="text-body">Féminin</dd></div>
+                <div><dt class="text-xs">Adresse</dt><dd class="text-body">Quartier Boukoki, Niamey</dd></div>
+                <div><dt class="text-xs">Régime</dt><dd class="text-body">Externe</dd></div>
+              </dl>
+            </section>
+
+            <section class="card card-pad">
+              <div class="panel-title-row"><h2 class="text-card-title">Tuteurs et contacts</h2><button class="btn btn--ghost btn--sm" data-modal-open="modal-tuteur"><svg class="icon icon--sm"><use href="#i-plus"/></svg>Ajouter</button></div>
+              <ul class="contact-list" id="contact-list">
+                <li class="contact-row">
+                  <span class="avatar avatar--sm">SH</span>
+                  <div class="contact-text">
+                    <p class="text-body"><strong>Souleymane Hassane</strong> <span class="badge badge--neutral">Père · Contact principal</span></p>
+                    <p class="text-small"><svg class="icon icon--inline"><use href="#i-phone"/></svg> +227 96 12 34 56 · <svg class="icon icon--inline"><use href="#i-mail"/></svg> h.souleymane@gmail.com</p>
+                  </div>
+                </li>
+                <li class="contact-row">
+                  <span class="avatar avatar--sm">MS</span>
+                  <div class="contact-text">
+                    <p class="text-body"><strong>Mariama Souleymane</strong> <span class="badge badge--neutral">Mère</span></p>
+                    <p class="text-small"><svg class="icon icon--inline"><use href="#i-phone"/></svg> +227 90 45 67 89</p>
+                  </div>
+                </li>
+              </ul>
+            </section>
+
+            <section class="card card-pad">
+              <h2 class="text-card-title">Historique de scolarité</h2>
+              <ul class="timeline">
+                <li class="timeline-item is-current">
+                  <span class="timeline-dot"></span>
+                  <div><p class="text-body"><strong>2026–2027 · 3ème A</strong></p><p class="text-xs">Année en cours · Complexe Scolaire Le Sahel</p></div>
+                </li>
+                <li class="timeline-item">
+                  <span class="timeline-dot"></span>
+                  <div><p class="text-body">2025–2026 · 4ème A</p><p class="text-xs">Admise en classe supérieure · moyenne annuelle 14,2/20</p></div>
+                </li>
+                <li class="timeline-item">
+                  <span class="timeline-dot"></span>
+                  <div><p class="text-body">2024–2025 · 5ème A</p><p class="text-xs">Admise en classe supérieure · moyenne annuelle 13,6/20</p></div>
+                </li>
+                <li class="timeline-item">
+                  <span class="timeline-dot"></span>
+                  <div><p class="text-body">2023–2024 · 6ème B</p><p class="text-xs">Première inscription au Sahel</p></div>
+                </li>
+              </ul>
+            </section>
+          </div>
+
+          <div class="fiche-side">
+            <section class="card card-pad">
+              <h2 class="text-card-title">Situation financière</h2>
+              <div class="side-stat">
+                <span class="text-stat">180 000<span class="text-small"> FCFA / an</span></span>
+                <span class="badge badge--success">À jour</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:66%"></div></div>
+              <p class="text-xs">120 000 FCFA réglés sur 180 000 FCFA · 2 versements sur 3</p>
+              <div class="side-divider"></div>
+              <p class="text-small">Prochaine échéance</p>
+              <p class="text-body"><strong>60 000 FCFA</strong> — 15 décembre 2026</p>
+            </section>
+
+            <section class="card card-pad">
+              <h2 class="text-card-title">Documents</h2>
+              <ul class="doc-list">
+                <li class="doc-row">
+                  <svg class="icon"><use href="#i-id-card"/></svg>
+                  <span class="text-body">Carte scolaire 2026–2027</span>
+                  <button class="btn btn--ghost btn--icon btn--sm" aria-label="Télécharger"><svg class="icon icon--sm"><use href="#i-download"/></svg></button>
+                </li>
+                <li class="doc-row">
+                  <svg class="icon"><use href="#i-file-text"/></svg>
+                  <span class="text-body">Bulletin T1 2026–2027</span>
+                  <a class="btn btn--ghost btn--icon btn--sm" href="bulletin.html" aria-label="Voir le bulletin"><svg class="icon icon--sm"><use href="#i-chevron-right"/></svg></a>
+                </li>
+              </ul>
+            </section>
+
+            <section class="card card-pad">
+              <h2 class="text-card-title">Alertes</h2>
+              <div class="empty-state" style="padding:var(--space-6) var(--space-4)">
+                <svg class="icon empty-state-icon" style="width:var(--icon-lg);height:var(--icon-lg)"><use href="#i-check"/></svg>
+                <p class="text-small">Aucune alerte active pour cet élève.</p>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <div data-tab-panel="notes" hidden>
+        <section class="card card-pad">
+          <div class="panel-title-row">
+            <h2 class="text-card-title">Relevé de notes — Trimestre 1</h2>
+            <a class="btn btn--secondary btn--sm" href="bulletin.html"><svg class="icon icon--sm"><use href="#i-file-text"/></svg>Voir le bulletin complet</a>
+          </div>
+          <div class="table-scroll">
+            <table class="simple-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">Matière</th>
+                  <th class="is-numeric" role="columnheader">Coef.</th>
+                  <th class="is-numeric" role="columnheader">Note /20</th>
+                  <th role="columnheader">Appréciation</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                <tr role="row"><td role="cell">Mathématiques</td><td role="cell" class="is-numeric" data-label="Coef.">4</td><td role="cell" class="is-numeric" data-label="Note /20">14</td><td role="cell" data-label="Appréciation">Bon trimestre</td></tr>
+                <tr role="row"><td role="cell">Français</td><td role="cell" class="is-numeric" data-label="Coef.">4</td><td role="cell" class="is-numeric" data-label="Note /20">13</td><td role="cell" data-label="Appréciation">Ensemble satisfaisant</td></tr>
+                <tr role="row"><td role="cell">Sciences (SVT)</td><td role="cell" class="is-numeric" data-label="Coef.">2</td><td role="cell" class="is-numeric" data-label="Note /20">15</td><td role="cell" data-label="Appréciation">Très bon niveau</td></tr>
+                <tr role="row"><td role="cell">Physique-Chimie</td><td role="cell" class="is-numeric" data-label="Coef.">3</td><td role="cell" class="is-numeric" data-label="Note /20">12</td><td role="cell" data-label="Appréciation">Peut mieux faire</td></tr>
+                <tr role="row"><td role="cell">Histoire-Géographie</td><td role="cell" class="is-numeric" data-label="Coef.">2</td><td role="cell" class="is-numeric" data-label="Note /20">11</td><td role="cell" data-label="Appréciation">Manque de régularité</td></tr>
+                <tr role="row"><td role="cell">Informatique</td><td role="cell" class="is-numeric" data-label="Coef.">1</td><td role="cell" class="is-numeric" data-label="Note /20">16</td><td role="cell" data-label="Appréciation">Excellent travail</td></tr>
+                <tr role="row"><td role="cell">Anglais</td><td role="cell" class="is-numeric" data-label="Coef.">2</td><td role="cell" class="is-numeric" data-label="Note /20">14</td><td role="cell" data-label="Appréciation">Bonne participation</td></tr>
+                <tr role="row"><td role="cell">Éducation physique et sportive</td><td role="cell" class="is-numeric" data-label="Coef.">1</td><td role="cell" class="is-numeric" data-label="Note /20">15</td><td role="cell" data-label="Appréciation">Très bon esprit</td></tr>
+                <tr role="row"><td role="cell">Éducation islamique</td><td role="cell" class="is-numeric" data-label="Coef.">1</td><td role="cell" class="is-numeric" data-label="Note /20">17</td><td role="cell" data-label="Appréciation">Excellents résultats</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="grade-summary">
+            <span>Moyenne générale <strong>13,60 / 20</strong></span>
+            <span>Rang <strong>6e / 40</strong></span>
+            <span class="badge badge--info">Encouragements</span>
+          </div>
+        </section>
+      </div>
+      <div data-tab-panel="presences" hidden>
+        <section class="card card-pad">
+          <h2 class="text-card-title">Assiduité — Trimestre 1</h2>
+          <div class="side-stat">
+            <span class="text-stat">98 %<span class="text-small"> de présence</span></span>
+            <span class="badge badge--success">Assidue</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:98%"></div></div>
+          <p class="text-xs">39 jours sur 40 depuis la rentrée · aucune absence non justifiée</p>
+          <div class="side-divider"></div>
+          <p class="text-small">Historique récent</p>
+          <ul class="timeline">
+            <li class="timeline-item is-current">
+              <span class="timeline-dot"></span>
+              <div><p class="text-body">28 août 2026 · Retard justifié</p><p class="text-xs">Consultation médicale — justifié par le tuteur</p></div>
+            </li>
+            <li class="timeline-item">
+              <span class="timeline-dot"></span>
+              <div><p class="text-body">Aucune autre absence enregistrée</p><p class="text-xs">Depuis la rentrée, le 1er septembre 2026</p></div>
+            </li>
+          </ul>
+        </section>
+      </div>
+      <div data-tab-panel="finances" hidden>
+        <section class="card card-pad">
+          <h2 class="text-card-title">Échéancier — Année scolaire 2026-2027</h2>
+          <div class="side-stat">
+            <span class="text-stat">120 000<span class="text-small"> FCFA réglés sur 180 000</span></span>
+            <span class="badge badge--success">À jour</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:66%"></div></div>
+          <div class="table-scroll" style="margin-top:var(--space-4)">
+            <table class="simple-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">Versement</th>
+                  <th class="is-numeric" role="columnheader">Montant</th>
+                  <th role="columnheader">Statut</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                <tr role="row">
+                  <td role="cell">Versement 1 sur 3</td>
+                  <td role="cell" class="is-numeric" data-label="Montant">60 000 FCFA</td>
+                  <td role="cell" data-label="Statut">Réglé le 20 août 2026</td>
+                </tr>
+                <tr role="row">
+                  <td role="cell">Versement 2 sur 3</td>
+                  <td role="cell" class="is-numeric" data-label="Montant">60 000 FCFA</td>
+                  <td role="cell" data-label="Statut">Réglé le 2 sept. 2026 · <a href="recu.html">Voir le reçu</a></td>
+                </tr>
+                <tr role="row">
+                  <td role="cell">Versement 3 sur 3</td>
+                  <td role="cell" class="is-numeric" data-label="Montant">60 000 FCFA</td>
+                  <td role="cell" data-label="Statut"><span class="badge badge--neutral">À venir</span> échéance 15 déc. 2026</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+      <div data-tab-panel="documents" hidden>
+        <section class="card card-pad">
+          <h2 class="text-card-title">Tous les documents</h2>
+          <ul class="doc-list">
+            <li class="doc-row">
+              <svg class="icon"><use href="#i-id-card"/></svg>
+              <span class="text-body">Carte scolaire 2026–2027</span>
+              <button class="btn btn--ghost btn--icon btn--sm" aria-label="Télécharger"><svg class="icon icon--sm"><use href="#i-download"/></svg></button>
+            </li>
+            <li class="doc-row">
+              <svg class="icon"><use href="#i-file-text"/></svg>
+              <span class="text-body">Bulletin T1 2026–2027</span>
+              <a class="btn btn--ghost btn--icon btn--sm" href="bulletin.html" aria-label="Voir le bulletin"><svg class="icon icon--sm"><use href="#i-chevron-right"/></svg></a>
+            </li>
+            <li class="doc-row is-muted">
+              <svg class="icon"><use href="#i-file-text"/></svg>
+              <span class="text-body">Certificat de scolarité</span>
+              <span class="badge badge--neutral">Non généré</span>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="overlay-scrim" id="modal-tuteur" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-tuteur-title">
+    <div class="modal-header">
+      <h2 class="text-lg" id="modal-tuteur-title">Ajouter un tuteur</h2>
+      <button class="btn btn--ghost btn--icon btn--sm" data-modal-close aria-label="Fermer"><svg class="icon icon--sm"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="field field--full" id="field-tuteur2-nom">
+          <label class="field-label" for="tuteur2-nom">Nom complet<span class="is-required">*</span></label>
+          <input class="input" type="text" id="tuteur2-nom" placeholder="ex. Halidou Salamatou">
+          <p class="field-error" hidden><svg class="icon"><use href="#i-alert-circle"/></svg>Le nom est obligatoire.</p>
+        </div>
+        <div class="field">
+          <label class="field-label" for="tuteur2-relation">Lien avec l'élève</label>
+          <div class="select-wrap">
+            <select class="select" id="tuteur2-relation">
+              <option>Père</option><option>Mère</option><option>Tuteur légal</option><option>Autre</option>
+            </select>
+            <svg class="icon icon--sm"><use href="#i-chevron-down"/></svg>
+          </div>
+        </div>
+        <div class="field" id="field-tuteur2-tel">
+          <label class="field-label" for="tuteur2-tel">Téléphone<span class="is-required">*</span></label>
+          <input class="input" type="tel" id="tuteur2-tel" placeholder="+227 90 00 00 00">
+          <p class="field-error" hidden><svg class="icon"><use href="#i-alert-circle"/></svg>Le téléphone est obligatoire.</p>
+        </div>
+        <div class="field field--full">
+          <label class="field-label" for="tuteur2-email">Email</label>
+          <input class="input" type="email" id="tuteur2-email" placeholder="Facultatif">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn--secondary" data-modal-close>Annuler</button>
+      <button class="btn btn--primary" id="tuteur-save">Ajouter</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay-scrim" id="command-palette" hidden>
+  <div class="command-palette" role="dialog" aria-label="Palette de commandes">
+    <div class="command-palette-input">
+      <svg class="icon"><use href="#i-search"/></svg>
+      <input type="text" placeholder="Rechercher un élève, une classe, une action…" data-autofocus>
+      <button class="btn btn--ghost btn--icon btn--sm" data-modal-close aria-label="Fermer"><svg class="icon icon--sm"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="command-palette-list">
+      <div class="command-palette-group-label">Élèves</div>
+      <a class="command-palette-item is-highlighted" data-href="eleves-fiche.html"><svg class="icon"><use href="#i-users"/></svg>Aminata Souleymane — 3ème A</a>
+      <a class="command-palette-item" data-href="eleves.html"><svg class="icon"><use href="#i-users"/></svg>Ibrahim Moussa — Terminale A</a>
+      <div class="command-palette-group-label">Actions</div>
+      <a class="command-palette-item" data-href="eleves-nouveau.html"><svg class="icon"><use href="#i-plus"/></svg>Inscrire un nouvel élève</a>
+      <a class="command-palette-item" data-href="tableau-de-bord.html"><svg class="icon"><use href="#i-dashboard"/></svg>Ouvrir le tableau de bord</a>
+    </div>
+  </div>
+</div>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><defs>
+<symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.3" cy="7.5" r="2.3"/><path d="M15 9.2c.7-.3 1.5-.5 2.3-.5 2.5 0 4.5 2 4.7 4.6"/></symbol>
+<symbol id="i-user-check" viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5"/><path d="M17 14.5l1.6 1.6L22 12.5"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><polygon points="12,3 21,8 12,13 3,8"/><polyline points="3,13 12,18 21,13"/><polyline points="3,17.5 12,22.5 21,17.5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5C3 4.7 3.7 4 4.5 4H11v16H4.5c-.8 0-1.5-.7-1.5-1.5z"/><path d="M21 5.5c0-.8-.7-1.5-1.5-1.5H13v16h6.5c.8 0 1.5-.7 1.5-1.5z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M14.5 5.5l4 4L8 20H4v-4z"/><line x1="13" y1="7" x2="17" y2="11"/></symbol>
+<symbol id="i-attendance" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="16" rx="2"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/><line x1="3.5" y1="9.5" x2="20.5" y2="9.5"/><polyline points="8.5,14.5 11,17 16,12"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 9.5h18"/><circle cx="16.5" cy="14" r="1.3"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="16" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2"/></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 3.5h9l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><polyline points="15,3.5 15,7.5 19,7.5"/><line x1="7.5" y1="12.5" x2="16.5" y2="12.5"/><line x1="7.5" y1="16" x2="14" y2="16"/></symbol>
+<symbol id="i-log-out" viewBox="0 0 24 24"><path d="M10 20.5H5.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1H10"/><line x1="15.5" y1="12" x2="21" y2="12"/><polyline points="17.5,8 21,12 17.5,16"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.3" y1="15.3" x2="20.5" y2="20.5"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><polyline points="9,5 16,12 9,19"/></symbol>
+<symbol id="i-arrow-left" viewBox="0 0 24 24"><line x1="20" y1="12" x2="4" y2="12"/><polyline points="9.5,6.5 4,12 9.5,17.5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><line x1="5.5" y1="5.5" x2="18.5" y2="18.5"/><line x1="18.5" y1="5.5" x2="5.5" y2="18.5"/></symbol>
+<symbol id="i-alert-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="7.5" x2="12" y2="13"/><circle cx="12" cy="16.3" r="0.9" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><polyline points="5,9 12,16 19,9"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="4.5" x2="12" y2="19.5"/><line x1="4.5" y1="12" x2="19.5" y2="12"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/></symbol>
+<symbol id="i-id-card" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8" cy="11" r="2.2"/><path d="M5 16c.4-1.7 1.6-2.7 3-2.7s2.6 1 3 2.7"/><line x1="14.5" y1="9.5" x2="18.5" y2="9.5"/><line x1="14.5" y1="12.5" x2="18.5" y2="12.5"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><line x1="4" y1="6.5" x2="20" y2="6.5"/><path d="M9 6.5V4.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 6.5 7 20a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13.5"/><line x1="10" y1="10.5" x2="10" y2="17"/><line x1="14" y1="10.5" x2="14" y2="17"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M5.5 3.5h3l1.3 5-2.3 1.7a13 13 0 0 0 6.3 6.3l1.7-2.3 5 1.3v3a1.5 1.5 0 0 1-1.6 1.5A17 17 0 0 1 4 5.1a1.5 1.5 0 0 1 1.5-1.6z"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="1.5"/><polyline points="3.5,6.5 12,13 20.5,6.5"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><line x1="12" y1="3.5" x2="12" y2="14.5"/><polyline points="7,10.5 12,15.5 17,10.5"/><path d="M4.5 16.5v3a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><polyline points="4.5,12.5 9.5,17.5 19.5,6.5"/></symbol>
+<symbol id="i-cloud-check" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.5-9 5.5 5.5 0 0 1 10.7-1.7A4 4 0 0 1 17 18z"/><polyline points="8.5,12.5 11,15 15.5,9.5"/></symbol>
+<symbol id="i-sync" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 0 1 12.6-5.5"/><polyline points="17.5,3 17.5,7 13.5,7"/><path d="M19.5 12a7.5 7.5 0 0 1-12.6 5.5"/><polyline points="6.5,21 6.5,17 10.5,17"/></symbol>
+<symbol id="i-user-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6 18.2a6.5 6.5 0 0 1 12 0"/></symbol>
+<symbol id="i-building" viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="17" rx="1"/><line x1="2" y1="20.5" x2="22" y2="20.5"/><rect x="7.5" y="6.5" width="2.5" height="2.5"/><rect x="14" y="6.5" width="2.5" height="2.5"/><rect x="7.5" y="11.5" width="2.5" height="2.5"/><rect x="14" y="11.5" width="2.5" height="2.5"/><rect x="10" y="16.5" width="4" height="4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/><line x1="4.9" y1="4.9" x2="6.6" y2="6.6"/><line x1="17.4" y1="17.4" x2="19.1" y2="19.1"/><line x1="19.1" y1="4.9" x2="17.4" y2="6.6"/><line x1="6.6" y1="17.4" x2="4.9" y2="19.1"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="15" cy="18" r="1.2"/></symbol>
+<symbol id="i-bar-chart" viewBox="0 0 24 24"><line x1="3.5" y1="20.5" x2="20.5" y2="20.5"/><rect x="5.5" y="13" width="3.4" height="7.5" rx="0.8"/><rect x="10.3" y="8" width="3.4" height="12.5" rx="0.8"/><rect x="15.1" y="4" width="3.4" height="16.5" rx="0.8"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4.2"/><line x1="11" y1="11" x2="20.5" y2="20.5"/><line x1="15.5" y1="15.5" x2="18.5" y2="12.5"/></symbol>
+<symbol id="i-graduation-cap" viewBox="0 0 24 24"><polygon points="12,4.5 21,9 12,13.5 3,9"/><path d="M6.5 10.5C6.5 13.6 9 15.8 12 15.8C15 15.8 17.5 13.6 17.5 10.5"/><line x1="18.5" y1="9.8" x2="18.5" y2="16"/><circle cx="18.5" cy="17" r="1"/></symbol>
+</defs></svg>
+
+<script src="app.js"></script>
+<script>
+  (function () {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('modifie') === '1') {
+      geniesoftToast({ type: 'success', text: 'Modifications enregistrées pour Aminata Souleymane.' });
+    }
+
+    var modal = document.getElementById('modal-tuteur');
+    document.getElementById('tuteur-save').addEventListener('click', function () {
+      var nomField = document.getElementById('tuteur2-nom');
+      var telField = document.getElementById('tuteur2-tel');
+      var relation = document.getElementById('tuteur2-relation').value;
+      var email = document.getElementById('tuteur2-email').value.trim();
+
+      var firstInvalid = null;
+      [nomField, telField].forEach(function (field) {
+        var empty = field.value.trim() === '';
+        var wrap = field.closest('.field');
+        wrap.classList.toggle('is-error', empty);
+        var err = wrap.querySelector('.field-error');
+        if (err) { err.hidden = !empty; }
+        if (empty && !firstInvalid) { firstInvalid = field; }
+      });
+      if (firstInvalid) { firstInvalid.focus(); return; }
+
+      var nom = nomField.value.trim();
+      var initiales = nom.split(' ').map(function (w) { return w.charAt(0).toUpperCase(); }).slice(0, 2).join('');
+      var contactHtml = '<li class="contact-row">' +
+        '<span class="avatar avatar--sm">' + initiales + '</span>' +
+        '<div class="contact-text">' +
+        '<p class="text-body"><strong>' + nom + '</strong> <span class="badge badge--neutral">' + relation + '</span></p>' +
+        '<p class="text-small"><svg class="icon icon--inline"><use href="#i-phone"/></svg> ' + telField.value.trim() +
+        (email ? ' · <svg class="icon icon--inline"><use href="#i-mail"/></svg> ' + email : '') +
+        '</p></div></li>';
+      document.getElementById('contact-list').insertAdjacentHTML('beforeend', contactHtml);
+
+      modal.hidden = true;
+      modal.classList.remove('is-open');
+      nomField.value = '';
+      telField.value = '';
+      document.getElementById('tuteur2-email').value = '';
+      document.getElementById('tuteur2-relation').value = 'Père';
+      geniesoftToast({ type: 'success', text: 'Tuteur ajouté : ' + nom + '.' });
+    });
+  })();
+</script>
+</body>
+</html>

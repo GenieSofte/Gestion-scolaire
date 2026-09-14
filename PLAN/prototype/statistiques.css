@@ -1,0 +1,35 @@
+/* Écran Statistiques — chiffres pour le rapport annuel demandé par le
+   ministère (effectifs + taux de réussite). .dash-charts/.chart-card/
+   .line-chart*/.donut*/.chart-legend*/.chart-axis-label/.chart-summary* sont
+   partagés (design-system.css §8) — cet écran n'en définit que les variantes
+   propres à son propre contenu (répartition filles/garçons) et son propre
+   habillage de listes à barres (par âge, par classe), sans 2e consommateur
+   à ce jour donc non promu. */
+
+.stats-row-2col { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-top: var(--space-4); }
+
+.donut-seg--boys { stroke: var(--sage-600); }
+.donut-seg--girls { stroke: var(--info); }
+.chart-legend-swatch--boys { background: var(--sage-600); }
+.chart-legend-swatch--girls { background: var(--info); }
+
+.stat-bars { display: grid; gap: var(--space-3); }
+.stat-bar-row { display: grid; grid-template-columns: 96px 1fr 40px; align-items: center; gap: var(--space-3); }
+.stat-bar-row .progress-track { margin: 0; }
+.stat-bar-label { font-size: var(--text-sm); color: var(--ink-muted); }
+.stat-bar-value { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+.stat-bar-group-title { font-size: var(--text-xs); color: var(--ink-faint); font-weight: var(--weight-medium); margin: var(--space-1) 0; text-transform: uppercase; letter-spacing: .02em; }
+.stat-bar-group-title:not(:first-child) { margin-top: var(--space-2); }
+
+/* Traitement visuel des chiffres non encore réels (taux de réussite : la
+   table ResultatExamen n'existe pas encore dans le schéma) — l'avertissement
+   reste dans la page elle-même, pas seulement dans la conversation. */
+.example-note { display: flex; align-items: flex-start; gap: var(--space-1); color: var(--warn); margin-top: var(--space-1); }
+.example-note .icon { width: var(--icon-xs); height: var(--icon-xs); flex-shrink: 0; margin-top: 2px; }
+
+@media (max-width: 1024px) {
+  .stats-row-2col { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .stat-bar-row { grid-template-columns: 76px 1fr 36px; gap: var(--space-2); }
+}

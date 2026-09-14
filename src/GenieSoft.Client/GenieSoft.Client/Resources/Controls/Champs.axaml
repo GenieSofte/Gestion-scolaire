@@ -1,0 +1,291 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:GenieSoft.Client.Controls"
+                    xmlns:conv="using:GenieSoft.Client.Converters">
+
+  <conv:RessourceEnPaddingHorizontal x:Key="RessourceEnPaddingHorizontal" />
+  <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+  <conv:RessourcesEnPaddingGaucheDroite x:Key="RessourcesEnPaddingGaucheDroite" />
+
+  <!-- Deux points de vérification du plan (tâche 4), tranchés ici :
+
+       1. ":focus-within" existe bel et bien comme pseudo-classe Avalonia
+          12.1.2 et s'applique au TextBox : vérifié par désassemblage
+          (Avalonia.Base.dll porte IsKeyboardFocusWithinProperty,
+          SetIsFocusWithin, ClearFocusWithinAncestors au niveau d'InputElement
+          — le mécanisme est générique à tout Visual, TextBox y compris,
+          puisqu'un contrôle focalisé est son propre ancêtre "avec focus
+          dedans"). D'où le Style "^:focus-within" ci-dessous plutôt que le
+          "^:focus" du point de départ du plan — la table de correspondance
+          du brief fait autorité.
+
+       2. La propriété "Watermark" du point de départ du plan est OBSOLETE
+          en 12.1.2 (confirmé en lisant TextBox.cs : Watermark et
+          WatermarkProperty portent [Obsolete("Use PlaceholderText(Property)
+          instead.")], ce sont de purs alias de PlaceholderText /
+          PlaceholderTextProperty). L'utiliser aurait fait passer le build
+          au-dessus de 0 avertissement (CS0618). D'où "PlaceholderText"
+          partout ci-dessous, jamais "Watermark". -->
+
+  <ControlTheme x:Key="{x:Type controls:Field}" TargetType="controls:Field">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+            <TextBlock Text="{TemplateBinding Label}"
+                       FontSize="{DynamicResource TextSm}"
+                       FontWeight="{DynamicResource WeightMedium}"
+                       Foreground="{DynamicResource InkBrush}" />
+            <TextBlock Text="*"
+                       FontSize="{DynamicResource TextSm}"
+                       FontWeight="{DynamicResource WeightMedium}"
+                       Foreground="{DynamicResource DangerBrush}"
+                       IsVisible="{TemplateBinding IsRequired}" />
+          </StackPanel>
+
+          <ContentPresenter Content="{TemplateBinding Content}" />
+
+          <TextBlock Name="PART_Aide"
+                     Text="{TemplateBinding Help}"
+                     FontSize="{DynamicResource TextXs}"
+                     Foreground="{DynamicResource InkMutedBrush}"
+                     TextWrapping="Wrap" />
+
+          <StackPanel Name="PART_Erreur" Orientation="Horizontal" Spacing="{DynamicResource Space1}"
+                      IsVisible="False">
+            <controls:Icon Size="{DynamicResource IconXs}"
+                           Data="{DynamicResource IconAlertCircle}"
+                           Foreground="{DynamicResource DangerBrush}" />
+            <TextBlock Text="{TemplateBinding Error}"
+                       FontSize="{DynamicResource TextXs}"
+                       Foreground="{DynamicResource DangerBrush}"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+
+    <!-- En erreur : le message remplace l'aide, il ne s'y ajoute pas. -->
+    <Style Selector="^:erreur /template/ TextBlock#PART_Aide">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^:erreur /template/ StackPanel#PART_Erreur">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type TextBox}" TargetType="TextBox">
+    <Setter Property="Height" Value="{DynamicResource ControlH}" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourceEnPaddingHorizontal}"
+               ConverterParameter="Space3" />
+    </Setter>
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+    <Setter Property="FontSize" Value="{DynamicResource TextBase}" />
+    <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource InkFaintBrush}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <!-- Décalage d'anneau propre aux champs : 1px, pas 2 (design-system.css:277,
+         alors que :37-42 pose 2px comme règle générale — voir le commentaire
+         détaillé d'Utilitaires.axaml sur AdornerLayer.DefaultFocusAdorner).
+         Un champ a déjà sa propre bordure, l'anneau se colle plus près.
+         Posé ici en Control.FocusAdorner (par-instance) plutôt qu'en
+         AdornerLayer.DefaultFocusAdorner (global) : Utilitaires.axaml
+         anticipait déjà ce cas ("il faudrait le reposer sur CHAQUE
+         ControlTheme à venir" pour un anneau qui diffère du défaut global).
+         Margin = -(offset + épaisseur) = -(1+2) = -3, même calcul que le -4
+         du défaut global (offset 2 + épaisseur 2). -->
+    <Setter Property="FocusAdorner">
+      <Setter.Value>
+        <FocusAdornerTemplate>
+          <Border BorderBrush="{DynamicResource FocusRingBrush}"
+                  BorderThickness="2"
+                  CornerRadius="{DynamicResource RadiusControl}"
+                  Margin="-3"
+                  IsHitTestVisible="False"
+                  AdornerLayer.IsClipEnabled="False" />
+        </FocusAdornerTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="BorderBrush" Duration="{DynamicResource DurationFast}" Easing="{DynamicResource EaseStandard}" />
+      </Transitions>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <Panel>
+            <TextBlock Name="PART_Watermark"
+                       Text="{TemplateBinding PlaceholderText}"
+                       Margin="{TemplateBinding Padding}"
+                       Foreground="{TemplateBinding PlaceholderForeground}"
+                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                       IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+            <TextPresenter Name="PART_TextPresenter"
+                           Text="{TemplateBinding Text, Mode=TwoWay}"
+                           CaretIndex="{TemplateBinding CaretIndex}"
+                           SelectionStart="{TemplateBinding SelectionStart}"
+                           SelectionEnd="{TemplateBinding SelectionEnd}"
+                           Margin="{TemplateBinding Padding}"
+                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^.multiline">
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="MinHeight" Value="{DynamicResource Space24}" />
+      <Setter Property="Padding">
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space3,Space2" />
+      </Setter>
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+      <Setter Property="AcceptsReturn" Value="True" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style Selector="^:pointerover">
+      <Setter Property="BorderBrush" Value="{DynamicResource InkFaintBrush}" />
+    </Style>
+
+    <Style Selector="^:focus-within">
+      <Setter Property="BorderBrush" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+
+    <Style Selector="^:disabled">
+      <Setter Property="Background" Value="{DynamicResource DisabledBgBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource DisabledInkBrush}" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox">
+    <!-- Mêmes valeurs que TextBox ci-dessus (design-system.css:266-274 pose
+         .input et .select ensemble), avec deux différences propres à .select
+         (:292-296) : padding droit porté à Space8 pour loger le chevron, et
+         un chevron IconChevronDown en InkFaintBrush posé à Space3 du bord
+         droit, insensible au pointeur (pointer-events:none en CSS). -->
+    <Setter Property="Height" Value="{DynamicResource ControlH}" />
+    <Setter Property="Padding">
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+               ConverterParameter="Space3,Space8" />
+    </Setter>
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+    <Setter Property="FontSize" Value="{DynamicResource TextBase}" />
+    <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource InkFaintBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    <!-- Même exception de décalage d'anneau (1px) que TextBox ci-dessus,
+         pour la même raison : .select partage la règle :focus-visible de
+         .input (design-system.css:278). -->
+    <Setter Property="FocusAdorner">
+      <Setter.Value>
+        <FocusAdornerTemplate>
+          <Border BorderBrush="{DynamicResource FocusRingBrush}"
+                  BorderThickness="2"
+                  CornerRadius="{DynamicResource RadiusControl}"
+                  Margin="-3"
+                  IsHitTestVisible="False"
+                  AdornerLayer.IsClipEnabled="False" />
+        </FocusAdornerTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="BorderBrush" Duration="{DynamicResource DurationFast}" Easing="{DynamicResource EaseStandard}" />
+      </Transitions>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <!-- "PART_Cadre" est nommé pour deux raisons : les Style ci-dessous
+             doivent viser CE Border précisément (le gabarit en contient un
+             second, dans le Popup, pour le fond du menu déroulant — un
+             sélecteur "/template/ Border" nu les aurait visés tous les
+             deux) ; et Popup.PlacementTarget en a besoin pour s'ancrer
+             (Avalonia résout une chaîne posée sur PlacementTarget comme un
+             nom dans la portée de noms du gabarit, à la manière d'un
+             ElementName — vérifié sur le gabarit ComboBox par défaut de
+             Fluent, qui ancre son Popup sur son propre Border "Background"
+             de la même façon). -->
+        <Border Name="PART_Cadre"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <Panel>
+            <TextBlock Text="{TemplateBinding PlaceholderText}"
+                       Margin="{TemplateBinding Padding}"
+                       Foreground="{TemplateBinding PlaceholderForeground}"
+                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                       IsVisible="{TemplateBinding SelectionBoxItem, Converter={x:Static ObjectConverters.IsNull}}" />
+            <ContentPresenter Content="{TemplateBinding SelectionBoxItem}"
+                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                              Margin="{TemplateBinding Padding}"
+                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+            <controls:Icon Data="{DynamicResource IconChevronDown}"
+                           Size="{DynamicResource IconSm}"
+                           Foreground="{DynamicResource InkFaintBrush}"
+                           HorizontalAlignment="Right"
+                           IsHitTestVisible="False">
+              <controls:Icon.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                         ConverterParameter="Space3" />
+              </controls:Icon.Margin>
+            </controls:Icon>
+
+            <Popup Name="PART_Popup"
+                   WindowManagerAddShadowHint="False"
+                   IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                   MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                   MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                   PlacementTarget="PART_Cadre"
+                   IsLightDismissEnabled="True">
+              <Border Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource LineStrongBrush}"
+                      BorderThickness="1"
+                      CornerRadius="{DynamicResource RadiusControl}">
+                <ScrollViewer>
+                  <ItemsPresenter Name="PART_ItemsPresenter"
+                                  ItemsPanel="{TemplateBinding ItemsPanel}" />
+                </ScrollViewer>
+              </Border>
+            </Popup>
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:pointerover /template/ Border#PART_Cadre">
+      <Setter Property="BorderBrush" Value="{DynamicResource InkFaintBrush}" />
+    </Style>
+
+    <Style Selector="^:focus-within /template/ Border#PART_Cadre">
+      <Setter Property="BorderBrush" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+
+    <Style Selector="^:disabled /template/ Border#PART_Cadre">
+      <Setter Property="Background" Value="{DynamicResource DisabledBgBrush}" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Foreground" Value="{DynamicResource DisabledInkBrush}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

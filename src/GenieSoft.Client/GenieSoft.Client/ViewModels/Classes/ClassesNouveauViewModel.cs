@@ -1,0 +1,253 @@
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Controls;
+using GenieSoft.Client.Services;
+
+namespace GenieSoft.Client.ViewModels.Classes;
+
+/// <summary>
+/// Alimente ClassesNouveauView, appelant réellement POST /api/classes —
+/// fusion du câblage Api de l'ami avec la fidélité de transcription
+/// d'origine (classes-nouveau.html, 248 lignes).
+///
+/// Ce que l'Api ajoute de réel par rapport à la maquette d'origine : Niveau
+/// de classe, Année scolaire et Type d'enseignement, TROIS champs absents de
+/// la maquette mais exigés par POST /api/classes (CreerClasseValidator),
+/// sans lesquels la création est structurellement impossible. Les deux
+/// premiers sont chargés depuis l'Api (GET /api/niveaux-classes,
+/// GET /api/annees-scolaires), le troisième reste un simple choix
+/// Général/Professionnel (2 valeurs fixes, aucun endpoint nécessaire).
+///
+/// Ce qui a été RESTAURÉ après le premier câblage de l'ami (qui les avait
+/// retirés en même temps que la liste statique de démonstration) :
+/// - SalleHabituelle : aucun endpoint n'en a besoin, aucune raison de la
+///   retirer — même statut que LieuNaissance/EtablissementPrecedent dans
+///   ElevesNouveauViewModel, jamais envoyée ni validée.
+/// - ProfPrincipal (professeur principal) : contrairement à
+///   SalleHabituelle, ce champ EST bien lié à une opération Api réelle mais
+///   distincte (affectation d'un enseignant à une classe), pas encore
+///   orchestrée depuis cet écran — conservé visible et sélectionnable
+///   (fidélité de l'écran), avec un texte d'aide qui le dit explicitement.
+///   Plutôt que de restaurer les 12 options en dur de la maquette, la liste
+///   est chargée depuis GET /api/enseignants (ServiceEnseignants, déjà
+///   disponible) : c'est un pur ajout de fidélité au réel, comme les
+///   ComboBox Niveau/Année juste au-dessus, sans changer le fait que la
+///   sélection n'est pas envoyée au submit (CreerClasseApiRequest n'a pas de
+///   champ pour ça).
+/// </summary>
+public partial class ClassesNouveauViewModel : ViewModelBase
+{
+    private readonly ServiceClasses _serviceClasses;
+    private readonly ServiceNiveauxClasses _serviceNiveauxClasses;
+    private readonly ServiceAnneesScolaires _serviceAnneesScolaires;
+    private readonly ServiceEnseignants _serviceEnseignants;
+
+    public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
+    [
+        new("Classes", false),
+        new("Nouvelle classe", true),
+    ];
+
+    public ObservableCollection<NiveauClasseApiDto> NiveauxDisponibles { get; } = [];
+    public ObservableCollection<AnneeScolaireApiDto> AnneesDisponibles { get; } = [];
+
+    /// <summary>Enseignants actifs, pour le ComboBox "Professeur principal"
+    /// (chargé mais non envoyé, voir le commentaire de tête).</summary>
+    public ObservableCollection<EnseignantApiDto> EnseignantsDisponibles { get; } = [];
+
+    [ObservableProperty]
+    public partial bool EstChargementReferences { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool EstEnvoiEnCours { get; set; }
+
+    // ---------- Identité de la classe (classes-nouveau.html:93-145) ----------
+
+    [ObservableProperty]
+    public partial string Nom { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? NomErreur { get; set; }
+
+    /// <summary>Index sélectionné du ComboBox Cycle (-1=aucune sélection).
+    /// L'ordre des 3 ComboBoxItem (Primaire/Collège/Lycée) correspond
+    /// exactement à celui de CycleApi : l'index se caste donc directement,
+    /// sans table de correspondance.</summary>
+    [ObservableProperty]
+    public partial int CycleIndex { get; set; } = -1;
+
+    [ObservableProperty]
+    public partial string? CycleErreur { get; set; }
+
+    [ObservableProperty]
+    public partial NiveauClasseApiDto? NiveauSelectionne { get; set; }
+
+    [ObservableProperty]
+    public partial string? NiveauErreur { get; set; }
+
+    [ObservableProperty]
+    public partial AnneeScolaireApiDto? AnneeSelectionnee { get; set; }
+
+    [ObservableProperty]
+    public partial string? AnneeErreur { get; set; }
+
+    /// <summary>Index du ComboBox Type d'enseignement (0=Général,
+    /// 1=Professionnel — même correspondance directe que CycleIndex).</summary>
+    [ObservableProperty]
+    public partial int TypeEnseignementIndex { get; set; }
+
+    /// <summary>Professeur principal (classes-nouveau.html:114-135).
+    /// Facultatif : aucune erreur n'est jamais calculée sur ce champ.
+    /// Réellement chargé depuis GET /api/enseignants, mais NON envoyé au
+    /// submit — voir le commentaire de tête.</summary>
+    [ObservableProperty]
+    public partial EnseignantApiDto? ProfPrincipalSelectionne { get; set; }
+
+    /// <summary>Salle habituelle (classes-nouveau.html:146-148). Purement
+    /// locale : aucun endpoint n'en a besoin, jamais envoyée ni validée —
+    /// voir le commentaire de tête.</summary>
+    [ObservableProperty]
+    public partial string SalleHabituelle { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial decimal? EffectifMaximum { get; set; }
+
+    [ObservableProperty]
+    public partial string? EffectifMaximumErreur { get; set; }
+
+    // ---------- Barre d'action ----------
+
+    [ObservableProperty]
+    public partial string StatutFormulaire { get; set; } = "Aucune modification enregistrée";
+
+    // ---------- markDirty (classes-nouveau.html:215-217) ----------
+
+    partial void OnNomChanged(string value) => MarquerModifie();
+    partial void OnCycleIndexChanged(int value) => MarquerModifie();
+    partial void OnNiveauSelectionneChanged(NiveauClasseApiDto? value) => MarquerModifie();
+    partial void OnAnneeSelectionneeChanged(AnneeScolaireApiDto? value) => MarquerModifie();
+    partial void OnTypeEnseignementIndexChanged(int value) => MarquerModifie();
+    partial void OnProfPrincipalSelectionneChanged(EnseignantApiDto? value) => MarquerModifie();
+    partial void OnSalleHabituelleChanged(string value) => MarquerModifie();
+    partial void OnEffectifMaximumChanged(decimal? value) => MarquerModifie();
+
+    private void MarquerModifie() => StatutFormulaire = "Modifications non enregistrées";
+
+    public ClassesNouveauViewModel()
+        : this(new ServiceClasses(), new ServiceNiveauxClasses(), new ServiceAnneesScolaires(), new ServiceEnseignants())
+    {
+    }
+
+    public ClassesNouveauViewModel(
+        ServiceClasses serviceClasses,
+        ServiceNiveauxClasses serviceNiveauxClasses,
+        ServiceAnneesScolaires serviceAnneesScolaires,
+        ServiceEnseignants serviceEnseignants)
+    {
+        _serviceClasses = serviceClasses;
+        _serviceNiveauxClasses = serviceNiveauxClasses;
+        _serviceAnneesScolaires = serviceAnneesScolaires;
+        _serviceEnseignants = serviceEnseignants;
+        _ = ChargerReferencesAsync();
+    }
+
+    private async Task ChargerReferencesAsync()
+    {
+        EstChargementReferences = true;
+
+        if (!SessionUtilisateur.EstConnecte)
+        {
+            StatutFormulaire = "Vous devez être connecté pour créer une classe.";
+            EstChargementReferences = false;
+            return;
+        }
+
+        try
+        {
+            var niveaux = await _serviceNiveauxClasses.ObtenirNiveauxClassesAsync(CancellationToken.None);
+            NiveauxDisponibles.Clear();
+            foreach (var niveau in niveaux) NiveauxDisponibles.Add(niveau);
+
+            var annees = await _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None);
+            AnneesDisponibles.Clear();
+            foreach (var annee in annees) AnneesDisponibles.Add(annee);
+
+            // Seuls les enseignants actifs ont vocation à être proposés
+            // comme professeur principal d'une nouvelle classe.
+            var enseignants = await _serviceEnseignants.ObtenirEnseignantsAsync(CancellationToken.None);
+            EnseignantsDisponibles.Clear();
+            foreach (var enseignant in enseignants.Where(e => e.Actif)) EnseignantsDisponibles.Add(enseignant);
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            StatutFormulaire = $"Impossible de charger les données de référence : {ex.Message}";
+        }
+        finally
+        {
+            EstChargementReferences = false;
+        }
+    }
+
+    /// <summary>
+    /// classes-nouveau.html:226-244 (submit du formulaire) : vide toutes les
+    /// erreurs, les recalcule champ par champ, puis appelle réellement
+    /// POST /api/classes si tout est valide. ProfPrincipalSelectionne et
+    /// SalleHabituelle restent saisissables pour la fidélité de l'écran mais
+    /// ne bloquent jamais la soumission et ne partent jamais dans la requête
+    /// (voir le commentaire de tête).
+    /// </summary>
+    [RelayCommand]
+    private async Task Creer()
+    {
+        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom de la classe est obligatoire." : null;
+        CycleErreur = CycleIndex < 0 ? "Le cycle est obligatoire." : null;
+        NiveauErreur = NiveauSelectionne is null ? "Le niveau de classe est obligatoire." : null;
+        AnneeErreur = AnneeSelectionnee is null ? "L'année scolaire est obligatoire." : null;
+        EffectifMaximumErreur = EffectifMaximum is null ? "L'effectif maximum est obligatoire." : null;
+
+        if (NomErreur is not null || CycleErreur is not null || NiveauErreur is not null
+            || AnneeErreur is not null || EffectifMaximumErreur is not null)
+        {
+            StatutFormulaire = "Corrigez les champs en rouge avant d’enregistrer";
+            return;
+        }
+
+        EstEnvoiEnCours = true;
+        StatutFormulaire = "Enregistrement…";
+        try
+        {
+            var requete = new CreerClasseApiRequest(
+                Nom,
+                NiveauSelectionne!.Id,
+                AnneeSelectionnee!.Id,
+                (CycleApi)CycleIndex,
+                (TypeEnseignementApi)TypeEnseignementIndex,
+                FiliereId: null,
+                Capacite: (int)EffectifMaximum!.Value);
+            await _serviceClasses.CreerClasseAsync(requete, CancellationToken.None);
+
+            Nom = string.Empty;
+            CycleIndex = -1;
+            NiveauSelectionne = null;
+            AnneeSelectionnee = null;
+            TypeEnseignementIndex = 0;
+            ProfPrincipalSelectionne = null;
+            SalleHabituelle = string.Empty;
+            EffectifMaximum = null;
+            StatutFormulaire = "Classe créée avec succès.";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            StatutFormulaire = ex.Message;
+        }
+        finally
+        {
+            EstEnvoiEnCours = false;
+        }
+    }
+}

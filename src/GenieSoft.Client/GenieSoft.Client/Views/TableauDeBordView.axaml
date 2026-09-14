@@ -1,0 +1,352 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels"
+             x:Class="GenieSoft.Client.Views.TableauDeBordView"
+             x:DataType="vm:TableauDeBordViewModel">
+  <!-- Transcrit tableau-de-bord.html (lignes 92-236, main.main-content) :
+       en-tête de page, 4 cartes de chiffres-clés, 2 graphiques (courbe des
+       inscriptions + donut des paiements), 2 colonnes (attention requise +
+       activité récente). Premier écran RÉEL à consommer StatCard/Donut/
+       MiniCourbe (tâche E1) — PrimitivesGraphiquesDemoView restait une simple
+       vérification visuelle des 3 primitives, jamais affichée en usage. La
+       sidebar (lignes 16-90) est hors périmètre : cette vue est faite pour
+       être enveloppée dans un AppShell NavActif="tableau-de-bord" (voir
+       MainViewModel.Ecrans), jamais affichée seule. -->
+  <UserControl.DataContext>
+    <vm:TableauDeBordViewModel />
+  </UserControl.DataContext>
+
+  <!-- .main-content : la page entière défile. -->
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194) : largeur maximale ContentMax,
+         centrée, padding 3 valeurs (horizontale=Space8, haute=Space6,
+         basse=Space24) — même idiome que ElevesListeView.axaml. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .page-header (:93-104) : eyebrow icône+texte, titre, une seule
+             action primaire (page-actions ne contient qu'un seul <a> ici,
+             contrairement à eleves.html qui en a deux — pas besoin du
+             StackPanel horizontal intermédiaire d'ElevesListeView.axaml). -->
+        <controls:PageHeader Title="Bonjour, Halima">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconMapPin}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Complexe Scolaire Le Sahel · Année 2026–2027" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+          <controls:PageHeader.Actions>
+            <!-- :103 navigue vers eleves-nouveau.html, un écran qui existe
+                 côté Avalonia (ElevesNouveauView) mais dont le câblage d'une
+                 vraie navigation reste différé (hors périmètre de cette
+                 tâche, comme pour eleves.html) : bouton laissé inerte. -->
+            <Button Classes="primary">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="Nouvel élève" />
+              </StackPanel>
+            </Button>
+          </controls:PageHeader.Actions>
+        </controls:PageHeader>
+
+        <!-- .stat-grid (design-system.css:355, tableau-de-bord.html:108-127) :
+             4 cartes, valeurs et libellés déjà vérifiés en démo (tâche E1,
+             PrimitivesGraphiquesDemoView) — recopiés ici tels quels. Grid à
+             4 colonnes égales explicites (au lieu de l'UniformGrid de la
+             démo) : ce brief de tâche le demande ainsi pour cet écran réel,
+             cohérent avec les Grid à colonnes explicites de .dash-charts/
+             .dash-columns plus bas. -->
+        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="{DynamicResource Space4}">
+          <!-- Valeur réellement branchée sur GET /api/eleves ; Delta laissé
+               en dur ("+18 cette semaine") : aucun historique d'inscriptions
+               n'existe côté Api pour calculer une vraie évolution. -->
+          <controls:StatCard Grid.Column="0"
+                              Label="Élèves inscrits"
+                              Icon="{DynamicResource IconUsers}"
+                              Valeur="{Binding TexteElevesInscrits}"
+                              Delta="+18 cette semaine"
+                              DeltaVariante="up" />
+          <controls:StatCard Grid.Column="1"
+                              Label="Présence aujourd'hui"
+                              Icon="{DynamicResource IconAttendance}"
+                              Valeur="96,4 %"
+                              Delta="1 238 sur 1 284 élèves" />
+          <!-- stat-card suivi de deux tirets puis attention en CSS (:127) :
+               fond+bordure honey via Classes="attention" (ControlTheme,
+               StatCard.axaml). Icône honey (:119, style pose color:honey-ink
+               via var() sur l'instance côté HTML, deux tirets d'origine de
+               var() omis pour rester un commentaire XML valide) reproduite en
+               donnant HoneyInkBrush au Foreground de l'INSTANCE — voir le
+               commentaire de tête de StatCard.cs. Delta en honey via
+               DeltaVariante="honey" depuis la prise en charge de cette
+               variante. -->
+          <controls:StatCard Grid.Column="2"
+                              Classes="attention"
+                              Foreground="{DynamicResource HoneyInkBrush}"
+                              Label="Paiements en retard"
+                              Icon="{DynamicResource IconWallet}"
+                              Valeur="47 élèves"
+                              Delta="3,2 M FCFA en attente"
+                              DeltaVariante="honey" />
+          <controls:StatCard Grid.Column="3"
+                              Label="Bulletins T1 générés"
+                              Icon="{DynamicResource IconFileText}"
+                              Valeur="1 / 1 284"
+                              Delta="Trimestre en cours" />
+        </Grid>
+
+        <!-- .dash-charts (design-system.css:390, grid-template-columns: 3fr
+             2fr) : MiniCourbe à gauche (3fr), Donut+légende à droite (2fr).
+             Marge haute Space4 (:390, margin-top) via RessourceEnMargeHaute,
+             comme le reste du projet contourne l'AVLN3000 d'un Thickness à
+             DynamicResource direct. -->
+        <Grid ColumnDefinitions="3*,2*" ColumnSpacing="{DynamicResource Space4}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </Grid.Margin>
+
+          <!-- Classes="chart-card" recopiée du HTML source (:129) pour
+               mémoire de correspondance seulement : aucun Style ne cible
+               Border.chart-card (Resources/*.axaml) — ses déclarations CSS
+               (display:grid; gap:space-4; align-content:start) sont déjà
+               obtenues nativement par le StackPanel Space4 à l'intérieur. -->
+          <Border Grid.Column="0" Classes="card card-pad chart-card">
+            <StackPanel Spacing="{DynamicResource Space4}">
+              <TextBlock Text="Évolution des inscriptions" Classes="section-title" />
+              <controls:MiniCourbe Points="{Binding Points}"
+                                    EtiquetteDebut="3 août"
+                                    EtiquetteFin="Aujourd'hui" />
+              <!-- .chart-summary (:148). -->
+              <TextBlock Classes="small">
+                <Run Text="1 122 → 1 284" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                <Run Text=" élèves depuis début août · " />
+                <Run Text="+162" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource Sage600Brush}" />
+              </TextBlock>
+            </StackPanel>
+          </Border>
+
+          <!-- Réellement branché sur GET /api/syntheses-financieres : les 4
+               vrais statuts du calcul backend (AJour/Partiel/EnRetard/Solde),
+               pas les 3 catégories (à jour/en retard/impayé) de la maquette
+               d'origine — voir le commentaire de tête du ViewModel. -->
+          <Border Grid.Column="1" Classes="card card-pad chart-card">
+            <StackPanel Spacing="{DynamicResource Space4}">
+              <TextBlock Text="Répartition des paiements" Classes="section-title" />
+              <controls:Donut Segments="{Binding Segments}"
+                               TexteCentre="{Binding TexteCentreDonut}"
+                               LibelleCentre="{Binding LibelleCentreDonut}"
+                               HorizontalAlignment="Center" />
+
+              <!-- .chart-legend (:166-170) : hors du contrôle Donut lui-même
+                   (voir Controls/Donut.cs), XAML ordinaire ici. -->
+              <StackPanel Spacing="{DynamicResource Space2}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                  <Border Grid.Column="0" Width="10" Height="10"
+                          CornerRadius="{DynamicResource RadiusXs}"
+                          Background="{DynamicResource SuccessBrush}" />
+                  <TextBlock Grid.Column="1" Classes="small" Text="À jour" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding NombreAJour}" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                  <Border Grid.Column="0" Width="10" Height="10"
+                          CornerRadius="{DynamicResource RadiusXs}"
+                          Background="{DynamicResource InfoBrush}" />
+                  <TextBlock Grid.Column="1" Classes="small" Text="Partiel" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding NombrePartiel}" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                  <Border Grid.Column="0" Width="10" Height="10"
+                          CornerRadius="{DynamicResource RadiusXs}"
+                          Background="{DynamicResource WarnBrush}" />
+                  <TextBlock Grid.Column="1" Classes="small" Text="En retard" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding NombreEnRetard}" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                  <Border Grid.Column="0" Width="10" Height="10"
+                          CornerRadius="{DynamicResource RadiusXs}"
+                          Background="{DynamicResource Sage600Brush}" />
+                  <TextBlock Grid.Column="1" Classes="small" Text="Soldé" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding NombreSolde}" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                </Grid>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- .dash-columns (design-system.css:428 : grid-template-columns:
+             3fr 2fr — MÊME ratio que .dash-charts ci-dessus, malgré le nom
+             différent ; align-items:start, d'où VerticalAlignment="Top" sur
+             chaque carte plutôt que le Stretch par défaut d'un Grid, pour ne
+             pas forcer les deux colonnes à la même hauteur). Marge haute
+             Space4 (:428, margin-top), même converter que .dash-charts. -->
+        <Grid ColumnDefinitions="3*,2*" ColumnSpacing="{DynamicResource Space4}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </Grid.Margin>
+
+          <!-- "Attention requise" (.attention-list/.attention-item,
+               design-system.css:430-441) : patron XAML brut, une seule
+               instance dans tout le projet pour l'instant — même statut que
+               .timeline/.doc-list pour les fiches élèves/enseignants (aucun
+               nouveau TemplatedControl). -->
+          <Border Grid.Column="0" Classes="card card-pad" VerticalAlignment="Top">
+            <StackPanel Spacing="{DynamicResource Space4}">
+              <TextBlock Text="Attention requise" Classes="section-title" />
+
+              <!-- .attention-list (:430, gap:space-4). -->
+              <StackPanel Spacing="{DynamicResource Space4}">
+                <!-- .attention-item 1/3, is-warn (:169-176). -->
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                  <!-- .attention-icon (:432-436) : pastille AvatarSm/RadiusPill,
+                       is-warn -> HoneyTintBrush/HoneyInkBrush (:437). -->
+                  <Border Grid.Column="0" VerticalAlignment="Top"
+                          Width="{DynamicResource AvatarSm}" Height="{DynamicResource AvatarSm}"
+                          CornerRadius="{DynamicResource RadiusPill}"
+                          Background="{DynamicResource HoneyTintBrush}">
+                    <controls:Icon Data="{DynamicResource IconWallet}" Size="{DynamicResource IconSm}"
+                                    Foreground="{DynamicResource HoneyInkBrush}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="0">
+                    <!-- <strong> sans classe : gras par défaut du navigateur
+                         (weight-bold=700), pas weight-semibold — à ne pas
+                         confondre avec .chart-summary-delta ci-dessus qui,
+                         lui, pose explicitement weight-semibold en CSS. -->
+                    <TextBlock Classes="body">
+                      <Run Text="47 élèves" FontWeight="{DynamicResource WeightBold}" />
+                      <Run Text=" ont un paiement en retard de plus de 30 jours" />
+                    </TextBlock>
+                    <TextBlock Classes="xs" Text="Le blocage du bulletin s'applique automatiquement en fin de trimestre" />
+                  </StackPanel>
+                  <!-- .attention-item .btn (:441, margin-top:2px, littéral
+                       non tokenisé) ; cible finances.html, hors périmètre. -->
+                  <Button Grid.Column="2" Classes="secondary sm" Content="Voir la liste"
+                          VerticalAlignment="Top" Margin="0,2,0,0" />
+                </Grid>
+
+                <!-- .attention-item 2/3, is-danger (:177-184). -->
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                  <Border Grid.Column="0" VerticalAlignment="Top"
+                          Width="{DynamicResource AvatarSm}" Height="{DynamicResource AvatarSm}"
+                          CornerRadius="{DynamicResource RadiusPill}"
+                          Background="{DynamicResource DangerTintBrush}">
+                    <controls:Icon Data="{DynamicResource IconAlertTriangle}" Size="{DynamicResource IconSm}"
+                                    Foreground="{DynamicResource DangerBrush}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="0">
+                    <TextBlock Classes="body">
+                      <Run Text="4 absences et retards" FontWeight="{DynamicResource WeightBold}" />
+                      <Run Text=" en attente de justification" />
+                    </TextBlock>
+                    <TextBlock Classes="xs" Text="Délai de justification : 5 jours" />
+                  </StackPanel>
+                  <!-- Cible presences.html#registre, hors périmètre. -->
+                  <Button Grid.Column="2" Classes="secondary sm" Content="Traiter"
+                          VerticalAlignment="Top" Margin="0,2,0,0" />
+                </Grid>
+
+                <!-- .attention-item 3/3, is-info (:185-192). -->
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                  <Border Grid.Column="0" VerticalAlignment="Top"
+                          Width="{DynamicResource AvatarSm}" Height="{DynamicResource AvatarSm}"
+                          CornerRadius="{DynamicResource RadiusPill}"
+                          Background="{DynamicResource InfoTintBrush}">
+                    <controls:Icon Data="{DynamicResource IconFileText}" Size="{DynamicResource IconSm}"
+                                    Foreground="{DynamicResource InfoBrush}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="0">
+                    <TextBlock Classes="body">
+                      <Run Text="Génération des " />
+                      <Run Text="bulletins T1" FontWeight="{DynamicResource WeightBold}" />
+                      <Run Text=" commencée — 1 sur 1 284" />
+                    </TextBlock>
+                    <TextBlock Classes="xs" Text="Échéance dans 14 semaines" />
+                  </StackPanel>
+                  <!-- Cible notes.html#bulletins, hors périmètre. -->
+                  <Button Grid.Column="2" Classes="secondary sm" Content="Continuer"
+                          VerticalAlignment="Top" Margin="0,2,0,0" />
+                </Grid>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- "Activité récente" (.activity-list/.activity-item,
+               tableau-de-bord.css:16-21) : seul patron propre à cet écran,
+               aucun autre écran n'en a encore besoin (voir le commentaire de
+               tête de tableau-de-bord.css). -->
+          <Border Grid.Column="1" Classes="card card-pad" VerticalAlignment="Top">
+            <StackPanel Spacing="{DynamicResource Space4}">
+              <TextBlock Text="Activité récente" Classes="section-title" />
+
+              <!-- .activity-list (:16, gap:space-4). -->
+              <StackPanel Spacing="{DynamicResource Space4}">
+                <!-- .activity-item 1/4, is-success (Grid auto,auto,1fr :17). -->
+                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{DynamicResource Space2}">
+                  <!-- .activity-time (:18, littéral padding-top:2px, non
+                       tokenisé — Foreground=InkFaintBrush plutôt que
+                       Classes="xs" seule, qui poserait InkMutedBrush). -->
+                  <TextBlock Grid.Column="0" Classes="xs" Text="08:14"
+                             Foreground="{DynamicResource InkFaintBrush}" Margin="0,2,0,0" />
+                  <!-- .activity-dot (:19-21, 8px littéral, non tokenisé,
+                       margin-top:6px). is-success -> Sage600Brush. -->
+                  <Ellipse Grid.Column="1" Width="8" Height="8" Margin="0,6,0,0"
+                           VerticalAlignment="Top" Fill="{DynamicResource Sage600Brush}" />
+                  <StackPanel Grid.Column="2" Spacing="0">
+                    <TextBlock Classes="body" Text="Paiement enregistré" FontWeight="{DynamicResource WeightBold}" />
+                    <TextBlock Classes="small" Text="Ibrahim Moussa · Terminale A · 60 000 FCFA" />
+                  </StackPanel>
+                </Grid>
+
+                <!-- .activity-item 2/4, neutre (pas de classe is-*, dot
+                     LineStrongBrush par défaut). -->
+                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{DynamicResource Space2}">
+                  <TextBlock Grid.Column="0" Classes="xs" Text="07:58"
+                             Foreground="{DynamicResource InkFaintBrush}" Margin="0,2,0,0" />
+                  <Ellipse Grid.Column="1" Width="8" Height="8" Margin="0,6,0,0"
+                           VerticalAlignment="Top" Fill="{DynamicResource LineStrongBrush}" />
+                  <StackPanel Grid.Column="2" Spacing="0">
+                    <TextBlock Classes="body" Text="Notes ajoutées" FontWeight="{DynamicResource WeightBold}" />
+                    <TextBlock Classes="small" Text="Mathématiques · 3ème A · Moussa Illiassou" />
+                  </StackPanel>
+                </Grid>
+
+                <!-- .activity-item 3/4, neutre. -->
+                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{DynamicResource Space2}">
+                  <TextBlock Grid.Column="0" Classes="xs" Text="07:42"
+                             Foreground="{DynamicResource InkFaintBrush}" Margin="0,2,0,0" />
+                  <Ellipse Grid.Column="1" Width="8" Height="8" Margin="0,6,0,0"
+                           VerticalAlignment="Top" Fill="{DynamicResource LineStrongBrush}" />
+                  <StackPanel Grid.Column="2" Spacing="0">
+                    <TextBlock Classes="body" Text="Synchronisation" FontWeight="{DynamicResource WeightBold}" />
+                    <TextBlock Classes="small" Text="12 fiches transmises au serveur central" />
+                  </StackPanel>
+                </Grid>
+
+                <!-- .activity-item 4/4, is-warn -> HoneyBrush (:21). -->
+                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{DynamicResource Space2}">
+                  <TextBlock Grid.Column="0" Classes="xs" Text="07:30"
+                             Foreground="{DynamicResource InkFaintBrush}" Margin="0,2,0,0" />
+                  <Ellipse Grid.Column="1" Width="8" Height="8" Margin="0,6,0,0"
+                           VerticalAlignment="Top" Fill="{DynamicResource HoneyBrush}" />
+                  <StackPanel Grid.Column="2" Spacing="0">
+                    <TextBlock Classes="body" Text="Nouvelle inscription" FontWeight="{DynamicResource WeightBold}" />
+                    <TextBlock Classes="small" Text="Rakia Halidou · 3ème A · dossier incomplet" />
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

@@ -1,0 +1,63 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:GenieSoft.Client.Controls">
+
+  <ControlTheme x:Key="{x:Type controls:Icon}" TargetType="controls:Icon">
+    <!-- Pas de Setter Foreground ici, volontairement. La maquette pose
+         .icon { stroke: currentColor } et ne colore JAMAIS une icône
+         individuellement : les variantes primary, ghost et destructive de .btn
+         donnent leur couleur à leur icône par le seul héritage de « color »,
+         et il n'existe aucune règle qui vise .icon dans un bouton (vérifié sur
+         tout design-system.css). La couleur d'encre par défaut est posée une
+         seule fois, par le Style :is(TopLevel) d'App.axaml, exactement comme
+         design-system.css:12 la pose une seule fois sur body ; une Icon sans
+         ancêtre coloré en hérite donc, au lieu de sortir en noir pur.
+         Un Setter de ControlTheme prime sur une valeur héritée : en poser un
+         ici rendrait currentColor inopérant et sortirait une icône #12211B sur
+         un bouton primaire #2D6A4F, soit 1,9:1.
+
+         Deux réglages distincts, à ne pas confondre.
+
+         TAILLE — ce sont les Setters Width/Height qui la figent à Size×Size.
+         Sans eux, TemplatedControl hérite de Stretch et l'icône s'étire pour
+         remplir tout l'espace de son parent (la fenêtre entière, au besoin).
+         Ne pas croire qu'un MeasureOverride ferait l'affaire : sous alignement
+         Stretch, Avalonia ignore DesiredSize au moment de l'arrangement — vérifié.
+         C'est la règle .icon de la maquette, qui porte des dimensions explicites
+         et flex-shrink:0 : une icône ne s'y étire jamais.
+
+         POSITION — ce sont les Setters d'alignement, et eux seuls. Centré parce
+         que c'est le comportement dominant de la maquette : design-system.css
+         compte 49 conteneurs en align-items:center contre 12 en flex-start,
+         start ou baseline. Les retirer ne changerait que le positionnement dans
+         l'espace offert par le parent, plus la taille.
+
+         Les quatre ne sont que des défauts : un Setter de ControlTheme cède
+         devant une valeur posée sur l'instance. Les cas non centrés de la
+         maquette s'écrivent donc VerticalAlignment="Top" sur l'icône concernée —
+         c'est ce que demandent .toast .icon (décalée de 2px vers le bas) et les
+         listes en flex-start. -->
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Width" Value="{Binding $self.Size}" />
+    <Setter Property="Height" Value="{Binding $self.Size}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Viewbox Width="{TemplateBinding Size}"
+                 Height="{TemplateBinding Size}"
+                 Stretch="Uniform">
+          <!-- Zone de dessin fixe 24×24 : le viewBox de tous les symboles SVG -->
+          <Canvas Width="24" Height="24">
+            <Path Data="{TemplateBinding Data}"
+                  Stroke="{TemplateBinding Foreground}"
+                  StrokeThickness="1.75"
+                  StrokeLineCap="Round"
+                  StrokeJoin="Round" />
+            <Path Data="{TemplateBinding SolidData}"
+                  Fill="{TemplateBinding Foreground}" />
+          </Canvas>
+        </Viewbox>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

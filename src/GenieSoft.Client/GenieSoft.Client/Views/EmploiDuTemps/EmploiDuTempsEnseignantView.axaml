@@ -1,0 +1,338 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.EmploiDuTemps"
+             x:Class="GenieSoft.Client.Views.EmploiDuTemps.EmploiDuTempsEnseignantView"
+             x:DataType="vm:EmploiDuTempsEnseignantViewModel">
+  <!-- Transcrit emploi-du-temps-enseignant.html (245 lignes, main.main-content) :
+       même structure que EmploiDuTempsView.axaml (écran soeur, même tâche F1),
+       lue dans l'autre sens — les cases varient par classe/salle plutôt que
+       par matière (fixe : Français), et la grande majorité des 25 créneaux
+       sont vides (l'enseignante n'a que 8h de cours par semaine). La sidebar
+       est hors périmètre : cette vue est faite pour être enveloppée dans un
+       AppShell NavActif="enseignants" (voir MainViewModel.Ecrans), jamais
+       affichée seule. -->
+  <UserControl.DataContext>
+    <vm:EmploiDuTempsEnseignantViewModel />
+  </UserControl.DataContext>
+
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194), même idiome que EmploiDuTempsView.axaml. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .breadcrumb (:78-82). "Enseignants" navigue vers enseignants.html
+             dans la maquette : hors périmètre (navigation réelle différée). -->
+        <controls:Breadcrumb Items="{Binding FilAriane}">
+          <controls:Breadcrumb.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space2" />
+          </controls:Breadcrumb.Margin>
+        </controls:Breadcrumb>
+
+        <!-- .page-header (:84-93) : eyebrow icône+texte, titre, 2 actions
+             (ghost "Retour à la liste" cible enseignants.html, primary
+             "Imprimer" — impression réelle hors périmètre). -->
+        <controls:PageHeader Title="Emploi du temps">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconUserCheck}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Zeinabou Moussa · Français · Titulaire" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+          <controls:PageHeader.Actions>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+              <Button Classes="ghost" Content="Retour à la liste" />
+              <Button Classes="primary">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconPrinter}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Imprimer" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </controls:PageHeader.Actions>
+        </controls:PageHeader>
+
+        <!-- article.doc-sheet (:95-186). -->
+        <Border Classes="doc-sheet">
+          <StackPanel>
+
+            <!-- header.doc-letterhead (:96-103) : mêmes établissement/entête
+                 que EmploiDuTempsView.axaml, doc-period différent (nom de
+                 l'enseignante, pas de classe). -->
+            <Border Classes="doc-letterhead">
+              <StackPanel HorizontalAlignment="Center">
+                <TextBlock Classes="doc-etab-name" Text="Complexe Scolaire Le Sahel" TextAlignment="Center" />
+                <TextBlock Classes="doc-etab-detail" Text="Niamey, Niger · Code établissement NE-NIA-00214" TextAlignment="Center" />
+                <StackPanel Classes="doc-title-row">
+                  <TextBlock Classes="doc-title" Text="EMPLOI DU TEMPS HEBDOMADAIRE" TextAlignment="Center" />
+                  <TextBlock Classes="doc-period" Text="Zeinabou Moussa · Année scolaire 2026-2027" TextAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- dl.info-grid.doc-info-grid (:105-111) : 5 paires DIFFÉRENTES
+                 de EmploiDuTempsView.axaml. Même raisonnement de Margin
+                 (bas Space6 seul, sur l'instance) que l'écran soeur — voir
+                 son commentaire, ou celui de Utilitaires.axaml section
+                 DocSheet sur .doc-info-grid. -->
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto"
+                  ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+              <Grid.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeBasse}"
+                         ConverterParameter="Space6" />
+              </Grid.Margin>
+              <StackPanel Grid.Row="0" Grid.Column="0" Spacing="0">
+                <TextBlock Classes="xs" Text="Enseignante" />
+                <TextBlock Classes="body" Text="Zeinabou Moussa" />
+              </StackPanel>
+              <StackPanel Grid.Row="0" Grid.Column="1" Spacing="0">
+                <TextBlock Classes="xs" Text="Matière" />
+                <TextBlock Classes="body" Text="Français" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="0" Spacing="0">
+                <TextBlock Classes="xs" Text="Classes assignées" />
+                <TextBlock Classes="body" Text="3ème A, 2nde A" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="1" Spacing="0">
+                <TextBlock Classes="xs" Text="Statut" />
+                <TextBlock Classes="body" Text="Titulaire · Professeure principale de 3ème A" />
+              </StackPanel>
+              <StackPanel Grid.Row="2" Grid.Column="0" Spacing="0">
+                <TextBlock Classes="xs" Text="Volume horaire" />
+                <TextBlock Classes="body" Text="8 h / semaine" />
+              </StackPanel>
+            </Grid>
+
+            <!-- table.simple-table (:113-185) : même Grid fixe 6x6 que
+                 EmploiDuTempsView.axaml (voir son commentaire pour l'écart
+                 de comptage avec le brief), mais la plupart des cellules
+                 sont VIDES : l'enseignante n'a que 8h de cours par semaine
+                 sur 25 créneaux disponibles (5 jours x 5 lignes de créneau).
+                 Une cellule vide est un Border sans enfant, à sa position
+                 exacte dans la grille — jamais sautée. Positions et contenu
+                 des 8 cellules non vides relus directement dans le HTML
+                 source (lignes 127-181), pas devinés :
+                 Lundi 08h30-09h30, Lundi 10h00-11h00 ; Mardi 07h30-08h30,
+                 Mardi 08h30-09h30 ; Mercredi 07h30-08h30 ; Jeudi 08h30-09h30 ;
+                 Vendredi 08h30-09h30, Vendredi 11h00-12h00. -->
+            <Border Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource RadiusCard}"
+                    ClipToBounds="True">
+              <Grid ColumnDefinitions="Auto,*,*,*,*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+
+                <!-- thead (:116-123). -->
+                <Border Grid.Row="0" Grid.Column="0" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <TextBlock Text="Horaire" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                    <TextBlock.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </TextBlock.Padding>
+                  </TextBlock>
+                </Border>
+                <Border Grid.Row="0" Grid.Column="1" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <TextBlock Text="Lundi" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                    <TextBlock.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </TextBlock.Padding>
+                  </TextBlock>
+                </Border>
+                <Border Grid.Row="0" Grid.Column="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <TextBlock Text="Mardi" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                    <TextBlock.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </TextBlock.Padding>
+                  </TextBlock>
+                </Border>
+                <Border Grid.Row="0" Grid.Column="3" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <TextBlock Text="Mercredi" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                    <TextBlock.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </TextBlock.Padding>
+                  </TextBlock>
+                </Border>
+                <Border Grid.Row="0" Grid.Column="4" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <TextBlock Text="Jeudi" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                    <TextBlock.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </TextBlock.Padding>
+                  </TextBlock>
+                </Border>
+                <Border Grid.Row="0" Grid.Column="5" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <TextBlock Text="Vendredi" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                    <TextBlock.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </TextBlock.Padding>
+                  </TextBlock>
+                </Border>
+
+                <!-- tbody ligne 1/5 : 07h30 – 08h30 (:127-138). Lundi/Jeudi/
+                     Vendredi vides. -->
+                <Border Grid.Row="1" Grid.Column="0" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <TextBlock Text="07h30 – 08h30" VerticalAlignment="Center">
+                    <TextBlock.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </TextBlock.Padding>
+                  </TextBlock>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="1" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" />
+                <Border Grid.Row="1" Grid.Column="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <StackPanel Spacing="2">
+                    <StackPanel.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </StackPanel.Margin>
+                    <TextBlock Text="3ème A" FontWeight="{DynamicResource WeightMedium}" />
+                    <TextBlock Classes="xs" Text="Salle 7" />
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="3" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <StackPanel Spacing="2">
+                    <StackPanel.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </StackPanel.Margin>
+                    <TextBlock Text="2nde A" FontWeight="{DynamicResource WeightMedium}" />
+                    <TextBlock Classes="xs" Text="Salle 9" />
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="4" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" />
+                <Border Grid.Row="1" Grid.Column="5" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" />
+
+                <!-- tbody ligne 2/5 : 08h30 – 09h30 (:140-155). Mercredi vide. -->
+                <Border Grid.Row="2" Grid.Column="0" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <TextBlock Text="08h30 – 09h30" VerticalAlignment="Center">
+                    <TextBlock.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </TextBlock.Padding>
+                  </TextBlock>
+                </Border>
+                <Border Grid.Row="2" Grid.Column="1" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <StackPanel Spacing="2">
+                    <StackPanel.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </StackPanel.Margin>
+                    <TextBlock Text="3ème A" FontWeight="{DynamicResource WeightMedium}" />
+                    <TextBlock Classes="xs" Text="Salle 7" />
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="2" Grid.Column="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <StackPanel Spacing="2">
+                    <StackPanel.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </StackPanel.Margin>
+                    <TextBlock Text="2nde A" FontWeight="{DynamicResource WeightMedium}" />
+                    <TextBlock Classes="xs" Text="Salle 9" />
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="2" Grid.Column="3" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" />
+                <Border Grid.Row="2" Grid.Column="4" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <StackPanel Spacing="2">
+                    <StackPanel.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </StackPanel.Margin>
+                    <TextBlock Text="3ème A" FontWeight="{DynamicResource WeightMedium}" />
+                    <TextBlock Classes="xs" Text="Salle 7" />
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="2" Grid.Column="5" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <StackPanel Spacing="2">
+                    <StackPanel.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </StackPanel.Margin>
+                    <TextBlock Text="2nde A" FontWeight="{DynamicResource WeightMedium}" />
+                    <TextBlock Classes="xs" Text="Salle 9" />
+                  </StackPanel>
+                </Border>
+
+                <!-- tbody ligne 3/5 : récréation, fusionnée sur les 6 colonnes
+                     (:157-159, colspan="6"). -->
+                <Border Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="6" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <TextBlock Text="— Récréation · 09h30 – 10h00 —"
+                             Classes="xs"
+                             FontStyle="Italic"
+                             HorizontalAlignment="Center"
+                             TextAlignment="Center">
+                    <TextBlock.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </TextBlock.Padding>
+                  </TextBlock>
+                </Border>
+
+                <!-- tbody ligne 4/5 : 10h00 – 11h00 (:161-170). Seul Lundi
+                     non vide. -->
+                <Border Grid.Row="4" Grid.Column="0" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <TextBlock Text="10h00 – 11h00" VerticalAlignment="Center">
+                    <TextBlock.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </TextBlock.Padding>
+                  </TextBlock>
+                </Border>
+                <Border Grid.Row="4" Grid.Column="1" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <StackPanel Spacing="2">
+                    <StackPanel.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </StackPanel.Margin>
+                    <TextBlock Text="2nde A" FontWeight="{DynamicResource WeightMedium}" />
+                    <TextBlock Classes="xs" Text="Salle 9" />
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="4" Grid.Column="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" />
+                <Border Grid.Row="4" Grid.Column="3" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" />
+                <Border Grid.Row="4" Grid.Column="4" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" />
+                <Border Grid.Row="4" Grid.Column="5" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" />
+
+                <!-- tbody ligne 5/5, DERNIÈRE : 11h00 – 12h00 (:172-181) —
+                     pas de filet bas. Seul Vendredi non vide. -->
+                <Border Grid.Row="5" Grid.Column="0">
+                  <TextBlock Text="11h00 – 12h00" VerticalAlignment="Center">
+                    <TextBlock.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </TextBlock.Padding>
+                  </TextBlock>
+                </Border>
+                <Border Grid.Row="5" Grid.Column="1" />
+                <Border Grid.Row="5" Grid.Column="2" />
+                <Border Grid.Row="5" Grid.Column="3" />
+                <Border Grid.Row="5" Grid.Column="4" />
+                <Border Grid.Row="5" Grid.Column="5">
+                  <StackPanel Spacing="2">
+                    <StackPanel.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </StackPanel.Margin>
+                    <TextBlock Text="3ème A" FontWeight="{DynamicResource WeightMedium}" />
+                    <TextBlock Classes="xs" Text="Salle 7" />
+                  </StackPanel>
+                </Border>
+
+              </Grid>
+            </Border>
+
+          </StackPanel>
+        </Border>
+
+        <!-- p.text-xs.schedule-footnote (:188, design-system.css:533 :
+             margin-top:space-4, text-align:center) — texte DIFFÉRENT de
+             EmploiDuTempsView.axaml. -->
+        <TextBlock Classes="xs"
+                   Text="Créneaux libres non affichés · Charge allégée : professeure principale de 3ème A. Cases 3ème A identiques à l'emploi du temps de la classe."
+                   HorizontalAlignment="Center"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap">
+          <TextBlock.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </TextBlock.Margin>
+        </TextBlock>
+
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

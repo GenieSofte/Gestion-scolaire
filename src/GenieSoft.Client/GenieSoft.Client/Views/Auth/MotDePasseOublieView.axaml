@@ -1,0 +1,283 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Auth"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.Auth.MotDePasseOublieView"
+             x:DataType="vm:MotDePasseOublieViewModel">
+  <!-- Transcrit mot-de-passe-oublie.html (design-system.css §16, :708-753). -->
+  <UserControl.DataContext>
+    <vm:MotDePasseOublieViewModel />
+  </UserControl.DataContext>
+
+  <!-- .auth-shell (:711-715) : même écrin que ConnexionView. -->
+  <Grid ColumnDefinitions="5*,7*" TextElement.FontFamily="{DynamicResource FontUi}">
+
+    <!-- .auth-brand (:717-724) : identique à ConnexionView.axaml, les trois
+         écrans d'authentification partagent le même panneau de marque. -->
+    <Border Grid.Column="0"
+            Background="{DynamicResource AuthBrandBgBrush}"
+            TextElement.Foreground="{DynamicResource AuthBrandFgBrush}">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <Grid.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                   ConverterParameter="Space8,Space8" />
+        </Grid.Margin>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+          <Border Width="{DynamicResource BrandMark}" Height="{DynamicResource BrandMark}"
+                  CornerRadius="{DynamicResource RadiusControl}"
+                  Background="{DynamicResource AuthBrandFgBrush}">
+            <TextBlock Text="G" FontWeight="{DynamicResource WeightBold}" FontSize="{DynamicResource TextMd}"
+                       Foreground="{DynamicResource AuthBrandBgBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Text="GénieSoft" FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightSemibold}" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="1"
+                   Text="Le registre de l'établissement,&#x0a;toujours à jour — même sans réseau."
+                   FontSize="{DynamicResource Text2Xl}" LineHeight="{DynamicResource Leading2Xl}"
+                   FontWeight="{DynamicResource WeightMedium}"
+                   TextWrapping="Wrap" VerticalAlignment="Center" />
+
+        <StackPanel Grid.Row="2" Spacing="{DynamicResource Space4}">
+          <Border Background="#14FBFAF7" BorderBrush="#29FBFAF7" BorderThickness="1"
+                  CornerRadius="{DynamicResource RadiusCard}">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                       ConverterParameter="Space4,Space3" />
+            </Border.Padding>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+              <Border Width="{DynamicResource AvatarSm}" Height="{DynamicResource AvatarSm}"
+                      CornerRadius="{DynamicResource RadiusPill}" Background="#24FBFAF7">
+                <controls:Icon Data="{DynamicResource IconMapPin}" Size="{DynamicResource IconSm}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Complexe Scolaire Le Sahel" FontSize="{DynamicResource TextSm}"
+                           FontWeight="{DynamicResource WeightMedium}" />
+                <TextBlock Text="Niamey, Niger · Année scolaire 2026–2027"
+                           FontSize="{DynamicResource TextXs}" Foreground="#B3FBFAF7" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="xs" Foreground="#99FBFAF7"
+                     Text="Poste enregistré · dernière synchronisation aujourd'hui 07:42" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- .auth-panel (:739) -->
+    <Border Grid.Column="1" Background="{DynamicResource PaperBrush}">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space8,Space8" />
+      </Border.Padding>
+      <StackPanel MaxWidth="{DynamicResource FormW}" Spacing="{DynamicResource Space6}"
+                  HorizontalAlignment="Center" VerticalAlignment="Center">
+
+        <!-- #step-identifiant (mot-de-passe-oublie.html:49-70) -->
+        <StackPanel Spacing="{DynamicResource Space6}"
+                    IsVisible="{Binding EtapeReset, Converter={x:Static convBase:BoolConverters.Not}}">
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <TextBlock Classes="page-title" Text="Mot de passe oublié" />
+            <TextBlock Classes="small" TextWrapping="Wrap" Text="Saisissez votre identifiant, un code de vérification vous sera envoyé." />
+          </StackPanel>
+
+          <StackPanel Spacing="{DynamicResource Space4}">
+            <controls:Field Label="Identifiant" Error="{Binding IdentifiantErreur}">
+              <Grid>
+                <TextBox Text="{Binding Identifiant}" PlaceholderText="prenom.nom@lesahel-niamey.ne">
+                  <TextBox.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                             ConverterParameter="Space8,Space3" />
+                  </TextBox.Padding>
+                </TextBox>
+                <controls:Icon Data="{DynamicResource IconMail}" Foreground="{DynamicResource InkFaintBrush}"
+                               IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+                  <controls:Icon.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                             ConverterParameter="Space3" />
+                  </controls:Icon.Margin>
+                </controls:Icon>
+              </Grid>
+            </controls:Field>
+
+            <Button Classes="primary" Content="Envoyer le code" Command="{Binding EnvoyerCodeCommand}" IsDefault="True">
+              <Button.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeHaute}"
+                         ConverterParameter="Space1" />
+              </Button.Margin>
+            </Button>
+          </StackPanel>
+
+          <!-- mot-de-passe-oublie.html:67-69 : "text-xs" avec ink-faint posé
+               en style inline, qui l'emporte sur ink-muted de .text-xs
+               (même mécanisme que .auth-offline-note ci-dessous). -->
+          <TextBlock Classes="xs" Foreground="{DynamicResource InkFaintBrush}" TextWrapping="Wrap"
+                     Text="Pas d'email ni de téléphone enregistré ? Contactez le directeur ou le responsable informatique de votre établissement." />
+        </StackPanel>
+
+        <!-- #step-reset (mot-de-passe-oublie.html:72-116) -->
+        <StackPanel Spacing="{DynamicResource Space6}" IsVisible="{Binding EtapeReset}">
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <TextBlock Classes="page-title" Text="Réinitialiser le mot de passe" />
+            <!-- mot-de-passe-oublie.html:167 personnalise ce sous-titre avec
+                 l'identifiant masqué (maskIdentifiant) ; texte fixe ici, la
+                 personnalisation n'est pas une interaction locale requise. -->
+            <TextBlock Classes="small" TextWrapping="Wrap" Text="Un code a été envoyé." />
+          </StackPanel>
+
+          <StackPanel Spacing="{DynamicResource Space4}">
+            <controls:Field Label="Code de vérification" Error="{Binding CodeErreur}">
+              <Grid>
+                <TextBox Text="{Binding Code}" PlaceholderText="123456">
+                  <TextBox.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                             ConverterParameter="Space8,Space3" />
+                  </TextBox.Padding>
+                </TextBox>
+                <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}"
+                               IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+                  <controls:Icon.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                             ConverterParameter="Space3" />
+                  </controls:Icon.Margin>
+                </controls:Icon>
+              </Grid>
+            </controls:Field>
+
+            <StackPanel Spacing="{DynamicResource Space1}">
+              <controls:Field Label="Nouveau mot de passe" Error="{Binding NouveauMotDePasseErreur}">
+                <Grid>
+                  <TextBox Text="{Binding NouveauMotDePasse}" PlaceholderText="••••••••••"
+                           PasswordChar="•" RevealPassword="{Binding NouveauMotDePasseVisible}">
+                    <TextBox.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                               ConverterParameter="Space8,Space3" />
+                    </TextBox.Padding>
+                  </TextBox>
+                  <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}"
+                                 IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <controls:Icon.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                               ConverterParameter="Space3" />
+                    </controls:Icon.Margin>
+                  </controls:Icon>
+                  <Button Classes="icon ghost sm" Command="{Binding BasculerVisibiliteNouveauMotDePasseCommand}"
+                          HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                               ConverterParameter="Space1" />
+                    </Button.Margin>
+                    <Panel>
+                      <controls:Icon Data="{DynamicResource IconEye}" Size="{DynamicResource IconSm}"
+                                     IsVisible="{Binding NouveauMotDePasseVisible, Converter={x:Static convBase:BoolConverters.Not}}" />
+                      <controls:Icon Data="{DynamicResource IconEyeOff}" Size="{DynamicResource IconSm}"
+                                     IsVisible="{Binding NouveauMotDePasseVisible}" />
+                    </Panel>
+                  </Button>
+                </Grid>
+              </controls:Field>
+              <!-- mot-de-passe-oublie.html:98 : légende toujours visible, en
+                   dehors du couple aide/erreur mutuellement exclusif du
+                   gabarit Field (voir Champs.axaml) — d'où ce TextBlock
+                   séparé plutôt que Field.Help, qui se masquerait avec l'erreur. -->
+              <TextBlock Classes="xs" Text="Au moins 8 caractères.">
+                <TextBlock.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space1" />
+                </TextBlock.Margin>
+              </TextBlock>
+            </StackPanel>
+
+            <controls:Field Label="Confirmer le mot de passe" Error="{Binding ConfirmerMotDePasseErreur}">
+              <Grid>
+                <TextBox Text="{Binding ConfirmerMotDePasse}" PlaceholderText="••••••••••"
+                         PasswordChar="•" RevealPassword="{Binding ConfirmerMotDePasseVisible}">
+                  <TextBox.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                             ConverterParameter="Space8,Space3" />
+                  </TextBox.Padding>
+                </TextBox>
+                <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}"
+                               IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+                  <controls:Icon.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                             ConverterParameter="Space3" />
+                  </controls:Icon.Margin>
+                </controls:Icon>
+                <Button Classes="icon ghost sm" Command="{Binding BasculerVisibiliteConfirmerMotDePasseCommand}"
+                        HorizontalAlignment="Right" VerticalAlignment="Center">
+                  <Button.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                             ConverterParameter="Space1" />
+                  </Button.Margin>
+                  <Panel>
+                    <controls:Icon Data="{DynamicResource IconEye}" Size="{DynamicResource IconSm}"
+                                   IsVisible="{Binding ConfirmerMotDePasseVisible, Converter={x:Static convBase:BoolConverters.Not}}" />
+                    <controls:Icon Data="{DynamicResource IconEyeOff}" Size="{DynamicResource IconSm}"
+                                   IsVisible="{Binding ConfirmerMotDePasseVisible}" />
+                  </Panel>
+                </Button>
+              </Grid>
+            </controls:Field>
+
+            <Button Classes="primary" Content="Réinitialiser le mot de passe" Command="{Binding ReinitialiserMotDePasseCommand}" IsDefault="True">
+              <Button.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeHaute}"
+                         ConverterParameter="Space1" />
+              </Button.Margin>
+            </Button>
+            <Button Classes="ghost" Content="Renvoyer le code" Command="{Binding RenvoyerCodeCommand}">
+              <Button.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeHaute}"
+                         ConverterParameter="Space1" />
+              </Button.Margin>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+
+        <!-- .auth-offline-note (:747), texte propre à cet écran
+             (mot-de-passe-oublie.html:118-121). -->
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+          <controls:Icon Data="{DynamicResource IconWifiOff}" Size="{DynamicResource IconSm}"
+                         Foreground="{DynamicResource InkFaintBrush}" />
+          <TextBlock Classes="xs" Foreground="{DynamicResource InkFaintBrush}" TextWrapping="Wrap"
+                     Text="Cette opération nécessite une connexion Internet." />
+        </StackPanel>
+
+        <!-- mot-de-passe-oublie.html:123-127 : le lien hérite de la couleur
+             sage-600 de la règle "a" (design-system.css:25), n'étant pas
+             lui-même porteur de la classe text-small (posée sur le
+             paragraphe englobant, dont seule la taille de police est
+             héritée) — inverse du cas "Mot de passe oublié ?" de
+             ConnexionView.axaml. -->
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}" HorizontalAlignment="Center">
+          <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}"
+                         Foreground="{DynamicResource Sage600Brush}" />
+          <TextBlock Text="Retour à la connexion" FontSize="{DynamicResource TextSm}"
+                     Foreground="{DynamicResource Sage600Brush}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

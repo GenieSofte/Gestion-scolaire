@@ -1,0 +1,47 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:GenieSoft.Client.Controls">
+
+  <!-- design-system.css:390-401, tableau-de-bord.html:135-147 (tâche E1).
+       520×170 littéraux (pas des jetons du design system) : dimensions du
+       viewBox SVG source, propres à ce graphique précis — voir le
+       commentaire de tête de MiniCourbe.cs. Aire/ligne/points sont
+       construits en code-behind (Reconstruire, appelée depuis OnApplyTemplate
+       et à chaque changement de Points) : seuls les deux TextBlock
+       d'étiquette, indépendants du nombre de points, sont posés ici en XAML
+       ordinaire. -->
+  <ControlTheme x:Key="{x:Type controls:MiniCourbe}" TargetType="controls:MiniCourbe">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Spacing="{DynamicResource Space2}">
+          <Canvas Name="PART_Toile" Width="520" Height="170" />
+
+          <!-- chart-axis-label × 2 (:147-148) : gauche (x=0) et droite
+               (x=520, text-anchor:end -> HorizontalAlignment="Right"),
+               sous la ligne de base. Un Grid 2 colonnes plutôt que
+               positionner les TextBlock sur le Canvas lui-même : ils ne
+               font pas partie du système de coordonnées 520×170 qui se
+               redimensionne (le Canvas peut être mis à l'échelle par un
+               Viewbox externe sans que le texte ne rétrécisse avec lui).
+               Foreground posé explicitement (InkFaintBrush, :149, fill:
+               ink-faint) plutôt que Classes="xs faint" : la classe
+               "xs" seule pose déjà InkMutedBrush (Resources/Text.axaml), un
+               Setter direct sur l'élément prime sans dépendre de l'ordre
+               relatif des deux Style dans ce fichier. -->
+          <Grid ColumnDefinitions="*,*">
+            <TextBlock Grid.Column="0"
+                       Classes="xs"
+                       Foreground="{DynamicResource InkFaintBrush}"
+                       Text="{TemplateBinding EtiquetteDebut}"
+                       HorizontalAlignment="Left" />
+            <TextBlock Grid.Column="1"
+                       Classes="xs"
+                       Foreground="{DynamicResource InkFaintBrush}"
+                       Text="{TemplateBinding EtiquetteFin}"
+                       HorizontalAlignment="Right" />
+          </Grid>
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

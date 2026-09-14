@@ -1,0 +1,587 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Examens"
+             x:Class="GenieSoft.Client.Views.Examens.ExamensView"
+             x:DataType="vm:ExamensViewModel">
+  <!-- Transcrit examens.html (362 lignes, main.main-content) : en-tête de
+       page, un bandeau commun aux deux onglets, puis 2 onglets à structure
+       IDENTIQUE (BEPC :98-187 / Baccalauréat :189-258) — carte de session
+       (titre, sous-titre, stepper à 4 étapes, 2 actions) + carte "Candidats"
+       (data-table à résultat désactivé) + note "Session précédente". La
+       sidebar (lignes 16-69) est hors périmètre : cette vue est faite pour
+       être enveloppée dans un AppShell NavActif="examens" (voir
+       MainViewModel.Ecrans), jamais affichée seule — même convention que
+       tous les modules opérationnels précédents. Tâche F4, dernier écran de
+       la Phase F : écran BEAUCOUP plus petit que F1/F2/F3 (362 lignes contre
+       ~500-700), un seul commit.
+
+       AUCUNE interactivité sur cet écran (contrairement à Présences/F2) :
+       le stepper est figé dans le même état sur les deux onglets (étape 1
+       "Liste constituée" faite, étape 2 "Transmise" en cours, étapes 3/4 à
+       venir), "Marquer les candidats convoqués" est désactivé dans la
+       maquette elle-même (examens.html:124/215, attribut disabled explicite,
+       pas une simplification du portage), et le resultat-group de chaque
+       candidat porte deux boutons disabled (aria-pressed="false" sur les
+       deux, examens.html:145-146 et suivants) — voir le commentaire de tête
+       de CandidatExamenLigne. -->
+  <UserControl.DataContext>
+    <vm:ExamensViewModel />
+  </UserControl.DataContext>
+
+  <UserControl.Resources>
+    <!-- Carte "Candidats" (:128-158/:255-274) : un seul DataTemplate partagé
+         entre les deux ItemsControl (BEPC/Baccalauréat) ci-dessous, même
+         patron que GabaritCarteClasse (ClassesListeView) — les lignes sont
+         visuellement identiques, seules leurs données changent. ItemsControl
+         nu (PAS ListBox, verrou D2) : la collection réellement affichée est
+         minuscule (4 ou 2 lignes détaillées, sur les 76/26 candidats
+         éligibles réels de chaque session — voir la note text-xs sous
+         chaque tableau), même raisonnement que ClassesListeView/le tableau
+         "Génération par classe" de F3. -->
+    <DataTemplate x:Key="GabaritLigneCandidat" DataType="vm:CandidatExamenLigne">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="3*,2*,3*">
+
+          <!-- .cell-primary (examens.html:141, avatar + nom + matricule). -->
+          <Border Grid.Column="0" VerticalAlignment="Center">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+            </Border.Padding>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+              <Border Classes="avatar avatar-sm">
+                <TextBlock Text="{Binding Initiales}" />
+              </Border>
+              <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
+                <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
+                <TextBlock Classes="truncate xs" Text="{Binding Matricule}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- Classe (:142, data-label="Classe"). -->
+          <Border Grid.Column="1" VerticalAlignment="Center">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+            </Border.Padding>
+            <TextBlock Classes="truncate" Text="{Binding Classe}" />
+          </Border>
+
+          <!-- resultat-group (:139-144, btn-group comme le presence-group de
+               F2, MÊME traitement visuel de coins/chevauchement par instance
+               — pas de Style partagé pour seulement 2 boutons) MAIS AUCUNE
+               interactivité : les 2 boutons portent disabled dans la
+               maquette elle-même sur TOUTES les lignes, des deux onglets —
+               pas de Classes.pressed/Command/RelayCommand ici, contrairement
+               au presence-group de PresencesView. RadiusControl vaut 6
+               (Resources/Dimensions.axaml), même littéral non tokenisé déjà
+               assumé par AppelLigne pour ce même patron de coins partiels
+               (CornerRadius est une struct à 4 champs, aucun DynamicResource
+               partiel n'est possible en XAML pur). -->
+          <Border Grid.Column="2" VerticalAlignment="Center">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+            </Border.Padding>
+            <StackPanel Orientation="Horizontal" Spacing="0">
+              <Button Classes="secondary sm" Content="Admis(e)" CornerRadius="6,0,0,6" IsEnabled="False" />
+              <Button Classes="secondary sm" Content="Ajourné(e)" CornerRadius="0,6,6,0" Margin="-1,0,0,0" IsEnabled="False" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <ScrollViewer>
+    <!-- .page (design-system.css:190-194), même gabarit que les modules
+         précédents. -->
+    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                 ConverterParameter="Space8,Space6,Space24" />
+      </Border.Padding>
+      <StackPanel>
+
+        <!-- .page-header (examens.html:78-83). Eyebrow IconGraduationCap +
+             "2 sessions en cours" ; aucune action. -->
+        <controls:PageHeader Title="Examens nationaux">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconGraduationCap}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="2 sessions en cours" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+        </controls:PageHeader>
+
+        <!-- .banner.banner (variante info) (examens.html:85-90), AVANT les onglets —
+             commun aux deux, pas dupliqué dans chaque TabItem. Copie EXACTE
+             du texte (UC-023). -->
+        <controls:Banner Classes="info"
+                          Icon="{DynamicResource IconLock}"
+                          Title="Transmission hors application"
+                          Text="GénieSoft ne transmet jamais directement une candidature à la direction régionale ou à l'OBEECS — la liste est préparée ici, la transmission reste un processus humain, hors système (UC-023).">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space6" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
+        <!-- .tabs (examens.html:93-96) : ControlTheme x:Type TabControl déjà
+             construit (Resources/Controls/Onglets.axaml), même patron que
+             PresencesView (2 onglets là-bas aussi). -->
+        <TabControl>
+
+          <!-- data-tab-panel="bepc" (examens.html:98-187). -->
+          <TabItem Header="BEPC">
+            <StackPanel>
+
+              <!-- exam-session-card (:99-126, Border Classes="card card-pad",
+                   examens.css:5 : display:flex, flex-direction:column,
+                   gap:space-1 -> StackPanel.Spacing=Space1). -->
+              <Border Classes="card card-pad">
+                <StackPanel Spacing="{DynamicResource Space1}">
+                  <TextBlock Classes="card-title" Text="Session BEPC 2026-2027" />
+                  <TextBlock Classes="small" Text="76 candidats éligibles · 3ème A (40) + 3ème B (36) · fin de collège" />
+
+                  <!-- exam-stepper (:104-119, examens.css:6-58). Seul
+                       nouveau patron de cet écran : un seul consommateur,
+                       page-scoped (examens.css:1-3), donc reproduit
+                       directement ici plutôt qu'en UserControl partagé.
+
+                       La technique CSS source (chaque .exam-step en
+                       position:relative avec un ::after de 100% de large
+                       posé APRÈS le contenu et z-index:0 pour passer sous les
+                       pastilles, z-index:1) ne se transpose pas telle quelle
+                       en XAML (pas de pseudo-élément, pas d'empilement par
+                       z-index entre frères dans un Grid). Reproduction
+                       retenue : un Grid à 7 colonnes (Auto,*,Auto,*,Auto,*,
+                       Auto : pastille/ligne/pastille/ligne/pastille/ligne/
+                       pastille) ET 2 lignes (Row 0 = pastilles+connecteurs,
+                       Row 1 = libellés) plutôt qu'une StackPanel par colonne
+                       Auto (pastille+libellé empilés) comme le suggérait le
+                       brief : avec une StackPanel par colonne, le connecteur
+                       de la colonne voisine — un Border VerticalAlignment=
+                       Center posé À CÔTÉ, dans la même unique ligne de
+                       Grid — se centrerait sur la hauteur TOTALE de la
+                       colonne (pastille+marge+libellé, ~50px), pas sur la
+                       hauteur des seules pastilles (26px) : le connecteur
+                       apparaîtrait décalé vers le bas d'une dizaine de
+                       pixels, sous le centre réel des pastilles. En isolant
+                       les pastilles et les connecteurs dans une première
+                       ligne de Grid dont la hauteur Auto est dictée par le
+                       plus grand des deux (26px, la pastille), puis les
+                       libellés dans une seconde ligne, VerticalAlignment=
+                       Center sur les connecteurs les centre exactement sur
+                       la hauteur des pastilles, quel que soit le nombre de
+                       lignes que prend un libellé. Étape 1 "Liste
+                       constituée" = is-done (coche), étape 2 "Transmise" =
+                       is-current (pastille "2"), étapes 3 "Convoqués" et 4
+                       "Résultats reçus" = à venir — MÊME état sur les deux
+                       onglets (BEPC et Baccalauréat), aucune progression
+                       réelle n'existe dans ce portage. -->
+                  <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*,Auto" RowDefinitions="Auto,Auto">
+                    <Grid.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourceEnMargeHaute}"
+                               ConverterParameter="Space4" />
+                    </Grid.Margin>
+
+                    <!-- Étape 1 "Liste constituée" (is-done). Pastille
+                         (exam-step-dot, :36-48) 26×26 (littéral non
+                         tokenisé, comme la maquette), CornerRadius=RadiusPill,
+                         BorderThickness=2 (littéral non tokenisé) : fond+
+                         bordure Sage600Brush, icône IconCheck 14×14 (=IconXs,
+                         examens.css:53) PaperBrush. -->
+                    <Border Grid.Row="0" Grid.Column="0" Width="26" Height="26"
+                            CornerRadius="{DynamicResource RadiusPill}" BorderThickness="2"
+                            Background="{DynamicResource Sage600Brush}" BorderBrush="{DynamicResource Sage600Brush}"
+                            HorizontalAlignment="Center">
+                      <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource PaperBrush}" />
+                    </Border>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Liste constituée"
+                               FontSize="12" FontWeight="{DynamicResource WeightMedium}"
+                               Foreground="{DynamicResource InkBrush}"
+                               TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center">
+                      <TextBlock.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourceEnMargeHaute}"
+                                 ConverterParameter="Space2" />
+                      </TextBlock.Margin>
+                    </TextBlock>
+
+                    <!-- Connecteur 1->2 (:23-24/34) : étape 1 is-done ->
+                         Sage600Brush. Height=2 (littéral non tokenisé, comme
+                         la maquette : "height:2px"). -->
+                    <Border Grid.Row="0" Grid.Column="1" Height="2" VerticalAlignment="Center" Background="{DynamicResource Sage600Brush}" />
+
+                    <!-- Étape 2 "Transmise" (is-current). Pastille : fond
+                         SurfaceBrush, bordure Sage600Brush, contenu "2"
+                         Sage700Brush WeightSemibold 12px (littéral, comme la
+                         maquette : font-size:12px, examens.css:46). -->
+                    <Border Grid.Row="0" Grid.Column="2" Width="26" Height="26"
+                            CornerRadius="{DynamicResource RadiusPill}" BorderThickness="2"
+                            Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource Sage600Brush}"
+                            HorizontalAlignment="Center">
+                      <TextBlock Text="2" FontSize="12" FontWeight="{DynamicResource WeightSemibold}"
+                                 Foreground="{DynamicResource Sage700Brush}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Grid.Row="1" Grid.Column="2" Text="Transmise"
+                               FontSize="12" FontWeight="{DynamicResource WeightMedium}"
+                               Foreground="{DynamicResource InkBrush}"
+                               TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center">
+                      <TextBlock.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourceEnMargeHaute}"
+                                 ConverterParameter="Space2" />
+                      </TextBlock.Margin>
+                    </TextBlock>
+
+                    <!-- Connecteur 2->3 : aucune des étapes suivantes n'est
+                         is-done -> LineBrush (défaut, examens.css:30). -->
+                    <Border Grid.Row="0" Grid.Column="3" Height="2" VerticalAlignment="Center" Background="{DynamicResource LineBrush}" />
+
+                    <!-- Étape 3 "Convoqués" (à venir). Pastille : fond
+                         SurfaceBrush, bordure LineStrongBrush (défaut,
+                         examens.css:40), contenu "3" InkMutedBrush
+                         WeightSemibold 12px, libellé InkMutedBrush (pas
+                         WeightMedium : seules les étapes is-done/is-current
+                         le portent, examens.css:57-58). -->
+                    <Border Grid.Row="0" Grid.Column="4" Width="26" Height="26"
+                            CornerRadius="{DynamicResource RadiusPill}" BorderThickness="2"
+                            Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineStrongBrush}"
+                            HorizontalAlignment="Center">
+                      <TextBlock Text="3" FontSize="12" FontWeight="{DynamicResource WeightSemibold}"
+                                 Foreground="{DynamicResource InkMutedBrush}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Grid.Row="1" Grid.Column="4" Text="Convoqués"
+                               FontSize="12" Foreground="{DynamicResource InkMutedBrush}"
+                               TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center">
+                      <TextBlock.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourceEnMargeHaute}"
+                                 ConverterParameter="Space2" />
+                      </TextBlock.Margin>
+                    </TextBlock>
+
+                    <!-- Connecteur 3->4 : LineBrush, même raison. -->
+                    <Border Grid.Row="0" Grid.Column="5" Height="2" VerticalAlignment="Center" Background="{DynamicResource LineBrush}" />
+
+                    <!-- Étape 4 "Résultats reçus" (à venir), même traitement
+                         que l'étape 3 (aucun connecteur après, dernière
+                         colonne). -->
+                    <Border Grid.Row="0" Grid.Column="6" Width="26" Height="26"
+                            CornerRadius="{DynamicResource RadiusPill}" BorderThickness="2"
+                            Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineStrongBrush}"
+                            HorizontalAlignment="Center">
+                      <TextBlock Text="4" FontSize="12" FontWeight="{DynamicResource WeightSemibold}"
+                                 Foreground="{DynamicResource InkMutedBrush}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Grid.Row="1" Grid.Column="6" Text="Résultats reçus"
+                               FontSize="12" Foreground="{DynamicResource InkMutedBrush}"
+                               TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center">
+                      <TextBlock.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourceEnMargeHaute}"
+                                 ConverterParameter="Space2" />
+                      </TextBlock.Margin>
+                    </TextBlock>
+                  </Grid>
+
+                  <!-- exam-session-actions (:121-124). "Exporter la liste des
+                       candidats" est inerte : aucun export réel n'existe
+                       encore dans ce portage. "Marquer les candidats
+                       convoqués" est désactivé — la maquette le pose disabled
+                       explicitement (étape 3 pas encore atteinte), PAS de
+                       logique d'activation conditionnelle. -->
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <StackPanel.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourceEnMargeHaute}"
+                               ConverterParameter="Space4" />
+                    </StackPanel.Margin>
+                    <Button Classes="primary sm">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                        <TextBlock Text="Exporter la liste des candidats" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="secondary sm" Content="Marquer les candidats convoqués" IsEnabled="False" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- Carte "Candidats" (:128-158). -->
+              <Border Classes="card card-pad">
+                <Border.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </Border.Margin>
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Candidats" />
+
+                  <!-- .table-scroll (:130) -> Border+StackPanel, même patron
+                       que les tableaux simples précédents (ClassesFicheView). -->
+                  <Border Background="{DynamicResource SurfaceBrush}"
+                          BorderBrush="{DynamicResource LineBrush}"
+                          BorderThickness="1"
+                          CornerRadius="{DynamicResource RadiusCard}"
+                          ClipToBounds="True">
+                    <Border.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourceEnMargeHaute}"
+                               ConverterParameter="Space3" />
+                    </Border.Margin>
+                    <StackPanel>
+                      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="3*,2*,3*">
+                          <TextBlock Grid.Column="0" Text="Élève" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                            <TextBlock.Padding>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                            </TextBlock.Padding>
+                          </TextBlock>
+                          <TextBlock Grid.Column="1" Text="Classe" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                            <TextBlock.Padding>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                            </TextBlock.Padding>
+                          </TextBlock>
+                          <TextBlock Grid.Column="2" Text="Résultat" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                            <TextBlock.Padding>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                            </TextBlock.Padding>
+                          </TextBlock>
+                        </Grid>
+                      </Border>
+
+                      <!-- tbody data-resultat-scope="bepc" (:139-179), 4
+                           lignes EXACTES. -->
+                      <ItemsControl ItemsSource="{Binding CandidatsBepc}" ItemTemplate="{StaticResource GabaritLigneCandidat}" />
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Note (:183). Copie EXACTE. -->
+                  <TextBlock Classes="xs" Text="+ 72 autres candidats de 3ème A et 3ème B (effectif réel, non détaillés individuellement dans cette maquette).">
+                    <TextBlock.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourceEnMargeHaute}"
+                               ConverterParameter="Space3" />
+                    </TextBlock.Margin>
+                  </TextBlock>
+                </StackPanel>
+              </Border>
+
+              <!-- exam-previous-note (:186). Lien "Voir Statistiques" cible
+                   statistiques.html, un écran pas encore transcrit : reproduit
+                   comme un Run Sage600Brush SANS navigation réelle, inerte
+                   comme tous les liens vers des écrans hors périmètre. -->
+              <TextBlock Classes="small">
+                <TextBlock.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </TextBlock.Margin>
+                <Run Text="Session précédente (2025-2026) : " />
+                <Run Text="85 % de réussite" FontWeight="{DynamicResource WeightSemibold}" />
+                <Run Text=". " />
+                <Run Text="Voir Statistiques" Foreground="{DynamicResource Sage600Brush}" />
+                <Run Text="." />
+              </TextBlock>
+            </StackPanel>
+          </TabItem>
+
+          <!-- data-tab-panel="bac" (examens.html:189-258). Structure
+               IDENTIQUE à l'onglet BEPC ci-dessus, seules les données
+               changent (titre, sous-titre, collection, note, pourcentage). -->
+          <TabItem Header="Baccalauréat">
+            <StackPanel>
+
+              <Border Classes="card card-pad">
+                <StackPanel Spacing="{DynamicResource Space1}">
+                  <TextBlock Classes="card-title" Text="Session Baccalauréat 2026-2027" />
+                  <TextBlock Classes="small" Text="26 candidats éligibles · Terminale A · via l'OBEECS" />
+
+                  <!-- exam-stepper (:232-247) : MÊME état que l'onglet BEPC
+                       (voir le commentaire détaillé ci-dessus). -->
+                  <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*,Auto" RowDefinitions="Auto,Auto">
+                    <Grid.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourceEnMargeHaute}"
+                               ConverterParameter="Space4" />
+                    </Grid.Margin>
+
+                    <Border Grid.Row="0" Grid.Column="0" Width="26" Height="26"
+                            CornerRadius="{DynamicResource RadiusPill}" BorderThickness="2"
+                            Background="{DynamicResource Sage600Brush}" BorderBrush="{DynamicResource Sage600Brush}"
+                            HorizontalAlignment="Center">
+                      <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource PaperBrush}" />
+                    </Border>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Liste constituée"
+                               FontSize="12" FontWeight="{DynamicResource WeightMedium}"
+                               Foreground="{DynamicResource InkBrush}"
+                               TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center">
+                      <TextBlock.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourceEnMargeHaute}"
+                                 ConverterParameter="Space2" />
+                      </TextBlock.Margin>
+                    </TextBlock>
+
+                    <Border Grid.Row="0" Grid.Column="1" Height="2" VerticalAlignment="Center" Background="{DynamicResource Sage600Brush}" />
+
+                    <Border Grid.Row="0" Grid.Column="2" Width="26" Height="26"
+                            CornerRadius="{DynamicResource RadiusPill}" BorderThickness="2"
+                            Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource Sage600Brush}"
+                            HorizontalAlignment="Center">
+                      <TextBlock Text="2" FontSize="12" FontWeight="{DynamicResource WeightSemibold}"
+                                 Foreground="{DynamicResource Sage700Brush}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Grid.Row="1" Grid.Column="2" Text="Transmise"
+                               FontSize="12" FontWeight="{DynamicResource WeightMedium}"
+                               Foreground="{DynamicResource InkBrush}"
+                               TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center">
+                      <TextBlock.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourceEnMargeHaute}"
+                                 ConverterParameter="Space2" />
+                      </TextBlock.Margin>
+                    </TextBlock>
+
+                    <Border Grid.Row="0" Grid.Column="3" Height="2" VerticalAlignment="Center" Background="{DynamicResource LineBrush}" />
+
+                    <Border Grid.Row="0" Grid.Column="4" Width="26" Height="26"
+                            CornerRadius="{DynamicResource RadiusPill}" BorderThickness="2"
+                            Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineStrongBrush}"
+                            HorizontalAlignment="Center">
+                      <TextBlock Text="3" FontSize="12" FontWeight="{DynamicResource WeightSemibold}"
+                                 Foreground="{DynamicResource InkMutedBrush}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Grid.Row="1" Grid.Column="4" Text="Convoqués"
+                               FontSize="12" Foreground="{DynamicResource InkMutedBrush}"
+                               TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center">
+                      <TextBlock.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourceEnMargeHaute}"
+                                 ConverterParameter="Space2" />
+                      </TextBlock.Margin>
+                    </TextBlock>
+
+                    <Border Grid.Row="0" Grid.Column="5" Height="2" VerticalAlignment="Center" Background="{DynamicResource LineBrush}" />
+
+                    <Border Grid.Row="0" Grid.Column="6" Width="26" Height="26"
+                            CornerRadius="{DynamicResource RadiusPill}" BorderThickness="2"
+                            Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineStrongBrush}"
+                            HorizontalAlignment="Center">
+                      <TextBlock Text="4" FontSize="12" FontWeight="{DynamicResource WeightSemibold}"
+                                 Foreground="{DynamicResource InkMutedBrush}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Grid.Row="1" Grid.Column="6" Text="Résultats reçus"
+                               FontSize="12" Foreground="{DynamicResource InkMutedBrush}"
+                               TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center">
+                      <TextBlock.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourceEnMargeHaute}"
+                                 ConverterParameter="Space2" />
+                      </TextBlock.Margin>
+                    </TextBlock>
+                  </Grid>
+
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <StackPanel.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourceEnMargeHaute}"
+                               ConverterParameter="Space4" />
+                    </StackPanel.Margin>
+                    <Button Classes="primary sm">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                        <TextBlock Text="Exporter la liste des candidats" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="secondary sm" Content="Marquer les candidats convoqués" IsEnabled="False" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- Carte "Candidats" (:255-274), 2 lignes EXACTES. -->
+              <Border Classes="card card-pad">
+                <Border.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </Border.Margin>
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Candidats" />
+
+                  <Border Background="{DynamicResource SurfaceBrush}"
+                          BorderBrush="{DynamicResource LineBrush}"
+                          BorderThickness="1"
+                          CornerRadius="{DynamicResource RadiusCard}"
+                          ClipToBounds="True">
+                    <Border.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourceEnMargeHaute}"
+                               ConverterParameter="Space3" />
+                    </Border.Margin>
+                    <StackPanel>
+                      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="3*,2*,3*">
+                          <TextBlock Grid.Column="0" Text="Élève" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                            <TextBlock.Padding>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                            </TextBlock.Padding>
+                          </TextBlock>
+                          <TextBlock Grid.Column="1" Text="Classe" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                            <TextBlock.Padding>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                            </TextBlock.Padding>
+                          </TextBlock>
+                          <TextBlock Grid.Column="2" Text="Résultat" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                            <TextBlock.Padding>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                            </TextBlock.Padding>
+                          </TextBlock>
+                        </Grid>
+                      </Border>
+
+                      <!-- tbody data-resultat-scope="bac" (:230-250). -->
+                      <ItemsControl ItemsSource="{Binding CandidatsBac}" ItemTemplate="{StaticResource GabaritLigneCandidat}" />
+                    </StackPanel>
+                  </Border>
+
+                  <TextBlock Classes="xs" Text="+ 24 autres candidats de Terminale A (effectif réel, non détaillés individuellement dans cette maquette).">
+                    <TextBlock.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourceEnMargeHaute}"
+                               ConverterParameter="Space3" />
+                    </TextBlock.Margin>
+                  </TextBlock>
+                </StackPanel>
+              </Border>
+
+              <TextBlock Classes="small">
+                <TextBlock.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </TextBlock.Margin>
+                <Run Text="Session précédente (2025-2026) : " />
+                <Run Text="74 % de réussite" FontWeight="{DynamicResource WeightSemibold}" />
+                <Run Text=". " />
+                <Run Text="Voir Statistiques" Foreground="{DynamicResource Sage600Brush}" />
+                <Run Text="." />
+              </TextBlock>
+            </StackPanel>
+          </TabItem>
+        </TabControl>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>
