@@ -42,17 +42,16 @@ raison d'être de toute l'architecture de synchronisation décrite plus bas.
   - Build 0 avertissement/0 erreur, 253 tests / 1 ignoré / 0 échec,
     vérifié indépendamment à chaque étape.
 
-## 3. La feuille de route de synchronisation offline-first (étape 1 TERMINÉE, 2-8 pas commencées)
+## 3. La feuille de route de synchronisation offline-first (étapes 1-4 TERMINÉES, 5-8 pas commencées)
 
 **Spec complète** : `docs/superpowers/specs/2026-09-11-synchronisation-offline-first-design.md`
 — lire ce document pour l'architecture détaillée (mécanisme de fusion par
 champ, protocole push/pull, `Outbox`, etc.). Résumé des 8 étapes :
 
-1. ✅ **TERMINÉE (2026-09-15)** — `EntiteBase` (+4 champs de synchro) +
-   migration backend. Détail complet en section 6.
-2. `GenieSoft.Client.Data` : squelette + `GenieSoftLocalDbContext` SQLite.
-3. Endpoints `/api/sync/push` + `/api/sync/pull` + table `ChangementServeur`.
-4. Moteur + Outbox, preuve bout-en-bout sur **Eleve** seul.
+1. ✅ **TERMINÉE (2026-09-15)** — `EntiteBase` (+4 champs de synchro) + migration backend.
+2. ✅ **TERMINÉE (2026-09-15)** — `GenieSoft.Client.Data` : squelette + `GenieSoftLocalDbContext` SQLite.
+3. ✅ **TERMINÉE (2026-09-15)** — Endpoints `/api/sync/push` + `/api/sync/pull` + table `ChangementServeur`.
+4. ✅ **TERMINÉE (2026-09-15)** — Moteur + Outbox, **preuve bout-en-bout réussie** sur Eleve (2 appareils simulés, synchro croisée). Détail complet en section 6.
 5. Auth locale (`ServiceAuthLocale`, réutilise l'algo `AuthentifierUtilisateurHandler` contre SQLite).
 6. Généraliser le mécanisme validé à l'étape 4 à toutes les entités.
 7. Brancher les 37 ViewModels sur les vrais repositories locaux.
@@ -60,17 +59,14 @@ champ, protocole push/pull, `Outbox`, etc.). Résumé des 8 étapes :
 
 **Plan d'implémentation détaillé des étapes 1-4** (TDD, 10 tâches) :
 `docs/superpowers/plans/2026-09-11-synchronisation-moteur-eleve.md`.
-Tâches 1-4 (= étape 1) exécutées et committées le 2026-09-15 — voir
-section 6 pour les écarts trouvés et corrigés en route.
+**Les 10 tâches sont exécutées et committées** (2026-09-15) — voir section 6
+pour l'ensemble des écarts trouvés et corrigés en route, dont un bug réel
+de conception du protocole (préservation d'Id client→serveur), pas
+seulement de la staleness du plan.
 
-⚠️ **Tâches 5-10 de ce plan (= étapes 2-4 de la spec) restent à revalider
-contre le code actuel avant exécution**, comme l'a été la Tâche 1-4 —
-elles n'ont pas encore été relues ligne à ligne contre l'état réel du
-backend. Deux écarts déjà repérés en passant (non corrigés, à traiter
-quand on y arrivera) : `ErreurValidationException` prend
-`IEnumerable<string>` et non `Dictionary<string,string[]>` (Tâche 7) ; les
-GUID de permission proposés (`...0109`/`...0110`) sont déjà pris, prendre
-`114`/`115` à la place (Tâche 7 aussi).
+**Prochaine étape non commencée : étape 5 (auth locale)** — aucun plan
+détaillé n'existe encore pour les étapes 5-8, à écrire (brainstorming +
+writing-plans) le moment venu plutôt qu'à improviser.
 
 ## 4. Impact du fusionnage "Phase I" sur cette feuille de route
 
@@ -115,11 +111,10 @@ mémoire du projet, sans impact sur le résultat) :
   git-ignoré, probablement supprimé après la revue finale de ce plan) — le
   détail Phase I n'a été lu que via le résumé qu'en fait ce document.
 
-**Prochaine action concrète : aucune validée pour l'instant.** L'étape 1 de
-la feuille de route de synchronisation (section 3) reste la suite logique,
-mais son plan détaillé (`2026-09-11-synchronisation-moteur-eleve.md`) doit
-d'abord être revalidé contre le code actuel avant tout lancement de tâche
-(voir l'avertissement en section 3).
+*(Note obsolète conservée pour l'historique : cette section disait "aucune
+prochaine action validée" au 2026-09-14. Les étapes 1-4 de la feuille de
+route de synchronisation ont depuis été entièrement exécutées le
+2026-09-15 — voir section 3 et section 6.)*
 
 ### Ancien contenu de cette section (pour référence)
 
@@ -176,7 +171,9 @@ synchronisation (étapes 1-8 ci-dessus). C'est une préparation légère et
 indépendante, qui ne bloque ni n'avance ces étapes — elle peut être faite
 avant, pendant ou après, mais le plus tôt est le moins cher.
 
-## 6. Étape 1 de la synchro (EntiteBase + migration) — TERMINÉE (2026-09-15)
+## 6. Étapes 1-4 de la synchro (les 10 tâches du plan détaillé) — TERMINÉES (2026-09-15)
+
+### Tâches 1-4 (étape 1 — EntiteBase + migration)
 
 **Statut : faite et vérifiée.** Tâches 1 à 4 du plan détaillé exécutées en
 TDD, un commit par tâche : `d6e7d7a` (docker-compose), `8a21391`
@@ -235,6 +232,69 @@ comme prévu) :
   committé (portabilité pour un autre poste/CI), mais n'est pas le chemin
   actif sur cette machine — **à savoir avant de chercher "pourquoi ça ne
   matche pas" dans une session future**.
+
+### Tâches 5-10 (étapes 2-4 — Contracts, ChangementServeur, endpoints, Client.Data, Outbox, preuve bout-en-bout)
+
+**Statut : faites et vérifiées, avec preuve bout-en-bout réussie.** Un
+commit par tâche : `b9e7665` (Contracts DTO), `10af9cc` (ChangementServeur),
+`27ef3a5` (endpoints push/pull), `9ab67ff` (Client.Data), `00cf711`
+(Outbox + moteur), `6ebef5a` (preuve bout-en-bout + correctif Id). Suite
+complète vérifiée verte après la dernière tâche : Domain 278/278,
+Infrastructure 36/36, Application 218/218, Api 48/48, Client.Data.Tests
+4/4 (dont le test bout-en-bout).
+
+**Corrections mécaniques** (mêmes causes que Tâches 1-4 — plan écrit avant
+la réécriture du backend, revalidé avant exécution) :
+- `GenieSoft.Contracts` en `netstandard2.0` (déjà prévu par le plan) a
+  besoin d'un polyfill `IsExternalInit` (absent avant .NET 5, requis par
+  les setters `init` des `record` C# 9) — omis par le plan.
+- GUID de permission `.109`/`.110` déjà pris (comme repéré en préparation)
+  → `.114`/`.115` utilisés, prochains numéros réellement libres.
+- `ErreurValidationException` prend `IEnumerable<string>`, pas
+  `Dictionary<string,string[]>` comme écrit dans le plan.
+- `GenieSoft.Client.Data` cible `net8.0` (pas `net10.0`) — même raisonnement
+  que `Persistence.Commun`, pour rester sur la même famille EF Core 8.0.8
+  sans risque d'unification de version NuGet vers EF 10.
+- Projets de test `GenieSoft.Application.Tests` (existant, tests ajoutés
+  dedans) vs `GenieSoft.Client.Data.Tests`/`GenieSoft.Client.Data`
+  (nouveaux, sous `src/GenieSoft.Client/` — convention propre au client,
+  différente du backend) — xUnit v3 là, v2 côté backend.
+
+**Trous de conception trouvés en exécutant** (pas de la staleness — le plan
+n'avait jamais tourné) :
+1. **FK SQLite** (Tâche 8) : `EleveConfiguration` (partagée serveur/client)
+   déclare des clés étrangères vers `Etablissement`/`StatutEleve`. SQLite
+   les applique par défaut ; la base locale ne contient délibérément que
+   `Eleve` à ce stade → `FOREIGN KEY constraint failed` sur toute insertion.
+   Corrigé : `GenieSoftLocalDbContext.CreerOptions(chemin)` désactive les FK
+   pour ce contexte local (`Foreign Keys=False`) — l'intégrité référentielle
+   complète reste la responsabilité du serveur, pas de ce cache partiel.
+2. **Collection modifiée pendant énumération** (Tâche 9) :
+   `OutboxSaveChangesInterceptor` ajoutait une ligne au `ChangeTracker`
+   PENDANT l'itération sur ses propres entrées — `InvalidOperationException`.
+   Corrigé avec un `.ToList()` pour matérialiser l'instantané avant la
+   boucle.
+3. **Id non préservé du client au serveur** (Tâches 7 et 9, trouvé en
+   Tâche 10) — **le plus sérieux** : `PousserChangementsHandler` et
+   `MoteurSynchronisation` créaient un `Eleve` via `new Eleve(...)`, qui
+   génère TOUJOURS un `Id` aléatoire en interne, ignorant l'`Id` généré
+   côté client (`EnregistrementId`). Le serveur stockait donc l'élève sous
+   un `Id` différent de celui suivi par le client créateur — un 2e appareil
+   ne pouvait structurellement jamais le retrouver. Corrigé avec un nouveau
+   constructeur `Eleve(id, ...)` qui préserve un `Id` fourni, utilisé par
+   les deux handlers. Sans ce correctif, le protocole de synchronisation ne
+   pouvait pas fonctionner sur une création, quelle que soit l'entité —
+   **vérifier que la généralisation (étape 6) applique la même préservation
+   d'Id à chaque entité migrée**.
+4. **Fixture de test dupliquée plutôt que réutilisée** (Tâche 10) : le plan
+   proposait un `WebApplicationFactory<Program>` nu (JWT/amorçage non
+   configurés, base réelle non isolée). `tests/GenieSoft.Api.Tests/GenieSoftApiFactory.cs`
+   existe déjà (Postgres éphémère via Testcontainers, migré à chaque run) —
+   son patron a été dupliqué dans `GenieSoft.Client.Data.Tests` (pas
+   référencé directement, pour ne pas faire dépendre un projet de test d'un
+   autre). xUnit v3 : `IAsyncLifetime` hérite son `DisposeAsync` de
+   `IAsyncDisposable` (différent de v2) — `ValueTask` partout, `new
+   DisposeAsync()` pour cumuler avec le nettoyage de `WebApplicationFactory`.
 
 ## 7. Fichiers de référence
 
