@@ -1,0 +1,94 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using GenieSoft.Api.Controllers;
+using GenieSoft.Application.Amorcage.Commands.AmorcerEtablissement;
+using GenieSoft.Application.Utilisateurs.Commands.AuthentifierUtilisateur;
+using GenieSoft.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace GenieSoft.Client.Data.Tests;
+
+/// <summary>Preuve demandée par la feuille de route de synchronisation
+/// (étape 4) : un élève créé hors-ligne sur un appareil arrive, après
+/// synchronisation, sur un second appareil qui n'a jamais vu cet élève.</summary>
+[Collection("Synchronisation")]
+public class SynchronisationBoutEnBoutTests
+{
+    private readonly SynchronisationApiFactory _fabrique;
+
+    public SynchronisationBoutEnBoutTests(SynchronisationApiFactory fabrique) => _fabrique = fabrique;
+
+    private static GenieSoftLocalDbContext CreerBaseLocale(out string cheminFichier)
+    {
+        cheminFichier = Path.Combine(Path.GetTempPath(), $"geniesoft-e2e-{Guid.NewGuid()}.db");
+        var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(cheminFichier));
+        contexte.Database.EnsureCreated();
+        return contexte;
+    }
+
+    private async Task<(HttpClient client, Guid etablissementId)> ObtenirClientAuthentifieAsync(string suffixe)
+    {
+        var client = _fabrique.CreateClient();
+
+        var requeteAmorcage = new HttpRequestMessage(HttpMethod.Post, "/api/amorcage/etablissement")
+        {
+            Content = JsonContent.Create(new AmorcerEtablissementCommand(
+                "NE", $"École {suffixe}", Secteur.Public, $"admin.{suffixe}", "MotDePasseSolide123!", "Administrateur de Test"))
+        };
+        requeteAmorcage.Headers.Add("X-Cle-Amorcage", SynchronisationApiFactory.CleAmorcageDeTest);
+        var reponseAmorcage = await client.SendAsync(requeteAmorcage, TestContext.Current.CancellationToken);
+        reponseAmorcage.EnsureSuccessStatusCode();
+        var etablissement = await reponseAmorcage.Content.ReadFromJsonAsync<AmorcerEtablissementResult>(TestContext.Current.CancellationToken);
+
+        var reponseLogin = await client.PostAsJsonAsync("/api/auth/login",
+            new AuthentifierUtilisateurCommand($"admin.{suffixe}", "MotDePasseSolide123!", etablissement!.EtablissementId),
+            TestContext.Current.CancellationToken);
+        reponseLogin.EnsureSuccessStatusCode();
+        var resultatLogin = await reponseLogin.Content.ReadFromJsonAsync<AuthentifierUtilisateurResult>(TestContext.Current.CancellationToken);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", resultatLogin!.Token);
+        return (client, etablissement.EtablissementId);
+    }
+
+    [Fact]
+    public async Task Un_eleve_cree_hors_ligne_sur_un_appareil_arrive_sur_un_2e_appareil_apres_synchro()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseStatut = await client.PostAsJsonAsync("/api/statuts-eleves", new CreerStatutEleveRequeteApi($"ACTIF-{suffixe}", "Actif"), TestContext.Current.CancellationToken);
+        reponseStatut.EnsureSuccessStatusCode();
+        var statutEleveId = await reponseStatut.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        // Appareil A : crée un élève hors-ligne, synchronise
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var eleve = new GenieSoft.Domain.Entities.Eleve(
+            etablissementId, $"NE-TEST-{suffixe}", "Test", "BoutEnBout", new DateTime(2012, 1, 1), statutEleveId);
+        var eleveIdCreeParA = eleve.Id;
+        contexteA.Eleves.Add(eleve);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        // Appareil B : synchronise, doit recevoir l'élève créé par A
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var eleveRecuParB = await contexteB.Eleves.FirstOrDefaultAsync(e => e.Id == eleveIdCreeParA, TestContext.Current.CancellationToken);
+        Assert.NotNull(eleveRecuParB);
+        Assert.Equal("Test", eleveRecuParB!.Prenom);
+        Assert.Equal("BoutEnBout", eleveRecuParB.Nom);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
+}

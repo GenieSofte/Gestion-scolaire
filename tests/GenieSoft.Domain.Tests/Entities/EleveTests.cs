@@ -53,6 +53,17 @@ public class EleveTests
         var date = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc);
         Assert.Throws<DomainException>(() => new Eleve(Guid.NewGuid(), "MAT-001", "Fatima", "Souley", date, Guid.Empty));
     }
+
+    [Fact]
+    public void Constructeur_avec_id_explicite_conserve_lidentifiant_fourni()
+    {
+        var idImpose = Guid.NewGuid();
+        var date = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+
+        var eleve = new Eleve(idImpose, Guid.NewGuid(), "MAT-003", "Aminata", "Souleymane", date, Guid.NewGuid());
+
+        Assert.Equal(idImpose, eleve.Id);
+    }
 }
 
 public class EleveChangerStatutTests

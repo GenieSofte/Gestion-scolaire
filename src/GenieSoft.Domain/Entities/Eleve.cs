@@ -47,6 +47,25 @@ public sealed class Eleve : EntiteEtablissement
         DateCreation = DateTime.UtcNow;
     }
 
+    /// <summary>Reconstruit un élève reçu par synchronisation, en conservant
+    /// l'identifiant généré côté client — sans cet identifiant partagé,
+    /// deux appareils ne peuvent jamais reconnaître le même élève créé
+    /// hors-ligne (protocole push/pull, voir MoteurSynchronisation et
+    /// PousserChangementsHandler).</summary>
+    public Eleve(
+        Guid id,
+        Guid etablissementId,
+        string numeroMatricule,
+        string prenom,
+        string nom,
+        DateTime dateNaissance,
+        Guid statutEleveId,
+        string? sexe = null)
+        : this(etablissementId, numeroMatricule, prenom, nom, dateNaissance, statutEleveId, sexe)
+    {
+        Id = id;
+    }
+
     public void ChangerStatut(Guid nouveauStatutId, DateTime maintenant)
     {
         if (nouveauStatutId == Guid.Empty)

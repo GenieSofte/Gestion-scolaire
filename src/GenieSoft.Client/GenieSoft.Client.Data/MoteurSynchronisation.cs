@@ -72,6 +72,7 @@ public sealed class MoteurSynchronisation
             {
                 var champs = changement.Champs;
                 var nouvelEleve = new Eleve(
+                    changement.EnregistrementId,
                     champs.ContainsKey("EtablissementId") ? champs["EtablissementId"].Deserialize<Guid>() : Guid.Empty,
                     champs[nameof(Eleve.NumeroMatricule)].Deserialize<string>()!,
                     champs[nameof(Eleve.Prenom)].Deserialize<string>()!,

@@ -63,6 +63,7 @@ public sealed class PousserChangementsHandler
                 if (eleveExistant is null)
                 {
                     var nouvelEleve = new Eleve(
+                        changement.EnregistrementId,
                         request.EtablissementId,
                         LireChamp<string>(changement, nameof(Eleve.NumeroMatricule)),
                         LireChamp<string>(changement, nameof(Eleve.Prenom)),

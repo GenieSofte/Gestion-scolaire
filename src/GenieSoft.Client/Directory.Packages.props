@@ -35,5 +35,11 @@
              étape 2. -->
         <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.8" />
         <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.8" />
+
+        <!-- Preuve bout-en-bout (GenieSoft.Client.Data.Tests) : mêmes
+             versions que tests/GenieSoft.Api.Tests, pas 10.0.12 comme le
+             plan l'écrivait — GenieSoft.Api reste net8.0. -->
+        <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.8" />
+        <PackageVersion Include="Testcontainers.PostgreSql" Version="3.10.0" />
     </ItemGroup>
 </Project>
