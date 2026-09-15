@@ -16,6 +16,7 @@ namespace GenieSoft.Client.Data;
 public sealed class GenieSoftLocalDbContext : DbContext
 {
     public DbSet<Eleve> Eleves => Set<Eleve>();
+    public DbSet<ChangementSortant> ChangementsSortants => Set<ChangementSortant>();
 
     public GenieSoftLocalDbContext(DbContextOptions<GenieSoftLocalDbContext> options) : base(options)
     {
@@ -37,13 +38,27 @@ public sealed class GenieSoftLocalDbContext : DbContext
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
-        optionsBuilder.AddInterceptors(new HorodatageChampsInterceptor());
+        // HorodatageChampsInterceptor DOIT être enregistré avant
+        // OutboxSaveChangesInterceptor : celui-ci lit les horodatages que
+        // celui-là vient de mettre à jour, dans le même SavingChanges.
+        optionsBuilder.AddInterceptors(new HorodatageChampsInterceptor(), new OutboxSaveChangesInterceptor());
         base.OnConfiguring(optionsBuilder);
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfiguration(new EleveConfiguration());
+        modelBuilder.Entity<ChangementSortant>(builder =>
+        {
+            builder.ToTable("changement_sortant");
+            builder.HasKey(c => c.Id);
+            builder.Property(c => c.NomTable).IsRequired();
+            builder.Property(c => c.TypeOperation).IsRequired();
+            builder.Property(c => c.ChampsJson).IsRequired();
+            builder.Property(c => c.HorodatagesChampsJson).IsRequired();
+            builder.Property(c => c.DateEnregistrement).IsRequired();
+            builder.Property(c => c.EstEnvoye).IsRequired();
+        });
         base.OnModelCreating(modelBuilder);
     }
 }
