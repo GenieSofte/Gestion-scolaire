@@ -81,6 +81,7 @@ public static class DependencyInjection
         services.AddScoped<IJournalConflitRepository, EfJournalConflitRepository>();
         services.AddScoped<ICreneauEdtRepository, EfCreneauEdtRepository>();
         services.AddScoped<IDocumentGenereRepository, EfDocumentGenereRepository>();
+        services.AddScoped<IChangementServeurRepository, EfChangementServeurRepository>();
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.Section));
         services.AddScoped<IPasswordHasher, PasswordHasher>();

@@ -68,6 +68,7 @@ public sealed class GenieSoftDbContext : DbContext
     public DbSet<JournalConflit> JournauxConflit => Set<JournalConflit>();
     public DbSet<CreneauEdt> CreneauxEdt => Set<CreneauEdt>();
     public DbSet<DocumentGenere> DocumentsGeneres => Set<DocumentGenere>();
+    public DbSet<ChangementServeur> ChangementsServeur => Set<ChangementServeur>();
 
     /// <summary>Les 4 propriétés de synchronisation ajoutées à EntiteBase
     /// (voir la feuille de route de synchronisation offline-first, étape 1).</summary>

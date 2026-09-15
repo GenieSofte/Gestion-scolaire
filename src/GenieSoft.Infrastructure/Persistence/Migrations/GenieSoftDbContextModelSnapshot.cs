@@ -405,6 +405,58 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.ToTable("bulletin", (string)null);
                 });
 
+            modelBuilder.Entity("GenieSoft.Domain.Entities.ChangementServeur", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("changement_serveur_id");
+
+                    b.Property<DateTime>("DateApplication")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_application");
+
+                    b.Property<Guid>("EnregistrementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enregistrement_id");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<Guid>("IdChangementClient")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id_changement_client");
+
+                    b.Property<string>("NomTable")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nom_table");
+
+                    b.Property<long>("NumeroSequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("numero_sequence");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("NumeroSequence"));
+
+                    b.Property<string>("TypeOperation")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type_operation");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EtablissementId", "IdChangementClient")
+                        .IsUnique();
+
+                    b.HasIndex("EtablissementId", "NumeroSequence");
+
+                    b.ToTable("changement_serveur", (string)null);
+                });
+
             modelBuilder.Entity("GenieSoft.Domain.Entities.Classe", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5064,6 +5116,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasOne("GenieSoft.Domain.Entities.PeriodeNotation", null)
                         .WithMany()
                         .HasForeignKey("PeriodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.ChangementServeur", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
