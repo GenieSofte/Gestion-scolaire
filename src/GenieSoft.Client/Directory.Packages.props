@@ -28,5 +28,12 @@
         <PackageVersion Include="Avalonia.Headless" Version="12.1.2" />
         <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.1.2" />
         <PackageVersion Include="Avalonia.Skia" Version="12.1.2" />
+
+        <!-- GenieSoft.Client.Data : cible net8.0 (pas net10.0) pour rester
+             sur la même famille EF Core que GenieSoft.Persistence.Commun,
+             qu'il référence — voir la feuille de route de synchronisation,
+             étape 2. -->
+        <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.8" />
+        <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.8" />
     </ItemGroup>
 </Project>
