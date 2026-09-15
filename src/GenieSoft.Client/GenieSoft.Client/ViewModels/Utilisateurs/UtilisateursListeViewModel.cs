@@ -17,7 +17,7 @@ namespace GenieSoft.Client.ViewModels.Utilisateurs;
 /// </summary>
 public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigation
 {
-    private readonly ServiceUtilisateurs _serviceUtilisateurs;
+    private readonly IUtilisateurRepository _serviceUtilisateurs;
 
     public ObservableCollection<UtilisateurLigne> Lignes { get; } = [];
 
@@ -67,7 +67,7 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
     {
     }
 
-    public UtilisateursListeViewModel(ServiceUtilisateurs serviceUtilisateurs)
+    public UtilisateursListeViewModel(IUtilisateurRepository serviceUtilisateurs)
     {
         _serviceUtilisateurs = serviceUtilisateurs;
         _ = ChargerUtilisateursAsync();

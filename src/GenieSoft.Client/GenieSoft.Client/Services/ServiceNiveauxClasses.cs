@@ -11,7 +11,7 @@ namespace GenieSoft.Client.Services;
 public sealed record NiveauClasseApiDto(Guid Id, string Nom, CycleApi Cycle);
 
 /// <summary>Appelle les endpoints de gestion des niveaux de classe de l'Api GénieSoft.</summary>
-public sealed class ServiceNiveauxClasses : ServiceApiBase
+public sealed class ServiceNiveauxClasses : ServiceApiBase, INiveauClasseRepository
 {
     /// <summary>Liste les niveaux de classe disponibles pour l'établissement du poste courant.</summary>
     /// <param name="ct">Jeton d'annulation.</param>

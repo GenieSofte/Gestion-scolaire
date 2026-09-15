@@ -79,7 +79,46 @@ régression du plan, mais ça alourdit l'étape 7 : ces 8 écrans devront
 être re-câblés une seconde fois plus tard (Service HTTP → Repository
 local). Détail complet dans le ledger, section Phase I.
 
-## 5. PROCHAINE ACTION CONCRÈTE — validée par l'utilisateur, pas encore commencée
+## 5. "Interface-seam" — TERMINÉE (2026-09-15)
+
+**Statut : faite et vérifiée.** Les 13 services HTTP du tableau ci-dessous
+implémentent maintenant chacun une interface `I<Entite>Repository` (ou
+`IServiceAuthentification` pour le seul service qui n'a pas la forme d'un
+CRUD par entité), et les 16 ViewModels qui en dépendent prennent le type
+interface en paramètre de constructeur. Build 0 avertissement/0 erreur,
+253 tests / 1 ignoré / 0 échec après chaque service converti, vérifié
+indépendamment à chaque étape (13 cycles build+test).
+
+**Écarts constatés par rapport au tableau ci-dessous** (à corriger pour la
+mémoire du projet, sans impact sur le résultat) :
+- `Classes/ClasseCarte.cs` et `Enseignants/EnseignantLigne.cs` : le
+  `grep -rl` du 2026-09-14 les avait comptés comme utilisateurs de
+  `ServiceClasses`/`ServiceEnseignants`, mais ils ne mentionnent ces
+  services que dans un commentaire XML (`<see cref="Services.ServiceClasses"/>`),
+  aucune dépendance constructeur réelle — non touchés.
+- Environnement de build de cette session : le `dotnet` par défaut du poste
+  est le SDK 8.0.425 (`/usr/bin/dotnet`), incapable de cibler `net10.0`. Le
+  SDK 10.0.301 est installé dans `~/.dotnet/` mais après le 8 dans le PATH.
+  Toutes les commandes `build`/`test` de cette session ont utilisé
+  `~/.dotnet/dotnet` explicitement — à refaire pareil pour la suite tant que
+  le PATH du poste n'est pas corrigé.
+- Historique git : ce dépôt ne contient qu'un seul commit
+  (`428d469 Premier commit - Gestion Scolaire`) — les SHA `6a78c5f`/`fdd043d`/
+  `79073d4` cités plus haut (section 2) pour la Phase I n'existent pas dans
+  cet historique (probablement squashés au moment du push initial). L'état
+  du code sur disque correspond en revanche exactement à leur description.
+- Le ledger `.superpowers/sdd/2026-09-07-p2a-primitives/progress.md` cité en
+  section 6 n'existe pas dans ce checkout (workspace SDD éphémère,
+  git-ignoré, probablement supprimé après la revue finale de ce plan) — le
+  détail Phase I n'a été lu que via le résumé qu'en fait ce document.
+
+**Prochaine action concrète : aucune validée pour l'instant.** L'étape 1 de
+la feuille de route de synchronisation (section 3) reste la suite logique,
+mais son plan détaillé (`2026-09-11-synchronisation-moteur-eleve.md`) doit
+d'abord être revalidé contre le code actuel avant tout lancement de tâche
+(voir l'avertissement en section 3).
+
+### Ancien contenu de cette section (pour référence)
 
 **"Interface-seam"** : réduire le coût de ce futur second câblage en
 introduisant dès maintenant une interface par module, avec exactement les

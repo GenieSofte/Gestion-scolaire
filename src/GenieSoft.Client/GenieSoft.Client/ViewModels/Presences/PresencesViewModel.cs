@@ -33,10 +33,10 @@ namespace GenieSoft.Client.ViewModels.Presences;
 /// </summary>
 public partial class PresencesViewModel : ViewModelBase
 {
-    private readonly ServiceClasses _serviceClasses;
-    private readonly ServiceEleves _serviceEleves;
-    private readonly ServiceInscriptions _serviceInscriptions;
-    private readonly ServicePresences _servicePresences;
+    private readonly IClasseRepository _serviceClasses;
+    private readonly IEleveRepository _serviceEleves;
+    private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly IPresenceRepository _servicePresences;
 
     private IReadOnlyList<EleveApiDto> _eleves = [];
     private IReadOnlyList<InscriptionApiDto> _inscriptions = [];
@@ -159,8 +159,8 @@ public partial class PresencesViewModel : ViewModelBase
     }
 
     public PresencesViewModel(
-        ServiceClasses serviceClasses, ServiceEleves serviceEleves,
-        ServiceInscriptions serviceInscriptions, ServicePresences servicePresences)
+        IClasseRepository serviceClasses, IEleveRepository serviceEleves,
+        IInscriptionRepository serviceInscriptions, IPresenceRepository servicePresences)
     {
         _serviceClasses = serviceClasses;
         _serviceEleves = serviceEleves;

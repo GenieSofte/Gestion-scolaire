@@ -23,7 +23,7 @@ namespace GenieSoft.Client.ViewModels.Matieres;
 /// </summary>
 public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
 {
-    private readonly ServiceMatieres _serviceMatieres;
+    private readonly IMatiereRepository _serviceMatieres;
 
     public ObservableCollection<MatiereLigne> Lignes { get; } = [];
 
@@ -96,7 +96,7 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
     {
     }
 
-    public MatieresListeViewModel(ServiceMatieres serviceMatieres)
+    public MatieresListeViewModel(IMatiereRepository serviceMatieres)
     {
         _serviceMatieres = serviceMatieres;
         _ = ChargerMatieresAsync();

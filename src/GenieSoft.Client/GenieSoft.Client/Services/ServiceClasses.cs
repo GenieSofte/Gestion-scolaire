@@ -36,7 +36,7 @@ public sealed record CreerClasseApiRequest(
     CycleApi Cycle, TypeEnseignementApi TypeEnseignement, Guid? FiliereId, int? Capacite);
 
 /// <summary>Appelle les endpoints de gestion des classes de l'Api GénieSoft.</summary>
-public sealed class ServiceClasses : ServiceApiBase
+public sealed class ServiceClasses : ServiceApiBase, IClasseRepository
 {
     /// <summary>Liste les classes de l'établissement du poste courant.</summary>
     /// <param name="ct">Jeton d'annulation.</param>

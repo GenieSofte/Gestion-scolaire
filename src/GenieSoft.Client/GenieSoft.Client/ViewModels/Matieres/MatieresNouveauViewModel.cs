@@ -27,7 +27,7 @@ namespace GenieSoft.Client.ViewModels.Matieres;
 /// </summary>
 public partial class MatieresNouveauViewModel : ViewModelBase
 {
-    private readonly ServiceMatieres _serviceMatieres;
+    private readonly IMatiereRepository _serviceMatieres;
 
     /// <summary>Fil d'Ariane (matieres-nouveau.html:79-83). "Matières" navigue
     /// vers matieres.html dans la maquette ; comme ClassesNouveauViewModel.
@@ -106,7 +106,7 @@ public partial class MatieresNouveauViewModel : ViewModelBase
     {
     }
 
-    public MatieresNouveauViewModel(ServiceMatieres serviceMatieres)
+    public MatieresNouveauViewModel(IMatiereRepository serviceMatieres)
     {
         _serviceMatieres = serviceMatieres;
     }

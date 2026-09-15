@@ -29,7 +29,7 @@ public sealed record InscriptionApiDto(
 public sealed record CreerInscriptionApiRequest(Guid EleveId, Guid AnneeScolaireId, Guid ClasseId, TypeInscriptionApi TypeInscription);
 
 /// <summary>Appelle les endpoints de gestion des inscriptions de l'Api GénieSoft.</summary>
-public sealed class ServiceInscriptions : ServiceApiBase
+public sealed class ServiceInscriptions : ServiceApiBase, IInscriptionRepository
 {
     /// <summary>Liste les inscriptions de l'établissement du poste courant.</summary>
     /// <param name="ct">Jeton d'annulation.</param>

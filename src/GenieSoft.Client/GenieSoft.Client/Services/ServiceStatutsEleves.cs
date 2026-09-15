@@ -11,7 +11,7 @@ namespace GenieSoft.Client.Services;
 public sealed record StatutEleveApiDto(Guid Id, string Code, string Libelle, bool Systeme);
 
 /// <summary>Appelle les endpoints de gestion des statuts d'élève de l'Api GénieSoft.</summary>
-public sealed class ServiceStatutsEleves : ServiceApiBase
+public sealed class ServiceStatutsEleves : ServiceApiBase, IStatutEleveRepository
 {
     /// <summary>Liste les statuts d'élève disponibles pour l'établissement du poste courant.</summary>
     /// <param name="ct">Jeton d'annulation.</param>

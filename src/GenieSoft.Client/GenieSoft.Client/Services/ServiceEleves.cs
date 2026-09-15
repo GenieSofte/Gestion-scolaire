@@ -14,7 +14,7 @@ public sealed record EleveApiDto(Guid Id, string NumeroMatricule, string Prenom,
 public sealed record CreerEleveApiRequest(string NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe);
 
 /// <summary>Appelle les endpoints de gestion des élèves de l'Api GénieSoft.</summary>
-public sealed class ServiceEleves : ServiceApiBase
+public sealed class ServiceEleves : ServiceApiBase, IEleveRepository
 {
     /// <summary>Liste les élèves de l'établissement du poste courant.</summary>
     /// <param name="ct">Jeton d'annulation.</param>

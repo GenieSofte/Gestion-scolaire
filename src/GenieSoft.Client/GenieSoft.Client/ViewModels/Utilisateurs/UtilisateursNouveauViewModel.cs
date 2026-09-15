@@ -60,7 +60,7 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase
     /// sélection retombe dessus après un recalcul (brief D4, cas 3).</summary>
     private const string PlaceholderSelection = "Sélectionner…";
 
-    private readonly ServiceUtilisateurs _serviceUtilisateurs;
+    private readonly IUtilisateurRepository _serviceUtilisateurs;
 
     /// <summary>Drapeau <c>identifiantTouched</c> du JS source (:262) : passe
     /// à vrai dès la première frappe RÉELLE de l'utilisateur dans le champ
@@ -175,7 +175,7 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase
     {
     }
 
-    public UtilisateursNouveauViewModel(ServiceUtilisateurs serviceUtilisateurs)
+    public UtilisateursNouveauViewModel(IUtilisateurRepository serviceUtilisateurs)
     {
         _serviceUtilisateurs = serviceUtilisateurs;
 

@@ -51,9 +51,9 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
     /// requête.</summary>
     private static readonly Regex FormatEmailSimple = new(@"^\S+@\S+\.\S+$", RegexOptions.Compiled);
 
-    private readonly ServiceEnseignants _serviceEnseignants;
-    private readonly ServiceStatutsEnseignants _serviceStatutsEnseignants;
-    private readonly ServiceMatieres _serviceMatieres;
+    private readonly IEnseignantRepository _serviceEnseignants;
+    private readonly IStatutEnseignantRepository _serviceStatutsEnseignants;
+    private readonly IMatiereRepository _serviceMatieres;
 
     /// <summary>Fil d'Ariane (enseignants-nouveau.html:79-83).</summary>
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
@@ -148,9 +148,9 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
     }
 
     public EnseignantsNouveauViewModel(
-        ServiceEnseignants serviceEnseignants,
-        ServiceStatutsEnseignants serviceStatutsEnseignants,
-        ServiceMatieres serviceMatieres)
+        IEnseignantRepository serviceEnseignants,
+        IStatutEnseignantRepository serviceStatutsEnseignants,
+        IMatiereRepository serviceMatieres)
     {
         _serviceEnseignants = serviceEnseignants;
         _serviceStatutsEnseignants = serviceStatutsEnseignants;

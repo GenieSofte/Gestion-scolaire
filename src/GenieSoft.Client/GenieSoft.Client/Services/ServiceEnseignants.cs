@@ -16,7 +16,7 @@ public sealed record CreerEnseignantApiRequest(
     string? CodeEnseignant, string? Sexe, string? Telephone, string? Qualification, string? Specialite);
 
 /// <summary>Appelle les endpoints de gestion des enseignants de l'Api GénieSoft.</summary>
-public sealed class ServiceEnseignants : ServiceApiBase
+public sealed class ServiceEnseignants : ServiceApiBase, IEnseignantRepository
 {
     /// <summary>Liste les enseignants de l'établissement du poste courant.</summary>
     /// <param name="ct">Jeton d'annulation.</param>

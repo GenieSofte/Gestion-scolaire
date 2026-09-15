@@ -26,13 +26,13 @@ public partial class ConnexionViewModel : ViewModelBase
     private const string MessageErreurParDefaut =
         "Vérifiez la saisie ou utilisez « Mot de passe oublié ». Après 5 tentatives, l'accès est bloqué 15 minutes.";
 
-    private readonly ServiceAuthentification _serviceAuthentification;
+    private readonly IServiceAuthentification _serviceAuthentification;
 
     public ConnexionViewModel() : this(new ServiceAuthentification())
     {
     }
 
-    public ConnexionViewModel(ServiceAuthentification serviceAuthentification)
+    public ConnexionViewModel(IServiceAuthentification serviceAuthentification)
     {
         _serviceAuthentification = serviceAuthentification;
     }

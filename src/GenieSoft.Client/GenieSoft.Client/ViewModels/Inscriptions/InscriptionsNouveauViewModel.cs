@@ -24,10 +24,10 @@ namespace GenieSoft.Client.ViewModels.Inscriptions;
 /// </summary>
 public partial class InscriptionsNouveauViewModel : ViewModelBase
 {
-    private readonly ServiceInscriptions _serviceInscriptions;
-    private readonly ServiceEleves _serviceEleves;
-    private readonly ServiceClasses _serviceClasses;
-    private readonly ServiceAnneesScolaires _serviceAnneesScolaires;
+    private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly IEleveRepository _serviceEleves;
+    private readonly IClasseRepository _serviceClasses;
+    private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
 
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
     [
@@ -85,8 +85,8 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase
     }
 
     public InscriptionsNouveauViewModel(
-        ServiceInscriptions serviceInscriptions, ServiceEleves serviceEleves,
-        ServiceClasses serviceClasses, ServiceAnneesScolaires serviceAnneesScolaires)
+        IInscriptionRepository serviceInscriptions, IEleveRepository serviceEleves,
+        IClasseRepository serviceClasses, IAnneeScolaireRepository serviceAnneesScolaires)
     {
         _serviceInscriptions = serviceInscriptions;
         _serviceEleves = serviceEleves;

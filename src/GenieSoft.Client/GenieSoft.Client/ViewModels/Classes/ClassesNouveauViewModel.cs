@@ -42,10 +42,10 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// </summary>
 public partial class ClassesNouveauViewModel : ViewModelBase
 {
-    private readonly ServiceClasses _serviceClasses;
-    private readonly ServiceNiveauxClasses _serviceNiveauxClasses;
-    private readonly ServiceAnneesScolaires _serviceAnneesScolaires;
-    private readonly ServiceEnseignants _serviceEnseignants;
+    private readonly IClasseRepository _serviceClasses;
+    private readonly INiveauClasseRepository _serviceNiveauxClasses;
+    private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
+    private readonly IEnseignantRepository _serviceEnseignants;
 
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
     [
@@ -144,10 +144,10 @@ public partial class ClassesNouveauViewModel : ViewModelBase
     }
 
     public ClassesNouveauViewModel(
-        ServiceClasses serviceClasses,
-        ServiceNiveauxClasses serviceNiveauxClasses,
-        ServiceAnneesScolaires serviceAnneesScolaires,
-        ServiceEnseignants serviceEnseignants)
+        IClasseRepository serviceClasses,
+        INiveauClasseRepository serviceNiveauxClasses,
+        IAnneeScolaireRepository serviceAnneesScolaires,
+        IEnseignantRepository serviceEnseignants)
     {
         _serviceClasses = serviceClasses;
         _serviceNiveauxClasses = serviceNiveauxClasses;

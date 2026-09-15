@@ -37,7 +37,7 @@ public sealed record CreerPresenceApiRequest(Guid EleveId, Guid ClasseId, DateTi
 public sealed record JustifierPresenceApiRequest(StatutJustificationApi NouveauStatut);
 
 /// <summary>Appelle les endpoints de gestion des présences de l'Api GénieSoft.</summary>
-public sealed class ServicePresences : ServiceApiBase
+public sealed class ServicePresences : ServiceApiBase, IPresenceRepository
 {
     /// <summary>Liste les présences de l'établissement du poste courant.</summary>
     /// <param name="ct">Jeton d'annulation.</param>

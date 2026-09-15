@@ -40,8 +40,8 @@ public partial class ElevesNouveauViewModel : ViewModelBase
     /// non plus).</summary>
     private static readonly Regex FormatEmailSimple = new(@"^\S+@\S+\.\S+$", RegexOptions.Compiled);
 
-    private readonly ServiceEleves _serviceEleves;
-    private readonly ServiceStatutsEleves _serviceStatutsEleves;
+    private readonly IEleveRepository _serviceEleves;
+    private readonly IStatutEleveRepository _serviceStatutsEleves;
 
     /// <summary>Fil d'Ariane (eleves-nouveau.html:78-82).</summary>
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
@@ -176,7 +176,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase
     {
     }
 
-    public ElevesNouveauViewModel(ServiceEleves serviceEleves, ServiceStatutsEleves serviceStatutsEleves)
+    public ElevesNouveauViewModel(IEleveRepository serviceEleves, IStatutEleveRepository serviceStatutsEleves)
     {
         _serviceEleves = serviceEleves;
         _serviceStatutsEleves = serviceStatutsEleves;

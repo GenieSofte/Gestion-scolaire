@@ -14,7 +14,7 @@ public sealed record MatiereApiDto(Guid Id, string Nom, string? Code);
 public sealed record CreerMatiereApiRequest(string Nom, string? Code);
 
 /// <summary>Appelle les endpoints de gestion des matières de l'Api GénieSoft.</summary>
-public sealed class ServiceMatieres : ServiceApiBase
+public sealed class ServiceMatieres : ServiceApiBase, IMatiereRepository
 {
     /// <summary>Liste les matières de l'établissement du poste courant.</summary>
     /// <param name="ct">Jeton d'annulation.</param>

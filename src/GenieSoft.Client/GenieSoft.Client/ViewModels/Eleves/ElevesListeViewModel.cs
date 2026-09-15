@@ -26,7 +26,7 @@ namespace GenieSoft.Client.ViewModels.Eleves;
 /// </summary>
 public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
 {
-    private readonly ServiceEleves _serviceEleves;
+    private readonly IEleveRepository _serviceEleves;
 
     public ObservableCollection<EleveLigne> Lignes { get; } = [];
 
@@ -97,7 +97,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     {
     }
 
-    public ElevesListeViewModel(ServiceEleves serviceEleves)
+    public ElevesListeViewModel(IEleveRepository serviceEleves)
     {
         _serviceEleves = serviceEleves;
         _ = ChargerElevesAsync();

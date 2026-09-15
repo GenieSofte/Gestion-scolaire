@@ -21,7 +21,7 @@ internal sealed record ReponseConnexion(string Token, Guid UtilisateurId, string
 internal sealed record ReponseErreur(string Erreur);
 
 /// <summary>Appelle l'endpoint d'authentification de l'Api GénieSoft et ouvre la session utilisateur.</summary>
-public sealed class ServiceAuthentification : ServiceApiBase
+public sealed class ServiceAuthentification : ServiceApiBase, IServiceAuthentification
 {
     /// <summary>
     /// Authentifie l'utilisateur auprès de l'établissement de ce poste et

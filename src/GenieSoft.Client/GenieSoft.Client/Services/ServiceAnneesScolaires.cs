@@ -11,7 +11,7 @@ namespace GenieSoft.Client.Services;
 public sealed record AnneeScolaireApiDto(Guid Id, string Libelle, DateTime DateDebut, DateTime DateFin);
 
 /// <summary>Appelle les endpoints de gestion des années scolaires de l'Api GénieSoft.</summary>
-public sealed class ServiceAnneesScolaires : ServiceApiBase
+public sealed class ServiceAnneesScolaires : ServiceApiBase, IAnneeScolaireRepository
 {
     /// <summary>Liste les années scolaires de l'établissement du poste courant.</summary>
     /// <param name="ct">Jeton d'annulation.</param>

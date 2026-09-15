@@ -27,7 +27,7 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// </summary>
 public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 {
-    private readonly ServiceClasses _serviceClasses;
+    private readonly IClasseRepository _serviceClasses;
 
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
@@ -64,7 +64,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     {
     }
 
-    public ClassesListeViewModel(ServiceClasses serviceClasses)
+    public ClassesListeViewModel(IClasseRepository serviceClasses)
     {
         _serviceClasses = serviceClasses;
         _ = ChargerClassesAsync();

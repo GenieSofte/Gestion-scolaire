@@ -28,7 +28,7 @@ namespace GenieSoft.Client.ViewModels.Enseignants;
 /// </summary>
 public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigation
 {
-    private readonly ServiceEnseignants _serviceEnseignants;
+    private readonly IEnseignantRepository _serviceEnseignants;
 
     public ObservableCollection<EnseignantLigne> Lignes { get; } = [];
 
@@ -100,7 +100,7 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     {
     }
 
-    public EnseignantsListeViewModel(ServiceEnseignants serviceEnseignants)
+    public EnseignantsListeViewModel(IEnseignantRepository serviceEnseignants)
     {
         _serviceEnseignants = serviceEnseignants;
         _ = ChargerEnseignantsAsync();

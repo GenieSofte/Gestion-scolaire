@@ -14,7 +14,7 @@ public sealed record UtilisateurApiDto(Guid Id, string NomUtilisateur, string No
 public sealed record CreerUtilisateurApiRequest(string NomUtilisateur, string MotDePasse, string NomComplet);
 
 /// <summary>Appelle les endpoints de gestion des utilisateurs de l'Api GénieSoft.</summary>
-public sealed class ServiceUtilisateurs : ServiceApiBase
+public sealed class ServiceUtilisateurs : ServiceApiBase, IUtilisateurRepository
 {
     /// <summary>Liste les utilisateurs de l'établissement du poste courant.</summary>
     /// <param name="ct">Jeton d'annulation.</param>

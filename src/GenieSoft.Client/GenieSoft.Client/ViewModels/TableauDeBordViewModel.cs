@@ -30,8 +30,8 @@ namespace GenieSoft.Client.ViewModels;
 /// </summary>
 public partial class TableauDeBordViewModel : ViewModelBase
 {
-    private readonly ServiceEleves _serviceEleves;
-    private readonly ServiceSynthesesFinancieres _serviceSynthesesFinancieres;
+    private readonly IEleveRepository _serviceEleves;
+    private readonly ISyntheseFinanciereRepository _serviceSynthesesFinancieres;
 
     [ObservableProperty]
     public partial string TexteElevesInscrits { get; set; } = "…";
@@ -75,7 +75,7 @@ public partial class TableauDeBordViewModel : ViewModelBase
     {
     }
 
-    public TableauDeBordViewModel(ServiceEleves serviceEleves, ServiceSynthesesFinancieres serviceSynthesesFinancieres)
+    public TableauDeBordViewModel(IEleveRepository serviceEleves, ISyntheseFinanciereRepository serviceSynthesesFinancieres)
     {
         _serviceEleves = serviceEleves;
         _serviceSynthesesFinancieres = serviceSynthesesFinancieres;
