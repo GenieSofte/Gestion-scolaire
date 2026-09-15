@@ -1,4 +1,4 @@
-using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Domain.Interfaces;
 
 namespace GenieSoft.Infrastructure.Common;
 

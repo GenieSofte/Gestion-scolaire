@@ -1,4 +1,4 @@
-namespace GenieSoft.Application.Common.Interfaces;
+namespace GenieSoft.Domain.Interfaces;
 
 public interface IPasswordHasher
 {

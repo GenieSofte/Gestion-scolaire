@@ -1,5 +1,4 @@
 using GenieSoft.Application.Common.Exceptions;
-using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;

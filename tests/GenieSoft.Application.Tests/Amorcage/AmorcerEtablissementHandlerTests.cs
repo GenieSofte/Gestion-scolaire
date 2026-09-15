@@ -1,5 +1,4 @@
 using GenieSoft.Application.Amorcage.Commands.AmorcerEtablissement;
-using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Synchronisation.Commands.PousserChangements;
 using GenieSoft.Contracts.Synchronisation;
 using GenieSoft.Domain.Interfaces;

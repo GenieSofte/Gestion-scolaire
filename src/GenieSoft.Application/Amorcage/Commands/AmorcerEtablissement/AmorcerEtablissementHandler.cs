@@ -1,4 +1,3 @@
-using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Interfaces;

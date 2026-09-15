@@ -1,4 +1,4 @@
-using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Domain.Interfaces;
 using GenieSoft.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 

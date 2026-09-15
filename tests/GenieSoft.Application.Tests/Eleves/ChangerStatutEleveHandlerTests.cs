@@ -1,5 +1,4 @@
 using GenieSoft.Application.Common.Exceptions;
-using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Eleves.Commands.ChangerStatutEleve;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;

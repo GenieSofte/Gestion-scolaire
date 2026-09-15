@@ -1,6 +1,5 @@
 using GenieSoft.Application.CreneauxEdt.Commands.ModifierCreneau;
 using GenieSoft.Application.Common.Exceptions;
-using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Interfaces;

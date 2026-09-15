@@ -1,6 +1,5 @@
 using System.Text.Json;
 using GenieSoft.Application.Common.Exceptions;
-using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Contracts.Synchronisation;
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
