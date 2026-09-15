@@ -138,7 +138,9 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             PermissionConfiguration.IdCreneauEdtCreer,
             PermissionConfiguration.IdCreneauEdtModifier,
             PermissionConfiguration.IdDocumentGenereConsulter,
-            PermissionConfiguration.IdDocumentGenereCreer
+            PermissionConfiguration.IdDocumentGenereCreer,
+            PermissionConfiguration.IdSynchronisationPousser,
+            PermissionConfiguration.IdSynchronisationTirer
         };
 
         builder.HasData(permissionIds.Select((permissionId, index) => new

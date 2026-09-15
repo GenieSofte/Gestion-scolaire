@@ -3180,6 +3180,20 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Module = "document_genere"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000114"),
+                            Action = "pousser",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Module = "synchronisation"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000115"),
+                            Action = "tirer",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Module = "synchronisation"
                         });
                 });
 
@@ -4204,6 +4218,20 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0004-000000000113"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000113"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000114"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000114"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000115"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000115"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         });
                 });

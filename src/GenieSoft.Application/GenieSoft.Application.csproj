@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GenieSoft.Domain\GenieSoft.Domain.csproj" />
+    <ProjectReference Include="..\GenieSoft.Contracts\GenieSoft.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

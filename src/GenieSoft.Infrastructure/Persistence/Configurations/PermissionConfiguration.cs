@@ -119,6 +119,8 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     public static readonly Guid IdCreneauEdtModifier = Guid.Parse("00000000-0000-0000-0003-000000000111");
     public static readonly Guid IdDocumentGenereConsulter = Guid.Parse("00000000-0000-0000-0003-000000000112");
     public static readonly Guid IdDocumentGenereCreer = Guid.Parse("00000000-0000-0000-0003-000000000113");
+    public static readonly Guid IdSynchronisationPousser = Guid.Parse("00000000-0000-0000-0003-000000000114");
+    public static readonly Guid IdSynchronisationTirer = Guid.Parse("00000000-0000-0000-0003-000000000115");
     private static readonly DateTime DateSeed = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public void Configure(EntityTypeBuilder<Permission> builder)
@@ -247,7 +249,9 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
             Seed(IdCreneauEdtCreer, "creneau_edt", "creer"),
             Seed(IdCreneauEdtModifier, "creneau_edt", "modifier"),
             Seed(IdDocumentGenereConsulter, "document_genere", "consulter"),
-            Seed(IdDocumentGenereCreer, "document_genere", "creer"));
+            Seed(IdDocumentGenereCreer, "document_genere", "creer"),
+            Seed(IdSynchronisationPousser, "synchronisation", "pousser"),
+            Seed(IdSynchronisationTirer, "synchronisation", "tirer"));
     }
 
     private static object Seed(Guid id, string module, string action) => new
