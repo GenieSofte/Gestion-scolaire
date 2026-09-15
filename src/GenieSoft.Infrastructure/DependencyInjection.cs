@@ -4,6 +4,7 @@ using GenieSoft.Infrastructure.Common;
 using GenieSoft.Infrastructure.Persistence;
 using GenieSoft.Infrastructure.Persistence.Repositories;
 using GenieSoft.Infrastructure.Security;
+using GenieSoft.Persistence.Commun;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,7 +20,7 @@ public static class DependencyInjection
 
         services.AddDbContext<GenieSoftDbContext>(options => options
             .UseNpgsql(chaineConnexion)
-            .AddInterceptors(new GenieSoft.Persistence.Commun.HorodatageChampsInterceptor()));
+            .AddInterceptors(new HorodatageChampsInterceptor()));
 
         services.AddScoped<IPaysRepository, EfPaysRepository>();
         services.AddScoped<IEtablissementRepository, EfEtablissementRepository>();
@@ -82,6 +83,7 @@ public static class DependencyInjection
         services.AddScoped<ICreneauEdtRepository, EfCreneauEdtRepository>();
         services.AddScoped<IDocumentGenereRepository, EfDocumentGenereRepository>();
         services.AddScoped<IChangementServeurRepository, EfChangementServeurRepository>();
+        services.AddScoped<IRegistreEntitesSynchronisables>(sp => new RegistreEntitesSynchronisablesEf(sp.GetRequiredService<GenieSoftDbContext>()));
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.Section));
         services.AddScoped<IPasswordHasher, PasswordHasher>();
