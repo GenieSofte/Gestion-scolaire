@@ -3,12 +3,6 @@ using Xunit;
 
 namespace GenieSoft.Domain.Tests.Common;
 
-file sealed class EntiteDeTest : EntiteBase
-{
-    public EntiteDeTest() => Id = Guid.NewGuid();
-    public void Modifier(DateTime maintenant) => MarquerModifie(maintenant);
-}
-
 public class EntiteBaseTests
 {
     [Fact]
@@ -28,5 +22,54 @@ public class EntiteBaseTests
         var entite = new EntiteDeTest();
 
         Assert.Null(entite.DateModification);
+    }
+
+    [Fact]
+    public void HorodatagesChamps_vaut_un_objet_JSON_vide_par_defaut()
+    {
+        var entite = new EntiteDeTest();
+
+        Assert.Equal("{}", entite.HorodatagesChamps);
+    }
+
+    [Fact]
+    public void MarquerSupprime_renseigne_les_3_champs()
+    {
+        var entite = new EntiteDeTest();
+        var supprimePar = Guid.NewGuid();
+        var maintenant = DateTime.UtcNow;
+
+        entite.MarquerSupprime(supprimePar, maintenant);
+
+        Assert.True(entite.EstSupprime);
+        Assert.Equal(maintenant, entite.SupprimeLe);
+        Assert.Equal(supprimePar, entite.SupprimeParId);
+        Assert.NotNull(entite.DateModification);
+    }
+
+    [Fact]
+    public void MarquerSupprime_est_idempotent()
+    {
+        var entite = new EntiteDeTest();
+        var premiereSuppression = DateTime.UtcNow;
+        entite.MarquerSupprime(Guid.NewGuid(), premiereSuppression);
+
+        entite.MarquerSupprime(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(5));
+
+        Assert.Equal(premiereSuppression, entite.SupprimeLe);
+    }
+
+    [Fact]
+    public void DefinirHorodatagesChamps_puis_ObtenirHorodatagesChamps_fait_un_aller_retour_fidele()
+    {
+        var entite = new EntiteDeTest();
+        var horodatage = new DateTime(2026, 9, 11, 10, 0, 0, DateTimeKind.Utc);
+        var horodatages = new Dictionary<string, DateTime> { ["Nom"] = horodatage };
+
+        entite.DefinirHorodatagesChamps(horodatages);
+        var relu = entite.ObtenirHorodatagesChamps();
+
+        Assert.Single(relu);
+        Assert.Equal(horodatage, relu["Nom"]);
     }
 }
