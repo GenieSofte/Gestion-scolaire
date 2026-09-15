@@ -82,4 +82,37 @@ public class FusionChampsHelperTests
 
         Assert.False(resultat.AUnConflit);
     }
+
+    [Fact]
+    public void CreerEtAppliquer_construit_une_entite_avec_l_id_fourni_et_les_champs_appliques()
+    {
+        var id = Guid.NewGuid();
+        var champs = new Dictionary<string, JsonElement>
+        {
+            ["Nom"] = VersJsonElement("Nouveau"),
+            ["Quantite"] = VersJsonElement(7),
+        };
+        var horodatages = new Dictionary<string, DateTime>
+        {
+            ["Nom"] = DateTime.UtcNow,
+            ["Quantite"] = DateTime.UtcNow,
+        };
+
+        var entite = (EntiteDeTest)FusionChampsHelper.CreerEtAppliquer(typeof(EntiteDeTest), id, champs, horodatages);
+
+        Assert.Equal(id, entite.Id);
+        Assert.Equal("Nouveau", entite.Nom);
+        Assert.Equal(7, entite.Quantite);
+    }
+
+    [Fact]
+    public void ExtraireChamps_ne_retourne_que_les_noms_de_champs_demandes()
+    {
+        var entite = new EntiteDeTest("Valeur", 3);
+
+        var champs = FusionChampsHelper.ExtraireChamps(entite, ["Nom"]);
+
+        Assert.Single(champs);
+        Assert.Equal("Valeur", champs["Nom"].Deserialize<string>());
+    }
 }
