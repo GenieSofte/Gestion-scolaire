@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: geniesoft-postgres-dev
+    environment:
+      POSTGRES_DB: geniesoft_dev
+      POSTGRES_USER: geniesoft
+      POSTGRES_PASSWORD: motdepasse_dev
+    ports:
+      - "5433:5432"
+    volumes:
+      - geniesoft-postgres-data:/var/lib/postgresql/data
+
+volumes:
+  geniesoft-postgres-data:
