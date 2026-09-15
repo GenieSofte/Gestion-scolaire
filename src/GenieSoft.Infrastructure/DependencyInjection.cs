@@ -17,7 +17,9 @@ public static class DependencyInjection
         var chaineConnexion = configuration.GetConnectionString("PostgreSql")
             ?? throw new InvalidOperationException("La chaîne de connexion PostgreSql est manquante dans la configuration.");
 
-        services.AddDbContext<GenieSoftDbContext>(options => options.UseNpgsql(chaineConnexion));
+        services.AddDbContext<GenieSoftDbContext>(options => options
+            .UseNpgsql(chaineConnexion)
+            .AddInterceptors(new GenieSoft.Persistence.Commun.HorodatageChampsInterceptor()));
 
         services.AddScoped<IPaysRepository, EfPaysRepository>();
         services.AddScoped<IEtablissementRepository, EfEtablissementRepository>();
