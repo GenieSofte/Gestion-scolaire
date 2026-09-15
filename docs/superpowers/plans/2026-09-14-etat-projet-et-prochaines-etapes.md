@@ -42,13 +42,14 @@ raison d'être de toute l'architecture de synchronisation décrite plus bas.
   - Build 0 avertissement/0 erreur, 253 tests / 1 ignoré / 0 échec,
     vérifié indépendamment à chaque étape.
 
-## 3. La feuille de route de synchronisation offline-first (validée, pas encore commencée)
+## 3. La feuille de route de synchronisation offline-first (étape 1 TERMINÉE, 2-8 pas commencées)
 
 **Spec complète** : `docs/superpowers/specs/2026-09-11-synchronisation-offline-first-design.md`
 — lire ce document pour l'architecture détaillée (mécanisme de fusion par
 champ, protocole push/pull, `Outbox`, etc.). Résumé des 8 étapes :
 
-1. `EntiteBase` (+4 champs de synchro) + migration backend.
+1. ✅ **TERMINÉE (2026-09-15)** — `EntiteBase` (+4 champs de synchro) +
+   migration backend. Détail complet en section 6.
 2. `GenieSoft.Client.Data` : squelette + `GenieSoftLocalDbContext` SQLite.
 3. Endpoints `/api/sync/push` + `/api/sync/pull` + table `ChangementServeur`.
 4. Moteur + Outbox, preuve bout-en-bout sur **Eleve** seul.
@@ -59,15 +60,17 @@ champ, protocole push/pull, `Outbox`, etc.). Résumé des 8 étapes :
 
 **Plan d'implémentation détaillé des étapes 1-4** (TDD, 10 tâches) :
 `docs/superpowers/plans/2026-09-11-synchronisation-moteur-eleve.md`.
+Tâches 1-4 (= étape 1) exécutées et committées le 2026-09-15 — voir
+section 6 pour les écarts trouvés et corrigés en route.
 
-⚠️ **Ce plan a été écrit AVANT le remplacement du backend par l'ami — il
-n'a jamais été exécuté (aucune tâche commencée), donc rien n'a été perdu,
-mais il faut le relire et le corriger contre le code actuel avant de
-lancer la moindre tâche** : noms de fichiers, structure exacte de
-`GenieSoftDbContext`, migrations existantes, etc. peuvent avoir changé.
-Vérifier notamment : `src/GenieSoft.Domain/Common/EntiteBase.cs` (doit
-être revenu à sa forme d'origine, sans les 4 champs de synchro),
-l'organisation des `Configurations/` EF dans `Infrastructure`.
+⚠️ **Tâches 5-10 de ce plan (= étapes 2-4 de la spec) restent à revalider
+contre le code actuel avant exécution**, comme l'a été la Tâche 1-4 —
+elles n'ont pas encore été relues ligne à ligne contre l'état réel du
+backend. Deux écarts déjà repérés en passant (non corrigés, à traiter
+quand on y arrivera) : `ErreurValidationException` prend
+`IEnumerable<string>` et non `Dictionary<string,string[]>` (Tâche 7) ; les
+GUID de permission proposés (`...0109`/`...0110`) sont déjà pris, prendre
+`114`/`115` à la place (Tâche 7 aussi).
 
 ## 4. Impact du fusionnage "Phase I" sur cette feuille de route
 
@@ -173,9 +176,69 @@ synchronisation (étapes 1-8 ci-dessus). C'est une préparation légère et
 indépendante, qui ne bloque ni n'avance ces étapes — elle peut être faite
 avant, pendant ou après, mais le plus tôt est le moins cher.
 
-## 6. Fichiers de référence
+## 6. Étape 1 de la synchro (EntiteBase + migration) — TERMINÉE (2026-09-15)
+
+**Statut : faite et vérifiée.** Tâches 1 à 4 du plan détaillé exécutées en
+TDD, un commit par tâche : `d6e7d7a` (docker-compose), `8a21391`
+(EntiteBase + FusionChampsHelper), `d0cf87f` (GenieSoft.Persistence.Commun),
+`4b98b4d` (intercepteur branché + migration `eleve`). Suite backend
+complète vérifiée verte après la dernière tâche : Domain 274/274,
+Persistence.Commun 3/3, Infrastructure 36/36, Application 216/216, Api
+48/48. Api démarre et sert Swagger (200) contre la vraie base migrée.
+
+**Corrections apportées au plan avant/pendant l'exécution** (le plan datait
+d'avant le remplacement du backend par l'ami — révalidation obligatoire
+comme prévu) :
+- **Projets de test** : le plan supposait "aucun projet de test backend
+  n'existe" et voulait créer `src/GenieSoft.Domain.Tests` /
+  `src/GenieSoft.Application.Tests`. Faux : `tests/GenieSoft.Domain.Tests`
+  (net8.0, xUnit 2.5.3, un fichier par entité) et
+  `tests/GenieSoft.Application.Tests` existaient déjà. Les nouveaux tests
+  ont été **ajoutés** dans `tests/GenieSoft.Domain.Tests/Common/`
+  (fusionnés avec l'`EntiteBaseTests.cs` existant) plutôt que dans un
+  nouveau projet.
+- **`GenieSoft.Persistence.Commun` cible `net8.0` / EF Core `8.0.8`**, pas
+  `net10.0`/EF 10 comme écrit dans le plan — cohérent avec le reste du
+  backend (resté en net8.0 après la réécriture, jamais repassé en net10).
+  Son projet de test vit dans `tests/GenieSoft.Persistence.Commun.Tests`
+  (même convention que les autres), pas dans `src/`.
+- **`Microsoft.EntityFrameworkCore.Relational` manquant** dans le csproj de
+  `Persistence.Commun` — `HasColumnName`/`ToTable` viennent de ce package
+  (agnostique du fournisseur), pas du package `Microsoft.EntityFrameworkCore`
+  de base. Sans lui : erreurs de compilation CS1061 sur toute la
+  configuration EF.
+- **Trou de conception trouvé en exécutant (pas juste une staleness du
+  plan)** : ajouter les 4 propriétés à `EntiteBase` les rend visibles par
+  convention EF sur les ~58 AUTRES entités qui en héritent, cassant la
+  validation des seeds `HasData` existants (`GabaritBulletin` etc. —
+  colonne requise sans valeur). Corrigé dans `GenieSoftDbContext` : toute
+  entité autre qu'`Eleve` ignore explicitement ces 4 propriétés jusqu'à
+  l'étape 6 (généralisation). **Cette même précaution sera nécessaire
+  ailleurs si étape 6 migre les entités une par une plutôt que toutes
+  d'un coup** — à garder en tête.
+- **Test d'intercepteur mal posé** (Tâche 3) : un test forçait
+  `Entry(x).State = EntityState.Modified` puis attendait qu'EF ne marque
+  PAS les propriétés comme modifiées si leur valeur n'avait pas changé —
+  comportement EF Core réel : forcer `State = Modified` marque TOUTES les
+  propriétés comme modifiées, sans exception. Test corrigé pour ne pas
+  forcer l'état (le comportement réel testé reste le même : rien de
+  modifié entre deux `SaveChanges` ne touche pas les horodatages).
+- **Migrations** : 10 existaient déjà avant cette tâche (pas 7 comme
+  supposé), 11 après `AjoutColonnesSynchronisationEleve`.
+- **Environnement Postgres de ce poste** : ni `docker compose` ni
+  `docker-compose` ne sont installés (le démon Docker tourne, mais sans le
+  plugin). Le backend utilise en réalité un **PostgreSQL natif**
+  (`pg_lsclusters`, port 5432, déjà migré) via une variable d'environnement
+  shell `ConnectionStrings__PostgreSql` qui prend le pas sur
+  `appsettings.Development.json` (lequel pointe vers le port 5433, jamais
+  utilisé en pratique ici). `docker-compose.yml` a quand même été créé et
+  committé (portabilité pour un autre poste/CI), mais n'est pas le chemin
+  actif sur cette machine — **à savoir avant de chercher "pourquoi ça ne
+  matche pas" dans une session future**.
+
+## 7. Fichiers de référence
 
 - Ledger portage + Phase I : `.superpowers/sdd/2026-09-07-p2a-primitives/progress.md`
 - Spec sync offline-first : `docs/superpowers/specs/2026-09-11-synchronisation-offline-first-design.md`
-- Plan détaillé étapes 1-4 (à revalider) : `docs/superpowers/plans/2026-09-11-synchronisation-moteur-eleve.md`
+- Plan détaillé étapes 1-4 (Tâches 5-10 à revalider) : `docs/superpowers/plans/2026-09-11-synchronisation-moteur-eleve.md`
 - Ce document : `docs/superpowers/plans/2026-09-14-etat-projet-et-prochaines-etapes.md`
