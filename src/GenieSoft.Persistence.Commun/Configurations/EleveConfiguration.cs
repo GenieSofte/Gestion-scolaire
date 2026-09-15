@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class EleveConfiguration : IEntityTypeConfiguration<Eleve>
 {
@@ -21,6 +21,7 @@ public sealed class EleveConfiguration : IEntityTypeConfiguration<Eleve>
         builder.Property(e => e.Actif).HasColumnName("actif").IsRequired();
         builder.Property(e => e.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(e => e.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(e => new { e.EtablissementId, e.NumeroMatricule }).IsUnique();
         builder.HasIndex(e => new { e.EtablissementId, e.StatutEleveId });

@@ -69,9 +69,45 @@ public sealed class GenieSoftDbContext : DbContext
     public DbSet<CreneauEdt> CreneauxEdt => Set<CreneauEdt>();
     public DbSet<DocumentGenere> DocumentsGeneres => Set<DocumentGenere>();
 
+    /// <summary>Les 4 propriétés de synchronisation ajoutées à EntiteBase
+    /// (voir la feuille de route de synchronisation offline-first, étape 1).</summary>
+    private static readonly string[] ProprietesSynchronisation =
+    [
+        nameof(GenieSoft.Domain.Common.EntiteBase.EstSupprime),
+        nameof(GenieSoft.Domain.Common.EntiteBase.SupprimeLe),
+        nameof(GenieSoft.Domain.Common.EntiteBase.SupprimeParId),
+        nameof(GenieSoft.Domain.Common.EntiteBase.HorodatagesChamps),
+    ];
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(GenieSoftDbContext).Assembly);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(GenieSoft.Persistence.Commun.Configurations.EleveConfiguration).Assembly);
+
+        // Portée de la synchronisation strictement limitée à Eleve à ce stade
+        // (feuille de route, étape 1 vs étape 6 - généralisation aux autres
+        // entités) : par convention EF, les 4 nouvelles propriétés d'EntiteBase
+        // seraient sinon mappées sur les ~58 autres entités qui en héritent,
+        // et casseraient la validation des seeds HasData existants (colonne
+        // requise sans valeur fournie). Ignorées ici jusqu'à leur migration.
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            if (entityType.ClrType == typeof(GenieSoft.Domain.Entities.Eleve))
+            {
+                continue;
+            }
+
+            if (!typeof(GenieSoft.Domain.Common.EntiteBase).IsAssignableFrom(entityType.ClrType))
+            {
+                continue;
+            }
+
+            foreach (var propriete in ProprietesSynchronisation)
+            {
+                modelBuilder.Entity(entityType.ClrType).Ignore(propriete);
+            }
+        }
+
         base.OnModelCreating(modelBuilder);
     }
 }

@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\GenieSoft.Domain\GenieSoft.Domain.csproj" />
     <ProjectReference Include="..\GenieSoft.Application\GenieSoft.Application.csproj" />
+    <ProjectReference Include="..\GenieSoft.Persistence.Commun\GenieSoft.Persistence.Commun.csproj" />
   </ItemGroup>
 
   <ItemGroup>
