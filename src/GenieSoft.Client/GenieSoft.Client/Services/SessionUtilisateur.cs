@@ -24,10 +24,10 @@ public static class SessionUtilisateur
     public static IReadOnlyList<string> Permissions { get; private set; } = [];
 
     /// <summary>Vrai si un utilisateur est actuellement connecté sur ce poste.</summary>
-    public static bool EstConnecte => Jeton is not null;
+    public static bool EstConnecte => UtilisateurId is not null;
 
     /// <summary>Enregistre la session après une connexion réussie.</summary>
-    public static void Ouvrir(string jeton, Guid utilisateurId, string nomComplet, IReadOnlyList<string> permissions)
+    public static void Ouvrir(string? jeton, Guid utilisateurId, string nomComplet, IReadOnlyList<string> permissions)
     {
         Jeton = jeton;
         UtilisateurId = utilisateurId;

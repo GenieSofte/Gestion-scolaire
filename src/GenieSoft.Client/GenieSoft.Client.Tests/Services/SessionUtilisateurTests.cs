@@ -1,0 +1,34 @@
+using GenieSoft.Client.Services;
+using Xunit;
+
+namespace GenieSoft.Client.Tests.Services;
+
+public class SessionUtilisateurTests
+{
+    [Fact]
+    public void EstConnecte_est_vrai_apres_lecture_ouverte_sans_jeton()
+    {
+        SessionUtilisateur.Fermer();
+
+        SessionUtilisateur.Ouvrir(jeton: null, Guid.NewGuid(), "Test Local", ["eleve.consulter"]);
+
+        try
+        {
+            Assert.True(SessionUtilisateur.EstConnecte);
+            Assert.Null(SessionUtilisateur.Jeton);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public void EstConnecte_est_faux_apres_fermeture()
+    {
+        SessionUtilisateur.Ouvrir("un-jeton", Guid.NewGuid(), "Test", []);
+        SessionUtilisateur.Fermer();
+
+        Assert.False(SessionUtilisateur.EstConnecte);
+    }
+}
