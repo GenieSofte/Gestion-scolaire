@@ -31,7 +31,7 @@ public sealed class OutboxSaveChangesInterceptor : SaveChangesInterceptor
 
     private static void Enfiler(DbContext? contexte)
     {
-        if (contexte is not GenieSoftLocalDbContext contexteLocal)
+        if (contexte is not GenieSoftLocalDbContext contexteLocal || contexteLocal.ApplicationDistanteEnCours)
         {
             return;
         }

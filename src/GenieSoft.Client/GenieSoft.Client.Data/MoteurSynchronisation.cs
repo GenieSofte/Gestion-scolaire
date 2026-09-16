@@ -87,7 +87,15 @@ public sealed class MoteurSynchronisation
             }
         }
 
-        await _contexte.SaveChangesAsync(ct);
+        _contexte.ApplicationDistanteEnCours = true;
+        try
+        {
+            await _contexte.SaveChangesAsync(ct);
+        }
+        finally
+        {
+            _contexte.ApplicationDistanteEnCours = false;
+        }
 
         return new ResultatSynchronisation(envoyesAvecSucces, reponsePull.Changements.Count, conflits);
     }

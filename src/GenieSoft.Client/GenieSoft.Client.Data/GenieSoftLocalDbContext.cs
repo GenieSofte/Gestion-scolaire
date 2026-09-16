@@ -24,6 +24,17 @@ public sealed class GenieSoftLocalDbContext : DbContext
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<ChangementSortant> ChangementsSortants => Set<ChangementSortant>();
 
+    /// <summary>
+    /// Vrai pendant que MoteurSynchronisation applique des changements reçus
+    /// par pull — signale à OutboxSaveChangesInterceptor de ne PAS enfiler
+    /// ces entités comme des changements sortants (elles viennent du
+    /// serveur, ce n'est pas une mutation locale). Sans ce signal, une
+    /// entité tout juste reçue par pull était renvoyée au serveur au
+    /// prochain cycle de synchronisation, comme si le client venait de la
+    /// créer lui-même.
+    /// </summary>
+    public bool ApplicationDistanteEnCours { get; set; }
+
     public GenieSoftLocalDbContext(DbContextOptions<GenieSoftLocalDbContext> options) : base(options)
     {
     }
