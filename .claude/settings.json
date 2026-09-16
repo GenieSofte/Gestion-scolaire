@@ -1,0 +1,20 @@
+{
+  "worktree": {
+    "baseRef": "head"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(git status *)",
+      "Bash(dotnet build *)",
+      "Bash(dotnet --list-sdks)",
+      "Bash(dotnet --version)",
+      "Read(//usr/share/dotnet/sdk/**)",
+      "Read(//usr/lib/dotnet/**)",
+      "Read(//home/sidikou/.dotnet/sdk/**)",
+      "Bash(ls -d /snap/dotnet-sdk*)",
+      "Bash(apt-cache policy *)",
+      "Bash(~/.dotnet/dotnet build *)",
+      "Bash(~/.dotnet/dotnet test *)"
+    ]
+  }
+}
