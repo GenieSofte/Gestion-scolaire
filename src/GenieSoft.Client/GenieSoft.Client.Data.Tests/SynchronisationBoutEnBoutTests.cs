@@ -140,6 +140,18 @@ public class SynchronisationBoutEnBoutTests
         Assert.Equal($"nouveau.{suffixe}", utilisateurRecuParB!.NomUtilisateur);
         Assert.True(hasher.Verifier("MotDePasseSolide123!", utilisateurRecuParB.MotDePasseHash));
 
+        // Version est une propriété publique ordinaire (absente de
+        // HorodatageChampsInterceptor.ProprietesIgnorees) : elle est donc
+        // horodatée à la création, transportée dans les champs de l'Outbox et
+        // reposée par réflexion à l'arrivée. On le vérifie de bout en bout
+        // plutôt que de le supposer.
+        Assert.Equal(1, utilisateurRecuParB.Version);
+
+        // DateCreation, elle, est EXCLUE du suivi : elle ne traverse jamais le
+        // réseau. C'est CreerEtAppliquer qui doit la tamponner, sinon l'entité
+        // reçue resterait à DateTime.MinValue.
+        Assert.NotEqual(default, utilisateurRecuParB.DateCreation);
+
         var repoRolesB = new LocalUtilisateurRoleRepository(contexteB);
         var rolesRecus = await repoRolesB.ObtenirParUtilisateurAsync(utilisateurIdCreeParA, TestContext.Current.CancellationToken);
         Assert.NotEmpty(rolesRecus);

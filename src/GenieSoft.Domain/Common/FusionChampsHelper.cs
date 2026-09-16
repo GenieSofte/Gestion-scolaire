@@ -80,6 +80,12 @@ public static class FusionChampsHelper
     {
         var entite = (EntiteBase)Activator.CreateInstance(typeEntite, nonPublic: true)!;
         typeof(EntiteBase).GetProperty(nameof(EntiteBase.Id))!.SetValue(entite, id);
+        // DateCreation est volontairement exclue du suivi par
+        // HorodatageChampsInterceptor.ProprietesIgnorees : elle n'est donc
+        // jamais transmise par la synchronisation et AppliquerChangement ne
+        // peut pas la poser. Sans ce tampon, toute entité reçue par ce chemin
+        // resterait à DateTime.MinValue (soit -infinity côté PostgreSQL).
+        typeof(EntiteBase).GetProperty(nameof(EntiteBase.DateCreation))!.SetValue(entite, DateTime.UtcNow);
         AppliquerChangement(entite, champs, horodatages);
         return entite;
     }

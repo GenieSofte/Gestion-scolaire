@@ -15,6 +15,8 @@ namespace GenieSoft.Application.Synchronisation.Commands.PousserChangements;
 public sealed class PousserChangementsHandler
     : IRequestHandler<PousserChangementsCommand, IReadOnlyList<ResultatChangementDto>>
 {
+    private const string NomChampEtablissement = nameof(EntiteEtablissement.EtablissementId);
+
     private readonly IRegistreEntitesSynchronisables _registre;
     private readonly IChangementServeurRepository _changementsServeur;
     private readonly IJournalConflitRepository _journauxConflit;
@@ -59,8 +61,11 @@ public sealed class PousserChangementsHandler
                 var entiteExistante = await _registre.ObtenirParIdAsync(changement.NomTable, changement.EnregistrementId, ct);
                 if (entiteExistante is null)
                 {
+                    var (champs, horodatages) = ForcerEtablissement(
+                        typeEntite, changement.Champs, changement.HorodatagesChamps, request.EtablissementId, maintenant);
+
                     var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
-                        typeEntite, changement.EnregistrementId, changement.Champs, changement.HorodatagesChamps);
+                        typeEntite, changement.EnregistrementId, champs, horodatages);
                     _registre.Ajouter(nouvelleEntite);
                 }
 
@@ -71,7 +76,31 @@ public sealed class PousserChangementsHandler
                 var entite = await _registre.ObtenirParIdAsync(changement.NomTable, changement.EnregistrementId, ct)
                     ?? throw new RessourceReferenceeIntrouvableException(changement.NomTable);
 
-                var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, changement.Champs, changement.HorodatagesChamps);
+                // Le registre générique cherche par clé primaire seule : c'est
+                // volontaire pour Permission (aucun EtablissementId) et
+                // Role/RolePermission (EtablissementId nullable = ligne
+                // système). Pour les entités qui portent un établissement
+                // OBLIGATOIRE (Eleve, Utilisateur, UtilisateurRole), c'est une
+                // frontière de sécurité : sans ce contrôle, un client
+                // authentifié pour l'établissement X pourrait modifier la ligne
+                // d'un établissement Y en devinant son GUID. On renvoie la
+                // MÊME erreur que "introuvable" pour ne pas révéler que la
+                // ligne existe ailleurs.
+                if (entite is EntiteEtablissement entiteEtablissement
+                    && entiteEtablissement.EtablissementId != request.EtablissementId)
+                {
+                    throw new RessourceReferenceeIntrouvableException(changement.NomTable);
+                }
+
+                // Même raisonnement pour la charge utile elle-même : un client
+                // ne réaffecte JAMAIS une ligne à un autre établissement en
+                // poussant simplement le champ EtablissementId. On écarte le
+                // champ usurpé plutôt que de le réhorodater, pour ne pas
+                // relancer inutilement un aller-retour de synchronisation.
+                var (champsModification, horodatagesModification) = EcarterEtablissementUsurpe(
+                    changement.Champs, changement.HorodatagesChamps, request.EtablissementId);
+
+                var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, champsModification, horodatagesModification);
 
                 if (resultatFusion.AUnConflit)
                 {
@@ -100,4 +129,75 @@ public sealed class PousserChangementsHandler
         await _uow.EnregistrerAsync(ct);
         return resultats;
     }
+
+    /// <summary>
+    /// Création : l'établissement d'une entité qui en exige un ne vient JAMAIS
+    /// de la charge utile du client — sinon un client authentifié pour
+    /// l'établissement X créerait des lignes chez Y. Si le client a bien
+    /// déclaré SON établissement, on laisse sa charge utile intacte (la
+    /// réhorodater rendrait l'entité "modifiée" au prochain pull côté client et
+    /// déclencherait un aller-retour de synchronisation pour rien) ; sinon on
+    /// impose <paramref name="etablissementId"/> avec l'horodatage courant,
+    /// pour que la fusion voie cet écrasement comme la valeur la plus récente.
+    /// Les entités sans établissement (Permission) ou à établissement
+    /// nullable/système (Role, RolePermission) passent inchangées.
+    /// </summary>
+    private static (IReadOnlyDictionary<string, JsonElement> Champs, IReadOnlyDictionary<string, DateTime> Horodatages)
+        ForcerEtablissement(
+            Type typeEntite,
+            IReadOnlyDictionary<string, JsonElement> champs,
+            IReadOnlyDictionary<string, DateTime> horodatages,
+            Guid etablissementId,
+            DateTime maintenant)
+    {
+        if (!typeof(EntiteEtablissement).IsAssignableFrom(typeEntite)
+            || (horodatages.ContainsKey(NomChampEtablissement)
+                && EstEtablissement(champs, etablissementId)))
+        {
+            return (champs, horodatages);
+        }
+
+        var champsForces = new Dictionary<string, JsonElement>(champs)
+        {
+            [NomChampEtablissement] = JsonSerializer.SerializeToElement(etablissementId),
+        };
+        var horodatagesForces = new Dictionary<string, DateTime>(horodatages)
+        {
+            [NomChampEtablissement] = maintenant,
+        };
+
+        return (champsForces, horodatagesForces);
+    }
+
+    /// <summary>
+    /// Modification : un client ne réaffecte pas une ligne à un autre
+    /// établissement en poussant le champ EtablissementId. Si la valeur
+    /// poussée est bien la sienne, rien à faire ; sinon le champ est
+    /// simplement retiré de la fusion (le retirer plutôt que l'écraser évite
+    /// de faire avancer l'horodatage serveur d'un champ inchangé).
+    /// </summary>
+    private static (IReadOnlyDictionary<string, JsonElement> Champs, IReadOnlyDictionary<string, DateTime> Horodatages)
+        EcarterEtablissementUsurpe(
+            IReadOnlyDictionary<string, JsonElement> champs,
+            IReadOnlyDictionary<string, DateTime> horodatages,
+            Guid etablissementId)
+    {
+        if (!champs.ContainsKey(NomChampEtablissement) || EstEtablissement(champs, etablissementId))
+        {
+            return (champs, horodatages);
+        }
+
+        var champsFiltres = new Dictionary<string, JsonElement>(champs);
+        champsFiltres.Remove(NomChampEtablissement);
+        var horodatagesFiltres = new Dictionary<string, DateTime>(horodatages);
+        horodatagesFiltres.Remove(NomChampEtablissement);
+
+        return (champsFiltres, horodatagesFiltres);
+    }
+
+    private static bool EstEtablissement(IReadOnlyDictionary<string, JsonElement> champs, Guid etablissementId) =>
+        champs.TryGetValue(NomChampEtablissement, out var revendique)
+        && revendique.ValueKind == JsonValueKind.String
+        && revendique.TryGetGuid(out var valeur)
+        && valeur == etablissementId;
 }

@@ -106,6 +106,40 @@ public class FusionChampsHelperTests
     }
 
     [Fact]
+    public void CreerEtAppliquer_horodate_la_date_de_creation()
+    {
+        // DateCreation est exclue du suivi des changements : elle n'arrive
+        // jamais dans les champs entrants, donc CreerEtAppliquer doit la poser
+        // lui-même — sinon l'entité reçue par synchronisation est persistée
+        // avec DateTime.MinValue.
+        var avant = DateTime.UtcNow;
+
+        var entite = FusionChampsHelper.CreerEtAppliquer(
+            typeof(EntiteDeTest),
+            Guid.NewGuid(),
+            new Dictionary<string, JsonElement> { ["Nom"] = VersJsonElement("Nouveau") },
+            new Dictionary<string, DateTime> { ["Nom"] = DateTime.UtcNow });
+
+        Assert.NotEqual(default, entite.DateCreation);
+        Assert.InRange(entite.DateCreation, avant, DateTime.UtcNow);
+    }
+
+    [Fact]
+    public void CreerEtAppliquer_applique_un_champ_a_setter_non_public_comme_Version()
+    {
+        // Contrôle empirique du mécanisme dont dépend Utilisateur.Version :
+        // une propriété à getter public / setter privé, présente dans les
+        // champs entrants, DOIT être posée par réflexion.
+        var entite = (EntiteDeTest)FusionChampsHelper.CreerEtAppliquer(
+            typeof(EntiteDeTest),
+            Guid.NewGuid(),
+            new Dictionary<string, JsonElement> { ["Quantite"] = VersJsonElement(1) },
+            new Dictionary<string, DateTime> { ["Quantite"] = DateTime.UtcNow });
+
+        Assert.Equal(1, entite.Quantite);
+    }
+
+    [Fact]
     public void ExtraireChamps_ne_retourne_que_les_noms_de_champs_demandes()
     {
         var entite = new EntiteDeTest("Valeur", 3);
