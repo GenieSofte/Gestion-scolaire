@@ -1,0 +1,135 @@
+using GenieSoft.Client.Data;
+using GenieSoft.Client.Services;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Persistence.Commun.Configurations;
+using Xunit;
+
+namespace GenieSoft.Client.Tests.Services;
+
+public class ServiceAuthLocaleTests
+{
+    private static (GenieSoftLocalDbContext Contexte, string Chemin) CreerContexte()
+    {
+        var chemin = Path.Combine(Path.GetTempPath(), $"geniesoft-authlocale-{Guid.NewGuid()}.db");
+        var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+        contexte.Database.EnsureCreated();
+        return (contexte, chemin);
+    }
+
+    private static ServiceAuthLocale CreerService(GenieSoftLocalDbContext contexte) => new(
+        new LocalUtilisateurRepository(contexte),
+        new LocalUtilisateurRoleRepository(contexte),
+        new LocalPermissionRepository(contexte),
+        new LocalPasswordHasher(),
+        new LocalDateTimeProvider(),
+        new LocalUnitOfWork(contexte));
+
+    private static async Task<(Utilisateur Utilisateur, Guid EtablissementId)> CreerUtilisateurAvecRoleAdministrateurAsync(
+        GenieSoftLocalDbContext contexte, string motDePasse, bool actif = true)
+    {
+        var etablissementId = Guid.NewGuid();
+        var hasher = new LocalPasswordHasher();
+        var utilisateur = new Utilisateur(etablissementId, "test.local", hasher.Hacher(motDePasse), "Test Local");
+        if (!actif)
+        {
+            utilisateur.Desactiver(DateTime.UtcNow);
+        }
+
+        contexte.Utilisateurs.Add(utilisateur);
+        contexte.UtilisateurRoles.Add(new UtilisateurRole(etablissementId, utilisateur.Id, RoleConfiguration.IdRoleAdministrateur, rolePrincipal: true, attribuePar: null));
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        return (utilisateur, etablissementId);
+    }
+
+    [Fact]
+    public async Task SeConnecterAsync_ouvre_la_session_sans_jeton_avec_les_permissions_du_role()
+    {
+        var (contexte, chemin) = CreerContexte();
+        try
+        {
+            var (utilisateur, etablissementId) = await CreerUtilisateurAvecRoleAdministrateurAsync(contexte, "MotDePasseSolide123!");
+            ConfigurationClientDeTest.DefinirEtablissement(etablissementId);
+            SessionUtilisateur.Fermer();
+
+            await CreerService(contexte).SeConnecterAsync("test.local", "MotDePasseSolide123!", TestContext.Current.CancellationToken);
+
+            Assert.True(SessionUtilisateur.EstConnecte);
+            Assert.Null(SessionUtilisateur.Jeton);
+            Assert.Equal(utilisateur.Id, SessionUtilisateur.UtilisateurId);
+            Assert.NotEmpty(SessionUtilisateur.Permissions);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+
+    [Fact]
+    public async Task SeConnecterAsync_leve_une_exception_pour_un_mauvais_mot_de_passe()
+    {
+        var (contexte, chemin) = CreerContexte();
+        try
+        {
+            var (_, etablissementId) = await CreerUtilisateurAvecRoleAdministrateurAsync(contexte, "MotDePasseSolide123!");
+            ConfigurationClientDeTest.DefinirEtablissement(etablissementId);
+
+            await Assert.ThrowsAsync<ConnexionEchoueeException>(() =>
+                CreerService(contexte).SeConnecterAsync("test.local", "MauvaisMotDePasse", TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+
+    [Fact]
+    public async Task SeConnecterAsync_leve_une_exception_pour_un_compte_verrouille()
+    {
+        var (contexte, chemin) = CreerContexte();
+        try
+        {
+            var (_, etablissementId) = await CreerUtilisateurAvecRoleAdministrateurAsync(contexte, "MotDePasseSolide123!");
+            ConfigurationClientDeTest.DefinirEtablissement(etablissementId);
+            var service = CreerService(contexte);
+
+            for (var i = 0; i < 5; i++)
+            {
+                await Assert.ThrowsAsync<ConnexionEchoueeException>(() =>
+                    service.SeConnecterAsync("test.local", "MauvaisMotDePasse", TestContext.Current.CancellationToken));
+            }
+
+            var exception = await Assert.ThrowsAsync<ConnexionEchoueeException>(() =>
+                service.SeConnecterAsync("test.local", "MotDePasseSolide123!", TestContext.Current.CancellationToken));
+            Assert.Contains("verrouillé", exception.Message);
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+
+    [Fact]
+    public async Task SeConnecterAsync_leve_une_exception_pour_un_compte_desactive()
+    {
+        var (contexte, chemin) = CreerContexte();
+        try
+        {
+            var (_, etablissementId) = await CreerUtilisateurAvecRoleAdministrateurAsync(contexte, "MotDePasseSolide123!", actif: false);
+            ConfigurationClientDeTest.DefinirEtablissement(etablissementId);
+
+            var exception = await Assert.ThrowsAsync<ConnexionEchoueeException>(() =>
+                CreerService(contexte).SeConnecterAsync("test.local", "MotDePasseSolide123!", TestContext.Current.CancellationToken));
+            Assert.Contains("désactivé", exception.Message);
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+}

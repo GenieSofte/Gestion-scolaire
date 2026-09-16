@@ -20,8 +20,17 @@ public sealed class ConfigurationClient
     /// <summary>Identifiant de l'établissement rattaché à ce poste.</summary>
     public required Guid EtablissementId { get; init; }
 
+    private static ConfigurationClient? _actuelle;
+
     /// <summary>Instance chargée au premier accès et réutilisée ensuite.</summary>
-    public static ConfigurationClient Actuelle { get; } = Charger();
+    public static ConfigurationClient Actuelle => _actuelle ??= Charger();
+
+    /// <summary>Réservé aux tests : remplace la configuration chargée sans
+    /// passer par "client.settings.json". Utilisé pour choisir l'établissement
+    /// lu par les services (ex. ServiceAuthLocale) sans écrire sur le disque.
+    /// Ne déclenche pas <see cref="Charger"/> : le champ de secours est
+    /// affecté directement, avant tout accès à <see cref="Actuelle"/>.</summary>
+    public static void DefinirPourLesTests(ConfigurationClient configuration) => _actuelle = configuration;
 
     private static ConfigurationClient Charger()
     {
