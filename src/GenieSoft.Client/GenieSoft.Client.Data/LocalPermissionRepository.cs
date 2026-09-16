@@ -13,12 +13,14 @@ public sealed class LocalPermissionRepository : IPermissionRepository
 
     public async Task<IReadOnlyList<Permission>> ObtenirParRolesAsync(IEnumerable<Guid> roleIds, CancellationToken ct)
     {
-        var idsRoles = await _contexte.RolePermissions
-            .Where(rp => roleIds.Contains(rp.RoleId))
-            .Select(rp => rp.PermissionId)
+        var ids = roleIds.ToList();
+        if (ids.Count == 0)
+            return Array.Empty<Permission>();
+
+        return await _contexte.RolePermissions
+            .Where(rp => ids.Contains(rp.RoleId))
+            .Join(_contexte.Permissions, rp => rp.PermissionId, p => p.Id, (rp, p) => p)
             .Distinct()
             .ToListAsync(ct);
-
-        return await _contexte.Permissions.Where(p => idsRoles.Contains(p.Id)).ToListAsync(ct);
     }
 }
