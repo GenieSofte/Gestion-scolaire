@@ -53,7 +53,10 @@ champ, protocole push/pull, `Outbox`, etc.). Résumé des 8 étapes :
 3. ✅ **TERMINÉE (2026-09-15)** — Endpoints `/api/sync/push` + `/api/sync/pull` + table `ChangementServeur`.
 4. ✅ **TERMINÉE (2026-09-15)** — Moteur + Outbox, **preuve bout-en-bout réussie** sur Eleve (2 appareils simulés, synchro croisée). Détail complet en section 6.
 5. ✅ **TERMINÉE (2026-09-16)** — Auth locale (`ServiceAuthLocale`) + généralisation du registre de synchro à 5 entités d'authentification (`Utilisateur`/`Role`/`Permission`/`UtilisateurRole`/`RolePermission`). `ServiceAuthLocale` est construit, testé, **mais pas branché par défaut** — voir détail et raison en section 6bis.
-6. Brancher les 37 ViewModels sur les vrais repositories locaux, généraliser le registre aux ~44 entités restantes, et **journaliser les écritures serveur** (`AmorcerEtablissementHandler`, `CreerUtilisateurHandler`, etc.) dans `ChangementServeur` — aujourd'hui seul `PousserChangementsHandler` (poussée client) écrit ce journal, donc un utilisateur créé côté serveur n'est structurellement jamais synchronisable vers un poste. Voir section 6bis pour le détail complet de ce manque.
+6. **EN COURS** — trois sous-projets indépendants, dans cet ordre :
+   1. ✅ **TERMINÉE (2026-09-16)** — Journaliser les écritures serveur (`JournalisationServeurInterceptor`) : comble le trou identifié à l'étape 5 (un utilisateur créé côté serveur, via `AmorcerEtablissementHandler` par exemple, n'était structurellement jamais synchronisable vers un poste). Détail en section 6ter.
+   2. Généraliser le registre de synchro aux ~44 entités restantes.
+   3. Brancher les 37 ViewModels sur de vrais repositories locaux.
 7. Écran "Conflits à résoudre" (nouveau, absent du prototype HTML).
 8. Flux UI de premier lancement d'un poste (base locale vide → pull initial forcé → écran d'attente) — condition préalable pour activer `ServiceAuthLocale` par défaut.
 
@@ -73,9 +76,16 @@ section 6bis pour le détail, y compris 3 régressions critiques trouvées et
 corrigées par la revue finale (invisibles à chaque revue de tâche prise
 isolément).
 
-**Prochaine étape non commencée : étape 6 (généralisation complète +
-journalisation serveur)** — aucun plan détaillé n'existe encore, à écrire
-(brainstorming + writing-plans) le moment venu plutôt qu'à improviser.
+**Plan d'implémentation du sous-projet 1 de l'étape 6** (journalisation,
+TDD, 3 tâches + 1 tâche de correction ajoutée en cours de route) :
+`docs/superpowers/plans/2026-09-16-journalisation-ecritures-serveur.md`,
+dérivé de `docs/superpowers/specs/2026-09-16-journalisation-ecritures-serveur-design.md`.
+**Exécuté, revu et fusionné dans `main`** (2026-09-16) — voir section 6ter.
+
+**Prochaine étape non commencée : étape 6, sous-projet 2 (généraliser le
+registre aux ~44 entités restantes)** — aucun plan détaillé n'existe
+encore, à écrire (brainstorming + writing-plans) le moment venu plutôt
+qu'à improviser.
 
 ## 4. Impact du fusionnage "Phase I" sur cette feuille de route
 
@@ -382,6 +392,71 @@ utilisateur créé côté serveur (amorçage, `CreerUtilisateurHandler`) n'est
 donc jamais synchronisable vers un poste client. C'est la cause racine du
 point 2 ci-dessus, et un pré-requis explicite pour que `ServiceAuthLocale`
 soit réellement utilisable en production.
+
+## 6ter. Étape 6, sous-projet 1 (journalisation des écritures serveur) — TERMINÉ (2026-09-16)
+
+**Plan exécuté** : `docs/superpowers/plans/2026-09-16-journalisation-ecritures-serveur.md`
+(3 tâches + 1 tâche de correction ajoutée par le contrôleur en cours de
+route), via `subagent-driven-development`, dans un worktree dédié, fusionné
+dans `main` après un balayage complet des 5 suites concernées (289 Domain,
+223 Application, 40 Infrastructure, 48 Api, 12 Client.Data — toutes
+vertes).
+
+**Ce qui a été construit** : `JournalisationServeurInterceptor`
+(`GenieSoft.Infrastructure`), un intercepteur EF Core générique qui
+journalise automatiquement dans `ChangementServeur` toute écriture sur une
+entité `EntiteEtablissement` synchronisable (`Eleve`, `Utilisateur`,
+`UtilisateurRole`), même quand elle ne passe pas par
+`PousserChangementsHandler` — sans qu'aucun handler existant ou futur n'ait
+à s'en préoccuper. Évite le doublon avec la journalisation explicite de
+`PousserChangementsHandler` en relisant le `ChangeTracker` du même
+`SaveChanges`, sans nouvelle abstraction inter-couches. `Permission`/
+`Role`/`RolePermission` restent hors de ce mécanisme (établissement absent
+ou nullable, déjà semés identiquement partout via `HasData`).
+
+**Un bug de production réel, non prévu par le plan, a été trouvé et corrigé
+en cours de route** (tâche 4, ajoutée par une décision du contrôleur, pas
+par le plan initial) : le harnais de test bout-en-bout
+(`SynchronisationApiFactory`) supprimait silencieusement TOUS les
+intercepteurs (y compris `HorodatageChampsInterceptor`, déjà en place
+depuis l'étape 1) en substituant la chaîne de connexion de test — aucun
+test bout-en-bout n'avait donc jamais réellement exercé le pipeline
+d'intercepteurs de production. Une fois ce harnais corrigé pour refléter
+fidèlement `AddInfrastructure`, un second bug, réel et pré-existant côté
+client, est devenu visible : `OutboxSaveChangesInterceptor` ne distinguait
+pas "une mutation locale authentique" d'"une entité que `MoteurSynchronisation`
+vient de matérialiser localement via un pull" — une entité fraîchement
+reçue par pull était donc immédiatement remise en file d'attente comme un
+changement sortant et repoussée au serveur au cycle suivant. Corrigé par un
+indicateur `ApplicationDistanteEnCours` sur `GenieSoftLocalDbContext`,
+vérifié par `OutboxSaveChangesInterceptor`, activé seulement autour de
+l'étape d'application du pull dans `MoteurSynchronisation`.
+
+**⚠️ Deux points ouverts identifiés par la revue finale, non bloquants mais
+à traiter avant que le mécanisme ne devienne plus chargé** (voir le détail
+technique dans le commit `ed011d2` et sa revue) :
+1. Le correctif `ApplicationDistanteEnCours` supprime l'enfilage pour
+   **tout le `SaveChanges`**, pas entité par entité — aujourd'hui sans
+   conséquence (`MoteurSynchronisation` n'a aucun point d'appel en
+   production, seulement dans les tests, chacun avec son propre contexte
+   dédié), mais deviendra un risque de perte silencieuse de mutations
+   locales le jour où le sous-projet 3 (branchement des ViewModels) fera
+   partager un contexte entre l'app et le moteur de synchro — **à traiter
+   dans ce sous-projet 3, pas avant**.
+2. Chaque écriture serveur sur `Utilisateur` — y compris la comptabilité de
+   connexion (tentatives échouées, verrouillage, dernière connexion) à
+   **chaque tentative de connexion en ligne** — est désormais journalisée
+   et propagée à tous les postes, hash de mot de passe inclus à chaque
+   pull. Conséquence architecturale réelle de l'automatisation de la
+   journalisation, à surveiller (volume du journal, fréquence de
+   propagation) mais pas un bug.
+
+Un troisième point, pré-existant depuis l'étape 1 mais désormais plus
+susceptible de se manifester puisque les pulls serveur→client deviennent
+courants : `HorodatageChampsInterceptor` côté client horodate les champs
+reçus par pull avec l'heure de réception locale, pas l'heure d'écriture
+serveur — un décalage d'horloge pourrait faire rejeter à tort un
+changement serveur pourtant plus récent. Nécessite son propre plan futur.
 
 ## 7. Fichiers de référence
 
