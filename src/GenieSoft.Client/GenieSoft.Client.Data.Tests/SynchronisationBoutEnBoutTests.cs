@@ -4,6 +4,7 @@ using GenieSoft.Api.Controllers;
 using GenieSoft.Application.Amorcage.Commands.AmorcerEtablissement;
 using GenieSoft.Application.Utilisateurs.Commands.AuthentifierUtilisateur;
 using GenieSoft.Domain.Enums;
+using GenieSoft.Persistence.Commun.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -85,6 +86,63 @@ public class SynchronisationBoutEnBoutTests
         Assert.NotNull(eleveRecuParB);
         Assert.Equal("Test", eleveRecuParB!.Prenom);
         Assert.Equal("BoutEnBout", eleveRecuParB.Nom);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
+
+    [Fact]
+    public async Task Un_utilisateur_cree_hors_ligne_sur_un_appareil_arrive_sur_un_2e_appareil_et_reste_authentifiable()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var moteurA = new MoteurSynchronisation(contexteA);
+
+        // Étape 1 : crée et synchronise l'utilisateur seul — garantit qu'il
+        // existe côté serveur avant que son rôle (qui le référence par clé
+        // étrangère) ne soit poussé dans un second aller-retour, sans
+        // dépendre de l'ordre d'insertion d'EF Core pour deux entités
+        // ajoutées dans le même SaveChanges.
+        var hasher = new LocalPasswordHasher();
+        var utilisateur = new GenieSoft.Domain.Entities.Utilisateur(
+            etablissementId, $"nouveau.{suffixe}", hasher.Hacher("MotDePasseSolide123!"), "Nouvel Utilisateur");
+        var utilisateurIdCreeParA = utilisateur.Id;
+        contexteA.Utilisateurs.Add(utilisateur);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var resultatUtilisateur = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatUtilisateur.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatUtilisateur.Conflits);
+
+        // Étape 2 : crée et synchronise son rôle, maintenant que l'utilisateur existe côté serveur.
+        contexteA.UtilisateurRoles.Add(new GenieSoft.Domain.Entities.UtilisateurRole(
+            etablissementId, utilisateurIdCreeParA, RoleConfiguration.IdRoleAdministrateur, rolePrincipal: true, attribuePar: null));
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var resultatRole = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatRole.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatRole.Conflits);
+
+        // Appareil B : synchronise, doit recevoir l'utilisateur ET son rôle créés par A.
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var utilisateurRecuParB = await contexteB.Utilisateurs.FirstOrDefaultAsync(
+            u => u.Id == utilisateurIdCreeParA, TestContext.Current.CancellationToken);
+        Assert.NotNull(utilisateurRecuParB);
+        Assert.Equal($"nouveau.{suffixe}", utilisateurRecuParB!.NomUtilisateur);
+        Assert.True(hasher.Verifier("MotDePasseSolide123!", utilisateurRecuParB.MotDePasseHash));
+
+        var repoRolesB = new LocalUtilisateurRoleRepository(contexteB);
+        var rolesRecus = await repoRolesB.ObtenirParUtilisateurAsync(utilisateurIdCreeParA, TestContext.Current.CancellationToken);
+        Assert.NotEmpty(rolesRecus);
 
         await contexteA.DisposeAsync();
         await contexteB.DisposeAsync();
