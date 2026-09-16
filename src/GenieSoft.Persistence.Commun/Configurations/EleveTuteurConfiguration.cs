@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class EleveTuteurConfiguration : IEntityTypeConfiguration<EleveTuteur>
 {
@@ -18,6 +18,7 @@ public sealed class EleveTuteurConfiguration : IEntityTypeConfiguration<EleveTut
         builder.Property(e => e.OrdrePriorite).HasColumnName("ordre_priorite");
         builder.Property(e => e.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(e => e.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(e => new { e.EleveId, e.TuteurId }).IsUnique();
         builder.HasIndex(e => e.EtablissementId);

@@ -107,4 +107,28 @@ public class GenieSoftLocalDbContextTests
             File.Delete(cheminFichier);
         }
     }
+
+    [Fact]
+    public async Task Le_contexte_local_persiste_un_motif_absence_personnalise_et_systeme()
+    {
+        var (contexte, cheminFichier) = await CreerContexteAsync();
+        try
+        {
+            var etablissementId = Guid.NewGuid();
+            var motifSysteme = new MotifAbsence("MALADIE-TEST", "Maladie", systeme: true, etablissementId: null);
+            var motifPersonnalise = new MotifAbsence("SORTIE-SCOLAIRE-TEST", "Sortie scolaire (test)", systeme: false, etablissementId);
+            contexte.MotifsAbsence.Add(motifSysteme);
+            contexte.MotifsAbsence.Add(motifPersonnalise);
+
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal(2, await contexte.MotifsAbsence.CountAsync(
+                m => m.Code == "MALADIE-TEST" || m.Code == "SORTIE-SCOLAIRE-TEST", TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(cheminFichier);
+        }
+    }
 }

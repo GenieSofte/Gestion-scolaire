@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class SanctionConfiguration : IEntityTypeConfiguration<Sanction>
 {
@@ -23,6 +23,7 @@ public sealed class SanctionConfiguration : IEntityTypeConfiguration<Sanction>
         builder.Property(s => s.ValidePar).HasColumnName("valide_par");
         builder.Property(s => s.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(s => s.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(s => new { s.EtablissementId, s.EleveId });
 

@@ -8,11 +8,15 @@ namespace GenieSoft.Client.Data;
 /// <summary>
 /// Base locale SQLite du client Avalonia — miroir du DbContext serveur
 /// pour Eleve, les 5 entités d'authentification (Utilisateur, Role,
-/// Permission, UtilisateurRole, RolePermission) et les 11 entités de
+/// Permission, UtilisateurRole, RolePermission), les 11 entités de
 /// structure scolaire (AnneeScolaire, TypeFiliere, Filiere,
 /// StatutEnseignant, Enseignant, Matiere, NiveauClasse, Classe,
-/// AffectationEnseignant, EtablissementCycleActif, StatutEleve — feuille
-/// de route de synchronisation, étape 5). Réutilise leurs configurations ET
+/// AffectationEnseignant, EtablissementCycleActif, StatutEleve) et les 15
+/// entités d'élèves et vie scolaire (Inscription, Tuteur, EleveTuteur,
+/// TypeDocument, DocumentEleve, HistoriqueScolaire, HistoriqueStatutEleve,
+/// MotifAbsence, Presence, AutorisationSortie, AlerteAbsence, TypeIncident,
+/// IncidentDisciplinaire, TypeSanction, Sanction — feuille de route de
+/// synchronisation, étape 5). Réutilise leurs configurations ET
 /// HorodatageChampsInterceptor tels quels depuis GenieSoft.Persistence.Commun :
 /// c'est le MÊME code de mapping et le MÊME mécanisme de suivi des
 /// changements que côté serveur.
@@ -36,6 +40,21 @@ public sealed class GenieSoftLocalDbContext : DbContext
     public DbSet<AffectationEnseignant> AffectationsEnseignants => Set<AffectationEnseignant>();
     public DbSet<EtablissementCycleActif> EtablissementsCyclesActifs => Set<EtablissementCycleActif>();
     public DbSet<StatutEleve> StatutsEleves => Set<StatutEleve>();
+    public DbSet<Inscription> Inscriptions => Set<Inscription>();
+    public DbSet<Tuteur> Tuteurs => Set<Tuteur>();
+    public DbSet<EleveTuteur> ElevesTuteurs => Set<EleveTuteur>();
+    public DbSet<TypeDocument> TypesDocument => Set<TypeDocument>();
+    public DbSet<DocumentEleve> DocumentsEleve => Set<DocumentEleve>();
+    public DbSet<HistoriqueScolaire> HistoriquesScolaires => Set<HistoriqueScolaire>();
+    public DbSet<HistoriqueStatutEleve> HistoriquesStatutsEleves => Set<HistoriqueStatutEleve>();
+    public DbSet<MotifAbsence> MotifsAbsence => Set<MotifAbsence>();
+    public DbSet<Presence> Presences => Set<Presence>();
+    public DbSet<AutorisationSortie> AutorisationsSortie => Set<AutorisationSortie>();
+    public DbSet<AlerteAbsence> AlertesAbsence => Set<AlerteAbsence>();
+    public DbSet<TypeIncident> TypesIncident => Set<TypeIncident>();
+    public DbSet<IncidentDisciplinaire> IncidentsDisciplinaires => Set<IncidentDisciplinaire>();
+    public DbSet<TypeSanction> TypesSanction => Set<TypeSanction>();
+    public DbSet<Sanction> Sanctions => Set<Sanction>();
     public DbSet<ChangementSortant> ChangementsSortants => Set<ChangementSortant>();
 
     /// <summary>
@@ -57,10 +76,11 @@ public sealed class GenieSoftLocalDbContext : DbContext
     /// au chemin de fichier donné. Désactive l'application des clés
     /// étrangères SQLite (activées par défaut par le fournisseur) : cette
     /// base locale ne porte à ce stade qu'un sous-ensemble du graphe
-    /// relationnel (Eleve, les 5 entités d'authentification et les 11
-    /// entités de structure scolaire — la généralisation au reste du
-    /// graphe est une étape ultérieure de la feuille de route de
-    /// synchronisation), la table parente Etablissement n'est jamais
+    /// relationnel (Eleve, les 5 entités d'authentification, les 11
+    /// entités de structure scolaire et les 15 entités d'élèves et vie
+    /// scolaire — la généralisation au reste du graphe est une étape
+    /// ultérieure de la feuille de route de synchronisation), la table
+    /// parente Etablissement n'est jamais
     /// peuplée ici : l'intégrité référentielle complète reste la
     /// responsabilité du serveur, pas de ce cache local partiel.</summary>
     public static DbContextOptions<GenieSoftLocalDbContext> CreerOptions(string cheminFichier) =>
@@ -96,6 +116,21 @@ public sealed class GenieSoftLocalDbContext : DbContext
         modelBuilder.ApplyConfiguration(new AffectationEnseignantConfiguration());
         modelBuilder.ApplyConfiguration(new EtablissementCycleActifConfiguration());
         modelBuilder.ApplyConfiguration(new StatutEleveConfiguration());
+        modelBuilder.ApplyConfiguration(new InscriptionConfiguration());
+        modelBuilder.ApplyConfiguration(new TuteurConfiguration());
+        modelBuilder.ApplyConfiguration(new EleveTuteurConfiguration());
+        modelBuilder.ApplyConfiguration(new TypeDocumentConfiguration());
+        modelBuilder.ApplyConfiguration(new DocumentEleveConfiguration());
+        modelBuilder.ApplyConfiguration(new HistoriqueScolaireConfiguration());
+        modelBuilder.ApplyConfiguration(new HistoriqueStatutEleveConfiguration());
+        modelBuilder.ApplyConfiguration(new MotifAbsenceConfiguration());
+        modelBuilder.ApplyConfiguration(new PresenceConfiguration());
+        modelBuilder.ApplyConfiguration(new AutorisationSortieConfiguration());
+        modelBuilder.ApplyConfiguration(new AlerteAbsenceConfiguration());
+        modelBuilder.ApplyConfiguration(new TypeIncidentConfiguration());
+        modelBuilder.ApplyConfiguration(new IncidentDisciplinaireConfiguration());
+        modelBuilder.ApplyConfiguration(new TypeSanctionConfiguration());
+        modelBuilder.ApplyConfiguration(new SanctionConfiguration());
         modelBuilder.Entity<ChangementSortant>(builder =>
         {
             builder.ToTable("changement_sortant");

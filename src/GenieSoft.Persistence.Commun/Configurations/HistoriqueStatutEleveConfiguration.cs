@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class HistoriqueStatutEleveConfiguration : IEntityTypeConfiguration<HistoriqueStatutEleve>
 {
@@ -18,6 +18,7 @@ public sealed class HistoriqueStatutEleveConfiguration : IEntityTypeConfiguratio
         builder.Property(h => h.ChangePar).HasColumnName("change_par");
         builder.Property(h => h.DateCreation).HasColumnName("date_changement").IsRequired();
         builder.Ignore(h => h.DateModification);
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(h => new { h.EleveId, h.DateCreation });
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(h => h.EtablissementId).OnDelete(DeleteBehavior.Restrict);

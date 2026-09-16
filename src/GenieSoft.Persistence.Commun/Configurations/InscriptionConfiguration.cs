@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class InscriptionConfiguration : IEntityTypeConfiguration<Inscription>
 {
@@ -21,6 +21,7 @@ public sealed class InscriptionConfiguration : IEntityTypeConfiguration<Inscript
         builder.Property(i => i.ValidePar).HasColumnName("valide_par");
         builder.Property(i => i.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(i => i.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(i => new { i.EtablissementId, i.ClasseId });
         builder.HasIndex(i => new { i.EleveId, i.AnneeScolaireId });

@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class AlerteAbsenceConfiguration : IEntityTypeConfiguration<AlerteAbsence>
 {
@@ -19,6 +19,7 @@ public sealed class AlerteAbsenceConfiguration : IEntityTypeConfiguration<Alerte
         builder.Property(a => a.Statut).HasColumnName("statut").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(a => a.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(a => a.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(a => new { a.EtablissementId, a.Statut });
 

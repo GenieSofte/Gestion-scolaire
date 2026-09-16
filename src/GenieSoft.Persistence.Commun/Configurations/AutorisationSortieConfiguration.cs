@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class AutorisationSortieConfiguration : IEntityTypeConfiguration<AutorisationSortie>
 {
@@ -24,6 +24,7 @@ public sealed class AutorisationSortieConfiguration : IEntityTypeConfiguration<A
         builder.Property(a => a.EnregistrePar).HasColumnName("enregistre_par");
         builder.Property(a => a.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(a => a.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(a => new { a.EtablissementId, a.EleveId, a.Date });
 

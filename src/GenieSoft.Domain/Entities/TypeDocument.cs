@@ -3,7 +3,7 @@ using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Domain.Entities;
 
-public sealed class TypeDocument : EntiteBase
+public sealed class TypeDocument : EntiteBase, IEntiteHybrideEtablissement
 {
     public string Nom { get; private set; } = null!;
     public bool Obligatoire { get; private set; }

@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class TuteurConfiguration : IEntityTypeConfiguration<Tuteur>
 {
@@ -20,6 +20,7 @@ public sealed class TuteurConfiguration : IEntityTypeConfiguration<Tuteur>
         builder.Property(t => t.EstPayeur).HasColumnName("est_payeur").IsRequired();
         builder.Property(t => t.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(t => t.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(t => new { t.EtablissementId, t.TelephonePrincipal });
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(t => t.EtablissementId).OnDelete(DeleteBehavior.Restrict);

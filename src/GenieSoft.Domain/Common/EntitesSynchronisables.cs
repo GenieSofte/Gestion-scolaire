@@ -32,6 +32,21 @@ public static class EntitesSynchronisables
         typeof(AffectationEnseignant),
         typeof(EtablissementCycleActif),
         typeof(StatutEleve),
+        typeof(Inscription),
+        typeof(Tuteur),
+        typeof(EleveTuteur),
+        typeof(DocumentEleve),
+        typeof(HistoriqueScolaire),
+        typeof(HistoriqueStatutEleve),
+        typeof(MotifAbsence),
+        typeof(Presence),
+        typeof(AutorisationSortie),
+        typeof(AlerteAbsence),
+        typeof(TypeIncident),
+        typeof(IncidentDisciplinaire),
+        typeof(TypeSanction),
+        typeof(Sanction),
+        typeof(TypeDocument),
     ];
 
     private static readonly Dictionary<string, Type> ParNomTable =

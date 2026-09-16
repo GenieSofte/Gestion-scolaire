@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class MotifAbsenceConfiguration : IEntityTypeConfiguration<MotifAbsence>
 {
@@ -17,6 +17,7 @@ public sealed class MotifAbsenceConfiguration : IEntityTypeConfiguration<MotifAb
         builder.Property(m => m.EtablissementId).HasColumnName("etablissement_id");
         builder.Property(m => m.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(m => m.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(m => m.EtablissementId).OnDelete(DeleteBehavior.Restrict);
     }

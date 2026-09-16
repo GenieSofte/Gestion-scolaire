@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class HistoriqueScolaireConfiguration : IEntityTypeConfiguration<HistoriqueScolaire>
 {
@@ -21,6 +21,7 @@ public sealed class HistoriqueScolaireConfiguration : IEntityTypeConfiguration<H
         builder.Property(h => h.Decision).HasColumnName("decision").HasMaxLength(200);
         builder.Property(h => h.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Ignore(h => h.DateModification);
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(h => h.EleveId);
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(h => h.EtablissementId).OnDelete(DeleteBehavior.Restrict);

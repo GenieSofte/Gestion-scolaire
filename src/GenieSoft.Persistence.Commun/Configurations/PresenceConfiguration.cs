@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class PresenceConfiguration : IEntityTypeConfiguration<Presence>
 {
@@ -21,6 +21,7 @@ public sealed class PresenceConfiguration : IEntityTypeConfiguration<Presence>
         builder.Property(p => p.EnregistrePar).HasColumnName("enregistre_par");
         builder.Property(p => p.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(p => p.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(p => new { p.EtablissementId, p.ClasseId, p.Date });
         builder.HasIndex(p => new { p.EleveId, p.Date });

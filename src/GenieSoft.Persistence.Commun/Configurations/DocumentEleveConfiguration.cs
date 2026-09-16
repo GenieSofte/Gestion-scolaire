@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class DocumentEleveConfiguration : IEntityTypeConfiguration<DocumentEleve>
 {
@@ -18,6 +18,7 @@ public sealed class DocumentEleveConfiguration : IEntityTypeConfiguration<Docume
         builder.Property(d => d.Fourni).HasColumnName("fourni").IsRequired();
         builder.Property(d => d.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(d => d.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(d => new { d.EtablissementId, d.EleveId });
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(d => d.EtablissementId).OnDelete(DeleteBehavior.Restrict);

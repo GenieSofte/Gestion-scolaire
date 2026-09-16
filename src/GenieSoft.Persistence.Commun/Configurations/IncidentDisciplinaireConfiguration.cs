@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class IncidentDisciplinaireConfiguration : IEntityTypeConfiguration<IncidentDisciplinaire>
 {
@@ -22,6 +22,7 @@ public sealed class IncidentDisciplinaireConfiguration : IEntityTypeConfiguratio
         builder.Property(i => i.Statut).HasColumnName("statut").HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(i => i.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(i => i.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(i => new { i.EtablissementId, i.EleveId });
         builder.HasIndex(i => new { i.EtablissementId, i.Statut });
