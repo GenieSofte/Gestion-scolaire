@@ -42,7 +42,7 @@ raison d'être de toute l'architecture de synchronisation décrite plus bas.
   - Build 0 avertissement/0 erreur, 253 tests / 1 ignoré / 0 échec,
     vérifié indépendamment à chaque étape.
 
-## 3. La feuille de route de synchronisation offline-first (étapes 1-4 TERMINÉES, 5-8 pas commencées)
+## 3. La feuille de route de synchronisation offline-first (étapes 1-5 TERMINÉES, 6-8 pas commencées)
 
 **Spec complète** : `docs/superpowers/specs/2026-09-11-synchronisation-offline-first-design.md`
 — lire ce document pour l'architecture détaillée (mécanisme de fusion par
@@ -52,10 +52,10 @@ champ, protocole push/pull, `Outbox`, etc.). Résumé des 8 étapes :
 2. ✅ **TERMINÉE (2026-09-15)** — `GenieSoft.Client.Data` : squelette + `GenieSoftLocalDbContext` SQLite.
 3. ✅ **TERMINÉE (2026-09-15)** — Endpoints `/api/sync/push` + `/api/sync/pull` + table `ChangementServeur`.
 4. ✅ **TERMINÉE (2026-09-15)** — Moteur + Outbox, **preuve bout-en-bout réussie** sur Eleve (2 appareils simulés, synchro croisée). Détail complet en section 6.
-5. Auth locale (`ServiceAuthLocale`, réutilise l'algo `AuthentifierUtilisateurHandler` contre SQLite).
-6. Généraliser le mécanisme validé à l'étape 4 à toutes les entités.
-7. Brancher les 37 ViewModels sur les vrais repositories locaux.
-8. Écran "Conflits à résoudre" (nouveau, absent du prototype HTML).
+5. ✅ **TERMINÉE (2026-09-16)** — Auth locale (`ServiceAuthLocale`) + généralisation du registre de synchro à 5 entités d'authentification (`Utilisateur`/`Role`/`Permission`/`UtilisateurRole`/`RolePermission`). `ServiceAuthLocale` est construit, testé, **mais pas branché par défaut** — voir détail et raison en section 6bis.
+6. Brancher les 37 ViewModels sur les vrais repositories locaux, généraliser le registre aux ~44 entités restantes, et **journaliser les écritures serveur** (`AmorcerEtablissementHandler`, `CreerUtilisateurHandler`, etc.) dans `ChangementServeur` — aujourd'hui seul `PousserChangementsHandler` (poussée client) écrit ce journal, donc un utilisateur créé côté serveur n'est structurellement jamais synchronisable vers un poste. Voir section 6bis pour le détail complet de ce manque.
+7. Écran "Conflits à résoudre" (nouveau, absent du prototype HTML).
+8. Flux UI de premier lancement d'un poste (base locale vide → pull initial forcé → écran d'attente) — condition préalable pour activer `ServiceAuthLocale` par défaut.
 
 **Plan d'implémentation détaillé des étapes 1-4** (TDD, 10 tâches) :
 `docs/superpowers/plans/2026-09-11-synchronisation-moteur-eleve.md`.
@@ -64,9 +64,18 @@ pour l'ensemble des écarts trouvés et corrigés en route, dont un bug réel
 de conception du protocole (préservation d'Id client→serveur), pas
 seulement de la staleness du plan.
 
-**Prochaine étape non commencée : étape 5 (auth locale)** — aucun plan
-détaillé n'existe encore pour les étapes 5-8, à écrire (brainstorming +
-writing-plans) le moment venu plutôt qu'à improviser.
+**Plan d'implémentation détaillé de l'étape 5** (TDD, 13 tâches) :
+`docs/superpowers/plans/2026-09-15-authentification-locale.md`, dérivé de
+`docs/superpowers/specs/2026-09-15-authentification-locale-design.md`.
+**Les 13 tâches sont exécutées, revues (sous-agents, une revue par tâche +
+une revue finale de branche) et fusionnées dans `main`** (2026-09-16) — voir
+section 6bis pour le détail, y compris 3 régressions critiques trouvées et
+corrigées par la revue finale (invisibles à chaque revue de tâche prise
+isolément).
+
+**Prochaine étape non commencée : étape 6 (généralisation complète +
+journalisation serveur)** — aucun plan détaillé n'existe encore, à écrire
+(brainstorming + writing-plans) le moment venu plutôt qu'à improviser.
 
 ## 4. Impact du fusionnage "Phase I" sur cette feuille de route
 
@@ -295,6 +304,84 @@ n'avait jamais tourné) :
    autre). xUnit v3 : `IAsyncLifetime` hérite son `DisposeAsync` de
    `IAsyncDisposable` (différent de v2) — `ValueTask` partout, `new
    DisposeAsync()` pour cumuler avec le nettoyage de `WebApplicationFactory`.
+
+## 6bis. Étape 5 de la synchro (auth locale) — TERMINÉE (2026-09-16)
+
+**Plan exécuté** : `docs/superpowers/plans/2026-09-15-authentification-locale.md`
+(13 tâches), via `subagent-driven-development` (un sous-agent par tâche +
+une revue par tâche, puis une revue finale de branche sur l'ensemble),
+dans un worktree dédié (`worktree-etape5-authentification-locale`), fusionné
+dans `main` après vérification des 6 suites de tests sur le résultat fusionné
+(867 tests verts : Domain 289, Application 223, Infrastructure 38, Api 48,
+Client.Data 10, Client 259+1 ignoré).
+
+**Ce qui a été construit** :
+- Registre générique de synchronisation (`GenieSoft.Domain.Common.EntitesSynchronisables`
+  + `IRegistreEntitesSynchronisables` + `FusionChampsHelper.CreerEtAppliquer`/`ExtraireChamps`)
+  — remplace le `if (NomTable != "eleve")` codé en dur partout dans le
+  pipeline (`PousserChangementsHandler`, `TirerChangementsHandler`,
+  `MoteurSynchronisation`) par un routage générique. Une seule implémentation
+  EF (`RegistreEntitesSynchronisablesEf`, dans `GenieSoft.Persistence.Commun`),
+  partagée serveur/client via la classe de base `DbContext`.
+- Migration serveur `GeneraliserSynchronisationAuthentification` : les 4
+  colonnes de synchro (déjà sur `eleve` depuis l'étape 1) sont ajoutées à
+  `utilisateur`/`role`/`permission`/`utilisateur_role`/`role_permission`, et
+  `GenieSoftLocalDbContext` (client) reçoit les mêmes 5 `DbSet`.
+- `ServiceAuthLocale` (`GenieSoft.Client.Services`) : reproduit l'algorithme
+  d'`AuthentifierUtilisateurHandler` (verrouillage après 5 échecs, compte
+  désactivé, vérification de mot de passe, résolution rôle→permissions)
+  contre des repositories locaux SQLite (`GenieSoft.Client.Data` :
+  `LocalUtilisateurRepository`, `LocalUtilisateurRoleRepository`,
+  `LocalPermissionRepository`, `LocalUnitOfWork`, `LocalPasswordHasher`,
+  `LocalDateTimeProvider`), sans génération de JWT. Entièrement testé
+  (`ServiceAuthLocaleTests.cs`, 4 scénarios).
+- `IPasswordHasher`/`IDateTimeProvider` déplacées de
+  `GenieSoft.Application.Common.Interfaces` vers `GenieSoft.Domain.Interfaces`
+  pour que le client puisse les réutiliser sans dépendre de MediatR/CQRS.
+- `SessionUtilisateur.EstConnecte` ne dépend plus du JWT (`UtilisateurId
+  is not null` au lieu de `Jeton is not null`) — nécessaire pour qu'une
+  session locale (sans jeton) soit reconnue comme connectée.
+
+**⚠️ `ServiceAuthLocale` N'EST PAS branché par défaut — décision délibérée,
+pas un oubli.** La revue finale de branche (sous-agent, modèle le plus
+capable) a trouvé et fait corriger 3 régressions critiques qu'aucune revue
+de tâche prise isolément ne pouvait voir, parce qu'elles ne se manifestent
+qu'à l'intersection de plusieurs tâches :
+
+1. Une session locale n'a pas de JWT, mais `ServiceApiBase` n'attache le
+   header `Authorization` que si un JWT existe — un utilisateur connecté
+   localement casserait les 8 écrans HTTP réels de Phase I (401 partout).
+2. Rien ne peuple encore la base locale en production (`MoteurSynchronisation`
+   n'a aucun point d'appel hors des tests — le flux de premier lancement
+   d'un poste est hors périmètre de cette étape) : avec `ServiceAuthLocale`
+   comme chemin par défaut, une base locale fraîche n'a aucun utilisateur,
+   donc **la connexion aurait été structurellement impossible** sur une
+   vraie machine.
+3. La généralisation du registre (nécessaire et correcte pour `Permission`/
+   `Role`/`RolePermission`, qui n'ont pas de `EtablissementId` obligatoire)
+   avait supprimé par la même occasion la vérification d'établissement sur
+   `Eleve`/`Utilisateur`/`UtilisateurRole`, qui l'exigent — un client
+   authentifié pour l'établissement X pouvait modifier des lignes
+   appartenant à l'établissement Y en poussant une synchronisation. Corrigé
+   (rejet si l'entité chargée n'appartient pas à l'établissement de la
+   requête, `EtablissementId` forcé à la création).
+
+**Décision retenue** : `ConnexionViewModel` reste branché sur
+`ServiceAuthentification` (HTTP, en ligne) par défaut — `ServiceAuthLocale`
+existe, est testé, et est prêt à être branché par un futur plan une fois le
+flux de premier lancement construit (étape 8). Un 4e problème corrigé dans
+la même vague : `FusionChampsHelper.CreerEtAppliquer` (fabrique générique
+par réflexion) ne transmettait jamais `DateCreation` (exclue du suivi des
+horodatages par construction) — chaque entité créée via le mécanisme
+générique se retrouvait avec `DateTime.MinValue` (`-infinity` côté
+Postgres). Corrigé par un horodatage explicite dans la fabrique.
+
+**Point ouvert, à traiter à l'étape 6** : aucun handler serveur autre que
+`PousserChangementsHandler` n'écrit dans `ChangementServeur` — un
+utilisateur créé côté serveur (amorçage, `CreerUtilisateurHandler`) n'est
+donc jamais synchronisable vers un poste client. C'est la cause racine du
+point 2 ci-dessus, et un pré-requis explicite pour que `ServiceAuthLocale`
+soit réellement utilisable en production.
 
 ## 7. Fichiers de référence
 
