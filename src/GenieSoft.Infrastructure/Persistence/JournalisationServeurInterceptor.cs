@@ -1,0 +1,77 @@
+using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+
+namespace GenieSoft.Infrastructure.Persistence;
+
+/// <summary>
+/// Journalise automatiquement dans ChangementServeur toute écriture sur une
+/// entité EntiteEtablissement synchronisable — même quand elle ne passe pas
+/// par PousserChangementsHandler (amorçage, création manuelle d'utilisateur,
+/// etc.). Portée volontairement limitée aux entités EntiteEtablissement
+/// (établissement obligatoire) : Permission (pas d'établissement) et
+/// Role/RolePermission (établissement nullable, lignes système) sont déjà
+/// semées identiquement sur le serveur et sur chaque base locale via
+/// HasData, elles n'ont pas besoin de ce mécanisme.
+///
+/// N'écrit PAS en double avec PousserChangementsHandler, qui journalise déjà
+/// explicitement chaque changement poussé (avec le VRAI IdChangementClient
+/// du client, indispensable à sa déduplication) : cet intercepteur relit le
+/// ChangeTracker pour les lignes ChangementServeur déjà ajoutées dans le
+/// MÊME SaveChanges avant d'en ajouter une nouvelle.
+/// </summary>
+public sealed class JournalisationServeurInterceptor : SaveChangesInterceptor
+{
+    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+    {
+        Journaliser(eventData.Context);
+        return base.SavingChanges(eventData, result);
+    }
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        Journaliser(eventData.Context);
+        return base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
+
+    private static void Journaliser(DbContext? contexte)
+    {
+        if (contexte is null)
+        {
+            return;
+        }
+
+        var maintenant = DateTime.UtcNow;
+        var dejaJournalises = contexte.ChangeTracker.Entries<ChangementServeur>()
+            .Where(e => e.State == EntityState.Added)
+            .Select(e => (e.Entity.EtablissementId, e.Entity.NomTable, e.Entity.EnregistrementId))
+            .ToHashSet();
+
+        foreach (var entree in contexte.ChangeTracker.Entries<EntiteEtablissement>().ToList())
+        {
+            if (entree.State is not (EntityState.Added or EntityState.Modified))
+            {
+                continue;
+            }
+
+            var nomTable = entree.Entity.GetType().Name.ToLowerInvariant();
+            if (EntitesSynchronisables.ObtenirType(nomTable) is null)
+            {
+                continue;
+            }
+
+            var cle = (entree.Entity.EtablissementId, nomTable, entree.Entity.Id);
+            if (dejaJournalises.Contains(cle))
+            {
+                continue;
+            }
+
+            var typeOperation = entree.State == EntityState.Added ? "Creation" : "Modification";
+            contexte.Add(new ChangementServeur(
+                entree.Entity.EtablissementId, nomTable, entree.Entity.Id, typeOperation,
+                Guid.NewGuid(), maintenant));
+        }
+    }
+}
