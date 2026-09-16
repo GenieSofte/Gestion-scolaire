@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class UtilisateurConfiguration : IEntityTypeConfiguration<Utilisateur>
 {
@@ -24,6 +24,7 @@ public sealed class UtilisateurConfiguration : IEntityTypeConfiguration<Utilisat
         builder.Property(u => u.Version).HasColumnName("version").IsConcurrencyToken();
         builder.Property(u => u.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(u => u.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(u => new { u.EtablissementId, u.NomUtilisateur }).IsUnique();
         builder.HasIndex(u => new { u.EtablissementId, u.Actif });

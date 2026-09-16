@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class UtilisateurRoleConfiguration : IEntityTypeConfiguration<UtilisateurRole>
 {
@@ -18,6 +18,7 @@ public sealed class UtilisateurRoleConfiguration : IEntityTypeConfiguration<Util
         builder.Property(ur => ur.AttribuePar).HasColumnName("attribue_par");
         builder.Property(ur => ur.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(ur => ur.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(ur => new { ur.EtablissementId, ur.UtilisateurId });
         builder.HasIndex(ur => new { ur.UtilisateurId, ur.RoleId }).IsUnique();

@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
 {
@@ -21,6 +21,7 @@ public sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
         builder.Property(r => r.EtablissementId).HasColumnName("etablissement_id");
         builder.Property(r => r.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(r => r.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(r => r.EtablissementId).OnDelete(DeleteBehavior.Restrict);
 
@@ -33,7 +34,11 @@ public sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
             Systeme = true,
             EtablissementId = (Guid?)null,
             DateCreation = DateSeed,
-            DateModification = (DateTime?)null
+            DateModification = (DateTime?)null,
+            EstSupprime = false,
+            SupprimeLe = (DateTime?)null,
+            SupprimeParId = (Guid?)null,
+            HorodatagesChamps = "{}"
         });
     }
 }

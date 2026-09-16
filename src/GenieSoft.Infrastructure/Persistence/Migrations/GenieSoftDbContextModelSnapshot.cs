@@ -2371,6 +2371,19 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
+
                     b.Property<string>("Module")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -2381,6 +2394,14 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("portee");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -2395,6 +2416,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000001"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "utilisateur"
                         },
                         new
@@ -2402,6 +2425,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000002"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "utilisateur"
                         },
                         new
@@ -2409,6 +2434,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000003"),
                             Action = "modifier",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "utilisateur"
                         },
                         new
@@ -2416,6 +2443,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000004"),
                             Action = "desactiver",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "utilisateur"
                         },
                         new
@@ -2423,6 +2452,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000005"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "etablissement"
                         },
                         new
@@ -2430,6 +2461,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000006"),
                             Action = "modifier",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "etablissement"
                         },
                         new
@@ -2437,6 +2470,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000007"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "annee_scolaire"
                         },
                         new
@@ -2444,6 +2479,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000008"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "annee_scolaire"
                         },
                         new
@@ -2451,6 +2488,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000009"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "type_filiere"
                         },
                         new
@@ -2458,6 +2497,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000010"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "type_filiere"
                         },
                         new
@@ -2465,6 +2506,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000011"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "filiere"
                         },
                         new
@@ -2472,6 +2515,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000012"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "filiere"
                         },
                         new
@@ -2479,6 +2524,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000013"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "statut_enseignant"
                         },
                         new
@@ -2486,6 +2533,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000014"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "statut_enseignant"
                         },
                         new
@@ -2493,6 +2542,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000015"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "enseignant"
                         },
                         new
@@ -2500,6 +2551,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000016"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "enseignant"
                         },
                         new
@@ -2507,6 +2560,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000017"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "matiere"
                         },
                         new
@@ -2514,6 +2569,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000018"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "matiere"
                         },
                         new
@@ -2521,6 +2578,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000019"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "niveau_classe"
                         },
                         new
@@ -2528,6 +2587,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000020"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "niveau_classe"
                         },
                         new
@@ -2535,6 +2596,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000021"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "classe"
                         },
                         new
@@ -2542,6 +2605,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000022"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "classe"
                         },
                         new
@@ -2549,6 +2614,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000023"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "affectation_enseignant"
                         },
                         new
@@ -2556,6 +2623,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000024"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "affectation_enseignant"
                         },
                         new
@@ -2563,6 +2632,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000025"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "etablissement_cycle"
                         },
                         new
@@ -2570,6 +2641,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000026"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "etablissement_cycle"
                         },
                         new
@@ -2577,6 +2650,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000027"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "statut_eleve"
                         },
                         new
@@ -2584,6 +2659,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000028"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "statut_eleve"
                         },
                         new
@@ -2591,6 +2668,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000029"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "eleve"
                         },
                         new
@@ -2598,6 +2677,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000030"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "eleve"
                         },
                         new
@@ -2605,6 +2686,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000031"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "inscription"
                         },
                         new
@@ -2612,6 +2695,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000032"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "inscription"
                         },
                         new
@@ -2619,6 +2704,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000033"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "periode_notation"
                         },
                         new
@@ -2626,6 +2713,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000034"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "periode_notation"
                         },
                         new
@@ -2633,6 +2722,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000035"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "coefficient_matiere"
                         },
                         new
@@ -2640,6 +2731,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000036"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "coefficient_matiere"
                         },
                         new
@@ -2647,6 +2740,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000037"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "bareme_notation"
                         },
                         new
@@ -2654,6 +2749,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000038"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "bareme_notation"
                         },
                         new
@@ -2661,6 +2758,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000039"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "type_evaluation"
                         },
                         new
@@ -2668,6 +2767,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000040"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "type_evaluation"
                         },
                         new
@@ -2675,6 +2776,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000041"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "evaluation"
                         },
                         new
@@ -2682,6 +2785,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000042"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "evaluation"
                         },
                         new
@@ -2689,6 +2794,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000043"),
                             Action = "soumettre",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "evaluation"
                         },
                         new
@@ -2696,6 +2803,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000044"),
                             Action = "valider",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "evaluation"
                         },
                         new
@@ -2703,6 +2812,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000045"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "note"
                         },
                         new
@@ -2710,6 +2821,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000046"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "note"
                         },
                         new
@@ -2717,6 +2830,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000047"),
                             Action = "modifier",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "note"
                         },
                         new
@@ -2724,6 +2839,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000048"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "tuteur"
                         },
                         new
@@ -2731,6 +2848,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000049"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "tuteur"
                         },
                         new
@@ -2738,6 +2857,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000050"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "eleve_tuteur"
                         },
                         new
@@ -2745,6 +2866,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000051"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "eleve_tuteur"
                         },
                         new
@@ -2752,6 +2875,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000052"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "type_document"
                         },
                         new
@@ -2759,6 +2884,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000053"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "type_document"
                         },
                         new
@@ -2766,6 +2893,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000054"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "document_eleve"
                         },
                         new
@@ -2773,6 +2902,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000055"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "document_eleve"
                         },
                         new
@@ -2780,6 +2911,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000056"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "historique_scolaire"
                         },
                         new
@@ -2787,6 +2920,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000057"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "historique_scolaire"
                         },
                         new
@@ -2794,6 +2929,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000058"),
                             Action = "changer_statut",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "eleve"
                         },
                         new
@@ -2801,6 +2938,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000059"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "historique_statut_eleve"
                         },
                         new
@@ -2808,6 +2947,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000060"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "motif_absence"
                         },
                         new
@@ -2815,6 +2956,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000061"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "motif_absence"
                         },
                         new
@@ -2822,6 +2965,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000062"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "presence"
                         },
                         new
@@ -2829,6 +2974,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000063"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "presence"
                         },
                         new
@@ -2836,6 +2983,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000064"),
                             Action = "justifier",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "presence"
                         },
                         new
@@ -2843,6 +2992,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000065"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "autorisation_sortie"
                         },
                         new
@@ -2850,6 +3001,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000066"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "autorisation_sortie"
                         },
                         new
@@ -2857,6 +3010,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000067"),
                             Action = "changer_statut",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "autorisation_sortie"
                         },
                         new
@@ -2864,6 +3019,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000068"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "alerte_absence"
                         },
                         new
@@ -2871,6 +3028,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000069"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "alerte_absence"
                         },
                         new
@@ -2878,6 +3037,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000070"),
                             Action = "changer_statut",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "alerte_absence"
                         },
                         new
@@ -2885,6 +3046,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000071"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "type_incident"
                         },
                         new
@@ -2892,6 +3055,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000072"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "type_incident"
                         },
                         new
@@ -2899,6 +3064,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000073"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "incident_disciplinaire"
                         },
                         new
@@ -2906,6 +3073,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000074"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "incident_disciplinaire"
                         },
                         new
@@ -2913,6 +3082,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000075"),
                             Action = "changer_statut",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "incident_disciplinaire"
                         },
                         new
@@ -2920,6 +3091,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000076"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "type_sanction"
                         },
                         new
@@ -2927,6 +3100,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000077"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "type_sanction"
                         },
                         new
@@ -2934,6 +3109,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000078"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "sanction"
                         },
                         new
@@ -2941,6 +3118,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000079"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "sanction"
                         },
                         new
@@ -2948,6 +3127,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000080"),
                             Action = "changer_statut",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "sanction"
                         },
                         new
@@ -2955,6 +3136,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000081"),
                             Action = "generer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "synthese_periode"
                         },
                         new
@@ -2962,6 +3145,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000082"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "synthese_periode"
                         },
                         new
@@ -2969,6 +3154,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000083"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "type_frais"
                         },
                         new
@@ -2976,6 +3163,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000084"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "type_frais"
                         },
                         new
@@ -2983,6 +3172,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000085"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "periode_frais"
                         },
                         new
@@ -2990,6 +3181,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000086"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "periode_frais"
                         },
                         new
@@ -2997,6 +3190,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000087"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "mode_paiement"
                         },
                         new
@@ -3004,6 +3199,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000088"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "mode_paiement"
                         },
                         new
@@ -3011,6 +3208,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000089"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "echeancier"
                         },
                         new
@@ -3018,6 +3217,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000090"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "echeancier"
                         },
                         new
@@ -3025,6 +3226,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000091"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "paiement"
                         },
                         new
@@ -3032,6 +3235,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000092"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "paiement"
                         },
                         new
@@ -3039,6 +3244,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000093"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "recu"
                         },
                         new
@@ -3046,6 +3253,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000094"),
                             Action = "annuler",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "recu"
                         },
                         new
@@ -3053,6 +3262,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000095"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "synthese_financiere"
                         },
                         new
@@ -3060,6 +3271,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000096"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "gabarit_bulletin"
                         },
                         new
@@ -3067,6 +3280,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000097"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "gabarit_bulletin"
                         },
                         new
@@ -3074,6 +3289,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000098"),
                             Action = "generer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "bulletin"
                         },
                         new
@@ -3081,6 +3298,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000099"),
                             Action = "publier",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "bulletin"
                         },
                         new
@@ -3088,6 +3307,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000100"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "bulletin"
                         },
                         new
@@ -3095,6 +3316,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000101"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "appareil"
                         },
                         new
@@ -3102,6 +3325,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000102"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "appareil"
                         },
                         new
@@ -3109,6 +3334,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000103"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "journal_synchronisation"
                         },
                         new
@@ -3116,6 +3343,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000104"),
                             Action = "commencer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "journal_synchronisation"
                         },
                         new
@@ -3123,6 +3352,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000105"),
                             Action = "terminer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "journal_synchronisation"
                         },
                         new
@@ -3130,6 +3361,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000106"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "journal_conflit"
                         },
                         new
@@ -3137,6 +3370,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000107"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "journal_conflit"
                         },
                         new
@@ -3144,6 +3379,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000108"),
                             Action = "changer_statut",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "journal_conflit"
                         },
                         new
@@ -3151,6 +3388,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000109"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "creneau_edt"
                         },
                         new
@@ -3158,6 +3397,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000110"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "creneau_edt"
                         },
                         new
@@ -3165,6 +3406,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000111"),
                             Action = "modifier",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "creneau_edt"
                         },
                         new
@@ -3172,6 +3415,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000112"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "document_genere"
                         },
                         new
@@ -3179,6 +3424,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000113"),
                             Action = "creer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "document_genere"
                         },
                         new
@@ -3186,6 +3433,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000114"),
                             Action = "pousser",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "synchronisation"
                         },
                         new
@@ -3193,6 +3442,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Id = new Guid("00000000-0000-0000-0003-000000000115"),
                             Action = "tirer",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Module = "synchronisation"
                         });
                 });
@@ -3358,15 +3609,36 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("description");
 
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
                     b.Property<Guid?>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
+
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("Nom")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nom");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supprime_par_id");
 
                     b.Property<bool>("Systeme")
                         .HasColumnType("boolean")
@@ -3385,6 +3657,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Code = "ADMINISTRATEUR",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Accès complet à l'établissement",
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             Nom = "Administrateur",
                             Systeme = true
                         });
@@ -3405,9 +3679,22 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
                     b.Property<Guid?>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
+
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
 
                     b.Property<Guid>("PermissionId")
                         .HasColumnType("uuid")
@@ -3416,6 +3703,14 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("RoleId")
                         .HasColumnType("uuid")
                         .HasColumnName("role_id");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -3433,6 +3728,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000001"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000001"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3440,6 +3737,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000002"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000002"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3447,6 +3746,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000003"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000003"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3454,6 +3755,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000004"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000004"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3461,6 +3764,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000005"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000005"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3468,6 +3773,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000006"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000006"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3475,6 +3782,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000007"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000007"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3482,6 +3791,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000008"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000008"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3489,6 +3800,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000009"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000009"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3496,6 +3809,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000010"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000010"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3503,6 +3818,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000011"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000011"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3510,6 +3827,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000012"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000012"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3517,6 +3836,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000013"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000013"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3524,6 +3845,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000014"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000014"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3531,6 +3854,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000015"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000015"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3538,6 +3863,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000016"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000016"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3545,6 +3872,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000017"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000017"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3552,6 +3881,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000018"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000018"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3559,6 +3890,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000019"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000019"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3566,6 +3899,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000020"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000020"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3573,6 +3908,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000021"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000021"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3580,6 +3917,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000022"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000022"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3587,6 +3926,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000023"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000023"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3594,6 +3935,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000024"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000024"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3601,6 +3944,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000025"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000025"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3608,6 +3953,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000026"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000026"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3615,6 +3962,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000027"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000027"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3622,6 +3971,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000028"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000028"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3629,6 +3980,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000029"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000029"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3636,6 +3989,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000030"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000030"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3643,6 +3998,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000031"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000031"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3650,6 +4007,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000032"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000032"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3657,6 +4016,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000033"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000033"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3664,6 +4025,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000034"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000034"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3671,6 +4034,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000035"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000035"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3678,6 +4043,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000036"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000036"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3685,6 +4052,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000037"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000037"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3692,6 +4061,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000038"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000038"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3699,6 +4070,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000039"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000039"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3706,6 +4079,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000040"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000040"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3713,6 +4088,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000041"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000041"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3720,6 +4097,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000042"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000042"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3727,6 +4106,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000043"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000043"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3734,6 +4115,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000044"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000044"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3741,6 +4124,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000045"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000045"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3748,6 +4133,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000046"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000046"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3755,6 +4142,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000047"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000047"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3762,6 +4151,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000048"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000048"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3769,6 +4160,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000049"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000049"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3776,6 +4169,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000050"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000050"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3783,6 +4178,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000051"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000051"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3790,6 +4187,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000052"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000052"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3797,6 +4196,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000053"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000053"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3804,6 +4205,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000054"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000054"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3811,6 +4214,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000055"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000055"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3818,6 +4223,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000056"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000056"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3825,6 +4232,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000057"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000057"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3832,6 +4241,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000058"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000058"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3839,6 +4250,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000059"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000059"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3846,6 +4259,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000060"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000060"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3853,6 +4268,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000061"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000061"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3860,6 +4277,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000062"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000062"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3867,6 +4286,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000063"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000063"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3874,6 +4295,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000064"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000064"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3881,6 +4304,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000065"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000065"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3888,6 +4313,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000066"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000066"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3895,6 +4322,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000067"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000067"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3902,6 +4331,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000068"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000068"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3909,6 +4340,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000069"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000069"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3916,6 +4349,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000070"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000070"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3923,6 +4358,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000071"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000071"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3930,6 +4367,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000072"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000072"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3937,6 +4376,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000073"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000073"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3944,6 +4385,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000074"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000074"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3951,6 +4394,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000075"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000075"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3958,6 +4403,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000076"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000076"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3965,6 +4412,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000077"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000077"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3972,6 +4421,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000078"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000078"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3979,6 +4430,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000079"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000079"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3986,6 +4439,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000080"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000080"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -3993,6 +4448,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000081"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000081"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4000,6 +4457,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000082"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000082"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4007,6 +4466,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000083"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000083"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4014,6 +4475,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000084"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000084"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4021,6 +4484,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000085"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000085"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4028,6 +4493,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000086"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000086"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4035,6 +4502,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000087"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000087"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4042,6 +4511,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000088"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000088"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4049,6 +4520,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000089"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000089"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4056,6 +4529,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000090"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000090"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4063,6 +4538,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000091"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000091"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4070,6 +4547,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000092"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000092"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4077,6 +4556,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000093"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000093"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4084,6 +4565,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000094"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000094"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4091,6 +4574,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000095"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000095"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4098,6 +4583,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000096"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000096"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4105,6 +4592,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000097"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000097"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4112,6 +4601,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000098"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000098"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4119,6 +4610,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000099"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000099"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4126,6 +4619,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000100"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000100"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4133,6 +4628,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000101"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000101"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4140,6 +4637,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000102"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000102"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4147,6 +4646,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000103"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000103"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4154,6 +4655,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000104"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000104"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4161,6 +4664,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000105"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000105"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4168,6 +4673,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000106"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000106"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4175,6 +4682,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000107"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000107"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4182,6 +4691,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000108"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000108"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4189,6 +4700,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000109"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000109"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4196,6 +4709,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000110"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000110"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4203,6 +4718,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000111"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000111"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4210,6 +4727,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000112"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000112"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4217,6 +4736,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000113"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000113"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4224,6 +4745,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000114"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000114"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
@@ -4231,6 +4754,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0004-000000000115"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000115"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         });
@@ -4918,9 +5443,22 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("email");
 
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
+
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("MotDePasseHash")
                         .IsRequired()
@@ -4938,6 +5476,14 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nom_utilisateur");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supprime_par_id");
 
                     b.Property<string>("Telephone")
                         .HasMaxLength(30)
@@ -4986,9 +5532,22 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
+
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
 
                     b.Property<Guid>("RoleId")
                         .HasColumnType("uuid")
@@ -4997,6 +5556,14 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<bool>("RolePrincipal")
                         .HasColumnType("boolean")
                         .HasColumnName("role_principal");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supprime_par_id");
 
                     b.Property<Guid>("UtilisateurId")
                         .HasColumnType("uuid")

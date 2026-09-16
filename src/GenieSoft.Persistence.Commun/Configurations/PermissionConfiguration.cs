@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permission>
 {
@@ -133,6 +133,7 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
         builder.Property(p => p.Portee).HasColumnName("portee").HasMaxLength(50);
         builder.Property(p => p.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(p => p.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
         builder.Ignore(p => p.Code);
         builder.HasIndex(p => new { p.Module, p.Action }).IsUnique();
 
@@ -261,6 +262,10 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
         Action = action,
         Portee = (string?)null,
         DateCreation = DateSeed,
-        DateModification = (DateTime?)null
+        DateModification = (DateTime?)null,
+        EstSupprime = false,
+        SupprimeLe = (DateTime?)null,
+        SupprimeParId = (Guid?)null,
+        HorodatagesChamps = "{}"
     };
 }

@@ -85,15 +85,15 @@ public sealed class GenieSoftDbContext : DbContext
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(GenieSoftDbContext).Assembly);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(GenieSoft.Persistence.Commun.Configurations.EleveConfiguration).Assembly);
 
-        // Portée de la synchronisation strictement limitée à Eleve à ce stade
-        // (feuille de route, étape 1 vs étape 6 - généralisation aux autres
-        // entités) : par convention EF, les 4 nouvelles propriétés d'EntiteBase
-        // seraient sinon mappées sur les ~58 autres entités qui en héritent,
-        // et casseraient la validation des seeds HasData existants (colonne
-        // requise sans valeur fournie). Ignorées ici jusqu'à leur migration.
+        // Portée de la synchronisation limitée aux entités listées dans
+        // EntitesSynchronisables (étape 5 : Eleve + les 5 entités
+        // d'authentification ; étape 6 : le reste). Par convention EF, les 4
+        // propriétés de synchronisation d'EntiteBase seraient sinon mappées
+        // sur les ~50 autres entités qui en héritent, et casseraient les
+        // seeds HasData existants (colonne requise sans valeur fournie).
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
-            if (entityType.ClrType == typeof(GenieSoft.Domain.Entities.Eleve))
+            if (GenieSoft.Domain.Common.EntitesSynchronisables.ObtenirType(entityType.ClrType.Name.ToLowerInvariant()) == entityType.ClrType)
             {
                 continue;
             }
