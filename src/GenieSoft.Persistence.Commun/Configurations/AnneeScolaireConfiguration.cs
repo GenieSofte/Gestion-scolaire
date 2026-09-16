@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class AnneeScolaireConfiguration : IEntityTypeConfiguration<AnneeScolaire>
 {
@@ -17,6 +17,7 @@ public sealed class AnneeScolaireConfiguration : IEntityTypeConfiguration<AnneeS
         builder.Property(a => a.DateFin).HasColumnName("date_fin").IsRequired();
         builder.Property(a => a.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(a => a.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(a => a.EtablissementId);
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(a => a.EtablissementId).OnDelete(DeleteBehavior.Restrict);

@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class FiliereConfiguration : IEntityTypeConfiguration<Filiere>
 {
@@ -16,6 +16,7 @@ public sealed class FiliereConfiguration : IEntityTypeConfiguration<Filiere>
         builder.Property(f => f.TypeFiliereId).HasColumnName("type_filiere_id").IsRequired();
         builder.Property(f => f.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(f => f.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(f => new { f.EtablissementId, f.TypeFiliereId });
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(f => f.EtablissementId).OnDelete(DeleteBehavior.Restrict);

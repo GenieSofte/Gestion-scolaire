@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class NiveauClasseConfiguration : IEntityTypeConfiguration<NiveauClasse>
 {
@@ -16,6 +16,7 @@ public sealed class NiveauClasseConfiguration : IEntityTypeConfiguration<NiveauC
         builder.Property(n => n.Cycle).HasColumnName("cycle").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(n => n.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(n => n.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(n => new { n.EtablissementId, n.Cycle });
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(n => n.EtablissementId).OnDelete(DeleteBehavior.Restrict);

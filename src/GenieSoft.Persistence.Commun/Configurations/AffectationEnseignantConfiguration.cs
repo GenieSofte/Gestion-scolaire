@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class AffectationEnseignantConfiguration : IEntityTypeConfiguration<AffectationEnseignant>
 {
@@ -21,6 +21,7 @@ public sealed class AffectationEnseignantConfiguration : IEntityTypeConfiguratio
         builder.Property(a => a.ProfesseurPrincipal).HasColumnName("professeur_principal").IsRequired();
         builder.Property(a => a.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(a => a.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(a => new { a.EnseignantId, a.AnneeScolaireId });
         builder.HasIndex(a => new { a.ClasseId, a.MatiereId });
