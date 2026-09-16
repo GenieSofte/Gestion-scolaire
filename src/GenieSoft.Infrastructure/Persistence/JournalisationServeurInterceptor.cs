@@ -7,13 +7,14 @@ namespace GenieSoft.Infrastructure.Persistence;
 
 /// <summary>
 /// Journalise automatiquement dans ChangementServeur toute écriture sur une
-/// entité EntiteEtablissement synchronisable — même quand elle ne passe pas
-/// par PousserChangementsHandler (amorçage, création manuelle d'utilisateur,
-/// etc.). Portée volontairement limitée aux entités EntiteEtablissement
-/// (établissement obligatoire) : Permission (pas d'établissement) et
-/// Role/RolePermission (établissement nullable, lignes système) sont déjà
-/// semées identiquement sur le serveur et sur chaque base locale via
-/// HasData, elles n'ont pas besoin de ce mécanisme.
+/// entité synchronisable qui porte un établissement — même quand elle ne
+/// passe pas par PousserChangementsHandler (amorçage, création manuelle
+/// d'utilisateur, etc.). Couvre les deux familles résolues par
+/// EntiteEtablissementHelper : les sous-types d'EntiteEtablissement
+/// (établissement obligatoire) et les entités IEntiteHybrideEtablissement
+/// (ligne système si l'établissement résolu est null — comme
+/// Permission/Role, déjà semés identiquement partout via HasData, jamais
+/// journalisés ici).
 ///
 /// N'écrit PAS en double avec PousserChangementsHandler, qui journalise déjà
 /// explicitement chaque changement poussé (avec le VRAI IdChangementClient
@@ -49,7 +50,7 @@ public sealed class JournalisationServeurInterceptor : SaveChangesInterceptor
             .Select(e => (e.Entity.EtablissementId, e.Entity.NomTable, e.Entity.EnregistrementId))
             .ToHashSet();
 
-        foreach (var entree in contexte.ChangeTracker.Entries<EntiteEtablissement>().ToList())
+        foreach (var entree in contexte.ChangeTracker.Entries<EntiteBase>().ToList())
         {
             if (entree.State is not (EntityState.Added or EntityState.Modified))
             {
@@ -62,7 +63,13 @@ public sealed class JournalisationServeurInterceptor : SaveChangesInterceptor
                 continue;
             }
 
-            var cle = (entree.Entity.EtablissementId, nomTable, entree.Entity.Id);
+            var etablissementId = EntiteEtablissementHelper.ObtenirEtablissementId(entree.Entity);
+            if (etablissementId is null)
+            {
+                continue;
+            }
+
+            var cle = (etablissementId.Value, nomTable, entree.Entity.Id);
             if (dejaJournalises.Contains(cle))
             {
                 continue;
@@ -70,7 +77,7 @@ public sealed class JournalisationServeurInterceptor : SaveChangesInterceptor
 
             var typeOperation = entree.State == EntityState.Added ? "Creation" : "Modification";
             contexte.Add(new ChangementServeur(
-                entree.Entity.EtablissementId, nomTable, entree.Entity.Id, typeOperation,
+                etablissementId.Value, nomTable, entree.Entity.Id, typeOperation,
                 Guid.NewGuid(), maintenant));
         }
     }
