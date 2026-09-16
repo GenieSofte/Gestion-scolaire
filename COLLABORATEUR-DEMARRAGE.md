@@ -85,11 +85,13 @@ offline-first est découpée en 3 sous-projets indépendants. Le sous-projet 1
 (journaliser les écritures serveur) est **terminé et fusionné**. Je suis
 maintenant sur le **sous-projet 2** (généraliser le registre de synchro aux
 ~51 entités restantes du modèle, découpé en 6 lots). Le **lot 1 (structure
-scolaire, 11 entités) est terminé** (pas encore fusionné dans `main` — voir
-le journal ci-dessous) et pose le mécanisme partagé
-(`IEntiteHybrideEtablissement`/`EntiteEtablissementHelper`) réutilisé sans
-changement par les lots suivants. Prochaine étape probable : **lot 2
-(Élèves & vie scolaire, 15 entités)** — pas encore de plan écrit. Ça touche
+scolaire, 11 entités) est terminé et fusionné dans `main`** et pose le
+mécanisme partagé (`IEntiteHybrideEtablissement`/`EntiteEtablissementHelper`)
+réutilisé sans changement par les lots suivants. Je suis maintenant sur le
+**lot 2 (Élèves & vie scolaire, 15 entités)** : Tâche 1 (traitement
+mécanique) faite et approuvée en revue, reste la Tâche 2 (preuve
+bout-en-bout) avant fusion — pas encore fusionné dans `main` (worktree dédié
+`worktree-generalisation-synchro-lot-eleves-vie-scolaire`). Ça touche
 exclusivement :
 
 - `src/GenieSoft.Domain/` (entités, `EntitesSynchronisables`, `FusionChampsHelper`, nouvelles interfaces type `IEntiteHybrideEtablissement`)
@@ -211,6 +213,36 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-17 (matin)** (`8fb0ecb`) — Tâche 1 du lot 2 (Élèves & vie
+  scolaire) exécutée via sous-agent : les 15 entités (`Inscription`,
+  `Tuteur`, `EleveTuteur`, `DocumentEleve`, `HistoriqueScolaire`,
+  `HistoriqueStatutEleve`, `MotifAbsence`, `Presence`,
+  `AutorisationSortie`, `AlerteAbsence`, `TypeIncident`,
+  `IncidentDisciplinaire`, `TypeSanction`, `Sanction`, `TypeDocument`)
+  rejoignent `EntitesSynchronisables` ; 4 marquées
+  `IEntiteHybrideEtablissement` (`MotifAbsence`, `TypeIncident`,
+  `TypeSanction`, `TypeDocument`) ; 15 configurations EF déplacées vers
+  `Persistence.Commun` ; migration `GeneraliserSynchronisationElevesVieScolaire`
+  (60 `AddColumn`, 0 `UpdateData`) appliquée à Postgres local. Revue de
+  tâche : approuvée sans réserve. Reste la Tâche 2 (preuve bout-en-bout sur
+  `MotifAbsence`) avant fusion. Pas encore fusionné dans `main` (worktree
+  dédié `worktree-generalisation-synchro-lot-eleves-vie-scolaire`).
+- **2026-09-16 (soir)** (`5006ef7`) — Plan d'implémentation écrit pour le
+  lot 2 (Élèves & vie scolaire, 15 entités) du sous-projet 2 : aucune
+  nouvelle conception nécessaire, réutilise tel quel le mécanisme partagé
+  posé par le lot 1. 2 tâches seulement (traitement mécanique + preuve
+  bout-en-bout).
+- **2026-09-16 23:xx** (`edc2bfc`, `1bfdc83`) — Revue finale de branche du
+  lot 1 : 2 constats Important corrigés — témoin `"tuteur"` (fragile,
+  `Tuteur` prévu au lot 2) remplacé par `"changementserveur"` dans
+  `PousserChangementsHandlerTests`, et 2 doc-commentaires affirmant à tort
+  un seed `HasData` sur les 3 entités hybrides du lot 1 corrigés
+  (`edc2bfc`) ; document d'état mis à jour avec le détail des 6 lots et ce
+  journal rattrapé pour les 8 commits du lot 1 (`1bfdc83`). Branche
+  fusionnée dans `main` juste après (fast-forward, 8 commits
+  `4145dd1`…`1bfdc83`) — le lot 1 est donc **terminé et fusionné**,
+  contrairement à la note "pas encore fusionné" de l'entrée précédente
+  (corrigée en section 3 ci-dessus).
 - **2026-09-16 21:29–22:50** (`4145dd1`…`512729d`, 5 commits + 1 correctif) —
   Lot 1 (structure scolaire, sous-projet 2 de l'étape 6) exécuté et clôturé :
   mécanisme partagé `IEntiteHybrideEtablissement` + `EntiteEtablissementHelper`
