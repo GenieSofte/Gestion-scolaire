@@ -161,4 +161,28 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    [Fact]
+    public async Task Un_utilisateur_amorce_cote_serveur_arrive_sur_un_appareil_apres_synchro()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var appareilId = Guid.NewGuid();
+        var contexte = CreerBaseLocale(out var chemin);
+        var moteur = new MoteurSynchronisation(contexte);
+
+        await moteur.SynchroniserAsync(appareilId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var utilisateurRecu = await contexte.Utilisateurs.FirstOrDefaultAsync(
+            u => u.NomUtilisateur == $"admin.{suffixe}", TestContext.Current.CancellationToken);
+        Assert.NotNull(utilisateurRecu);
+
+        var repoRoles = new LocalUtilisateurRoleRepository(contexte);
+        var rolesRecus = await repoRoles.ObtenirParUtilisateurAsync(utilisateurRecu!.Id, TestContext.Current.CancellationToken);
+        Assert.NotEmpty(rolesRecus);
+
+        await contexte.DisposeAsync();
+        File.Delete(chemin);
+    }
 }
