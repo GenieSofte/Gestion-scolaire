@@ -282,11 +282,134 @@ public class PousserChangementsHandlerTests
         var horloge = new Mock<IDateTimeProvider>();
 
         var changement = new ChangementEntrantDto(
-            Guid.NewGuid(), "classe", Guid.NewGuid(), "Creation",
+            Guid.NewGuid(), "tuteur", Guid.NewGuid(), "Creation",
             new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
         var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
         var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [changement]);
 
         await Assert.ThrowsAsync<NotSupportedException>(() => handler.Handle(commande, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_force_l_etablissement_du_jeton_a_la_creation_d_une_entite_hybride()
+    {
+        var etablissementAppelant = Guid.NewGuid();
+        var etablissementRevendique = Guid.NewGuid();
+        var enregistrementId = Guid.NewGuid();
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var uow = new Mock<IUnitOfWork>();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("statuteleve", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((EntiteBase?)null);
+
+        EntiteBase? entiteAjoutee = null;
+        registre.Setup(r => r.Ajouter(It.IsAny<EntiteBase>()))
+            .Callback<EntiteBase>(e => entiteAjoutee = e);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "statuteleve", enregistrementId, "Creation",
+            new Dictionary<string, JsonElement>
+            {
+                [nameof(GenieSoft.Domain.Entities.StatutEleve.EtablissementId)] = VersJsonElement(etablissementRevendique),
+                [nameof(GenieSoft.Domain.Entities.StatutEleve.Code)] = VersJsonElement("PERSO-TEST"),
+                [nameof(GenieSoft.Domain.Entities.StatutEleve.Libelle)] = VersJsonElement("Statut personnalisé"),
+                [nameof(GenieSoft.Domain.Entities.StatutEleve.Systeme)] = VersJsonElement(false),
+            },
+            new Dictionary<string, DateTime>
+            {
+                [nameof(GenieSoft.Domain.Entities.StatutEleve.EtablissementId)] = DateTime.UtcNow.AddYears(10),
+                [nameof(GenieSoft.Domain.Entities.StatutEleve.Code)] = DateTime.UtcNow,
+                [nameof(GenieSoft.Domain.Entities.StatutEleve.Libelle)] = DateTime.UtcNow,
+                [nameof(GenieSoft.Domain.Entities.StatutEleve.Systeme)] = DateTime.UtcNow,
+            });
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(etablissementAppelant, Guid.NewGuid(), [changement]);
+
+        var resultats = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Applique", resultats[0].Statut);
+        var statutAjoute = Assert.IsType<GenieSoft.Domain.Entities.StatutEleve>(entiteAjoutee);
+        Assert.Equal(etablissementAppelant, statutAjoute.EtablissementId);
+        Assert.NotEqual(etablissementRevendique, statutAjoute.EtablissementId);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_une_modification_d_une_entite_hybride_visant_un_autre_etablissement()
+    {
+        var etablissementAppelant = Guid.NewGuid();
+        var etablissementEtranger = Guid.NewGuid();
+        var enregistrementId = Guid.NewGuid();
+
+        var statutEtranger = new GenieSoft.Domain.Entities.StatutEleve("ETR-TEST", "Statut étranger", systeme: false, etablissementEtranger);
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var uow = new Mock<IUnitOfWork>();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("statuteleve", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(statutEtranger);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "statuteleve", enregistrementId, "Modification",
+            new Dictionary<string, JsonElement>
+            {
+                [nameof(GenieSoft.Domain.Entities.StatutEleve.Libelle)] = VersJsonElement("Pirate"),
+            },
+            new Dictionary<string, DateTime>
+            {
+                [nameof(GenieSoft.Domain.Entities.StatutEleve.Libelle)] = DateTime.UtcNow,
+            });
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(etablissementAppelant, Guid.NewGuid(), [changement]);
+
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(
+            () => handler.Handle(commande, CancellationToken.None));
+
+        Assert.Equal("Statut étranger", statutEtranger.Libelle);
+    }
+
+    [Fact]
+    public async Task Handle_accepte_une_modification_d_une_ligne_systeme_quel_que_soit_l_etablissement_appelant()
+    {
+        var etablissementAppelant = Guid.NewGuid();
+        var enregistrementId = Guid.NewGuid();
+
+        var statutSysteme = new GenieSoft.Domain.Entities.StatutEleve("SYS-TEST", "Statut système", systeme: true, etablissementId: null);
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var uow = new Mock<IUnitOfWork>();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("statuteleve", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(statutSysteme);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "statuteleve", enregistrementId, "Modification",
+            new Dictionary<string, JsonElement>
+            {
+                [nameof(GenieSoft.Domain.Entities.StatutEleve.Libelle)] = VersJsonElement("Libellé mis à jour"),
+            },
+            new Dictionary<string, DateTime>
+            {
+                [nameof(GenieSoft.Domain.Entities.StatutEleve.Libelle)] = DateTime.UtcNow,
+            });
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(etablissementAppelant, Guid.NewGuid(), [changement]);
+
+        var resultats = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Fusionne", resultats[0].Statut);
+        Assert.Equal("Libellé mis à jour", statutSysteme.Libelle);
     }
 }

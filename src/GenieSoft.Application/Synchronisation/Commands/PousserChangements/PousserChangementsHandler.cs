@@ -80,14 +80,19 @@ public sealed class PousserChangementsHandler
                 // volontaire pour Permission (aucun EtablissementId) et
                 // Role/RolePermission (EtablissementId nullable = ligne
                 // système). Pour les entités qui portent un établissement
-                // OBLIGATOIRE (Eleve, Utilisateur, UtilisateurRole), c'est une
-                // frontière de sécurité : sans ce contrôle, un client
-                // authentifié pour l'établissement X pourrait modifier la ligne
-                // d'un établissement Y en devinant son GUID. On renvoie la
-                // MÊME erreur que "introuvable" pour ne pas révéler que la
-                // ligne existe ailleurs.
-                if (entite is EntiteEtablissement entiteEtablissement
-                    && entiteEtablissement.EtablissementId != request.EtablissementId)
+                // OBLIGATOIRE (Eleve, Utilisateur, UtilisateurRole) ou un
+                // établissement résolu NON-NULL via IEntiteHybrideEtablissement
+                // (une ligne personnalisée de StatutEleve/TypeFiliere/
+                // StatutEnseignant, par exemple), c'est une frontière de
+                // sécurité : sans ce contrôle, un client authentifié pour
+                // l'établissement X pourrait modifier la ligne d'un
+                // établissement Y en devinant son GUID. Une ligne système
+                // (établissement résolu à null) n'a aucune vérification, comme
+                // Permission/Role aujourd'hui. On renvoie la MÊME erreur que
+                // "introuvable" pour ne pas révéler que la ligne existe
+                // ailleurs.
+                var etablissementResolu = EntiteEtablissementHelper.ObtenirEtablissementId(entite);
+                if (etablissementResolu is not null && etablissementResolu != request.EtablissementId)
                 {
                     throw new RessourceReferenceeIntrouvableException(changement.NomTable);
                 }
@@ -139,8 +144,11 @@ public sealed class PousserChangementsHandler
     /// déclencherait un aller-retour de synchronisation pour rien) ; sinon on
     /// impose <paramref name="etablissementId"/> avec l'horodatage courant,
     /// pour que la fusion voie cet écrasement comme la valeur la plus récente.
-    /// Les entités sans établissement (Permission) ou à établissement
-    /// nullable/système (Role, RolePermission) passent inchangées.
+    /// Une entité hybride (IEntiteHybrideEtablissement — StatutEleve,
+    /// TypeFiliere, StatutEnseignant) voit sa création forcée exactement comme
+    /// une EntiteEtablissement : seules les entités véritablement sans
+    /// établissement (Permission, et Role/RolePermission qui n'implémentent
+    /// pas IEntiteHybrideEtablissement) passent inchangées.
     /// </summary>
     private static (IReadOnlyDictionary<string, JsonElement> Champs, IReadOnlyDictionary<string, DateTime> Horodatages)
         ForcerEtablissement(
@@ -150,7 +158,11 @@ public sealed class PousserChangementsHandler
             Guid etablissementId,
             DateTime maintenant)
     {
-        if (!typeof(EntiteEtablissement).IsAssignableFrom(typeEntite)
+        var aUnEtablissement =
+            typeof(EntiteEtablissement).IsAssignableFrom(typeEntite)
+            || typeof(IEntiteHybrideEtablissement).IsAssignableFrom(typeEntite);
+
+        if (!aUnEtablissement
             || (horodatages.ContainsKey(NomChampEtablissement)
                 && EstEtablissement(champs, etablissementId)))
         {
