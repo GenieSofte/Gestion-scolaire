@@ -19,7 +19,62 @@ Niger. Frontend Avalonia UI/.NET 10, backend Clean Architecture .NET 8
 doit pouvoir fonctionner sans réseau continu — c'est pour ça qu'il y a un
 mécanisme de synchronisation entre une base locale SQLite et le serveur.
 
-## 2. Ce qui est EN COURS — ne pas y toucher sans se coordonner
+## 2. Mise en route locale
+
+Aucun README n'existe encore pour ça — voici les étapes concrètes pour
+avoir le projet qui tourne chez toi, dans l'ordre.
+
+**Prérequis** : SDK .NET 10 installé. Si tu as aussi une version plus
+ancienne du SDK sur ta machine, vérifie avec `dotnet --version` lequel est
+résolu par défaut — les projets `net10.0` (le client Avalonia) ont besoin
+du SDK 10, les projets `net8.0` (tout le backend) fonctionnent avec les
+deux.
+
+1. **PostgreSQL** — `docker compose up -d` à la racine du dépôt (ou
+   `docker-compose up -d` selon ta version de Docker). Le
+   `docker-compose.yml` du dépôt correspond exactement à la config par
+   défaut de `src/GenieSoft.Api/appsettings.Development.json` (port 5433) —
+   rien à modifier.
+2. **Appliquer les migrations** :
+   ```bash
+   dotnet ef database update --project src/GenieSoft.Infrastructure --startup-project src/GenieSoft.Api
+   ```
+   (installe l'outil si besoin : `dotnet tool install --global dotnet-ef`)
+3. **Lancer l'Api** : `dotnet run --project src/GenieSoft.Api` — écoute par
+   défaut sur `http://localhost:5139` (Swagger sur `/swagger`).
+4. **Amorcer le premier établissement** (une seule fois, l'Api doit
+   tourner) — la clé de développement est déjà dans
+   `appsettings.Development.json` (`Amorcage:CleSecrete`) :
+   ```bash
+   curl -X POST http://localhost:5139/api/amorcage/etablissement \
+     -H "Content-Type: application/json" \
+     -H "X-Cle-Amorcage: cle-amorcage-developpement-uniquement" \
+     -d '{"codePays":"NE","nomEtablissement":"École de test","secteur":0,"nomUtilisateurAdmin":"admin","motDePasseAdmin":"MotDePasseSolide123!","nomCompletAdmin":"Administrateur"}'
+   ```
+   (`secteur: 0` = Public, `1` = Privé — voir `GenieSoft.Domain.Enums.Secteur`.)
+   La réponse contient `etablissementId` — note-le, il te sert à l'étape
+   suivante.
+5. **`client.settings.json`** — le client Avalonia le lit au démarrage
+   (`ConfigurationClient.cs`) mais ce fichier est volontairement gitignoré
+   (il est propre à chaque machine) : personne ne va le créer pour toi, et
+   son absence plante la connexion **silencieusement**, sans message
+   d'erreur visible — c'est le bug qu'on a mis du temps à comprendre au
+   début de cette session. Crée-le à la main, à côté de l'exécutable compilé
+   (`src/GenieSoft.Client/GenieSoft.Client.Desktop/bin/Debug/net10.0/client.settings.json`
+   — le dossier `bin/` n'existe qu'après un premier build) :
+   ```json
+   {
+     "ApiBaseUrl": "http://localhost:5139",
+     "EtablissementId": "<le GUID retourné à l'étape 4>"
+   }
+   ```
+   À recréer si jamais tu supprimes le dossier `bin/` (nettoyage, `dotnet
+   clean`, etc.) — rien ne te préviendra s'il manque.
+6. **Lancer le client** : `dotnet run --project src/GenieSoft.Client/GenieSoft.Client.Desktop`.
+   Connecte-toi avec `admin` / `MotDePasseSolide123!` (ou les identifiants
+   que tu as choisis à l'étape 4).
+
+## 3. Ce qui est EN COURS — ne pas y toucher sans se coordonner
 
 Je (Sidikou) suis en train de travailler sur **l'étape 6 de la feuille de
 route de synchronisation offline-first** : généraliser le mécanisme de
@@ -37,7 +92,7 @@ brancher les ViewModels sur des repositories locaux, et journaliser les
 **Évite ces zones pour l'instant**, ou préviens-moi avant d'y toucher — le
 risque de conflit de fusion et de travail en double y est le plus élevé.
 
-## 3. Ce que tu peux prendre en charge en parallèle, sans collision
+## 4. Ce que tu peux prendre en charge en parallèle, sans collision
 
 ### Option recommandée : câbler d'autres écrans sur l'Api réelle
 
@@ -82,7 +137,7 @@ de conception avant de coder (nouvel endpoint Api si aucun n'existe encore,
 maquette de l'écran). À ne prendre que si les deux options précédentes sont
 épuisées, ou si tu préfères commencer par une petite spec.
 
-## 4. Conventions du projet — non négociables
+## 5. Conventions du projet — non négociables
 
 - **Nommage français partout dans le code** (classes, méthodes, variables,
   messages) — cohérent avec l'existant.
@@ -101,7 +156,7 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
   committer (`dotnet test <projet>` — voir le document d'état pour les
   spécificités par projet, net8.0 vs net10.0 n'utilisent pas le même SDK).
 
-## 5. Git — pour travailler en parallèle sans se marcher dessus
+## 6. Git — pour travailler en parallèle sans se marcher dessus
 
 - Travaille sur une branche séparée (ou un worktree — voir
   `.claude/skills/using-git-worktrees/` si tu utilises aussi Claude Code)
