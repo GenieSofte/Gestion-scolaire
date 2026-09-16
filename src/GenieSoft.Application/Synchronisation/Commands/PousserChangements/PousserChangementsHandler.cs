@@ -8,26 +8,27 @@ using MediatR;
 
 namespace GenieSoft.Application.Synchronisation.Commands.PousserChangements;
 
-/// <summary>Portée volontairement limitée à la table "eleve" — la
-/// généralisation à un routeur par nom de table est le travail de l'étape 6
-/// de la feuille de route de synchronisation, pas de cette preuve.</summary>
+/// <summary>Route génériquement vers n'importe quelle table listée dans
+/// EntitesSynchronisables (voir la feuille de route de synchronisation,
+/// étape 5) via IRegistreEntitesSynchronisables — plus de branche par
+/// entité.</summary>
 public sealed class PousserChangementsHandler
     : IRequestHandler<PousserChangementsCommand, IReadOnlyList<ResultatChangementDto>>
 {
-    private readonly IEleveRepository _eleves;
+    private readonly IRegistreEntitesSynchronisables _registre;
     private readonly IChangementServeurRepository _changementsServeur;
     private readonly IJournalConflitRepository _journauxConflit;
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _horloge;
 
     public PousserChangementsHandler(
-        IEleveRepository eleves,
+        IRegistreEntitesSynchronisables registre,
         IChangementServeurRepository changementsServeur,
         IJournalConflitRepository journauxConflit,
         IUnitOfWork uow,
         IDateTimeProvider horloge)
     {
-        _eleves = eleves;
+        _registre = registre;
         _changementsServeur = changementsServeur;
         _journauxConflit = journauxConflit;
         _uow = uow;
@@ -40,11 +41,8 @@ public sealed class PousserChangementsHandler
 
         foreach (var changement in request.Changements)
         {
-            if (changement.NomTable != "eleve")
-            {
-                throw new NotSupportedException(
-                    $"Synchronisation de la table '{changement.NomTable}' non supportée par ce plan (portée : eleve uniquement).");
-            }
+            var typeEntite = EntitesSynchronisables.ObtenirType(changement.NomTable)
+                ?? throw new NotSupportedException($"Synchronisation de la table '{changement.NomTable}' non supportée.");
 
             if (await _changementsServeur.ExisteAvecIdChangementClientAsync(request.EtablissementId, changement.IdChangementClient, ct))
             {
@@ -58,38 +56,28 @@ public sealed class PousserChangementsHandler
 
             if (changement.TypeOperation == "Creation")
             {
-                var eleveExistant = await _eleves.ObtenirParIdAsync(changement.EnregistrementId, request.EtablissementId, ct);
-                if (eleveExistant is null)
+                var entiteExistante = await _registre.ObtenirParIdAsync(changement.NomTable, changement.EnregistrementId, ct);
+                if (entiteExistante is null)
                 {
-                    var nouvelEleve = new Eleve(
-                        changement.EnregistrementId,
-                        request.EtablissementId,
-                        LireChamp<string>(changement, nameof(Eleve.NumeroMatricule)),
-                        LireChamp<string>(changement, nameof(Eleve.Prenom)),
-                        LireChamp<string>(changement, nameof(Eleve.Nom)),
-                        LireChamp<DateTime>(changement, nameof(Eleve.DateNaissance)),
-                        LireChamp<Guid>(changement, nameof(Eleve.StatutEleveId)),
-                        LireChamp<string?>(changement, nameof(Eleve.Sexe)));
-                    _eleves.Ajouter(nouvelEleve);
-                    statut = "Applique";
+                    var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
+                        typeEntite, changement.EnregistrementId, changement.Champs, changement.HorodatagesChamps);
+                    _registre.Ajouter(nouvelleEntite);
                 }
-                else
-                {
-                    statut = "Applique";
-                }
+
+                statut = "Applique";
             }
             else
             {
-                var eleve = await _eleves.ObtenirParIdAsync(changement.EnregistrementId, request.EtablissementId, ct)
-                    ?? throw new RessourceReferenceeIntrouvableException("élève");
+                var entite = await _registre.ObtenirParIdAsync(changement.NomTable, changement.EnregistrementId, ct)
+                    ?? throw new RessourceReferenceeIntrouvableException(changement.NomTable);
 
-                var resultatFusion = FusionChampsHelper.AppliquerChangement(eleve, changement.Champs, changement.HorodatagesChamps);
+                var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, changement.Champs, changement.HorodatagesChamps);
 
                 if (resultatFusion.AUnConflit)
                 {
-                    var donneesConflit = System.Text.Json.JsonSerializer.Serialize(resultatFusion.Conflits);
+                    var donneesConflit = JsonSerializer.Serialize(resultatFusion.Conflits);
                     var conflit = new JournalConflit(
-                        request.EtablissementId, "eleve", changement.EnregistrementId,
+                        request.EtablissementId, changement.NomTable, changement.EnregistrementId,
                         request.AppareilId, null, donneesConflit, maintenant);
                     _journauxConflit.Ajouter(conflit);
                     statut = "Conflit";
@@ -103,7 +91,7 @@ public sealed class PousserChangementsHandler
 
             var typeOperationJournal = changement.TypeOperation == "Creation" ? "Creation" : "Modification";
             _changementsServeur.Ajouter(new ChangementServeur(
-                request.EtablissementId, "eleve", changement.EnregistrementId, typeOperationJournal,
+                request.EtablissementId, changement.NomTable, changement.EnregistrementId, typeOperationJournal,
                 changement.IdChangementClient, maintenant));
 
             resultats.Add(new ResultatChangementDto(changement.IdChangementClient, statut, journalConflitId));
@@ -111,14 +99,5 @@ public sealed class PousserChangementsHandler
 
         await _uow.EnregistrerAsync(ct);
         return resultats;
-    }
-
-    private static T LireChamp<T>(ChangementEntrantDto changement, string nomChamp)
-    {
-        if (!changement.Champs.TryGetValue(nomChamp, out var element))
-        {
-            throw new ErreurValidationException([$"Le champ '{nomChamp}' est requis à la création."]);
-        }
-        return element.Deserialize<T>()!;
     }
 }
