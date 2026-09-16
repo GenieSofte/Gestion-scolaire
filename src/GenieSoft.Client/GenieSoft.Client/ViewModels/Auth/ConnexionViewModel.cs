@@ -11,12 +11,11 @@ namespace GenieSoft.Client.ViewModels.Auth;
 /// Alimente ConnexionView (connexion.html). Reproduit les deux interactions
 /// locales de la maquette (app.js n'en fait pas d'autre pour cet écran) :
 /// bascule de visibilité du mot de passe, et le bouton de démonstration qui
-/// affiche l'état d'erreur. "Se connecter" appelle réellement l'Api
-/// (POST /api/auth/login) via <see cref="ServiceAuthentification"/> ; en cas
-/// de succès, la session est ouverte dans <see cref="SessionUtilisateur"/> et
-/// <see cref="ConnexionReussie"/> est levé — c'est <see
-/// cref="GenieSoft.Client.ViewModels.MainViewModel"/> qui décide ce que cet
-/// évènement signifie (même séparation des responsabilités que
+/// affiche l'état d'erreur. "Se connecter" authentifie contre la base locale
+/// (ServiceAuthLocale) par défaut ; en cas de succès, la session est ouverte
+/// dans <see cref="SessionUtilisateur"/> et <see cref="ConnexionReussie"/> est
+/// levé — c'est <see cref="GenieSoft.Client.ViewModels.MainViewModel"/> qui
+/// décide ce que cet évènement signifie (même séparation des responsabilités que
 /// AppShell.NavigationDemandee : cet évènement est un point d'extension, pas
 /// une navigation en soi).
 /// </summary>
@@ -28,7 +27,7 @@ public partial class ConnexionViewModel : ViewModelBase
 
     private readonly IServiceAuthentification _serviceAuthentification;
 
-    public ConnexionViewModel() : this(new ServiceAuthentification())
+    public ConnexionViewModel() : this(new ServiceAuthLocale())
     {
     }
 
