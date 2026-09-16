@@ -2,7 +2,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using GenieSoft.Contracts.Synchronisation;
 using GenieSoft.Domain.Common;
-using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Interfaces;
+using GenieSoft.Persistence.Commun;
 using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.Data;
@@ -12,15 +13,20 @@ public sealed record ResultatSynchronisation(int EnvoyesAvecSucces, int Recus, i
 /// <summary>
 /// Le cycle complet côté client (spec "Côté serveur — le cycle complet") :
 /// pousse l'Outbox, tire les changements distants, les applique
-/// localement via FusionChampsHelper. Ne gère PAS ici l'appel à
-/// /api/journaux-synchronisation/commencer|terminer|echouer (existant,
-/// hors périmètre de la preuve minimale de ce plan).
+/// localement via FusionChampsHelper et IRegistreEntitesSynchronisables —
+/// générique pour toute table listée dans EntitesSynchronisables (feuille
+/// de route de synchronisation, étape 5), plus seulement Eleve.
 /// </summary>
 public sealed class MoteurSynchronisation
 {
     private readonly GenieSoftLocalDbContext _contexte;
+    private readonly IRegistreEntitesSynchronisables _registre;
 
-    public MoteurSynchronisation(GenieSoftLocalDbContext contexte) => _contexte = contexte;
+    public MoteurSynchronisation(GenieSoftLocalDbContext contexte)
+    {
+        _contexte = contexte;
+        _registre = new RegistreEntitesSynchronisablesEf(contexte);
+    }
 
     public async Task<ResultatSynchronisation> SynchroniserAsync(Guid appareilId, HttpClient client, long curseurActuel, CancellationToken ct)
     {
@@ -62,29 +68,22 @@ public sealed class MoteurSynchronisation
 
         foreach (var changement in reponsePull.Changements)
         {
-            if (changement.NomTable != "eleve")
+            var typeEntite = EntitesSynchronisables.ObtenirType(changement.NomTable);
+            if (typeEntite is null)
             {
                 continue;
             }
 
-            var eleveLocal = await _contexte.Eleves.FirstOrDefaultAsync(e => e.Id == changement.EnregistrementId, ct);
-            if (eleveLocal is null && changement.TypeOperation == "Creation")
+            var entiteLocale = await _registre.ObtenirParIdAsync(changement.NomTable, changement.EnregistrementId, ct);
+            if (entiteLocale is null && changement.TypeOperation == "Creation")
             {
-                var champs = changement.Champs;
-                var nouvelEleve = new Eleve(
-                    changement.EnregistrementId,
-                    champs.ContainsKey("EtablissementId") ? champs["EtablissementId"].Deserialize<Guid>() : Guid.Empty,
-                    champs[nameof(Eleve.NumeroMatricule)].Deserialize<string>()!,
-                    champs[nameof(Eleve.Prenom)].Deserialize<string>()!,
-                    champs[nameof(Eleve.Nom)].Deserialize<string>()!,
-                    champs[nameof(Eleve.DateNaissance)].Deserialize<DateTime>(),
-                    champs[nameof(Eleve.StatutEleveId)].Deserialize<Guid>(),
-                    champs[nameof(Eleve.Sexe)].Deserialize<string?>());
-                _contexte.Eleves.Add(nouvelEleve);
+                var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
+                    typeEntite, changement.EnregistrementId, changement.Champs, changement.HorodatagesChamps);
+                _registre.Ajouter(nouvelleEntite);
             }
-            else if (eleveLocal is not null)
+            else if (entiteLocale is not null)
             {
-                FusionChampsHelper.AppliquerChangement(eleveLocal, changement.Champs, changement.HorodatagesChamps);
+                FusionChampsHelper.AppliquerChangement(entiteLocale, changement.Champs, changement.HorodatagesChamps);
             }
         }
 
