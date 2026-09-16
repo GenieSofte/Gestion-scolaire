@@ -35,6 +35,7 @@
              étape 2. -->
         <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.8" />
         <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.8" />
+        <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="8.0.8" />
 
         <!-- Preuve bout-en-bout (GenieSoft.Client.Data.Tests) : mêmes
              versions que tests/GenieSoft.Api.Tests, pas 10.0.12 comme le
