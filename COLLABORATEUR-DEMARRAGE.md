@@ -205,6 +205,9 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-16 21:06** (`7fc4f70`) — Plan d'implémentation écrit pour le
+  sous-projet 2 de l'étape 6 (5 tâches TDD). Prochaine étape : exécution
+  via sous-agents.
 - **2026-09-16 20:58** (`c7132fb`) — Spec écrite pour le sous-projet 2 de
   l'étape 6 : mécanisme partagé (`IEntiteHybrideEtablissement` +
   `EntiteEtablissementHelper`, pour les entités "système/établissement"
