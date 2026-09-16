@@ -76,21 +76,35 @@ deux.
 
 ## 3. Ce qui est EN COURS — ne pas y toucher sans se coordonner
 
-Je (Sidikou) suis en train de travailler sur **l'étape 6 de la feuille de
-route de synchronisation offline-first** : généraliser le mécanisme de
-synchro (aujourd'hui limité à 6 entités) à toutes les entités restantes,
-brancher les ViewModels sur des repositories locaux, et journaliser les
-écritures serveur. Ça touche principalement :
+**Règle simple : si tu ne touches jamais aux dossiers listés ci-dessous, on
+ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
+exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
-- `src/GenieSoft.Domain/Common/` (`EntitesSynchronisables`, `FusionChampsHelper`)
-- `src/GenieSoft.Persistence.Commun/`
-- `src/GenieSoft.Infrastructure/Persistence/` (`GenieSoftDbContext.cs`, les migrations)
+État actuel : l'étape 6 de la feuille de route de synchronisation
+offline-first est découpée en 3 sous-projets indépendants. Le sous-projet 1
+(journaliser les écritures serveur) est **terminé et fusionné**. Je suis
+maintenant sur le **sous-projet 2** (généraliser le registre de synchro aux
+~44 entités restantes du modèle). Ça touche exclusivement :
+
+- `src/GenieSoft.Domain/` (entités, `EntitesSynchronisables`, `FusionChampsHelper`, nouvelles interfaces type `IEntiteHybrideEtablissement`)
 - `src/GenieSoft.Application/Synchronisation/`
-- `src/GenieSoft.Client/GenieSoft.Client.Data/`
-- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceAuthLocale.cs`
+- `src/GenieSoft.Infrastructure/Persistence/` (`GenieSoftDbContext.cs`, `JournalisationServeurInterceptor.cs`, les migrations)
+- `src/GenieSoft.Persistence.Commun/` (déplacement des configurations EF)
+- `src/GenieSoft.Client/GenieSoft.Client.Data/` (le moteur de synchro côté client)
 
-**Évite ces zones pour l'instant**, ou préviens-moi avant d'y toucher — le
-risque de conflit de fusion et de travail en double y est le plus élevé.
+**`ServiceAuthLocale.cs` est terminé** (authentification locale hors-ligne,
+étape 5) — construit et testé, mais pas encore branché par défaut
+(`ConnexionViewModel` reste sur l'authentification en ligne pour l'instant,
+voir section 6bis du document d'état pour la raison). Tu peux le lire, pas
+besoin de le modifier.
+
+**Aucun fichier de `GenieSoft.Client/Services/` ni de
+`GenieSoft.Client/ViewModels/` n'est touché par ce travail** — c'est
+exactement la zone que la section 4 ci-dessous te propose.
+
+**Évite les 5 dossiers listés ci-dessus**, ou préviens-moi avant d'y
+toucher — le risque de conflit de fusion et de travail en double y est le
+plus élevé.
 
 ## 4. Ce que tu peux prendre en charge en parallèle, sans collision
 
@@ -119,6 +133,23 @@ une raison de ne pas continuer, juste à savoir.
 **Choisis des écrans que je ne suis pas en train de toucher** (donc pas les
 8 déjà câblés) — vérifie avec `git log`/`git status` avant de démarrer sur
 un module au cas où il aurait bougé depuis ce fichier.
+
+**Liste concrète d'écrans pas encore branchés** (dans
+`src/GenieSoft.Client/GenieSoft.Client/ViewModels/`), à prendre dans
+n'importe quel ordre :
+- `Finances/FinancesViewModel.cs`
+- `Notes/NotesViewModel.cs`
+- `Documents/*.cs` (Bulletin, Certificat, Reçu, Carte scolaire)
+- `EmploiDuTemps/*.cs`
+- `JournalAudit/JournalAuditViewModel.cs`
+- `Parametres/ParametresViewModel.cs`
+- `Examens/ExamensViewModel.cs`
+- `Etats/EtatsViewModel.cs`
+- `Statistiques/StatistiquesViewModel.cs`
+- `Portails/PortailEleveViewModel.cs`, `Portails/PortailParentViewModel.cs`
+
+Ignore `GalerieTokensViewModel.cs` et `PrimitivesGraphiquesDemoViewModel.cs`
+— ce sont des démos internes du design system, pas des écrans métier.
 
 ### Autre piste indépendante : vérifier la cible .NET du backend
 
@@ -167,3 +198,41 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
   les conflits sur les fichiers partagés (`GenieSoftDbContext.cs`,
   `Directory.Packages.props`, etc. — ceux-là, coordonne-toi avec moi avant
   d'y toucher, même en dehors de la liste de la section 2).
+
+## 7. Journal des commits (mis à jour à chaque commit sur mon côté)
+
+Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
+Une entrée par commit ou petit groupe de commits fortement liés, avec la
+date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-09-16 20:17** (`18f5dc6`) — Document d'état mis à jour : sous-projet 1
+  de l'étape 6 (journalisation) marqué terminé.
+- **2026-09-16 17:59–19:50** (`59a8132`…`d7b2c93`, 4 commits) — Sous-projet 1
+  de l'étape 6 : `JournalisationServeurInterceptor` (journalise
+  automatiquement les écritures serveur), test anti-doublon, correctif d'un
+  bug réel découvert en route dans l'Outbox client (ré-enfilait les entités
+  reçues par pull), preuve bout-en-bout qu'un utilisateur amorcé côté
+  serveur devient synchronisable. Fusionné dans `main`.
+- **2026-09-16 17:07–17:34** — Spec + plan du sous-projet 1 écrits.
+- **2026-09-16 16:09–17:26** — Créé et étoffé `COLLABORATEUR-DEMARRAGE.md`
+  (ce fichier).
+- **2026-09-16 15:56** (`75f32ac`) — Document d'état mis à jour : étape 5
+  (auth locale) marquée terminée.
+- **2026-09-15 20:48–2026-09-16 14:55** (13 commits + 1 correctif final) —
+  Étape 5 complète : registre générique de synchronisation étendu à
+  `Utilisateur`/`Role`/`Permission`/`UtilisateurRole`/`RolePermission`,
+  `ServiceAuthLocale` (authentification hors-ligne), rebranchement de
+  `ConnexionViewModel`. Revue finale de branche : 3 régressions critiques
+  trouvées et corrigées (401 sur les écrans HTTP, connexion impossible en
+  pratique, cloisonnement multi-établissement cassé) — voir section 6bis du
+  document d'état pour le détail. `ServiceAuthLocale` n'est **pas** branché
+  par défaut (voir section 3 ci-dessus). Fusionné dans `main`.
+- **2026-09-15 15:34–19:15** (10 commits) — Étapes 1 à 4 de la
+  synchronisation offline-first : colonnes de synchro sur `EntiteBase`,
+  `GenieSoft.Client.Data` (base locale SQLite), endpoints
+  `/api/sync/push`/`pull`, moteur de synchronisation + Outbox, preuve
+  bout-en-bout réussie sur `Eleve` (2 appareils simulés).
+- **Avant le 2026-09-15** — "Interface-seam" (13 services HTTP + 16
+  ViewModels re-câblés sur des interfaces) et absorption du frontend
+  ("Phase I", 8 écrans branchés sur l'Api réelle) — voir sections 2 et 5 du
+  document d'état pour le détail complet.
