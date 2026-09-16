@@ -205,6 +205,15 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-16 20:58** (`c7132fb`) — Spec écrite pour le sous-projet 2 de
+  l'étape 6 : mécanisme partagé (`IEntiteHybrideEtablissement` +
+  `EntiteEtablissementHelper`, pour les entités "système/établissement"
+  type `StatutEleve`/`TypeFiliere`) + détail du lot 1 (structure scolaire,
+  11 entités). Pas encore de code — le plan d'implémentation suit.
+- **2026-09-16 20:52** (`2ce47a6`) — `COLLABORATEUR-DEMARRAGE.md` précisé :
+  répartition exacte des zones de travail (5 dossiers pour moi, aucun
+  recoupement avec `Services`/`ViewModels`) + liste concrète d'écrans
+  disponibles + ce journal des commits.
 - **2026-09-16 20:17** (`18f5dc6`) — Document d'état mis à jour : sous-projet 1
   de l'étape 6 (journalisation) marqué terminé.
 - **2026-09-16 17:59–19:50** (`59a8132`…`d7b2c93`, 4 commits) — Sous-projet 1
