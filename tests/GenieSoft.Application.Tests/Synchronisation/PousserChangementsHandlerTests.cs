@@ -281,8 +281,12 @@ public class PousserChangementsHandlerTests
         var uow = new Mock<IUnitOfWork>();
         var horloge = new Mock<IDateTimeProvider>();
 
+        // ChangementServeur est l'infrastructure du mécanisme de synchronisation
+        // lui-même (le journal append-only) — contrairement aux entités de
+        // structure scolaire (ex. Tuteur, prévue au lot 2), elle ne deviendra
+        // jamais une entité synchronisable au sens de ce registre.
         var changement = new ChangementEntrantDto(
-            Guid.NewGuid(), "tuteur", Guid.NewGuid(), "Creation",
+            Guid.NewGuid(), "changementserveur", Guid.NewGuid(), "Creation",
             new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
         var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
         var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [changement]);
