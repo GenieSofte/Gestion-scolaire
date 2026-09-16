@@ -84,7 +84,13 @@ exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 offline-first est découpée en 3 sous-projets indépendants. Le sous-projet 1
 (journaliser les écritures serveur) est **terminé et fusionné**. Je suis
 maintenant sur le **sous-projet 2** (généraliser le registre de synchro aux
-~44 entités restantes du modèle). Ça touche exclusivement :
+~51 entités restantes du modèle, découpé en 6 lots). Le **lot 1 (structure
+scolaire, 11 entités) est terminé** (pas encore fusionné dans `main` — voir
+le journal ci-dessous) et pose le mécanisme partagé
+(`IEntiteHybrideEtablissement`/`EntiteEtablissementHelper`) réutilisé sans
+changement par les lots suivants. Prochaine étape probable : **lot 2
+(Élèves & vie scolaire, 15 entités)** — pas encore de plan écrit. Ça touche
+exclusivement :
 
 - `src/GenieSoft.Domain/` (entités, `EntitesSynchronisables`, `FusionChampsHelper`, nouvelles interfaces type `IEntiteHybrideEtablissement`)
 - `src/GenieSoft.Application/Synchronisation/`
@@ -205,6 +211,25 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-16 21:29–22:50** (`4145dd1`…`512729d`, 5 commits + 1 correctif) —
+  Lot 1 (structure scolaire, sous-projet 2 de l'étape 6) exécuté et clôturé :
+  mécanisme partagé `IEntiteHybrideEtablissement` + `EntiteEtablissementHelper`
+  posé (`4145dd1`), registre généralisé aux 11 entités de structure scolaire
+  (`87ce4dd`), `JournalisationServeurInterceptor` (`3e4c157`) et
+  `PousserChangementsHandler` (`c090220`) mis à jour pour couvrir les deux
+  familles (sous-types d'`EntiteEtablissement` et entités hybrides), preuve
+  bout-en-bout sur `StatutEleve` (`512729d`). Un correctif de test trouvé en
+  route (`a1dd07a`) : le witness `"classe"` d'un test pré-existant
+  (`EntitesSynchronisablesTests`) était devenu faux dès que `Classe` a
+  rejoint le registre — remplacé par `"changementserveur"` (jamais
+  synchronisable par construction). Revue finale de branche : témoin
+  `"tuteur"` du même bug class dans `PousserChangementsHandlerTests`
+  remplacé de la même façon (`Tuteur` est prévue au lot 2), et 2 doc-
+  commentaires corrigés (affirmaient à tort que les 3 entités hybrides de ce
+  lot ont des lignes système semées via `HasData`, comme
+  `Permission`/`Role` — faux, aucune ne l'est). Pas encore fusionné dans
+  `main` (worktree dédié `worktree-generalisation-synchro-lot-structure-scolaire`).
+  Voir section 6quater du document d'état pour le détail complet.
 - **2026-09-16 21:06** (`7fc4f70`) — Plan d'implémentation écrit pour le
   sous-projet 2 de l'étape 6 (5 tâches TDD). Prochaine étape : exécution
   via sous-agents.
