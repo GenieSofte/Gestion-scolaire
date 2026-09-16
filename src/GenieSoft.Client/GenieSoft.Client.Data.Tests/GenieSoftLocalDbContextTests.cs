@@ -57,4 +57,30 @@ public class GenieSoftLocalDbContextTests
             File.Delete(cheminFichier);
         }
     }
+
+    [Fact]
+    public async Task Le_contexte_local_persiste_un_utilisateur_avec_son_role()
+    {
+        var (contexte, cheminFichier) = await CreerContexteAsync();
+        try
+        {
+            var role = new Role("TEST", "Rôle de test", systeme: false, Guid.NewGuid());
+            var utilisateur = new Utilisateur(Guid.NewGuid(), "test.local", "hash", "Nom Complet");
+            contexte.Roles.Add(role);
+            contexte.Utilisateurs.Add(utilisateur);
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            // Le rôle ADMINISTRATEUR et les ~117 permissions/liaisons sont
+            // déjà seedés via HasData (mêmes configurations que le serveur) :
+            // on filtre sur nos propres données plutôt que d'asserter un
+            // compte brut de table.
+            Assert.Equal(1, await contexte.Roles.CountAsync(r => r.Code == "TEST", TestContext.Current.CancellationToken));
+            Assert.Equal(1, await contexte.Utilisateurs.CountAsync(u => u.NomUtilisateur == "test.local", TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(cheminFichier);
+        }
+    }
 }
