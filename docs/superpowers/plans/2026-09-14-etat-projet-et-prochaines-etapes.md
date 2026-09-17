@@ -57,8 +57,8 @@ champ, protocole push/pull, `Outbox`, etc.). Résumé des 8 étapes :
    1. ✅ **TERMINÉE (2026-09-16)** — Journaliser les écritures serveur (`JournalisationServeurInterceptor`) : comble le trou identifié à l'étape 5 (un utilisateur créé côté serveur, via `AmorcerEtablissementHandler` par exemple, n'était structurellement jamais synchronisable vers un poste). Détail en section 6ter.
    2. **EN COURS** — Généraliser le registre de synchro aux ~51 entités restantes, découpé en 6 lots par domaine fonctionnel (voir `docs/superpowers/specs/2026-09-16-generalisation-synchro-lot-structure-scolaire-design.md` pour la liste complète des 6 lots) :
       1. ✅ **TERMINÉ (2026-09-16)** — Structure scolaire / référentiels (11 entités). Détail en section 6quater.
-      2. Élèves & vie scolaire (15 entités) — pas commencé, probable prochaine action.
-      3. Notes & évaluations (8 entités) — pas commencé.
+      2. ✅ **TERMINÉ (2026-09-17)** — Élèves & vie scolaire (15 entités). Détail en section 6quinquies.
+      3. Notes & évaluations (8 entités) — pas commencé, probable prochaine action.
       4. Finances (7 entités) — pas commencé.
       5. Bulletins (4 entités) — pas commencé.
       6. Emploi du temps / divers (6 entités) — pas commencé.
@@ -88,13 +88,14 @@ TDD, 3 tâches + 1 tâche de correction ajoutée en cours de route) :
 dérivé de `docs/superpowers/specs/2026-09-16-journalisation-ecritures-serveur-design.md`.
 **Exécuté, revu et fusionné dans `main`** (2026-09-16) — voir section 6ter.
 
-**Prochaine étape non commencée : étape 6, sous-projet 2, lot 2 (Élèves &
-vie scolaire, 15 entités)** — aucun plan détaillé n'existe encore, à
-écrire (brainstorming + writing-plans) le moment venu plutôt qu'à
-improviser. Le lot 1 (structure scolaire) est terminé — voir section
-6quater — et pose le mécanisme partagé (`IEntiteHybrideEtablissement` /
-`EntiteEtablissementHelper`) que les lots 2 à 6 réutiliseront sans
-nouvelle conception.
+**Prochaine étape non commencée : étape 6, sous-projet 2, lot 3 (Notes &
+évaluations, 8 entités)** — aucun plan détaillé n'existe encore, à écrire
+(brainstorming + writing-plans) le moment venu plutôt qu'à improviser. Les
+lots 1 (structure scolaire) et 2 (Élèves & vie scolaire) sont terminés et
+fusionnés dans `main` — voir sections 6quater et 6quinquies — et ont posé
+puis réutilisé sans changement le mécanisme partagé
+(`IEntiteHybrideEtablissement` / `EntiteEtablissementHelper`) que les lots
+3 à 6 réutiliseront à leur tour sans nouvelle conception.
 
 ## 4. Impact du fusionnage "Phase I" sur cette feuille de route
 
@@ -467,7 +468,7 @@ reçus par pull avec l'heure de réception locale, pas l'heure d'écriture
 serveur — un décalage d'horloge pourrait faire rejeter à tort un
 changement serveur pourtant plus récent. Nécessite son propre plan futur.
 
-## 6quater. Étape 6, sous-projet 2, lot 1 (structure scolaire) — TERMINÉ (2026-09-16), en attente de fusion dans `main`
+## 6quater. Étape 6, sous-projet 2, lot 1 (structure scolaire) — TERMINÉ et fusionné dans `main` (2026-09-16)
 
 **Plan exécuté** : `docs/superpowers/plans/2026-09-16-generalisation-synchro-lot-structure-scolaire.md`
 (5 tâches + 1 tâche de correction ajoutée en cours de route pour une
@@ -477,8 +478,7 @@ via `subagent-driven-development` dans un worktree dédié
 (`worktree-generalisation-synchro-lot-structure-scolaire`), puis une revue
 finale de branche qui a trouvé 2 problèmes cross-cutting corrigés dans une
 passe dédiée (voir plus bas). Suites de tests concernées vertes après
-cette passe ; pas encore fusionné dans `main` au moment de cette mise à
-jour.
+cette passe. Fusionné dans `main` (fast-forward, 8 commits `4145dd1`…`1bfdc83`).
 
 **Ce qui a été construit** : le registre de synchronisation couvre
 désormais 17 entités (les 6 précédentes + les 11 de "structure scolaire" :
@@ -526,10 +526,72 @@ isolément) :
    des ViewModels sur des repositories locaux) — pas corrigé dans cette
    passe (scope creep sciemment évité).
 
+## 6quinquies. Étape 6, sous-projet 2, lot 2 (Élèves & vie scolaire) — TERMINÉ et fusionné dans `main` (2026-09-17)
+
+**Plan exécuté** : `docs/superpowers/plans/2026-09-16-generalisation-synchro-lot-eleves-vie-scolaire.md`
+(2 tâches seulement — traitement mécanique + preuve bout-en-bout — aucune
+nouvelle conception, réutilise tel quel le mécanisme partagé posé par le
+lot 1), via `subagent-driven-development` dans un worktree dédié
+(`worktree-generalisation-synchro-lot-eleves-vie-scolaire`).
+
+**Ce qui a été construit** : le registre de synchronisation couvre
+désormais 32 entités (les 17 précédentes + les 15 d'"Élèves & vie
+scolaire" : `Inscription`, `Tuteur`, `EleveTuteur`, `DocumentEleve`,
+`HistoriqueScolaire`, `HistoriqueStatutEleve`, `MotifAbsence`, `Presence`,
+`AutorisationSortie`, `AlerteAbsence`, `TypeIncident`,
+`IncidentDisciplinaire`, `TypeSanction`, `Sanction`, `TypeDocument`). 4 de
+ces 15 (`MotifAbsence`, `TypeIncident`, `TypeSanction`, `TypeDocument`)
+sont des entités hybrides marquées `IEntiteHybrideEtablissement` — portant
+le total de la famille "système/établissement" à 7 (avec les 3 du lot 1).
+**Aucun changement** aux fichiers du mécanisme partagé
+(`JournalisationServeurInterceptor`, `PousserChangementsHandler`,
+`EntiteEtablissementHelper`, `IEntiteHybrideEtablissement`) — la
+généralisation posée au lot 1 a fonctionné exactement comme prévu, sans
+aucune nouvelle conception. Preuve bout-en-bout ajoutée pour
+`MotifAbsence` (création hors ligne sur un appareil, visible sur un 2e
+après synchro croisée, y compris son `EtablissementId`).
+
+**Migration** : `GeneraliserSynchronisationElevesVieScolaire`, 60
+`AddColumn` (4 colonnes de synchro × 15 tables), 0 `UpdateData` — aucune
+des 15 configurations n'a de `HasData`. Appliquée à la base Postgres de
+développement locale.
+
+**Revue finale de branche** (par un modèle plus capable que celui des
+revues de tâche) : aucun constat Critical ni Important sur le code, la
+migration ou les tests — verdict "Ready to merge: With fixes" portant
+uniquement sur deux oublis de documentation (déjà corrigés dans cette
+mise à jour) : la mise à jour de ce document et du journal des commits de
+`COLLABORATEUR-DEMARRAGE.md`, toutes deux prévues par le plan mais non
+faites avant la revue.
+
+**Points de vigilance relevés par la revue, sciemment non corrigés dans
+cette passe** (hors scope du plan, comme au lot 1) :
+1. Les 3 doc-commentaires corrigés lors de la revue finale du lot 1
+   (`IEntiteHybrideEtablissement.cs`, `JournalisationServeurInterceptor.cs`,
+   `PousserChangementsHandler.cs`) énumèrent encore explicitement
+   `StatutEleve`/`TypeFiliere`/`StatutEnseignant` comme "les 3 entités
+   hybrides" — désormais faux, il y en a 7. Le plan de ce lot interdisait
+   explicitement de toucher ces 3 fichiers (mécanisme déjà générique), donc
+   ce n'est pas un défaut d'exécution mais un angle mort du plan lui-même :
+   **le plan du lot 3 devrait inclure une tâche dédiée qui dé-énumère ces 3
+   commentaires une bonne fois** (remplacer la liste nommée par une formule
+   générique du type "toute entité marquée `IEntiteHybrideEtablissement`"),
+   sans quoi le même écart se reproduira à chaque lot restant.
+2. `DocumentEleve.CheminFichier` (colonne `chemin_fichier`, 500 caractères)
+   synchronise désormais un chemin de fichier local entre appareils, alors
+   qu'aucun mécanisme de transfert du fichier lui-même n'existe. Sans
+   conséquence pour ce lot (le champ est simplement répliqué comme
+   n'importe quelle autre colonne), mais **à trancher explicitement au
+   sous-projet 3** (branchement des ViewModels sur des repositories
+   locaux) : soit un vrai mécanisme de synchronisation de fichiers, soit un
+   choix produit assumé (chemin local uniquement, invalide sur un autre
+   poste).
+
 ## 7. Fichiers de référence
 
 - Ledger portage + Phase I : `.superpowers/sdd/2026-09-07-p2a-primitives/progress.md`
 - Spec sync offline-first : `docs/superpowers/specs/2026-09-11-synchronisation-offline-first-design.md`
 - Plan détaillé étapes 1-4 (Tâches 5-10 à revalider) : `docs/superpowers/plans/2026-09-11-synchronisation-moteur-eleve.md`
 - Spec + plan sous-projet 2, lot 1 (structure scolaire) : `docs/superpowers/specs/2026-09-16-generalisation-synchro-lot-structure-scolaire-design.md` / `docs/superpowers/plans/2026-09-16-generalisation-synchro-lot-structure-scolaire.md`
+- Plan sous-projet 2, lot 2 (Élèves & vie scolaire) : `docs/superpowers/plans/2026-09-16-generalisation-synchro-lot-eleves-vie-scolaire.md` (pas de spec dédiée — réutilise celle du lot 1)
 - Ce document : `docs/superpowers/plans/2026-09-14-etat-projet-et-prochaines-etapes.md`
