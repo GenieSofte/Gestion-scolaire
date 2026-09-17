@@ -82,9 +82,9 @@ public sealed class PousserChangementsHandler
                 // système). Pour les entités qui portent un établissement
                 // OBLIGATOIRE (Eleve, Utilisateur, UtilisateurRole) ou un
                 // établissement résolu NON-NULL via IEntiteHybrideEtablissement
-                // (une ligne personnalisée de StatutEleve/TypeFiliere/
-                // StatutEnseignant, par exemple), c'est une frontière de
-                // sécurité : sans ce contrôle, un client authentifié pour
+                // (une ligne personnalisée d'une entité marquée
+                // IEntiteHybrideEtablissement, par exemple), c'est une
+                // frontière de sécurité : sans ce contrôle, un client authentifié pour
                 // l'établissement X pourrait modifier la ligne d'un
                 // établissement Y en devinant son GUID. Une ligne système
                 // (établissement résolu à null) n'a aucune vérification, comme

@@ -2,6 +2,20 @@ using GenieSoft.Domain.Common;
 
 namespace GenieSoft.Domain.Entities;
 
+/// <summary>
+/// Décision enregistrée (feuille de route de synchronisation, étape 6,
+/// sous-projet 2, lot 3) : cette entité est enregistrée dans
+/// EntitesSynchronisables comme n'importe quelle autre, donc écrivable par
+/// PousserChangementsHandler exactement de la même façon (un appareil
+/// authentifié pour son établissement peut créer/modifier des lignes de son
+/// propre journal d'audit). C'est un choix assumé, pas un oubli : un journal
+/// d'audit créé hors ligne doit se synchroniser comme le reste pour rester
+/// utile, et la valeur de l'audit ici est la traçabilité (qui a modifié quoi,
+/// quand), pas une garantie d'inviolabilité contre l'appareil qui l'écrit
+/// lui-même — un appareil compromis pourrait déjà modifier la Note qu'il
+/// journalise. Point à revisiter si un usage futur exige un vrai journal
+/// inviolable (ex. écriture serveur uniquement).
+/// </summary>
 public sealed class JournalAuditNotes : EntiteEtablissement
 {
     public Guid NoteId { get; private set; }

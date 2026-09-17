@@ -85,12 +85,12 @@ offline-first est découpée en 3 sous-projets indépendants. Le sous-projet 1
 (journaliser les écritures serveur) est **terminé et fusionné**. Je suis
 maintenant sur le **sous-projet 2** (généraliser le registre de synchro aux
 ~51 entités restantes du modèle, découpé en 6 lots). Le **lot 1 (structure
-scolaire, 11 entités) et le lot 2 (Élèves & vie scolaire, 15 entités) sont
-terminés et fusionnés dans `main`** et posent/réutilisent le mécanisme
-partagé (`IEntiteHybrideEtablissement`/`EntiteEtablissementHelper`) sans
-aucun changement de lot 1 à lot 2. Prochaine étape probable : **lot 3
-(Notes & évaluations, 8 entités)** — pas encore de plan écrit. Ça touche
-exclusivement :
+scolaire, 11 entités), le lot 2 (Élèves & vie scolaire, 15 entités) et le
+lot 3 (Notes & évaluations, 8 entités) sont terminés et fusionnés dans
+`main`** et posent/réutilisent le mécanisme partagé
+(`IEntiteHybrideEtablissement`/`EntiteEtablissementHelper`) sans aucun
+changement de lot 1 à lot 3. Prochaine étape probable : **lot 4 (Finances,
+7 entités)** — pas encore de plan écrit. Ça touche exclusivement :
 
 - `src/GenieSoft.Domain/` (entités, `EntitesSynchronisables`, `FusionChampsHelper`, nouvelles interfaces type `IEntiteHybrideEtablissement`)
 - `src/GenieSoft.Application/Synchronisation/`
@@ -211,6 +211,41 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-17 (après-midi)** (correctif hors plan) — Revue finale de
+  branche du lot 3 : 2 constats Important corrigés — document d'état mis à
+  jour (lot 3 marqué terminé, section 6sexies ajoutée) et ce journal
+  rattrapé pour les 3 commits du lot 3 (`c0bc15c`, `dabe829`, `d4547e6`).
+  1 constat Minor plié dans la même passe : une 4e occurrence du patron que
+  la Tâche 3 dé-énumérait, restée dans `PousserChangementsHandler.cs` (11
+  lignes après le fragment que la Tâche 3 avait ciblé), corrigée. 1 constat
+  Minor documenté sur l'entité elle-même plutôt que corrigé en code :
+  `JournalAuditNotes` synchronisable sans traitement différencié — décision
+  assumée, désormais explicite dans son doc-commentaire. La revue a aussi
+  détecté que le sous-agent de la Tâche 2 avait édité ce fichier
+  (`COLLABORATEUR-DEMARRAGE.md`) sans que sa tâche le lui demande —
+  modification non committée, annulée plutôt que conservée. Branche
+  fusionnée dans `main` juste après.
+- **2026-09-17 (après-midi)** (`d4547e6`) — Tâche 3 (dernière) du lot 3 :
+  dé-énumération des 3 doc-commentaires du mécanisme partagé
+  (`IEntiteHybrideEtablissement.cs`, `JournalisationServeurInterceptor.cs`,
+  `PousserChangementsHandler.cs`) qui citaient encore nommément
+  `StatutEleve`/`TypeFiliere`/`StatutEnseignant` — recommandation de la
+  revue finale du lot 2. Remplacé par une formule générique, aucun
+  changement de code exécutable. Revue de tâche : approuvée sans réserve.
+- **2026-09-17 (matin)** (`dabe829`) — Tâche 2 du lot 3 : preuve
+  bout-en-bout qu'un `BaremeNotation` personnalisé créé hors ligne sur un
+  appareil arrive, après synchro croisée, sur un 2e appareil, avec son
+  `EtablissementId`. Aucun code de production changé (la capacité était
+  déjà construite par la Tâche 1). Revue de tâche : approuvée sans réserve.
+- **2026-09-17 (matin)** (`c0bc15c`) — Tâche 1 du lot 3 (Notes &
+  évaluations) : les 8 entités (`PeriodeNotation`, `CoefficientMatiere`,
+  `BaremeNotation`, `TypeEvaluation`, `Evaluation`, `Note`,
+  `JournalAuditNotes`, `SynthesePeriodeEleve`) rejoignent
+  `EntitesSynchronisables` ; 2 marquées `IEntiteHybrideEtablissement`
+  (`BaremeNotation`, `TypeEvaluation`) ; 8 configurations EF déplacées vers
+  `Persistence.Commun` ; migration `GeneraliserSynchronisationNotesEvaluations`
+  (32 `AddColumn`, 0 `UpdateData`) appliquée à Postgres local. Revue de
+  tâche : approuvée sans réserve.
 - **2026-09-17 (matin)** (`620f494`) — Tâche 2 (dernière) du lot 2 : preuve
   bout-en-bout qu'un `MotifAbsence` personnalisé créé hors ligne sur un
   appareil arrive, après synchro croisée, sur un 2e appareil — avec son

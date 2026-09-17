@@ -58,8 +58,8 @@ champ, protocole push/pull, `Outbox`, etc.). Résumé des 8 étapes :
    2. **EN COURS** — Généraliser le registre de synchro aux ~51 entités restantes, découpé en 6 lots par domaine fonctionnel (voir `docs/superpowers/specs/2026-09-16-generalisation-synchro-lot-structure-scolaire-design.md` pour la liste complète des 6 lots) :
       1. ✅ **TERMINÉ (2026-09-16)** — Structure scolaire / référentiels (11 entités). Détail en section 6quater.
       2. ✅ **TERMINÉ (2026-09-17)** — Élèves & vie scolaire (15 entités). Détail en section 6quinquies.
-      3. Notes & évaluations (8 entités) — pas commencé, probable prochaine action.
-      4. Finances (7 entités) — pas commencé.
+      3. ✅ **TERMINÉ (2026-09-17)** — Notes & évaluations (8 entités). Détail en section 6sexies.
+      4. Finances (7 entités) — pas commencé, probable prochaine action.
       5. Bulletins (4 entités) — pas commencé.
       6. Emploi du temps / divers (6 entités) — pas commencé.
    3. Brancher les 37 ViewModels sur de vrais repositories locaux.
@@ -88,14 +88,14 @@ TDD, 3 tâches + 1 tâche de correction ajoutée en cours de route) :
 dérivé de `docs/superpowers/specs/2026-09-16-journalisation-ecritures-serveur-design.md`.
 **Exécuté, revu et fusionné dans `main`** (2026-09-16) — voir section 6ter.
 
-**Prochaine étape non commencée : étape 6, sous-projet 2, lot 3 (Notes &
-évaluations, 8 entités)** — aucun plan détaillé n'existe encore, à écrire
-(brainstorming + writing-plans) le moment venu plutôt qu'à improviser. Les
-lots 1 (structure scolaire) et 2 (Élèves & vie scolaire) sont terminés et
-fusionnés dans `main` — voir sections 6quater et 6quinquies — et ont posé
-puis réutilisé sans changement le mécanisme partagé
-(`IEntiteHybrideEtablissement` / `EntiteEtablissementHelper`) que les lots
-3 à 6 réutiliseront à leur tour sans nouvelle conception.
+**Prochaine étape non commencée : étape 6, sous-projet 2, lot 4 (Finances,
+7 entités)** — aucun plan détaillé n'existe encore, à écrire (brainstorming
++ writing-plans) le moment venu plutôt qu'à improviser. Les lots 1
+(structure scolaire), 2 (Élèves & vie scolaire) et 3 (Notes & évaluations)
+sont terminés et fusionnés dans `main` — voir sections 6quater, 6quinquies
+et 6sexies — et ont posé puis réutilisé sans changement le mécanisme
+partagé (`IEntiteHybrideEtablissement` / `EntiteEtablissementHelper`) que
+les lots 4 à 6 réutiliseront à leur tour sans nouvelle conception.
 
 ## 4. Impact du fusionnage "Phase I" sur cette feuille de route
 
@@ -566,17 +566,9 @@ faites avant la revue.
 
 **Points de vigilance relevés par la revue, sciemment non corrigés dans
 cette passe** (hors scope du plan, comme au lot 1) :
-1. Les 3 doc-commentaires corrigés lors de la revue finale du lot 1
-   (`IEntiteHybrideEtablissement.cs`, `JournalisationServeurInterceptor.cs`,
-   `PousserChangementsHandler.cs`) énumèrent encore explicitement
-   `StatutEleve`/`TypeFiliere`/`StatutEnseignant` comme "les 3 entités
-   hybrides" — désormais faux, il y en a 7. Le plan de ce lot interdisait
-   explicitement de toucher ces 3 fichiers (mécanisme déjà générique), donc
-   ce n'est pas un défaut d'exécution mais un angle mort du plan lui-même :
-   **le plan du lot 3 devrait inclure une tâche dédiée qui dé-énumère ces 3
-   commentaires une bonne fois** (remplacer la liste nommée par une formule
-   générique du type "toute entité marquée `IEntiteHybrideEtablissement`"),
-   sans quoi le même écart se reproduira à chaque lot restant.
+1. ✅ **RÉSOLU au lot 3** (section 6sexies) : les 3 doc-commentaires
+   énumérant nommément `StatutEleve`/`TypeFiliere`/`StatutEnseignant`
+   dé-énumérés en une formule générique.
 2. `DocumentEleve.CheminFichier` (colonne `chemin_fichier`, 500 caractères)
    synchronise désormais un chemin de fichier local entre appareils, alors
    qu'aucun mécanisme de transfert du fichier lui-même n'existe. Sans
@@ -587,6 +579,84 @@ cette passe** (hors scope du plan, comme au lot 1) :
    choix produit assumé (chemin local uniquement, invalide sur un autre
    poste).
 
+## 6sexies. Étape 6, sous-projet 2, lot 3 (Notes & évaluations) — TERMINÉ et fusionné dans `main` (2026-09-17)
+
+**Plan exécuté** : `docs/superpowers/plans/2026-09-17-generalisation-synchro-lot-notes-evaluations.md`
+(3 tâches — traitement mécanique, preuve bout-en-bout, dé-énumération des
+doc-commentaires — aucune nouvelle conception), via
+`subagent-driven-development` dans un worktree dédié
+(`worktree-generalisation-synchro-lot-notes-evaluations`).
+
+**Ce qui a été construit** : le registre de synchronisation couvre
+désormais 40 entités (les 32 précédentes + les 8 de "Notes & évaluations" :
+`PeriodeNotation`, `CoefficientMatiere`, `BaremeNotation`, `TypeEvaluation`,
+`Evaluation`, `Note`, `JournalAuditNotes`, `SynthesePeriodeEleve`). 2 de ces
+8 (`BaremeNotation`, `TypeEvaluation`) sont des entités hybrides marquées
+`IEntiteHybrideEtablissement` — portant le total de la famille
+"système/établissement" à 9. **Aucun changement** aux fichiers du
+mécanisme partagé (`JournalisationServeurInterceptor`,
+`PousserChangementsHandler`, `EntiteEtablissementHelper`,
+`IEntiteHybrideEtablissement`), hormis leurs doc-commentaires (voir
+ci-dessous). Preuve bout-en-bout ajoutée pour `BaremeNotation`.
+
+**Migration** : `GeneraliserSynchronisationNotesEvaluations`, 32
+`AddColumn` (4 colonnes de synchro × 8 tables), 0 `UpdateData`. Appliquée
+à la base Postgres de développement locale.
+
+**Tâche 3 — dé-énumération** : les 3 doc-commentaires signalés par la
+revue finale du lot 2 (`IEntiteHybrideEtablissement.cs`,
+`JournalisationServeurInterceptor.cs`, `PousserChangementsHandler.cs`, qui
+énuméraient nommément `StatutEleve`/`TypeFiliere`/`StatutEnseignant` comme
+"les entités hybrides") ont été réécrits en formule générique ("toute
+entité marquée `IEntiteHybrideEtablissement`"), sans changer le fond du
+point de vigilance documenté. La revue finale a trouvé et corrigé une
+4e occurrence du même patron dans `PousserChangementsHandler.cs` (hors des
+3 cibles déclarées de la Tâche 3, une ligne de commentaire à onze lignes
+de là).
+
+**Revue finale de branche** : aucun constat Critical sur le code, la
+migration ou les tests (626 tests reproduits indépendamment par le
+relecteur, y compris contre une vraie base Postgres éphémère). 2 constats
+Important, tous deux de documentation (mise à jour de ce document et du
+journal de `COLLABORATEUR-DEMARRAGE.md`, prévues par le plan mais non
+faites avant la revue — corrigées dans cette mise à jour). La revue a
+aussi détecté et fait annuler une modification hors-périmètre : le
+sous-agent de la Tâche 2 avait édité `COLLABORATEUR-DEMARRAGE.md` sans que
+sa tâche le lui demande (fichier non listé dans son brief) ; l'édition
+n'avait pas été committée, elle a été annulée (`git checkout --`) plutôt
+que conservée, et remplacée par la mise à jour propre de cette section.
+
+**Points de vigilance relevés par la revue, sciemment non corrigés dans
+cette passe** :
+1. `DocumentEleve.CheminFichier` (relevé au lot 2) : toujours **à trancher
+   explicitement au sous-projet 3**.
+2. **Nouveau** — `JournalAuditNotes` est désormais synchronisable comme
+   n'importe quelle autre entité : un appareil authentifié pour son
+   établissement peut créer/modifier ses propres lignes de journal d'audit
+   via `PousserChangementsHandler`, sans traitement différencié. Choix
+   assumé et documenté sur l'entité elle-même
+   (`src/GenieSoft.Domain/Entities/JournalAuditNotes.cs`) plutôt que laissé
+   implicite : la valeur de cet audit est la traçabilité, pas
+   l'inviolabilité contre l'appareil qui écrit.
+3. **Nouveau, à suivre avant le sous-projet 3** : `TirerChangementsHandler`
+   fait un aller-retour `ObtenirParIdAsync` par ligne de journal et
+   `/api/sync/pull` n'a aucune pagination — jusqu'ici sans conséquence
+   (tables de référence à faible cardinalité), mais ce lot enregistre pour
+   la première fois des tables à cardinalité élevée (`Note`,
+   `JournalAuditNotes`, `SynthesePeriodeEleve` — de l'ordre d'une ligne par
+   élève par évaluation). Un premier pull sur un poste neuf rapatrierait
+   tout l'historique de notes d'un établissement d'un coup, requête par
+   requête, sur une connectivité potentiellement faible. Les lots 4
+   (Finances) et 6 amplifieront ce problème — à concevoir avant le
+   sous-projet 3, pas à découvrir en production.
+4. `HasColumnType("jsonb")` sur `SynthesePeriodeEleve.MoyennesMatieres`,
+   partagée avec le client SQLite : sans conséquence aujourd'hui (SQLite
+   applique une affinité NUMERIC à ce nom de type, mais une chaîne JSON
+   n'est jamais un littéral numérique valide donc elle est stockée telle
+   quelle), mais c'est la première colonne `jsonb` déplacée dans les
+   configurations partagées — les lots 4 et 6 en ajouteront d'autres. À
+   surveiller, sans action immédiate nécessaire.
+
 ## 7. Fichiers de référence
 
 - Ledger portage + Phase I : `.superpowers/sdd/2026-09-07-p2a-primitives/progress.md`
@@ -594,4 +664,5 @@ cette passe** (hors scope du plan, comme au lot 1) :
 - Plan détaillé étapes 1-4 (Tâches 5-10 à revalider) : `docs/superpowers/plans/2026-09-11-synchronisation-moteur-eleve.md`
 - Spec + plan sous-projet 2, lot 1 (structure scolaire) : `docs/superpowers/specs/2026-09-16-generalisation-synchro-lot-structure-scolaire-design.md` / `docs/superpowers/plans/2026-09-16-generalisation-synchro-lot-structure-scolaire.md`
 - Plan sous-projet 2, lot 2 (Élèves & vie scolaire) : `docs/superpowers/plans/2026-09-16-generalisation-synchro-lot-eleves-vie-scolaire.md` (pas de spec dédiée — réutilise celle du lot 1)
+- Plan sous-projet 2, lot 3 (Notes & évaluations) : `docs/superpowers/plans/2026-09-17-generalisation-synchro-lot-notes-evaluations.md` (pas de spec dédiée — réutilise celle du lot 1)
 - Ce document : `docs/superpowers/plans/2026-09-14-etat-projet-et-prochaines-etapes.md`
