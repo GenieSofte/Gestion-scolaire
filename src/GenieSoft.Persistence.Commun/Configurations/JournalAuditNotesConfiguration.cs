@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class JournalAuditNotesConfiguration : IEntityTypeConfiguration<JournalAuditNotes>
 {
@@ -20,6 +20,7 @@ public sealed class JournalAuditNotesConfiguration : IEntityTypeConfiguration<Jo
         builder.Property(j => j.EffectuePar).HasColumnName("effectue_par").IsRequired();
         builder.Property(j => j.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Ignore(j => j.DateModification);
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(j => j.NoteId);
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(j => j.EtablissementId).OnDelete(DeleteBehavior.Restrict);

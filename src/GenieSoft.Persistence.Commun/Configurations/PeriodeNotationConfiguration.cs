@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class PeriodeNotationConfiguration : IEntityTypeConfiguration<PeriodeNotation>
 {
@@ -20,6 +20,7 @@ public sealed class PeriodeNotationConfiguration : IEntityTypeConfiguration<Peri
         builder.Property(p => p.EnCours).HasColumnName("en_cours").IsRequired();
         builder.Property(p => p.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(p => p.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(p => new { p.EtablissementId, p.AnneeScolaireId });
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(p => p.EtablissementId).OnDelete(DeleteBehavior.Restrict);

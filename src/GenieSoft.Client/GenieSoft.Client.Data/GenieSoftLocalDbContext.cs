@@ -15,8 +15,11 @@ namespace GenieSoft.Client.Data;
 /// entités d'élèves et vie scolaire (Inscription, Tuteur, EleveTuteur,
 /// TypeDocument, DocumentEleve, HistoriqueScolaire, HistoriqueStatutEleve,
 /// MotifAbsence, Presence, AutorisationSortie, AlerteAbsence, TypeIncident,
-/// IncidentDisciplinaire, TypeSanction, Sanction — feuille de route de
-/// synchronisation, étape 5). Réutilise leurs configurations ET
+/// IncidentDisciplinaire, TypeSanction, Sanction) et les 8 entités de notes
+/// et évaluations (PeriodeNotation, CoefficientMatiere, BaremeNotation,
+/// TypeEvaluation, Evaluation, Note, JournalAuditNotes,
+/// SynthesePeriodeEleve — feuille de route de synchronisation, étape 5).
+/// Réutilise leurs configurations ET
 /// HorodatageChampsInterceptor tels quels depuis GenieSoft.Persistence.Commun :
 /// c'est le MÊME code de mapping et le MÊME mécanisme de suivi des
 /// changements que côté serveur.
@@ -55,6 +58,14 @@ public sealed class GenieSoftLocalDbContext : DbContext
     public DbSet<IncidentDisciplinaire> IncidentsDisciplinaires => Set<IncidentDisciplinaire>();
     public DbSet<TypeSanction> TypesSanction => Set<TypeSanction>();
     public DbSet<Sanction> Sanctions => Set<Sanction>();
+    public DbSet<PeriodeNotation> PeriodesNotation => Set<PeriodeNotation>();
+    public DbSet<CoefficientMatiere> CoefficientsMatiere => Set<CoefficientMatiere>();
+    public DbSet<BaremeNotation> BaremesNotation => Set<BaremeNotation>();
+    public DbSet<TypeEvaluation> TypesEvaluation => Set<TypeEvaluation>();
+    public DbSet<Evaluation> Evaluations => Set<Evaluation>();
+    public DbSet<Note> Notes => Set<Note>();
+    public DbSet<JournalAuditNotes> JournalAuditNotes => Set<JournalAuditNotes>();
+    public DbSet<SynthesePeriodeEleve> SynthesesPeriodeEleve => Set<SynthesePeriodeEleve>();
     public DbSet<ChangementSortant> ChangementsSortants => Set<ChangementSortant>();
 
     /// <summary>
@@ -77,9 +88,10 @@ public sealed class GenieSoftLocalDbContext : DbContext
     /// étrangères SQLite (activées par défaut par le fournisseur) : cette
     /// base locale ne porte à ce stade qu'un sous-ensemble du graphe
     /// relationnel (Eleve, les 5 entités d'authentification, les 11
-    /// entités de structure scolaire et les 15 entités d'élèves et vie
-    /// scolaire — la généralisation au reste du graphe est une étape
-    /// ultérieure de la feuille de route de synchronisation), la table
+    /// entités de structure scolaire, les 15 entités d'élèves et vie
+    /// scolaire et les 8 entités de notes et évaluations — la
+    /// généralisation au reste du graphe est une étape ultérieure de la
+    /// feuille de route de synchronisation), la table
     /// parente Etablissement n'est jamais
     /// peuplée ici : l'intégrité référentielle complète reste la
     /// responsabilité du serveur, pas de ce cache local partiel.</summary>
@@ -131,6 +143,14 @@ public sealed class GenieSoftLocalDbContext : DbContext
         modelBuilder.ApplyConfiguration(new IncidentDisciplinaireConfiguration());
         modelBuilder.ApplyConfiguration(new TypeSanctionConfiguration());
         modelBuilder.ApplyConfiguration(new SanctionConfiguration());
+        modelBuilder.ApplyConfiguration(new PeriodeNotationConfiguration());
+        modelBuilder.ApplyConfiguration(new CoefficientMatiereConfiguration());
+        modelBuilder.ApplyConfiguration(new BaremeNotationConfiguration());
+        modelBuilder.ApplyConfiguration(new TypeEvaluationConfiguration());
+        modelBuilder.ApplyConfiguration(new EvaluationConfiguration());
+        modelBuilder.ApplyConfiguration(new NoteConfiguration());
+        modelBuilder.ApplyConfiguration(new JournalAuditNotesConfiguration());
+        modelBuilder.ApplyConfiguration(new SynthesePeriodeEleveConfiguration());
         modelBuilder.Entity<ChangementSortant>(builder =>
         {
             builder.ToTable("changement_sortant");

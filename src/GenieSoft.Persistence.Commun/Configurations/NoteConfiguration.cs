@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class NoteConfiguration : IEntityTypeConfiguration<Note>
 {
@@ -20,6 +20,7 @@ public sealed class NoteConfiguration : IEntityTypeConfiguration<Note>
         builder.Property(n => n.ModifiePar).HasColumnName("modifie_par");
         builder.Property(n => n.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(n => n.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(n => new { n.EtablissementId, n.EleveId });
         builder.HasIndex(n => new { n.EvaluationId, n.EleveId }).IsUnique();

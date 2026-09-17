@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class BaremeNotationConfiguration : IEntityTypeConfiguration<BaremeNotation>
 {
@@ -17,6 +17,7 @@ public sealed class BaremeNotationConfiguration : IEntityTypeConfiguration<Barem
         builder.Property(b => b.EtablissementId).HasColumnName("etablissement_id");
         builder.Property(b => b.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(b => b.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(b => b.EtablissementId).OnDelete(DeleteBehavior.Restrict);
     }

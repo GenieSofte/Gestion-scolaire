@@ -131,4 +131,28 @@ public class GenieSoftLocalDbContextTests
             File.Delete(cheminFichier);
         }
     }
+
+    [Fact]
+    public async Task Le_contexte_local_persiste_un_bareme_notation_personnalise_et_systeme()
+    {
+        var (contexte, cheminFichier) = await CreerContexteAsync();
+        try
+        {
+            var etablissementId = Guid.NewGuid();
+            var baremeSysteme = new BaremeNotation(noteMaximale: 20m, systeme: true, etablissementId: null, regleArrondi: "SYSTEME-TEST");
+            var baremePersonnalise = new BaremeNotation(noteMaximale: 10m, systeme: false, etablissementId, regleArrondi: "PERSO-TEST");
+            contexte.BaremesNotation.Add(baremeSysteme);
+            contexte.BaremesNotation.Add(baremePersonnalise);
+
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal(2, await contexte.BaremesNotation.CountAsync(
+                b => b.RegleArrondi == "SYSTEME-TEST" || b.RegleArrondi == "PERSO-TEST", TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(cheminFichier);
+        }
+    }
 }

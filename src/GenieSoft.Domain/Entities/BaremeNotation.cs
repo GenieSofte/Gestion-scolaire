@@ -3,7 +3,7 @@ using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Domain.Entities;
 
-public sealed class BaremeNotation : EntiteBase
+public sealed class BaremeNotation : EntiteBase, IEntiteHybrideEtablissement
 {
     public decimal NoteMaximale { get; private set; }
     public string? RegleArrondi { get; private set; }

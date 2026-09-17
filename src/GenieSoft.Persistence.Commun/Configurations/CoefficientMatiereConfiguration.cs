@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class CoefficientMatiereConfiguration : IEntityTypeConfiguration<CoefficientMatiere>
 {
@@ -18,6 +18,7 @@ public sealed class CoefficientMatiereConfiguration : IEntityTypeConfiguration<C
         builder.Property(c => c.Coefficient).HasColumnName("coefficient").HasColumnType("decimal(5,2)").IsRequired();
         builder.Property(c => c.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(c => c.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(c => new { c.MatiereId, c.NiveauClasseId, c.AnneeScolaireId }).IsUnique();
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(c => c.EtablissementId).OnDelete(DeleteBehavior.Restrict);

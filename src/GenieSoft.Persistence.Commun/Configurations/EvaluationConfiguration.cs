@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class EvaluationConfiguration : IEntityTypeConfiguration<Evaluation>
 {
@@ -26,6 +26,7 @@ public sealed class EvaluationConfiguration : IEntityTypeConfiguration<Evaluatio
         builder.Property(e => e.ValidePar).HasColumnName("valide_par");
         builder.Property(e => e.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(e => e.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(e => new { e.EtablissementId, e.ClasseId, e.PeriodeId });
         builder.HasIndex(e => new { e.EtablissementId, e.Statut });
