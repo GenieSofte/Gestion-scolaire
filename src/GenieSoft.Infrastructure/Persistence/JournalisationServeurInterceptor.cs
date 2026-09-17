@@ -15,14 +15,15 @@ namespace GenieSoft.Infrastructure.Persistence;
 /// (ligne système si l'établissement résolu est null — jamais journalisée
 /// ici, par design). Pour Permission/Role (étape 5) ce n'est pas un
 /// problème : ils sont déjà semés identiquement partout via HasData. Ce
-/// n'est PAS le cas des 3 entités hybrides de ce sous-projet (StatutEleve,
-/// TypeFiliere, StatutEnseignant) : aucune n'a de ligne système semée via
-/// HasData à ce jour. Tant qu'aucune n'existe, ne pas journaliser est sans
-/// conséquence — mais si une ligne système est un jour créée pour l'une
-/// d'elles sans HasData, aucune base cliente ne la recevra jamais (cet
-/// intercepteur ne la journalise pas, et rien d'autre ne la sème ou ne la
-/// synchronise). Point de vigilance connu pour qui conçoit le sous-projet 3
-/// (branchement de l'UI sur les dépôts locaux), non traité dans ce lot.
+/// n'est PAS le cas des entités marquées IEntiteHybrideEtablissement
+/// (introduites à partir de l'étape 6, sous-projet 2) : aucune n'a de
+/// ligne système semée via HasData à ce jour. Tant qu'aucune n'existe, ne
+/// pas journaliser est sans conséquence — mais si une ligne système est un
+/// jour créée pour l'une d'elles sans HasData, aucune base cliente ne la
+/// recevra jamais (cet intercepteur ne la journalise pas, et rien d'autre
+/// ne la sème ou ne la synchronise). Point de vigilance connu pour qui
+/// conçoit le sous-projet 3 (branchement de l'UI sur les dépôts locaux),
+/// non traité dans ce lot.
 ///
 /// N'écrit PAS en double avec PousserChangementsHandler, qui journalise déjà
 /// explicitement chaque changement poussé (avec le VRAI IdChangementClient

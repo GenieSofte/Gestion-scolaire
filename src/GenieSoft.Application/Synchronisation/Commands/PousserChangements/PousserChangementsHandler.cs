@@ -144,11 +144,11 @@ public sealed class PousserChangementsHandler
     /// déclencherait un aller-retour de synchronisation pour rien) ; sinon on
     /// impose <paramref name="etablissementId"/> avec l'horodatage courant,
     /// pour que la fusion voie cet écrasement comme la valeur la plus récente.
-    /// Une entité hybride (IEntiteHybrideEtablissement — StatutEleve,
-    /// TypeFiliere, StatutEnseignant) voit sa création forcée exactement comme
-    /// une EntiteEtablissement : seules les entités véritablement sans
-    /// établissement (Permission, et Role/RolePermission qui n'implémentent
-    /// pas IEntiteHybrideEtablissement) passent inchangées.
+    /// Une entité hybride (IEntiteHybrideEtablissement) voit sa création
+    /// forcée exactement comme une EntiteEtablissement : seules les entités
+    /// véritablement sans établissement (Permission, et Role/RolePermission
+    /// qui n'implémentent pas IEntiteHybrideEtablissement) passent
+    /// inchangées.
     /// </summary>
     private static (IReadOnlyDictionary<string, JsonElement> Champs, IReadOnlyDictionary<string, DateTime> Horodatages)
         ForcerEtablissement(
