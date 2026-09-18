@@ -172,6 +172,14 @@ public class GenieSoftLocalDbContextTests
 
             Assert.Equal(2, await contexte.TypesFrais.CountAsync(
                 t => t.Code == "SYSTEME-TEST" || t.Code == "PERSO-TEST", TestContext.Current.CancellationToken));
+
+            // decimal(12,2) est un type Postgres partagé tel quel avec SQLite
+            // (affinité NUMERIC) : on vérifie explicitement que le montant
+            // survit au round-trip, pas seulement le nombre de lignes —
+            // premier lot où de l'argent transite par ce cache local.
+            var relu = await contexte.TypesFrais.SingleAsync(
+                t => t.Code == "PERSO-TEST", TestContext.Current.CancellationToken);
+            Assert.Equal(5000m, relu.MontantDefaut);
         }
         finally
         {

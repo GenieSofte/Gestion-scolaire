@@ -212,17 +212,17 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
-- **2026-09-18** (ce commit) — Document d'état et journal mis à jour pour
+- **2026-09-18 (après-midi)** (ce commit) — Document d'état et journal mis à jour pour
   le lot 4 (Finances) **avant** de dispatcher la revue finale de branche,
   pour la première fois depuis le lot 1 : les lots 2 et 3 avaient tous
   deux oublié cette étape (prévue par leur propre plan) et elle avait dû
   être rattrapée après coup par la revue finale.
-- **2026-09-18** (`290e6d1`) — Tâche 2 (dernière) du lot 4 : preuve
+- **2026-09-18 (après-midi)** (`290e6d1`) — Tâche 2 (dernière) du lot 4 : preuve
   bout-en-bout qu'un `TypeFrais` personnalisé créé hors ligne sur un
   appareil arrive, après synchro croisée, sur un 2e appareil, avec son
   `EtablissementId`. Aucun code de production changé. Revue de tâche :
   approuvée sans réserve.
-- **2026-09-18** (`500de52`) — Tâche 1 du lot 4 (Finances) : les 7 entités
+- **2026-09-18 (après-midi)** (`500de52`) — Tâche 1 du lot 4 (Finances) : les 7 entités
   (`TypeFrais`, `PeriodeFrais`, `ModePaiement`, `Echeancier`, `Recu`,
   `Paiement`, `SyntheseFinanciereEleve`) rejoignent
   `EntitesSynchronisables` ; 3 marquées `IEntiteHybrideEtablissement`

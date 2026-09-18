@@ -691,10 +691,50 @@ revue finale plutôt qu'avant, comme prévu par le plan) est corrigé pour ce
 lot : cette section et le journal sont mis à jour avant de dispatcher la
 revue finale de branche.
 
-**Points de vigilance non nouveaux pour ce lot** : aucune des 7
+**Traitement mécanique lui-même sans surprise** : aucune des 7
 configurations n'a de type de colonne inhabituel (pas de `jsonb`, pas de
-chemin de fichier) ni de piège `HasData`/`Ignore` — le traitement a été
-purement mécanique, sans surprise.
+chemin de fichier) ni de piège `HasData`/`Ignore`.
+
+**Nouveaux points de vigilance relevés par la revue finale, sciemment non
+corrigés dans cette passe** (le plan interdisait de toucher au mécanisme
+partagé — ce sont des questions de conception pour le sous-projet 3, pas
+des défauts de cette branche) :
+1. **Fusion par dernier-écrivain-gagne sur des champs accumulateurs
+   monétaires.** `Echeancier.MontantPaye`/`Solde` et
+   `SyntheseFinanciereEleve.TotalPaye`/`SoldeRestant` sont des compteurs
+   (`AppliquerPaiement` fait `MontantPaye += montant; Solde -= montant;`
+   avec un garde-fou `montant > Solde`), mais `FusionChampsHelper`
+   applique les changements reçus par réflexion sur le setter privé,
+   contournant totalement cette méthode et son garde-fou. Deux appareils
+   qui enregistrent chacun un paiement hors ligne sur le même `Echeancier`
+   poussent chacun une valeur ABSOLUE de `MontantPaye` ; le dernier
+   horodatage gagne et l'autre paiement disparaît silencieusement du
+   solde, même si les deux lignes `Paiement` (GUID distincts) se
+   synchronisent, elles, sans problème. C'est un cas différent de
+   `Note.Valeur` (dernier-écrivain-gagne y est une résolution légitime) ou
+   de `SynthesePeriodeEleve` (lot 3, un agrégat dérivé du même genre) :
+   pour un accumulateur, dernier-écrivain-gagne n'est jamais correct, il
+   perd de l'argent plutôt que de trancher entre deux écritures valides.
+   **À trancher explicitement au sous-projet 3** : probablement dériver
+   `MontantPaye`/`Solde` des lignes `Paiement` à la lecture plutôt que de
+   les synchroniser comme des champs indépendants, ou un point
+   d'extension de fusion par champ qui traite les accumulateurs comme des
+   compteurs CRDT.
+2. **Confirmation d'un risque prédit par la revue du lot 3** (section
+   6sexies) : `TirerChangementsHandler`/`/api/sync/pull` sans pagination
+   allait devenir un problème réel "aux lots 4 (Finances) et 6" — ce lot
+   enregistre justement `Paiement`, `Recu` et `Echeancier`, des tables par
+   transaction, donc à cardinalité élevée comme `Note`/`JournalAuditNotes`
+   au lot 3. Toujours à concevoir avant le sous-projet 3, pas à découvrir
+   en production.
+3. **`Recu` a un index unique `(EtablissementId, NumeroRecu)`
+   (`RecuConfiguration.cs`).** Même classe de risque déjà acceptée depuis
+   le lot 1 (matricule d'`Eleve`, nom d'utilisateur), mais une
+   numérotation séquentielle de reçus par établissement est nettement plus
+   sujette à collision entre deux appareils hors ligne que ces
+   identifiants-là — une collision fait échouer tout le lot de push
+   (`_uow.EnregistrerAsync`), pas seulement la ligne en cause. À garder en
+   tête pour le même travail de conception que le point 1.
 
 ## 7. Fichiers de référence
 

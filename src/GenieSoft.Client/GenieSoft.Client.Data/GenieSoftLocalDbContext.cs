@@ -99,9 +99,8 @@ public sealed class GenieSoftLocalDbContext : DbContext
     /// relationnel (Eleve, les 5 entités d'authentification, les 11
     /// entités de structure scolaire, les 15 entités d'élèves et vie
     /// scolaire, les 8 entités de notes et évaluations et les 7 entités de
-    /// finances — la
-    /// généralisation au reste du graphe est une étape ultérieure de la
-    /// feuille de route de synchronisation), la table
+    /// finances — la généralisation au reste du graphe est une étape
+    /// ultérieure de la feuille de route de synchronisation), la table
     /// parente Etablissement n'est jamais
     /// peuplée ici : l'intégrité référentielle complète reste la
     /// responsabilité du serveur, pas de ce cache local partiel.</summary>
