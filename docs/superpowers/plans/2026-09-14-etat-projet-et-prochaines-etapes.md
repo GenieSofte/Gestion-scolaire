@@ -59,8 +59,8 @@ champ, protocole push/pull, `Outbox`, etc.). Résumé des 8 étapes :
       1. ✅ **TERMINÉ (2026-09-16)** — Structure scolaire / référentiels (11 entités). Détail en section 6quater.
       2. ✅ **TERMINÉ (2026-09-17)** — Élèves & vie scolaire (15 entités). Détail en section 6quinquies.
       3. ✅ **TERMINÉ (2026-09-17)** — Notes & évaluations (8 entités). Détail en section 6sexies.
-      4. Finances (7 entités) — pas commencé, probable prochaine action.
-      5. Bulletins (4 entités) — pas commencé.
+      4. ✅ **TERMINÉ (2026-09-18)** — Finances (7 entités). Détail en section 6septies.
+      5. Bulletins (4 entités) — pas commencé, probable prochaine action.
       6. Emploi du temps / divers (6 entités) — pas commencé.
    3. Brancher les 37 ViewModels sur de vrais repositories locaux.
 7. Écran "Conflits à résoudre" (nouveau, absent du prototype HTML).
@@ -88,14 +88,15 @@ TDD, 3 tâches + 1 tâche de correction ajoutée en cours de route) :
 dérivé de `docs/superpowers/specs/2026-09-16-journalisation-ecritures-serveur-design.md`.
 **Exécuté, revu et fusionné dans `main`** (2026-09-16) — voir section 6ter.
 
-**Prochaine étape non commencée : étape 6, sous-projet 2, lot 4 (Finances,
-7 entités)** — aucun plan détaillé n'existe encore, à écrire (brainstorming
+**Prochaine étape non commencée : étape 6, sous-projet 2, lot 5 (Bulletins,
+4 entités)** — aucun plan détaillé n'existe encore, à écrire (brainstorming
 + writing-plans) le moment venu plutôt qu'à improviser. Les lots 1
-(structure scolaire), 2 (Élèves & vie scolaire) et 3 (Notes & évaluations)
-sont terminés et fusionnés dans `main` — voir sections 6quater, 6quinquies
-et 6sexies — et ont posé puis réutilisé sans changement le mécanisme
-partagé (`IEntiteHybrideEtablissement` / `EntiteEtablissementHelper`) que
-les lots 4 à 6 réutiliseront à leur tour sans nouvelle conception.
+(structure scolaire), 2 (Élèves & vie scolaire), 3 (Notes & évaluations) et
+4 (Finances) sont terminés et fusionnés dans `main` — voir sections
+6quater, 6quinquies, 6sexies et 6septies — et ont posé puis réutilisé sans
+changement le mécanisme partagé (`IEntiteHybrideEtablissement` /
+`EntiteEtablissementHelper`) que les lots 5 et 6 réutiliseront à leur tour
+sans nouvelle conception.
 
 ## 4. Impact du fusionnage "Phase I" sur cette feuille de route
 
@@ -657,6 +658,44 @@ cette passe** :
    configurations partagées — les lots 4 et 6 en ajouteront d'autres. À
    surveiller, sans action immédiate nécessaire.
 
+## 6septies. Étape 6, sous-projet 2, lot 4 (Finances) — TERMINÉ et fusionné dans `main` (2026-09-18)
+
+**Plan exécuté** : `docs/superpowers/plans/2026-09-18-generalisation-synchro-lot-finances.md`
+(2 tâches — traitement mécanique, preuve bout-en-bout — aucune nouvelle
+conception), via `subagent-driven-development` dans un worktree dédié
+(`worktree-generalisation-synchro-lot-finances`).
+
+**Ce qui a été construit** : le registre de synchronisation couvre
+désormais 47 entités (les 40 précédentes + les 7 de "Finances" :
+`TypeFrais`, `PeriodeFrais`, `ModePaiement`, `Echeancier`, `Recu`,
+`Paiement`, `SyntheseFinanciereEleve`). 3 de ces 7 (`TypeFrais`,
+`PeriodeFrais`, `ModePaiement`) sont des entités hybrides marquées
+`IEntiteHybrideEtablissement` — portant le total de la famille
+"système/établissement" à 12. **Aucun changement** aux fichiers du
+mécanisme partagé (`JournalisationServeurInterceptor`,
+`PousserChangementsHandler`, `EntiteEtablissementHelper`,
+`IEntiteHybrideEtablissement`). Preuve bout-en-bout ajoutée pour
+`TypeFrais`.
+
+**Migration** : `GeneraliserSynchronisationFinances`, 28 `AddColumn`
+(4 colonnes de synchro × 7 tables), 0 `UpdateData`. Appliquée à la base
+Postgres de développement locale.
+
+**Revues de tâche** : les deux approuvées sans réserve, aucun constat.
+Point notable : la 1ère tentative de revue de la Tâche 1 a échoué sur une
+erreur réseau transitoire du service de revue (pas un verdict, juste une
+panne de connexion) — re-dispatchée à l'identique, verdict propre obtenu
+au second essai. Le point de vigilance des lots 2-3 (mise à jour de ce
+document et du journal de `COLLABORATEUR-DEMARRAGE.md` faite APRÈS la
+revue finale plutôt qu'avant, comme prévu par le plan) est corrigé pour ce
+lot : cette section et le journal sont mis à jour avant de dispatcher la
+revue finale de branche.
+
+**Points de vigilance non nouveaux pour ce lot** : aucune des 7
+configurations n'a de type de colonne inhabituel (pas de `jsonb`, pas de
+chemin de fichier) ni de piège `HasData`/`Ignore` — le traitement a été
+purement mécanique, sans surprise.
+
 ## 7. Fichiers de référence
 
 - Ledger portage + Phase I : `.superpowers/sdd/2026-09-07-p2a-primitives/progress.md`
@@ -665,4 +704,5 @@ cette passe** :
 - Spec + plan sous-projet 2, lot 1 (structure scolaire) : `docs/superpowers/specs/2026-09-16-generalisation-synchro-lot-structure-scolaire-design.md` / `docs/superpowers/plans/2026-09-16-generalisation-synchro-lot-structure-scolaire.md`
 - Plan sous-projet 2, lot 2 (Élèves & vie scolaire) : `docs/superpowers/plans/2026-09-16-generalisation-synchro-lot-eleves-vie-scolaire.md` (pas de spec dédiée — réutilise celle du lot 1)
 - Plan sous-projet 2, lot 3 (Notes & évaluations) : `docs/superpowers/plans/2026-09-17-generalisation-synchro-lot-notes-evaluations.md` (pas de spec dédiée — réutilise celle du lot 1)
+- Plan sous-projet 2, lot 4 (Finances) : `docs/superpowers/plans/2026-09-18-generalisation-synchro-lot-finances.md` (pas de spec dédiée — réutilise celle du lot 1)
 - Ce document : `docs/superpowers/plans/2026-09-14-etat-projet-et-prochaines-etapes.md`

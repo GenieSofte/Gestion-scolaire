@@ -85,12 +85,13 @@ offline-first est découpée en 3 sous-projets indépendants. Le sous-projet 1
 (journaliser les écritures serveur) est **terminé et fusionné**. Je suis
 maintenant sur le **sous-projet 2** (généraliser le registre de synchro aux
 ~51 entités restantes du modèle, découpé en 6 lots). Le **lot 1 (structure
-scolaire, 11 entités), le lot 2 (Élèves & vie scolaire, 15 entités) et le
-lot 3 (Notes & évaluations, 8 entités) sont terminés et fusionnés dans
-`main`** et posent/réutilisent le mécanisme partagé
-(`IEntiteHybrideEtablissement`/`EntiteEtablissementHelper`) sans aucun
-changement de lot 1 à lot 3. Prochaine étape probable : **lot 4 (Finances,
-7 entités)** — pas encore de plan écrit. Ça touche exclusivement :
+scolaire, 11 entités), le lot 2 (Élèves & vie scolaire, 15 entités), le
+lot 3 (Notes & évaluations, 8 entités) et le lot 4 (Finances, 7 entités)
+sont terminés et fusionnés dans `main`** et posent/réutilisent le
+mécanisme partagé (`IEntiteHybrideEtablissement`/`EntiteEtablissementHelper`)
+sans aucun changement de lot 1 à lot 4. Prochaine étape probable : **lot 5
+(Bulletins, 4 entités)** — pas encore de plan écrit. Ça touche
+exclusivement :
 
 - `src/GenieSoft.Domain/` (entités, `EntitesSynchronisables`, `FusionChampsHelper`, nouvelles interfaces type `IEntiteHybrideEtablissement`)
 - `src/GenieSoft.Application/Synchronisation/`
@@ -211,6 +212,26 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-18** (ce commit) — Document d'état et journal mis à jour pour
+  le lot 4 (Finances) **avant** de dispatcher la revue finale de branche,
+  pour la première fois depuis le lot 1 : les lots 2 et 3 avaient tous
+  deux oublié cette étape (prévue par leur propre plan) et elle avait dû
+  être rattrapée après coup par la revue finale.
+- **2026-09-18** (`290e6d1`) — Tâche 2 (dernière) du lot 4 : preuve
+  bout-en-bout qu'un `TypeFrais` personnalisé créé hors ligne sur un
+  appareil arrive, après synchro croisée, sur un 2e appareil, avec son
+  `EtablissementId`. Aucun code de production changé. Revue de tâche :
+  approuvée sans réserve.
+- **2026-09-18** (`500de52`) — Tâche 1 du lot 4 (Finances) : les 7 entités
+  (`TypeFrais`, `PeriodeFrais`, `ModePaiement`, `Echeancier`, `Recu`,
+  `Paiement`, `SyntheseFinanciereEleve`) rejoignent
+  `EntitesSynchronisables` ; 3 marquées `IEntiteHybrideEtablissement`
+  (`TypeFrais`, `PeriodeFrais`, `ModePaiement`) ; 7 configurations EF
+  déplacées vers `Persistence.Commun` ; migration
+  `GeneraliserSynchronisationFinances` (28 `AddColumn`, 0 `UpdateData`)
+  appliquée à Postgres local. Revue de tâche : approuvée sans réserve (la
+  1ère tentative de revue a échoué sur une panne réseau transitoire du
+  service de revue, pas un vrai verdict — re-dispatchée à l'identique).
 - **2026-09-17 (après-midi)** (correctif hors plan) — Revue finale de
   branche du lot 3 : 2 constats Important corrigés — document d'état mis à
   jour (lot 3 marqué terminé, section 6sexies ajoutée) et ce journal
