@@ -155,4 +155,28 @@ public class GenieSoftLocalDbContextTests
             File.Delete(cheminFichier);
         }
     }
+
+    [Fact]
+    public async Task Le_contexte_local_persiste_un_type_frais_personnalise_et_systeme()
+    {
+        var (contexte, cheminFichier) = await CreerContexteAsync();
+        try
+        {
+            var etablissementId = Guid.NewGuid();
+            var typeSysteme = new TypeFrais("Frais système (test)", "SYSTEME-TEST", obligatoire: true, recurrent: false, montantDefaut: null, systeme: true, etablissementId: null);
+            var typePersonnalise = new TypeFrais("Frais personnalisé (test)", "PERSO-TEST", obligatoire: false, recurrent: true, montantDefaut: 5000m, systeme: false, etablissementId);
+            contexte.TypesFrais.Add(typeSysteme);
+            contexte.TypesFrais.Add(typePersonnalise);
+
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal(2, await contexte.TypesFrais.CountAsync(
+                t => t.Code == "SYSTEME-TEST" || t.Code == "PERSO-TEST", TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(cheminFichier);
+        }
+    }
 }

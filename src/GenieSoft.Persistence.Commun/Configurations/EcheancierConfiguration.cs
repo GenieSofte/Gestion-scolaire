@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class EcheancierConfiguration : IEntityTypeConfiguration<Echeancier>
 {
@@ -22,6 +22,7 @@ public sealed class EcheancierConfiguration : IEntityTypeConfiguration<Echeancie
         builder.Property(e => e.Statut).HasColumnName("statut").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(e => e.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(e => e.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(e => new { e.EtablissementId, e.EleveId });
         builder.HasIndex(e => new { e.EtablissementId, e.Statut });

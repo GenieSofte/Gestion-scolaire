@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class RecuConfiguration : IEntityTypeConfiguration<Recu>
 {
@@ -23,6 +23,7 @@ public sealed class RecuConfiguration : IEntityTypeConfiguration<Recu>
         builder.Property(r => r.MotifAnnulation).HasColumnName("motif_annulation").HasMaxLength(250);
         builder.Property(r => r.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(r => r.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(r => new { r.EtablissementId, r.NumeroRecu }).IsUnique();
 

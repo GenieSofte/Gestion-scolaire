@@ -55,6 +55,13 @@ public static class EntitesSynchronisables
         typeof(Note),
         typeof(JournalAuditNotes),
         typeof(SynthesePeriodeEleve),
+        typeof(TypeFrais),
+        typeof(PeriodeFrais),
+        typeof(ModePaiement),
+        typeof(Echeancier),
+        typeof(Recu),
+        typeof(Paiement),
+        typeof(SyntheseFinanciereEleve),
     ];
 
     private static readonly Dictionary<string, Type> ParNomTable =

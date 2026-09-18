@@ -15,10 +15,12 @@ namespace GenieSoft.Client.Data;
 /// entités d'élèves et vie scolaire (Inscription, Tuteur, EleveTuteur,
 /// TypeDocument, DocumentEleve, HistoriqueScolaire, HistoriqueStatutEleve,
 /// MotifAbsence, Presence, AutorisationSortie, AlerteAbsence, TypeIncident,
-/// IncidentDisciplinaire, TypeSanction, Sanction) et les 8 entités de notes
+/// IncidentDisciplinaire, TypeSanction, Sanction), les 8 entités de notes
 /// et évaluations (PeriodeNotation, CoefficientMatiere, BaremeNotation,
 /// TypeEvaluation, Evaluation, Note, JournalAuditNotes,
-/// SynthesePeriodeEleve — feuille de route de synchronisation, étape 5).
+/// SynthesePeriodeEleve) et les 7 entités de finances (TypeFrais,
+/// PeriodeFrais, ModePaiement, Echeancier, Recu, Paiement,
+/// SyntheseFinanciereEleve — feuille de route de synchronisation, étape 5).
 /// Réutilise leurs configurations ET
 /// HorodatageChampsInterceptor tels quels depuis GenieSoft.Persistence.Commun :
 /// c'est le MÊME code de mapping et le MÊME mécanisme de suivi des
@@ -66,6 +68,13 @@ public sealed class GenieSoftLocalDbContext : DbContext
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<JournalAuditNotes> JournalAuditNotes => Set<JournalAuditNotes>();
     public DbSet<SynthesePeriodeEleve> SynthesesPeriodeEleve => Set<SynthesePeriodeEleve>();
+    public DbSet<TypeFrais> TypesFrais => Set<TypeFrais>();
+    public DbSet<PeriodeFrais> PeriodesFrais => Set<PeriodeFrais>();
+    public DbSet<ModePaiement> ModesPaiement => Set<ModePaiement>();
+    public DbSet<Echeancier> Echeanciers => Set<Echeancier>();
+    public DbSet<Recu> Recus => Set<Recu>();
+    public DbSet<Paiement> Paiements => Set<Paiement>();
+    public DbSet<SyntheseFinanciereEleve> SynthesesFinancieresEleve => Set<SyntheseFinanciereEleve>();
     public DbSet<ChangementSortant> ChangementsSortants => Set<ChangementSortant>();
 
     /// <summary>
@@ -89,7 +98,8 @@ public sealed class GenieSoftLocalDbContext : DbContext
     /// base locale ne porte à ce stade qu'un sous-ensemble du graphe
     /// relationnel (Eleve, les 5 entités d'authentification, les 11
     /// entités de structure scolaire, les 15 entités d'élèves et vie
-    /// scolaire et les 8 entités de notes et évaluations — la
+    /// scolaire, les 8 entités de notes et évaluations et les 7 entités de
+    /// finances — la
     /// généralisation au reste du graphe est une étape ultérieure de la
     /// feuille de route de synchronisation), la table
     /// parente Etablissement n'est jamais
@@ -151,6 +161,13 @@ public sealed class GenieSoftLocalDbContext : DbContext
         modelBuilder.ApplyConfiguration(new NoteConfiguration());
         modelBuilder.ApplyConfiguration(new JournalAuditNotesConfiguration());
         modelBuilder.ApplyConfiguration(new SynthesePeriodeEleveConfiguration());
+        modelBuilder.ApplyConfiguration(new TypeFraisConfiguration());
+        modelBuilder.ApplyConfiguration(new PeriodeFraisConfiguration());
+        modelBuilder.ApplyConfiguration(new ModePaiementConfiguration());
+        modelBuilder.ApplyConfiguration(new EcheancierConfiguration());
+        modelBuilder.ApplyConfiguration(new RecuConfiguration());
+        modelBuilder.ApplyConfiguration(new PaiementConfiguration());
+        modelBuilder.ApplyConfiguration(new SyntheseFinanciereEleveConfiguration());
         modelBuilder.Entity<ChangementSortant>(builder =>
         {
             builder.ToTable("changement_sortant");
