@@ -291,4 +291,40 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    [Fact]
+    public async Task Un_type_frais_personnalise_cree_hors_ligne_arrive_sur_un_2e_appareil()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var typeFrais = new GenieSoft.Domain.Entities.TypeFrais(
+            "Frais personnalisé", $"PERSO-{suffixe}", obligatoire: false, recurrent: false, montantDefaut: null, systeme: false, etablissementId);
+        var typeFraisIdCreeParA = typeFrais.Id;
+        contexteA.TypesFrais.Add(typeFrais);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var typeFraisRecuParB = await contexteB.TypesFrais.FirstOrDefaultAsync(
+            t => t.Id == typeFraisIdCreeParA, TestContext.Current.CancellationToken);
+        Assert.NotNull(typeFraisRecuParB);
+        Assert.Equal($"PERSO-{suffixe}", typeFraisRecuParB!.Code);
+        Assert.Equal(etablissementId, typeFraisRecuParB.EtablissementId);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
 }
