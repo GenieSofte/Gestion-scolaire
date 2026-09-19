@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Eleves"
+             xmlns:local="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Eleves.ElevesListeView"
              x:DataType="vm:ElevesListeViewModel">
   <!-- Transcrit eleves.html (lignes 76-401, main.main-content) : en-tête de
@@ -145,7 +146,7 @@
         </controls:PageHeader>
 
         <!-- .table-toolbar (eleves.html:90-101) -->
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"
@@ -174,47 +175,26 @@
             </controls:Icon>
           </Grid>
 
-          <Button Grid.Column="1" Classes="secondary sm">
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <controls:Icon Data="{DynamicResource IconFilter}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="Filtrer" />
-            </StackPanel>
-          </Button>
+          <!-- Segmented control de statut (Task 3, remplace les 2 chips
+               décoratives "Cycle : Secondaire" / "Statut : Actif" ainsi que
+               les boutons "Filtrer" et de densité, tous purement inertes :
+               voir Resources/Controls/Segmented.axaml pour le style
+               "segment" et Converters/EnumEgalConverter.cs pour le pilotage
+               d'un seul FiltreStatut par 3 RadioButton du même GroupName. -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="1">
+            <RadioButton GroupName="FiltreStatut" Classes="segment" Content="Tous"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutEleve.Tous}}" />
+            <RadioButton GroupName="FiltreStatut" Classes="segment" Content="Actifs"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutEleve.Actifs}}" />
+            <RadioButton GroupName="FiltreStatut" Classes="segment" Content="Inactifs"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutEleve.Inactifs}}" />
+          </StackPanel>
 
           <!-- .table-toolbar-spacer (eleves.html:96) : la colonne étoile du
                Grid ci-dessus en tient déjà lieu, rien à poser dedans. -->
 
           <TextBlock Grid.Column="3" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
-
-          <!-- Bouton de densité (eleves.html:99, aria-pressed="true") :
-               "visuellement actif" au sens de la tâche -> fond
-               SurfaceSunkenBrush posé par-dessus la variante "secondary"
-               (dont le fond par défaut est SurfaceBrush), sans aucune
-               bascule de densité réelle derrière (inerte, comme le permet
-               explicitement l'énoncé). -->
-          <Button Grid.Column="4" Classes="secondary sm icon"
-                  Background="{DynamicResource SurfaceSunkenBrush}"
-                  ToolTip.Tip="Densité confortable">
-            <controls:Icon Data="{DynamicResource IconAttendance}" Size="{DynamicResource IconSm}" />
-          </Button>
         </Grid>
-
-        <!-- .table-filters (eleves.html:103-106) : purement local, aucun
-             rapport avec le chargement Api ci-dessous — fusion du câblage
-             réel de l'ami avec ces 2 chips déjà construites. -->
-        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-          <StackPanel.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space3" />
-          </StackPanel.Margin>
-          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreCycleVisible}" Retire="SurRetraitFiltreCycle">
-            <TextBlock Text="Cycle : Secondaire" />
-          </controls:Chip>
-          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreStatutVisible}" Retire="SurRetraitFiltreStatut">
-            <TextBlock Text="Statut : Actif" />
-          </controls:Chip>
-        </StackPanel>
 
         <!-- Chargement : affiché pendant l'appel GET /api/eleves. -->
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
@@ -304,7 +284,7 @@
                  commentaire de tête de PerformanceListeTests.cs, la garde
                  anti-régression permanente de cette décision. -->
             <ListBox x:Name="ListeEleves"
-                     ItemsSource="{Binding Lignes}"
+                     ItemsSource="{Binding LignesAffichees}"
                      ItemContainerTheme="{StaticResource ConteneurLigneEleve}"
                      Background="Transparent"
                      BorderThickness="0"

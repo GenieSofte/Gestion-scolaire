@@ -126,5 +126,10 @@
         <StyleInclude Source="avares://GenieSoft.Client/Resources/Controls/Avatar.axaml" />
         <StyleInclude Source="avares://GenieSoft.Client/Resources/Controls/DropdownStyles.axaml" />
         <StyleInclude Source="avares://GenieSoft.Client/Resources/Controls/AppShellStyles.axaml" />
+        <!-- Task 3 (segmented control de statut) : Style à sélecteur de
+             classe (RadioButton.segment), donc StyleInclude ici et non
+             ResourceInclude dans Application.Resources — voir le commentaire
+             de tête de Segmented.axaml. -->
+        <StyleInclude Source="avares://GenieSoft.Client/Resources/Controls/Segmented.axaml" />
     </Application.Styles>
 </Application>

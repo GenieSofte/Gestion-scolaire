@@ -9,20 +9,25 @@ using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Eleves;
 
+/// <summary>Les 3 positions du segmented control de statut (Task 3) : Tous,
+/// Actifs, Inactifs — remplace les 2 chips décoratives "Cycle : Secondaire" /
+/// "Statut : Actif" qui ne filtraient jamais rien.</summary>
+public enum FiltreStatutEleve { Tous, Actifs, Inactifs }
+
 /// <summary>
 /// Alimente ElevesListeView avec les élèves réels de l'établissement du
-/// poste (GET /api/eleves via <see cref="ServiceEleves"/>) — fusion du
-/// câblage Api réel avec les chips de filtre visuelles (eleves.html:104-105)
-/// déjà construites : ces deux chips sont purement locales (aucune ligne de
-/// démonstration ne filtrait réellement quoi que ce soit dessus non plus
-/// avant ce câblage), donc rien ne justifiait de les retirer en même temps
-/// que les données en dur. Recherche, tri de colonne, densité et pagination
-/// restent VISUELS SEULEMENT : aucun endpoint ne les prend en charge encore
-/// (voir backend/README.md — aucune liste n'est paginée). Le seul
-/// comportement câblé de bout en bout, en plus du chargement, est la
-/// sélection multiple -> barre de sélection groupée — et, maintenant, le
-/// bouton "Nouvel élève" (<see cref="IDemandeNavigation"/>, même contrat
-/// qu'AppShell.NavigationDemandee).
+/// poste (GET /api/eleves via <see cref="ServiceEleves"/>). Task 3 a retiré
+/// les 2 chips décoratives "Cycle : Secondaire" / "Statut : Actif" (aucune
+/// ne filtrait quoi que ce soit) au profit d'un vrai filtre à 3 positions
+/// (<see cref="FiltreStatut"/>) qui pilote <see cref="LignesAffichees"/>,
+/// la collection réellement liée par la ListBox — <see cref="Lignes"/> reste
+/// la source de vérité complète, jamais filtrée elle-même. Recherche, tri de
+/// colonne, densité et pagination restent VISUELS SEULEMENT : aucun endpoint
+/// ne les prend en charge encore (voir backend/README.md — aucune liste
+/// n'est paginée). Le seul autre comportement câblé de bout en bout, en plus
+/// du chargement et du filtre, est la sélection multiple -> barre de
+/// sélection groupée — et le bouton "Nouvel élève"
+/// (<see cref="IDemandeNavigation"/>, même contrat qu'AppShell.NavigationDemandee).
 /// </summary>
 public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -30,6 +35,45 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     private readonly IStatutEleveRepository _serviceStatutsEleves;
 
     public ObservableCollection<EleveLigne> Lignes { get; } = [];
+
+    /// <summary>Sous-ensemble de <see cref="Lignes"/> retenu par
+    /// <see cref="FiltreStatut"/> — c'est cette collection, et non
+    /// <see cref="Lignes"/>, qu'ItemsSource de la ListBox lie désormais.</summary>
+    public ObservableCollection<EleveLigne> LignesAffichees { get; } = [];
+
+    /// <summary>Position du segmented control de statut (Tous/Actifs/Inactifs,
+    /// eleves.html:103-106 revu Task 3). Recalcule <see cref="LignesAffichees"/>
+    /// à chaque changement.</summary>
+    [ObservableProperty]
+    public partial FiltreStatutEleve FiltreStatut { get; set; } = FiltreStatutEleve.Tous;
+
+    partial void OnFiltreStatutChanged(FiltreStatutEleve value) => AppliquerFiltre();
+
+    private void AppliquerFiltre()
+    {
+        var visibles = FiltreStatut switch
+        {
+            FiltreStatutEleve.Actifs => Lignes.Where(l => l.Actif),
+            FiltreStatutEleve.Inactifs => Lignes.Where(l => !l.Actif),
+            _ => Lignes.AsEnumerable(),
+        };
+
+        LignesAffichees.Clear();
+        foreach (var ligne in visibles) LignesAffichees.Add(ligne);
+    }
+
+    /// <summary>Stub de compilation UNIQUEMENT : le plan (ledger SDD,
+    /// progress.md) prévoit que le test
+    /// "LeBlocAttentionMontreLesInactifsQuelQueSoitLeFiltreActif" de
+    /// ElevesListeViewModelFiltreTests référence dès la Task 3 ce membre que
+    /// seule la Task 5 implémente réellement (bloc d'attention : élèves
+    /// récemment archivés, visible quel que soit FiltreStatut) — le test est
+    /// marqué [Fact(Skip = "Implémenté en Task 5")], mais Skip n'empêche que
+    /// l'EXÉCUTION, pas la compilation ; sans ce membre l'assembly de test ne
+    /// compile pas du tout. Toujours vide ici à dessein : aucune logique de
+    /// Task 5 n'est anticipée, seule la Task 5 doit remplir cette collection
+    /// et dé-skipper le test.</summary>
+    public ObservableCollection<EleveLigne> ElevesArchivesRecemment { get; } = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
@@ -51,16 +95,6 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     /// aucune ligne (aucun endpoint de recherche encore).</summary>
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
-
-    /// <summary>Chip "Cycle : Secondaire" (eleves.html:104). Purement locale
-    /// et sans rapport avec l'Api : son retrait reste visuel, comme avant le
-    /// câblage réel de la liste elle-même.</summary>
-    [ObservableProperty]
-    public partial bool FiltreCycleVisible { get; set; } = true;
-
-    /// <summary>Chip "Statut : Actif" (eleves.html:105), même remarque.</summary>
-    [ObservableProperty]
-    public partial bool FiltreStatutVisible { get; set; } = true;
 
     /// <summary>Nombre de lignes actuellement cochées. Recalculé par
     /// <see cref="RecalculerSelection"/> à chaque changement de
@@ -142,6 +176,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
             EstChargement = false;
             MettreAJourTextesCompteur();
             OnPropertyChanged(nameof(ToutSelectionne));
+            AppliquerFiltre();
         }
     }
 
@@ -163,12 +198,6 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         NombreSelectionnes = Lignes.Count(l => l.EstSelectionne);
         OnPropertyChanged(nameof(ToutSelectionne));
     }
-
-    [RelayCommand]
-    private void RetirerFiltreCycle() => FiltreCycleVisible = false;
-
-    [RelayCommand]
-    private void RetirerFiltreStatut() => FiltreStatutVisible = false;
 
     /// <summary>eleves.html:395, data-bulk-clear : décoche toutes les lignes,
     /// ce qui referme la barre par le même chemin que n'importe quel
