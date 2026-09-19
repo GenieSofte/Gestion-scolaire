@@ -13,4 +13,6 @@ public interface IEleveRepository
 {
     Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct);
     Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct);
+    /// <summary>Change le statut d'un élève (POST /api/eleves/{id}/changer-statut).</summary>
+    Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct);
 }

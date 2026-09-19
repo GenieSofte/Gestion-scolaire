@@ -4,6 +4,7 @@ using System.Linq;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GenieSoft.Client.Controls;
+using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Auth;
 using GenieSoft.Client.Views;
 using GenieSoft.Client.Views.Auth;
@@ -231,6 +232,12 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial object? EcranActuel { get; set; }
 
+    /// <summary>Relai en lecture de ServiceModal.Instance.ModalActif — voir
+    /// docs/superpowers/specs/2026-09-18-modal-host-avalonia-design.md. Pas
+    /// un [ObservableProperty] : la valeur vit dans ServiceModal, ce
+    /// relai se contente de notifier MainView quand elle change.</summary>
+    public object? ModalActif => ServiceModal.Instance.ModalActif;
+
     public MainViewModel()
     {
         _ecranParCleNav = new Dictionary<string, EntreeEcran>
@@ -257,6 +264,12 @@ public partial class MainViewModel : ViewModelBase
             ["classes-nouveau"] = TrouverEcran("Nouvelle classe"),
             ["matieres-nouveau"] = TrouverEcran("Nouvelle matière"),
             ["utilisateurs-nouveau"] = TrouverEcran("Nouvel utilisateur"),
+        };
+
+        ServiceModal.Instance.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ServiceModal.ModalActif))
+                OnPropertyChanged(nameof(ModalActif));
         };
 
         EcranSelectionne = Ecrans[0];
