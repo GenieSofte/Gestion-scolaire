@@ -88,6 +88,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     /// met à jour cette propriété et ouvre/déplace le volet. Null referme le
     /// volet (voir <see cref="FermerConsultationCommand"/>).</summary>
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OuvrirFicheCompleteCommand))]
     public partial EleveLigne? LigneConsultee { get; set; }
 
     /// <summary>Referme le volet de consultation (bouton "X" du volet).</summary>
