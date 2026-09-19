@@ -58,12 +58,15 @@ public sealed partial class ConfirmationViewModel : ModalViewModelBase<bool>
         {
             MessageErreur = ex.Message;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_annulationEnCours?.IsCancellationRequested == true)
         {
             // Annulation demandée par l'utilisateur (voir Annuler ci-dessous) :
             // la modal reste ouverte, sans message d'échec — un deuxième clic
             // sur Annuler la fermera pour de bon puisque EstEnCours redevient
-            // faux dans le finally ci-dessous.
+            // faux dans le finally ci-dessous. Le filtre `when` exclut le
+            // TaskCanceledException d'un timeout HttpClient (annulation non
+            // demandée par l'utilisateur) : celui-ci tombe dans le catch
+            // générique ci-dessous, avec le bon message d'échec.
             MessageErreur = "Action annulée.";
         }
         catch (Exception ex)
