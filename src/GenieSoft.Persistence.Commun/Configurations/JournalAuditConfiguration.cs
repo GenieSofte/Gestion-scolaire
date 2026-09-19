@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class JournalAuditConfiguration : IEntityTypeConfiguration<JournalAudit>
 {
@@ -22,6 +22,7 @@ public sealed class JournalAuditConfiguration : IEntityTypeConfiguration<Journal
         builder.Property(j => j.Horodatage).HasColumnName("horodatage").IsRequired();
         builder.Property(j => j.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Ignore(j => j.DateModification);
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(j => new { j.EtablissementId, j.Horodatage });
         builder.HasIndex(j => new { j.EtablissementId, j.TypeEntite, j.EntiteId });

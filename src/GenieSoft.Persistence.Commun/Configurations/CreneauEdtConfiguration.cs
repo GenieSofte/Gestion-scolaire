@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class CreneauEdtConfiguration : IEntityTypeConfiguration<CreneauEdt>
 {
@@ -22,6 +22,7 @@ public sealed class CreneauEdtConfiguration : IEntityTypeConfiguration<CreneauEd
         builder.Property(c => c.Salle).HasColumnName("salle").HasMaxLength(100);
         builder.Property(c => c.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(c => c.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(c => new { c.EtablissementId, c.ClasseId });
         builder.HasIndex(c => new { c.EnseignantId, c.JourSemaine });

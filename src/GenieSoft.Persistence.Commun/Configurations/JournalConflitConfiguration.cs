@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class JournalConflitConfiguration : IEntityTypeConfiguration<JournalConflit>
 {
@@ -24,6 +24,7 @@ public sealed class JournalConflitConfiguration : IEntityTypeConfiguration<Journ
         builder.Property(c => c.JournalAuditId).HasColumnName("journal_audit_id");
         builder.Ignore(c => c.DateCreation);
         builder.Property(c => c.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(c => new { c.EtablissementId, c.Statut });
 

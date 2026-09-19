@@ -232,4 +232,26 @@ public class GenieSoftLocalDbContextTests
             File.Delete(cheminFichier);
         }
     }
+
+    [Fact]
+    public async Task Le_contexte_local_persiste_un_appareil()
+    {
+        var (contexte, cheminFichier) = await CreerContexteAsync();
+        try
+        {
+            var etablissementId = Guid.NewGuid();
+            var appareil = new Appareil(etablissementId, "Tablette de test", "Android");
+            contexte.Appareils.Add(appareil);
+
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal(1, await contexte.Appareils.CountAsync(
+                a => a.NomAppareil == "Tablette de test", TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(cheminFichier);
+        }
+    }
 }

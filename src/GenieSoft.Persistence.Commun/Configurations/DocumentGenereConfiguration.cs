@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class DocumentGenereConfiguration : IEntityTypeConfiguration<DocumentGenere>
 {
@@ -19,6 +19,7 @@ public sealed class DocumentGenereConfiguration : IEntityTypeConfiguration<Docum
         builder.Property(d => d.GenerePar).HasColumnName("genere_par");
         builder.Property(d => d.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(d => d.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(d => new { d.EtablissementId, d.EleveId });
 

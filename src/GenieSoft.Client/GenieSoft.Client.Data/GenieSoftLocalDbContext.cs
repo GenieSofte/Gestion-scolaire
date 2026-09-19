@@ -22,7 +22,10 @@ namespace GenieSoft.Client.Data;
 /// PeriodeFrais, ModePaiement, Echeancier, Recu, Paiement,
 /// SyntheseFinanciereEleve — feuille de route de synchronisation, étape 5)
 /// et les 4 entités de bulletins (GabaritBulletin, Bulletin, LigneBulletin,
-/// SyntheseBulletin).
+/// SyntheseBulletin) et les 6 entités d'emploi du temps et diverses
+/// (CreneauEdt, DocumentGenere, JournalAudit, JournalSynchronisation,
+/// JournalConflit, Appareil) — ce dernier lot clôt le sous-projet de
+/// généralisation du registre de synchronisation (57 entités au total).
 /// Réutilise leurs configurations ET
 /// HorodatageChampsInterceptor tels quels depuis GenieSoft.Persistence.Commun :
 /// c'est le MÊME code de mapping et le MÊME mécanisme de suivi des
@@ -81,6 +84,12 @@ public sealed class GenieSoftLocalDbContext : DbContext
     public DbSet<Bulletin> Bulletins => Set<Bulletin>();
     public DbSet<LigneBulletin> LignesBulletin => Set<LigneBulletin>();
     public DbSet<SyntheseBulletin> SynthesesBulletin => Set<SyntheseBulletin>();
+    public DbSet<CreneauEdt> CreneauxEdt => Set<CreneauEdt>();
+    public DbSet<DocumentGenere> DocumentsGeneres => Set<DocumentGenere>();
+    public DbSet<JournalAudit> JournauxAudit => Set<JournalAudit>();
+    public DbSet<JournalSynchronisation> JournauxSynchronisation => Set<JournalSynchronisation>();
+    public DbSet<JournalConflit> JournauxConflit => Set<JournalConflit>();
+    public DbSet<Appareil> Appareils => Set<Appareil>();
     public DbSet<ChangementSortant> ChangementsSortants => Set<ChangementSortant>();
 
     /// <summary>
@@ -105,9 +114,10 @@ public sealed class GenieSoftLocalDbContext : DbContext
     /// relationnel (Eleve, les 5 entités d'authentification, les 11
     /// entités de structure scolaire, les 15 entités d'élèves et vie
     /// scolaire, les 8 entités de notes et évaluations, les 7 entités de
-    /// finances et les 4 entités de bulletins — la généralisation au reste du graphe est une étape
-    /// ultérieure de la feuille de route de synchronisation), la table
-    /// parente Etablissement n'est jamais
+    /// finances, les 4 entités de bulletins et les 6 entités d'emploi du
+    /// temps et diverses — ce lot clôt le sous-projet de généralisation du
+    /// registre de synchronisation, avec 57 entités couvertes au total), la
+    /// table parente Etablissement n'est jamais
     /// peuplée ici : l'intégrité référentielle complète reste la
     /// responsabilité du serveur, pas de ce cache local partiel.</summary>
     public static DbContextOptions<GenieSoftLocalDbContext> CreerOptions(string cheminFichier) =>
@@ -177,6 +187,12 @@ public sealed class GenieSoftLocalDbContext : DbContext
         modelBuilder.ApplyConfiguration(new BulletinConfiguration());
         modelBuilder.ApplyConfiguration(new LigneBulletinConfiguration());
         modelBuilder.ApplyConfiguration(new SyntheseBulletinConfiguration());
+        modelBuilder.ApplyConfiguration(new CreneauEdtConfiguration());
+        modelBuilder.ApplyConfiguration(new DocumentGenereConfiguration());
+        modelBuilder.ApplyConfiguration(new JournalAuditConfiguration());
+        modelBuilder.ApplyConfiguration(new JournalSynchronisationConfiguration());
+        modelBuilder.ApplyConfiguration(new JournalConflitConfiguration());
+        modelBuilder.ApplyConfiguration(new AppareilConfiguration());
         modelBuilder.Entity<ChangementSortant>(builder =>
         {
             builder.ToTable("changement_sortant");

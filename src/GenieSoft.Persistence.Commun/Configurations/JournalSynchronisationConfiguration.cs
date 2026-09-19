@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class JournalSynchronisationConfiguration : IEntityTypeConfiguration<JournalSynchronisation>
 {
@@ -20,6 +20,7 @@ public sealed class JournalSynchronisationConfiguration : IEntityTypeConfigurati
         builder.Property(j => j.Statut).HasColumnName("statut").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Ignore(j => j.DateCreation);
         builder.Property(j => j.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(j => new { j.EtablissementId, j.AppareilId });
 
