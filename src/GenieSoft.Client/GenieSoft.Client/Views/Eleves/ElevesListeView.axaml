@@ -303,7 +303,8 @@
                  (VirtualizingStackPanel), jamais un ItemsControl nu — voir le
                  commentaire de tête de PerformanceListeTests.cs, la garde
                  anti-régression permanente de cette décision. -->
-            <ListBox ItemsSource="{Binding Lignes}"
+            <ListBox x:Name="ListeEleves"
+                     ItemsSource="{Binding Lignes}"
                      ItemContainerTheme="{StaticResource ConteneurLigneEleve}"
                      Background="Transparent"
                      BorderThickness="0"
@@ -391,6 +392,27 @@
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconIdCard}" />
                                     <TextBlock Text="Carte scolaire" />
+                                  </StackPanel>
+                                </Button>
+                                <!-- Archiver (preuve du ModalHost, task-7) : le
+                                     DataContext ambiant ici est l'EleveLigne de
+                                     la ligne (pour CommandParameter="{Binding}"),
+                                     pas ElevesListeViewModel — et $parent[...]
+                                     ne peut pas remonter jusque là car ce Button
+                                     vit dans le Popup d'un Flyout, hors de
+                                     l'arbre visuel/logique de la ListBox. Même
+                                     patron déjà éprouvé dans ce fichier pour ce
+                                     cas exact (PresencesView.axaml:620,
+                                     ParametresView.axaml:597) : ElementName sur
+                                     la ListBox nommée + cast explicite du
+                                     DataContext, requis car DataContext est
+                                     typé object pour les compiled bindings. -->
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:ElevesListeViewModel)DataContext).ArchiverCommand, ElementName=ListeEleves}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconTrash}" />
+                                    <TextBlock Text="Archiver" />
                                   </StackPanel>
                                 </Button>
                               </StackPanel>
