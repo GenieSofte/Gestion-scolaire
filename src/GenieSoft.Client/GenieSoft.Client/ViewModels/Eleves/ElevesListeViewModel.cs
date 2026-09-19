@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Eleves;
 
@@ -132,6 +133,10 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
             }
         }
         catch (AppelApiEchoueException ex)
+        {
+            ErreurChargement = ex.Message;
+        }
+        catch (DomainException ex)
         {
             ErreurChargement = ex.Message;
         }

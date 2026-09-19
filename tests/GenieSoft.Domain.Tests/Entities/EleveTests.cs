@@ -55,6 +55,70 @@ public class EleveTests
     }
 
     [Fact]
+    public void Constructeur_refuse_un_numero_matricule_de_plus_de_50_caracteres()
+    {
+        var statutId = Guid.NewGuid();
+        var date = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+        var matriculeTropLong = new string('A', 51);
+
+        Assert.Throws<DomainException>(() => new Eleve(Guid.NewGuid(), matriculeTropLong, "Fatima", "Souley", date, statutId));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_numero_matricule_de_exactement_50_caracteres()
+    {
+        var statutId = Guid.NewGuid();
+        var date = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+        var matriculeLimite = new string('A', 50);
+
+        var eleve = new Eleve(Guid.NewGuid(), matriculeLimite, "Fatima", "Souley", date, statutId);
+
+        Assert.Equal(matriculeLimite, eleve.NumeroMatricule);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_prenom_de_plus_de_100_caracteres()
+    {
+        var statutId = Guid.NewGuid();
+        var date = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+        var prenomTropLong = new string('A', 101);
+
+        Assert.Throws<DomainException>(() => new Eleve(Guid.NewGuid(), "MAT-001", prenomTropLong, "Souley", date, statutId));
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_de_plus_de_100_caracteres()
+    {
+        var statutId = Guid.NewGuid();
+        var date = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+        var nomTropLong = new string('A', 101);
+
+        Assert.Throws<DomainException>(() => new Eleve(Guid.NewGuid(), "MAT-001", "Fatima", nomTropLong, date, statutId));
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_sexe_de_plus_de_10_caracteres()
+    {
+        var statutId = Guid.NewGuid();
+        var date = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+        var sexeTropLong = new string('A', 11);
+
+        Assert.Throws<DomainException>(() => new Eleve(Guid.NewGuid(), "MAT-001", "Fatima", "Souley", date, statutId, sexeTropLong));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_sexe_de_exactement_10_caracteres()
+    {
+        var statutId = Guid.NewGuid();
+        var date = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+        var sexeLimite = new string('A', 10);
+
+        var eleve = new Eleve(Guid.NewGuid(), "MAT-001", "Fatima", "Souley", date, statutId, sexeLimite);
+
+        Assert.Equal(sexeLimite, eleve.Sexe);
+    }
+
+    [Fact]
     public void Constructeur_avec_id_explicite_conserve_lidentifiant_fourni()
     {
         var idImpose = Guid.NewGuid();

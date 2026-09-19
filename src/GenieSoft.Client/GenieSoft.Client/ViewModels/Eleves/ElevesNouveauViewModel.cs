@@ -8,6 +8,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
+using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.ViewModels.Eleves;
 
@@ -204,6 +206,10 @@ public partial class ElevesNouveauViewModel : ViewModelBase
         {
             StatutFormulaire = $"Impossible de charger les statuts d'élève : {ex.Message}";
         }
+        catch (DomainException ex)
+        {
+            StatutFormulaire = ex.Message;
+        }
         finally
         {
             EstChargementStatuts = false;
@@ -267,6 +273,14 @@ public partial class ElevesNouveauViewModel : ViewModelBase
         catch (AppelApiEchoueException ex)
         {
             StatutFormulaire = ex.Message;
+        }
+        catch (DomainException ex)
+        {
+            StatutFormulaire = ex.Message;
+        }
+        catch (DbUpdateException)
+        {
+            StatutFormulaire = "Ce numéro matricule est déjà utilisé.";
         }
         finally
         {
