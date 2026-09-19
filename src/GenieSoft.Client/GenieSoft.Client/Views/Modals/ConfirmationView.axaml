@@ -1,0 +1,130 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.ConfirmationView"
+             x:DataType="vm:ConfirmationViewModel">
+  <!-- Uniquement la carte : le fond semi-transparent plein écran est posé
+       par l'overlay de MainView.axaml (Task 5), jamais ici — cette vue doit
+       rester réutilisable si un jour une modal s'affiche autrement.
+
+       Background/CornerRadius : SurfaceRaisedBrush + RadiusFloat, pas
+       SurfaceBrush + un rayon inventé. C'est la paire que GalerieTokensView
+       (Views/GalerieTokensView.axaml:109-126) démontre elle-même pour
+       ShadowFloat ET ShadowModal — "surfaces flottantes uniquement" — et
+       cette vue est la toute première consommatrice réelle de ShadowModal
+       hors de cette page de démonstration. RadiusCard (10) reste réservé
+       aux cartes posées dans le flux de la page (ElevesFicheView, etc.), pas
+       aux surfaces qui flottent par-dessus. Largeur : ModalW (480), le seul
+       jeton nommé pour une largeur de modale — pas de littéral 420 inventé ;
+       le message d'exemple le plus long du brief tient confortablement sur
+       3 lignes à cette largeur, donc pas besoin de Min/MaxWidth avec
+       ModalWLg (réservé à une catégorie de modale réellement plus grande,
+       aucune preuve dans le code existant qu'il faille l'emprunter ici). -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel>
+      <!-- Titre : Classes="h4" (brief) n'existe pas dans Resources/Text.axaml
+           — les 9 classes réelles sont page-title/section-title/card-title/
+           body/small/xs/stat/muted/faint. "card-title" (TextMd 16/SemiBold)
+           est la classe déjà employée partout ailleurs (ElevesFicheView,
+           etc.) pour le titre d'une carte ; cette modal EST une carte. -->
+      <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space2" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <!-- Message : Classes="body" ajoutée (absente du brief) pour fixer
+           explicitement TextBase/LeadingBase plutôt que de dépendre du
+           défaut non stylé du contrôle — convention systématique du reste
+           du projet (TableauDeBordView, etc. : tout paragraphe porte sa
+           classe de texte). Foreground muet pour distinguer du titre. -->
+      <TextBlock Text="{Binding Message}" Classes="body" TextWrapping="Wrap" Foreground="{DynamicResource InkMutedBrush}">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space6" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <!-- Erreur inline : la modal reste ouverte, l'utilisateur peut
+           réessayer (voir ConfirmationViewModel.ConfirmerAsync). Remplace le
+           TextBlock nu du brief par controls:Banner Classes="danger" — le
+           composant que ConnexionView (#auth-error) utilise déjà pour
+           exactement ce cas (échec d'un appel réseau déclenché par un
+           formulaire, message inline, l'utilisateur peut recommencer) :
+           icône + fond DangerTintBrush + texte DangerBrush, plutôt qu'un
+           TextBlock coloré isolé sans support visuel. Title omis (aucun
+           second niveau de message côté ConfirmationViewModel), seul Text
+           est relié à MessageErreur. -->
+      <controls:Banner Classes="danger"
+                        IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding MessageErreur}">
+        <controls:Banner.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </controls:Banner.Margin>
+      </controls:Banner>
+
+      <!-- Ordre Annuler puis Confirmer, aligné à droite : convention déjà en
+           place partout ailleurs (ElevesNouveauView, EnseignantsNouveauView,
+           MatieresNouveauView, UtilisateursNouveauView, InscriptionsNouveauView,
+           ClassesNouveauView — bouton d'annulation à gauche, action
+           principale à droite), donc reprise telle quelle ici.
+
+           IsEnabled explicite sur les DEUX boutons pendant EstEnCours :
+           AsyncRelayCommand (CommunityToolkit.Mvvm 8.4.2, [RelayCommand] sur
+           une méthode async sans option) refuse déjà lui-même l'exécution
+           concurrente par défaut (AllowConcurrentExecutions=false), donc
+           ConfirmerCommand.CanExecute serait de toute façon faux pendant
+           l'exécution — mais s'appuyer uniquement sur ce défaut implicite du
+           générateur de code serait fragile et invisible à la lecture du
+           XAML. Le lier explicitement à !EstEnCours, comme AnnulerCommand et
+           comme tous les boutons de soumission des vues *NouveauView, rend
+           l'intention explicite et protège si la commande change un jour.
+
+           IsCancel="True" sur Annuler (Échap ferme/annule) : propriété
+           réelle d'Avalonia.Controls.Button (vérifiée dans
+           Avalonia.Controls.xml 12.1.2, jamais utilisée ailleurs dans ce
+           projet faute de vraie modale avant celle-ci) — comportement
+           attendu de toute boîte de dialogue, sans rapport avec EstDestructif.
+
+           IsDefault conditionnel : sur une action destructive, Entrée ne
+           doit jamais déclencher la confirmation par accident. Quand
+           EstDestructif est vrai, IsDefault bascule sur Annuler (Entrée
+           annule, comme Échap) plutôt que sur Confirmer ; quand l'action
+           n'est pas destructive, Confirmer redevient l'action par défaut
+           (Entrée confirme), comme le fait déjà tout bouton "primary" de
+           formulaire ailleurs dans ce projet (ConnexionView, etc.). -->
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="{Binding TexteAnnuler}"
+                Classes="secondary"
+                Command="{Binding AnnulerCommand}"
+                IsEnabled="{Binding !EstEnCours}"
+                IsCancel="True"
+                IsDefault="{Binding EstDestructif}" />
+        <Button Content="{Binding TexteConfirmer}"
+                Classes.primary="{Binding !EstDestructif}"
+                Classes.destructive="{Binding EstDestructif}"
+                Classes.loading="{Binding EstEnCours}"
+                Command="{Binding ConfirmerCommand}"
+                IsEnabled="{Binding !EstEnCours}"
+                IsDefault="{Binding !EstDestructif}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>
