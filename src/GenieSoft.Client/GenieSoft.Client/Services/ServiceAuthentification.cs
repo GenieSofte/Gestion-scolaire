@@ -9,7 +9,13 @@ using GenieSoft.Client.Configuration;
 namespace GenieSoft.Client.Services;
 
 /// <summary>Levée quand l'Api refuse la connexion (identifiants invalides, compte verrouillé/désactivé, etc.).</summary>
-public sealed class ConnexionEchoueeException(string message) : Exception(message);
+public class ConnexionEchoueeException(string message) : Exception(message);
+
+/// <summary>Levée spécifiquement quand le serveur est injoignable (pas un
+/// rejet applicatif) — permet à ConnexionViewModel de ne tenter le repli
+/// local (ServiceAuthLocale) que dans ce cas précis, jamais sur un rejet
+/// explicite d'identifiants.</summary>
+public sealed class ConnexionReseauIndisponibleException(string message) : ConnexionEchoueeException(message);
 
 /// <summary>Corps de la requête POST /api/auth/login (voir backend/README.md, section Authentification).</summary>
 internal sealed record RequeteConnexion(string NomUtilisateur, string MotDePasse, Guid EtablissementId);
@@ -42,7 +48,7 @@ public sealed class ServiceAuthentification : ServiceApiBase, IServiceAuthentifi
         }
         catch (HttpRequestException)
         {
-            throw new ConnexionEchoueeException("Impossible de joindre le serveur. Vérifiez votre connexion.");
+            throw new ConnexionReseauIndisponibleException("Impossible de joindre le serveur. Vérifiez votre connexion.");
         }
 
         if (!reponse.IsSuccessStatusCode)
@@ -55,5 +61,22 @@ public sealed class ServiceAuthentification : ServiceApiBase, IServiceAuthentifi
             ?? throw new ConnexionEchoueeException("Réponse du serveur invalide.");
 
         SessionUtilisateur.Ouvrir(resultat.Token, resultat.UtilisateurId, resultat.NomComplet, resultat.Permissions);
+
+        // Best-effort : la connexion en ligne a déjà réussi (SessionUtilisateur
+        // est déjà ouvert juste au-dessus) — un échec d'écriture du cache local
+        // (disque plein, dossier en lecture seule…) ne doit jamais transformer
+        // une connexion réussie en échec signalé à l'utilisateur. Sans ce
+        // cache, la synchronisation en tâche de fond restera simplement
+        // inactive jusqu'à la prochaine connexion en ligne réussie — dégradé,
+        // pas bloquant.
+        try
+        {
+            await using var contexteLocal = GenieSoft.Client.Data.GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+            await new GenieSoft.Client.Data.GestionnaireSessionLocale(contexteLocal)
+                .EnregistrerAsync(resultat.Token, ConfigurationClient.Actuelle.EtablissementId, resultat.UtilisateurId, ct);
+        }
+        catch (Exception) when (ct.IsCancellationRequested is false)
+        {
+        }
     }
 }

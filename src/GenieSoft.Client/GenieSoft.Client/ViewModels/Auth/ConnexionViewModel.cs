@@ -27,30 +27,22 @@ public partial class ConnexionViewModel : ViewModelBase
         "Vérifiez la saisie ou utilisez « Mot de passe oublié ». Après 5 tentatives, l'accès est bloqué 15 minutes.";
 
     private readonly IServiceAuthentification _serviceAuthentification;
+    private readonly IServiceAuthentification _serviceAuthLocaleDeRepli;
 
     /// <summary>
-    /// Chemin par défaut : <see cref="ServiceAuthentification"/>, c'est-à-dire
-    /// l'authentification en ligne via l'Api, qui rapporte un JWT et le dépose
-    /// dans <see cref="SessionUtilisateur"/>. C'est ce jeton que
-    /// <c>ServiceApiBase</c> attache en <c>Authorization: Bearer</c> : sans lui,
-    /// les écrans qui ne se gardent que sur <c>SessionUtilisateur.EstConnecte</c>
-    /// passeraient leur garde puis se feraient refuser par le serveur (401).
-    ///
-    /// <see cref="ServiceAuthLocale"/> (authentification hors-ligne contre la
-    /// base SQLite locale) existe, est entièrement testé et reste disponible —
-    /// il n'est simplement PAS encore câblé comme défaut : il ouvre une session
-    /// sans jeton, et rien en production n'alimente encore la base locale. Il
-    /// sera activé par un chantier ultérieur, une fois le flux de premier
-    /// lancement / d'approvisionnement par synchronisation en place. Ce n'est
-    /// donc pas du code mort, mais du code en attente de branchement.
+    /// Chemin par défaut : tente <see cref="ServiceAuthentification"/> (en
+    /// ligne) en premier ; si le serveur est injoignable (pas un rejet
+    /// explicite d'identifiants), se replie automatiquement sur
+    /// <see cref="ServiceAuthLocale"/> — voir <see cref="SeConnecter"/>.
     /// </summary>
-    public ConnexionViewModel() : this(new ServiceAuthentification())
+    public ConnexionViewModel() : this(new ServiceAuthentification(), new ServiceAuthLocale())
     {
     }
 
-    public ConnexionViewModel(IServiceAuthentification serviceAuthentification)
+    public ConnexionViewModel(IServiceAuthentification serviceAuthentification, IServiceAuthentification serviceAuthLocaleDeRepli)
     {
         _serviceAuthentification = serviceAuthentification;
+        _serviceAuthLocaleDeRepli = serviceAuthLocaleDeRepli;
     }
 
     /// <summary>Levé une fois la session ouverte avec succès. Évènement .NET
@@ -111,7 +103,15 @@ public partial class ConnexionViewModel : ViewModelBase
         ConnexionEnCours = true;
         try
         {
-            await _serviceAuthentification.SeConnecterAsync(Identifiant, MotDePasse, CancellationToken.None);
+            try
+            {
+                await _serviceAuthentification.SeConnecterAsync(Identifiant, MotDePasse, CancellationToken.None);
+            }
+            catch (ConnexionReseauIndisponibleException)
+            {
+                await _serviceAuthLocaleDeRepli.SeConnecterAsync(Identifiant, MotDePasse, CancellationToken.None);
+            }
+
             ConnexionReussie?.Invoke(this, EventArgs.Empty);
         }
         catch (ConnexionEchoueeException ex)

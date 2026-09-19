@@ -126,6 +126,18 @@ public sealed class GenieSoftLocalDbContext : DbContext
             .UseSqlite($"Data Source={cheminFichier};Foreign Keys=False")
             .Options;
 
+    /// <summary>Ouvre (ou crée) la base locale au chemin standard de ce
+    /// poste — utilisé par tout code qui a besoin d'un accès ponctuel à la
+    /// base locale sans configuration particulière (ServiceAuthLocale,
+    /// ServiceAuthentification pour la mise en cache du jeton).</summary>
+    public static GenieSoftLocalDbContext OuvrirBaseParDefaut()
+    {
+        var chemin = Path.Combine(AppContext.BaseDirectory, "geniesoft-local.db");
+        var contexte = new GenieSoftLocalDbContext(CreerOptions(chemin));
+        contexte.Database.EnsureCreated();
+        return contexte;
+    }
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         // HorodatageChampsInterceptor DOIT être enregistré avant

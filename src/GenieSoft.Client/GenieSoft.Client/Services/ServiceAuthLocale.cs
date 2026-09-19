@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -66,13 +65,7 @@ public sealed class ServiceAuthLocale : IServiceAuthentification
         _uow = uow;
     }
 
-    private static GenieSoftLocalDbContext CreerContexteLocal()
-    {
-        var chemin = Path.Combine(AppContext.BaseDirectory, "geniesoft-local.db");
-        var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
-        contexte.Database.EnsureCreated();
-        return contexte;
-    }
+    private static GenieSoftLocalDbContext CreerContexteLocal() => GenieSoftLocalDbContext.OuvrirBaseParDefaut();
 
     public async Task SeConnecterAsync(string nomUtilisateur, string motDePasse, CancellationToken ct)
     {
