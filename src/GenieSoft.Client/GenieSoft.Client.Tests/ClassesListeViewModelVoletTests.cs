@@ -15,26 +15,73 @@ namespace GenieSoft.Client.Tests;
 /// ClassesListeView.axaml.cs, un ItemsControl n'a pas de SelectedItem),
 /// OuvrirFicheCompleteCommand pose ContexteFicheClasse.Prochain puis demande
 /// la navigation "classes-fiche", et ClassesFicheViewModel consomme ce
-/// contexte pour afficher l'identité réelle.
+/// contexte pour afficher l'identité réelle. Couvre aussi le calcul
+/// titulaire/effectif (même jour, voir le commentaire de tête de ClasseCarte)
+/// à partir des affectations d'enseignants et des inscriptions.
 /// </summary>
 public class ClassesListeViewModelVoletTests
 {
+    private static readonly Guid IdClasse = Guid.NewGuid();
+    private static readonly Guid IdEnseignant = Guid.NewGuid();
+    private static readonly Guid IdMatiere = Guid.NewGuid();
+
     private sealed class FakeClasseRepository : IClasseRepository
     {
         public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<ClasseApiDto>>(
             [
-                new ClasseApiDto(Guid.NewGuid(), "6ème A", Guid.NewGuid(), null, Guid.NewGuid(), 40, CycleApi.College, TypeEnseignementApi.General),
+                new ClasseApiDto(IdClasse, "6ème A", Guid.NewGuid(), null, Guid.NewGuid(), 2, CycleApi.College, TypeEnseignementApi.General),
             ]);
 
         public Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct)
             => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
+    private sealed class FakeAffectationRepository : IAffectationEnseignantRepository
+    {
+        public Task<IReadOnlyList<AffectationEnseignantApiDto>> ObtenirAffectationsEnseignantsAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<AffectationEnseignantApiDto>>(
+            [
+                new AffectationEnseignantApiDto(Guid.NewGuid(), IdEnseignant, IdClasse, IdMatiere, Guid.NewGuid(), null, null, ProfesseurPrincipal: true),
+            ]);
+    }
+
+    private sealed class FakeInscriptionRepository : IInscriptionRepository
+    {
+        public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<InscriptionApiDto>>(
+            [
+                new InscriptionApiDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), IdClasse, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive),
+            ]);
+
+        public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
+    private sealed class FakeMatiereRepository : IMatiereRepository
+    {
+        public Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<MatiereApiDto>>([new MatiereApiDto(IdMatiere, "Mathématiques", null)]);
+
+        public Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
+    private sealed class FakeEnseignantRepository : IEnseignantRepository
+    {
+        public Task<IReadOnlyList<EnseignantApiDto>> ObtenirEnseignantsAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<EnseignantApiDto>>([new EnseignantApiDto(IdEnseignant, "Halima", "Issoufou", Guid.NewGuid(), true)]);
+
+        public Task<Guid> CreerEnseignantAsync(CreerEnseignantApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
     private static ClassesListeViewModel CreerViewModelConnecte()
     {
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-        return new ClassesListeViewModel(new FakeClasseRepository());
+        return new ClassesListeViewModel(
+            new FakeClasseRepository(), new FakeAffectationRepository(), new FakeInscriptionRepository(),
+            new FakeMatiereRepository(), new FakeEnseignantRepository());
     }
 
     [Fact]
@@ -87,6 +134,7 @@ public class ClassesListeViewModelVoletTests
             var ficheVm = new ClassesFicheViewModel();
             Assert.Equal(carte.Nom, ficheVm.NomAffiche);
             Assert.Equal(carte.TypeEnseignementLibelle, ficheVm.TypeAffiche);
+            Assert.Equal(carte.TexteEffectif, ficheVm.EffectifAffiche);
             Assert.Null(ContexteFicheClasse.Prochain);
         }
         finally
@@ -94,5 +142,24 @@ public class ClassesListeViewModelVoletTests
             SessionUtilisateur.Fermer();
             ContexteFicheClasse.Prochain = null;
         }
+    }
+
+    [Fact]
+    public void CalculeLeTitulaireEtLEffectifReelsAPartirDesAffectationsEtInscriptions()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var vm = CreerViewModelConnecte();
+            var carte = vm.ClassesCollege[0];
+
+            Assert.True(carte.ATitulaire);
+            Assert.Equal("Halima Issoufou", carte.TitulaireNom);
+            Assert.Equal("Titulaire · Mathématiques", carte.TitulaireDetailAffiche);
+            Assert.Equal(1, carte.EffectifActuel);
+            Assert.Equal("1 / 2 élèves", carte.TexteEffectif);
+            Assert.Equal(50d, carte.PourcentageRemplissage);
+        }
+        finally { SessionUtilisateur.Fermer(); }
     }
 }

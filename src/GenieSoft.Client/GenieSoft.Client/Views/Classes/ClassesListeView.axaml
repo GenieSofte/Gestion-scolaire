@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Classes"
+             xmlns:conv="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Classes.ClassesListeView"
              x:DataType="vm:ClassesListeViewModel">
   <!-- Transcrit classes.html (lignes 76-363, main.main-content) : en-tête de
@@ -35,17 +36,19 @@
   </UserControl.DataContext>
 
   <UserControl.Resources>
-    <!-- Gabarit d'une carte (classes.html:97-118, class-card), réduit aux
-         champs réels de l'Api (nom, type d'enseignement, capacité) —
-         "Salle", "Professeur(e) principal(e)" et "Effectif actuel / barre de
-         progression" de la maquette d'origine retirés : voir le commentaire
-         de tête de ClasseCarte (donnée manifestement fausse, aucune source
-         réelle sur l'entité Classe aujourd'hui, même collapse honnête que
-         EleveLigne). Le menu "…" (:101-107) et le bouton "Voir la classe"
-         (:117) RESTENT en revanche : purement locaux, jamais liés à une
-         propriété du ViewModel ni à une donnée réelle même avant ce câblage
-         — rien ne justifiait de les retirer en même temps que les données en
-         dur. -->
+    <!-- Voir le commentaire de tête de ProgressionConverters.cs — même
+         instance partagée que StatistiquesView.axaml. -->
+    <conv:PourcentageEnColonneProgression x:Key="PourcentageEnColonneProgression" />
+
+    <!-- Gabarit d'une carte (classes.html:97-118, class-card). "Salle" reste
+         absente (voir le commentaire de tête de ClasseCarte, aucune source
+         réelle) ; "Titulaire" et "Effectif/barre de progression",
+         initialement retirés pour la même raison, sont réintroduits le
+         2026-09-20 : ClasseCarte les calcule désormais à partir de vraies
+         données (affectations d'enseignants + inscriptions), voir le
+         commentaire de tête de ClassesListeViewModel. Le menu "…" (:101-107)
+         et le bouton "Voir la classe" (:117) restent purement locaux,
+         jamais liés à une donnée réelle. -->
     <DataTemplate x:Key="GabaritCarteClasse" DataType="vm:ClasseCarte">
       <Border Classes="card card-pad" PointerPressed="SurClicCarte">
         <StackPanel Spacing="{DynamicResource Space3}">
@@ -98,7 +101,50 @@
             </Button>
           </Grid>
 
-          <TextBlock Classes="small muted" Text="{Binding TexteCapacite}" />
+          <!-- .class-card-titulaire (classes.html:109-112). Absente si
+               aucune affectation ProfesseurPrincipal=true n'existe pour
+               cette classe (IsVisible="{Binding ATitulaire}") — pas de ligne
+               vide plutôt qu'un "Aucun titulaire assigné" toujours visible,
+               qui alourdirait la carte pour un cas qui devrait rester rare. -->
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}" IsVisible="{Binding ATitulaire}">
+            <Border Grid.Column="0" Classes="avatar avatar-sm"
+                    Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
+                    Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
+              <TextBlock Text="{Binding TitulaireInitiales}" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="0" MinWidth="0">
+              <TextBlock Classes="truncate body" Text="{Binding TitulaireNom}" />
+              <TextBlock Classes="truncate xs" Text="{Binding TitulaireDetailAffiche}" />
+            </StackPanel>
+          </Grid>
+
+          <!-- .class-card-effectif + .progress-track/.progress-fill
+               (classes.html:113-116). Barre visible seulement si Capacite
+               est renseignée (PourcentageRemplissage non null) : sans
+               dénominateur, une barre n'a pas de sens — TexteCapacite seul
+               reste affiché dans ce cas (même repli que la carte d'avant ce
+               câblage). -->
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding PourcentageRemplissage, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Grid.Column="0" Classes="small" Text="Effectif" />
+              <TextBlock Grid.Column="1" Classes="body" Text="{Binding TexteEffectif}" />
+            </Grid>
+            <Border Height="6"
+                    CornerRadius="{DynamicResource RadiusPill}"
+                    Background="{DynamicResource SurfaceSunkenBrush}"
+                    ClipToBounds="True"
+                    IsVisible="{Binding PourcentageRemplissage, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{Binding PourcentageRemplissage, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=remplissage}" />
+                  <ColumnDefinition Width="{Binding PourcentageRemplissage, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=reste}" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
+              </Grid>
+            </Border>
+            <TextBlock Classes="small muted" Text="{Binding TexteCapacite}"
+                       IsVisible="{Binding PourcentageRemplissage, Converter={x:Static ObjectConverters.IsNull}}" />
+          </StackPanel>
 
           <!-- .class-card-action (classes.css:15 : width:100%). Cible
                classes-fiche.html (:117), hors périmètre — inerte. -->
@@ -300,11 +346,11 @@
            SurClicCarte, ClassesListeView.axaml.cs), montre l'identité réelle
            de la carte consultée, et permet d'ouvrir la fiche complète
            (ClassesFicheView, via ContexteFicheClasse + la route
-           "classes-fiche" enregistrée dans MainViewModel). Pas d'icône
-           avatar teintée ni de statut Actif/Inactif ici : une classe n'a ni
-           nom de personne ni notion d'archivage, à la différence
-           d'Élèves/Enseignants. Échap referme (même commande que le voile
-           et le bouton "X"). -->
+           "classes-fiche" enregistrée dans MainViewModel), avec le même
+           titulaire/effectif que la carte (2026-09-20). Pas de statut
+           Actif/Inactif ici, à la différence d'Élèves/Enseignants : une
+           classe n'a pas de notion d'archivage. Échap referme (même
+           commande que le voile et le bouton "X"). -->
       <Border Width="{DynamicResource FicheVoletW}"
               HorizontalAlignment="Right"
               IsVisible="{Binding CarteConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -333,7 +379,44 @@
           </Border>
           <TextBlock Text="{Binding Nom}" Classes="text-card-title" HorizontalAlignment="Center" />
           <controls:Badge HorizontalAlignment="Center" Classes="neutral" Content="{Binding TypeEnseignementLibelle}" />
-          <TextBlock Text="{Binding TexteCapacite}" Classes="small muted" HorizontalAlignment="Center" />
+
+          <!-- Titulaire, même contenu que la carte (voir GabaritCarteClasse). -->
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}" IsVisible="{Binding ATitulaire}">
+            <Border Grid.Column="0" Classes="avatar avatar-sm"
+                    Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
+                    Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
+              <TextBlock Text="{Binding TitulaireInitiales}" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="0" MinWidth="0">
+              <TextBlock Classes="truncate body" Text="{Binding TitulaireNom}" />
+              <TextBlock Classes="truncate xs" Text="{Binding TitulaireDetailAffiche}" />
+            </StackPanel>
+          </Grid>
+
+          <!-- Effectif + barre de progression, même contenu/mêmes conditions
+               que la carte. -->
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding PourcentageRemplissage, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Grid.Column="0" Classes="small" Text="Effectif" />
+              <TextBlock Grid.Column="1" Classes="body" Text="{Binding TexteEffectif}" />
+            </Grid>
+            <Border Height="6"
+                    CornerRadius="{DynamicResource RadiusPill}"
+                    Background="{DynamicResource SurfaceSunkenBrush}"
+                    ClipToBounds="True"
+                    IsVisible="{Binding PourcentageRemplissage, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{Binding PourcentageRemplissage, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=remplissage}" />
+                  <ColumnDefinition Width="{Binding PourcentageRemplissage, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=reste}" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
+              </Grid>
+            </Border>
+            <TextBlock Text="{Binding TexteCapacite}" Classes="small muted"
+                       IsVisible="{Binding PourcentageRemplissage, Converter={x:Static ObjectConverters.IsNull}}" />
+          </StackPanel>
+
           <Button Classes="primary" HorizontalAlignment="Stretch" Content="Ouvrir la fiche complète"
                   Command="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).OuvrirFicheCompleteCommand}" />
         </StackPanel>

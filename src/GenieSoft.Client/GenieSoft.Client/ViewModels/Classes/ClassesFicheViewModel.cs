@@ -13,11 +13,13 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// démonstration qu'avant ce câblage ("3ème A", Général) — même patron
 /// qu'ElevesFicheViewModel/EnseignantsFicheViewModel.
 ///
-/// Le reste de la fiche (effectif, salle, présence, emploi du temps,
+/// EffectifAffiche (2026-09-20) reflète lui aussi l'identité réelle, calculé
+/// par ClassesListeViewModel (comptage d'Inscriptions) et transmis avec le
+/// reste via ContexteFicheClasse — voir le commentaire de tête de
+/// ClasseCarte. Le reste de la fiche (salle, présence, emploi du temps,
 /// alertes) demeure entièrement démonstratif et statique, écrit directement
-/// dans ClassesFicheView.axaml — aucune donnée réelle derrière (la salle
-/// n'est stockée nulle part, l'effectif inscrit se déduit d'Inscriptions
-/// séparées, voir le commentaire de tête de ClasseCarte). Seules deux listes
+/// dans ClassesFicheView.axaml — la salle n'est stockée nulle part (même
+/// commentaire de tête). Seules deux listes
 /// (Matières, Élèves) passent par une propriété ici, pour alimenter un
 /// ItemsControl (patron ".simple-table", identique à celui d'ElevesFicheView).
 ///
@@ -34,6 +36,7 @@ public sealed class ClassesFicheViewModel : ViewModelBase
 {
     public string NomAffiche { get; }
     public string TypeAffiche { get; }
+    public string EffectifAffiche { get; }
 
     /// <summary>Fil d'Ariane (classes-fiche.html:78-82). Le premier maillon
     /// ("Classes") navigue vers classes.html dans la maquette ; la vraie
@@ -49,6 +52,7 @@ public sealed class ClassesFicheViewModel : ViewModelBase
 
         NomAffiche = contexte?.Nom ?? "3ème A";
         TypeAffiche = contexte?.TypeEnseignementLibelle ?? "Général";
+        EffectifAffiche = contexte?.TexteEffectif ?? "40 / 45 élèves";
 
         FilAriane =
         [

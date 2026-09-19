@@ -62,19 +62,23 @@
             <controls:Icon Data="{DynamicResource IconLayers}" Size="{DynamicResource IconMd}" />
           </Border>
 
-          <!-- .fiche-header-text (:87-93). Nom et badge de type
-              d'enseignement reflètent l'identité réelle transmise par
+          <!-- .fiche-header-text (:87-93). Nom, badge de type d'enseignement
+              et effectif reflètent l'identité réelle transmise par
               ContexteFicheClasse quand la navigation vient du volet de
-              consultation (même câblage qu'Élèves/Enseignants) ; le
-              sous-titre effectif/salle demeure démonstratif — ni l'un ni
-              l'autre n'est fourni par l'Api aujourd'hui (voir le commentaire
-              de tête de ClasseCarte). -->
+              consultation (même câblage qu'Élèves/Enseignants) ; "Collège"
+              (cycle) et "Salle 7" du sous-titre demeurent démonstratifs —
+              la salle n'est fournie par aucune Api aujourd'hui (voir le
+              commentaire de tête de ClasseCarte). -->
           <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center" MinWidth="0">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
               <TextBlock Classes="page-title" Text="{Binding NomAffiche}" VerticalAlignment="Center" />
               <controls:Badge Classes="neutral" Content="{Binding TypeAffiche}" VerticalAlignment="Center" />
             </StackPanel>
-            <TextBlock Classes="small" Text="Collège · 40 / 45 élèves · Salle 7" />
+            <TextBlock Classes="small">
+              <Run Text="Collège · " />
+              <Run Text="{Binding EffectifAffiche}" />
+              <Run Text=" · Salle 7" />
+            </TextBlock>
           </StackPanel>
 
           <!-- .page-actions (:94-104). "Modifier" visible DIRECTEMENT ici

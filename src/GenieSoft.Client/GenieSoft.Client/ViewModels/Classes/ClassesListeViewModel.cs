@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -32,10 +34,23 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// flottant (<see cref="CarteConsultee"/>) qui donne accès à la fiche
 /// complète via <see cref="ContexteFicheClasse"/> et la route
 /// "classes-fiche".
+///
+/// Retravaillé une seconde fois le même jour pour enrichir chaque carte de
+/// deux données réelles supplémentaires (voir le commentaire de tête de
+/// ClasseCarte pour le détail et le "Salle" volontairement laissé de côté) :
+/// titulaire (professeur principal + matière, via
+/// IAffectationEnseignantRepository + IEnseignantRepository +
+/// IMatiereRepository) et effectif réel (via IInscriptionRepository). Les 4
+/// appels sont lancés en parallèle (Task.WhenAll) puis croisés en mémoire —
+/// aucun endpoint dédié "classes avec effectif" n'existe côté Api.
 /// </summary>
 public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 {
     private readonly IClasseRepository _serviceClasses;
+    private readonly IAffectationEnseignantRepository _serviceAffectations;
+    private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly IMatiereRepository _serviceMatieres;
+    private readonly IEnseignantRepository _serviceEnseignants;
 
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
@@ -94,13 +109,23 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial bool GroupeLyceeVisible { get; set; }
 
-    public ClassesListeViewModel() : this(new ServiceClasses())
+    public ClassesListeViewModel()
+        : this(new ServiceClasses(), new ServiceAffectationsEnseignants(), new ServiceInscriptions(), new ServiceMatieres(), new ServiceEnseignants())
     {
     }
 
-    public ClassesListeViewModel(IClasseRepository serviceClasses)
+    public ClassesListeViewModel(
+        IClasseRepository serviceClasses,
+        IAffectationEnseignantRepository serviceAffectations,
+        IInscriptionRepository serviceInscriptions,
+        IMatiereRepository serviceMatieres,
+        IEnseignantRepository serviceEnseignants)
     {
         _serviceClasses = serviceClasses;
+        _serviceAffectations = serviceAffectations;
+        _serviceInscriptions = serviceInscriptions;
+        _serviceMatieres = serviceMatieres;
+        _serviceEnseignants = serviceEnseignants;
         _ = ChargerClassesAsync();
     }
 
@@ -119,7 +144,24 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 
         try
         {
-            var classes = await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
+            var ct = CancellationToken.None;
+            var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
+            var tacheAffectations = _serviceAffectations.ObtenirAffectationsEnseignantsAsync(ct);
+            var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
+            var tacheMatieres = _serviceMatieres.ObtenirMatieresAsync(ct);
+            var tacheEnseignants = _serviceEnseignants.ObtenirEnseignantsAsync(ct);
+            await Task.WhenAll(tacheClasses, tacheAffectations, tacheInscriptions, tacheMatieres, tacheEnseignants);
+
+            var classes = tacheClasses.Result;
+            var nomsEnseignants = tacheEnseignants.Result.ToDictionary(e => e.Id, e => $"{e.Prenom} {e.Nom}");
+            var nomsMatieres = tacheMatieres.Result.ToDictionary(m => m.Id, m => m.Nom);
+            var titulairesParClasse = tacheAffectations.Result
+                .Where(a => a.ProfesseurPrincipal)
+                .GroupBy(a => a.ClasseId)
+                .ToDictionary(g => g.Key, g => g.First());
+            var effectifsParClasse = tacheInscriptions.Result
+                .GroupBy(i => i.ClasseId)
+                .ToDictionary(g => g.Key, g => g.Count());
 
             ClassesPrimaire.Clear();
             ClassesCollege.Clear();
@@ -127,7 +169,18 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 
             foreach (var classe in classes)
             {
-                var carte = new ClasseCarte(classe.Id, classe.Nom, classe.TypeEnseignement, classe.Capacite);
+                string? titulaireNom = null;
+                string? titulaireMatiere = null;
+                if (titulairesParClasse.TryGetValue(classe.Id, out var affectation))
+                {
+                    nomsEnseignants.TryGetValue(affectation.EnseignantId, out titulaireNom);
+                    nomsMatieres.TryGetValue(affectation.MatiereId, out titulaireMatiere);
+                }
+
+                var effectif = effectifsParClasse.GetValueOrDefault(classe.Id, 0);
+
+                var carte = new ClasseCarte(classe.Id, classe.Nom, classe.TypeEnseignement, classe.Capacite,
+                    titulaireNom, titulaireMatiere, effectif);
                 switch (classe.Cycle)
                 {
                     case CycleApi.Primaire: ClassesPrimaire.Add(carte); break;
