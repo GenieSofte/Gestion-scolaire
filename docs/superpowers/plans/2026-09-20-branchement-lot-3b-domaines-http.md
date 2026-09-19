@@ -34,7 +34,7 @@
 
 ---
 
-### Tâche 1 : Câbler Matières (Liste + Nouveau) sur le local
+### Task 1: Câbler Matières (Liste + Nouveau) sur le local
 
 **Files:**
 - Create: `src/GenieSoft.Client/GenieSoft.Client.Data/LocalMatiereRepository.cs`
@@ -292,7 +292,7 @@ git commit -m "feat(client): câble Matières (Liste + Nouveau) sur le local"
 
 ---
 
-### Tâche 2 : Câbler Utilisateurs (Liste + Nouveau) sur le local
+### Task 2: Câbler Utilisateurs (Liste + Nouveau) sur le local
 
 **Files:**
 - Create: `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceUtilisateursLocal.cs`
@@ -466,7 +466,7 @@ git commit -m "feat(client): câble Utilisateurs (Liste + Nouveau) sur le local"
 
 ---
 
-### Tâche 3 : Repositories locaux des entités de référence (StatutEnseignant, NiveauClasse, AnneeScolaire)
+### Task 3: Repositories locaux des entités de référence (StatutEnseignant, NiveauClasse, AnneeScolaire)
 
 **Files:**
 - Create: `src/GenieSoft.Client/GenieSoft.Client.Data/LocalStatutEnseignantRepository.cs`
@@ -813,7 +813,7 @@ git commit -m "feat(client): repositories locaux des données de référence (St
 
 ---
 
-### Tâche 4 : Câbler Enseignants (Liste + Nouveau) sur le local
+### Task 4: Câbler Enseignants (Liste + Nouveau) sur le local
 
 **Files:**
 - Create: `src/GenieSoft.Client/GenieSoft.Client.Data/LocalEnseignantRepository.cs`
@@ -1062,7 +1062,7 @@ git commit -m "feat(client): câble Enseignants (Liste + Nouveau) sur le local"
 
 ---
 
-### Tâche 5 : Câbler Classes (Liste + Nouveau) sur le local
+### Task 5: Câbler Classes (Liste + Nouveau) sur le local
 
 **Files:**
 - Create: `src/GenieSoft.Client/GenieSoft.Client.Data/LocalClasseRepository.cs`
@@ -1302,7 +1302,7 @@ git commit -m "feat(client): câble Classes (Liste + Nouveau) sur le local"
 
 ---
 
-### Tâche 6 : Câbler Inscriptions (Nouveau) sur le local
+### Task 6: Câbler Inscriptions (Nouveau) sur le local
 
 **Files:**
 - Create: `src/GenieSoft.Client/GenieSoft.Client.Data/LocalInscriptionRepository.cs`
@@ -1538,7 +1538,7 @@ git commit -m "feat(client): câble Inscriptions (Nouveau) sur le local"
 
 ---
 
-### Tâche 7 : Câbler Présences sur le local
+### Task 7: Câbler Présences sur le local
 
 **Files:**
 - Create: `src/GenieSoft.Client/GenieSoft.Client.Data/LocalPresenceRepository.cs`
@@ -1802,7 +1802,7 @@ git commit -m "feat(client): câble Présences sur le local"
 
 ---
 
-### Tâche 8 : Câbler le Tableau de bord sur le local (compteur élèves + synthèses financières)
+### Task 8: Câbler le Tableau de bord sur le local (compteur élèves + synthèses financières)
 
 **Files:**
 - Create: `src/GenieSoft.Client/GenieSoft.Client.Data/LocalSyntheseFinanciereEleveRepository.cs`
