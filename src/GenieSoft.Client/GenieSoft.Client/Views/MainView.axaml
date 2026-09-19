@@ -3,20 +3,32 @@
              xmlns:vm="using:GenieSoft.Client.ViewModels"
              x:Class="GenieSoft.Client.Views.MainView"
              x:DataType="vm:MainViewModel">
-  <!-- Sélecteur d'écrans provisoire (voir le commentaire de tête de
-       MainViewModel) : une ComboBox au-dessus d'un ContentControl, rien de
-       plus, en attendant une vraie navigation. -->
-  <Grid RowDefinitions="Auto,*" Background="{DynamicResource PaperBrush}">
-    <ComboBox Grid.Row="0"
-              ItemsSource="{Binding Ecrans}"
-              SelectedItem="{Binding EcranSelectionne}"
-              DisplayMemberBinding="{Binding Nom}">
-      <ComboBox.Margin>
-        <Binding RelativeSource="{RelativeSource Self}"
-                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
-                 ConverterParameter="Space3,Space3" />
-      </ComboBox.Margin>
-    </ComboBox>
-    <ContentControl Grid.Row="1" Content="{Binding EcranActuel}" />
+  <Grid Background="{DynamicResource PaperBrush}">
+    <!-- Contenu principal (harnais de démonstration actuel — voir le
+         commentaire de tête de MainViewModel). L'overlay ci-dessous est
+         indépendant de ce qui tourne dans cette grille, pour rester valable
+         quand ce harnais sera remplacé par la vraie navigation. -->
+    <Grid RowDefinitions="Auto,*">
+      <ComboBox Grid.Row="0"
+                ItemsSource="{Binding Ecrans}"
+                SelectedItem="{Binding EcranSelectionne}"
+                DisplayMemberBinding="{Binding Nom}">
+        <ComboBox.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                   ConverterParameter="Space3,Space3" />
+        </ComboBox.Margin>
+      </ComboBox>
+      <ContentControl Grid.Row="1" Content="{Binding EcranActuel}" />
+    </Grid>
+
+    <!-- ModalHost (docs/superpowers/specs/2026-09-18-modal-host-avalonia-design.md) :
+         overlay plein écran, y compris par-dessus la sidebar d'AppShell.
+         ContentControl résolu par le même ViewLocator par convention que
+         EcranActuel ci-dessus — aucun nouveau mécanisme de résolution. -->
+    <Border Background="{DynamicResource OverlayScrimBrush}"
+            IsVisible="{Binding ModalActif, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <ContentControl Content="{Binding ModalActif}" />
+    </Border>
   </Grid>
 </UserControl>
