@@ -91,6 +91,7 @@ public sealed class GenieSoftLocalDbContext : DbContext
     public DbSet<JournalConflit> JournauxConflit => Set<JournalConflit>();
     public DbSet<Appareil> Appareils => Set<Appareil>();
     public DbSet<ChangementSortant> ChangementsSortants => Set<ChangementSortant>();
+    public DbSet<SessionAuthentificationLocale> SessionsAuthentificationLocale => Set<SessionAuthentificationLocale>();
 
     /// <summary>
     /// Vrai pendant que MoteurSynchronisation applique des changements reçus
@@ -203,6 +204,15 @@ public sealed class GenieSoftLocalDbContext : DbContext
             builder.Property(c => c.HorodatagesChampsJson).IsRequired();
             builder.Property(c => c.DateEnregistrement).IsRequired();
             builder.Property(c => c.EstEnvoye).IsRequired();
+        });
+        modelBuilder.Entity<SessionAuthentificationLocale>(builder =>
+        {
+            builder.ToTable("session_authentification_locale");
+            builder.HasKey(s => s.Id);
+            builder.Property(s => s.Jeton).IsRequired();
+            builder.Property(s => s.DateExpiration).IsRequired();
+            builder.Property(s => s.EtablissementId).IsRequired();
+            builder.Property(s => s.UtilisateurId).IsRequired();
         });
         base.OnModelCreating(modelBuilder);
     }
