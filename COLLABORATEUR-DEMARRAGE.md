@@ -89,82 +89,90 @@ scolaire, élèves & vie scolaire, notes & évaluations, finances, bulletins,
 emploi du temps / divers) sont clos, 57 entités couvertes au total, 13
 hybrides, aucune modification du mécanisme partagé depuis le lot 1.
 
-Je passe maintenant au **sous-projet 3 : brancher les 37 ViewModels sur de
-vrais repositories locaux** — pas encore de plan écrit à ce stade. **Point
-de coordination important** : ce sous-projet touche directement les
-ViewModels et les écrans, c'est-à-dire exactement la zone que la section 4
-ci-dessous te proposait jusqu'ici comme "libre, sans collision" (câbler
-d'autres écrans sur l'Api réelle en HTTP direct). Une fois que j'aurai un
-plan concret pour le sous-projet 3, je préciserai ici la liste exacte des
-écrans que je vais prendre en charge, pour qu'on évite de travailler sur
-les mêmes en même temps — **vérifie ce fichier avant de démarrer un
-nouvel écran à partir de maintenant**, la situation va changer plus vite
-qu'avant.
+Je suis maintenant dans le **sous-projet 3 : brancher les ViewModels sur de
+vrais repositories locaux**. Spec :
+`docs/superpowers/specs/2026-09-19-branchement-viewmodels-repositories-locaux-design.md`.
+**Le lot 3a (Fondation) est terminé et fusionné dans `main`.** Il a posé
+la mise en cache du JWT après connexion en ligne, le repli sur
+l'authentification locale si le serveur est injoignable, la
+synchronisation en tâche de fond (démarrage + toutes les 5 min), et câblé
+en local le **domaine Élèves — écrans Liste et Nouveau uniquement**
+(`ElevesListeViewModel.cs`, `ElevesNouveauViewModel.cs`, plus les
+nouveaux `ServiceElevesLocal.cs`/`ServiceStatutsElevesLocal.cs` dans
+`GenieSoft.Client/Services/` et `LocalEleveRepository.cs`/
+`LocalStatutEleveRepository.cs` dans `GenieSoft.Client.Data/`).
 
-En attendant ce plan, les dossiers ci-dessous restent ceux où j'ai
-travaillé jusqu'ici (sous-projets 1 et 2, désormais terminés) :
+**Point de coordination important, ça change à partir de maintenant** :
+ce sous-projet touche directement les `ViewModels` et les `Services` du
+client — exactement la zone que la section 4 ci-dessous te proposait
+jusqu'ici comme "libre" (câbler d'autres écrans en HTTP direct). **Cette
+recommandation est maintenant obsolète** : le chemin HTTP direct est
+voué à être remplacé, lot après lot, par ce sous-projet — voir la section 4
+révisée ci-dessous pour ce qui reste réellement libre.
+
+**Prochain lot (3b), pas encore démarré** : recâbler les 6 autres domaines
+déjà en HTTP — Classes, Enseignants, Matières, Présences, Tableau de bord,
+Utilisateurs (Liste/Nouveau seulement, jamais Fiche). Je mettrai à jour
+cette section avec la liste exacte des fichiers dès que ce lot démarre.
+
+**`ElevesFicheViewModel.cs` (et tous les écrans "Fiche" en général) sont
+hors périmètre pour l'intégralité du sous-projet 3** — aucune navigation
+avec passage de paramètre entre écrans n'existe dans le client actuel
+(gap architectural séparé, non traité ici). Tu peux donc les considérer
+comme libres si tu veux un jour construire ce mécanisme de navigation
+toi-même, mais ce n'est pas dans mon périmètre proche.
+
+Les dossiers ci-dessous restent ceux où j'ai travaillé jusqu'ici (sous-projets 1, 2 et lot 3a) :
 
 - `src/GenieSoft.Domain/` (entités, `EntitesSynchronisables`, `FusionChampsHelper`, `IEntiteHybrideEtablissement`)
 - `src/GenieSoft.Application/Synchronisation/`
 - `src/GenieSoft.Infrastructure/Persistence/` (`GenieSoftDbContext.cs`, `JournalisationServeurInterceptor.cs`, les migrations)
 - `src/GenieSoft.Persistence.Commun/` (configurations EF)
-- `src/GenieSoft.Client/GenieSoft.Client.Data/` (le moteur de synchro côté client)
+- `src/GenieSoft.Client/GenieSoft.Client.Data/` (moteur de synchro + tous les `Local*Repository.cs`)
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceAuthLocale.cs`, `ServiceAuthentification.cs`, `ServiceSynchronisationArrierePlan.cs`, `ServiceElevesLocal.cs`, `ServiceStatutsElevesLocal.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Auth/ConnexionViewModel.cs`, `MainViewModel.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Eleves/ElevesListeViewModel.cs`, `ElevesNouveauViewModel.cs`
 
-**`ServiceAuthLocale.cs` est terminé** (authentification locale hors-ligne,
-étape 5) — construit et testé, mais pas encore branché par défaut
-(`ConnexionViewModel` reste sur l'authentification en ligne pour l'instant,
-voir section 6bis du document d'état pour la raison). Tu peux le lire, pas
+**`ServiceAuthLocale.cs` est maintenant branché par défaut en repli**
+(depuis le lot 3a) — `ConnexionViewModel` l'utilise automatiquement si le
+serveur est injoignable au moment de la connexion. Tu peux le lire, pas
 besoin de le modifier.
 
-**Aucun fichier de `GenieSoft.Client/Services/` ni de
-`GenieSoft.Client/ViewModels/` n'est touché par ce travail** — c'est
-exactement la zone que la section 4 ci-dessous te propose.
-
-**Évite les 5 dossiers listés ci-dessus**, ou préviens-moi avant d'y
-toucher — le risque de conflit de fusion et de travail en double y est le
-plus élevé.
+**Évite les fichiers/dossiers listés ci-dessus**, ou préviens-moi avant
+d'y toucher — le risque de conflit de fusion et de travail en double y est
+le plus élevé.
 
 ## 4. Ce que tu peux prendre en charge en parallèle, sans collision
 
-### Option recommandée : câbler d'autres écrans sur l'Api réelle
+### Option devenue obsolète : câbler d'autres écrans en HTTP direct
 
-Sur les 37 écrans portés visuellement depuis le prototype HTML, seuls 8
-parlent réellement au backend (Élèves, Classes, Enseignants, Matières,
-Présences, Tableau de bord, Utilisateurs, Connexion). **Les 29 autres
-tournent encore sur des données locales/statiques du prototype.**
+**Cette section recommandait auparavant de câbler les écrans restants
+directement en HTTP (patron "Interface-seam", section 5 du document
+d'état). Ce n'est plus une bonne idée à partir du lot 3a** : le sous-projet
+3 remplace maintenant le chemin HTTP direct par des repositories locaux,
+écran par écran (Élèves Liste/Nouveau déjà fait ; Classes, Enseignants,
+Matières, Présences, Tableau de bord, Utilisateurs prévus au lot 3b ; les
+~27 écrans encore non câblés ensuite). Câbler un écran en HTTP direct
+maintenant créerait du travail en double quasi immédiat, pas seulement
+"plus tard" comme avant.
 
-Le patron à suivre existe déjà et est documenté :
-- `docs/superpowers/plans/2026-09-14-etat-projet-et-prochaines-etapes.md`,
-  section 5 ("Interface-seam") — chaque écran câblé a une classe `Service*`
-  qui implémente une interface `I<Entite>Repository`, et le ViewModel prend
-  ce type interface en paramètre de constructeur (pas la classe concrète).
-- Regarde `src/GenieSoft.Client/GenieSoft.Client/Services/` pour un exemple
-  concret déjà fait (ex. `ServiceEleves.cs` + `IEleveRepository.cs`) et le
-  ViewModel correspondant qui le consomme.
+**Si tu veux quand même avancer sur un écran non câblé**, le patron le
+plus utile à suivre est maintenant celui de `ServiceElevesLocal.cs`
+(`src/GenieSoft.Client/GenieSoft.Client/Services/`) — un `Service*Local`
+qui implémente la même interface `Client.Services.I<Entite>Repository`
+que la version HTTP l'aurait fait, mais compose un
+`Local<Entite>Repository` (`GenieSoft.Client.Data/`, qui implémente
+`GenieSoft.Domain.Interfaces.I<Entite>Repository`, à créer sur le patron
+d'`EfEleveRepository.cs`/`EfStatutEleveRepository.cs` côté serveur) au
+lieu de faire un appel HTTP. **Coordonne-toi avec moi avant de démarrer un
+domaine** — je prends les lots 3b/3c dans l'ordre du plan, donc si tu veux
+un domaine précis, dis-le pour qu'on ne fasse pas le même en double.
 
-**Piège déjà identifié et accepté** (section 4 du document d'état) : câbler
-un écran en HTTP direct aujourd'hui crée un peu de travail en double plus
-tard (l'étape 6 les fera passer sur des repositories locaux à la place).
-C'est un compromis déjà fait consciemment sur les 8 premiers écrans — pas
-une raison de ne pas continuer, juste à savoir.
-
-**Choisis des écrans que je ne suis pas en train de toucher** (donc pas les
-8 déjà câblés) — vérifie avec `git log`/`git status` avant de démarrer sur
-un module au cas où il aurait bougé depuis ce fichier.
-
-**Liste concrète d'écrans pas encore branchés** (dans
-`src/GenieSoft.Client/GenieSoft.Client/ViewModels/`), à prendre dans
-n'importe quel ordre :
-- `Finances/FinancesViewModel.cs`
-- `Notes/NotesViewModel.cs`
-- `Documents/*.cs` (Bulletin, Certificat, Reçu, Carte scolaire)
-- `EmploiDuTemps/*.cs`
-- `JournalAudit/JournalAuditViewModel.cs`
-- `Parametres/ParametresViewModel.cs`
-- `Examens/ExamensViewModel.cs`
-- `Etats/EtatsViewModel.cs`
-- `Statistiques/StatistiquesViewModel.cs`
-- `Portails/PortailEleveViewModel.cs`, `Portails/PortailParentViewModel.cs`
+**Écrans "Fiche" (Élèves, Classes, Enseignants, Matières, Utilisateurs)** :
+hors périmètre de tout le sous-projet 3, donc vraiment libres si ça
+t'intéresse — mais ils ont un vrai problème de fond à résoudre d'abord
+(aucune navigation avec passage de paramètre entre écrans n'existe dans le
+client), pas un simple câblage.
 
 Ignore `GalerieTokensViewModel.cs` et `PrimitivesGraphiquesDemoViewModel.cs`
 — ce sont des démos internes du design system, pas des écrans métier.
@@ -223,7 +231,65 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
-- **2026-09-19 (soir)** (ce commit) — Document d'état et journal mis à
+- **2026-09-19 (nuit)** (ce commit) — Document d'état et journal mis à
+  jour après avoir réconcilié le lot 3a avec ton travail poussé sur
+  `origin/main` pendant son exécution (ModalHost + "Archiver un élève").
+  Un seul conflit réel (constructeur d'`ElevesListeViewModel`), résolu en
+  gardant ta forme à 2 paramètres avec les services locaux du lot 3a.
+  `ChangerStatutAsync` ajouté à `ServiceElevesLocal` pour matcher
+  l'interface que tu as étendue — **mais sans écrire l'historique de
+  statut** (`HistoriqueStatutEleve`), aucun repository local équivalent
+  n'existant encore : un `ArchiverAsync` hors ligne changera le statut
+  mais ne laissera pas de trace d'historique avant le lot 3b. Voir section
+  6decies du document d'état pour le détail complet.
+- **2026-09-19 (nuit)** (`ef8012f`) — Fusion d'`origin/main` dans le lot
+  3a (résolution du conflit ci-dessus + ajout de `ChangerStatutAsync` sur
+  `ServiceElevesLocal`), faite dans le worktree avant que je ne fusionne
+  dans mon `main` local — build et suite complète revérifiés après, aucune
+  régression.
+- **2026-09-19 (nuit)** — Document d'état et journal mis à
+  jour après la vague de correction issue de la revue finale du **lot 3a
+  (Fondation)**, avant de fusionner la branche. Deux écarts réels trouvés
+  par la revue et corrigés (voir section 6decies du document d'état pour
+  le détail) : (1) `Eleve` n'imposait aucune limite de longueur alors que
+  la configuration EF en déclare — un champ trop long saisi dans l'écran
+  d'inscription pouvait bloquer silencieusement toute la synchro de
+  l'appareil ; (2) les ViewModels Élèves ne géraient que l'exception du
+  chemin HTTP, jamais celles du chemin local — réutiliser un matricule sur
+  le même appareil levait déjà une exception non capturée. 4 points de
+  vigilance restants documentés pour le lot 3b, en particulier l'absence
+  de mise en quarantaine des rejets de push dans `MoteurSynchronisation`.
+- **2026-09-19 (nuit)** (`33686ce`) — Vague de correction issue de la
+  revue finale du lot 3a : 4 contrôles de longueur ajoutés au constructeur
+  d'`Eleve` (mêmes limites que la configuration EF), et les deux
+  ViewModels Élèves capturent maintenant aussi `DomainException` et
+  `DbUpdateException` en plus de `AppelApiEchoueException`. Revue ciblée :
+  approuvée sans réserve.
+- **2026-09-19 (nuit)** — Document d'état et journal mis à
+  jour pour la clôture du **lot 3a (Fondation) du sous-projet 3**, avant
+  de dispatcher la revue finale de branche. 7 tâches : mise en cache
+  locale du JWT après connexion en ligne, identifiant d'appareil persisté,
+  curseur de synchro exposé, repli automatique sur l'authentification
+  locale si le serveur est injoignable, synchronisation en tâche de fond
+  (démarrage + toutes les 5 min, son propre `GenieSoftLocalDbContext` par
+  cycle), et câblage complet du domaine Élèves (Liste + Nouveau, jamais
+  Fiche) sur des repositories locaux. Sections 3 et 4 réécrites : la
+  recommandation "câble n'importe quel écran en HTTP direct" est devenue
+  obsolète, remplacée par le patron `Service*Local`/`Local*Repository` que
+  ce lot vient de poser. Voir section 6decies du document d'état pour le
+  détail complet.
+- **2026-09-19 (soir)** (`0ad05d1`..`8af5ea5`, 7 commits) — Les 7 tâches du
+  lot 3a, dans l'ordre : `02c996f` (session/JWT cache), `0ad05d1`
+  (identifiant d'appareil), `6e6205c` (curseur de synchro exposé),
+  `2d119ea` (repli de connexion + mise en cache du jeton), `d260635`
+  (service de synchro en tâche de fond, câblé sur `MainViewModel`),
+  `bebb760` (domaine Élèves câblé en local), `8af5ea5` (preuve bout-en-bout
+  finale). Chaque tâche revue individuellement et approuvée (Task 5 avec
+  notes mineures, non bloquantes — voir le ledger de la tâche). Deux
+  tâches (5 et 6) ont buté sur le même écart de compilation dans le texte
+  du plan lui-même (`GenieSoft.Client.csproj` sans `ImplicitUsings`),
+  corrigé à l'identique les deux fois.
+- **2026-09-19 (soir)** — Document d'état et journal mis à
   jour pour le lot 6 (Emploi du temps / divers) **et pour la clôture
   complète du sous-projet 2**, avant de dispatcher la revue finale de
   branche. Section 3 réécrite : le sous-projet 2 est terminé, je passe au

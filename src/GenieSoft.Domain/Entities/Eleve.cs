@@ -28,12 +28,20 @@ public sealed class Eleve : EntiteEtablissement
     {
         if (string.IsNullOrWhiteSpace(numeroMatricule))
             throw new DomainException("Le numéro matricule de l'élève est obligatoire.");
+        if (numeroMatricule.Length > 50)
+            throw new DomainException("Le numéro matricule de l'élève ne doit pas dépasser 50 caractères.");
         if (string.IsNullOrWhiteSpace(prenom))
             throw new DomainException("Le prénom de l'élève est obligatoire.");
+        if (prenom.Length > 100)
+            throw new DomainException("Le prénom de l'élève ne doit pas dépasser 100 caractères.");
         if (string.IsNullOrWhiteSpace(nom))
             throw new DomainException("Le nom de l'élève est obligatoire.");
+        if (nom.Length > 100)
+            throw new DomainException("Le nom de l'élève ne doit pas dépasser 100 caractères.");
         if (statutEleveId == Guid.Empty)
             throw new DomainException("Le statut de l'élève est obligatoire.");
+        if (sexe is { Length: > 10 })
+            throw new DomainException("Le sexe de l'élève ne doit pas dépasser 10 caractères.");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

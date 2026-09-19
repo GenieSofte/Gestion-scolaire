@@ -98,11 +98,17 @@ mécanisme partagé posé au lot 1 n'a nécessité **aucune modification**
 sur les 5 lots suivants — la généralisation a tenu sa promesse de bout en
 bout.
 
-**Prochaine étape non commencée : étape 6, sous-projet 3 (brancher les 37
-ViewModels sur de vrais repositories locaux)** — aucun plan détaillé
-n'existe encore, à écrire (brainstorming + writing-plans) le moment venu.
+**Étape 6, sous-projet 3 (brancher les ViewModels sur de vrais
+repositories locaux) — EN COURS.** Spec :
+`docs/superpowers/specs/2026-09-19-branchement-viewmodels-repositories-locaux-design.md`.
+Le lot 3a (Fondation) est **terminé et fusionné dans `main`** — voir
+section 6decies. Les écrans "Fiche" (Élèves, Classes, Enseignants,
+Matières, Utilisateurs) sont explicitement **hors périmètre pour tout ce
+sous-projet** : aucune navigation avec passage de paramètre entre écrans
+n'existe dans le client actuel (gap architectural séparé, non traité ici).
+
 Ce sous-projet hérite de plusieurs points de vigilance accumulés pendant
-le sous-projet 2, à trancher explicitement à sa conception (voir le détail
+le sous-projet 2, à trancher explicitement lot par lot (voir le détail
 dans chaque section 6quater à 6nonies) :
 - `DocumentEleve.CheminFichier` et `Bulletin.CheminFichier` (chemins de
   fichiers locaux synchronisés sans mécanisme de transfert du fichier
@@ -925,6 +931,240 @@ corrigés en code dans cette passe** :
    l'historique d'audit complet de l'établissement (valeurs avant/après
    incluses) — un choix de confidentialité à assumer consciemment, pas à
    découvrir après coup.
+
+## 6decies. Étape 6, sous-projet 3, lot 3a (Fondation) — TERMINÉ et fusionné dans `main` (2026-09-19)
+
+**Spec** : `docs/superpowers/specs/2026-09-19-branchement-viewmodels-repositories-locaux-design.md`
+(corrigée une fois après rédaction — écrans "Fiche" retirés du périmètre,
+voir plus bas). **Plan exécuté** :
+`docs/superpowers/plans/2026-09-19-branchement-lot-3a-fondation.md` (7
+tâches), via `subagent-driven-development` dans un worktree dédié
+(`worktree-branchement-lot-3a-fondation`).
+
+**Ce qui a été construit** :
+1. **Mise en cache locale du JWT** : `SessionAuthentificationLocale`
+   (nouvelle table locale non synchronisée, un POCO simple comme
+   `ChangementSortant`, pas une `EntiteBase`), `JwtHelper.ExtraireExpiration`
+   (décodage manuel du payload JWT, aucune dépendance de package),
+   `GestionnaireSessionLocale` (lecture/écriture, remplace la ligne
+   unique à chaque écriture).
+2. **Identifiant d'appareil** : `GestionnaireAppareil.ObtenirOuGenererId`
+   — génère et persiste un GUID dans un fichier plat
+   (`appareil-id.txt`) ; vérifié qu'aucun appel serveur n'est nécessaire
+   (ni `push` ni `pull` ne valide une ligne `Appareil` côté serveur).
+3. **Curseur de synchronisation exposé** : `ResultatSynchronisation` porte
+   désormais `NouveauCurseur` (`TirerChangementsReponseDto.NouveauCurseur`,
+   reçu mais jusque-là jeté) — nécessaire pour qu'un appelant qui
+   synchronise en boucle ne retire pas les mêmes changements à chaque
+   cycle.
+4. **Repli de connexion + mise en cache du jeton** : `ConnexionViewModel`
+   tente `ServiceAuthentification` (en ligne) en premier ; seule une
+   nouvelle `ConnexionReseauIndisponibleException` (sous-classe de
+   `ConnexionEchoueeException`, désormais non scellée) — levée
+   spécifiquement sur `HttpRequestException`, jamais sur un rejet
+   explicite (401, identifiants invalides) — déclenche un repli sur
+   `ServiceAuthLocale`. Une connexion en ligne réussie met désormais son
+   jeton en cache localement, en best-effort (un échec d'écriture du
+   cache n'empêche jamais de rapporter une connexion réussie).
+   `GenieSoftLocalDbContext.OuvrirBaseParDefaut()` centralise l'ouverture
+   de la base locale au chemin standard, reprise par `ServiceAuthLocale`.
+5. **Synchronisation en tâche de fond** : `ServiceSynchronisationArrierePlan`
+   (`Demarrer()`/`Arreter()`), un cycle immédiat après connexion réussie
+   puis un cycle toutes les 5 minutes, câblé sur
+   `MainViewModel.SurConnexionReussie`. Chaque cycle ouvre son **propre**
+   `GenieSoftLocalDbContext` (jamais celui de l'UI) — décision de
+   conception délibérée pour éviter toute collision sur
+   `ApplicationDistanteEnCours` (un bool par instance de `DbContext`, pas
+   par entité) entre une écriture de l'UI et l'application d'un pull ;
+   SQLite gère nativement la concurrence multi-connexions sur un même
+   fichier. Un cycle qui échoue (réseau, jeton absent/expiré) est
+   silencieusement ignoré, jamais fatal.
+6. **Domaine Élèves câblé sur le local (Liste + Nouveau)** :
+   `LocalEleveRepository`/`LocalStatutEleveRepository` (mirroirs exacts
+   d'`EfEleveRepository`/`EfStatutEleveRepository`, `GenieSoft.Client.Data`)
+   composés par `ServiceElevesLocal`/`ServiceStatutsElevesLocal`
+   (`GenieSoft.Client/Services/`), qui implémentent les mêmes interfaces
+   DTO que les versions HTTP (`ServiceEleves`/`ServiceStatutsEleves`) —
+   patron déjà validé par `ServiceAuthLocale`, généralisé ici pour la
+   première fois à un nouveau domaine. Les constructeurs par défaut
+   d'`ElevesListeViewModel`/`ElevesNouveauViewModel` basculent sur ces
+   implémentations locales ; le chemin HTTP devient du code mort pour ce
+   domaine, non supprimé. `ElevesFicheViewModel` reste hors périmètre.
+7. **Preuve bout-en-bout** : un élève créé via `LocalEleveRepository` (le
+   chemin réel emprunté par `ElevesNouveauViewModel` désormais) se
+   synchronise et reste lisible par ce même repository sur un second
+   appareil simulé.
+
+**Aucun conteneur d'injection de dépendances introduit** — chaque
+constructeur par défaut compose directement ses dépendances
+(`new ServiceElevesLocal()`, etc.), cohérent avec l'absence totale de DI
+dans le client, confirmée par grep exhaustif avant l'écriture du plan.
+
+**Découverte ayant fait évoluer la spec avant l'écriture du plan** :
+`ElevesFicheViewModel` s'est révélé sans aucun paramètre de constructeur
+ni dépendance — entièrement statique, avec son propre commentaire
+confirmant qu'aucune navigation avec passage de paramètre n'existe dans
+le client. Décision utilisateur : retirer tous les écrans "Fiche" (Élèves,
+Classes, Enseignants, Matières, Utilisateurs) du périmètre de **tout**
+le sous-projet 3, pas seulement de ce lot — gap architectural séparé, à
+traiter un jour indépendamment.
+
+**Limite de test assumée** : `GenieSoft.Client.Data.Tests` (net8.0,
+référence `GenieSoft.Api`+Testcontainers, pas `GenieSoft.Client`) et
+`GenieSoft.Client.Tests` (net10.0, référence `GenieSoft.Client`, pas
+`GenieSoft.Api`) ne peuvent, ni l'un ni l'autre, héberger un test
+d'intégration couvrant "vraie connexion HTTP + écriture du cache local".
+Décision : ne pas construire de nouvelle infrastructure de test
+inter-projets pour combler cet écart — cohérent avec le fait
+préexistant qu'aucune classe `Service*` HTTP n'a jamais eu de test
+unitaire (`ServiceApiBase.Http` n'est pas injectable). L'écriture du
+cache JWT elle-même est testée unitairement en isolation
+(`GestionnaireSessionLocale`) ; le câblage qui l'appelle depuis
+`ServiceAuthentification` est vérifié manuellement seulement, comme la
+convention existante du projet.
+
+**Défaut d'environnement préexistant, sans rapport avec ce lot** :
+`PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide`
+(test de rendu Avalonia, seuil de 500 ms) échoue de façon intermittente
+sur cette machine, y compris en isolation et avant tout travail de ce
+lot — signalé explicitement dans chaque revue de tâche pour ne jamais
+être confondu avec une régression.
+
+**Revues** : les 7 tâches approuvées sans réserve bloquante (Task 5 :
+"Approved with minor notes", 3 points documentés — voir le ledger de la
+tâche — acceptés comme hérités du texte même du plan, non fatals sur
+.NET moderne, et hors périmètre de ce lot). Deux tâches (5 et 6) ont
+rencontré le même écart de compilation dans le code cible du plan
+lui-même : `GenieSoft.Client.csproj` n'a pas `ImplicitUsings` activé
+(contrairement à `GenieSoft.Client.Tests.csproj`), donc les blocs de code
+du plan pour les nouveaux fichiers de `GenieSoft.Client/Services/`
+omettaient des `using` requis — corrigé à l'identique les deux fois par
+ajout de `using` purement additifs, sans changement de logique.
+
+**Revue finale de branche (modèle le plus capable) — deux écarts réels
+trouvés et corrigés avant fusion, par une vague de correction dédiée** :
+1. **Aucune validation de longueur avant écriture locale.**
+   `ServiceElevesLocal.CreerEleveAsync` ne validait rien au-delà des
+   contrôles déjà présents dans le constructeur d'`Eleve` (champs
+   obligatoires) — or `EleveConfiguration` (partagée entre Postgres et
+   SQLite) déclare des `HasMaxLength` que **SQLite ignore silencieusement
+   mais que Postgres fait respecter**. Un champ trop long saisi dans
+   `ElevesNouveauViewModel` s'enregistrait donc localement sans erreur,
+   puis faisait échouer silencieusement **toute** la synchro de cet
+   appareil (push ET pull, le push étant avant le pull dans
+   `MoteurSynchronisation.SynchroniserAsync`) dès le premier cycle du
+   service en tâche de fond — `ServiceSynchronisationArrierePlan` avale
+   l'échec sans jamais marquer le `ChangementSortant` comme envoyé, donc
+   le même lot invalide est retenté indéfiniment, sans aucun signal
+   visible pour l'utilisateur. **Corrigé** : 4 contrôles de longueur
+   ajoutés au constructeur d'`Eleve` (mêmes limites qu'`EleveConfiguration` :
+   matricule 50, prénom/nom 100, sexe 10), levant `DomainException`.
+2. **Contrat d'exceptions rompu par le basculement HTTP → local.**
+   `ElevesListeViewModel`/`ElevesNouveauViewModel` ne capturaient que
+   `AppelApiEchoueException` (le type du chemin HTTP) — jamais levée par
+   le nouveau chemin local. Deux échecs réels étaient déjà atteignables :
+   `DomainException` (champs invalides) et, plus grave, `DbUpdateException`
+   — l'index unique `(EtablissementId, NumeroMatricule)` d'`EleveConfiguration`
+   s'applique aussi au contexte SQLite du client, et **SQLite fait
+   respecter les index uniques** (contrairement à `HasMaxLength`) : réutiliser
+   un matricule sur le **même appareil**, avant toute synchro, levait déjà
+   une exception non capturée, sans avoir besoin d'un second appareil.
+   **Corrigé** : les deux ViewModels capturent maintenant aussi
+   `DomainException` et (uniquement sur le chemin d'écriture) `DbUpdateException`,
+   avec un message clair pour l'utilisateur ; le catch existant sur
+   `AppelApiEchoueException` reste inchangé.
+
+Ces deux corrections ont été appliquées par une vague de correction dédiée
+(un seul commit, une seule re-revue ciblée, approuvée sans réserve),
+touchant uniquement `Eleve.cs`, ses tests, et les deux ViewModels — sans
+toucher `MoteurSynchronisation.cs` ni `ServiceSynchronisationArrierePlan.cs`.
+
+**Points de vigilance relevés par la revue finale, sciemment non corrigés
+en code dans cette passe — à trancher avant ou pendant le lot 3b, puisque
+chaque nouveau domaine câblé reproduit le même mécanisme** :
+1. **`MoteurSynchronisation` n'a aucune mise en quarantaine des lots
+   refusés par le serveur.** Même après la correction ci-dessus, un
+   scénario réel reste possible : deux appareils hors ligne créent le
+   même matricule pour le même établissement, puis synchronisent tous les
+   deux — l'un des deux push sera rejeté par l'index unique côté serveur,
+   et ce rejet bloquera silencieusement toute synchro (push ET pull) de
+   cet appareil, indéfiniment, exactement comme le scénario corrigé
+   ci-dessus mais pour une cause qu'aucune validation locale ne peut
+   prévenir (un conflit entre deux appareils ne peut être détecté que côté
+   serveur). Une vraie conception est nécessaire (isoler l'échec du push
+   de l'exécution du pull, et/ou mettre en quarantaine + signaler le
+   `ChangementSortant` fautif plutôt que le retenter indéfiniment) — pas
+   un correctif de dernière minute.
+2. **Le curseur de synchro (`_curseurActuel` dans
+   `ServiceSynchronisationArrierePlan`) n'est qu'en mémoire.** Il repart à
+   0 à chaque relance de l'application — l'objectif de la tâche 3
+   ("ne pas retirer les mêmes changements à chaque cycle") ne tient que
+   pendant la durée de vie d'un seul processus. À combiner avec l'absence
+   de pagination sur `/api/sync/pull` (déjà documentée section 3) avant
+   que le volume de données ne rende cela coûteux.
+3. **Écriture de fichier non protégée au démarrage.**
+   `GestionnaireAppareil.ObtenirOuGenererId` s'exécute dans l'initialiseur
+   de champ de `MainViewModel` (donc au démarrage) et écrit dans
+   `AppContext.BaseDirectory` — sur une installation en lecture seule
+   (ex. `Program Files`), ceci ferait planter le démarrage de l'application
+   au lieu de simplement désactiver la synchro. Même remarque pour
+   `geniesoft-local.db` via `OuvrirBaseParDefaut()`.
+4. **`EnsureCreated()` n'ajoute jamais de table à une base locale déjà
+   existante.** Aucune migration côté client n'existe. Sur un poste ayant
+   déjà un `geniesoft-local.db` antérieur à ce lot, la table
+   `session_authentification_locale` sera absente, et l'écriture du cache
+   JWT comme chaque cycle de synchro échoueront silencieusement (avalés
+   par leurs try/catch respectifs) — synchro désactivée en permanence,
+   sans aucun signal. Motif préexistant (`EnsureCreated` seul, pas de
+   migrations client), mais c'est la première table dont l'absence
+   désactive silencieusement une fonctionnalité entière.
+
+**Réconciliation avec `origin/main` (travail du collègue), faite dans le
+worktree du lot 3a avant que l'utilisateur ne fusionne dans son `main`
+local** : pendant l'exécution du lot 3a, le collègue a poussé sur
+`origin/main` une fonctionnalité "ModalHost Avalonia" (confirmation
+générique + preuve bout-en-bout "Archiver un élève") qui ajoute
+`ChangerStatutAsync` à `IEleveRepository`/`ServiceEleves` (Client.Services)
+et une commande `ArchiverAsync` sur `ElevesListeViewModel`. Détecté au
+moment où l'utilisateur a tenté de pousser son `main` local (rejeté,
+`origin/main` avait divergé). Simulation de fusion (`git merge-tree`) faite
+dans le worktree du lot 3a avant toute action sur le dépôt principal :
+un seul conflit textuel réel, sur le constructeur d'`ElevesListeViewModel`
+(les deux branches changeaient les mêmes lignes — le collègue passait à un
+constructeur à 2 paramètres avec les services HTTP, le lot 3a gardait 1
+paramètre avec le service local). Résolu en gardant la forme à 2
+paramètres du collègue mais avec les DEUX implémentations locales du lot
+3a (`ServiceElevesLocal`, `ServiceStatutsElevesLocal`). `MainViewModel.cs`
+a fusionné automatiquement sans conflit (la synchro en tâche de fond et
+l'overlay ModalHost ne touchent pas les mêmes lignes).
+
+**Écart de compilation trouvé et corrigé pendant cette fusion** :
+`IEleveRepository` (Client.Services) a gagné `ChangerStatutAsync` côté
+`origin/main`, que `ServiceElevesLocal` (lot 3a) n'implémentait pas —
+ajouté en miroir simplifié de `ChangerStatutEleveHandler` (Application) :
+change le statut sur l'entité et sauvegarde, **sans écrire d'entrée
+`HistoriqueStatutEleve`**, car aucun repository local équivalent n'existe
+encore côté client (lot 3a n'a câblé qu'Élèves Liste + Nouveau, pas
+l'historique de statut). **Nouveau point de vigilance, à trancher avant ou
+pendant le lot 3b** : l'historique de changement de statut d'un élève
+n'est pas répliqué sur le chemin local — un `ArchiverAsync` exécuté hors
+ligne changera bien le statut (et se synchronisera), mais sans laisser de
+trace dans `HistoriqueStatutEleve` comme le fait le chemin HTTP/serveur.
+Build + suite complète (net8.0 et net10.0) revérifiés après cette fusion,
+aucune régression.
+
+**Prochaine étape** : lot 3b (recâbler les 6 autres domaines déjà en HTTP
+côté client — Classes, Enseignants, Matières, Présences, Tableau de bord,
+Utilisateurs — Liste/Nouveau seulement, jamais Fiche), qui réutilise
+intégralement le mécanisme posé ici sans nouvelle conception : chaque
+domaine n'aura besoin que de son propre repository local, son propre
+`Service*Local`, et sa propre preuve bout-en-bout, suivant le patron des
+tâches 6 et 7 de ce lot. **À trancher avant ou pendant ce lot** : les 4
+points de vigilance de la revue finale ci-dessus, en particulier la mise
+en quarantaine des rejets de push (point 1), et le nouveau point sur
+l'historique de statut non répliqué — puisque chaque domaine supplémentaire
+câblé augmente la probabilité qu'un rejet silencieux ou une lacune de ce
+type se produise un jour en production.
 
 ## 7. Fichiers de référence
 

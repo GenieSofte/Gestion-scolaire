@@ -91,6 +91,7 @@ public sealed class GenieSoftLocalDbContext : DbContext
     public DbSet<JournalConflit> JournauxConflit => Set<JournalConflit>();
     public DbSet<Appareil> Appareils => Set<Appareil>();
     public DbSet<ChangementSortant> ChangementsSortants => Set<ChangementSortant>();
+    public DbSet<SessionAuthentificationLocale> SessionsAuthentificationLocale => Set<SessionAuthentificationLocale>();
 
     /// <summary>
     /// Vrai pendant que MoteurSynchronisation applique des changements reçus
@@ -124,6 +125,18 @@ public sealed class GenieSoftLocalDbContext : DbContext
         new DbContextOptionsBuilder<GenieSoftLocalDbContext>()
             .UseSqlite($"Data Source={cheminFichier};Foreign Keys=False")
             .Options;
+
+    /// <summary>Ouvre (ou crée) la base locale au chemin standard de ce
+    /// poste — utilisé par tout code qui a besoin d'un accès ponctuel à la
+    /// base locale sans configuration particulière (ServiceAuthLocale,
+    /// ServiceAuthentification pour la mise en cache du jeton).</summary>
+    public static GenieSoftLocalDbContext OuvrirBaseParDefaut()
+    {
+        var chemin = Path.Combine(AppContext.BaseDirectory, "geniesoft-local.db");
+        var contexte = new GenieSoftLocalDbContext(CreerOptions(chemin));
+        contexte.Database.EnsureCreated();
+        return contexte;
+    }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -203,6 +216,15 @@ public sealed class GenieSoftLocalDbContext : DbContext
             builder.Property(c => c.HorodatagesChampsJson).IsRequired();
             builder.Property(c => c.DateEnregistrement).IsRequired();
             builder.Property(c => c.EstEnvoye).IsRequired();
+        });
+        modelBuilder.Entity<SessionAuthentificationLocale>(builder =>
+        {
+            builder.ToTable("session_authentification_locale");
+            builder.HasKey(s => s.Id);
+            builder.Property(s => s.Jeton).IsRequired();
+            builder.Property(s => s.DateExpiration).IsRequired();
+            builder.Property(s => s.EtablissementId).IsRequired();
+            builder.Property(s => s.UtilisateurId).IsRequired();
         });
         base.OnModelCreating(modelBuilder);
     }

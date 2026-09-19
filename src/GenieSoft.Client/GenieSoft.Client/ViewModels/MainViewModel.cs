@@ -333,8 +333,11 @@ public partial class MainViewModel : ViewModelBase
     /// même entrée du catalogue que le nav-item "tableau-de-bord"
     /// (_ecranParCleNav), pas une AppShell construite à la main ici : une
     /// seule source de vérité pour "l'écran canonique de cette section".</summary>
+    private readonly ServiceSynchronisationArrierePlan _synchronisationArrierePlan = new(intervalle: TimeSpan.FromMinutes(5));
+
     private void SurConnexionReussie(object? sender, EventArgs e)
     {
+        _synchronisationArrierePlan.Demarrer();
         EcranSelectionne = _ecranParCleNav["tableau-de-bord"];
     }
 
