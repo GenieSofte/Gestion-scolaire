@@ -156,6 +156,7 @@ public sealed class GalerieTokensViewModel
         new("FormW", "360 px"),
         new("ModalW", "480 px"),
         new("ModalWLg", "640 px"),
+        new("FicheVoletW", "360 px"),
         new("DropdownWMin", "200 px"),
         new("PaletteW", "560 px"),
         new("PaletteListMaxH", "360 px"),

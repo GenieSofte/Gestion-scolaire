@@ -107,7 +107,13 @@
                  Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
                  ConverterParameter="Space8,Space6,Space24" />
       </Border.Padding>
-      <StackPanel>
+      <!-- Grid 2 colonnes (Task 6) : colonne 0 = tout le contenu existant de
+           la page (en-tête, barre d'outils, bloc attention, tableau,
+           pagination, barre de sélection groupée — StackPanel inchangé ci-
+           dessous), colonne 1 = le nouveau volet de consultation, visible
+           seulement quand une ligne est consultée (LigneConsultee). -->
+      <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Grid.Column="0">
 
         <!-- .page-header (eleves.html:78-87) -->
         <controls:PageHeader Title="Élèves">
@@ -340,6 +346,7 @@
                  anti-régression permanente de cette décision. -->
             <ListBox x:Name="ListeEleves"
                      ItemsSource="{Binding LignesAffichees}"
+                     SelectedItem="{Binding LigneConsultee, Mode=TwoWay}"
                      ItemContainerTheme="{StaticResource ConteneurLigneEleve}"
                      Background="Transparent"
                      BorderThickness="0"
@@ -557,6 +564,61 @@
         </Border>
 
       </StackPanel>
+
+      <!-- Volet de consultation (Task 6) : s'ouvre en cliquant une ligne de
+           ListeEleves (ou en naviguant au clavier ↑/↓ une fois le focus sur
+           la liste — ListBox.SelectedItem lié en TwoWay à LigneConsultee),
+           montre l'identité réelle de la ligne consultée, et permet
+           d'archiver/réactiver (mêmes commandes que le menu "…" de la ligne
+           et le bloc "Élèves archivés récemment") ou d'ouvrir la fiche
+           complète (ElevesFicheView, via ContexteFicheEleve + la route
+           "eleves-fiche" déjà enregistrée dans MainViewModel). -->
+      <Border Grid.Column="1"
+              Width="{DynamicResource FicheVoletW}"
+              IsVisible="{Binding LigneConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Background="{DynamicResource SurfaceBrush}"
+              BorderBrush="{DynamicResource LineBrush}"
+              BorderThickness="1,0,0,0">
+        <Border.Transitions>
+          <Transitions>
+            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
+          </Transitions>
+        </Border.Transitions>
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space5,Space4" />
+        </Border.Padding>
+        <!-- DataContext="{Binding LigneConsultee}" : tous les bindings
+             simples ci-dessous (Nom, Matricule, Initiales, EstActif...)
+             visent directement l'EleveLigne consultée. Les Command
+             remontent explicitement au DataContext du UserControl
+             (ElevesListeViewModel) via $parent[UserControl] — ce volet
+             n'est pas dans un Popup/NameScope séparé (contrairement au
+             Flyout des lignes ou du bloc attention), donc un simple $parent
+             suffit, pas besoin d'ElementName. -->
+        <StackPanel Spacing="{DynamicResource Space4}" DataContext="{Binding LigneConsultee}">
+          <Button Classes="ghost icon sm" HorizontalAlignment="Right"
+                  Command="{Binding $parent[UserControl].((vm:ElevesListeViewModel)DataContext).FermerConsultationCommand}">
+            <controls:Icon Data="{DynamicResource IconX}" />
+          </Button>
+          <Border Classes="avatar avatar-lg" HorizontalAlignment="Center"
+                  Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
+                  Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
+            <TextBlock Text="{Binding Initiales}" />
+          </Border>
+          <TextBlock Text="{Binding Nom}" Classes="text-card-title" HorizontalAlignment="Center" />
+          <TextBlock Text="{Binding Matricule}" Classes="small muted" HorizontalAlignment="Center" />
+          <controls:Badge HorizontalAlignment="Center" Classes.success="{Binding EstActif}" Classes.danger="{Binding EstInactif}" Content="{Binding StatutLibelle}" />
+          <Button Classes="primary" HorizontalAlignment="Stretch" Content="Ouvrir la fiche complète"
+                  Command="{Binding $parent[UserControl].((vm:ElevesListeViewModel)DataContext).OuvrirFicheCompleteCommand}" />
+          <Button Classes="ghost destructive" HorizontalAlignment="Stretch" IsVisible="{Binding EstActif}" Content="Archiver"
+                  Command="{Binding $parent[UserControl].((vm:ElevesListeViewModel)DataContext).ArchiverCommand}"
+                  CommandParameter="{Binding}" />
+          <Button Classes="ghost" HorizontalAlignment="Stretch" IsVisible="{Binding EstInactif}" Content="Réactiver"
+                  Command="{Binding $parent[UserControl].((vm:ElevesListeViewModel)DataContext).ReactiverCommand}"
+                  CommandParameter="{Binding}" />
+        </StackPanel>
+      </Border>
+      </Grid>
     </Border>
   </ScrollViewer>
 </UserControl>

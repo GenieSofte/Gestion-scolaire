@@ -82,6 +82,33 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial bool BlocAttentionDeplie { get; set; }
 
+    /// <summary>Élève actuellement consultée dans le volet latéral (Task 6) —
+    /// liée en TwoWay à ListBox.SelectedItem (ElevesListeView.axaml) : cliquer
+    /// une ligne, ou naviguer au clavier (↑/↓) une fois le focus sur la liste,
+    /// met à jour cette propriété et ouvre/déplace le volet. Null referme le
+    /// volet (voir <see cref="FermerConsultationCommand"/>).</summary>
+    [ObservableProperty]
+    public partial EleveLigne? LigneConsultee { get; set; }
+
+    /// <summary>Referme le volet de consultation (bouton "X" du volet).</summary>
+    [RelayCommand]
+    private void FermerConsultation() => LigneConsultee = null;
+
+    /// <summary>Bouton "Ouvrir la fiche complète" du volet : transmet
+    /// <see cref="LigneConsultee"/> à ElevesFicheViewModel via
+    /// <see cref="ContexteFicheEleve"/> (lu une seule fois par son
+    /// constructeur) puis demande la navigation vers la route
+    /// "eleves-fiche" déjà enregistrée dans MainViewModel.</summary>
+    [RelayCommand(CanExecute = nameof(PeutOuvrirFicheComplete))]
+    private void OuvrirFicheComplete()
+    {
+        if (LigneConsultee is null) return;
+        ContexteFicheEleve.Prochain = LigneConsultee;
+        NavigationDemandee?.Invoke(this, "eleves-fiche");
+    }
+
+    private bool PeutOuvrirFicheComplete() => LigneConsultee is not null;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
     public partial bool EstChargement { get; set; } = true;
