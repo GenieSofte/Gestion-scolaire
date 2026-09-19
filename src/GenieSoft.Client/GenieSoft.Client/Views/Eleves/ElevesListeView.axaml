@@ -119,21 +119,26 @@
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-              <Button Classes="secondary">
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                  <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
-                  <TextBlock Text="Importer" />
-                </StackPanel>
-              </Button>
-              <!-- "Inscrire un élève" : absent de la maquette d'origine
-                   (aucun écran d'inscription n'y existait), AJOUTÉ à la
-                   demande de l'utilisateur — voir le commentaire de tête
-                   d'InscriptionsNouveauViewModel. -->
-              <Button Classes="secondary" Command="{Binding NaviguerVersNouvelleInscriptionCommand}">
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                  <controls:Icon Data="{DynamicResource IconLayers}" Size="{DynamicResource IconSm}" />
-                  <TextBlock Text="Inscrire un élève" />
-                </StackPanel>
+              <Button Classes="ghost icon" ToolTip.Tip="Plus d'actions">
+                <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel>
+                      <Button Classes="dropdown-item">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconUpload}" />
+                          <TextBlock Text="Importer" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Command="{Binding NaviguerVersNouvelleInscriptionCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconLayers}" />
+                          <TextBlock Text="Inscrire un élève" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
               </Button>
               <Button Classes="primary" Command="{Binding NaviguerVersNouvelEleveCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
