@@ -1,5 +1,6 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
+using GenieSoft.Client.Utilitaires;
 
 namespace GenieSoft.Client.ViewModels.Enseignants;
 
@@ -29,6 +30,15 @@ public partial class EnseignantLigne : ObservableObject
     /// démonstration d'origine).</summary>
     public string Initiales { get; }
 
+    /// <summary>0 à 3 — pilote la teinte d'avatar (voir TeinteAvatar), même
+    /// idiome purement décoratif qu'EleveLigne.TeinteIndex.</summary>
+    public int TeinteIndex { get; }
+
+    public bool EstTeinte0 => TeinteIndex == 0;
+    public bool EstTeinte1 => TeinteIndex == 1;
+    public bool EstTeinte2 => TeinteIndex == 2;
+    public bool EstTeinte3 => TeinteIndex == 3;
+
     public bool Actif { get; }
 
     /// <summary>Libellé du badge (enseignants.html:125/245, etc.), reconverti
@@ -53,6 +63,7 @@ public partial class EnseignantLigne : ObservableObject
         Id = id;
         Nom = $"{prenom} {nom}";
         Initiales = CalculerInitiales(prenom, nom);
+        TeinteIndex = TeinteAvatar.IndexPourNom(Nom);
         Actif = actif;
     }
 

@@ -9,28 +9,92 @@ using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Enseignants;
 
+/// <summary>Les 3 positions du segmented control de statut, même idiome que
+/// FiltreStatutEleve (Eleves/ElevesListeViewModel) — remplace la chip
+/// décorative "Statut : Titulaire" et le bouton "Filtrer", tous deux
+/// inertes, retirés le 2026-09-19 pour la même raison de cohérence qui a
+/// justifié le reste de ce passage (voir le commentaire de tête
+/// d'EnseignantsListeView.axaml).</summary>
+public enum FiltreStatutEnseignant { Tous, Actifs, Inactifs }
+
 /// <summary>
 /// Alimente EnseignantsListeView avec les enseignants réels de
 /// l'établissement du poste (GET /api/enseignants via
-/// <see cref="ServiceEnseignants"/>) — fusion du câblage Api réel avec la
-/// chip de filtre visuelle (enseignants.html:100) déjà construite : purement
-/// locale, jamais liée à une donnée réelle même avant ce câblage, donc rien
-/// ne justifiait de la retirer en même temps que les données en dur (même
-/// raisonnement qu'ElevesListeViewModel, Phase C, commit 6a78c5f).
+/// <see cref="ServiceEnseignants"/>). Retravaillé le 2026-09-19 pour aligner
+/// cet écran sur le patron déjà validé d'ElevesListeViewModel : filtre
+/// segmenté réel (<see cref="FiltreStatut"/>) qui pilote
+/// <see cref="LignesAffichees"/> plutôt que la chip décorative d'origine, et
+/// volet de consultation flottant (<see cref="LigneConsultee"/>) qui ouvre
+/// EnseignantsFicheView avec l'identité réelle via
+/// <see cref="ContexteFicheEnseignant"/>.
 ///
-/// Recherche, tri de colonne, densité et pagination restent VISUELS
-/// SEULEMENT : aucun endpoint ne les prend en charge encore (voir
-/// backend/README.md — aucune liste n'est paginée). Le seul comportement
-/// câblé de bout en bout, en plus du chargement, est la sélection multiple
-/// -> barre de sélection groupée — et, maintenant, le bouton "Nouvel
-/// enseignant" (<see cref="IDemandeNavigation"/>, même contrat
-/// qu'AppShell.NavigationDemandee).
+/// PAS d'Archiver/Réactiver ici, à la différence d'ElevesListeViewModel :
+/// IEnseignantRepository n'expose aucun ChangerStatutAsync aujourd'hui
+/// (contrainte factuelle, pas un choix de conception) — le badge Actif/Inactif
+/// reste donc en lecture seule.
+///
+/// Recherche, tri de colonne et pagination restent VISUELS SEULEMENT : aucun
+/// endpoint ne les prend en charge encore (voir backend/README.md — aucune
+/// liste n'est paginée). Les comportements câblés de bout en bout sont :
+/// chargement, filtre, sélection multiple -> barre de sélection groupée,
+/// "Nouvel enseignant" et le volet de consultation.
 /// </summary>
 public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigation
 {
     private readonly IEnseignantRepository _serviceEnseignants;
 
     public ObservableCollection<EnseignantLigne> Lignes { get; } = [];
+
+    /// <summary>Sous-ensemble de <see cref="Lignes"/> retenu par
+    /// <see cref="FiltreStatut"/> — c'est cette collection, et non
+    /// <see cref="Lignes"/>, que l'ItemsSource de la ListBox lie désormais.</summary>
+    public ObservableCollection<EnseignantLigne> LignesAffichees { get; } = [];
+
+    /// <summary>Position du segmented control de statut. Recalcule
+    /// <see cref="LignesAffichees"/> à chaque changement.</summary>
+    [ObservableProperty]
+    public partial FiltreStatutEnseignant FiltreStatut { get; set; } = FiltreStatutEnseignant.Tous;
+
+    partial void OnFiltreStatutChanged(FiltreStatutEnseignant value) => AppliquerFiltre();
+
+    private void AppliquerFiltre()
+    {
+        var visibles = FiltreStatut switch
+        {
+            FiltreStatutEnseignant.Actifs => Lignes.Where(l => l.Actif),
+            FiltreStatutEnseignant.Inactifs => Lignes.Where(l => !l.Actif),
+            _ => Lignes.AsEnumerable(),
+        };
+
+        LignesAffichees.Clear();
+        foreach (var ligne in visibles) LignesAffichees.Add(ligne);
+    }
+
+    /// <summary>Enseignant actuellement consultée dans le volet latéral —
+    /// liée en TwoWay à ListBox.SelectedItem (EnseignantsListeView.axaml) :
+    /// cliquer une ligne met à jour cette propriété et ouvre/déplace le
+    /// volet. Null referme le volet. Même patron qu'ElevesListeViewModel.LigneConsultee.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OuvrirFicheCompleteCommand))]
+    public partial EnseignantLigne? LigneConsultee { get; set; }
+
+    /// <summary>Referme le volet de consultation (bouton "X" du volet).</summary>
+    [RelayCommand]
+    private void FermerConsultation() => LigneConsultee = null;
+
+    /// <summary>Bouton "Ouvrir la fiche complète" du volet : transmet
+    /// <see cref="LigneConsultee"/> à EnseignantsFicheViewModel via
+    /// <see cref="ContexteFicheEnseignant"/> puis demande la navigation vers
+    /// la route "enseignants-fiche" enregistrée dans MainViewModel.</summary>
+    [RelayCommand(CanExecute = nameof(PeutOuvrirFicheComplete))]
+    private void OuvrirFicheComplete()
+    {
+        if (LigneConsultee is null) return;
+        ContexteFicheEnseignant.Prochain = LigneConsultee;
+        NavigationDemandee?.Invoke(this, "enseignants-fiche");
+    }
+
+    private bool PeutOuvrirFicheComplete() => LigneConsultee is not null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
@@ -53,12 +117,6 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     /// recherche encore).</summary>
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
-
-    /// <summary>Chip "Statut : Titulaire" (enseignants.html:100). Purement
-    /// locale et sans rapport avec l'Api : son retrait reste visuel, comme
-    /// avant le câblage réel de la liste elle-même.</summary>
-    [ObservableProperty]
-    public partial bool FiltreStatutVisible { get; set; } = true;
 
     /// <summary>Nombre de lignes actuellement cochées. Recalculé par
     /// <see cref="RecalculerSelection"/> à chaque changement de
@@ -110,6 +168,7 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     {
         EstChargement = true;
         ErreurChargement = null;
+        LigneConsultee = null;
 
         if (!SessionUtilisateur.EstConnecte)
         {
@@ -143,6 +202,7 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
             EstChargement = false;
             MettreAJourTextesCompteur();
             OnPropertyChanged(nameof(ToutSelectionne));
+            AppliquerFiltre();
         }
     }
 
@@ -164,9 +224,6 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
         NombreSelectionnes = Lignes.Count(l => l.EstSelectionne);
         OnPropertyChanged(nameof(ToutSelectionne));
     }
-
-    [RelayCommand]
-    private void RetirerFiltreStatut() => FiltreStatutVisible = false;
 
     /// <summary>enseignants.html:327, data-bulk-clear : décoche toutes les
     /// lignes, ce qui referme la barre par le même chemin que n'importe quel

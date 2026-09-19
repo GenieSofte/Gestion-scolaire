@@ -49,16 +49,22 @@
           </Button>
 
           <Border Grid.Column="1" Classes="avatar avatar-lg">
-            <TextBlock Text="ZM" />
+            <TextBlock Text="{Binding InitialesAffichees}" />
           </Border>
 
           <!-- .fiche-header-text (:87-93). Sous-titre "Français ·
                Professeure principale de 3ème A" (au lieu de matricule/classe/
-               âge pour un élève). -->
+               âge pour un élève) : demeure démonstratif, l'Api ne fournit pas
+               encore la matière ni les classes assignées (voir le
+               commentaire de tête d'EnseignantsFicheViewModel). Nom et badge
+               de statut, en revanche, reflètent l'identité réelle transmise
+               par ContexteFicheEnseignant quand la navigation vient du volet
+               de consultation — même câblage qu'ElevesFicheView. -->
           <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center" MinWidth="0">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
-              <TextBlock Classes="page-title" Text="Zeinabou Moussa" VerticalAlignment="Center" />
-              <controls:Badge Classes="success" Content="Titulaire" VerticalAlignment="Center" />
+              <TextBlock Classes="page-title" Text="{Binding NomAffiche}" VerticalAlignment="Center" />
+              <controls:Badge Classes.success="{Binding ActifAffiche}" Classes.neutral="{Binding !ActifAffiche}"
+                              Content="{Binding StatutAffiche}" VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock Classes="small" Text="Français · Professeure principale de 3ème A" />
           </StackPanel>

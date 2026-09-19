@@ -262,6 +262,7 @@ public partial class MainViewModel : ViewModelBase
             ["eleves-inscription"] = TrouverEcran("Nouvelle inscription"),
             ["eleves-fiche"] = TrouverEcran("Fiche élève"),
             ["enseignants-nouveau"] = TrouverEcran("Nouvel enseignant"),
+            ["enseignants-fiche"] = TrouverEcran("Fiche enseignant"),
             ["classes-nouveau"] = TrouverEcran("Nouvelle classe"),
             ["matieres-nouveau"] = TrouverEcran("Nouvelle matière"),
             ["utilisateurs-nouveau"] = TrouverEcran("Nouvel utilisateur"),

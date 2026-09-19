@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Enseignants"
+             xmlns:local="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Enseignants.EnseignantsListeView"
              x:DataType="vm:EnseignantsListeViewModel">
   <!-- Transcrit enseignants.html (lignes 76-333, main.main-content) : en-tête
@@ -12,10 +13,13 @@
        affichée seule — même convention qu'ElevesListeView (Phase C).
 
        Alimentée par les enseignants réels de l'établissement du poste (GET
-       /api/enseignants via EnseignantsListeViewModel) — fusion du câblage
-       Api réel avec la chip de filtre visuelle déjà construite (voir le
-       commentaire de tête du ViewModel, même patron qu'ElevesListeView,
-       commit 6a78c5f). -->
+       /api/enseignants via EnseignantsListeViewModel). Retravaillée le
+       2026-09-19 pour aligner cet écran sur le patron déjà validé
+       d'ElevesListeView : tableau plein largeur, filtre segmenté réel
+       (remplace la chip "Statut : Titulaire" et le bouton "Filtrer", tous
+       deux inertes), avatars teintés, et volet de consultation flottant à
+       droite au clic sur une ligne (voir le commentaire de tête du
+       ViewModel). -->
   <UserControl.DataContext>
     <vm:EnseignantsListeViewModel />
   </UserControl.DataContext>
@@ -69,13 +73,21 @@
 
   <!-- .main-content (enseignants.html:76) : la page entière défile. -->
   <ScrollViewer>
-    <!-- .page (design-system.css:190-194), même gabarit qu'ElevesListeView. -->
-    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+    <!-- Contrairement à .page d'origine (largeur maximale ContentMax,
+         centrée), le tableau occupe toute la largeur disponible en
+         permanence — même décision produit qu'ElevesListeView (2026-09-19) :
+         un tableau de données profite de tout l'écran, et ne doit surtout
+         pas rétrécir quand une ligne est consultée. -->
+    <Border>
       <Border.Padding>
         <Binding RelativeSource="{RelativeSource Self}"
                  Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
                  ConverterParameter="Space8,Space6,Space24" />
       </Border.Padding>
+      <!-- Grid à une seule colonne implicite, enfants empilés par calque
+           (contenu de page, voile de fond, volet flottant) — même patron
+           qu'ElevesListeView, voir son commentaire détaillé. -->
+      <Grid>
       <StackPanel>
 
         <!-- .page-header (enseignants.html:78-86). Eyebrow + IconUserCheck
@@ -102,7 +114,7 @@
 
         <!-- .table-toolbar (enseignants.html:89-97), identique à
              ElevesListeView hormis le texte du placeholder. -->
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"
@@ -128,37 +140,23 @@
             </controls:Icon>
           </Grid>
 
-          <Button Grid.Column="1" Classes="secondary sm">
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <controls:Icon Data="{DynamicResource IconFilter}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="Filtrer" />
-            </StackPanel>
-          </Button>
+          <!-- Segmented control de statut (remplace la chip décorative
+               "Statut : Titulaire" et le bouton "Filtrer", tous deux
+               inertes) — même contrôle, même convertisseur qu'ElevesListeView. -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="1">
+            <RadioButton GroupName="FiltreStatutEnseignant" Classes="segment" Content="Tous"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutEnseignant.Tous}}" />
+            <RadioButton GroupName="FiltreStatutEnseignant" Classes="segment" Content="Actifs"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutEnseignant.Actifs}}" />
+            <RadioButton GroupName="FiltreStatutEnseignant" Classes="segment" Content="Inactifs"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutEnseignant.Inactifs}}" />
+          </StackPanel>
 
           <!-- .table-toolbar-spacer (enseignants.html:95) : la colonne étoile
                ci-dessus en tient déjà lieu. -->
 
           <TextBlock Grid.Column="3" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
-
-          <!-- Bouton de densité : pas dans enseignants.html (contrairement à
-               eleves.html:98-99, aria-pressed) — omis, fidèle à la source. -->
         </Grid>
-
-        <!-- .table-filters (enseignants.html:99-101) : purement local, aucun
-             rapport avec le chargement Api ci-dessous — fusion du câblage
-             réel avec cette chip déjà construite (voir le commentaire de
-             tête). UN SEUL chip, "Statut : Titulaire" (contrairement aux
-             deux d'ElevesListeView). -->
-        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-          <StackPanel.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space3" />
-          </StackPanel.Margin>
-          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreStatutVisible}" Retire="SurRetraitFiltreStatut">
-            <TextBlock Text="Statut : Titulaire" />
-          </controls:Chip>
-        </StackPanel>
 
         <!-- Chargement : affiché pendant l'appel GET /api/enseignants. -->
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
@@ -241,7 +239,9 @@
             <!-- tbody (enseignants.html:115-306). Verrou D2 : ListBox
                  (VirtualizingStackPanel), jamais un ItemsControl nu — voir
                  PerformanceListeTests.cs. -->
-            <ListBox ItemsSource="{Binding Lignes}"
+            <ListBox x:Name="ListeEnseignants"
+                     ItemsSource="{Binding LignesAffichees}"
+                     SelectedItem="{Binding LigneConsultee, Mode=TwoWay}"
                      ItemContainerTheme="{StaticResource ConteneurLigneEnseignant}"
                      Background="Transparent"
                      BorderThickness="0"
@@ -277,7 +277,9 @@
                           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
                         </Border.Padding>
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-                          <Border Classes="avatar avatar-sm">
+                          <Border Classes="avatar avatar-sm"
+                                  Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
+                                  Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
                             <TextBlock Text="{Binding Initiales}" />
                           </Border>
                           <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
@@ -300,18 +302,12 @@
                           <Button.Flyout>
                             <Flyout>
                               <StackPanel>
-                                <!-- "Voir la fiche" cible enseignants-fiche.html
-                                     (construit dans cette même tâche), mais
-                                     aucune navigation réelle n'existe entre
-                                     écrans (MainViewModel) : inerte, comme
-                                     ElevesListeView le fait déjà pour son
-                                     propre menu de ligne. -->
-                                <Button Classes="dropdown-item">
-                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                                    <controls:Icon Data="{DynamicResource IconUserCheck}" />
-                                    <TextBlock Text="Voir la fiche" />
-                                  </StackPanel>
-                                </Button>
+                                <!-- "Voir la fiche" retiré du menu (2026-09-19) :
+                                     cliquer la ligne ouvre déjà le volet de
+                                     consultation, qui donne accès à "Ouvrir
+                                     la fiche complète" — le garder ici aurait
+                                     été redondant, même choix qu'ElevesListeView
+                                     pour son propre menu de ligne. -->
                                 <!-- "Modifier" ouvre modal-enseignant, un
                                      formulaire d'édition en overlay — hors
                                      périmètre de cette phase (comme tous les
@@ -415,6 +411,73 @@
         </Border>
 
       </StackPanel>
+
+      <!-- Voile de fond (scrim), même patron qu'ElevesListeView (voir son
+           commentaire détaillé) : assombrit le tableau pendant la
+           consultation sans bloquer le clavier ni voler le focus.
+           Height="NaN" indispensable pour la même raison (le ControlTheme
+           implicite de Button impose Height=ControlH=38px, qui l'emporterait
+           sinon sur VerticalAlignment="Stretch"). -->
+      <Button IsVisible="{Binding LigneConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Command="{Binding FermerConsultationCommand}"
+              Background="{DynamicResource OverlayScrimBrush}"
+              BorderThickness="0" CornerRadius="0" Padding="0"
+              Height="NaN"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <Button.Transitions>
+          <Transitions>
+            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
+          </Transitions>
+        </Button.Transitions>
+      </Button>
+
+      <!-- Volet de consultation, même patron qu'ElevesListeView : ancré à
+           droite par-dessus le tableau, jamais dans une 2e colonne de Grid.
+           S'ouvre en cliquant une ligne de ListeEnseignants, montre
+           l'identité réelle de la ligne consultée, et permet d'ouvrir la
+           fiche complète (EnseignantsFicheView, via ContexteFicheEnseignant
+           + la route "enseignants-fiche" enregistrée dans MainViewModel).
+           PAS de bouton Archiver/Réactiver ici, à la différence
+           d'ElevesListeView : IEnseignantRepository n'expose aucun
+           ChangerStatutAsync aujourd'hui (voir le commentaire de tête du
+           ViewModel) — le badge de statut reste donc en lecture seule.
+           Échap referme (même commande que le voile et le bouton "X"). -->
+      <Border Width="{DynamicResource FicheVoletW}"
+              HorizontalAlignment="Right"
+              IsVisible="{Binding LigneConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Background="{DynamicResource SurfaceBrush}"
+              BorderBrush="{DynamicResource LineBrush}"
+              BorderThickness="1,0,0,0"
+              BoxShadow="{DynamicResource ShadowFloat}">
+        <Border.KeyBindings>
+          <KeyBinding Gesture="Escape" Command="{Binding FermerConsultationCommand}" />
+        </Border.KeyBindings>
+        <Border.Transitions>
+          <Transitions>
+            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
+          </Transitions>
+        </Border.Transitions>
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space5,Space4" />
+        </Border.Padding>
+        <StackPanel Spacing="{DynamicResource Space4}" DataContext="{Binding LigneConsultee}">
+          <Button Classes="ghost icon sm" HorizontalAlignment="Right"
+                  Command="{Binding $parent[UserControl].((vm:EnseignantsListeViewModel)DataContext).FermerConsultationCommand}">
+            <controls:Icon Data="{DynamicResource IconX}" />
+          </Button>
+          <Border Classes="avatar avatar-lg" HorizontalAlignment="Center"
+                  Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
+                  Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
+            <TextBlock Text="{Binding Initiales}" />
+          </Border>
+          <TextBlock Text="{Binding Nom}" Classes="text-card-title" HorizontalAlignment="Center" />
+          <controls:Badge HorizontalAlignment="Center" Classes.success="{Binding EstActif}" Classes.neutral="{Binding EstInactif}" Content="{Binding StatutLibelle}" />
+          <Button Classes="primary" HorizontalAlignment="Stretch" Content="Ouvrir la fiche complète"
+                  Command="{Binding $parent[UserControl].((vm:EnseignantsListeViewModel)DataContext).OuvrirFicheCompleteCommand}" />
+        </StackPanel>
+      </Border>
+      </Grid>
     </Border>
   </ScrollViewer>
 </UserControl>
