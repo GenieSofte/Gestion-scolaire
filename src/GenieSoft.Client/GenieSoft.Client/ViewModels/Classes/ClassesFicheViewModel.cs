@@ -1,21 +1,25 @@
 using System.Collections.Generic;
 using GenieSoft.Client.Controls;
+using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Classes;
 
 /// <summary>
 /// Alimente ClassesFicheView : la fiche détail d'une classe
-/// (classes-fiche.html, 328 lignes), pour la classe de démonstration "3ème A"
-/// (Zeinabou Moussa, professeure principale, Français) — la même classe que
-/// la 7e carte de ClassesListeViewModel.ClassesCollege.
+/// (classes-fiche.html, 328 lignes). L'identité affichée (NomAffiche,
+/// TypeAffiche) vient de ContexteFicheClasse.Prochain quand la navigation
+/// arrive de ClassesListeViewModel (bouton "Ouvrir la fiche complète" du
+/// volet de consultation) ; à défaut, elle retombe sur la même classe de
+/// démonstration qu'avant ce câblage ("3ème A", Général) — même patron
+/// qu'ElevesFicheViewModel/EnseignantsFicheViewModel.
 ///
-/// Comme ElevesFicheViewModel/EnseignantsFicheViewModel, l'essentiel de cette
-/// fiche est démonstratif et statique : la plupart des sections
-/// (informations générales, présence, emploi du temps, alertes) n'ont besoin
-/// d'AUCUNE liaison dynamique — leur contenu est écrit directement dans
-/// ClassesFicheView.axaml. Seules deux listes (Matières, Élèves) passent par
-/// une propriété ici, pour alimenter un ItemsControl (patron ".simple-table",
-/// identique à celui d'ElevesFicheView).
+/// Le reste de la fiche (effectif, salle, présence, emploi du temps,
+/// alertes) demeure entièrement démonstratif et statique, écrit directement
+/// dans ClassesFicheView.axaml — aucune donnée réelle derrière (la salle
+/// n'est stockée nulle part, l'effectif inscrit se déduit d'Inscriptions
+/// séparées, voir le commentaire de tête de ClasseCarte). Seules deux listes
+/// (Matières, Élèves) passent par une propriété ici, pour alimenter un
+/// ItemsControl (patron ".simple-table", identique à celui d'ElevesFicheView).
 ///
 /// Différence de fond avec les deux fiches précédentes (brief D2) : PAS
 /// d'onglets — classes-fiche.html enchaîne .fiche-header puis directement
@@ -28,16 +32,30 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// </summary>
 public sealed class ClassesFicheViewModel : ViewModelBase
 {
+    public string NomAffiche { get; }
+    public string TypeAffiche { get; }
+
     /// <summary>Fil d'Ariane (classes-fiche.html:78-82). Le premier maillon
     /// ("Classes") navigue vers classes.html dans la maquette ; la vraie
     /// navigation entre écrans est hors périmètre de cette phase, donc
     /// EstCourant=false suffit à lui donner le style "lien" sans jamais rien
     /// déclencher au clic — même patron qu'ElevesFicheViewModel.FilAriane.</summary>
-    public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
-    [
-        new("Classes", false),
-        new("3ème A", true),
-    ];
+    public IReadOnlyList<BreadcrumbItem> FilAriane { get; }
+
+    public ClassesFicheViewModel()
+    {
+        var contexte = ContexteFicheClasse.Prochain;
+        ContexteFicheClasse.Prochain = null;
+
+        NomAffiche = contexte?.Nom ?? "3ème A";
+        TypeAffiche = contexte?.TypeEnseignementLibelle ?? "Général";
+
+        FilAriane =
+        [
+            new("Classes", false),
+            new(NomAffiche, true),
+        ];
+    }
 
     /// <summary>Les 9 lignes de démonstration de "Matières et enseignants"
     /// (classes-fiche.html:133-141), dans le même ordre. Aucune donnée

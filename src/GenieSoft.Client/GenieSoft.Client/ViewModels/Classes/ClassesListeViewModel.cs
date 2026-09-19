@@ -24,6 +24,14 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// menu "…" et le bouton "Voir la classe" de chaque carte (purement locaux,
 /// jamais liés à une donnée réelle même avant ce câblage) restent eux aussi
 /// affichés dans la vue — voir ClassesListeView.axaml.
+///
+/// Retravaillé le 2026-09-20 pour aligner cet écran sur le patron déjà
+/// validé d'ElevesListeViewModel/EnseignantsListeViewModel : cliquer une
+/// carte (voir ClassesListeView.axaml.cs, SurClicCarte — un ItemsControl n'a
+/// pas de SelectedItem comme une ListBox) ouvre un volet de consultation
+/// flottant (<see cref="CarteConsultee"/>) qui donne accès à la fiche
+/// complète via <see cref="ContexteFicheClasse"/> et la route
+/// "classes-fiche".
 /// </summary>
 public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -31,6 +39,32 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
+
+    /// <summary>Classe actuellement consultée dans le volet latéral — posée
+    /// par ClassesListeView.axaml.cs (SurClicCarte) au clic sur une carte.
+    /// Null referme le volet. Même patron que
+    /// ElevesListeViewModel.LigneConsultee/EnseignantsListeViewModel.LigneConsultee.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OuvrirFicheCompleteCommand))]
+    public partial ClasseCarte? CarteConsultee { get; set; }
+
+    /// <summary>Referme le volet de consultation (bouton "X" du volet).</summary>
+    [RelayCommand]
+    private void FermerConsultation() => CarteConsultee = null;
+
+    /// <summary>Bouton "Ouvrir la fiche complète" du volet : transmet
+    /// <see cref="CarteConsultee"/> à ClassesFicheViewModel via
+    /// <see cref="ContexteFicheClasse"/> puis demande la navigation vers la
+    /// route "classes-fiche" enregistrée dans MainViewModel.</summary>
+    [RelayCommand(CanExecute = nameof(PeutOuvrirFicheComplete))]
+    private void OuvrirFicheComplete()
+    {
+        if (CarteConsultee is null) return;
+        ContexteFicheClasse.Prochain = CarteConsultee;
+        NavigationDemandee?.Invoke(this, "classes-fiche");
+    }
+
+    private bool PeutOuvrirFicheComplete() => CarteConsultee is not null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
@@ -74,6 +108,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     {
         EstChargement = true;
         ErreurChargement = null;
+        CarteConsultee = null;
 
         if (!SessionUtilisateur.EstConnecte)
         {

@@ -22,7 +22,14 @@
        avec la fidélité de la transcription d'origine : voir le commentaire
        de tête du DataTemplate GabaritCarteClasse ci-dessous pour ce qui a
        été retiré (donnée manifestement fausse) et ce qui a été conservé
-       (actions purement locales). -->
+       (actions purement locales).
+
+       Retravaillée le 2026-09-20 pour aligner cet écran sur le patron déjà
+       validé d'ElevesListeView/EnseignantsListeView : page pleine largeur,
+       grille de cartes réellement fluide (auto-flow par largeur mesurée,
+       réutilise le comportement attaché GrilleFormulaire construit pour
+       ElevesNouveauView plutôt qu'un UniformGrid à 3 colonnes figées), et
+       volet de consultation flottant au clic sur une carte. -->
   <UserControl.DataContext>
     <vm:ClassesListeViewModel />
   </UserControl.DataContext>
@@ -40,7 +47,7 @@
          — rien ne justifiait de les retirer en même temps que les données en
          dur. -->
     <DataTemplate x:Key="GabaritCarteClasse" DataType="vm:ClasseCarte">
-      <Border Classes="card card-pad">
+      <Border Classes="card card-pad" PointerPressed="SurClicCarte">
         <StackPanel Spacing="{DynamicResource Space3}">
 
           <!-- .class-card-head (classes.css:11-12). -->
@@ -48,23 +55,18 @@
             <TextBlock Grid.Column="0" Classes="card-title" Text="{Binding Nom}" VerticalAlignment="Center" />
             <controls:Badge Grid.Column="1" Classes="neutral" Content="{Binding TypeEnseignementLibelle}" VerticalAlignment="Center" />
 
-            <!-- Bouton "more" (classes.html:101-107, dropdown "cls-N") : 4
-                 items, jamais liés à une propriété du ViewModel — inertes,
-                 navigation réelle différée, même idiome que le menu "…" des
-                 listes Élèves/Enseignants. -->
+            <!-- Bouton "more" (classes.html:101-107, dropdown "cls-N") :
+                 jamais lié à une propriété du ViewModel — inerte, navigation
+                 réelle différée, même idiome que le menu "…" des listes
+                 Élèves/Enseignants. "Voir la fiche" retiré (2026-09-20) :
+                 cliquer la carte ouvre déjà le volet de consultation, qui
+                 donne accès à "Ouvrir la fiche complète" — même choix que
+                 les deux écrans précédents. -->
             <Button Grid.Column="2" Classes="ghost icon sm" ToolTip.Tip="Actions">
               <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
                   <StackPanel>
-                    <!-- "Voir la fiche" (:103) cible classes-fiche.html, hors
-                         périmètre de cette fusion — inerte. -->
-                    <Button Classes="dropdown-item">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconLayers}" />
-                        <TextBlock Text="Voir la fiche" />
-                      </StackPanel>
-                    </Button>
                     <!-- "Voir les élèves" (:104) cible eleves.html, hors
                          périmètre — inerte. -->
                     <Button Classes="dropdown-item">
@@ -108,13 +110,20 @@
   </UserControl.Resources>
 
   <ScrollViewer>
-    <!-- .page (design-system.css:190-194), même gabarit qu'ElevesListeView. -->
-    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+    <!-- Contrairement à .page d'origine (largeur maximale ContentMax,
+         centrée), la page occupe toute la largeur disponible en permanence —
+         même décision produit qu'Élèves/Enseignants (2026-09-19/20). -->
+    <Border>
       <Border.Padding>
         <Binding RelativeSource="{RelativeSource Self}"
                  Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
                  ConverterParameter="Space8,Space6,Space24" />
       </Border.Padding>
+      <!-- Grid à une seule colonne implicite, enfants empilés par calque
+           (contenu de page, voile de fond, volet flottant) — même patron
+           qu'ElevesListeView/EnseignantsListeView, voir leur commentaire
+           détaillé. -->
+      <Grid>
       <StackPanel>
 
         <!-- .page-header (classes.html:78-87). -->
@@ -207,7 +216,11 @@
           <ItemsControl ItemsSource="{Binding ClassesPrimaire}" ItemTemplate="{StaticResource GabaritCarteClasse}" IsVisible="{Binding GroupePrimaireVisible}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
-                <UniformGrid Columns="3" RowSpacing="{DynamicResource Space4}" ColumnSpacing="{DynamicResource Space4}" />
+                <!-- Grid.form-grid (Resources/Utilitaires.axaml, comportement
+                     attaché GrilleFormulaire) : auto-flow par largeur
+                     mesurée jusqu'à 4 colonnes, au lieu des 3 colonnes fixes
+                     d'UniformGrid — même incantation qu'ElevesNouveauView. -->
+                <Grid Classes="form-grid" controls:GrilleFormulaire.ColonnesMax="4" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
@@ -227,7 +240,11 @@
             </ItemsControl.Margin>
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
-                <UniformGrid Columns="3" RowSpacing="{DynamicResource Space4}" ColumnSpacing="{DynamicResource Space4}" />
+                <!-- Grid.form-grid (Resources/Utilitaires.axaml, comportement
+                     attaché GrilleFormulaire) : auto-flow par largeur
+                     mesurée jusqu'à 4 colonnes, au lieu des 3 colonnes fixes
+                     d'UniformGrid — même incantation qu'ElevesNouveauView. -->
+                <Grid Classes="form-grid" controls:GrilleFormulaire.ColonnesMax="4" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
@@ -246,13 +263,82 @@
             </ItemsControl.Margin>
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
-                <UniformGrid Columns="3" RowSpacing="{DynamicResource Space4}" ColumnSpacing="{DynamicResource Space4}" />
+                <!-- Grid.form-grid (Resources/Utilitaires.axaml, comportement
+                     attaché GrilleFormulaire) : auto-flow par largeur
+                     mesurée jusqu'à 4 colonnes, au lieu des 3 colonnes fixes
+                     d'UniformGrid — même incantation qu'ElevesNouveauView. -->
+                <Grid Classes="form-grid" controls:GrilleFormulaire.ColonnesMax="4" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
         </StackPanel>
 
       </StackPanel>
+
+      <!-- Voile de fond (scrim), même patron qu'Élèves/Enseignants (voir
+           leur commentaire détaillé) : assombrit la page pendant la
+           consultation sans bloquer le clavier ni voler le focus.
+           Height="NaN" indispensable pour la même raison (le ControlTheme
+           implicite de Button impose Height=ControlH=38px, qui l'emporterait
+           sinon sur VerticalAlignment="Stretch"). -->
+      <Button IsVisible="{Binding CarteConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Command="{Binding FermerConsultationCommand}"
+              Background="{DynamicResource OverlayScrimBrush}"
+              BorderThickness="0" CornerRadius="0" Padding="0"
+              Height="NaN"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <Button.Transitions>
+          <Transitions>
+            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
+          </Transitions>
+        </Button.Transitions>
+      </Button>
+
+      <!-- Volet de consultation, même patron qu'Élèves/Enseignants : ancré à
+           droite par-dessus la page. S'ouvre au clic sur une carte (voir
+           SurClicCarte, ClassesListeView.axaml.cs), montre l'identité réelle
+           de la carte consultée, et permet d'ouvrir la fiche complète
+           (ClassesFicheView, via ContexteFicheClasse + la route
+           "classes-fiche" enregistrée dans MainViewModel). Pas d'icône
+           avatar teintée ni de statut Actif/Inactif ici : une classe n'a ni
+           nom de personne ni notion d'archivage, à la différence
+           d'Élèves/Enseignants. Échap referme (même commande que le voile
+           et le bouton "X"). -->
+      <Border Width="{DynamicResource FicheVoletW}"
+              HorizontalAlignment="Right"
+              IsVisible="{Binding CarteConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Background="{DynamicResource SurfaceBrush}"
+              BorderBrush="{DynamicResource LineBrush}"
+              BorderThickness="1,0,0,0"
+              BoxShadow="{DynamicResource ShadowFloat}">
+        <Border.KeyBindings>
+          <KeyBinding Gesture="Escape" Command="{Binding FermerConsultationCommand}" />
+        </Border.KeyBindings>
+        <Border.Transitions>
+          <Transitions>
+            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
+          </Transitions>
+        </Border.Transitions>
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space5,Space4" />
+        </Border.Padding>
+        <StackPanel Spacing="{DynamicResource Space4}" DataContext="{Binding CarteConsultee}">
+          <Button Classes="ghost icon sm" HorizontalAlignment="Right"
+                  Command="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).FermerConsultationCommand}">
+            <controls:Icon Data="{DynamicResource IconX}" />
+          </Button>
+          <Border Classes="avatar avatar-lg" HorizontalAlignment="Center">
+            <controls:Icon Data="{DynamicResource IconLayers}" Size="{DynamicResource IconMd}" />
+          </Border>
+          <TextBlock Text="{Binding Nom}" Classes="text-card-title" HorizontalAlignment="Center" />
+          <controls:Badge HorizontalAlignment="Center" Classes="neutral" Content="{Binding TypeEnseignementLibelle}" />
+          <TextBlock Text="{Binding TexteCapacite}" Classes="small muted" HorizontalAlignment="Center" />
+          <Button Classes="primary" HorizontalAlignment="Stretch" Content="Ouvrir la fiche complète"
+                  Command="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).OuvrirFicheCompleteCommand}" />
+        </StackPanel>
+      </Border>
+      </Grid>
     </Border>
   </ScrollViewer>
 </UserControl>
