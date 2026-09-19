@@ -260,6 +260,7 @@ public partial class MainViewModel : ViewModelBase
             // par ces clés, jamais un nav-item — voir OnEcranActuelChanged.
             ["eleves-nouveau"] = TrouverEcran("Nouvel élève"),
             ["eleves-inscription"] = TrouverEcran("Nouvelle inscription"),
+            ["eleves-fiche"] = TrouverEcran("Fiche élève"),
             ["enseignants-nouveau"] = TrouverEcran("Nouvel enseignant"),
             ["classes-nouveau"] = TrouverEcran("Nouvelle classe"),
             ["matieres-nouveau"] = TrouverEcran("Nouvelle matière"),

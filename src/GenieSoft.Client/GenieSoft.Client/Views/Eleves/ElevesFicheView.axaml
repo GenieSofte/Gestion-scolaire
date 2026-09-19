@@ -66,10 +66,13 @@
           <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center" MinWidth="0">
             <!-- .fiche-header-name-row (:88, gap:space-3). -->
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
-              <TextBlock Classes="page-title" Text="Aminata Souleymane" VerticalAlignment="Center" />
-              <controls:Badge Classes="success" Content="Actif" VerticalAlignment="Center" />
+              <TextBlock Classes="page-title" Text="{Binding NomAffiche}" VerticalAlignment="Center" />
+              <controls:Badge Classes.success="{Binding ActifAffiche}" Classes.danger="{Binding !ActifAffiche}" Content="Actif" VerticalAlignment="Center" />
             </StackPanel>
-            <TextBlock Classes="small" Text="NE-LSA-2026-0107 · 3ème A · 14 ans" />
+            <TextBlock Classes="small">
+              <Run Text="{Binding MatriculeAffiche}" />
+              <Run Text=" · 3ème A · 14 ans" />
+            </TextBlock>
           </StackPanel>
 
           <!-- .page-actions (:94-107, design-system.css:201, gap:space-2). -->

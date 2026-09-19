@@ -1,12 +1,16 @@
 using System.Collections.Generic;
 using GenieSoft.Client.Controls;
+using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Eleves;
 
 /// <summary>
 /// Alimente ElevesFicheView : la fiche détail d'un élève (eleves-fiche.html,
-/// 482 lignes), pour la même élève de démonstration que la 6e ligne
-/// d'ElevesListeViewModel (Aminata Souleymane, NE-LSA-2026-0107, 3ème A).
+/// 482 lignes). L'identité affichée (NomAffiche, MatriculeAffiche,
+/// ActifAffiche) vient de ContexteFicheEleve.Prochain quand la navigation
+/// arrive d'ElevesListeViewModel (Task 6) ; à défaut, elle retombe sur la
+/// même élève de démonstration que la 6e ligne d'ElevesListeViewModel
+/// (Aminata Souleymane, NE-LSA-2026-0107, 3ème A).
 ///
 /// Comme ElevesListeViewModel, l'essentiel de cette fiche est démonstratif
 /// et statique : la tâche C3 documente explicitement que la plupart des
@@ -25,17 +29,33 @@ namespace GenieSoft.Client.ViewModels.Eleves;
 /// </summary>
 public sealed class ElevesFicheViewModel : ViewModelBase
 {
+    public string NomAffiche { get; }
+    public string MatriculeAffiche { get; }
+    public bool ActifAffiche { get; }
+
     /// <summary>Fil d'Ariane (eleves-fiche.html:78-82). Le premier maillon
     /// ("Élèves") navigue vers eleves.html dans la maquette ; la vraie
     /// navigation entre écrans est hors périmètre de cette phase (différée
     /// en fin de feuille de route), donc EstCourant=false suffit à lui
     /// donner le style "lien" sans jamais rien déclencher au clic — voir
     /// Controls/Breadcrumb.cs, qui ne construit lui-même aucune navigation.</summary>
-    public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
-    [
-        new("Élèves", false),
-        new("Aminata Souleymane", true),
-    ];
+    public IReadOnlyList<BreadcrumbItem> FilAriane { get; }
+
+    public ElevesFicheViewModel()
+    {
+        var contexte = ContexteFicheEleve.Prochain;
+        ContexteFicheEleve.Prochain = null;
+
+        NomAffiche = contexte?.Nom ?? "Aminata Souleymane";
+        MatriculeAffiche = contexte?.Matricule ?? "NE-LSA-2026-0107";
+        ActifAffiche = contexte?.Actif ?? true;
+
+        FilAriane =
+        [
+            new("Élèves", false),
+            new(NomAffiche, true),
+        ];
+    }
 
     /// <summary>Les 9 lignes de démonstration du relevé de notes
     /// (eleves-fiche.html:232-240), dans le même ordre. Aucune donnée
