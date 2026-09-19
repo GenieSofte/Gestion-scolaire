@@ -1,5 +1,6 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
+using GenieSoft.Client.Utilitaires;
 
 namespace GenieSoft.Client.ViewModels.Eleves;
 
@@ -18,6 +19,15 @@ public partial class EleveLigne : ObservableObject
     /// <summary>Initiales affichées dans l'avatar, calculées à partir du prénom et du nom.</summary>
     public string Initiales { get; }
 
+    /// <summary>0 à 3 — pilote la teinte d'avatar (voir TeinteAvatar), jamais
+    /// une donnée métier, purement décoratif.</summary>
+    public int TeinteIndex { get; }
+
+    public bool EstTeinte0 => TeinteIndex == 0;
+    public bool EstTeinte1 => TeinteIndex == 1;
+    public bool EstTeinte2 => TeinteIndex == 2;
+    public bool EstTeinte3 => TeinteIndex == 3;
+
     public string Matricule { get; }
     public bool Actif { get; }
 
@@ -33,6 +43,7 @@ public partial class EleveLigne : ObservableObject
         Id = id;
         Nom = $"{prenom} {nom}";
         Initiales = CalculerInitiales(prenom, nom);
+        TeinteIndex = TeinteAvatar.IndexPourNom(Nom);
         Matricule = matricule;
         Actif = actif;
     }

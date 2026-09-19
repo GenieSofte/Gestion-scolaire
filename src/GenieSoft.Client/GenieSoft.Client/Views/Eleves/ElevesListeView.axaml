@@ -348,7 +348,11 @@
                           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
                         </Border.Padding>
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-                          <Border Classes="avatar avatar-sm">
+                          <Border Classes="avatar avatar-sm"
+                                  Classes.teinte-0="{Binding EstTeinte0}"
+                                  Classes.teinte-1="{Binding EstTeinte1}"
+                                  Classes.teinte-2="{Binding EstTeinte2}"
+                                  Classes.teinte-3="{Binding EstTeinte3}">
                             <TextBlock Text="{Binding Initiales}" />
                           </Border>
                           <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
