@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.Services;
 
@@ -41,5 +42,24 @@ public sealed class ServiceElevesLocal : IEleveRepository
         await contexte.SaveChangesAsync(ct);
 
         return eleve.Id;
+    }
+
+    /// <summary>
+    /// Miroir local de ChangerStatutEleveHandler (Application), simplifié :
+    /// change le statut et sauvegarde, sans écrire d'entrée
+    /// HistoriqueStatutEleve — aucun repository local équivalent n'existe
+    /// encore côté client (lot 3a n'a câblé qu'Élèves Liste + Nouveau).
+    /// Point de vigilance documenté : câbler l'historique de statut avant
+    /// de considérer ce chemin fonctionnellement complet.
+    /// </summary>
+    public async Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalEleveRepository(contexte);
+        var eleve = await repository.ObtenirParIdAsync(eleveId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Élève introuvable.");
+
+        eleve.ChangerStatut(nouveauStatutId, DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
     }
 }
