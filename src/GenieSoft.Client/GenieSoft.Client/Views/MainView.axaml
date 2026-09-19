@@ -8,7 +8,18 @@
          commentaire de tête de MainViewModel). L'overlay ci-dessous est
          indépendant de ce qui tourne dans cette grille, pour rester valable
          quand ce harnais sera remplacé par la vraie navigation. -->
-    <Grid RowDefinitions="Auto,*">
+    <!-- IsEnabled (revue finale, Fix 3) : le scrim ci-dessous bloque déjà le
+         pointeur, mais ne bloquait pas le clavier — Tab pouvait continuer à
+         naviguer dans les contrôles du contenu principal pendant qu'une
+         modal est ouverte. ObjectConverters.IsNull existe bien dans cette
+         version épinglée d'Avalonia (12.1.2, vérifié par réflexion sur
+         Avalonia.Base.dll — champ statique jumeau d'IsNotNull juste en
+         dessous), donc pas besoin de relais bool côté MainViewModel : IsNull
+         désactive cette grille (et tout son sous-arbre, la rendant non
+         focusable/non tabulable) exactement quand ModalActif n'est PAS null,
+         soit l'inverse du IsVisible du scrim. -->
+    <Grid RowDefinitions="Auto,*"
+          IsEnabled="{Binding ModalActif, Converter={x:Static ObjectConverters.IsNull}}">
       <ComboBox Grid.Row="0"
                 ItemsSource="{Binding Ecrans}"
                 SelectedItem="{Binding EcranSelectionne}"
@@ -25,8 +36,18 @@
     <!-- ModalHost (docs/superpowers/specs/2026-09-18-modal-host-avalonia-design.md) :
          overlay plein écran, y compris par-dessus la sidebar d'AppShell.
          ContentControl résolu par le même ViewLocator par convention que
-         EcranActuel ci-dessus — aucun nouveau mécanisme de résolution. -->
+         EcranActuel ci-dessus — aucun nouveau mécanisme de résolution.
+
+         Focusable="True" (Fix 3) : permet à ce Border de recevoir le focus
+         clavier lui-même. Mise au point automatique du contenu de la carte
+         à l'ouverture (ex. focus par défaut sur le bouton Confirmer)
+         DÉLIBÉRÉMENT PAS câblée ici — ferait sortir ce fix de sa portée
+         (câblage de code-behind non trivial : il faudrait détecter le
+         changement de ModalActif puis descendre dans l'arbre visuel du
+         ContentControl une fois son contenu réalisé) pour un gain marginal
+         sur une boîte de dialogue à 2 boutons ; voir le rapport final. -->
     <Border Background="{DynamicResource OverlayScrimBrush}"
+            Focusable="True"
             IsVisible="{Binding ModalActif, Converter={x:Static ObjectConverters.IsNotNull}}">
       <ContentControl Content="{Binding ModalActif}" />
     </Border>

@@ -200,7 +200,15 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     {
         await ServiceModal.Instance.ConfirmerAsync(
             "Archiver cet élève ?",
-            $"{ligne.Nom} ({ligne.Matricule}) sera marqué comme inactif. Cette action peut être annulée plus tard depuis sa fiche.",
+            // Reformulé (revue finale, Fix 6) : la formulation précédente
+            // ("… peut être annulée plus tard depuis sa fiche") promettait un
+            // chemin d'UI concret qui n'existe pas encore — ElevesFicheViewModel
+            // n'a aujourd'hui AUCUNE commande câblée, donc aucun moyen réel
+            // de réactiver un élève depuis cet écran. Le message ci-dessous
+            // ne promet plus qu'un état ("restera consultable") et une
+            // possibilité future ("pourra être réactivé plus tard"), sans
+            // pointer vers un écran précis.
+            $"{ligne.Nom} ({ligne.Matricule}) sera marqué comme inactif. Il restera consultable et pourra être réactivé plus tard.",
             async ct =>
             {
                 var statuts = await _serviceStatutsEleves.ObtenirStatutsElevesAsync(ct);

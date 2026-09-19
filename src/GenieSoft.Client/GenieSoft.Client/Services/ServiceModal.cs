@@ -28,7 +28,15 @@ public sealed partial class ServiceModal : ObservableObject, IServiceModal
         viewModel.Rattacher(resultat =>
         {
             ModalActif = null;
-            tcs.SetResult(resultat);
+            // TrySetResult (pas SetResult) : ModalViewModelBase.Fermer efface
+            // désormais son délégué après le premier appel (Fix 4), donc un
+            // deuxième appel ne devrait plus jamais atteindre ce lambda — mais
+            // si un ViewModel concret appelait malgré tout Fermer() deux fois
+            // avant ce durcissement, SetResult sur une TaskCompletionSource
+            // déjà résolue lève une InvalidOperationException ; TrySetResult
+            // rend un double appel inoffensif au lieu de faire planter
+            // l'appelant de OuvrirAsync.
+            tcs.TrySetResult(resultat);
         });
 
         ModalActif = viewModel;

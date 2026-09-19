@@ -111,10 +111,17 @@
            (Entrée confirme), comme le fait déjà tout bouton "primary" de
            formulaire ailleurs dans ce projet (ConnexionView, etc.). -->
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <!-- IsEnabled retiré délibérément (revue finale, Fix 2) : Annuler doit
+             rester cliquable même pendant EstEnCours, pour qu'un appel
+             bloqué/lent (jusqu'au timeout par défaut de 100s d'HttpClient)
+             reste dismissible. Annuler() route désormais lui-même vers une
+             annulation du CancellationToken en cours plutôt qu'une fermeture
+             immédiate quand EstEnCours est vrai (ConfirmationViewModel.cs) :
+             ce n'est donc plus un bouton "désactivé pendant le chargement"
+             mais un bouton dont le COMPORTEMENT change selon l'état. -->
         <Button Content="{Binding TexteAnnuler}"
                 Classes="secondary"
                 Command="{Binding AnnulerCommand}"
-                IsEnabled="{Binding !EstEnCours}"
                 IsCancel="True"
                 IsDefault="{Binding EstDestructif}" />
         <Button Content="{Binding TexteConfirmer}"

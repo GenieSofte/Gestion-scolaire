@@ -407,9 +407,17 @@
                                      la ListBox nommée + cast explicite du
                                      DataContext, requis car DataContext est
                                      typé object pour les compiled bindings. -->
+                                <!-- IsVisible="{Binding EstActif}" (revue finale,
+                                     Fix 5) : archiver un élève DÉJÀ inactif
+                                     n'a pas de sens (ArchiverAsync vise
+                                     précisément le statut "INACTIF") — même
+                                     patron qu'IsVisible="{Binding
+                                     EstEnAttente}" sur l'item de Flyout
+                                     équivalent de PresencesView.axaml. -->
                                 <Button Classes="dropdown-item"
                                         Command="{Binding ((vm:ElevesListeViewModel)DataContext).ArchiverCommand, ElementName=ListeEleves}"
-                                        CommandParameter="{Binding}">
+                                        CommandParameter="{Binding}"
+                                        IsVisible="{Binding EstActif}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconTrash}" />
                                     <TextBlock Text="Archiver" />

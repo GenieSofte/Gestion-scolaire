@@ -19,6 +19,17 @@ public abstract class ModalViewModelBase<TResult> : ViewModelBase
     public void Rattacher(Action<TResult?> fermer) => _fermer = fermer;
 
     /// <summary>À appeler depuis une commande du ViewModel concret pour
-    /// signaler la fermeture et transmettre le résultat à l'appelant.</summary>
-    protected void Fermer(TResult? resultat) => _fermer?.Invoke(resultat);
+    /// signaler la fermeture et transmettre le résultat à l'appelant.
+    /// Efface <see cref="_fermer"/> après l'avoir invoqué (revue finale,
+    /// Fix 4) : un double appel hypothétique (ex. deux commandes déclenchées
+    /// avant qu'IsEnabled ne se propage) devient un no-op silencieux plutôt
+    /// que d'invoquer un délégué obsolète une seconde fois — ce qui, côté
+    /// ServiceModal, retomberait de toute façon sur TrySetResult (voir
+    /// ServiceModal.OuvrirAsync) plutôt que sur une exception.</summary>
+    protected void Fermer(TResult? resultat)
+    {
+        var fermer = _fermer;
+        _fermer = null;
+        fermer?.Invoke(resultat);
+    }
 }
