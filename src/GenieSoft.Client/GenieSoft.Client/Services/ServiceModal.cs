@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GenieSoft.Client.ViewModels.Modals;
@@ -32,5 +33,14 @@ public sealed partial class ServiceModal : ObservableObject, IServiceModal
 
         ModalActif = viewModel;
         return tcs.Task;
+    }
+
+    public async Task<bool> ConfirmerAsync(
+        string titre, string message, Func<CancellationToken, Task> actionSiConfirme,
+        string texteConfirmer = "Confirmer", string texteAnnuler = "Annuler", bool destructif = false)
+    {
+        var modal = new ConfirmationViewModel(titre, message, actionSiConfirme, texteConfirmer, texteAnnuler, destructif);
+        bool? resultat = await OuvrirAsync<bool>(modal);
+        return resultat ?? false;
     }
 }

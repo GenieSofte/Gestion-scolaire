@@ -1,3 +1,5 @@
+using System;
+using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.ViewModels.Modals;
 
@@ -17,4 +19,13 @@ public interface IServiceModal
     /// attend sa fermeture. Lève <see cref="System.InvalidOperationException"/>
     /// si une modal est déjà active.</summary>
     Task<TResult?> OuvrirAsync<TResult>(ModalViewModelBase<TResult> viewModel);
+
+    /// <summary>Ouvre une confirmation générique. La modal reste ouverte
+    /// pendant l'exécution de <paramref name="actionSiConfirme"/> (indicateur
+    /// de chargement), et affiche une erreur inline sans se fermer si elle
+    /// lève <see cref="AppelApiEchoueException"/>. Retourne <c>true</c> si
+    /// l'action a réussi, <c>false</c> si l'utilisateur a annulé.</summary>
+    Task<bool> ConfirmerAsync(
+        string titre, string message, Func<CancellationToken, Task> actionSiConfirme,
+        string texteConfirmer = "Confirmer", string texteAnnuler = "Annuler", bool destructif = false);
 }
