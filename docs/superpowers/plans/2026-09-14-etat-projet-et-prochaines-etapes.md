@@ -632,8 +632,11 @@ que conservée, et remplacée par la mise à jour propre de cette section.
 
 **Points de vigilance relevés par la revue, sciemment non corrigés dans
 cette passe** :
-1. `DocumentEleve.CheminFichier` (relevé au lot 2) : toujours **à trancher
-   explicitement au sous-projet 3**.
+1. `DocumentEleve.CheminFichier` (relevé au lot 2) — et depuis le lot 5,
+   `Bulletin.CheminFichier` suit exactement le même patron (chemin de
+   fichier local synchronisé sans mécanisme de transfert du fichier
+   lui-même) : toujours **à trancher explicitement au sous-projet 3**,
+   pour les deux champs à la fois.
 2. **Nouveau** — `JournalAuditNotes` est désormais synchronisable comme
    n'importe quelle autre entité : un appareil authentifié pour son
    établissement peut créer/modifier ses propres lignes de journal d'audit
@@ -776,13 +779,35 @@ a mené la tâche à bien, y compris l'édition non-triviale du `HasData`
 (vérifiée caractère pour caractère par la revue de tâche contre le brief
 et contre la migration de référence de l'étape 5). Le rapport final de ce
 sous-agent contenait une erreur d'arithmétique sur le nombre de tests
-Client.Data.Tests (annoncé 10, réellement 22) — repérée et vérifiée
+Client.Data.Tests (annoncé 10, réellement 23) — repérée et vérifiée
 directement par le contrôleur avant de dispatcher la revue, qui a confirmé
 qu'il s'agissait d'une erreur de compte-rendu et non d'un défaut de code.
 
-**Revues** : les deux tâches approuvées sans réserve. Document d'état et
-journal mis à jour avant la revue finale de branche (patron du lot 4,
-reconduit avec succès).
+**Revues** : les deux tâches approuvées sans réserve. Revue finale de
+branche : "Ready to merge: Yes" sans réserve sur le code — la revue a
+elle-même revérifié indépendamment l'édition du `HasData` et la forme de
+l'`UpdateData` (plutôt que de faire confiance à la revue de tâche), et n'a
+rien trouvé à redire. Document d'état et journal mis à jour avant cette
+revue finale (patron du lot 4, reconduit avec succès).
+
+**Nouveaux points de vigilance relevés par la revue finale, sciemment non
+corrigés en code dans cette passe** (deux index uniques de la même classe
+de risque que celui de `Recu` relevé au lot 4 — une collision entre deux
+appareils hors ligne fait échouer tout le lot de push, pas seulement la
+ligne en cause) :
+1. `BulletinConfiguration.cs` a un index unique
+   `(InscriptionId, PeriodeId, Version)`. `Version` est un entier fourni
+   par l'appelant (juste validé `>= 1`), pas généré par la base : deux
+   appareils qui régénèrent hors ligne le bulletin d'un même élève pour
+   une même période calculeront probablement la même prochaine version et
+   entreront en collision — un scénario plausible en fin de période
+   scolaire, pas un cas limite exotique.
+2. `GabaritBulletinConfiguration.cs` a un index unique partiel sur
+   `EtablissementId` (filtré `par_defaut = true AND etablissement_id IS
+   NOT NULL`) : deux appareils qui définissent chacun un gabarit par
+   défaut différent hors ligne entrent en collision au push.
+   À garder en tête pour le même travail de conception que le point 3 de
+   la section 6septies (`Recu`).
 
 ## 7. Fichiers de référence
 

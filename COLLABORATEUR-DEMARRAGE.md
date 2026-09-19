@@ -234,7 +234,7 @@ date/heure réelle du commit. Le plus récent en premier.
   coûteux, qui a mené la tâche à bien. Revue de tâche : approuvée sans
   réserve, avec vérification caractère pour caractère de l'édition du
   `HasData` (la seule partie non mécanique de cette tâche).
-- **2026-09-18 (après-midi)** (ce commit) — Document d'état et journal mis à jour pour
+- **2026-09-18 (après-midi)** (`93dab43`) — Document d'état et journal mis à jour pour
   le lot 4 (Finances) **avant** de dispatcher la revue finale de branche,
   pour la première fois depuis le lot 1 : les lots 2 et 3 avaient tous
   deux oublié cette étape (prévue par leur propre plan) et elle avait dû
