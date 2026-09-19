@@ -13,6 +13,9 @@ public sealed record EleveApiDto(Guid Id, string NumeroMatricule, string Prenom,
 /// <summary>Corps de la requête POST /api/eleves (voir backend/README.md, section Élèves).</summary>
 public sealed record CreerEleveApiRequest(string NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe);
 
+/// <summary>Corps de la requête POST /api/eleves/{id}/changer-statut.</summary>
+public sealed record ChangerStatutEleveApiRequest(Guid NouveauStatutId);
+
 /// <summary>Appelle les endpoints de gestion des élèves de l'Api GénieSoft.</summary>
 public sealed class ServiceEleves : ServiceApiBase, IEleveRepository
 {
@@ -45,5 +48,20 @@ public sealed class ServiceEleves : ServiceApiBase, IEleveRepository
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+
+    /// <summary>Change le statut d'un élève de l'établissement du poste courant.</summary>
+    /// <param name="eleveId">Identifiant de l'élève.</param>
+    /// <param name="nouveauStatutId">Identifiant du nouveau statut.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, $"api/eleves/{eleveId}/changer-statut");
+        httpRequete.Content = JsonContent.Create(new ChangerStatutEleveApiRequest(nouveauStatutId));
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
 }

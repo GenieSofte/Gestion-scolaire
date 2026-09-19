@@ -27,6 +27,7 @@ namespace GenieSoft.Client.ViewModels.Eleves;
 public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
 {
     private readonly IEleveRepository _serviceEleves;
+    private readonly IStatutEleveRepository _serviceStatutsEleves;
 
     public ObservableCollection<EleveLigne> Lignes { get; } = [];
 
@@ -93,13 +94,14 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
-    public ElevesListeViewModel() : this(new ServiceEleves())
+    public ElevesListeViewModel() : this(new ServiceEleves(), new ServiceStatutsEleves())
     {
     }
 
-    public ElevesListeViewModel(IEleveRepository serviceEleves)
+    public ElevesListeViewModel(IEleveRepository serviceEleves, IStatutEleveRepository serviceStatutsEleves)
     {
         _serviceEleves = serviceEleves;
+        _serviceStatutsEleves = serviceStatutsEleves;
         _ = ChargerElevesAsync();
     }
 
@@ -186,4 +188,41 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
 
     [RelayCommand]
     private void NaviguerVersNouvelleInscription() => NavigationDemandee?.Invoke(this, "eleves-inscription");
+
+    /// <summary>Archive un élève : demande confirmation (docs/superpowers/specs/
+    /// 2026-09-18-modal-host-avalonia-design.md), puis appelle réellement
+    /// POST /api/eleves/{id}/changer-statut vers le statut de code "INACTIF".
+    /// Ces statuts sont des données de référence propres à chaque
+    /// établissement — si aucun n'a ce code, l'action échoue avec un message
+    /// explicite plutôt qu'une supposition silencieuse.</summary>
+    [RelayCommand]
+    private async Task ArchiverAsync(EleveLigne ligne)
+    {
+        await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver cet élève ?",
+            // Reformulé (revue finale, Fix 6) : la formulation précédente
+            // ("… peut être annulée plus tard depuis sa fiche") promettait un
+            // chemin d'UI concret qui n'existe pas encore — ElevesFicheViewModel
+            // n'a aujourd'hui AUCUNE commande câblée, donc aucun moyen réel
+            // de réactiver un élève depuis cet écran. Le message ci-dessous
+            // ne promet plus qu'un état ("restera consultable") et une
+            // possibilité future ("pourra être réactivé plus tard"), sans
+            // pointer vers un écran précis.
+            $"{ligne.Nom} ({ligne.Matricule}) sera marqué comme inactif. Il restera consultable et pourra être réactivé plus tard.",
+            async ct =>
+            {
+                var statuts = await _serviceStatutsEleves.ObtenirStatutsElevesAsync(ct);
+                var statutInactif = statuts.FirstOrDefault(s => s.Code == "INACTIF");
+                if (statutInactif is null)
+                {
+                    throw new AppelApiEchoueException(
+                        "Aucun statut « Inactif » n'est configuré pour cet établissement — impossible d'archiver.");
+                }
+
+                await _serviceEleves.ChangerStatutAsync(ligne.Id, statutInactif.Id, ct);
+                await ChargerElevesAsync();
+            },
+            texteConfirmer: "Archiver",
+            destructif: true);
+    }
 }
