@@ -1,5 +1,6 @@
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Persistence.Commun.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -180,6 +181,50 @@ public class GenieSoftLocalDbContextTests
             var relu = await contexte.TypesFrais.SingleAsync(
                 t => t.Code == "PERSO-TEST", TestContext.Current.CancellationToken);
             Assert.Equal(5000m, relu.MontantDefaut);
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(cheminFichier);
+        }
+    }
+
+    [Fact]
+    public async Task Le_contexte_local_seme_le_gabarit_bulletin_systeme_via_HasData()
+    {
+        var (contexte, cheminFichier) = await CreerContexteAsync();
+        try
+        {
+            var gabaritSysteme = await contexte.GabaritsBulletin.SingleOrDefaultAsync(
+                g => g.Id == GabaritBulletinConfiguration.IdGabaritSystemeParDefaut, TestContext.Current.CancellationToken);
+
+            Assert.NotNull(gabaritSysteme);
+            Assert.True(gabaritSysteme!.Systeme);
+            Assert.Equal("Gabarit standard", gabaritSysteme.Nom);
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(cheminFichier);
+        }
+    }
+
+    [Fact]
+    public async Task Le_contexte_local_persiste_un_gabarit_bulletin_personnalise()
+    {
+        var (contexte, cheminFichier) = await CreerContexteAsync();
+        try
+        {
+            var etablissementId = Guid.NewGuid();
+            var gabaritPersonnalise = new GabaritBulletin(
+                "Gabarit personnalisé (test)", null, null, null,
+                parDefaut: false, systeme: false, etablissementId, validationAvantPublication: false);
+            contexte.GabaritsBulletin.Add(gabaritPersonnalise);
+
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal(1, await contexte.GabaritsBulletin.CountAsync(
+                g => g.Nom == "Gabarit personnalisé (test)", TestContext.Current.CancellationToken));
         }
         finally
         {

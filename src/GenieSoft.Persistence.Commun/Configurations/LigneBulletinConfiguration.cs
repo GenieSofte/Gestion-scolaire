@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class LigneBulletinConfiguration : IEntityTypeConfiguration<LigneBulletin>
 {
@@ -23,6 +23,7 @@ public sealed class LigneBulletinConfiguration : IEntityTypeConfiguration<LigneB
         builder.Property(l => l.Appreciation).HasColumnName("appreciation").HasMaxLength(500);
         builder.Property(l => l.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(l => l.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(l => l.BulletinId);
 

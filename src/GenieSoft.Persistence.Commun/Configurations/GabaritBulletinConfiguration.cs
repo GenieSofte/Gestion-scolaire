@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<GabaritBulletin>
 {
@@ -23,6 +23,7 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
         builder.Property(g => g.ValidationAvantPublication).HasColumnName("validation_avant_publication").IsRequired();
         builder.Property(g => g.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(g => g.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(g => g.EtablissementId).IsUnique().HasFilter("par_defaut = true AND etablissement_id IS NOT NULL");
 
@@ -40,7 +41,11 @@ public sealed class GabaritBulletinConfiguration : IEntityTypeConfiguration<Gaba
             EtablissementId = (Guid?)null,
             ValidationAvantPublication = false,
             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-            DateModification = (DateTime?)null
+            DateModification = (DateTime?)null,
+            EstSupprime = false,
+            SupprimeLe = (DateTime?)null,
+            SupprimeParId = (Guid?)null,
+            HorodatagesChamps = "{}"
         });
     }
 }

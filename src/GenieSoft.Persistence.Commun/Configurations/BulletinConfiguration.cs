@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class BulletinConfiguration : IEntityTypeConfiguration<Bulletin>
 {
@@ -22,6 +22,7 @@ public sealed class BulletinConfiguration : IEntityTypeConfiguration<Bulletin>
         builder.Property(b => b.GenerePar).HasColumnName("genere_par");
         builder.Property(b => b.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(b => b.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(b => new { b.EtablissementId, b.EleveId, b.PeriodeId });
         builder.HasIndex(b => new { b.InscriptionId, b.PeriodeId, b.Version }).IsUnique();

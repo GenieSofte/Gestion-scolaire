@@ -18,9 +18,11 @@ namespace GenieSoft.Client.Data;
 /// IncidentDisciplinaire, TypeSanction, Sanction), les 8 entités de notes
 /// et évaluations (PeriodeNotation, CoefficientMatiere, BaremeNotation,
 /// TypeEvaluation, Evaluation, Note, JournalAuditNotes,
-/// SynthesePeriodeEleve) et les 7 entités de finances (TypeFrais,
+/// SynthesePeriodeEleve), les 7 entités de finances (TypeFrais,
 /// PeriodeFrais, ModePaiement, Echeancier, Recu, Paiement,
-/// SyntheseFinanciereEleve — feuille de route de synchronisation, étape 5).
+/// SyntheseFinanciereEleve — feuille de route de synchronisation, étape 5)
+/// et les 4 entités de bulletins (GabaritBulletin, Bulletin, LigneBulletin,
+/// SyntheseBulletin).
 /// Réutilise leurs configurations ET
 /// HorodatageChampsInterceptor tels quels depuis GenieSoft.Persistence.Commun :
 /// c'est le MÊME code de mapping et le MÊME mécanisme de suivi des
@@ -75,6 +77,10 @@ public sealed class GenieSoftLocalDbContext : DbContext
     public DbSet<Recu> Recus => Set<Recu>();
     public DbSet<Paiement> Paiements => Set<Paiement>();
     public DbSet<SyntheseFinanciereEleve> SynthesesFinancieresEleve => Set<SyntheseFinanciereEleve>();
+    public DbSet<GabaritBulletin> GabaritsBulletin => Set<GabaritBulletin>();
+    public DbSet<Bulletin> Bulletins => Set<Bulletin>();
+    public DbSet<LigneBulletin> LignesBulletin => Set<LigneBulletin>();
+    public DbSet<SyntheseBulletin> SynthesesBulletin => Set<SyntheseBulletin>();
     public DbSet<ChangementSortant> ChangementsSortants => Set<ChangementSortant>();
 
     /// <summary>
@@ -98,8 +104,8 @@ public sealed class GenieSoftLocalDbContext : DbContext
     /// base locale ne porte à ce stade qu'un sous-ensemble du graphe
     /// relationnel (Eleve, les 5 entités d'authentification, les 11
     /// entités de structure scolaire, les 15 entités d'élèves et vie
-    /// scolaire, les 8 entités de notes et évaluations et les 7 entités de
-    /// finances — la généralisation au reste du graphe est une étape
+    /// scolaire, les 8 entités de notes et évaluations, les 7 entités de
+    /// finances et les 4 entités de bulletins — la généralisation au reste du graphe est une étape
     /// ultérieure de la feuille de route de synchronisation), la table
     /// parente Etablissement n'est jamais
     /// peuplée ici : l'intégrité référentielle complète reste la
@@ -167,6 +173,10 @@ public sealed class GenieSoftLocalDbContext : DbContext
         modelBuilder.ApplyConfiguration(new RecuConfiguration());
         modelBuilder.ApplyConfiguration(new PaiementConfiguration());
         modelBuilder.ApplyConfiguration(new SyntheseFinanciereEleveConfiguration());
+        modelBuilder.ApplyConfiguration(new GabaritBulletinConfiguration());
+        modelBuilder.ApplyConfiguration(new BulletinConfiguration());
+        modelBuilder.ApplyConfiguration(new LigneBulletinConfiguration());
+        modelBuilder.ApplyConfiguration(new SyntheseBulletinConfiguration());
         modelBuilder.Entity<ChangementSortant>(builder =>
         {
             builder.ToTable("changement_sortant");

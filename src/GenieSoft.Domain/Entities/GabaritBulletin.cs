@@ -3,7 +3,7 @@ using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Domain.Entities;
 
-public sealed class GabaritBulletin : EntiteBase
+public sealed class GabaritBulletin : EntiteBase, IEntiteHybrideEtablissement
 {
     public string Nom { get; private set; } = null!;
     public string? EnteteHtml { get; private set; }

@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class SyntheseBulletinConfiguration : IEntityTypeConfiguration<SyntheseBulletin>
 {
@@ -21,6 +21,7 @@ public sealed class SyntheseBulletinConfiguration : IEntityTypeConfiguration<Syn
         builder.Property(s => s.Decision).HasColumnName("decision").HasMaxLength(500);
         builder.Property(s => s.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(s => s.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(s => s.BulletinId).IsUnique();
 
