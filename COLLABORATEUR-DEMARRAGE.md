@@ -82,22 +82,32 @@ exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
 État actuel : l'étape 6 de la feuille de route de synchronisation
 offline-first est découpée en 3 sous-projets indépendants. Le sous-projet 1
-(journaliser les écritures serveur) est **terminé et fusionné**. Je suis
-maintenant sur le **sous-projet 2** (généraliser le registre de synchro aux
-~51 entités restantes du modèle, découpé en 6 lots). Le **lot 1 (structure
-scolaire, 11 entités), le lot 2 (Élèves & vie scolaire, 15 entités), le
-lot 3 (Notes & évaluations, 8 entités), le lot 4 (Finances, 7 entités) et
-le lot 5 (Bulletins, 4 entités) sont terminés et fusionnés dans `main`**
-et posent/réutilisent le mécanisme partagé
-(`IEntiteHybrideEtablissement`/`EntiteEtablissementHelper`) sans aucun
-changement de lot 1 à lot 5. Prochaine étape probable : **lot 6 (Emploi du
-temps / divers, 6 entités)** — dernier lot du sous-projet, pas encore de
-plan écrit. Ça touche exclusivement :
+(journaliser les écritures serveur) est **terminé et fusionné**. Le
+**sous-projet 2 (généraliser le registre de synchro) est maintenant
+intégralement terminé et fusionné dans `main`** — les 6 lots (structure
+scolaire, élèves & vie scolaire, notes & évaluations, finances, bulletins,
+emploi du temps / divers) sont clos, 57 entités couvertes au total, 13
+hybrides, aucune modification du mécanisme partagé depuis le lot 1.
 
-- `src/GenieSoft.Domain/` (entités, `EntitesSynchronisables`, `FusionChampsHelper`, nouvelles interfaces type `IEntiteHybrideEtablissement`)
+Je passe maintenant au **sous-projet 3 : brancher les 37 ViewModels sur de
+vrais repositories locaux** — pas encore de plan écrit à ce stade. **Point
+de coordination important** : ce sous-projet touche directement les
+ViewModels et les écrans, c'est-à-dire exactement la zone que la section 4
+ci-dessous te proposait jusqu'ici comme "libre, sans collision" (câbler
+d'autres écrans sur l'Api réelle en HTTP direct). Une fois que j'aurai un
+plan concret pour le sous-projet 3, je préciserai ici la liste exacte des
+écrans que je vais prendre en charge, pour qu'on évite de travailler sur
+les mêmes en même temps — **vérifie ce fichier avant de démarrer un
+nouvel écran à partir de maintenant**, la situation va changer plus vite
+qu'avant.
+
+En attendant ce plan, les dossiers ci-dessous restent ceux où j'ai
+travaillé jusqu'ici (sous-projets 1 et 2, désormais terminés) :
+
+- `src/GenieSoft.Domain/` (entités, `EntitesSynchronisables`, `FusionChampsHelper`, `IEntiteHybrideEtablissement`)
 - `src/GenieSoft.Application/Synchronisation/`
 - `src/GenieSoft.Infrastructure/Persistence/` (`GenieSoftDbContext.cs`, `JournalisationServeurInterceptor.cs`, les migrations)
-- `src/GenieSoft.Persistence.Commun/` (déplacement des configurations EF)
+- `src/GenieSoft.Persistence.Commun/` (configurations EF)
 - `src/GenieSoft.Client/GenieSoft.Client.Data/` (le moteur de synchro côté client)
 
 **`ServiceAuthLocale.cs` est terminé** (authentification locale hors-ligne,
@@ -213,7 +223,41 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
-- **2026-09-19 (après-midi)** (ce commit) — Document d'état et journal mis
+- **2026-09-19 (soir)** (ce commit) — Document d'état et journal mis à
+  jour pour le lot 6 (Emploi du temps / divers) **et pour la clôture
+  complète du sous-projet 2**, avant de dispatcher la revue finale de
+  branche. Section 3 réécrite : le sous-projet 2 est terminé, je passe au
+  sous-projet 3 (branchement des ViewModels) — point de coordination
+  explicite ajouté, car ce sous-projet va toucher la même zone (écrans)
+  que celle proposée jusqu'ici en section 4.
+- **2026-09-19 (après-midi)** (`f3dcb79`) — Tâche 2 (dernière) du lot 6,
+  et dernière tâche du sous-projet 2 : preuve bout-en-bout qu'un
+  `Appareil` créé hors ligne arrive sur un 2e appareil après synchro.
+  Première preuve bout-en-bout du sous-projet sur une entité NON hybride
+  depuis le lot 1 (Eleve/Utilisateur) — referme la boucle sur le chemin
+  classique du mécanisme. Aucun code de production changé. Revue de
+  tâche : approuvée sans réserve.
+- **2026-09-19 (après-midi)** (`96460e7`) — Tâche 1 du lot 6 (Emploi du
+  temps / divers) : les 6 entités (`CreneauEdt`, `DocumentGenere`,
+  `JournalAudit`, `JournalSynchronisation`, `JournalConflit`, `Appareil`)
+  rejoignent `EntitesSynchronisables` — aucune hybride cette fois,
+  première fois depuis le lot 1. Deux fichiers de configuration avaient un
+  ordre `Ignore`/`Property` inversé par rapport au patron habituel
+  (`Ignore(DateCreation)` avant `Property(DateModification)`), géré
+  correctement et vérifié précisément par la revue de tâche. Migration :
+  24 `AddColumn`, 0 `UpdateData`, appliquée à Postgres local. **Incident
+  de dépôt découvert juste avant cette tâche** : le checkout du dépôt
+  principal avait basculé de `main` vers une branche locale
+  `hacbot-backend` en dehors de toute action de ma part pendant le lot 5 ;
+  la fusion du lot 5 et le commit du plan de ce lot 6 avaient atterri là
+  au lieu de `main`. Signalé immédiatement, résolu par un fast-forward de
+  `main` sur décision de l'utilisateur (aucune divergence, aucune perte).
+  Ce lot a été exécuté normalement à partir du `main` corrigé. Revue de
+  tâche : approuvée sans réserve.
+- **2026-09-19 (après-midi)** (`b961499`) — Vague de correction issue de
+  la revue finale du lot 5 : points de vigilance financiers et d'index
+  uniques consignés dans le document d'état.
+- **2026-09-19 (après-midi)** (`432c9c0`) — Document d'état et journal mis
   à jour pour le lot 5 (Bulletins), avant de dispatcher la revue finale de
   branche (patron du lot 4, reconduit).
 - **2026-09-19 (après-midi)** (`f8d4b06`) — Tâche 2 (dernière) du lot 5 :

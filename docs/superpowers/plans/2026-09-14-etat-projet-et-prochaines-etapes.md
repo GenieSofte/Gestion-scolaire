@@ -55,14 +55,14 @@ champ, protocole push/pull, `Outbox`, etc.). Résumé des 8 étapes :
 5. ✅ **TERMINÉE (2026-09-16)** — Auth locale (`ServiceAuthLocale`) + généralisation du registre de synchro à 5 entités d'authentification (`Utilisateur`/`Role`/`Permission`/`UtilisateurRole`/`RolePermission`). `ServiceAuthLocale` est construit, testé, **mais pas branché par défaut** — voir détail et raison en section 6bis.
 6. **EN COURS** — trois sous-projets indépendants, dans cet ordre :
    1. ✅ **TERMINÉE (2026-09-16)** — Journaliser les écritures serveur (`JournalisationServeurInterceptor`) : comble le trou identifié à l'étape 5 (un utilisateur créé côté serveur, via `AmorcerEtablissementHandler` par exemple, n'était structurellement jamais synchronisable vers un poste). Détail en section 6ter.
-   2. **EN COURS** — Généraliser le registre de synchro aux ~51 entités restantes, découpé en 6 lots par domaine fonctionnel (voir `docs/superpowers/specs/2026-09-16-generalisation-synchro-lot-structure-scolaire-design.md` pour la liste complète des 6 lots) :
+   2. ✅ **TERMINÉ (2026-09-19)** — Généraliser le registre de synchro aux ~51 entités restantes, découpé en 6 lots par domaine fonctionnel (voir `docs/superpowers/specs/2026-09-16-generalisation-synchro-lot-structure-scolaire-design.md` pour la liste complète des 6 lots) — **sous-projet intégralement clos**, 57 entités couvertes au total, 13 hybrides :
       1. ✅ **TERMINÉ (2026-09-16)** — Structure scolaire / référentiels (11 entités). Détail en section 6quater.
       2. ✅ **TERMINÉ (2026-09-17)** — Élèves & vie scolaire (15 entités). Détail en section 6quinquies.
       3. ✅ **TERMINÉ (2026-09-17)** — Notes & évaluations (8 entités). Détail en section 6sexies.
       4. ✅ **TERMINÉ (2026-09-18)** — Finances (7 entités). Détail en section 6septies.
       5. ✅ **TERMINÉ (2026-09-19)** — Bulletins (4 entités). Détail en section 6octies.
-      6. Emploi du temps / divers (6 entités) — pas commencé, dernier lot du sous-projet.
-   3. Brancher les 37 ViewModels sur de vrais repositories locaux.
+      6. ✅ **TERMINÉ (2026-09-19)** — Emploi du temps / divers (6 entités). Détail en section 6nonies.
+   3. Brancher les 37 ViewModels sur de vrais repositories locaux — **prochaine action** de l'étape 6.
 7. Écran "Conflits à résoudre" (nouveau, absent du prototype HTML).
 8. Flux UI de premier lancement d'un poste (base locale vide → pull initial forcé → écran d'attente) — condition préalable pour activer `ServiceAuthLocale` par défaut.
 
@@ -88,18 +88,42 @@ TDD, 3 tâches + 1 tâche de correction ajoutée en cours de route) :
 dérivé de `docs/superpowers/specs/2026-09-16-journalisation-ecritures-serveur-design.md`.
 **Exécuté, revu et fusionné dans `main`** (2026-09-16) — voir section 6ter.
 
-**Prochaine étape non commencée : étape 6, sous-projet 2, lot 6 (Emploi du
-temps / divers, 6 entités)** — dernier lot de ce sous-projet. Aucun plan
-détaillé n'existe encore, à écrire (brainstorming + writing-plans) le
-moment venu plutôt qu'à improviser. Les lots 1 (structure scolaire), 2
-(Élèves & vie scolaire), 3 (Notes & évaluations), 4 (Finances) et 5
-(Bulletins) sont terminés et fusionnés dans `main` — voir sections
-6quater, 6quinquies, 6sexies, 6septies et 6octies — et ont posé puis
-réutilisé sans changement le mécanisme partagé
-(`IEntiteHybrideEtablissement` / `EntiteEtablissementHelper`) que le
-lot 6 réutilisera à son tour sans nouvelle conception. Une fois le lot 6
-terminé, le sous-projet 2 (généraliser le registre de synchro) sera
-intégralement clos.
+**Le sous-projet 2 de l'étape 6 (généraliser le registre de synchro) est
+intégralement clos** — les 6 lots (structure scolaire, élèves & vie
+scolaire, notes & évaluations, finances, bulletins, emploi du temps /
+divers) sont terminés et fusionnés dans `main` — voir sections 6quater à
+6nonies. Le registre couvre 57 entités au total (6 de l'étape 5 + 51 de
+ce sous-projet), dont 13 hybrides (`IEntiteHybrideEtablissement`). Le
+mécanisme partagé posé au lot 1 n'a nécessité **aucune modification**
+sur les 5 lots suivants — la généralisation a tenu sa promesse de bout en
+bout.
+
+**Prochaine étape non commencée : étape 6, sous-projet 3 (brancher les 37
+ViewModels sur de vrais repositories locaux)** — aucun plan détaillé
+n'existe encore, à écrire (brainstorming + writing-plans) le moment venu.
+Ce sous-projet hérite de plusieurs points de vigilance accumulés pendant
+le sous-projet 2, à trancher explicitement à sa conception (voir le détail
+dans chaque section 6quater à 6nonies) :
+- `DocumentEleve.CheminFichier` et `Bulletin.CheminFichier` (chemins de
+  fichiers locaux synchronisés sans mécanisme de transfert du fichier
+  lui-même).
+- Absence de pagination sur `/api/sync/pull` — devenue un vrai risque de
+  performance dès que les tables à forte cardinalité (`Note`,
+  `JournalAuditNotes`, `SynthesePeriodeEleve`, `Paiement`, `Recu`,
+  `Echeancier`) sont tirées par un poste neuf.
+- Fusion par dernier-écrivain-gagne sur des champs accumulateurs
+  monétaires (`Echeancier.MontantPaye`/`Solde`,
+  `SyntheseFinanciereEleve`), qui contourne le garde-fou du domaine.
+- Plusieurs index uniques collision-prone sous écriture hors ligne
+  concurrente (`Recu.NumeroRecu`, `Bulletin.Version`,
+  `GabaritBulletin.par_defaut`).
+- `JournalAuditNotes`/`JournalAudit` synchronisables sans traitement de
+  confiance différencié (choix assumé, documenté sur les entités
+  elles-mêmes).
+- `JournalSynchronisation` est aujourd'hui **dormante** (aucun appel
+  depuis `MoteurSynchronisation`) — à réexaminer si cette fonctionnalité
+  est un jour câblée au cycle de synchro automatique, le même risque de
+  volume/pagination s'appliquerait alors.
 
 ## 4. Impact du fusionnage "Phase I" sur cette feuille de route
 
@@ -809,6 +833,63 @@ ligne en cause) :
    À garder en tête pour le même travail de conception que le point 3 de
    la section 6septies (`Recu`).
 
+## 6nonies. Étape 6, sous-projet 2, lot 6 (Emploi du temps / divers) — TERMINÉ et fusionné dans `main` (2026-09-19) — clôture le sous-projet 2
+
+**Plan exécuté** : `docs/superpowers/plans/2026-09-19-generalisation-synchro-lot-emploi-du-temps-divers.md`
+(2 tâches — traitement mécanique, preuve bout-en-bout), via
+`subagent-driven-development` dans un worktree dédié
+(`worktree-generalisation-synchro-lot-emploi-du-temps-divers`).
+
+**Ce qui a été construit** : le registre de synchronisation couvre
+désormais 57 entités (les 51 précédentes + les 6 d'"Emploi du temps /
+divers" : `CreneauEdt`, `DocumentGenere`, `JournalAudit`,
+`JournalSynchronisation`, `JournalConflit`, `Appareil`). **Aucune des 6
+n'est hybride** — première fois depuis le lot 1 qu'un lot n'ajoute aucune
+entité à la famille `IEntiteHybrideEtablissement` (qui reste donc à 13).
+Par conséquent, `IEntiteHybrideEtablissement.cs`, `EntiteEtablissementHelper.cs`,
+`JournalisationServeurInterceptor.cs` et `PousserChangementsHandler.cs`
+n'apparaissent même pas dans le diff de ce lot — pas seulement inchangés,
+non concernés. Preuve bout-en-bout ajoutée pour `Appareil` (entité
+classique, pas hybride — referme la boucle sur le chemin
+`EntiteEtablissement` simple).
+
+**Migration** : `GeneraliserSynchronisationEmploiDuTempsDivers`, 24
+`AddColumn` (4 colonnes de synchro × 6 tables), 0 `UpdateData`. Appliquée
+à la base Postgres de développement locale.
+
+**Particularité analysée avant l'écriture du plan** : `Appareil`,
+`JournalSynchronisation` et `JournalConflit` sont des entités à propos du
+mécanisme de synchronisation lui-même (registre des appareils, journal
+des cycles de synchro, journal des conflits). Vérifié avant d'enregistrer
+ces 3 dans le registre : aucune n'est aujourd'hui créée par
+`MoteurSynchronisation` (le moteur de synchro client réel) —
+`JournalSynchronisation` en particulier est **dormante**
+(`/api/journaux-synchronisation` existe mais n'est appelé par aucun code
+client actuel), donc aucun risque de volume immédiat. `JournalConflit`
+prépare directement l'écran "Conflits à résoudre" de l'étape 7 (pas
+encore construit).
+
+**Incident de dépôt survenu juste avant ce lot, résolu avant d'écrire son
+plan** : le checkout du dépôt principal a basculé de `main` vers une
+branche locale `hacbot-backend` pendant l'exécution du lot 5, en dehors de
+toute action de ce contrôleur — ni `git checkout` explicite, ni action du
+sous-agent. La fusion du lot 5 et le commit initial du plan de ce lot 6
+ont donc atterri sur `hacbot-backend` au lieu de `main`. Détecté avant
+toute exécution de tâche (au moment du commit du plan, dont le message de
+sortie git nommait `hacbot-backend` au lieu de `main`), signalé à
+l'utilisateur avec l'état exact des deux branches (aucune divergence,
+`main` strictement ancêtre de `hacbot-backend`), et résolu sur sa décision
+par un fast-forward de `main` vers `hacbot-backend` — aucune perte de
+travail, aucun commit écrasé. Ce lot a ensuite été exécuté normalement à
+partir du `main` corrigé.
+
+**Revues** : les deux tâches approuvées sans réserve, y compris une
+vérification précise des deux fichiers de configuration au patron
+inhabituel (`JournalSynchronisationConfiguration.cs`,
+`JournalConflitConfiguration.cs` — `Ignore(DateCreation)` AVANT
+`Property(DateModification)`, ordre inverse des cas `Ignore` rencontrés
+aux lots 2-3).
+
 ## 7. Fichiers de référence
 
 - Ledger portage + Phase I : `.superpowers/sdd/2026-09-07-p2a-primitives/progress.md`
@@ -819,4 +900,5 @@ ligne en cause) :
 - Plan sous-projet 2, lot 3 (Notes & évaluations) : `docs/superpowers/plans/2026-09-17-generalisation-synchro-lot-notes-evaluations.md` (pas de spec dédiée — réutilise celle du lot 1)
 - Plan sous-projet 2, lot 4 (Finances) : `docs/superpowers/plans/2026-09-18-generalisation-synchro-lot-finances.md` (pas de spec dédiée — réutilise celle du lot 1)
 - Plan sous-projet 2, lot 5 (Bulletins) : `docs/superpowers/plans/2026-09-19-generalisation-synchro-lot-bulletins.md` (pas de spec dédiée — réutilise celle du lot 1)
+- Plan sous-projet 2, lot 6 (Emploi du temps / divers) : `docs/superpowers/plans/2026-09-19-generalisation-synchro-lot-emploi-du-temps-divers.md` (pas de spec dédiée — réutilise celle du lot 1) — **dernier lot, sous-projet 2 clos**
 - Ce document : `docs/superpowers/plans/2026-09-14-etat-projet-et-prochaines-etapes.md`
