@@ -1,0 +1,35 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using GenieSoft.Client.Configuration;
+using GenieSoft.Client.Data;
+using GenieSoft.Domain.Entities;
+
+namespace GenieSoft.Client.Services;
+
+/// <summary>Implémentation locale (SQLite) d'IMatiereRepository, en remplacement de ServiceMatieres (HTTP).</summary>
+public sealed class ServiceMatieresLocal : IMatiereRepository
+{
+    public async Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalMatiereRepository(contexte);
+        var matieres = await repository.ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
+
+        return matieres.Select(m => new MatiereApiDto(m.Id, m.Nom, m.Code)).ToList();
+    }
+
+    public async Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalMatiereRepository(contexte);
+        var matiere = new Matiere(ConfigurationClient.Actuelle.EtablissementId, requete.Nom, requete.Code);
+
+        repository.Ajouter(matiere);
+        await contexte.SaveChangesAsync(ct);
+
+        return matiere.Id;
+    }
+}

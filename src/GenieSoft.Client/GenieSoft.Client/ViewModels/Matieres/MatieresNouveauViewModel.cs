@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Matieres;
 
@@ -102,7 +103,7 @@ public partial class MatieresNouveauViewModel : ViewModelBase
 
     private void MarquerModifie() => StatutFormulaire = "Modifications non enregistrées";
 
-    public MatieresNouveauViewModel() : this(new ServiceMatieres())
+    public MatieresNouveauViewModel() : this(new ServiceMatieresLocal())
     {
     }
 
@@ -145,6 +146,10 @@ public partial class MatieresNouveauViewModel : ViewModelBase
             StatutFormulaire = "Matière créée avec succès.";
         }
         catch (AppelApiEchoueException ex)
+        {
+            StatutFormulaire = ex.Message;
+        }
+        catch (DomainException ex)
         {
             StatutFormulaire = ex.Message;
         }

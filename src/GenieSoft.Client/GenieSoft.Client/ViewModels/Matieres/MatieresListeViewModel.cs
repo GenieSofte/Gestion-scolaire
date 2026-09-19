@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Matieres;
 
@@ -92,7 +93,7 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
-    public MatieresListeViewModel() : this(new ServiceMatieres())
+    public MatieresListeViewModel() : this(new ServiceMatieresLocal())
     {
     }
 
@@ -144,6 +145,10 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
             };
         }
         catch (AppelApiEchoueException ex)
+        {
+            ErreurChargement = ex.Message;
+        }
+        catch (DomainException ex)
         {
             ErreurChargement = ex.Message;
         }
