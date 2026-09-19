@@ -86,12 +86,13 @@ offline-first est découpée en 3 sous-projets indépendants. Le sous-projet 1
 maintenant sur le **sous-projet 2** (généraliser le registre de synchro aux
 ~51 entités restantes du modèle, découpé en 6 lots). Le **lot 1 (structure
 scolaire, 11 entités), le lot 2 (Élèves & vie scolaire, 15 entités), le
-lot 3 (Notes & évaluations, 8 entités) et le lot 4 (Finances, 7 entités)
-sont terminés et fusionnés dans `main`** et posent/réutilisent le
-mécanisme partagé (`IEntiteHybrideEtablissement`/`EntiteEtablissementHelper`)
-sans aucun changement de lot 1 à lot 4. Prochaine étape probable : **lot 5
-(Bulletins, 4 entités)** — pas encore de plan écrit. Ça touche
-exclusivement :
+lot 3 (Notes & évaluations, 8 entités), le lot 4 (Finances, 7 entités) et
+le lot 5 (Bulletins, 4 entités) sont terminés et fusionnés dans `main`**
+et posent/réutilisent le mécanisme partagé
+(`IEntiteHybrideEtablissement`/`EntiteEtablissementHelper`) sans aucun
+changement de lot 1 à lot 5. Prochaine étape probable : **lot 6 (Emploi du
+temps / divers, 6 entités)** — dernier lot du sous-projet, pas encore de
+plan écrit. Ça touche exclusivement :
 
 - `src/GenieSoft.Domain/` (entités, `EntitesSynchronisables`, `FusionChampsHelper`, nouvelles interfaces type `IEntiteHybrideEtablissement`)
 - `src/GenieSoft.Application/Synchronisation/`
@@ -212,6 +213,27 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-19 (après-midi)** (ce commit) — Document d'état et journal mis
+  à jour pour le lot 5 (Bulletins), avant de dispatcher la revue finale de
+  branche (patron du lot 4, reconduit).
+- **2026-09-19 (après-midi)** (`f8d4b06`) — Tâche 2 (dernière) du lot 5 :
+  preuve bout-en-bout qu'un `GabaritBulletin` personnalisé créé hors ligne
+  sur un appareil arrive, après synchro croisée, sur un 2e appareil, et que
+  le gabarit système pré-semé via `HasData` reste présent identiquement
+  sur les deux appareils sans passer par la synchro. Aucun code de
+  production changé. Revue de tâche : approuvée sans réserve.
+- **2026-09-19 (après-midi)** (`66db411`) — Tâche 1 du lot 5 (Bulletins) :
+  les 4 entités (`GabaritBulletin`, `Bulletin`, `LigneBulletin`,
+  `SyntheseBulletin`) rejoignent `EntitesSynchronisables` ; `GabaritBulletin`
+  marquée `IEntiteHybrideEtablissement`. Particularité de ce lot : sa
+  ligne système était déjà semée via `HasData` (`IdGabaritSystemeParDefaut`)
+  — première fois depuis l'étape 5 — d'où une migration avec 16
+  `AddColumn` ET 1 `UpdateData` (au lieu de 0 pour les lots 2-4). Le premier
+  sous-agent dispatché pour cette tâche a atteint la limite hebdomadaire de
+  l'API avant d'écrire quoi que ce soit ; re-dispatché sur un modèle moins
+  coûteux, qui a mené la tâche à bien. Revue de tâche : approuvée sans
+  réserve, avec vérification caractère pour caractère de l'édition du
+  `HasData` (la seule partie non mécanique de cette tâche).
 - **2026-09-18 (après-midi)** (ce commit) — Document d'état et journal mis à jour pour
   le lot 4 (Finances) **avant** de dispatcher la revue finale de branche,
   pour la première fois depuis le lot 1 : les lots 2 et 3 avaient tous

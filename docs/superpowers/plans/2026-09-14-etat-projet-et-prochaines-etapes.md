@@ -60,8 +60,8 @@ champ, protocole push/pull, `Outbox`, etc.). Résumé des 8 étapes :
       2. ✅ **TERMINÉ (2026-09-17)** — Élèves & vie scolaire (15 entités). Détail en section 6quinquies.
       3. ✅ **TERMINÉ (2026-09-17)** — Notes & évaluations (8 entités). Détail en section 6sexies.
       4. ✅ **TERMINÉ (2026-09-18)** — Finances (7 entités). Détail en section 6septies.
-      5. Bulletins (4 entités) — pas commencé, probable prochaine action.
-      6. Emploi du temps / divers (6 entités) — pas commencé.
+      5. ✅ **TERMINÉ (2026-09-19)** — Bulletins (4 entités). Détail en section 6octies.
+      6. Emploi du temps / divers (6 entités) — pas commencé, dernier lot du sous-projet.
    3. Brancher les 37 ViewModels sur de vrais repositories locaux.
 7. Écran "Conflits à résoudre" (nouveau, absent du prototype HTML).
 8. Flux UI de premier lancement d'un poste (base locale vide → pull initial forcé → écran d'attente) — condition préalable pour activer `ServiceAuthLocale` par défaut.
@@ -88,15 +88,18 @@ TDD, 3 tâches + 1 tâche de correction ajoutée en cours de route) :
 dérivé de `docs/superpowers/specs/2026-09-16-journalisation-ecritures-serveur-design.md`.
 **Exécuté, revu et fusionné dans `main`** (2026-09-16) — voir section 6ter.
 
-**Prochaine étape non commencée : étape 6, sous-projet 2, lot 5 (Bulletins,
-4 entités)** — aucun plan détaillé n'existe encore, à écrire (brainstorming
-+ writing-plans) le moment venu plutôt qu'à improviser. Les lots 1
-(structure scolaire), 2 (Élèves & vie scolaire), 3 (Notes & évaluations) et
-4 (Finances) sont terminés et fusionnés dans `main` — voir sections
-6quater, 6quinquies, 6sexies et 6septies — et ont posé puis réutilisé sans
-changement le mécanisme partagé (`IEntiteHybrideEtablissement` /
-`EntiteEtablissementHelper`) que les lots 5 et 6 réutiliseront à leur tour
-sans nouvelle conception.
+**Prochaine étape non commencée : étape 6, sous-projet 2, lot 6 (Emploi du
+temps / divers, 6 entités)** — dernier lot de ce sous-projet. Aucun plan
+détaillé n'existe encore, à écrire (brainstorming + writing-plans) le
+moment venu plutôt qu'à improviser. Les lots 1 (structure scolaire), 2
+(Élèves & vie scolaire), 3 (Notes & évaluations), 4 (Finances) et 5
+(Bulletins) sont terminés et fusionnés dans `main` — voir sections
+6quater, 6quinquies, 6sexies, 6septies et 6octies — et ont posé puis
+réutilisé sans changement le mécanisme partagé
+(`IEntiteHybrideEtablissement` / `EntiteEtablissementHelper`) que le
+lot 6 réutilisera à son tour sans nouvelle conception. Une fois le lot 6
+terminé, le sous-projet 2 (généraliser le registre de synchro) sera
+intégralement clos.
 
 ## 4. Impact du fusionnage "Phase I" sur cette feuille de route
 
@@ -736,6 +739,51 @@ des défauts de cette branche) :
    (`_uow.EnregistrerAsync`), pas seulement la ligne en cause. À garder en
    tête pour le même travail de conception que le point 1.
 
+## 6octies. Étape 6, sous-projet 2, lot 5 (Bulletins) — TERMINÉ et fusionné dans `main` (2026-09-19)
+
+**Plan exécuté** : `docs/superpowers/plans/2026-09-19-generalisation-synchro-lot-bulletins.md`
+(2 tâches — traitement mécanique, preuve bout-en-bout), via
+`subagent-driven-development` dans un worktree dédié
+(`worktree-generalisation-synchro-lot-bulletins`).
+
+**Ce qui a été construit** : le registre de synchronisation couvre
+désormais 51 entités (les 47 précédentes + les 4 de "Bulletins" :
+`GabaritBulletin`, `Bulletin`, `LigneBulletin`, `SyntheseBulletin`).
+`GabaritBulletin` est hybride, marquée `IEntiteHybrideEtablissement` —
+portant le total de la famille "système/établissement" à 13. **Aucun
+changement de comportement** aux fichiers du mécanisme partagé.
+
+**Particularité de ce lot** : `GabaritBulletinConfiguration.cs` avait déjà
+une ligne système semée via `HasData` (`IdGabaritSystemeParDefaut`,
+"Gabarit standard") — la première fois que ce cas se représente depuis
+l'étape 5 (`Permission`/`Role`/`RolePermission`). Deux ajustements
+mécaniques supplémentaires ont été nécessaires par rapport aux lots 2-4 :
+(1) ajouter les 4 nouvelles colonnes de synchro à l'objet `HasData`
+existant, à l'identique du patron de `RoleConfiguration.cs` ; (2) la
+migration générée contient donc, en plus des 16 `AddColumn` (4 colonnes ×
+4 tables), **exactement 1 `UpdateData`** — pour cette ligne système déjà
+semée — contrairement aux lots 2-4 qui n'en avaient aucun. Vérifié par
+deux tests dédiés : un qui prouve que le gabarit système est semé
+identiquement côté client SQLite sans aucune écriture (juste
+`EnsureCreatedAsync`), un qui prouve la persistance d'un gabarit
+personnalisé. La preuve bout-en-bout confirme en plus que les deux
+coexistent correctement sur un 2e appareil après synchro.
+
+**Aléa d'exécution** : le premier sous-agent dispatché pour la Tâche 1
+(modèle standard) a atteint la limite hebdomadaire de l'API avant
+d'écrire quoi que ce soit — re-dispatché sur un modèle moins coûteux, qui
+a mené la tâche à bien, y compris l'édition non-triviale du `HasData`
+(vérifiée caractère pour caractère par la revue de tâche contre le brief
+et contre la migration de référence de l'étape 5). Le rapport final de ce
+sous-agent contenait une erreur d'arithmétique sur le nombre de tests
+Client.Data.Tests (annoncé 10, réellement 22) — repérée et vérifiée
+directement par le contrôleur avant de dispatcher la revue, qui a confirmé
+qu'il s'agissait d'une erreur de compte-rendu et non d'un défaut de code.
+
+**Revues** : les deux tâches approuvées sans réserve. Document d'état et
+journal mis à jour avant la revue finale de branche (patron du lot 4,
+reconduit avec succès).
+
 ## 7. Fichiers de référence
 
 - Ledger portage + Phase I : `.superpowers/sdd/2026-09-07-p2a-primitives/progress.md`
@@ -745,4 +793,5 @@ des défauts de cette branche) :
 - Plan sous-projet 2, lot 2 (Élèves & vie scolaire) : `docs/superpowers/plans/2026-09-16-generalisation-synchro-lot-eleves-vie-scolaire.md` (pas de spec dédiée — réutilise celle du lot 1)
 - Plan sous-projet 2, lot 3 (Notes & évaluations) : `docs/superpowers/plans/2026-09-17-generalisation-synchro-lot-notes-evaluations.md` (pas de spec dédiée — réutilise celle du lot 1)
 - Plan sous-projet 2, lot 4 (Finances) : `docs/superpowers/plans/2026-09-18-generalisation-synchro-lot-finances.md` (pas de spec dédiée — réutilise celle du lot 1)
+- Plan sous-projet 2, lot 5 (Bulletins) : `docs/superpowers/plans/2026-09-19-generalisation-synchro-lot-bulletins.md` (pas de spec dédiée — réutilise celle du lot 1)
 - Ce document : `docs/superpowers/plans/2026-09-14-etat-projet-et-prochaines-etapes.md`
