@@ -110,7 +110,8 @@ dans chaque section 6quater à 6nonies) :
 - Absence de pagination sur `/api/sync/pull` — devenue un vrai risque de
   performance dès que les tables à forte cardinalité (`Note`,
   `JournalAuditNotes`, `SynthesePeriodeEleve`, `Paiement`, `Recu`,
-  `Echeancier`) sont tirées par un poste neuf.
+  `Echeancier`, et **`JournalAudit`** une fois câblée — voir plus bas)
+  sont tirées par un poste neuf.
 - Fusion par dernier-écrivain-gagne sur des champs accumulateurs
   monétaires (`Echeancier.MontantPaye`/`Solde`,
   `SyntheseFinanciereEleve`), qui contourne le garde-fou du domaine.
@@ -119,11 +120,16 @@ dans chaque section 6quater à 6nonies) :
   `GabaritBulletin.par_defaut`).
 - `JournalAuditNotes`/`JournalAudit` synchronisables sans traitement de
   confiance différencié (choix assumé, documenté sur les entités
-  elles-mêmes).
-- `JournalSynchronisation` est aujourd'hui **dormante** (aucun appel
-  depuis `MoteurSynchronisation`) — à réexaminer si cette fonctionnalité
-  est un jour câblée au cycle de synchro automatique, le même risque de
-  volume/pagination s'appliquerait alors.
+  elles-mêmes). `JournalConflit` réplique déjà réellement (pas juste en
+  préparation) depuis le lot 6 — voir section 6nonies.
+- `JournalSynchronisation` ET `JournalAudit` sont aujourd'hui
+  **dormantes** (aucun appel depuis `MoteurSynchronisation`, aucun `new
+  JournalAudit(` nulle part dans `src/`) — à réexaminer si l'une ou
+  l'autre est un jour câblée : même risque de volume/pagination, plus
+  pour `JournalAudit` une question de confidentialité (chaque appareil
+  détiendrait alors l'historique d'audit complet de l'établissement,
+  valeurs avant/après incluses) à trancher explicitement, pas à découvrir
+  après coup.
 
 ## 4. Impact du fusionnage "Phase I" sur cette feuille de route
 
@@ -889,6 +895,36 @@ inhabituel (`JournalSynchronisationConfiguration.cs`,
 `JournalConflitConfiguration.cs` — `Ignore(DateCreation)` AVANT
 `Property(DateModification)`, ordre inverse des cas `Ignore` rencontrés
 aux lots 2-3).
+
+**Nouveaux points de vigilance relevés par la revue finale, sciemment non
+corrigés en code dans cette passe** :
+1. **`JournalConflit` réplique désormais réellement, dès ce commit — ce
+   n'est pas juste une préparation théorique pour l'étape 7.**
+   `PousserChangementsHandler.cs` crée un `JournalConflit` à chaque
+   conflit réel détecté ; comme cette entité est maintenant dans
+   `EntitesSynchronisables`, `JournalisationServeurInterceptor` la
+   journalise aussi automatiquement (elle porte un `EtablissementId` non
+   nul), donc chaque conflit produit désormais 2 lignes
+   `ChangementServeur` au lieu d'une, et la fiche de conflit elle-même est
+   poussée vers tous les appareils de l'établissement au prochain pull.
+   Vérifié : aucune boucle (le client marque
+   `ApplicationDistanteEnCours = true` pendant l'application d'un pull,
+   donc une ligne reçue n'est pas ré-enfilée). Comportement très
+   probablement voulu (c'est explicitement ce qui prépare l'écran
+   "Conflits à résoudre"), mais c'est un changement de comportement réel
+   et non testé, à garder en tête pour qui conçoit cet écran.
+2. **`JournalAudit` est dormante aujourd'hui comme `JournalSynchronisation`,
+   mais ne l'a jamais dit explicitement.** Aucun `new JournalAudit(`
+   n'existe dans `src/` — rien ne l'alimente encore. Si elle est un jour
+   câblée, elle sera structurellement la table la plus volumineuse du
+   système une fois active (elle journalise chaque changement, avec les
+   valeurs avant/après en JSON) — même risque de pagination du pull déjà
+   noté pour `JournalSynchronisation`, à réexaminer avant de la câbler.
+   Dimension supplémentaire à trancher explicitement, pas seulement
+   technique : une fois répliquée, chaque appareil local détiendrait
+   l'historique d'audit complet de l'établissement (valeurs avant/après
+   incluses) — un choix de confidentialité à assumer consciemment, pas à
+   découvrir après coup.
 
 ## 7. Fichiers de référence
 
