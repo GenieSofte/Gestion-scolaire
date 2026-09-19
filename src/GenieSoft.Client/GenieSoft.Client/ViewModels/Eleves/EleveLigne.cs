@@ -38,6 +38,12 @@ public partial class EleveLigne : ObservableObject
     [ObservableProperty]
     public partial bool EstSelectionne { get; set; }
 
+    /// <summary>Vrai pendant l'appel réseau de <see cref="ElevesListeViewModel.ReactiverCommand"/>
+    /// pour CETTE ligne — pilote le basculement bouton "Réactiver" / spinner
+    /// dans le bloc "Élèves archivés récemment".</summary>
+    [ObservableProperty]
+    public partial bool EstEnCoursDeReactivation { get; set; }
+
     public EleveLigne(Guid id, string prenom, string nom, string matricule, bool actif)
     {
         Id = id;

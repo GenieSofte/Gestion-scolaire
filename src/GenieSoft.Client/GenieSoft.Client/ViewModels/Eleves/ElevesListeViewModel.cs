@@ -60,20 +60,27 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
 
         LignesAffichees.Clear();
         foreach (var ligne in visibles) LignesAffichees.Add(ligne);
+
+        // Bloc "Élèves archivés récemment" (Task 5) : INDÉPENDANT de
+        // FiltreStatut à dessein — toujours les (jusqu'à 5) derniers élèves
+        // inactifs de Lignes, même quand FiltreStatut ne montre que les
+        // actifs, pour que l'utilisateur puisse réactiver un élève sans
+        // changer de filtre (voir
+        // LeBlocAttentionMontreLesInactifsQuelQueSoitLeFiltreActif).
+        ElevesArchivesRecemment.Clear();
+        foreach (var ligne in Lignes.Where(l => !l.Actif).Take(5)) ElevesArchivesRecemment.Add(ligne);
     }
 
-    /// <summary>Stub de compilation UNIQUEMENT : le plan (ledger SDD,
-    /// progress.md) prévoit que le test
-    /// "LeBlocAttentionMontreLesInactifsQuelQueSoitLeFiltreActif" de
-    /// ElevesListeViewModelFiltreTests référence dès la Task 3 ce membre que
-    /// seule la Task 5 implémente réellement (bloc d'attention : élèves
-    /// récemment archivés, visible quel que soit FiltreStatut) — le test est
-    /// marqué [Fact(Skip = "Implémenté en Task 5")], mais Skip n'empêche que
-    /// l'EXÉCUTION, pas la compilation ; sans ce membre l'assembly de test ne
-    /// compile pas du tout. Toujours vide ici à dessein : aucune logique de
-    /// Task 5 n'est anticipée, seule la Task 5 doit remplir cette collection
-    /// et dé-skipper le test.</summary>
+    /// <summary>Élèves inactifs les plus récents (jusqu'à 5), recalculés à
+    /// chaque <see cref="AppliquerFiltre"/> — visible quel que soit
+    /// <see cref="FiltreStatut"/>, pour permettre une réactivation en un clic
+    /// (<see cref="ReactiverCommand"/>) sans quitter la vue "Actifs".</summary>
     public ObservableCollection<EleveLigne> ElevesArchivesRecemment { get; } = [];
+
+    /// <summary>Replié/déplié du bloc "Élèves archivés récemment" —
+    /// <see cref="BasculerBlocAttentionCommand"/> l'inverse.</summary>
+    [ObservableProperty]
+    public partial bool BlocAttentionDeplie { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
@@ -253,5 +260,42 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
             },
             texteConfirmer: "Archiver",
             destructif: true);
+    }
+
+    /// <summary>Ouvre/ferme le bloc "Élèves archivés récemment" (aucun état
+    /// persisté, purement visuel — se referme si la vue est recréée).</summary>
+    [RelayCommand]
+    private void BasculerBlocAttention() => BlocAttentionDeplie = !BlocAttentionDeplie;
+
+    /// <summary>Réactive un élève : appelle réellement POST
+    /// /api/eleves/{id}/changer-statut vers le statut de code "ACTIF" — SANS
+    /// confirmation (contrairement à <see cref="ArchiverAsync"/>) : réactiver
+    /// n'est pas destructif (contraintes globales du plan SDD), donc pas de
+    /// ServiceModal.ConfirmerAsync ici.</summary>
+    [RelayCommand]
+    private async Task ReactiverAsync(EleveLigne ligne)
+    {
+        ligne.EstEnCoursDeReactivation = true;
+        try
+        {
+            var statuts = await _serviceStatutsEleves.ObtenirStatutsElevesAsync(CancellationToken.None);
+            var statutActif = statuts.FirstOrDefault(s => s.Code == "ACTIF");
+            if (statutActif is null)
+            {
+                ErreurChargement = "Aucun statut « Actif » n'est configuré pour cet établissement — impossible de réactiver.";
+                return;
+            }
+
+            await _serviceEleves.ChangerStatutAsync(ligne.Id, statutActif.Id, CancellationToken.None);
+            await ChargerElevesAsync();
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurChargement = ex.Message;
+        }
+        finally
+        {
+            ligne.EstEnCoursDeReactivation = false;
+        }
     }
 }

@@ -81,7 +81,7 @@ public class ElevesListeViewModelFiltreTests
         finally { SessionUtilisateur.Fermer(); }
     }
 
-    [Fact(Skip = "Implémenté en Task 5")]
+    [Fact]
     public void LeBlocAttentionMontreLesInactifsQuelQueSoitLeFiltreActif()
     {
         SessionUtilisateur.Fermer();
