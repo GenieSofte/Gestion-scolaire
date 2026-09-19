@@ -93,7 +93,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
-    public ElevesListeViewModel() : this(new ServiceEleves())
+    public ElevesListeViewModel() : this(new ServiceElevesLocal())
     {
     }
 

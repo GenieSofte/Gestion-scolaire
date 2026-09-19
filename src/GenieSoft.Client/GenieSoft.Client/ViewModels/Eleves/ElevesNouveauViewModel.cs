@@ -172,7 +172,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase
 
     private void MarquerModifie() => StatutFormulaire = "Modifications non enregistrées";
 
-    public ElevesNouveauViewModel() : this(new ServiceEleves(), new ServiceStatutsEleves())
+    public ElevesNouveauViewModel() : this(new ServiceElevesLocal(), new ServiceStatutsElevesLocal())
     {
     }
 
