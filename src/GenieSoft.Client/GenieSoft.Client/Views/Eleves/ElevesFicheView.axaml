@@ -67,7 +67,7 @@
             <!-- .fiche-header-name-row (:88, gap:space-3). -->
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
               <TextBlock Classes="page-title" Text="{Binding NomAffiche}" VerticalAlignment="Center" />
-              <controls:Badge Classes.success="{Binding ActifAffiche}" Classes.danger="{Binding !ActifAffiche}" Content="Actif" VerticalAlignment="Center" />
+              <controls:Badge Classes.success="{Binding ActifAffiche}" Classes.danger="{Binding !ActifAffiche}" Content="{Binding StatutAffiche}" VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock Classes="small">
               <Run Text="{Binding MatriculeAffiche}" />

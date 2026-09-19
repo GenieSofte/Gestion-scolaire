@@ -28,6 +28,7 @@ public class ContexteFicheEleveTests
             Assert.Equal("Awa Kader", fiche.NomAffiche);
             Assert.Equal("M-0042", fiche.MatriculeAffiche);
             Assert.False(fiche.ActifAffiche);
+            Assert.Equal("Inactif", fiche.StatutAffiche);
             Assert.Null(ContexteFicheEleve.Prochain);
         }
         finally
@@ -46,5 +47,6 @@ public class ContexteFicheEleveTests
         Assert.Equal("Aminata Souleymane", fiche.NomAffiche);
         Assert.Equal("NE-LSA-2026-0107", fiche.MatriculeAffiche);
         Assert.True(fiche.ActifAffiche);
+        Assert.Equal("Actif", fiche.StatutAffiche);
     }
 }

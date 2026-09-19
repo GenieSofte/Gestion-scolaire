@@ -33,6 +33,15 @@ public sealed class ElevesFicheViewModel : ViewModelBase
     public string MatriculeAffiche { get; }
     public bool ActifAffiche { get; }
 
+    /// <summary>Texte du badge de statut (eleves-fiche.html:90, ligne 70 de
+    /// ElevesFicheView.axaml). Corrige un défaut relevé en revue : le badge
+    /// changeait déjà de couleur via ActifAffiche/Classes.danger mais son
+    /// Content restait le littéral "Actif", ce qui affichait le mot "Actif"
+    /// en rouge pour une élève inactive. Reprend EleveLigne.StatutLibelle
+    /// (même calcul, même convention de repli que NomAffiche/MatriculeAffiche/
+    /// ActifAffiche) au lieu de dupliquer la logique ici.</summary>
+    public string StatutAffiche { get; }
+
     /// <summary>Fil d'Ariane (eleves-fiche.html:78-82). Le premier maillon
     /// ("Élèves") navigue vers eleves.html dans la maquette ; la vraie
     /// navigation entre écrans est hors périmètre de cette phase (différée
@@ -49,6 +58,7 @@ public sealed class ElevesFicheViewModel : ViewModelBase
         NomAffiche = contexte?.Nom ?? "Aminata Souleymane";
         MatriculeAffiche = contexte?.Matricule ?? "NE-LSA-2026-0107";
         ActifAffiche = contexte?.Actif ?? true;
+        StatutAffiche = contexte?.StatutLibelle ?? "Actif";
 
         FilAriane =
         [
