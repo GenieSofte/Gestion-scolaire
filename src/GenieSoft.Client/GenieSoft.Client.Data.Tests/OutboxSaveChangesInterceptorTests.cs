@@ -38,4 +38,26 @@ public class OutboxSaveChangesInterceptorTests
             File.Delete(cheminFichier);
         }
     }
+
+    [Fact]
+    public async Task SaveChanges_n_enfile_pas_une_entite_ajoutee_pendant_une_application_distante()
+    {
+        var (contexte, cheminFichier) = await CreerContexteAsync();
+        try
+        {
+            contexte.ApplicationDistanteEnCours = true;
+            var eleve = new Eleve(Guid.NewGuid(), "NE-LSA-2026-0004", "Test", "PullDistant", new DateTime(2012, 1, 1), Guid.NewGuid());
+            contexte.Eleves.Add(eleve);
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var enAttente = await contexte.ChangementsSortants.Where(c => !c.EstEnvoye).ToListAsync(TestContext.Current.CancellationToken);
+
+            Assert.Empty(enAttente);
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(cheminFichier);
+        }
+    }
 }

@@ -53,7 +53,16 @@ champ, protocole push/pull, `Outbox`, etc.). Résumé des 8 étapes :
 3. ✅ **TERMINÉE (2026-09-15)** — Endpoints `/api/sync/push` + `/api/sync/pull` + table `ChangementServeur`.
 4. ✅ **TERMINÉE (2026-09-15)** — Moteur + Outbox, **preuve bout-en-bout réussie** sur Eleve (2 appareils simulés, synchro croisée). Détail complet en section 6.
 5. ✅ **TERMINÉE (2026-09-16)** — Auth locale (`ServiceAuthLocale`) + généralisation du registre de synchro à 5 entités d'authentification (`Utilisateur`/`Role`/`Permission`/`UtilisateurRole`/`RolePermission`). `ServiceAuthLocale` est construit, testé, **mais pas branché par défaut** — voir détail et raison en section 6bis.
-6. Brancher les 37 ViewModels sur les vrais repositories locaux, généraliser le registre aux ~44 entités restantes, et **journaliser les écritures serveur** (`AmorcerEtablissementHandler`, `CreerUtilisateurHandler`, etc.) dans `ChangementServeur` — aujourd'hui seul `PousserChangementsHandler` (poussée client) écrit ce journal, donc un utilisateur créé côté serveur n'est structurellement jamais synchronisable vers un poste. Voir section 6bis pour le détail complet de ce manque.
+6. **EN COURS** — trois sous-projets indépendants, dans cet ordre :
+   1. ✅ **TERMINÉE (2026-09-16)** — Journaliser les écritures serveur (`JournalisationServeurInterceptor`) : comble le trou identifié à l'étape 5 (un utilisateur créé côté serveur, via `AmorcerEtablissementHandler` par exemple, n'était structurellement jamais synchronisable vers un poste). Détail en section 6ter.
+   2. **EN COURS** — Généraliser le registre de synchro aux ~51 entités restantes, découpé en 6 lots par domaine fonctionnel (voir `docs/superpowers/specs/2026-09-16-generalisation-synchro-lot-structure-scolaire-design.md` pour la liste complète des 6 lots) :
+      1. ✅ **TERMINÉ (2026-09-16)** — Structure scolaire / référentiels (11 entités). Détail en section 6quater.
+      2. Élèves & vie scolaire (15 entités) — pas commencé, probable prochaine action.
+      3. Notes & évaluations (8 entités) — pas commencé.
+      4. Finances (7 entités) — pas commencé.
+      5. Bulletins (4 entités) — pas commencé.
+      6. Emploi du temps / divers (6 entités) — pas commencé.
+   3. Brancher les 37 ViewModels sur de vrais repositories locaux.
 7. Écran "Conflits à résoudre" (nouveau, absent du prototype HTML).
 8. Flux UI de premier lancement d'un poste (base locale vide → pull initial forcé → écran d'attente) — condition préalable pour activer `ServiceAuthLocale` par défaut.
 
@@ -73,9 +82,19 @@ section 6bis pour le détail, y compris 3 régressions critiques trouvées et
 corrigées par la revue finale (invisibles à chaque revue de tâche prise
 isolément).
 
-**Prochaine étape non commencée : étape 6 (généralisation complète +
-journalisation serveur)** — aucun plan détaillé n'existe encore, à écrire
-(brainstorming + writing-plans) le moment venu plutôt qu'à improviser.
+**Plan d'implémentation du sous-projet 1 de l'étape 6** (journalisation,
+TDD, 3 tâches + 1 tâche de correction ajoutée en cours de route) :
+`docs/superpowers/plans/2026-09-16-journalisation-ecritures-serveur.md`,
+dérivé de `docs/superpowers/specs/2026-09-16-journalisation-ecritures-serveur-design.md`.
+**Exécuté, revu et fusionné dans `main`** (2026-09-16) — voir section 6ter.
+
+**Prochaine étape non commencée : étape 6, sous-projet 2, lot 2 (Élèves &
+vie scolaire, 15 entités)** — aucun plan détaillé n'existe encore, à
+écrire (brainstorming + writing-plans) le moment venu plutôt qu'à
+improviser. Le lot 1 (structure scolaire) est terminé — voir section
+6quater — et pose le mécanisme partagé (`IEntiteHybrideEtablissement` /
+`EntiteEtablissementHelper`) que les lots 2 à 6 réutiliseront sans
+nouvelle conception.
 
 ## 4. Impact du fusionnage "Phase I" sur cette feuille de route
 
@@ -383,9 +402,134 @@ donc jamais synchronisable vers un poste client. C'est la cause racine du
 point 2 ci-dessus, et un pré-requis explicite pour que `ServiceAuthLocale`
 soit réellement utilisable en production.
 
+## 6ter. Étape 6, sous-projet 1 (journalisation des écritures serveur) — TERMINÉ (2026-09-16)
+
+**Plan exécuté** : `docs/superpowers/plans/2026-09-16-journalisation-ecritures-serveur.md`
+(3 tâches + 1 tâche de correction ajoutée par le contrôleur en cours de
+route), via `subagent-driven-development`, dans un worktree dédié, fusionné
+dans `main` après un balayage complet des 5 suites concernées (289 Domain,
+223 Application, 40 Infrastructure, 48 Api, 12 Client.Data — toutes
+vertes).
+
+**Ce qui a été construit** : `JournalisationServeurInterceptor`
+(`GenieSoft.Infrastructure`), un intercepteur EF Core générique qui
+journalise automatiquement dans `ChangementServeur` toute écriture sur une
+entité `EntiteEtablissement` synchronisable (`Eleve`, `Utilisateur`,
+`UtilisateurRole`), même quand elle ne passe pas par
+`PousserChangementsHandler` — sans qu'aucun handler existant ou futur n'ait
+à s'en préoccuper. Évite le doublon avec la journalisation explicite de
+`PousserChangementsHandler` en relisant le `ChangeTracker` du même
+`SaveChanges`, sans nouvelle abstraction inter-couches. `Permission`/
+`Role`/`RolePermission` restent hors de ce mécanisme (établissement absent
+ou nullable, déjà semés identiquement partout via `HasData`).
+
+**Un bug de production réel, non prévu par le plan, a été trouvé et corrigé
+en cours de route** (tâche 4, ajoutée par une décision du contrôleur, pas
+par le plan initial) : le harnais de test bout-en-bout
+(`SynchronisationApiFactory`) supprimait silencieusement TOUS les
+intercepteurs (y compris `HorodatageChampsInterceptor`, déjà en place
+depuis l'étape 1) en substituant la chaîne de connexion de test — aucun
+test bout-en-bout n'avait donc jamais réellement exercé le pipeline
+d'intercepteurs de production. Une fois ce harnais corrigé pour refléter
+fidèlement `AddInfrastructure`, un second bug, réel et pré-existant côté
+client, est devenu visible : `OutboxSaveChangesInterceptor` ne distinguait
+pas "une mutation locale authentique" d'"une entité que `MoteurSynchronisation`
+vient de matérialiser localement via un pull" — une entité fraîchement
+reçue par pull était donc immédiatement remise en file d'attente comme un
+changement sortant et repoussée au serveur au cycle suivant. Corrigé par un
+indicateur `ApplicationDistanteEnCours` sur `GenieSoftLocalDbContext`,
+vérifié par `OutboxSaveChangesInterceptor`, activé seulement autour de
+l'étape d'application du pull dans `MoteurSynchronisation`.
+
+**⚠️ Deux points ouverts identifiés par la revue finale, non bloquants mais
+à traiter avant que le mécanisme ne devienne plus chargé** (voir le détail
+technique dans le commit `ed011d2` et sa revue) :
+1. Le correctif `ApplicationDistanteEnCours` supprime l'enfilage pour
+   **tout le `SaveChanges`**, pas entité par entité — aujourd'hui sans
+   conséquence (`MoteurSynchronisation` n'a aucun point d'appel en
+   production, seulement dans les tests, chacun avec son propre contexte
+   dédié), mais deviendra un risque de perte silencieuse de mutations
+   locales le jour où le sous-projet 3 (branchement des ViewModels) fera
+   partager un contexte entre l'app et le moteur de synchro — **à traiter
+   dans ce sous-projet 3, pas avant**.
+2. Chaque écriture serveur sur `Utilisateur` — y compris la comptabilité de
+   connexion (tentatives échouées, verrouillage, dernière connexion) à
+   **chaque tentative de connexion en ligne** — est désormais journalisée
+   et propagée à tous les postes, hash de mot de passe inclus à chaque
+   pull. Conséquence architecturale réelle de l'automatisation de la
+   journalisation, à surveiller (volume du journal, fréquence de
+   propagation) mais pas un bug.
+
+Un troisième point, pré-existant depuis l'étape 1 mais désormais plus
+susceptible de se manifester puisque les pulls serveur→client deviennent
+courants : `HorodatageChampsInterceptor` côté client horodate les champs
+reçus par pull avec l'heure de réception locale, pas l'heure d'écriture
+serveur — un décalage d'horloge pourrait faire rejeter à tort un
+changement serveur pourtant plus récent. Nécessite son propre plan futur.
+
+## 6quater. Étape 6, sous-projet 2, lot 1 (structure scolaire) — TERMINÉ (2026-09-16), en attente de fusion dans `main`
+
+**Plan exécuté** : `docs/superpowers/plans/2026-09-16-generalisation-synchro-lot-structure-scolaire.md`
+(5 tâches + 1 tâche de correction ajoutée en cours de route pour une
+régression pré-existante trouvée en chemin), dérivé de
+`docs/superpowers/specs/2026-09-16-generalisation-synchro-lot-structure-scolaire-design.md`,
+via `subagent-driven-development` dans un worktree dédié
+(`worktree-generalisation-synchro-lot-structure-scolaire`), puis une revue
+finale de branche qui a trouvé 2 problèmes cross-cutting corrigés dans une
+passe dédiée (voir plus bas). Suites de tests concernées vertes après
+cette passe ; pas encore fusionné dans `main` au moment de cette mise à
+jour.
+
+**Ce qui a été construit** : le registre de synchronisation couvre
+désormais 17 entités (les 6 précédentes + les 11 de "structure scolaire" :
+`AnneeScolaire`, `TypeFiliere`, `Filiere`, `StatutEnseignant`,
+`Enseignant`, `Matiere`, `NiveauClasse`, `Classe`,
+`AffectationEnseignant`, `EtablissementCycleActif`, `StatutEleve`). Ce lot
+a aussi posé le **mécanisme partagé** que les 5 lots suivants réutiliseront
+sans nouvelle conception : `IEntiteHybrideEtablissement` +
+`EntiteEtablissementHelper` (`GenieSoft.Domain.Common`), pour la famille
+d'entités qui héritent directement d'`EntiteBase` (pas
+`EntiteEtablissement`) avec un flag `Systeme` et un `EtablissementId`
+nullable — une ligne système (`Systeme=true`, établissement `null`) est
+censée être partagée par tous les établissements, une ligne personnalisée
+appartient à un seul établissement et se synchronise comme
+`Eleve`/`Utilisateur`. `JournalisationServeurInterceptor` et
+`PousserChangementsHandler` couvrent désormais les deux familles
+(sous-types d'`EntiteEtablissement` ET entités hybrides) via ce helper.
+Preuve bout-en-bout ajoutée pour `StatutEleve` (création hors ligne sur un
+appareil, visible sur un 2e après synchro croisée).
+
+**Deux problèmes trouvés et corrigés par une passe de revue finale de
+branche** (cross-cutting, invisibles à la revue de chaque tâche prise
+isolément) :
+1. Le test `Handle_rejette_une_table_non_synchronisable`
+   (`PousserChangementsHandlerTests.cs`) utilisait `"tuteur"` comme exemple
+   de table non synchronisable — or `Tuteur` est justement une des entités
+   prévues au lot 2 (Élèves & vie scolaire), donc ce témoin aurait cassé
+   exactement de la même façon que le witness `"classe"` corrigé pendant ce
+   même lot (a1dd07a) dès que le lot 2 enregistrera `Tuteur`. Remplacé par
+   `"changementserveur"` (même valeur, et même justification structurelle
+   — jamais synchronisable par construction — que le witness déjà corrigé
+   dans `EntitesSynchronisablesTests.cs`).
+2. Les doc-commentaires d'`IEntiteHybrideEtablissement` et de
+   `JournalisationServeurInterceptor` affirmaient à tort que les lignes
+   système des 3 entités hybrides de ce lot (`StatutEleve`, `TypeFiliere`,
+   `StatutEnseignant`) étaient "déjà semées identiquement partout via
+   HasData", comme `Permission`/`Role` — faux, aucune des 11 configurations
+   EF de ce lot n'a de `HasData`. Corrigé pour distinguer les deux cas et
+   documenter explicitement le point ouvert : **si une ligne système est un
+   jour créée pour une de ces 3 entités sans `HasData`, aucune base SQLite
+   cliente ne la recevra jamais** (l'intercepteur ne la journalise pas, par
+   design, et rien d'autre ne la sème ou ne la synchronise). Aujourd'hui
+   sans conséquence (aucune ligne système n'existe pour ces entités), mais
+   **point de vigilance pour qui conçoit le sous-projet 3** (branchement
+   des ViewModels sur des repositories locaux) — pas corrigé dans cette
+   passe (scope creep sciemment évité).
+
 ## 7. Fichiers de référence
 
 - Ledger portage + Phase I : `.superpowers/sdd/2026-09-07-p2a-primitives/progress.md`
 - Spec sync offline-first : `docs/superpowers/specs/2026-09-11-synchronisation-offline-first-design.md`
 - Plan détaillé étapes 1-4 (Tâches 5-10 à revalider) : `docs/superpowers/plans/2026-09-11-synchronisation-moteur-eleve.md`
+- Spec + plan sous-projet 2, lot 1 (structure scolaire) : `docs/superpowers/specs/2026-09-16-generalisation-synchro-lot-structure-scolaire-design.md` / `docs/superpowers/plans/2026-09-16-generalisation-synchro-lot-structure-scolaire.md`
 - Ce document : `docs/superpowers/plans/2026-09-14-etat-projet-et-prochaines-etapes.md`

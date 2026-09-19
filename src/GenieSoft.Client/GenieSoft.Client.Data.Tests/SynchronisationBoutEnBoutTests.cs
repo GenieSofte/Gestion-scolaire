@@ -161,4 +161,63 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    [Fact]
+    public async Task Un_utilisateur_amorce_cote_serveur_arrive_sur_un_appareil_apres_synchro()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var appareilId = Guid.NewGuid();
+        var contexte = CreerBaseLocale(out var chemin);
+        var moteur = new MoteurSynchronisation(contexte);
+
+        await moteur.SynchroniserAsync(appareilId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var utilisateurRecu = await contexte.Utilisateurs.FirstOrDefaultAsync(
+            u => u.NomUtilisateur == $"admin.{suffixe}", TestContext.Current.CancellationToken);
+        Assert.NotNull(utilisateurRecu);
+
+        var repoRoles = new LocalUtilisateurRoleRepository(contexte);
+        var rolesRecus = await repoRoles.ObtenirParUtilisateurAsync(utilisateurRecu!.Id, TestContext.Current.CancellationToken);
+        Assert.NotEmpty(rolesRecus);
+
+        await contexte.DisposeAsync();
+        File.Delete(chemin);
+    }
+
+    [Fact]
+    public async Task Un_statut_eleve_personnalise_cree_hors_ligne_arrive_sur_un_2e_appareil()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var statut = new GenieSoft.Domain.Entities.StatutEleve($"PERSO-{suffixe}", "Statut personnalisé", systeme: false, etablissementId);
+        var statutIdCreeParA = statut.Id;
+        contexteA.StatutsEleves.Add(statut);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var statutRecuParB = await contexteB.StatutsEleves.FirstOrDefaultAsync(
+            s => s.Id == statutIdCreeParA, TestContext.Current.CancellationToken);
+        Assert.NotNull(statutRecuParB);
+        Assert.Equal($"PERSO-{suffixe}", statutRecuParB!.Code);
+        Assert.Equal(etablissementId, statutRecuParB.EtablissementId);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
 }

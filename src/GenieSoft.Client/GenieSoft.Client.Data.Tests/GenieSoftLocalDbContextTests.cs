@@ -83,4 +83,28 @@ public class GenieSoftLocalDbContextTests
             File.Delete(cheminFichier);
         }
     }
+
+    [Fact]
+    public async Task Le_contexte_local_persiste_un_statut_eleve_personnalise_et_systeme()
+    {
+        var (contexte, cheminFichier) = await CreerContexteAsync();
+        try
+        {
+            var etablissementId = Guid.NewGuid();
+            var statutSysteme = new StatutEleve("ACTIF-TEST", "Actif", systeme: true, etablissementId: null);
+            var statutPersonnalise = new StatutEleve("REDOUBLANT-TEST", "Redoublant (test)", systeme: false, etablissementId);
+            contexte.StatutsEleves.Add(statutSysteme);
+            contexte.StatutsEleves.Add(statutPersonnalise);
+
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal(2, await contexte.StatutsEleves.CountAsync(
+                s => s.Code == "ACTIF-TEST" || s.Code == "REDOUBLANT-TEST", TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(cheminFichier);
+        }
+    }
 }

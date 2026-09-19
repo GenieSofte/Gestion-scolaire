@@ -1,4 +1,5 @@
 using GenieSoft.Infrastructure.Persistence;
+using GenieSoft.Persistence.Commun;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -38,7 +39,16 @@ public sealed class SynchronisationApiFactory : WebApplicationFactory<Program>, 
             if (descripteur is not null)
                 services.Remove(descripteur);
 
-            services.AddDbContext<GenieSoftDbContext>(options => options.UseNpgsql(_conteneur.GetConnectionString()));
+            // Ne change QUE la chaîne de connexion (Testcontainers plutôt que
+            // la config d'origine) : les intercepteurs doivent rester
+            // identiques à AddInfrastructure (src/GenieSoft.Infrastructure/DependencyInjection.cs),
+            // sinon JournalisationServeurInterceptor ne journalise plus les
+            // écritures serveur pures (ex. /api/amorcage/etablissement) dans
+            // ce contexte de test, et HorodatageChampsInterceptor ne
+            // tamponne plus DateCreation/DateModification/Version.
+            services.AddDbContext<GenieSoftDbContext>(options => options
+                .UseNpgsql(_conteneur.GetConnectionString())
+                .AddInterceptors(new HorodatageChampsInterceptor(), new JournalisationServeurInterceptor()));
         });
     }
 

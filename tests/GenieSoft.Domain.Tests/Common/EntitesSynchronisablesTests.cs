@@ -21,6 +21,11 @@ public class EntitesSynchronisablesTests
     [Fact]
     public void ObtenirType_retourne_null_pour_une_table_non_synchronisable()
     {
-        Assert.Null(EntitesSynchronisables.ObtenirType("classe"));
+        // ChangementServeur est l'infrastructure du mécanisme de synchronisation
+        // lui-même (le journal append-only servant de source à /api/sync/pull) —
+        // contrairement aux entités de structure scolaire (ex. Classe, ajoutée au
+        // registre par 87ce4dd), elle ne deviendra jamais une entité
+        // synchronisable au sens de ce registre.
+        Assert.Null(EntitesSynchronisables.ObtenirType("changementserveur"));
     }
 }
