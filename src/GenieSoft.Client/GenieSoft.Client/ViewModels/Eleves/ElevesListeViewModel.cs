@@ -177,6 +177,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     {
         EstChargement = true;
         ErreurChargement = null;
+        LigneConsultee = null;
 
         if (!SessionUtilisateur.EstConnecte)
         {

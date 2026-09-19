@@ -45,6 +45,22 @@ public class ElevesListeViewVoletTests
             => Task.FromResult<IReadOnlyList<StatutEleveApiDto>>([]);
     }
 
+    /// <summary>
+    /// Variante avec un statut "ACTIF" configuré, nécessaire pour que
+    /// ReactiverAsync puisse aboutir (sinon il s'arrête sur ErreurChargement
+    /// avant même d'atteindre ChangerStatutAsync/ChargerElevesAsync).
+    /// </summary>
+    private sealed class FakeStatutEleveRepositoryAvecActif : IStatutEleveRepository
+    {
+        public static readonly Guid IdActif = Guid.NewGuid();
+
+        public Task<IReadOnlyList<StatutEleveApiDto>> ObtenirStatutsElevesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<StatutEleveApiDto>>(
+            [
+                new StatutEleveApiDto(IdActif, "ACTIF", "Actif", true),
+            ]);
+    }
+
     [AvaloniaFact]
     public void SelectionnerUneLigneDeLaListBoxOuvreLeVolet()
     {
@@ -112,6 +128,37 @@ public class ElevesListeViewVoletTests
             vm.LigneConsultee = vm.Lignes[0];
 
             vm.FermerConsultationCommand.Execute(null);
+
+            Assert.Null(vm.LigneConsultee);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    /// <summary>
+    /// Fix de revue (Important) : ReactiverAsync se termine par
+    /// "await ChargerElevesAsync();" qui vide Lignes et le repeuple avec de
+    /// TOUT NOUVEAUX EleveLigne — orphelinant LigneConsultee si on ne la
+    /// réinitialise pas explicitement. Reproduit le scénario du volet ouvert
+    /// sur une ligne, puis "Réactiver" déclenché DEPUIS ce volet : le
+    /// rechargement qui s'ensuit doit fermer le volet de façon déterministe
+    /// (LigneConsultee == null), plutôt que de compter sur un éventuel
+    /// reset implicite de ListBox.SelectedItem par Avalonia.
+    /// </summary>
+    [Fact]
+    public async Task RechargerLaListeApresReactiverReinitialiseLigneConsultee()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepositoryAvecActif());
+            var ligne = vm.Lignes[0];
+            vm.LigneConsultee = ligne;
+
+            // Même déclencheur que le bouton "Réactiver" du volet de
+            // consultation (Task 6) : la Command résolue via $parent[UserControl]
+            // est la MÊME instance que celle-ci.
+            await vm.ReactiverCommand.ExecuteAsync(ligne);
 
             Assert.Null(vm.LigneConsultee);
         }
