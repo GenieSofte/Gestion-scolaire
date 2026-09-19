@@ -232,6 +232,24 @@ Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
 - **2026-09-19 (nuit)** (ce commit) — Document d'état et journal mis à
+  jour après la vague de correction issue de la revue finale du **lot 3a
+  (Fondation)**, avant de fusionner la branche. Deux écarts réels trouvés
+  par la revue et corrigés (voir section 6decies du document d'état pour
+  le détail) : (1) `Eleve` n'imposait aucune limite de longueur alors que
+  la configuration EF en déclare — un champ trop long saisi dans l'écran
+  d'inscription pouvait bloquer silencieusement toute la synchro de
+  l'appareil ; (2) les ViewModels Élèves ne géraient que l'exception du
+  chemin HTTP, jamais celles du chemin local — réutiliser un matricule sur
+  le même appareil levait déjà une exception non capturée. 4 points de
+  vigilance restants documentés pour le lot 3b, en particulier l'absence
+  de mise en quarantaine des rejets de push dans `MoteurSynchronisation`.
+- **2026-09-19 (nuit)** (`33686ce`) — Vague de correction issue de la
+  revue finale du lot 3a : 4 contrôles de longueur ajoutés au constructeur
+  d'`Eleve` (mêmes limites que la configuration EF), et les deux
+  ViewModels Élèves capturent maintenant aussi `DomainException` et
+  `DbUpdateException` en plus de `AppelApiEchoueException`. Revue ciblée :
+  approuvée sans réserve.
+- **2026-09-19 (nuit)** — Document d'état et journal mis à
   jour pour la clôture du **lot 3a (Fondation) du sous-projet 3**, avant
   de dispatcher la revue finale de branche. 7 tâches : mise en cache
   locale du JWT après connexion en ligne, identifiant d'appareil persisté,

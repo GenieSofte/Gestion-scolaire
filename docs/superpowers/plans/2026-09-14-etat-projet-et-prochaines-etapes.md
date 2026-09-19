@@ -1041,13 +1041,95 @@ du plan pour les nouveaux fichiers de `GenieSoft.Client/Services/`
 omettaient des `using` requis — corrigé à l'identique les deux fois par
 ajout de `using` purement additifs, sans changement de logique.
 
+**Revue finale de branche (modèle le plus capable) — deux écarts réels
+trouvés et corrigés avant fusion, par une vague de correction dédiée** :
+1. **Aucune validation de longueur avant écriture locale.**
+   `ServiceElevesLocal.CreerEleveAsync` ne validait rien au-delà des
+   contrôles déjà présents dans le constructeur d'`Eleve` (champs
+   obligatoires) — or `EleveConfiguration` (partagée entre Postgres et
+   SQLite) déclare des `HasMaxLength` que **SQLite ignore silencieusement
+   mais que Postgres fait respecter**. Un champ trop long saisi dans
+   `ElevesNouveauViewModel` s'enregistrait donc localement sans erreur,
+   puis faisait échouer silencieusement **toute** la synchro de cet
+   appareil (push ET pull, le push étant avant le pull dans
+   `MoteurSynchronisation.SynchroniserAsync`) dès le premier cycle du
+   service en tâche de fond — `ServiceSynchronisationArrierePlan` avale
+   l'échec sans jamais marquer le `ChangementSortant` comme envoyé, donc
+   le même lot invalide est retenté indéfiniment, sans aucun signal
+   visible pour l'utilisateur. **Corrigé** : 4 contrôles de longueur
+   ajoutés au constructeur d'`Eleve` (mêmes limites qu'`EleveConfiguration` :
+   matricule 50, prénom/nom 100, sexe 10), levant `DomainException`.
+2. **Contrat d'exceptions rompu par le basculement HTTP → local.**
+   `ElevesListeViewModel`/`ElevesNouveauViewModel` ne capturaient que
+   `AppelApiEchoueException` (le type du chemin HTTP) — jamais levée par
+   le nouveau chemin local. Deux échecs réels étaient déjà atteignables :
+   `DomainException` (champs invalides) et, plus grave, `DbUpdateException`
+   — l'index unique `(EtablissementId, NumeroMatricule)` d'`EleveConfiguration`
+   s'applique aussi au contexte SQLite du client, et **SQLite fait
+   respecter les index uniques** (contrairement à `HasMaxLength`) : réutiliser
+   un matricule sur le **même appareil**, avant toute synchro, levait déjà
+   une exception non capturée, sans avoir besoin d'un second appareil.
+   **Corrigé** : les deux ViewModels capturent maintenant aussi
+   `DomainException` et (uniquement sur le chemin d'écriture) `DbUpdateException`,
+   avec un message clair pour l'utilisateur ; le catch existant sur
+   `AppelApiEchoueException` reste inchangé.
+
+Ces deux corrections ont été appliquées par une vague de correction dédiée
+(un seul commit, une seule re-revue ciblée, approuvée sans réserve),
+touchant uniquement `Eleve.cs`, ses tests, et les deux ViewModels — sans
+toucher `MoteurSynchronisation.cs` ni `ServiceSynchronisationArrierePlan.cs`.
+
+**Points de vigilance relevés par la revue finale, sciemment non corrigés
+en code dans cette passe — à trancher avant ou pendant le lot 3b, puisque
+chaque nouveau domaine câblé reproduit le même mécanisme** :
+1. **`MoteurSynchronisation` n'a aucune mise en quarantaine des lots
+   refusés par le serveur.** Même après la correction ci-dessus, un
+   scénario réel reste possible : deux appareils hors ligne créent le
+   même matricule pour le même établissement, puis synchronisent tous les
+   deux — l'un des deux push sera rejeté par l'index unique côté serveur,
+   et ce rejet bloquera silencieusement toute synchro (push ET pull) de
+   cet appareil, indéfiniment, exactement comme le scénario corrigé
+   ci-dessus mais pour une cause qu'aucune validation locale ne peut
+   prévenir (un conflit entre deux appareils ne peut être détecté que côté
+   serveur). Une vraie conception est nécessaire (isoler l'échec du push
+   de l'exécution du pull, et/ou mettre en quarantaine + signaler le
+   `ChangementSortant` fautif plutôt que le retenter indéfiniment) — pas
+   un correctif de dernière minute.
+2. **Le curseur de synchro (`_curseurActuel` dans
+   `ServiceSynchronisationArrierePlan`) n'est qu'en mémoire.** Il repart à
+   0 à chaque relance de l'application — l'objectif de la tâche 3
+   ("ne pas retirer les mêmes changements à chaque cycle") ne tient que
+   pendant la durée de vie d'un seul processus. À combiner avec l'absence
+   de pagination sur `/api/sync/pull` (déjà documentée section 3) avant
+   que le volume de données ne rende cela coûteux.
+3. **Écriture de fichier non protégée au démarrage.**
+   `GestionnaireAppareil.ObtenirOuGenererId` s'exécute dans l'initialiseur
+   de champ de `MainViewModel` (donc au démarrage) et écrit dans
+   `AppContext.BaseDirectory` — sur une installation en lecture seule
+   (ex. `Program Files`), ceci ferait planter le démarrage de l'application
+   au lieu de simplement désactiver la synchro. Même remarque pour
+   `geniesoft-local.db` via `OuvrirBaseParDefaut()`.
+4. **`EnsureCreated()` n'ajoute jamais de table à une base locale déjà
+   existante.** Aucune migration côté client n'existe. Sur un poste ayant
+   déjà un `geniesoft-local.db` antérieur à ce lot, la table
+   `session_authentification_locale` sera absente, et l'écriture du cache
+   JWT comme chaque cycle de synchro échoueront silencieusement (avalés
+   par leurs try/catch respectifs) — synchro désactivée en permanence,
+   sans aucun signal. Motif préexistant (`EnsureCreated` seul, pas de
+   migrations client), mais c'est la première table dont l'absence
+   désactive silencieusement une fonctionnalité entière.
+
 **Prochaine étape** : lot 3b (recâbler les 6 autres domaines déjà en HTTP
 côté client — Classes, Enseignants, Matières, Présences, Tableau de bord,
 Utilisateurs — Liste/Nouveau seulement, jamais Fiche), qui réutilise
 intégralement le mécanisme posé ici sans nouvelle conception : chaque
 domaine n'aura besoin que de son propre repository local, son propre
 `Service*Local`, et sa propre preuve bout-en-bout, suivant le patron des
-tâches 6 et 7 de ce lot.
+tâches 6 et 7 de ce lot. **À trancher avant ou pendant ce lot** : les 4
+points de vigilance ci-dessus, en particulier la mise en quarantaine des
+rejets de push (point 1), puisque chaque domaine supplémentaire câblé
+augmente la probabilité qu'un rejet silencieux se produise un jour en
+production.
 
 ## 7. Fichiers de référence
 
