@@ -98,11 +98,17 @@ mécanisme partagé posé au lot 1 n'a nécessité **aucune modification**
 sur les 5 lots suivants — la généralisation a tenu sa promesse de bout en
 bout.
 
-**Prochaine étape non commencée : étape 6, sous-projet 3 (brancher les 37
-ViewModels sur de vrais repositories locaux)** — aucun plan détaillé
-n'existe encore, à écrire (brainstorming + writing-plans) le moment venu.
+**Étape 6, sous-projet 3 (brancher les ViewModels sur de vrais
+repositories locaux) — EN COURS.** Spec :
+`docs/superpowers/specs/2026-09-19-branchement-viewmodels-repositories-locaux-design.md`.
+Le lot 3a (Fondation) est **terminé et fusionné dans `main`** — voir
+section 6decies. Les écrans "Fiche" (Élèves, Classes, Enseignants,
+Matières, Utilisateurs) sont explicitement **hors périmètre pour tout ce
+sous-projet** : aucune navigation avec passage de paramètre entre écrans
+n'existe dans le client actuel (gap architectural séparé, non traité ici).
+
 Ce sous-projet hérite de plusieurs points de vigilance accumulés pendant
-le sous-projet 2, à trancher explicitement à sa conception (voir le détail
+le sous-projet 2, à trancher explicitement lot par lot (voir le détail
 dans chaque section 6quater à 6nonies) :
 - `DocumentEleve.CheminFichier` et `Bulletin.CheminFichier` (chemins de
   fichiers locaux synchronisés sans mécanisme de transfert du fichier
@@ -925,6 +931,123 @@ corrigés en code dans cette passe** :
    l'historique d'audit complet de l'établissement (valeurs avant/après
    incluses) — un choix de confidentialité à assumer consciemment, pas à
    découvrir après coup.
+
+## 6decies. Étape 6, sous-projet 3, lot 3a (Fondation) — TERMINÉ et fusionné dans `main` (2026-09-19)
+
+**Spec** : `docs/superpowers/specs/2026-09-19-branchement-viewmodels-repositories-locaux-design.md`
+(corrigée une fois après rédaction — écrans "Fiche" retirés du périmètre,
+voir plus bas). **Plan exécuté** :
+`docs/superpowers/plans/2026-09-19-branchement-lot-3a-fondation.md` (7
+tâches), via `subagent-driven-development` dans un worktree dédié
+(`worktree-branchement-lot-3a-fondation`).
+
+**Ce qui a été construit** :
+1. **Mise en cache locale du JWT** : `SessionAuthentificationLocale`
+   (nouvelle table locale non synchronisée, un POCO simple comme
+   `ChangementSortant`, pas une `EntiteBase`), `JwtHelper.ExtraireExpiration`
+   (décodage manuel du payload JWT, aucune dépendance de package),
+   `GestionnaireSessionLocale` (lecture/écriture, remplace la ligne
+   unique à chaque écriture).
+2. **Identifiant d'appareil** : `GestionnaireAppareil.ObtenirOuGenererId`
+   — génère et persiste un GUID dans un fichier plat
+   (`appareil-id.txt`) ; vérifié qu'aucun appel serveur n'est nécessaire
+   (ni `push` ni `pull` ne valide une ligne `Appareil` côté serveur).
+3. **Curseur de synchronisation exposé** : `ResultatSynchronisation` porte
+   désormais `NouveauCurseur` (`TirerChangementsReponseDto.NouveauCurseur`,
+   reçu mais jusque-là jeté) — nécessaire pour qu'un appelant qui
+   synchronise en boucle ne retire pas les mêmes changements à chaque
+   cycle.
+4. **Repli de connexion + mise en cache du jeton** : `ConnexionViewModel`
+   tente `ServiceAuthentification` (en ligne) en premier ; seule une
+   nouvelle `ConnexionReseauIndisponibleException` (sous-classe de
+   `ConnexionEchoueeException`, désormais non scellée) — levée
+   spécifiquement sur `HttpRequestException`, jamais sur un rejet
+   explicite (401, identifiants invalides) — déclenche un repli sur
+   `ServiceAuthLocale`. Une connexion en ligne réussie met désormais son
+   jeton en cache localement, en best-effort (un échec d'écriture du
+   cache n'empêche jamais de rapporter une connexion réussie).
+   `GenieSoftLocalDbContext.OuvrirBaseParDefaut()` centralise l'ouverture
+   de la base locale au chemin standard, reprise par `ServiceAuthLocale`.
+5. **Synchronisation en tâche de fond** : `ServiceSynchronisationArrierePlan`
+   (`Demarrer()`/`Arreter()`), un cycle immédiat après connexion réussie
+   puis un cycle toutes les 5 minutes, câblé sur
+   `MainViewModel.SurConnexionReussie`. Chaque cycle ouvre son **propre**
+   `GenieSoftLocalDbContext` (jamais celui de l'UI) — décision de
+   conception délibérée pour éviter toute collision sur
+   `ApplicationDistanteEnCours` (un bool par instance de `DbContext`, pas
+   par entité) entre une écriture de l'UI et l'application d'un pull ;
+   SQLite gère nativement la concurrence multi-connexions sur un même
+   fichier. Un cycle qui échoue (réseau, jeton absent/expiré) est
+   silencieusement ignoré, jamais fatal.
+6. **Domaine Élèves câblé sur le local (Liste + Nouveau)** :
+   `LocalEleveRepository`/`LocalStatutEleveRepository` (mirroirs exacts
+   d'`EfEleveRepository`/`EfStatutEleveRepository`, `GenieSoft.Client.Data`)
+   composés par `ServiceElevesLocal`/`ServiceStatutsElevesLocal`
+   (`GenieSoft.Client/Services/`), qui implémentent les mêmes interfaces
+   DTO que les versions HTTP (`ServiceEleves`/`ServiceStatutsEleves`) —
+   patron déjà validé par `ServiceAuthLocale`, généralisé ici pour la
+   première fois à un nouveau domaine. Les constructeurs par défaut
+   d'`ElevesListeViewModel`/`ElevesNouveauViewModel` basculent sur ces
+   implémentations locales ; le chemin HTTP devient du code mort pour ce
+   domaine, non supprimé. `ElevesFicheViewModel` reste hors périmètre.
+7. **Preuve bout-en-bout** : un élève créé via `LocalEleveRepository` (le
+   chemin réel emprunté par `ElevesNouveauViewModel` désormais) se
+   synchronise et reste lisible par ce même repository sur un second
+   appareil simulé.
+
+**Aucun conteneur d'injection de dépendances introduit** — chaque
+constructeur par défaut compose directement ses dépendances
+(`new ServiceElevesLocal()`, etc.), cohérent avec l'absence totale de DI
+dans le client, confirmée par grep exhaustif avant l'écriture du plan.
+
+**Découverte ayant fait évoluer la spec avant l'écriture du plan** :
+`ElevesFicheViewModel` s'est révélé sans aucun paramètre de constructeur
+ni dépendance — entièrement statique, avec son propre commentaire
+confirmant qu'aucune navigation avec passage de paramètre n'existe dans
+le client. Décision utilisateur : retirer tous les écrans "Fiche" (Élèves,
+Classes, Enseignants, Matières, Utilisateurs) du périmètre de **tout**
+le sous-projet 3, pas seulement de ce lot — gap architectural séparé, à
+traiter un jour indépendamment.
+
+**Limite de test assumée** : `GenieSoft.Client.Data.Tests` (net8.0,
+référence `GenieSoft.Api`+Testcontainers, pas `GenieSoft.Client`) et
+`GenieSoft.Client.Tests` (net10.0, référence `GenieSoft.Client`, pas
+`GenieSoft.Api`) ne peuvent, ni l'un ni l'autre, héberger un test
+d'intégration couvrant "vraie connexion HTTP + écriture du cache local".
+Décision : ne pas construire de nouvelle infrastructure de test
+inter-projets pour combler cet écart — cohérent avec le fait
+préexistant qu'aucune classe `Service*` HTTP n'a jamais eu de test
+unitaire (`ServiceApiBase.Http` n'est pas injectable). L'écriture du
+cache JWT elle-même est testée unitairement en isolation
+(`GestionnaireSessionLocale`) ; le câblage qui l'appelle depuis
+`ServiceAuthentification` est vérifié manuellement seulement, comme la
+convention existante du projet.
+
+**Défaut d'environnement préexistant, sans rapport avec ce lot** :
+`PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide`
+(test de rendu Avalonia, seuil de 500 ms) échoue de façon intermittente
+sur cette machine, y compris en isolation et avant tout travail de ce
+lot — signalé explicitement dans chaque revue de tâche pour ne jamais
+être confondu avec une régression.
+
+**Revues** : les 7 tâches approuvées sans réserve bloquante (Task 5 :
+"Approved with minor notes", 3 points documentés — voir le ledger de la
+tâche — acceptés comme hérités du texte même du plan, non fatals sur
+.NET moderne, et hors périmètre de ce lot). Deux tâches (5 et 6) ont
+rencontré le même écart de compilation dans le code cible du plan
+lui-même : `GenieSoft.Client.csproj` n'a pas `ImplicitUsings` activé
+(contrairement à `GenieSoft.Client.Tests.csproj`), donc les blocs de code
+du plan pour les nouveaux fichiers de `GenieSoft.Client/Services/`
+omettaient des `using` requis — corrigé à l'identique les deux fois par
+ajout de `using` purement additifs, sans changement de logique.
+
+**Prochaine étape** : lot 3b (recâbler les 6 autres domaines déjà en HTTP
+côté client — Classes, Enseignants, Matières, Présences, Tableau de bord,
+Utilisateurs — Liste/Nouveau seulement, jamais Fiche), qui réutilise
+intégralement le mécanisme posé ici sans nouvelle conception : chaque
+domaine n'aura besoin que de son propre repository local, son propre
+`Service*Local`, et sa propre preuve bout-en-bout, suivant le patron des
+tâches 6 et 7 de ce lot.
 
 ## 7. Fichiers de référence
 
