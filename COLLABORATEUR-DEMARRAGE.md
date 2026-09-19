@@ -232,6 +232,22 @@ Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
 - **2026-09-19 (nuit)** (ce commit) — Document d'état et journal mis à
+  jour après avoir réconcilié le lot 3a avec ton travail poussé sur
+  `origin/main` pendant son exécution (ModalHost + "Archiver un élève").
+  Un seul conflit réel (constructeur d'`ElevesListeViewModel`), résolu en
+  gardant ta forme à 2 paramètres avec les services locaux du lot 3a.
+  `ChangerStatutAsync` ajouté à `ServiceElevesLocal` pour matcher
+  l'interface que tu as étendue — **mais sans écrire l'historique de
+  statut** (`HistoriqueStatutEleve`), aucun repository local équivalent
+  n'existant encore : un `ArchiverAsync` hors ligne changera le statut
+  mais ne laissera pas de trace d'historique avant le lot 3b. Voir section
+  6decies du document d'état pour le détail complet.
+- **2026-09-19 (nuit)** (`ef8012f`) — Fusion d'`origin/main` dans le lot
+  3a (résolution du conflit ci-dessus + ajout de `ChangerStatutAsync` sur
+  `ServiceElevesLocal`), faite dans le worktree avant que je ne fusionne
+  dans mon `main` local — build et suite complète revérifiés après, aucune
+  régression.
+- **2026-09-19 (nuit)** — Document d'état et journal mis à
   jour après la vague de correction issue de la revue finale du **lot 3a
   (Fondation)**, avant de fusionner la branche. Deux écarts réels trouvés
   par la revue et corrigés (voir section 6decies du document d'état pour

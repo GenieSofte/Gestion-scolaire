@@ -1119,6 +1119,40 @@ chaque nouveau domaine câblé reproduit le même mécanisme** :
    migrations client), mais c'est la première table dont l'absence
    désactive silencieusement une fonctionnalité entière.
 
+**Réconciliation avec `origin/main` (travail du collègue), faite dans le
+worktree du lot 3a avant que l'utilisateur ne fusionne dans son `main`
+local** : pendant l'exécution du lot 3a, le collègue a poussé sur
+`origin/main` une fonctionnalité "ModalHost Avalonia" (confirmation
+générique + preuve bout-en-bout "Archiver un élève") qui ajoute
+`ChangerStatutAsync` à `IEleveRepository`/`ServiceEleves` (Client.Services)
+et une commande `ArchiverAsync` sur `ElevesListeViewModel`. Détecté au
+moment où l'utilisateur a tenté de pousser son `main` local (rejeté,
+`origin/main` avait divergé). Simulation de fusion (`git merge-tree`) faite
+dans le worktree du lot 3a avant toute action sur le dépôt principal :
+un seul conflit textuel réel, sur le constructeur d'`ElevesListeViewModel`
+(les deux branches changeaient les mêmes lignes — le collègue passait à un
+constructeur à 2 paramètres avec les services HTTP, le lot 3a gardait 1
+paramètre avec le service local). Résolu en gardant la forme à 2
+paramètres du collègue mais avec les DEUX implémentations locales du lot
+3a (`ServiceElevesLocal`, `ServiceStatutsElevesLocal`). `MainViewModel.cs`
+a fusionné automatiquement sans conflit (la synchro en tâche de fond et
+l'overlay ModalHost ne touchent pas les mêmes lignes).
+
+**Écart de compilation trouvé et corrigé pendant cette fusion** :
+`IEleveRepository` (Client.Services) a gagné `ChangerStatutAsync` côté
+`origin/main`, que `ServiceElevesLocal` (lot 3a) n'implémentait pas —
+ajouté en miroir simplifié de `ChangerStatutEleveHandler` (Application) :
+change le statut sur l'entité et sauvegarde, **sans écrire d'entrée
+`HistoriqueStatutEleve`**, car aucun repository local équivalent n'existe
+encore côté client (lot 3a n'a câblé qu'Élèves Liste + Nouveau, pas
+l'historique de statut). **Nouveau point de vigilance, à trancher avant ou
+pendant le lot 3b** : l'historique de changement de statut d'un élève
+n'est pas répliqué sur le chemin local — un `ArchiverAsync` exécuté hors
+ligne changera bien le statut (et se synchronisera), mais sans laisser de
+trace dans `HistoriqueStatutEleve` comme le fait le chemin HTTP/serveur.
+Build + suite complète (net8.0 et net10.0) revérifiés après cette fusion,
+aucune régression.
+
 **Prochaine étape** : lot 3b (recâbler les 6 autres domaines déjà en HTTP
 côté client — Classes, Enseignants, Matières, Présences, Tableau de bord,
 Utilisateurs — Liste/Nouveau seulement, jamais Fiche), qui réutilise
@@ -1126,10 +1160,11 @@ intégralement le mécanisme posé ici sans nouvelle conception : chaque
 domaine n'aura besoin que de son propre repository local, son propre
 `Service*Local`, et sa propre preuve bout-en-bout, suivant le patron des
 tâches 6 et 7 de ce lot. **À trancher avant ou pendant ce lot** : les 4
-points de vigilance ci-dessus, en particulier la mise en quarantaine des
-rejets de push (point 1), puisque chaque domaine supplémentaire câblé
-augmente la probabilité qu'un rejet silencieux se produise un jour en
-production.
+points de vigilance de la revue finale ci-dessus, en particulier la mise
+en quarantaine des rejets de push (point 1), et le nouveau point sur
+l'historique de statut non répliqué — puisque chaque domaine supplémentaire
+câblé augmente la probabilité qu'un rejet silencieux ou une lacune de ce
+type se produise un jour en production.
 
 ## 7. Fichiers de référence
 
