@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.Data;
 
-public sealed record ResultatSynchronisation(int EnvoyesAvecSucces, int Recus, int Conflits);
+public sealed record ResultatSynchronisation(int EnvoyesAvecSucces, int Recus, int Conflits, long NouveauCurseur);
 
 /// <summary>
 /// Le cycle complet côté client (spec "Côté serveur — le cycle complet") :
@@ -97,6 +97,6 @@ public sealed class MoteurSynchronisation
             _contexte.ApplicationDistanteEnCours = false;
         }
 
-        return new ResultatSynchronisation(envoyesAvecSucces, reponsePull.Changements.Count, conflits);
+        return new ResultatSynchronisation(envoyesAvecSucces, reponsePull.Changements.Count, conflits, reponsePull.NouveauCurseur);
     }
 }

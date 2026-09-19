@@ -75,6 +75,7 @@ public class SynchronisationBoutEnBoutTests
         var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
         Assert.Equal(1, resultatA.EnvoyesAvecSucces);
         Assert.Equal(0, resultatA.Conflits);
+        Assert.True(resultatA.NouveauCurseur >= 0);
 
         // Appareil B : synchronise, doit recevoir l'élève créé par A
         var appareilBId = Guid.NewGuid();
