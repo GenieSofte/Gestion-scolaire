@@ -32,6 +32,27 @@ public sealed class ConfigurationClient
     /// affecté directement, avant tout accès à <see cref="Actuelle"/>.</summary>
     public static void DefinirPourLesTests(ConfigurationClient configuration) => _actuelle = configuration;
 
+    /// <summary>Réécrit "client.settings.json" avec un nouvel établissement
+    /// (provisionnement d'un poste neuf, voir AmorcageViewModel) — ne touche
+    /// JAMAIS <see cref="_actuelle"/> : la valeur en mémoire reste fixée
+    /// jusqu'au redémarrage du processus, conformément à l'invariant
+    /// documenté en tête de cette classe ("fixée une fois").</summary>
+    public static void EcrireEtablissementId(Guid etablissementId)
+    {
+        var chemin = Path.Combine(AppContext.BaseDirectory, NomFichier);
+        var apiBaseUrl = File.Exists(chemin)
+            ? JsonSerializer.Deserialize<ConfigurationClient>(File.ReadAllText(chemin), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })?.ApiBaseUrl
+            : null;
+
+        var nouvelleConfiguration = new ConfigurationClient
+        {
+            ApiBaseUrl = apiBaseUrl ?? Actuelle.ApiBaseUrl,
+            EtablissementId = etablissementId,
+        };
+
+        File.WriteAllText(chemin, JsonSerializer.Serialize(nouvelleConfiguration, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
     private static ConfigurationClient Charger()
     {
         var chemin = Path.Combine(AppContext.BaseDirectory, NomFichier);

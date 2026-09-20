@@ -53,6 +53,7 @@ public partial class MainViewModel : ViewModelBase
     [
         new("Galerie de tokens", () => new GalerieTokensView { DataContext = new GalerieTokensViewModel() }),
         new("Connexion", () => new ConnexionView()),
+        new("Provisionner un établissement", () => new AmorcageView()),
         new("Mot de passe oublié", () => new MotDePasseOublieView()),
         new("Première connexion", () => new PremiereConnexionView()),
         new("Coquille (démo)", () => new ShellDemoView()),
