@@ -32,4 +32,30 @@ public class MatiereTests
     {
         Assert.Throws<DomainException>(() => new Matiere(Guid.NewGuid(), ""));
     }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_de_plus_de_100_caracteres()
+    {
+        var nomTropLong = new string('A', 101);
+
+        Assert.Throws<DomainException>(() => new Matiere(Guid.NewGuid(), nomTropLong));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_nom_de_exactement_100_caracteres()
+    {
+        var nomLimite = new string('A', 100);
+
+        var matiere = new Matiere(Guid.NewGuid(), nomLimite);
+
+        Assert.Equal(nomLimite, matiere.Nom);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_code_de_plus_de_30_caracteres()
+    {
+        var codeTropLong = new string('A', 31);
+
+        Assert.Throws<DomainException>(() => new Matiere(Guid.NewGuid(), "Mathématiques", codeTropLong));
+    }
 }

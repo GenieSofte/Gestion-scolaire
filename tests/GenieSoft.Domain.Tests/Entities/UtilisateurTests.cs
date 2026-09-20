@@ -19,6 +19,34 @@ public class UtilisateurTests
     }
 
     [Fact]
+    public void Constructeur_refuse_un_nom_utilisateur_de_plus_de_100_caracteres()
+    {
+        var nomUtilisateurTropLong = new string('a', 101);
+
+        Assert.Throws<DomainException>(() =>
+            new Utilisateur(Guid.NewGuid(), nomUtilisateurTropLong, "hash", "Nom Complet"));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_nom_utilisateur_de_exactement_100_caracteres()
+    {
+        var nomUtilisateurLimite = new string('a', 100);
+
+        var utilisateur = new Utilisateur(Guid.NewGuid(), nomUtilisateurLimite, "hash", "Nom Complet");
+
+        Assert.Equal(nomUtilisateurLimite, utilisateur.NomUtilisateur);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_complet_de_plus_de_200_caracteres()
+    {
+        var nomCompletTropLong = new string('a', 201);
+
+        Assert.Throws<DomainException>(() =>
+            new Utilisateur(Guid.NewGuid(), "a.souley", "hash", nomCompletTropLong));
+    }
+
+    [Fact]
     public void Constructeur_initialise_un_compte_actif_sans_tentative_echouee()
     {
         var utilisateur = CreerUtilisateur();

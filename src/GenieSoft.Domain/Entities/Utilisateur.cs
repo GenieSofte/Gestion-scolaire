@@ -24,10 +24,14 @@ public sealed class Utilisateur : EntiteEtablissement
     {
         if (string.IsNullOrWhiteSpace(nomUtilisateur))
             throw new DomainException("Le nom d'utilisateur est obligatoire.");
+        if (nomUtilisateur.Length > 100)
+            throw new DomainException("Le nom d'utilisateur ne doit pas dépasser 100 caractères.");
         if (string.IsNullOrWhiteSpace(motDePasseHash))
             throw new DomainException("Le mot de passe est obligatoire.");
         if (string.IsNullOrWhiteSpace(nomComplet))
             throw new DomainException("Le nom complet est obligatoire.");
+        if (nomComplet.Length > 200)
+            throw new DomainException("Le nom complet ne doit pas dépasser 200 caractères.");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

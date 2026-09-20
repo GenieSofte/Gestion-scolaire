@@ -55,4 +55,33 @@ public class ClasseTests
         Assert.Throws<DomainException>(() => new Classe(
             Guid.NewGuid(), "6ème A", Guid.NewGuid(), Guid.Empty, Cycle.College, TypeEnseignement.General));
     }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_de_plus_de_100_caracteres()
+    {
+        var nomTropLong = new string('A', 101);
+
+        Assert.Throws<DomainException>(() => new Classe(
+            Guid.NewGuid(), nomTropLong, Guid.NewGuid(), Guid.NewGuid(), Cycle.College, TypeEnseignement.General));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_nom_de_exactement_100_caracteres()
+    {
+        var nomLimite = new string('A', 100);
+
+        var classe = new Classe(
+            Guid.NewGuid(), nomLimite, Guid.NewGuid(), Guid.NewGuid(), Cycle.College, TypeEnseignement.General);
+
+        Assert.Equal(nomLimite, classe.Nom);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_capacite_nulle_ou_negative()
+    {
+        Assert.Throws<DomainException>(() => new Classe(
+            Guid.NewGuid(), "6ème A", Guid.NewGuid(), Guid.NewGuid(), Cycle.College, TypeEnseignement.General, capacite: 0));
+        Assert.Throws<DomainException>(() => new Classe(
+            Guid.NewGuid(), "6ème A", Guid.NewGuid(), Guid.NewGuid(), Cycle.College, TypeEnseignement.General, capacite: -1));
+    }
 }

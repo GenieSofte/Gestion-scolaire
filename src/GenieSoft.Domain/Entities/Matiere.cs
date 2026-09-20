@@ -16,6 +16,10 @@ public sealed class Matiere : EntiteEtablissement
     {
         if (string.IsNullOrWhiteSpace(nom))
             throw new DomainException("Le nom de la matière est obligatoire.");
+        if (nom.Length > 100)
+            throw new DomainException("Le nom de la matière ne doit pas dépasser 100 caractères.");
+        if (code is { Length: > 30 })
+            throw new DomainException("Le code de la matière ne doit pas dépasser 30 caractères.");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

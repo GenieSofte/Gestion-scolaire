@@ -30,10 +30,14 @@ public sealed class Classe : EntiteEtablissement
     {
         if (string.IsNullOrWhiteSpace(nom))
             throw new DomainException("Le nom de la classe est obligatoire.");
+        if (nom.Length > 100)
+            throw new DomainException("Le nom de la classe ne doit pas dépasser 100 caractères.");
         if (niveauClasseId == Guid.Empty)
             throw new DomainException("Le niveau de classe est obligatoire.");
         if (anneeScolaireId == Guid.Empty)
             throw new DomainException("L'année scolaire est obligatoire.");
+        if (capacite.HasValue && capacite.Value <= 0)
+            throw new DomainException("La capacité doit être supérieure à zéro.");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

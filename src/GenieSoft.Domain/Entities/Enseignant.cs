@@ -32,10 +32,24 @@ public sealed class Enseignant : EntiteEtablissement
     {
         if (string.IsNullOrWhiteSpace(prenom))
             throw new DomainException("Le prénom de l'enseignant est obligatoire.");
+        if (prenom.Length > 100)
+            throw new DomainException("Le prénom de l'enseignant ne doit pas dépasser 100 caractères.");
         if (string.IsNullOrWhiteSpace(nom))
             throw new DomainException("Le nom de l'enseignant est obligatoire.");
+        if (nom.Length > 100)
+            throw new DomainException("Le nom de l'enseignant ne doit pas dépasser 100 caractères.");
         if (statutEnseignantId == Guid.Empty)
             throw new DomainException("Le statut de l'enseignant est obligatoire.");
+        if (codeEnseignant is { Length: > 50 })
+            throw new DomainException("Le code de l'enseignant ne doit pas dépasser 50 caractères.");
+        if (sexe is { Length: > 10 })
+            throw new DomainException("Le sexe de l'enseignant ne doit pas dépasser 10 caractères.");
+        if (telephone is { Length: > 30 })
+            throw new DomainException("Le téléphone de l'enseignant ne doit pas dépasser 30 caractères.");
+        if (qualification is { Length: > 100 })
+            throw new DomainException("La qualification de l'enseignant ne doit pas dépasser 100 caractères.");
+        if (specialite is { Length: > 100 })
+            throw new DomainException("La spécialité de l'enseignant ne doit pas dépasser 100 caractères.");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;
