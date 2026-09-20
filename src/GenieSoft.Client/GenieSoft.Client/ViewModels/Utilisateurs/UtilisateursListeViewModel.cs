@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Utilisateurs;
 
@@ -63,7 +64,7 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
         }
     }
 
-    public UtilisateursListeViewModel() : this(new ServiceUtilisateurs())
+    public UtilisateursListeViewModel() : this(new ServiceUtilisateursLocal())
     {
     }
 
@@ -109,6 +110,10 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
             TexteToolbar = $"{utilisateurs.Count} sur {utilisateurs.Count}";
         }
         catch (AppelApiEchoueException ex)
+        {
+            ErreurChargement = ex.Message;
+        }
+        catch (DomainException ex)
         {
             ErreurChargement = ex.Message;
         }

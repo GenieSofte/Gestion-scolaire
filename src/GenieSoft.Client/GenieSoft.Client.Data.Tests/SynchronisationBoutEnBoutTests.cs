@@ -482,4 +482,41 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    [Fact]
+    public async Task Un_utilisateur_cree_via_le_repository_local_se_synchronise_et_reste_lisible_par_le_repository()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var repositoryA = new LocalUtilisateurRepository(contexteA);
+        var hasher = new LocalPasswordHasher();
+        var utilisateur = new GenieSoft.Domain.Entities.Utilisateur(
+            etablissementId, $"utilisateur-{suffixe}", hasher.Hacher("MotDePasseSolide123!"), "Test Utilisateur");
+        var utilisateurIdCreeParA = utilisateur.Id;
+        repositoryA.Ajouter(utilisateur);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryB = new LocalUtilisateurRepository(contexteB);
+        var utilisateursRecusParB = await repositoryB.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+        var utilisateurRecu = Assert.Single(utilisateursRecusParB, u => u.Id == utilisateurIdCreeParA);
+        Assert.Equal($"utilisateur-{suffixe}", utilisateurRecu.NomUtilisateur);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
 }
