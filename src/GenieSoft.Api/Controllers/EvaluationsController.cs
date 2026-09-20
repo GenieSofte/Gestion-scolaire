@@ -1,6 +1,7 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Evaluations.Commands.CreerEvaluation;
+using GenieSoft.Application.Evaluations.Commands.ModifierEvaluation;
 using GenieSoft.Application.Evaluations.Commands.SoumettreEvaluation;
 using GenieSoft.Application.Evaluations.Commands.ValiderEvaluation;
 using GenieSoft.Application.Evaluations.Queries.ObtenirEvaluations;
@@ -50,6 +51,20 @@ public sealed class EvaluationsController : ControllerBase
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
 
+    /// <summary>Modifie le nom, la date, la note maximale et le coefficient d'une évaluation en brouillon. Requiert la permission "evaluation.modifier".</summary>
+    /// <param name="id">Identifiant de l'évaluation à modifier.</param>
+    /// <param name="requete">Les nouvelles données de l'évaluation.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPut("{id:guid}")]
+    [RequierPermission("evaluation.modifier")]
+    public async Task<IActionResult> Modifier(Guid id, ModifierEvaluationRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new ModifierEvaluationCommand(
+            _utilisateurCourant.EtablissementId!.Value, id, requete.Nom, requete.DateEvaluation, requete.NoteMaximale, requete.Coefficient);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
+
     /// <summary>Soumet une évaluation pour finalization. Retourne 404 si l'évaluation n'existe pas dans l'établissement courant. Requiert la permission "evaluation.soumettre".</summary>
     /// <param name="id">Identifiant de l'évaluation à soumettre.</param>
     /// <param name="ct">Jeton d'annulation.</param>
@@ -87,3 +102,10 @@ public sealed class EvaluationsController : ControllerBase
 /// <param name="Coefficient">Coefficient de pondération de l'évaluation (optionnel).</param>
 public sealed record CreerEvaluationRequeteApi(Guid PeriodeId, Guid ClasseId, Guid MatiereId, Guid EnseignantId, Guid TypeEvaluationId,
     string Nom, DateTime DateEvaluation, decimal? NoteMaximale, decimal? Coefficient);
+
+/// <summary>Corps de la requête pour modifier une évaluation existante.</summary>
+/// <param name="Nom">Nom ou description de l'évaluation.</param>
+/// <param name="DateEvaluation">Date de l'évaluation.</param>
+/// <param name="NoteMaximale">Note maximale possible (optionnelle).</param>
+/// <param name="Coefficient">Coefficient de pondération de l'évaluation (optionnel).</param>
+public sealed record ModifierEvaluationRequeteApi(string Nom, DateTime DateEvaluation, decimal? NoteMaximale, decimal? Coefficient);

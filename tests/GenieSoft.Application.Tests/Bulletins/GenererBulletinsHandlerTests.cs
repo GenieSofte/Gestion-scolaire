@@ -78,7 +78,8 @@ public class GenererBulletinsHandlerTests
 
         bulletins.Verify(b => b.Ajouter(It.Is<Bulletin>(
             bu => bu.InscriptionId == inscription.Id && bu.Version == 1 && bu.Statut == StatutBulletin.Publie)), Times.Once);
-        lignesBulletin.Verify(l => l.Ajouter(It.Is<LigneBulletin>(li => li.NomMatiere == "Mathématiques" && li.MoyenneEleve == 15m)), Times.Once);
+        lignesBulletin.Verify(l => l.Ajouter(It.Is<LigneBulletin>(
+            li => li.NomMatiere == "Mathématiques" && li.MoyenneEleve == 15m && li.Appreciation == "Encouragements")), Times.Once);
         synthesesBulletin.Verify(s => s.Ajouter(It.Is<SyntheseBulletin>(sy => sy.MoyenneGenerale == 14m)), Times.Once);
         uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
     }

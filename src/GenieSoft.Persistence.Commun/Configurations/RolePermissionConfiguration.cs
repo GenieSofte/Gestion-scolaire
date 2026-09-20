@@ -148,7 +148,8 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             PermissionConfiguration.IdDocumentEnseignantConsulter,
             PermissionConfiguration.IdDocumentEnseignantCreer,
             PermissionConfiguration.IdMatiereModifier,
-            PermissionConfiguration.IdMatiereArchiver
+            PermissionConfiguration.IdMatiereArchiver,
+            PermissionConfiguration.IdEvaluationModifier
         };
 
         builder.HasData(permissionIds.Select((permissionId, index) => new

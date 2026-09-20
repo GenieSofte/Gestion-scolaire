@@ -83,28 +83,44 @@ public sealed class GenererSynthesesPeriodeHandler : IRequestHandler<GenererSynt
         {
             var notesEleve = notesPertinentes.Where(n => n.EleveId == eleveId).ToList();
 
+            // Moyenne par matière pondérée par le coefficient de CHAQUE évaluation
+            // (Evaluation.Coefficient, ex. Devoir=1/Composition=2) — corrigé le
+            // 2026-09-20 : cette pondération existait dans le champ depuis le
+            // début mais n'était jamais lue ici (simple moyenne arithmétique),
+            // ce qui aurait produit une moyenne différente de celle affichée en
+            // temps réel dans l'écran de saisie (voir NotesViewModel).
             var moyennesParMatiere = new Dictionary<Guid, decimal>();
             foreach (var groupe in notesEleve.GroupBy(n => evaluationsParId[n.EvaluationId].MatiereId))
             {
-                var valeursNormalisees = new List<decimal>();
+                var sommePondereeMatiere = 0m;
+                var sommeCoefficientsMatiere = 0m;
                 foreach (var note in groupe)
                 {
+                    var evaluation = evaluationsParId[note.EvaluationId];
+                    var coefficientEvaluation = evaluation.Coefficient ?? 1m;
+
+                    decimal valeurNormalisee;
                     if (note.Absent)
                     {
                         // Une note absente compte comme 0 (règle validée par l'utilisateur)
-                        valeursNormalisees.Add(0m);
+                        valeurNormalisee = 0m;
+                    }
+                    else if (note.Valeur.HasValue)
+                    {
+                        var noteMaximale = evaluation.NoteMaximale ?? 20m;
+                        valeurNormalisee = note.Valeur.Value / noteMaximale * 20m;
+                    }
+                    else
+                    {
                         continue;
                     }
 
-                    if (!note.Valeur.HasValue)
-                        continue;
-
-                    var noteMaximale = evaluationsParId[note.EvaluationId].NoteMaximale ?? 20m;
-                    valeursNormalisees.Add(note.Valeur.Value / noteMaximale * 20m);
+                    sommePondereeMatiere += valeurNormalisee * coefficientEvaluation;
+                    sommeCoefficientsMatiere += coefficientEvaluation;
                 }
 
-                if (valeursNormalisees.Count > 0)
-                    moyennesParMatiere[groupe.Key] = Math.Round(valeursNormalisees.Average(), 2, MidpointRounding.AwayFromZero);
+                if (sommeCoefficientsMatiere > 0)
+                    moyennesParMatiere[groupe.Key] = Math.Round(sommePondereeMatiere / sommeCoefficientsMatiere, 2, MidpointRounding.AwayFromZero);
             }
 
             decimal? moyenneGenerale = null;

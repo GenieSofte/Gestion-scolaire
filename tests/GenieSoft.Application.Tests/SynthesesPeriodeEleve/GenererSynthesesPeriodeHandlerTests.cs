@@ -117,6 +117,44 @@ public class GenererSynthesesPeriodeHandlerTests
     }
 
     [Fact]
+    public async Task Handle_pondere_la_moyenne_de_matiere_par_le_coefficient_de_chaque_evaluation()
+    {
+        // Corrige le 2026-09-20 : Evaluation.Coefficient était jusqu'ici
+        // totalement ignoré du calcul (simple moyenne arithmétique des
+        // évaluations d'une même matière) — ce test couvre le cas qui aurait
+        // révélé le bug (deux évaluations de coefficients différents pour la
+        // même matière).
+        var ctx = Contexte();
+        var eleve = Guid.NewGuid();
+        var matiere = Guid.NewGuid();
+
+        var devoir = new Evaluation(ctx.EtablissementId, ctx.PeriodeId, ctx.ClasseId, matiere, Guid.NewGuid(), Guid.NewGuid(), "Devoir", DateTime.UtcNow, noteMaximale: 20, coefficient: 1m);
+        devoir.Soumettre(Guid.NewGuid(), DateTime.UtcNow);
+        devoir.Valider(Guid.NewGuid(), DateTime.UtcNow);
+
+        var composition = new Evaluation(ctx.EtablissementId, ctx.PeriodeId, ctx.ClasseId, matiere, Guid.NewGuid(), Guid.NewGuid(), "Composition", DateTime.UtcNow, noteMaximale: 20, coefficient: 2m);
+        composition.Soumettre(Guid.NewGuid(), DateTime.UtcNow);
+        composition.Valider(Guid.NewGuid(), DateTime.UtcNow);
+
+        var notes = new List<Note>
+        {
+            new(ctx.EtablissementId, devoir.Id, eleve, valeur: 10m),
+            new(ctx.EtablissementId, composition.Id, eleve, valeur: 16m),
+        };
+        var inscriptions = new List<Inscription> { new(ctx.EtablissementId, eleve, ctx.AnneeScolaireId, ctx.ClasseId, TypeInscription.Nouvelle) };
+
+        var handler = CreerHandler(ctx, out var syntheses,
+            evaluations: new List<Evaluation> { devoir, composition }, notes: notes, inscriptions: inscriptions);
+        var captures = new List<SynthesePeriodeEleve>();
+        syntheses.Setup(s => s.Ajouter(It.IsAny<SynthesePeriodeEleve>())).Callback<SynthesePeriodeEleve>(s => captures.Add(s));
+
+        await handler.Handle(new GenererSynthesesPeriodeCommand(ctx.EtablissementId, ctx.ClasseId, ctx.PeriodeId), CancellationToken.None);
+
+        // (10*1 + 16*2) / (1+2) = 14.00 — une simple moyenne arithmétique aurait donné 13.00.
+        Assert.Equal(14.00m, captures.Single().MoyenneGenerale);
+    }
+
+    [Fact]
     public async Task Handle_compte_une_note_absente_comme_zero()
     {
         var ctx = Contexte();
