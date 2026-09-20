@@ -15,5 +15,5 @@ namespace GenieSoft.Client.Services;
 /// existent côté Api mais n'ont pas d'appelant client aujourd'hui.</summary>
 public interface ICreneauEdtRepository
 {
-    Task<IReadOnlyList<CreneauEdtApiDto>> ObtenirCreneauxAsync(Guid? classeId, CancellationToken ct);
+    Task<IReadOnlyList<CreneauEdtApiDto>> ObtenirCreneauxAsync(Guid? classeId, Guid? enseignantId, CancellationToken ct);
 }

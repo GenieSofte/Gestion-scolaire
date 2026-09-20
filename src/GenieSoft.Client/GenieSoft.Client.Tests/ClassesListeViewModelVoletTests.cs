@@ -88,9 +88,18 @@ public class ClassesListeViewModelVoletTests
     private sealed class FakeEnseignantRepository : IEnseignantRepository
     {
         public Task<IReadOnlyList<EnseignantApiDto>> ObtenirEnseignantsAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<EnseignantApiDto>>([new EnseignantApiDto(IdEnseignant, "Halima", "Issoufou", Guid.NewGuid(), true)]);
+            => Task.FromResult<IReadOnlyList<EnseignantApiDto>>(
+            [
+                new EnseignantApiDto(IdEnseignant, "Halima", "Issoufou", Guid.NewGuid(), true, null, null, null, null, null),
+            ]);
 
         public Task<Guid> CreerEnseignantAsync(CreerEnseignantApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+
+        public Task ModifierEnseignantAsync(Guid enseignantId, ModifierEnseignantApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+
+        public Task ChangerStatutActifEnseignantAsync(Guid enseignantId, bool actif, CancellationToken ct)
             => throw new NotSupportedException("Non utilisé par ce test.");
     }
 

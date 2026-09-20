@@ -107,7 +107,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         try
         {
             var ct = CancellationToken.None;
-            var tacheCreneaux = _serviceCreneaux.ObtenirCreneauxAsync(_classe.Value.ClasseId, ct);
+            var tacheCreneaux = _serviceCreneaux.ObtenirCreneauxAsync(_classe.Value.ClasseId, null, ct);
             var tacheMatieres = _serviceMatieres.ObtenirMatieresAsync(ct);
             var tacheEnseignants = _serviceEnseignants.ObtenirEnseignantsAsync(ct);
             await Task.WhenAll(tacheCreneaux, tacheMatieres, tacheEnseignants);

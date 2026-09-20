@@ -295,7 +295,14 @@
                                         Content="{Binding StatutLibelle}" />
                       </Border>
 
-                      <!-- .row-actions (enseignants.html:127-129). -->
+                      <!-- .row-actions (enseignants.html:127-129). Toutes les
+                           Command ci-dessous résolues via
+                           ElementName="ListeEnseignants" plutôt que
+                           $parent[UserControl] : une fois le Flyout ouvert,
+                           son Popup vit dans un arbre visuel séparé de la
+                           ListBox — seul le NameScope partagé (même patron
+                           qu'ElevesListeView "Archiver"/ClassesListeView)
+                           retrouve l'élément nommé depuis ce Popup. -->
                       <Border Grid.Column="3" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button Classes="ghost icon sm">
                           <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
@@ -303,29 +310,42 @@
                             <Flyout>
                               <StackPanel>
                                 <!-- "Voir la fiche" retiré du menu (2026-09-19) :
-                                     cliquer la ligne ouvre déjà le volet de
-                                     consultation, qui donne accès à "Ouvrir
-                                     la fiche complète" — le garder ici aurait
+                                     cliquer la ligne ouvre déjà la modale
+                                     d'aperçu, qui donne accès à "Ouvrir la
+                                     fiche complète" — le garder ici aurait
                                      été redondant, même choix qu'ElevesListeView
                                      pour son propre menu de ligne. -->
-                                <!-- "Modifier" ouvre modal-enseignant, un
-                                     formulaire d'édition en overlay — hors
-                                     périmètre de cette phase (comme tous les
-                                     overlays modaux déjà différés) : item
-                                     visuellement complet, inerte. -->
-                                <Button Classes="dropdown-item">
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:EnseignantsListeViewModel)DataContext).ModifierEnseignantCommand, ElementName=ListeEnseignants}"
+                                        CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconEdit}" />
                                     <TextBlock Text="Modifier" />
                                   </StackPanel>
                                 </Button>
-                                <!-- "Emploi du temps" cible un écran qui
-                                     n'existe pas encore côté Avalonia —
-                                     inerte. -->
-                                <Button Classes="dropdown-item">
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:EnseignantsListeViewModel)DataContext).VoirEmploiDuTempsCommand, ElementName=ListeEnseignants}"
+                                        CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconAttendance}" />
                                     <TextBlock Text="Emploi du temps" />
+                                  </StackPanel>
+                                </Button>
+                                <Border Classes="dropdown-sep" />
+                                <Button Classes="dropdown-item danger" IsVisible="{Binding EstActif}"
+                                        Command="{Binding ((vm:EnseignantsListeViewModel)DataContext).BasculerActifCommand, ElementName=ListeEnseignants}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconTrash}" />
+                                    <TextBlock Text="Désactiver" />
+                                  </StackPanel>
+                                </Button>
+                                <Button Classes="dropdown-item" IsVisible="{Binding EstInactif}"
+                                        Command="{Binding ((vm:EnseignantsListeViewModel)DataContext).BasculerActifCommand, ElementName=ListeEnseignants}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconCheck}" />
+                                    <TextBlock Text="Réactiver" />
                                   </StackPanel>
                                 </Button>
                               </StackPanel>
@@ -412,71 +432,13 @@
 
       </StackPanel>
 
-      <!-- Voile de fond (scrim), même patron qu'ElevesListeView (voir son
-           commentaire détaillé) : assombrit le tableau pendant la
-           consultation sans bloquer le clavier ni voler le focus.
-           Height="NaN" indispensable pour la même raison (le ControlTheme
-           implicite de Button impose Height=ControlH=38px, qui l'emporterait
-           sinon sur VerticalAlignment="Stretch"). -->
-      <Button IsVisible="{Binding LigneConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
-              Command="{Binding FermerConsultationCommand}"
-              Background="{DynamicResource OverlayScrimBrush}"
-              BorderThickness="0" CornerRadius="0" Padding="0"
-              Height="NaN"
-              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-        <Button.Transitions>
-          <Transitions>
-            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
-          </Transitions>
-        </Button.Transitions>
-      </Button>
-
-      <!-- Volet de consultation, même patron qu'ElevesListeView : ancré à
-           droite par-dessus le tableau, jamais dans une 2e colonne de Grid.
-           S'ouvre en cliquant une ligne de ListeEnseignants, montre
-           l'identité réelle de la ligne consultée, et permet d'ouvrir la
-           fiche complète (EnseignantsFicheView, via ContexteFicheEnseignant
-           + la route "enseignants-fiche" enregistrée dans MainViewModel).
-           PAS de bouton Archiver/Réactiver ici, à la différence
-           d'ElevesListeView : IEnseignantRepository n'expose aucun
-           ChangerStatutAsync aujourd'hui (voir le commentaire de tête du
-           ViewModel) — le badge de statut reste donc en lecture seule.
-           Échap referme (même commande que le voile et le bouton "X"). -->
-      <Border Width="{DynamicResource FicheVoletW}"
-              HorizontalAlignment="Right"
-              IsVisible="{Binding LigneConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
-              Background="{DynamicResource SurfaceBrush}"
-              BorderBrush="{DynamicResource LineBrush}"
-              BorderThickness="1,0,0,0"
-              BoxShadow="{DynamicResource ShadowFloat}">
-        <Border.KeyBindings>
-          <KeyBinding Gesture="Escape" Command="{Binding FermerConsultationCommand}" />
-        </Border.KeyBindings>
-        <Border.Transitions>
-          <Transitions>
-            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
-          </Transitions>
-        </Border.Transitions>
-        <Border.Padding>
-          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space5,Space4" />
-        </Border.Padding>
-        <StackPanel Spacing="{DynamicResource Space4}" DataContext="{Binding LigneConsultee}">
-          <Button Classes="ghost icon sm" HorizontalAlignment="Right"
-                  Command="{Binding $parent[UserControl].((vm:EnseignantsListeViewModel)DataContext).FermerConsultationCommand}">
-            <controls:Icon Data="{DynamicResource IconX}" />
-          </Button>
-          <Border Classes="avatar avatar-lg" HorizontalAlignment="Center"
-                  Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
-                  Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
-            <TextBlock Text="{Binding Initiales}" />
-          </Border>
-          <TextBlock Text="{Binding Nom}" Classes="text-card-title" HorizontalAlignment="Center" />
-          <controls:Badge HorizontalAlignment="Center" Classes.success="{Binding EstActif}" Classes.neutral="{Binding EstInactif}" Content="{Binding StatutLibelle}" />
-          <Button Classes="primary" HorizontalAlignment="Stretch" Content="Ouvrir la fiche complète"
-                  Command="{Binding $parent[UserControl].((vm:EnseignantsListeViewModel)DataContext).OuvrirFicheCompleteCommand}" />
-        </StackPanel>
-      </Border>
+      <!-- Le volet latéral non-modal (2026-09-19) est retiré le 2026-09-20 :
+           sélectionner une ligne (ListBox.SelectedItem, TwoWay sur
+           LigneConsultee) ouvre désormais une vraie modale autonome
+           (EnseignantApercuView, via le ModalHost) depuis le ViewModel — voir
+           EnseignantsListeViewModel.OnLigneConsulteeChanged/OuvrirApercuAsync.
+           Rien à afficher ici : le ModalHost (MainView.axaml) rend la modale
+           par-dessus toute l'application, pas seulement cette page. -->
       </Grid>
     </Border>
   </ScrollViewer>

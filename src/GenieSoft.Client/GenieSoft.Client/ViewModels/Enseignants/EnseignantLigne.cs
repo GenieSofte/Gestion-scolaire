@@ -6,19 +6,35 @@ namespace GenieSoft.Client.ViewModels.Enseignants;
 
 /// <summary>
 /// Une ligne de la liste des enseignants, construite à partir de l'Api
-/// réelle (GET /api/enseignants via ServiceEnseignants). Ne porte que les
-/// champs qu'EnseignantApiDto fournit aujourd'hui (Id, Prenom, Nom, Actif) —
-/// les colonnes de la maquette d'origine (enseignants.html:117-295 : Matière
-/// principale en cell-primary-sub, Classes assignées, Téléphone) ont été
-/// retirées : aucune n'est projetée par cet endpoint de liste, même si le
-/// téléphone est bien stocké côté backend à la création (voir
-/// CreerEnseignantApiRequest.Telephone dans ServiceEnseignants.cs) — collapse
-/// honnête, même raisonnement qu'EleveLigne (Phase C, commit 6a78c5f) pour
-/// Classe/Tuteur/Paiement/Dernière activité.
+/// réelle (GET /api/enseignants via ServiceEnseignants). EnseignantDto a été
+/// retravaillé le 2026-09-20 pour exposer le profil complet
+/// (CodeEnseignant/Sexe/Telephone/Qualification/Specialite, jusque-là
+/// stockés côté backend mais jamais projetés par cet endpoint) : ces champs
+/// sont maintenant portés ici, utilisés par la fiche complète et la modale
+/// "Modifier". Les colonnes de la maquette d'origine restant absentes du
+/// TABLEAU (Matière principale, Classes assignées) le demeurent : aucune
+/// relation matière/classe n'est résolue par cet endpoint — collapse
+/// honnête, même raisonnement qu'EleveLigne (Phase C, commit 6a78c5f).
 /// </summary>
 public partial class EnseignantLigne : ObservableObject
 {
     public Guid Id { get; }
+
+    public string Prenom { get; }
+
+    public string NomFamille { get; }
+
+    public Guid StatutEnseignantId { get; }
+
+    public string? CodeEnseignant { get; }
+
+    public string? Sexe { get; }
+
+    public string? Telephone { get; }
+
+    public string? Qualification { get; }
+
+    public string? Specialite { get; }
 
     /// <summary>Nom affiché dans cell-primary-name (enseignants.html:121),
     /// dans l'ordre prénom-nom comme le renvoie l'Api.</summary>
@@ -58,13 +74,24 @@ public partial class EnseignantLigne : ObservableObject
     [ObservableProperty]
     public partial bool EstSelectionne { get; set; }
 
-    public EnseignantLigne(Guid id, string prenom, string nom, bool actif)
+    public EnseignantLigne(
+        Guid id, string prenom, string nom, Guid statutEnseignantId, bool actif,
+        string? codeEnseignant = null, string? sexe = null, string? telephone = null,
+        string? qualification = null, string? specialite = null)
     {
         Id = id;
+        Prenom = prenom;
+        NomFamille = nom;
+        StatutEnseignantId = statutEnseignantId;
         Nom = $"{prenom} {nom}";
         Initiales = CalculerInitiales(prenom, nom);
         TeinteIndex = TeinteAvatar.IndexPourNom(Nom);
         Actif = actif;
+        CodeEnseignant = codeEnseignant;
+        Sexe = sexe;
+        Telephone = telephone;
+        Qualification = qualification;
+        Specialite = specialite;
     }
 
     private static string CalculerInitiales(string prenom, string nom)

@@ -20,13 +20,17 @@ public sealed record CreneauEdtApiDto(
 /// <summary>Appelle les endpoints de lecture des créneaux d'emploi du temps de l'Api GénieSoft.</summary>
 public sealed class ServiceCreneauxEdt : ServiceApiBase, ICreneauEdtRepository
 {
-    /// <summary>Liste les créneaux de l'établissement du poste courant, filtrés par classe si précisé.</summary>
+    /// <summary>Liste les créneaux de l'établissement du poste courant, filtrés par classe et/ou enseignant si précisés.</summary>
     /// <param name="classeId">Identifiant de la classe pour filtrer (optionnel).</param>
+    /// <param name="enseignantId">Identifiant de l'enseignant pour filtrer (optionnel).</param>
     /// <param name="ct">Jeton d'annulation.</param>
     /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
-    public async Task<IReadOnlyList<CreneauEdtApiDto>> ObtenirCreneauxAsync(Guid? classeId, CancellationToken ct)
+    public async Task<IReadOnlyList<CreneauEdtApiDto>> ObtenirCreneauxAsync(Guid? classeId, Guid? enseignantId, CancellationToken ct)
     {
-        var chemin = classeId is { } id ? $"api/creneaux-edt?classeId={id}" : "api/creneaux-edt";
+        var parametres = new List<string>();
+        if (classeId is { } idClasse) parametres.Add($"classeId={idClasse}");
+        if (enseignantId is { } idEnseignant) parametres.Add($"enseignantId={idEnseignant}");
+        var chemin = parametres.Count > 0 ? $"api/creneaux-edt?{string.Join('&', parametres)}" : "api/creneaux-edt";
         using var requete = CreerRequeteAuthentifiee(HttpMethod.Get, chemin);
         using var reponse = await Http.SendAsync(requete, ct);
 
