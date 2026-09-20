@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Notes"
+             xmlns:services="using:GenieSoft.Client.Services"
              x:Class="GenieSoft.Client.Views.Notes.NotesView"
              x:DataType="vm:NotesViewModel">
   <!-- Transcrit notes.html (547 lignes, main.main-content) : en-tête de page
@@ -73,321 +74,219 @@
              Présences (2 onglets là-bas aussi). -->
         <TabControl>
 
-          <!-- data-tab-panel="saisie" (notes.html:90-296). -->
+          <!-- data-tab-panel="saisie" (notes.html:90-296). Reconstruit sur le
+               local (Tâche 5, lot 3c) : 3 blocs visuels séquentiels
+               contrôlés par l'état de NotesViewModel plutôt qu'un tableau
+               figé — (1) sélection Classe/Matière/Période + liste des
+               évaluations + bouton "Nouvelle évaluation" (visible seulement
+               hors mode saisie, EvaluationSelectionnee == null), (2)
+               formulaire de création (IsVisible=EstFormulaireOuvert, imbriqué
+               dans le bloc 1), (3) mode saisie (IsVisible seulement si
+               EvaluationSelectionnee != null). Voir la spec
+               2026-09-20-lot-3c-notes-evaluations-design.md. -->
           <TabItem Header="Saisie des notes">
             <StackPanel>
 
-              <!-- .entry-toolbar (design-system.css:381-383) : Card+card-pad,
-                   comme F2. 3 champs cette fois (Classe/Matière/Période,
-                   :92-133) plutôt que 2 — Classes="form-grid" est ICI
-                   IMPOSSIBLE malgré ce que suggérait le brief : Grid.form-grid
-                   déclenche GrilleFormulaire.EstActif (Resources/Utilitaires.
-                   axaml:164-168), dont AppliquerColonnes
-                   (Controls/GrilleFormulaire.cs:111-122) fige en dur
-                   "colonnesVoulues" à 1 (replié) ou 2 (déplié) — JAMAIS 3 — et
-                   RÉÉCRIT ColumnDefinitions en conséquence dès le premier
-                   passage, quel que soit ce que l'instance avait posé.
-                   Un ColumnDefinitions="*,*,*" littéral sur l'instance serait
-                   donc écrasé au premier changement de largeur mesurée
-                   (Visual.BoundsProperty), et le 3e champ hérité de la
-                   disposition mémorisée se retrouverait sur une colonne
-                   d'index 2 qui n'existe plus (ColumnDefinitions="*,*" only).
-                   Un Grid ordinaire à 3 colonnes explicites, SANS la classe
-                   "form-grid" (donc sans le repli responsive à 640px, propre
-                   à .form-grid, design-system.css:256), reproduit le même
-                   espacement (Space4 sur les deux axes) sans ce conflit —
-                   écart documenté par rapport au brief F3. -->
-              <Border Classes="card card-pad">
-                <Border.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}"
-                           Converter="{StaticResource RessourceEnMargeBasse}"
-                           ConverterParameter="Space6" />
-                </Border.Margin>
-                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
-                  <!-- "Classe" (:95-101) : les 11 options de ClassesListeView/
-                       Présences, mêmes libellés, même ordre. "3ème A" (:99,
-                       7e option) sélectionnée par défaut -> index 6. -->
-                  <controls:Field Grid.Column="0" Label="Classe">
-                    <ComboBox SelectedIndex="{Binding ClasseIndex}" HorizontalAlignment="Stretch">
-                      <ComboBoxItem Content="6ème A" />
-                      <ComboBoxItem Content="6ème B" />
-                      <ComboBoxItem Content="5ème A" />
-                      <ComboBoxItem Content="5ème B" />
-                      <ComboBoxItem Content="4ème A" />
-                      <ComboBoxItem Content="4ème B" />
-                      <ComboBoxItem Content="3ème A" />
-                      <ComboBoxItem Content="3ème B" />
-                      <ComboBoxItem Content="2nde A" />
-                      <ComboBoxItem Content="1ère A" />
-                      <ComboBoxItem Content="Terminale A" />
-                    </ComboBox>
-                  </controls:Field>
+              <!-- Bloc 1 : sélection + liste des évaluations. Visible
+                   seulement hors mode saisie. -->
+              <StackPanel IsVisible="{Binding EvaluationSelectionnee, Converter={x:Static ObjectConverters.IsNull}}">
 
-                  <!-- "Matière" (:108-118) : les 10 options de
-                       MatieresListeView, mêmes libellés. "Mathématiques"
-                       (:109) sélectionnée par défaut -> index 0. -->
-                  <controls:Field Grid.Column="1" Label="Matière">
-                    <ComboBox SelectedIndex="{Binding MatiereIndex}" HorizontalAlignment="Stretch">
-                      <ComboBoxItem Content="Mathématiques" />
-                      <ComboBoxItem Content="Français" />
-                      <ComboBoxItem Content="Sciences (SVT)" />
-                      <ComboBoxItem Content="Physique-Chimie" />
-                      <ComboBoxItem Content="Histoire-Géographie" />
-                      <ComboBoxItem Content="Informatique" />
-                      <ComboBoxItem Content="Anglais" />
-                      <ComboBoxItem Content="Éducation physique et sportive" />
-                      <ComboBoxItem Content="Éducation islamique" />
-                      <ComboBoxItem Content="Philosophie" />
-                    </ComboBox>
-                  </controls:Field>
+                <!-- .entry-toolbar (design-system.css:381-383) : Card+
+                     card-pad, comme F2. 3 champs (Classe/Matière/Période) —
+                     Classes="form-grid" est ICI IMPOSSIBLE, voir l'écart déjà
+                     documenté par la Phase F3 (GrilleFormulaire.EstActif
+                     fige les colonnes à 1 ou 2, jamais 3, et réécrit
+                     ColumnDefinitions au premier changement de largeur
+                     mesurée) : Grid ordinaire à 3 colonnes explicites, sans
+                     la classe "form-grid", reproduit le même espacement
+                     (Space4) sans ce conflit. -->
+                <Border Classes="card card-pad">
+                  <Border.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space6" />
+                  </Border.Margin>
+                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}">
+                    <controls:Field Grid.Column="0" Label="Classe">
+                      <ComboBox ItemsSource="{Binding ClassesDisponibles}" SelectedItem="{Binding ClasseSelectionnee}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate><TextBlock Text="{Binding Nom}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </controls:Field>
+                    <controls:Field Grid.Column="1" Label="Matière">
+                      <ComboBox ItemsSource="{Binding MatieresDisponibles}" SelectedItem="{Binding MatiereSelectionnee}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate><TextBlock Text="{Binding Nom}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </controls:Field>
+                    <controls:Field Grid.Column="2" Label="Période">
+                      <ComboBox ItemsSource="{Binding PeriodesDisponibles}" SelectedItem="{Binding PeriodeSelectionnee}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate><TextBlock Text="{Binding Nom}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </controls:Field>
+                  </Grid>
+                </Border>
 
-                  <!-- "Période" (:126-130) : "Trimestre 1" sélectionnée par
-                       défaut -> index 0. -->
-                  <controls:Field Grid.Column="2" Label="Période">
-                    <ComboBox SelectedIndex="{Binding PeriodeIndex}" HorizontalAlignment="Stretch">
-                      <ComboBoxItem Content="Trimestre 1" />
-                      <ComboBoxItem Content="Trimestre 2" />
-                      <ComboBoxItem Content="Trimestre 3" />
-                    </ComboBox>
-                  </controls:Field>
-                </Grid>
-              </Border>
+                <Border Classes="card card-pad">
+                  <Border.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+                  </Border.Margin>
+                  <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Grid.Column="0" Classes="card-title" Text="{Binding TexteEvaluations}" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Classes="ghost sm" Command="{Binding OuvrirFormulaireNouvelleEvaluationCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                          <TextBlock Text="Nouvelle évaluation" />
+                        </StackPanel>
+                      </Button>
+                    </Grid>
 
-              <!-- Carte "3ème A · Mathématiques · Moussa Illiassou"
-                   (:136-143, panel-title-row — patron déjà connu, ex.
-                   ElevesFicheView) + bouton ghost "Ajouter une évaluation"
-                   INERTE : le modal #modal-nouvelle-evaluation (ajout
-                   dynamique d'une colonne d'évaluation) est HORS PÉRIMÈTRE,
-                   comme tout data-modal-open ailleurs — aucune colonne
-                   dynamique, aucun mécanisme d'ajout construits ici. -->
-              <Border Classes="card card-pad">
-                <Border.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}"
-                           Converter="{StaticResource RessourceEnMargeHaute}"
-                           ConverterParameter="Space4" />
-                </Border.Margin>
+                    <!-- Formulaire de création, visible seulement si
+                         EstFormulaireOuvert. -->
+                    <Border Classes="card card-pad" IsVisible="{Binding EstFormulaireOuvert}" Background="{DynamicResource SurfaceSunkenBrush}">
+                      <Border.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
+                      </Border.Margin>
+                      <StackPanel Spacing="{DynamicResource Space3}">
+                        <controls:Field Label="Nom" Error="{Binding NouveauNomErreur}" IsRequired="True">
+                          <TextBox Text="{Binding NouveauNom}" />
+                        </controls:Field>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space4}">
+                          <controls:Field Grid.Column="0" Label="Type" Error="{Binding NouveauTypeErreur}" IsRequired="True">
+                            <ComboBox ItemsSource="{Binding TypesEvaluationDisponibles}" SelectedItem="{Binding NouveauTypeSelectionne}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                              <ComboBox.ItemTemplate>
+                                <DataTemplate><TextBlock Text="{Binding Libelle}" /></DataTemplate>
+                              </ComboBox.ItemTemplate>
+                            </ComboBox>
+                          </controls:Field>
+                          <controls:Field Grid.Column="1" Label="Enseignant" Error="{Binding NouvelEnseignantErreur}" IsRequired="True">
+                            <ComboBox ItemsSource="{Binding EnseignantsDisponibles}" SelectedItem="{Binding NouvelEnseignantSelectionne}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                              <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                                    <TextBlock Text="{Binding Prenom}" />
+                                    <TextBlock Text="{Binding Nom}" />
+                                  </StackPanel>
+                                </DataTemplate>
+                              </ComboBox.ItemTemplate>
+                            </ComboBox>
+                          </controls:Field>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}">
+                          <controls:Field Grid.Column="0" Label="Coefficient">
+                            <NumericUpDown Value="{Binding NouveauCoefficient}" Minimum="0" Increment="1" FormatString="0.#" />
+                          </controls:Field>
+                          <controls:Field Grid.Column="1" Label="Note maximale">
+                            <NumericUpDown Value="{Binding NouvelleNoteMaximale}" Minimum="0" Increment="1" FormatString="0.#" />
+                          </controls:Field>
+                          <controls:Field Grid.Column="2" Label="Date" Error="{Binding NouvelleDateErreur}" IsRequired="True">
+                            <DatePicker SelectedDate="{Binding NouvelleDateEvaluation}" HorizontalAlignment="Stretch" />
+                          </controls:Field>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space2}">
+                          <TextBlock Text="{Binding StatutFormulaireEvaluation}" VerticalAlignment="Center" Classes="xs" />
+                          <Button Classes="ghost sm" Content="Annuler" Command="{Binding FermerFormulaireNouvelleEvaluationCommand}" />
+                          <Button Classes="primary sm" Content="Créer" Command="{Binding CreerEvaluationCommand}" IsEnabled="{Binding !EstCreationEnCours}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+
+                    <!-- Liste des évaluations existantes pour la sélection
+                         courante. x:Name="ListeEvaluations" + ElementName
+                         ci-dessous : même patron déjà établi
+                         (ElevesListeView.axaml:418, PresencesView.axaml:620,
+                         ParametresView.axaml:597) pour qu'un bouton dans un
+                         DataTemplate atteigne une commande du ViewModel
+                         parent, pas de la ligne elle-même — DataContext est
+                         typé object pour les compiled bindings, d'où le
+                         cast explicite. -->
+                    <ListBox x:Name="ListeEvaluations" ItemsSource="{Binding EvaluationsDisponibles}" Background="Transparent" BorderThickness="0">
+                      <ListBox.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
+                      </ListBox.Margin>
+                      <ListBox.ItemTemplate>
+                        <DataTemplate DataType="services:EvaluationApiDto">
+                          <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                            <Grid ColumnDefinitions="2*,1*,1*,Auto">
+                              <TextBlock Grid.Column="0" Text="{Binding Nom}" VerticalAlignment="Center">
+                                <TextBlock.Padding>
+                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                                </TextBlock.Padding>
+                              </TextBlock>
+                              <TextBlock Grid.Column="1" Text="{Binding DateEvaluation, StringFormat='d MMM yyyy'}" VerticalAlignment="Center">
+                                <TextBlock.Padding>
+                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                                </TextBlock.Padding>
+                              </TextBlock>
+                              <TextBlock Grid.Column="2" Text="{Binding Coefficient, StringFormat='coeff. {0}'}" VerticalAlignment="Center">
+                                <TextBlock.Padding>
+                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                                </TextBlock.Padding>
+                              </TextBlock>
+                              <Button Grid.Column="3" Classes="secondary sm" Content="Saisir les notes"
+                                      Command="{Binding ((vm:NotesViewModel)DataContext).OuvrirSaisieCommand, ElementName=ListeEvaluations}"
+                                      CommandParameter="{Binding}" VerticalAlignment="Center">
+                                <Button.Margin>
+                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                                </Button.Margin>
+                              </Button>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+              <!-- Bloc 2 : mode saisie. Visible seulement si une évaluation
+                   est choisie. -->
+              <Border Classes="card card-pad" IsVisible="{Binding EvaluationSelectionnee, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <StackPanel>
                   <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Grid.Column="0" Spacing="0">
-                      <TextBlock Classes="card-title" Text="3ème A · Mathématiques · Moussa Illiassou" />
-                      <!-- Sous-titre (:137, text-xs settings-hint) : la classe
-                           "settings-hint" (parametres.css:29, écran pas
-                           encore transcrit) pose un margin-top négatif MAIS
-                           l'attribut style="margin-top:2px" inline de la
-                           maquette L'ÉCRASE — rendu réel = Margin="0,2,0,0"
-                           tout court, même idiome que doc-etab-detail/
-                           doc-period (Phase F1). -->
-                      <TextBlock Classes="xs" TextWrapping="Wrap"
-                                 Text="Une colonne par évaluation notée. La moyenne se recalcule automatiquement selon le coefficient de chaque évaluation."
-                                 Margin="0,2,0,0" />
-                    </StackPanel>
-                    <Button Grid.Column="1" Classes="ghost sm" VerticalAlignment="Top">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
-                        <TextBlock Text="Ajouter une évaluation" />
-                      </StackPanel>
-                    </Button>
+                    <TextBlock Grid.Column="0" Classes="card-title" Text="{Binding EvaluationSelectionnee.Nom}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="ghost sm" Content="Retour à la liste" Command="{Binding RetournerALaListeCommand}" />
                   </Grid>
 
-                  <!-- .simple-table (design-system.css:514-522), id
-                       grades-table (:143-269) : ListBox+ItemContainerTheme
-                       (verrou D2, même effectif ~40-45 qu'une classe entière,
-                       même raisonnement que F2) — PAS un ItemsControl nu,
-                       contrairement au tableau "Génération par classe" de
-                       l'onglet Bulletins (11 lignes fixes seulement, voir
-                       plus bas). 5 colonnes proportionnées en étoiles
-                       (Élève,3 notes,Moyenne) dupliquées entre l'en-tête et
-                       le DataTemplate — ColumnDefinitions n'est pas une
-                       ressource partageable, même idiome qu'ElevesFicheView
-                       pour son propre .simple-table. -->
-                  <Border Background="{DynamicResource SurfaceBrush}"
-                          BorderBrush="{DynamicResource LineBrush}"
-                          BorderThickness="1"
-                          CornerRadius="{DynamicResource RadiusCard}"
-                          ClipToBounds="True">
-                    <Border.Margin>
-                      <Binding RelativeSource="{RelativeSource Self}"
-                               Converter="{StaticResource RessourceEnMargeHaute}"
-                               ConverterParameter="Space4" />
-                    </Border.Margin>
-                    <StackPanel>
-                      <!-- thead (:146-154). is-numeric = TextAlignment/
-                           HorizontalAlignment=Right (design-system.css:519).
-                           eval-col-head (:150-152, notes.css:9-10) : StackPanel
-                           2 lignes, libellé + text-xs InkMutedBrush "coeff. N" —
-                           SAUF "Moyenne /20" qui n'affiche aucun coefficient. -->
-                      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                        <Grid ColumnDefinitions="3*,1*,1*,1*,1*">
-                          <TextBlock Grid.Column="0" Text="Élève" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center">
-                            <TextBlock.Padding>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                            </TextBlock.Padding>
-                          </TextBlock>
-                          <StackPanel Grid.Column="1" Spacing="2" HorizontalAlignment="Right">
-                            <StackPanel.Margin>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                            </StackPanel.Margin>
-                            <TextBlock Text="Devoir 1 /20" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" />
-                            <TextBlock Classes="xs" Text="coeff. 1" HorizontalAlignment="Right" Foreground="{DynamicResource InkMutedBrush}" />
-                          </StackPanel>
-                          <StackPanel Grid.Column="2" Spacing="2" HorizontalAlignment="Right">
-                            <StackPanel.Margin>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                            </StackPanel.Margin>
-                            <TextBlock Text="Devoir 2 /20" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" />
-                            <TextBlock Classes="xs" Text="coeff. 1" HorizontalAlignment="Right" Foreground="{DynamicResource InkMutedBrush}" />
-                          </StackPanel>
-                          <StackPanel Grid.Column="3" Spacing="2" HorizontalAlignment="Right">
-                            <StackPanel.Margin>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                            </StackPanel.Margin>
-                            <TextBlock Text="Composition /20" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" />
-                            <TextBlock Classes="xs" Text="coeff. 2" HorizontalAlignment="Right" Foreground="{DynamicResource InkMutedBrush}" />
-                          </StackPanel>
-                          <TextBlock Grid.Column="4" Text="Moyenne /20" HorizontalAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center">
-                            <TextBlock.Padding>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                            </TextBlock.Padding>
-                          </TextBlock>
-                        </Grid>
-                      </Border>
-
-                      <!-- tbody (:156-278). Filet bas LineBrush 1px sur
-                           chaque ligne, y compris la dernière — même écart
-                           mineur assumé par tous les ItemsControl/ListBox de
-                           ce projet (ElevesFicheView, PresencesView…) : pas
-                           de moyen simple de savoir qu'un DataTemplate rend
-                           le dernier élément sans convertisseur d'index. -->
-                      <ListBox ItemsSource="{Binding LignesNotes}"
-                               ItemContainerTheme="{StaticResource ConteneurLigneNote}"
-                               Background="Transparent"
-                               BorderThickness="0">
-                        <ListBox.ItemTemplate>
-                          <DataTemplate DataType="vm:NoteEleveLigne">
-                            <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                              <Grid ColumnDefinitions="3*,1*,1*,1*,1*">
-
-                                <!-- .cell-primary (:160-162). -->
-                                <Border Grid.Column="0" VerticalAlignment="Center">
-                                  <Border.Padding>
-                                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                  </Border.Padding>
-                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-                                    <Border Classes="avatar avatar-sm">
-                                      <TextBlock Text="{Binding Initiales}" />
-                                    </Border>
-                                    <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
-                                      <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
-                                      <TextBlock Classes="truncate xs" Text="{Binding Matricule}" />
-                                    </StackPanel>
-                                  </StackPanel>
-                                </Border>
-
-                                <!-- 3 notes (:164-166) : NumericUpDown plutôt
-                                     qu'un TextBox nu — reproduit
-                                     &lt;input type="number" min="0" max="20"
-                                     step="0.5"&gt; bien plus fidèlement (aucun
-                                     écran précédent n'avait encore eu besoin
-                                     d'un champ numérique borné à pas fixe).
-                                     Width="76" (.note-input, notes.css:6,
-                                     littéral non tokenisé) ; HorizontalAlignment
-                                     Right sur la cellule pour un rendu
-                                     is-numeric identique aux autres colonnes. -->
-                                <Border Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                  <Border.Padding>
-                                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                  </Border.Padding>
-                                  <NumericUpDown Value="{Binding NoteDevoir1}" Minimum="0" Maximum="20" Increment="0.5" Width="76" FormatString="0.#" />
-                                </Border>
-                                <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                  <Border.Padding>
-                                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                  </Border.Padding>
-                                  <NumericUpDown Value="{Binding NoteDevoir2}" Minimum="0" Maximum="20" Increment="0.5" Width="76" FormatString="0.#" />
-                                </Border>
-                                <Border Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                  <Border.Padding>
-                                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                  </Border.Padding>
-                                  <NumericUpDown Value="{Binding NoteComposition}" Minimum="0" Maximum="20" Increment="0.5" Width="76" FormatString="0.#" />
-                                </Border>
-
-                                <!-- .moyenne-cell strong (:167) : RÉELLEMENT
-                                     recalculée, voir NoteEleveLigne.Moyenne.
-                                     font-variant-numeric:tabular-nums
-                                     (notes.css:11) non modélisé : Avalonia
-                                     TextBlock n'expose pas cette propriété —
-                                     même écart mineur déjà documenté par
-                                     TableauDeBordEnseignantView.axaml. -->
-                                <Border Grid.Column="4" VerticalAlignment="Center">
-                                  <Border.Padding>
-                                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                  </Border.Padding>
-                                  <TextBlock Text="{Binding Moyenne}" HorizontalAlignment="Right" FontWeight="{DynamicResource WeightSemibold}" />
-                                </Border>
-                              </Grid>
+                  <ListBox ItemsSource="{Binding LignesSaisie}" Background="Transparent" BorderThickness="0">
+                    <ListBox.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
+                    </ListBox.Margin>
+                    <ListBox.ItemTemplate>
+                      <DataTemplate DataType="vm:NoteSaisieLigne">
+                        <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                          <Grid ColumnDefinitions="3*,1*">
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+                              <StackPanel.Margin>
+                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                              </StackPanel.Margin>
+                              <Border Classes="avatar avatar-sm"><TextBlock Text="{Binding Initiales}" /></Border>
+                              <StackPanel Spacing="0">
+                                <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
+                                <TextBlock Classes="xs" Text="{Binding Matricule}" />
+                              </StackPanel>
+                            </StackPanel>
+                            <Border Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                              <Border.Padding>
+                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                              </Border.Padding>
+                              <NumericUpDown Value="{Binding Valeur}" Minimum="0" Maximum="20" Increment="0.5" Width="76" FormatString="0.#" />
                             </Border>
-                          </DataTemplate>
-                        </ListBox.ItemTemplate>
-                      </ListBox>
-                    </StackPanel>
-                  </Border>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
 
-                  <!-- .pagination (:271-273) : SEULEMENT le texte, comme
-                       toutes les listes précédentes. -->
-                  <TextBlock Classes="small" Text="Affichage de 1 à 10 sur 40 élèves">
-                    <TextBlock.Margin>
-                      <Binding RelativeSource="{RelativeSource Self}"
-                               Converter="{StaticResource RessourceEnMargeHaute}"
-                               ConverterParameter="Space4" />
-                    </TextBlock.Margin>
-                  </TextBlock>
-
-                  <!-- .grade-summary (design-system.css:371-377, :275-289) —
-                       RÉELLEMENT recalculé (voir NotesViewModel.RecalculerResume),
-                       contrairement au texte littéral de Présences. Deux
-                       TextBlock par segment (libellé + valeur en gras) plutôt
-                       que des Run liés à l'intérieur d'un seul TextBlock :
-                       Avalonia.Controls.Documents.Run n'a aucun précédent de
-                       binding dans ce projet, ce StackPanel horizontal
-                       reproduit visuellement le même rendu sans ce risque. -->
-                  <Border Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusCard}">
-                    <Border.Margin>
-                      <Binding RelativeSource="{RelativeSource Self}"
-                               Converter="{StaticResource RessourceEnMargeHaute}"
-                               ConverterParameter="Space4" />
-                    </Border.Margin>
-                    <Border.Padding>
-                      <Binding RelativeSource="{RelativeSource Self}"
-                               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
-                               ConverterParameter="Space4,Space3" />
-                    </Border.Padding>
-                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space6}">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                        <TextBlock Text="Moyenne affichée" FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}" />
-                        <TextBlock Text="{Binding MoyenneAffichee}" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                      </StackPanel>
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                        <TextBlock Text="Note la plus haute" FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}" />
-                        <TextBlock Text="{Binding NoteMaxAffichee}" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                      </StackPanel>
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                        <TextBlock Text="Note la plus basse" FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}" />
-                        <TextBlock Text="{Binding NoteMinAffichee}" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                      </StackPanel>
-                    </StackPanel>
-                  </Border>
-
-                  <!-- .entry-actions (design-system.css:383). "Enregistrer
-                       les notes" est inerte : le setTimeout+toast du JS
-                       source (:522-532) est hors périmètre. -->
-                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space2}">
                     <StackPanel.Margin>
-                      <Binding RelativeSource="{RelativeSource Self}"
-                               Converter="{StaticResource RessourceEnMargeHaute}"
-                               ConverterParameter="Space4" />
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
                     </StackPanel.Margin>
-                    <Button Classes="primary">
+                    <TextBlock Text="{Binding StatutSaisie}" VerticalAlignment="Center" Classes="xs" />
+                    <Button Classes="primary" Command="{Binding EnregistrerNotesCommand}" IsEnabled="{Binding !EstEnregistrementSaisieEnCours}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconSm}" />
                         <TextBlock Text="Enregistrer les notes" />
@@ -396,6 +295,7 @@
                   </StackPanel>
                 </StackPanel>
               </Border>
+
             </StackPanel>
           </TabItem>
 
