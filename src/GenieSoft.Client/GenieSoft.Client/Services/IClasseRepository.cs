@@ -13,4 +13,5 @@ public interface IClasseRepository
 {
     Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct);
     Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct);
+    Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct);
 }

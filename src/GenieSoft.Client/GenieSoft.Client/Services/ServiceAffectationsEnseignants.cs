@@ -13,7 +13,12 @@ public sealed record AffectationEnseignantApiDto(
     Guid Id, Guid EnseignantId, Guid ClasseId, Guid MatiereId, Guid AnneeScolaireId,
     decimal? Coefficient, decimal? HeuresParSemaine, bool ProfesseurPrincipal);
 
-/// <summary>Appelle les endpoints de lecture des affectations d'enseignants de l'Api GénieSoft.</summary>
+/// <summary>Corps de la requête POST /api/affectations-enseignants.</summary>
+public sealed record CreerAffectationEnseignantApiRequest(
+    Guid EnseignantId, Guid ClasseId, Guid MatiereId, Guid AnneeScolaireId,
+    decimal? Coefficient, decimal? HeuresParSemaine, bool ProfesseurPrincipal);
+
+/// <summary>Appelle les endpoints des affectations d'enseignants de l'Api GénieSoft.</summary>
 public sealed class ServiceAffectationsEnseignants : ServiceApiBase, IAffectationEnseignantRepository
 {
     /// <summary>Liste les affectations d'enseignants de l'établissement du poste courant.</summary>
@@ -28,5 +33,22 @@ public sealed class ServiceAffectationsEnseignants : ServiceApiBase, IAffectatio
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<AffectationEnseignantApiDto>>(cancellationToken: ct) ?? [];
+    }
+
+    /// <summary>Crée une nouvelle affectation d'enseignant (classe + matière, éventuellement professeur principal).</summary>
+    /// <param name="requete">Les données de l'affectation à créer.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>L'identifiant de l'affectation créée.</returns>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<Guid> CreerAffectationEnseignantAsync(CreerAffectationEnseignantApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, "api/affectations-enseignants");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
     }
 }
