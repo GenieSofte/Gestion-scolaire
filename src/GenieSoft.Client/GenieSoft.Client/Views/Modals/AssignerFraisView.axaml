@@ -1,0 +1,124 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:services="using:GenieSoft.Client.Services"
+             x:Class="GenieSoft.Client.Views.Modals.AssignerFraisView"
+             x:DataType="vm:AssignerFraisViewModel">
+  <!-- Modale "Assigner des frais" (2026-09-20), même gabarit que
+       NouvelleEvaluationView/ModifierMatiereView : ModalWLg (640),
+       form-grid 2 colonnes, ajout inline de Type de frais/Période sans
+       modale séparée (même idiome que MatieresFicheViewModel.Coefficients). -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalWLg}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel>
+      <TextBlock Text="Assigner des frais" Classes="card-title" Foreground="{DynamicResource InkBrush}">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </TextBlock.Margin>
+      </TextBlock>
+      <TextBlock Classes="xs muted" TextWrapping="Wrap"
+                 Text="Crée un échéancier pour cet élève. S'il n'existe encore aucun type de frais ou aucune période, saisissez un nom et cliquez « Ajouter » pour en créer un.">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <controls:Field Label="Élève" Error="{Binding ErreurEleve}" IsRequired="True" IsVisible="{Binding EleveModifiable}">
+        <controls:Field.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Field.Margin>
+        <ComboBox ItemsSource="{Binding ElevesDisponibles}" SelectedItem="{Binding EleveSelectionne}"
+                  PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+          <ComboBox.ItemTemplate>
+            <DataTemplate DataType="services:EleveApiDto">
+              <TextBlock>
+                <TextBlock.Text>
+                  <MultiBinding StringFormat="{}{0} {1} ({2})">
+                    <Binding Path="Prenom" />
+                    <Binding Path="Nom" />
+                    <Binding Path="NumeroMatricule" />
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </controls:Field>
+
+      <Grid Classes="form-grid">
+        <Grid.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </Grid.Margin>
+
+        <controls:Field Grid.Column="0" Grid.Row="0" Label="Type de frais" Error="{Binding ErreurType}" IsRequired="True">
+          <StackPanel Spacing="{DynamicResource Space2}">
+            <ComboBox ItemsSource="{Binding TypesDisponibles}" SelectedItem="{Binding TypeSelectionne}"
+                      PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate DataType="services:TypeFraisApiDto">
+                  <TextBlock Text="{Binding Nom}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+              <TextBox Grid.Column="0" Text="{Binding NouveauTypeNom}" PlaceholderText="Nouveau type (ex. Scolarité)" />
+              <Button Grid.Column="1" Classes="secondary sm" Content="Ajouter"
+                      Command="{Binding AjouterTypeCommand}" Classes.loading="{Binding EstEnCoursAjoutType}" />
+            </Grid>
+          </StackPanel>
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="0" Label="Période" Error="{Binding ErreurPeriode}" IsRequired="True">
+          <StackPanel Spacing="{DynamicResource Space2}">
+            <ComboBox ItemsSource="{Binding PeriodesDisponibles}" SelectedItem="{Binding PeriodeSelectionnee}"
+                      PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate DataType="services:PeriodeFraisApiDto">
+                  <TextBlock Text="{Binding Libelle}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+              <TextBox Grid.Column="0" Text="{Binding NouvellePeriodeLibelle}" PlaceholderText="Nouvelle (ex. Trimestre 1)" />
+              <Button Grid.Column="1" Classes="secondary sm" Content="Ajouter"
+                      Command="{Binding AjouterPeriodeCommand}" Classes.loading="{Binding EstEnCoursAjoutPeriode}" />
+            </Grid>
+          </StackPanel>
+        </controls:Field>
+
+        <controls:Field Grid.Column="0" Grid.Row="1" Label="Montant (FCFA)" Error="{Binding ErreurMontant}" IsRequired="True">
+          <NumericUpDown Value="{Binding Montant}" Minimum="0" Increment="1000" FormatString="0" HorizontalAlignment="Stretch" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="1" Label="Échéance (optionnelle)">
+          <DatePicker SelectedDate="{Binding Echeance}" HorizontalAlignment="Stretch" />
+        </controls:Field>
+      </Grid>
+
+      <controls:Banner Classes="danger"
+                        IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding MessageErreur}">
+        <controls:Banner.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Banner.Margin>
+      </controls:Banner>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <Button Content="Assigner" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                Command="{Binding AssignerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

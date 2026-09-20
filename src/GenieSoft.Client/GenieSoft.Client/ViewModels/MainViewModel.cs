@@ -270,6 +270,7 @@ public partial class MainViewModel : ViewModelBase
             ["matieres-nouveau"] = TrouverEcran("Nouvelle matière"),
             ["matieres-fiche"] = TrouverEcran("Fiche matière"),
             ["bulletin"] = TrouverEcran("Bulletin"),
+            ["recu"] = TrouverEcran("Reçu"),
             ["utilisateurs-nouveau"] = TrouverEcran("Nouvel utilisateur"),
         };
 

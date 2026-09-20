@@ -1,14 +1,18 @@
+using System;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace GenieSoft.Client.ViewModels.Finances;
 
-/// <summary>Statut de paiement (finances.html, badge--success/warn/danger,
-/// data-value 0/1/2 sur la colonne Statut). Mêmes trois valeurs que
-/// EleveLigne.StatutPaiement (Eleves) — redéfini ici en propre pour cet
-/// écran, même convention qu'AbsenceLigne.StatutJustification côté
-/// Présences (F2) : chaque écran porte ses propres types de ligne, pas de
-/// partage d'enum entre modules de fonctionnalité.</summary>
-public enum StatutPaiement
+/// <summary>Statut de paiement affiché (badge), calculé EN DIRECT côté
+/// client — jamais lu depuis StatutPaiementEleveApi (voir sa remarque de
+/// tête : la valeur EnRetard qu'il porte n'est en réalité jamais produite
+/// par le serveur, exactement le même défaut que StatutJustification.
+/// NonJustifiee corrigé pour Présences le 2026-09-20). "À jour" couvre à la
+/// fois "rien dû"/"tout payé" ET "solde restant mais échéance pas encore
+/// dépassée" ; "En retard" = échéance dépassée avec un paiement partiel ;
+/// "Impayé" = échéance dépassée sans aucun paiement.</summary>
+public enum StatutPaiementCalcule
 {
     AJour,
     EnRetard,
@@ -16,107 +20,82 @@ public enum StatutPaiement
 }
 
 /// <summary>
-/// Une ligne du tableau Finances (finances.html:137-305, une par &lt;tr&gt;).
-/// Les 10 instances construites par FinancesViewModel reprennent telles
-/// quelles les données de démonstration de la maquette (noms, matricules,
-/// classes, montants, statuts, échéances) : aucune donnée inventée.
-///
-/// Partial + ObservableObject, même raisonnement qu'EleveLigne/AbsenceLigne :
-/// EstSelectionne doit rester mutable et notifier son changement, c'est la
-/// case à cocher de la colonne 0 qui pilote la barre de sélection groupée
-/// (FinancesViewModel.NombreSelectionnes).
-///
-/// PayeDuLibelle/SoldeLibelle sont des chaînes déjà formatées, recopiées
-/// telles quelles du texte des &lt;td&gt; sources (ex. "60 000 / 60 000 FCFA",
-/// "30 000 FCFA") plutôt que calculées via ToString("N0") : la culture fr-FR
-/// de .NET utilise l'espace insécable (U+00A0) comme séparateur de milliers,
-/// alors que finances.html (et les vues déjà transcrites, ex.
-/// ElevesFicheViewModel.cs:62-64) emploient l'espace normal (U+0020) —
-/// espace normal donc conservé ici pour rester identique octet pour octet à
-/// la maquette et cohérent avec le reste du projet (aucun convertisseur de
-/// montant FCFA n'existe encore ailleurs dans le projet, voir le rapport de
-/// tâche pour ce choix documenté).</summary>
+/// Une ligne du tableau Finances, construite à partir d'une vraie synthèse
+/// financière d'élève (GET /api/syntheses-financieres), croisée avec les
+/// échéanciers réels (GET /api/echeanciers, pour l'échéance la plus proche
+/// parmi ceux non soldés) et les élèves/classes déjà chargés.
+/// </summary>
 public partial class PaiementLigne : ObservableObject
 {
+    public Guid EleveId { get; }
     public string Nom { get; }
-
-    /// <summary>Initiales affichées dans l'avatar (cell-primary,
-    /// finances.html:140) — reprises telles quelles de la maquette.</summary>
     public string Initiales { get; }
-
     public string Matricule { get; }
     public string Classe { get; }
+    public decimal TotalDu { get; }
+    public decimal TotalPaye { get; }
+    public decimal Solde { get; }
 
-    /// <summary>Colonne "Payé / Dû" (finances.html:145 etc.), déjà formatée
-    /// telle que la maquette l'affiche.</summary>
-    public string PayeDuLibelle { get; }
+    /// <summary>Échéance la plus proche parmi les échéanciers non soldés de
+    /// cet élève, ou null s'il n'en a aucune (ou aucun échéancier).</summary>
+    public DateTime? EcheanceProchaine { get; }
 
-    /// <summary>Montant déjà réglé, en FCFA (pas seulement pour l'affichage :
-    /// pilote <see cref="EstPaye"/>, condition de visibilité de l'item "Voir
-    /// le reçu" du dropdown — un reçu n'existe que s'il y a eu au moins un
-    /// paiement, finances.css/brief F5).</summary>
-    public int Paye { get; }
+    /// <summary>Identifiant du dernier reçu (non annulé) émis pour cet
+    /// élève, ou null s'il n'en a aucun — pilote <see cref="EstPaye"/> et
+    /// "Voir le reçu".</summary>
+    public Guid? DernierRecuId { get; }
 
-    /// <summary>Colonne "Solde" (finances.html:146 etc.), déjà formatée.</summary>
-    public string SoldeLibelle { get; }
+    public string PayeDuLibelle => $"{FormaterFcfa(TotalPaye)} / {FormaterFcfa(TotalDu)} FCFA";
+    public string SoldeLibelle => $"{FormaterFcfa(Solde)} FCFA";
 
-    /// <summary>Colonne "Échéance" (finances.html:147, class="text-muted") :
-    /// "Réglée" pour les lignes à jour, une date sinon.</summary>
-    public string Echeance { get; }
+    public string EcheanceAffichee => Solde <= 0
+        ? "Réglée"
+        : EcheanceProchaine is { } date ? date.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("fr-FR")) : "—";
 
-    public StatutPaiement Statut { get; }
+    private bool EstEcheanceDepassee => Solde > 0 && EcheanceProchaine is { } date && date.Date < DateTime.Today;
 
-    /// <summary>Libellé du badge (finances.html:148/165/199/etc.).</summary>
+    public StatutPaiementCalcule Statut => Solde <= 0 || !EstEcheanceDepassee
+        ? StatutPaiementCalcule.AJour
+        : TotalPaye > 0 ? StatutPaiementCalcule.EnRetard : StatutPaiementCalcule.Impaye;
+
     public string StatutLibelle => Statut switch
     {
-        StatutPaiement.AJour => "À jour",
-        StatutPaiement.EnRetard => "En retard",
-        StatutPaiement.Impaye => "Impayé",
+        StatutPaiementCalcule.AJour => "À jour",
+        StatutPaiementCalcule.EnRetard => "En retard",
+        StatutPaiementCalcule.Impaye => "Impayé",
         _ => string.Empty,
     };
 
-    /// <summary>Trois booléens plutôt qu'une chaîne de classe de style — même
-    /// idiome qu'EleveLigne.EstAJour/EstEnRetard/EstImpaye : Classes.success/
-    /// warn/danger sont posées d'avance dans le DataTemplate, seule leur
-    /// bascule est liée.</summary>
-    public bool EstAJour => Statut == StatutPaiement.AJour;
+    public bool EstAJour => Statut == StatutPaiementCalcule.AJour;
+    public bool EstEnRetard => Statut == StatutPaiementCalcule.EnRetard;
+    public bool EstImpaye => Statut == StatutPaiementCalcule.Impaye;
 
-    public bool EstEnRetard => Statut == StatutPaiement.EnRetard;
-
-    public bool EstImpaye => Statut == StatutPaiement.Impaye;
-
-    /// <summary>Condition de visibilité de l'item "Voir le reçu" du dropdown
-    /// (brief F5) : visible seulement si au moins un paiement a été
+    /// <summary>Condition de visibilité de l'item "Voir le reçu" du
+    /// dropdown : visible seulement si au moins un paiement a été
     /// enregistré.</summary>
-    public bool EstPaye => Paye > 0;
-
-    /// <summary>Condition de visibilité de l'item "Envoyer un rappel" du
-    /// dropdown (brief F5) : visible seulement si le paiement n'est pas à
-    /// jour (En retard OU Impayé).</summary>
-    public bool EstNonAJour => Statut != StatutPaiement.AJour;
+    public bool EstPaye => TotalPaye > 0;
 
     [ObservableProperty]
     public partial bool EstSelectionne { get; set; }
 
     public PaiementLigne(
-        string nom,
-        string initiales,
-        string matricule,
-        string classe,
-        string payeDuLibelle,
-        int paye,
-        string soldeLibelle,
-        string echeance,
-        StatutPaiement statut)
+        Guid eleveId, string nom, string initiales, string matricule, string classe,
+        decimal totalDu, decimal totalPaye, decimal solde, DateTime? echeanceProchaine, Guid? dernierRecuId)
     {
+        EleveId = eleveId;
         Nom = nom;
         Initiales = initiales;
         Matricule = matricule;
         Classe = classe;
-        PayeDuLibelle = payeDuLibelle;
-        Paye = paye;
-        SoldeLibelle = soldeLibelle;
-        Echeance = echeance;
-        Statut = statut;
+        TotalDu = totalDu;
+        TotalPaye = totalPaye;
+        Solde = solde;
+        EcheanceProchaine = echeanceProchaine;
+        DernierRecuId = dernierRecuId;
     }
+
+    /// <summary>Espace normal (U+0020) comme séparateur de milliers, pas
+    /// l'espace insécable de la culture fr-FR de .NET — même convention que
+    /// partout ailleurs dans ce projet (voir ElevesFicheViewModel).</summary>
+    private static string FormaterFcfa(decimal montant) => montant.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ");
 }
