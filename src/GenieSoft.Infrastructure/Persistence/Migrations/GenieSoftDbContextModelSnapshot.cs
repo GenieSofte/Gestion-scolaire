@@ -3746,6 +3746,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             Module = "evaluation"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000124"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "presence"
                         });
                 });
 
@@ -5130,6 +5139,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000123"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000124"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000124"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         });
                 });

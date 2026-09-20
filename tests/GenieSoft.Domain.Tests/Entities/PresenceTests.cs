@@ -61,4 +61,29 @@ public class PresenceTests
         Assert.Equal(StatutJustification.Justifiee, presence.JustificationStatut);
         Assert.Equal(maintenant, presence.DateModification);
     }
+
+    [Fact]
+    public void Modifier_met_a_jour_le_statut_et_le_motif_absence()
+    {
+        var presence = new Presence(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, StatutPresence.Present);
+        var motifAbsenceId = Guid.NewGuid();
+        var maintenant = DateTime.UtcNow;
+
+        presence.Modifier(StatutPresence.Absent, motifAbsenceId, maintenant);
+
+        Assert.Equal(StatutPresence.Absent, presence.Statut);
+        Assert.Equal(motifAbsenceId, presence.MotifAbsenceId);
+        Assert.Equal(maintenant, presence.DateModification);
+    }
+
+    [Fact]
+    public void Modifier_efface_le_motif_absence_quand_aucun_nest_fourni()
+    {
+        var presence = new Presence(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, StatutPresence.Absent, Guid.NewGuid());
+
+        presence.Modifier(StatutPresence.Present, null, DateTime.UtcNow);
+
+        Assert.Equal(StatutPresence.Present, presence.Statut);
+        Assert.Null(presence.MotifAbsenceId);
+    }
 }
