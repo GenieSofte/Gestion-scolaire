@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IClasseRepository, EfClasseRepository>();
         services.AddScoped<IAffectationEnseignantRepository, EfAffectationEnseignantRepository>();
         services.AddScoped<IEtablissementCycleActifRepository, EfEtablissementCycleActifRepository>();
+        services.AddScoped<IEtablissementTypeEnseignementActifRepository, EfEtablissementTypeEnseignementActifRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IStatutEleveRepository, EfStatutEleveRepository>();
         services.AddScoped<IEleveRepository, EfEleveRepository>();
@@ -71,6 +72,7 @@ public static class DependencyInjection
         services.AddScoped<IPeriodeFraisRepository, EfPeriodeFraisRepository>();
         services.AddScoped<IModePaiementRepository, EfModePaiementRepository>();
         services.AddScoped<IEcheancierRepository, EfEcheancierRepository>();
+        services.AddScoped<IGrilleTarifaireRepository, EfGrilleTarifaireRepository>();
         services.AddScoped<IRecuRepository, EfRecuRepository>();
         services.AddScoped<IPaiementRepository, EfPaiementRepository>();
         services.AddScoped<ISyntheseFinanciereEleveRepository, EfSyntheseFinanciereEleveRepository>();

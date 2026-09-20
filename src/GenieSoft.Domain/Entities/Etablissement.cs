@@ -40,7 +40,8 @@ public sealed class Etablissement : EntiteBase
         DateCreation = DateTime.UtcNow;
     }
 
-    public void ModifierIdentite(string nom, string? ville, string? region, string? telephone, string? email, DateTime maintenant)
+    public void ModifierIdentite(string nom, string? ville, string? region, string? telephone, string? email,
+        string? logoUrl, string? nomSignataire, string? fonctionSignataire, string? numeroAgrement, DateTime maintenant)
     {
         if (string.IsNullOrWhiteSpace(nom))
             throw new DomainException("Le nom de l'établissement est obligatoire.");
@@ -50,6 +51,10 @@ public sealed class Etablissement : EntiteBase
         Region = region;
         Telephone = telephone;
         Email = email;
+        LogoUrl = logoUrl;
+        NomSignataire = nomSignataire;
+        FonctionSignataire = fonctionSignataire;
+        NumeroAgrement = numeroAgrement;
         Version++;
         MarquerModifie(maintenant);
     }

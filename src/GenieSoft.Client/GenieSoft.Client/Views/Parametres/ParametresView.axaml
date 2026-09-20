@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:services="using:GenieSoft.Client.Services"
              xmlns:conv="using:GenieSoft.Client.Converters"
              xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              x:Class="GenieSoft.Client.Views.Parametres.ParametresView"
@@ -420,16 +421,10 @@
                        bidirectionnel bool<->string : plus simple à lire pour
                        un choix binaire, même esprit que
                        DefinirPresenceCommand mais réduit à 2 états. -->
-                  <controls:Field Grid.Column="0" Grid.Row="1" Label="Secteur" IsRequired="True"
-                                  Help="Détermine les grilles tarifaires applicables (voir l'onglet « Frais de scolarité »).">
-                    <StackPanel Orientation="Horizontal" Spacing="0" HorizontalAlignment="Left">
-                      <Button Classes="secondary sm" Content="Public" CornerRadius="6,0,0,6"
-                              Classes.pressed="{Binding SecteurEstPublic}"
-                              Command="{Binding DefinirSecteurPublicCommand}" />
-                      <Button Classes="secondary sm" Content="Privé" CornerRadius="0,6,6,0" Margin="-1,0,0,0"
-                              Classes.pressed="{Binding SecteurEstPublic, Converter={x:Static convBase:BoolConverters.Not}}"
-                              Command="{Binding DefinirSecteurPriveCommand}" />
-                    </StackPanel>
+                  <controls:Field Grid.Column="0" Grid.Row="1" Label="Secteur"
+                                  Help="Défini à la création de l'établissement — contactez le support pour le modifier. Détermine les grilles tarifaires applicables (voir l'onglet « Frais de scolarité »).">
+                    <controls:Badge Content="{Binding SecteurLibelle}" HorizontalAlignment="Left"
+                                     Background="{DynamicResource SageTintBrush}" Foreground="{DynamicResource Sage700Brush}" />
                   </controls:Field>
 
                   <!-- Pays (:135-137) : une seule option ("Niger") -> jamais
@@ -506,7 +501,51 @@
                       </WrapPanel>
                     </StackPanel>
                   </Border>
+
+                  <!-- Types d'enseignement actifs : activation réelle et
+                       définitive (aucun endpoint de désactivation) — une
+                       fois cochée, la case reste cochée et désactivée. -->
+                  <Border Classes="field-full" Grid.Row="6">
+                    <StackPanel Spacing="{DynamicResource Space1}">
+                      <TextBlock Text="Types d'enseignement actifs"
+                                 FontSize="{DynamicResource TextSm}"
+                                 FontWeight="{DynamicResource WeightMedium}"
+                                 Foreground="{DynamicResource InkBrush}" />
+                      <TextBlock Classes="xs"
+                                 Text="Une fois activé, un type d'enseignement ne peut plus être désactivé. Détermine les filières et grilles tarifaires disponibles."
+                                 TextWrapping="Wrap" />
+                      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space5}" LineSpacing="{DynamicResource Space2}">
+                        <WrapPanel.Margin>
+                          <Binding RelativeSource="{RelativeSource Self}"
+                                   Converter="{StaticResource RessourceEnMargeHaute}"
+                                   ConverterParameter="Space2" />
+                        </WrapPanel.Margin>
+                        <CheckBox IsChecked="{Binding TypeGeneralActif}" IsEnabled="{Binding !TypeGeneralActif}"
+                                  Command="{Binding ActiverTypeGeneralCommand}">
+                          <TextBlock Classes="small" Text="Général" />
+                        </CheckBox>
+                        <CheckBox IsChecked="{Binding TypeProfessionnelActif}" IsEnabled="{Binding !TypeProfessionnelActif}"
+                                  Command="{Binding ActiverTypeProfessionnelCommand}">
+                          <TextBlock Classes="small" Text="Professionnel" />
+                        </CheckBox>
+                      </WrapPanel>
+                      <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}"
+                                 Text="{Binding ErreurTypeEnseignement}"
+                                 IsVisible="{Binding ErreurTypeEnseignement, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                  </Border>
                 </Grid>
+
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" HorizontalAlignment="Left">
+                  <StackPanel.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space4" />
+                  </StackPanel.Margin>
+                  <Button Classes="primary" Content="Enregistrer" Command="{Binding EnregistrerIdentiteCommand}"
+                          IsEnabled="{Binding !EstEnCoursEnregistrementIdentite}" />
+                  <TextBlock Classes="xs" VerticalAlignment="Center" Text="{Binding MessageIdentite}" />
+                </StackPanel>
               </StackPanel>
             </Border>
 
@@ -915,6 +954,67 @@
                   </Grid>
                 </StackPanel>
               </Border>
+
+              <!-- 5. Filières professionnelles : visible seulement si le
+                   type d'enseignement Professionnel est actif (onglet
+                   Général). -->
+              <Border Classes="card card-pad" IsVisible="{Binding TypeProfessionnelActif}">
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Filières professionnelles" />
+                  <TextBlock Classes="xs" TextWrapping="Wrap" Margin="0,-8,0,8"
+                             Text="La liste des filières (CAP, BEP, BTS…) est propre à chaque établissement : créez d'abord un type, puis vos filières." />
+
+                  <ItemsControl ItemsSource="{Binding Filieres}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="services:FiliereApiDto">
+                        <controls:Badge Classes="neutral" Content="{Binding Nom}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}" MaxWidth="560" HorizontalAlignment="Left">
+                    <Grid.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
+                    </Grid.Margin>
+                    <ComboBox Grid.Column="0" ItemsSource="{Binding TypesFilieres}" SelectedItem="{Binding TypeFiliereSelectionne}"
+                              PlaceholderText="Type" MinWidth="140">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate DataType="services:TypeFiliereApiDto">
+                          <TextBlock Text="{Binding Nom}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBox Grid.Column="1" Text="{Binding NouvelleFiliereNom}" PlaceholderText="ex. Électricité" />
+                    <Button Grid.Column="2" Classes="secondary" Command="{Binding AjouterFiliereCommand}"
+                            IsEnabled="{Binding !EstEnCoursAjoutFiliere}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                        <TextBlock Text="Ajouter" />
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+
+                  <TextBlock Classes="xs muted" Text="Nouveau type de filière :" Margin="0,8,0,4" />
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}" MaxWidth="560" HorizontalAlignment="Left">
+                    <TextBox Grid.Column="0" Text="{Binding NouveauTypeFiliereCode}" PlaceholderText="Code (ex. CFPT)" MinWidth="140" />
+                    <TextBox Grid.Column="1" Text="{Binding NouveauTypeFiliereNom}" PlaceholderText="Nom (ex. Formation prof. courte)" />
+                    <Button Grid.Column="2" Classes="secondary" Command="{Binding AjouterTypeFiliereCommand}"
+                            IsEnabled="{Binding !EstEnCoursAjoutTypeFiliere}" Content="Ajouter" />
+                  </Grid>
+
+                  <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0"
+                             Text="{Binding ErreurFiliere}"
+                             IsVisible="{Binding ErreurFiliere, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
+                  <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}"
+                             Text="{Binding ErreurTypeFiliere}"
+                             IsVisible="{Binding ErreurTypeFiliere, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+              </Border>
             </StackPanel>
 
             <!-- Onglet « Frais de scolarité » (:284-349) — CE LOT (H3). Une
@@ -1027,72 +1127,72 @@
 
                             <TextBlock Classes="xs muted" Text="{Binding SousTexte}" />
                           </StackPanel>
-
-                          <!-- Menu "..." (patron EXACT
-                               MatieresListeView.axaml:326-368, brief H3
-                               référence 3) : 2 items, tous INERTES (brief H3,
-                               hors périmètre). Classes="row-actions" reprend
-                               le nom déjà établi par ce patron ; aucun Style
-                               d'opacité-au-survol n'est posé ici (contraste
-                               avec MatieresListeView) : dans le HTML source,
-                               ce bouton n'est PAS enveloppé dans une div
-                               .row-actions (:305/321/337, un simple &lt;button&gt;
-                               frère du menu déroulant) — l'effet
-                               opacity:0→1 de design-system.css:486-488 ne
-                               s'applique de toute façon qu'à ".data-table
-                               tbody tr:hover", jamais à .device-row : le
-                               bouton reste donc visible en permanence, fidèle
-                               au rendu réel du prototype. -->
-                          <Border Grid.Column="2" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <Button Classes="ghost icon sm">
-                              <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
-                              <Button.Flyout>
-                                <Flyout>
-                                  <StackPanel>
-                                    <Button Classes="dropdown-item">
-                                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                                        <controls:Icon Data="{DynamicResource IconEdit}" />
-                                        <TextBlock Text="Modifier" />
-                                      </StackPanel>
-                                    </Button>
-                                    <!-- Classes="dropdown-item danger", PAS
-                                         "is-danger" : nom réel du Style
-                                         (DropdownStyles.axaml:72-76), même
-                                         convention que Badge (préfixe "is-"
-                                         retiré) — brief H3 référence 3,
-                                         vérifié comme demandé. -->
-                                    <Button Classes="dropdown-item danger">
-                                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                                        <controls:Icon Data="{DynamicResource IconTrash}" />
-                                        <TextBlock Text="Archiver" />
-                                      </StackPanel>
-                                    </Button>
-                                  </StackPanel>
-                                </Flyout>
-                              </Button.Flyout>
-                            </Button>
-                          </Border>
                         </Grid>
                       </Border>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <!-- "Nouvelle grille tarifaire" (:345-347) — INERTE, ouvre
-                     data-modal-open="modal-tariff" (brief H3, décision H1
-                     déjà actée : hors périmètre, aucune modale n'existe dans
-                     le projet à ce stade). -->
-                <Button Classes="primary" HorizontalAlignment="Left">
-                  <Button.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeHaute}"
-                             ConverterParameter="Space4" />
-                  </Button.Margin>
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                    <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
-                    <TextBlock Text="Nouvelle grille tarifaire" />
+                <!-- Nouvelle grille tarifaire : formulaire réel (POST
+                     /api/grilles-tarifaires), les types de frais/périodes se
+                     créent à la volée si aucun n'existe encore (même patron
+                     que la modale "Assigner des frais" de l'écran
+                     Finances). -->
+                <TextBlock Classes="card-title" Text="Nouvelle grille tarifaire" Margin="0,16,0,8" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space3}" RowSpacing="{DynamicResource Space3}" MaxWidth="640" HorizontalAlignment="Left">
+                  <controls:Field Grid.Column="0" Grid.Row="0" Label="Type de frais">
+                    <ComboBox ItemsSource="{Binding TypesFraisDisponibles}" SelectedItem="{Binding TypeFraisSelectionne}"
+                              HorizontalAlignment="Stretch" PlaceholderText="Aucun type de frais">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate DataType="services:TypeFraisApiDto">
+                          <TextBlock Text="{Binding Nom}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </controls:Field>
+                  <controls:Field Grid.Column="1" Grid.Row="0" Label="Période">
+                    <ComboBox ItemsSource="{Binding PeriodesFraisDisponibles}" SelectedItem="{Binding PeriodeFraisSelectionnee}"
+                              HorizontalAlignment="Stretch" PlaceholderText="Aucune période">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate DataType="services:PeriodeFraisApiDto">
+                          <TextBlock Text="{Binding Libelle}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </controls:Field>
+
+                  <controls:Field Grid.Column="0" Grid.Row="1" Label="Secteur">
+                    <StackPanel Orientation="Horizontal" Spacing="0" HorizontalAlignment="Left">
+                      <Button Classes="secondary sm" Content="Public" CornerRadius="6,0,0,6"
+                              Classes.pressed="{Binding NouvelleGrilleSecteurEstPublic}"
+                              Command="{Binding DefinirNouvelleGrilleSecteurPublicCommand}" />
+                      <Button Classes="secondary sm" Content="Privé" CornerRadius="0,6,6,0" Margin="-1,0,0,0"
+                              Classes.pressed="{Binding NouvelleGrilleSecteurEstPublic, Converter={x:Static convBase:BoolConverters.Not}}"
+                              Command="{Binding DefinirNouvelleGrilleSecteurPriveCommand}" />
+                    </StackPanel>
+                  </controls:Field>
+                  <controls:Field Grid.Column="1" Grid.Row="1" Label="Type d'enseignement">
+                    <StackPanel Orientation="Horizontal" Spacing="0" HorizontalAlignment="Left">
+                      <Button Classes="secondary sm" Content="Général" CornerRadius="6,0,0,6"
+                              Classes.pressed="{Binding NouvelleGrilleTypeEstGeneral}"
+                              Command="{Binding DefinirNouvelleGrilleTypeGeneralCommand}" />
+                      <Button Classes="secondary sm" Content="Professionnel" CornerRadius="0,6,6,0" Margin="-1,0,0,0"
+                              Classes.pressed="{Binding NouvelleGrilleTypeEstGeneral, Converter={x:Static convBase:BoolConverters.Not}}"
+                              Command="{Binding DefinirNouvelleGrilleTypeProfessionnelCommand}" />
+                    </StackPanel>
+                  </controls:Field>
+
+                  <controls:Field Grid.Column="0" Grid.Row="2" Label="Montant (FCFA)">
+                    <NumericUpDown Value="{Binding NouvelleGrilleMontant}" Minimum="0" FormatString="N0" ShowButtonSpinner="False" />
+                  </controls:Field>
+                  <StackPanel Grid.Column="1" Grid.Row="2" VerticalAlignment="Bottom">
+                    <Button Classes="primary" Content="Ajouter la grille" Command="{Binding AjouterGrilleTarifaireCommand}"
+                            IsEnabled="{Binding !EstEnCoursAjoutGrilleTarifaire}" />
                   </StackPanel>
-                </Button>
+                </Grid>
+                <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0"
+                           Text="{Binding ErreurGrilleTarifaire}"
+                           IsVisible="{Binding ErreurGrilleTarifaire, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
               </StackPanel>
             </Border>
             <!-- Onglet « Sécurité » (:351-393) — CE LOT (H4). 4 sections

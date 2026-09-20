@@ -36,6 +36,8 @@ public sealed class GestionnaireExceptionsGlobalMiddleware
                 CompteDesactiveException => (StatusCodes.Status403Forbidden, "Compte désactivé.", false),
                 NomUtilisateurDejaPrisException nd => (StatusCodes.Status409Conflict, nd.Message, false),
                 CycleDejaActifException cd => (StatusCodes.Status409Conflict, cd.Message, false),
+                TypeEnseignementDejaActifException td => (StatusCodes.Status409Conflict, td.Message, false),
+                GrilleTarifaireDejaExistanteException gt => (StatusCodes.Status409Conflict, gt.Message, false),
                 RessourceReferenceeIntrouvableException rr => (StatusCodes.Status404NotFound, rr.Message, false),
                 DomainException => (StatusCodes.Status400BadRequest, "La requête ne respecte pas une règle métier.", false),
                 DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } }

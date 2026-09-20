@@ -135,6 +135,10 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     public static readonly Guid IdSessionExamenTransmettre = Guid.Parse("00000000-0000-0000-0003-000000000127");
     public static readonly Guid IdSessionExamenConvoquer = Guid.Parse("00000000-0000-0000-0003-000000000128");
     public static readonly Guid IdCandidatExamenEnregistrerResultat = Guid.Parse("00000000-0000-0000-0003-000000000129");
+    public static readonly Guid IdEtablissementTypeEnseignementConsulter = Guid.Parse("00000000-0000-0000-0003-000000000130");
+    public static readonly Guid IdEtablissementTypeEnseignementCreer = Guid.Parse("00000000-0000-0000-0003-000000000131");
+    public static readonly Guid IdGrilleTarifaireConsulter = Guid.Parse("00000000-0000-0000-0003-000000000132");
+    public static readonly Guid IdGrilleTarifaireCreer = Guid.Parse("00000000-0000-0000-0003-000000000133");
     private static readonly DateTime DateSeed = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public void Configure(EntityTypeBuilder<Permission> builder)
@@ -280,7 +284,11 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
             Seed(IdSessionExamenCreer, "session_examen", "creer"),
             Seed(IdSessionExamenTransmettre, "session_examen", "transmettre"),
             Seed(IdSessionExamenConvoquer, "session_examen", "convoquer"),
-            Seed(IdCandidatExamenEnregistrerResultat, "candidat_examen", "enregistrer_resultat"));
+            Seed(IdCandidatExamenEnregistrerResultat, "candidat_examen", "enregistrer_resultat"),
+            Seed(IdEtablissementTypeEnseignementConsulter, "etablissement_type_enseignement", "consulter"),
+            Seed(IdEtablissementTypeEnseignementCreer, "etablissement_type_enseignement", "creer"),
+            Seed(IdGrilleTarifaireConsulter, "grille_tarifaire", "consulter"),
+            Seed(IdGrilleTarifaireCreer, "grille_tarifaire", "creer"));
     }
 
     private static object Seed(Guid id, string module, string action) => new

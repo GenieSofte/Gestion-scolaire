@@ -1,9 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Parametres;
 
@@ -74,48 +78,102 @@ public partial class ParametresViewModel : ViewModelBase
     public partial string NumeroAgrement { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string NomEtablissement { get; set; } = "Complexe Scolaire Le Sahel";
+    public partial string NomEtablissement { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string Ville { get; set; } = "Niamey";
+    public partial string Ville { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string Telephone { get; set; } = "+227 20 73 XX XX";
+    public partial string Telephone { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string Email { get; set; } = "contact@lesahel-niamey.ne";
+    public partial string Email { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string Signataire { get; set; } = "Amadou Souley";
+    public partial string Signataire { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string FonctionSignataire { get; set; } = "Directeur";
+    public partial string FonctionSignataire { get; set; } = string.Empty;
 
-    // ---------- Secteur (parametres.html:127-134, JS :594-599) ----------
+    [ObservableProperty]
+    public partial bool EstEnCoursChargementIdentite { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursEnregistrementIdentite { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageIdentite { get; set; }
+
+    /// <summary>Charge l'identité réelle de l'établissement (GET /api/etablissement) au démarrage.</summary>
+    private async Task ChargerEtablissementAsync()
+    {
+        EstEnCoursChargementIdentite = true;
+        try
+        {
+            var etablissement = await _serviceEtablissement.ObtenirEtablissementAsync(CancellationToken.None);
+            NumeroAgrement = etablissement.NumeroAgrement ?? string.Empty;
+            NomEtablissement = etablissement.Nom;
+            Ville = etablissement.Ville ?? string.Empty;
+            Telephone = etablissement.Telephone ?? string.Empty;
+            Email = etablissement.Email ?? string.Empty;
+            Signataire = etablissement.NomSignataire ?? string.Empty;
+            FonctionSignataire = etablissement.FonctionSignataire ?? string.Empty;
+            _logoUrlCharge = etablissement.LogoUrl;
+
+            _secteur = etablissement.Secteur;
+            OnPropertyChanged(nameof(SecteurEstPublic));
+            OnPropertyChanged(nameof(SecteurLibelle));
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            MessageIdentite = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursChargementIdentite = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task EnregistrerIdentiteAsync()
+    {
+        EstEnCoursEnregistrementIdentite = true;
+        MessageIdentite = null;
+        try
+        {
+            await _serviceEtablissement.ModifierIdentiteAsync(
+                new ModifierIdentiteEtablissementApiRequest(
+                    NomEtablissement, Ville, null, Telephone, Email, _logoUrlCharge, Signataire, FonctionSignataire, NumeroAgrement),
+                CancellationToken.None);
+            MessageIdentite = "Identité enregistrée.";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            MessageIdentite = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursEnregistrementIdentite = false;
+        }
+    }
+
+    // ---------- Secteur ----------
     //
-    // Segmented control à 2 boutons ("SegmentedControl", voir le commentaire
-    // de ParametresView.axaml) : un seul actif à la fois, exactement le
-    // patron déjà posé par AppelLigne.DefinirPresenceCommand (PresencesView,
-    // Phase F2) mais réduit à 2 états au lieu de 3 — deux commandes sans
-    // paramètre plutôt qu'une seule à paramètre string, plus simples à lire
-    // pour un choix binaire. RÉELLEMENT interactif (brief H1, décision 4) :
-    // alimente les futures grilles tarifaires de l'onglet Frais (H3).
-    [ObservableProperty]
-    public partial bool SecteurEstPublic { get; set; } = true;
+    // Fixé une seule fois, à la création de l'établissement (Amorçage) :
+    // jamais modifiable depuis Paramètres, affiché en lecture seule.
 
-    [RelayCommand]
-    private void DefinirSecteurPublic() => SecteurEstPublic = true;
+    private SecteurApi _secteur;
+    private string? _logoUrlCharge;
 
-    [RelayCommand]
-    private void DefinirSecteurPrive() => SecteurEstPublic = false;
+    public bool SecteurEstPublic => _secteur == SecteurApi.Public;
+    public string SecteurLibelle => _secteur == SecteurApi.Public ? "Public" : "Privé";
 
     // ---------- Cycles proposés (parametres.html:143-151, JS :737-753) ----------
     //
-    // RÉELLEMENT interactif (brief H1, décision 4) : Collège et Lycée cochés
-    // par défaut, Primaire décoché (:147-149) — pilote directement l'état
-    // activé/désactivé des 3 groupes de niveaux de l'onglet Académique (H2,
-    // UC-017). Interface exposée pour H2 : NE PAS renommer ces 3 propriétés
-    // une fois posées (brief H1).
+    // Interaction locale uniquement (aucun endpoint de désactivation
+    // n'existe côté serveur) : pilote l'état activé/désactivé des 3 groupes
+    // de niveaux de l'onglet Académique (H2, UC-017). Interface exposée
+    // pour H2 : NE PAS renommer ces 3 propriétés une fois posées (brief H1).
     [ObservableProperty]
     public partial bool CyclePrimaireActif { get; set; }
 
@@ -124,6 +182,72 @@ public partial class ParametresViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial bool CycleLyceeActif { get; set; } = true;
+
+    // ---------- Types d'enseignement actifs ----------
+    //
+    // Activation réelle et définitive par établissement (GET/POST
+    // /api/etablissement-types-enseignement, même patron que
+    // EtablissementCycleActif) : une fois activé, un type ne peut plus être
+    // désactivé — l'action "Activer" devient un badge une fois faite,
+    // jamais une case à décocher.
+
+    [ObservableProperty]
+    public partial bool TypeGeneralActif { get; set; }
+
+    [ObservableProperty]
+    public partial bool TypeProfessionnelActif { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursActivationTypeEnseignement { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErreurTypeEnseignement { get; set; }
+
+    private async Task ChargerTypesEnseignementAsync()
+    {
+        try
+        {
+            var actifs = await _serviceTypesEnseignement.ObtenirTypesEnseignementActifsAsync(CancellationToken.None);
+            foreach (var actif in actifs)
+            {
+                if (actif.TypeEnseignement == TypeEnseignementApi.General) TypeGeneralActif = true;
+                else TypeProfessionnelActif = true;
+            }
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurTypeEnseignement = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private Task ActiverTypeGeneralAsync() => ActiverTypeEnseignementAsync(TypeEnseignementApi.General);
+
+    [RelayCommand]
+    private Task ActiverTypeProfessionnelAsync() => ActiverTypeEnseignementAsync(TypeEnseignementApi.Professionnel);
+
+    private async Task ActiverTypeEnseignementAsync(TypeEnseignementApi type)
+    {
+        if (type == TypeEnseignementApi.General && TypeGeneralActif) return;
+        if (type == TypeEnseignementApi.Professionnel && TypeProfessionnelActif) return;
+
+        EstEnCoursActivationTypeEnseignement = true;
+        ErreurTypeEnseignement = null;
+        try
+        {
+            await _serviceTypesEnseignement.ActiverTypeEnseignementAsync(new ActiverTypeEnseignementApiRequest(type), CancellationToken.None);
+            if (type == TypeEnseignementApi.General) TypeGeneralActif = true;
+            else TypeProfessionnelActif = true;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurTypeEnseignement = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursActivationTypeEnseignement = false;
+        }
+    }
 
     // =====================================================================
     // Onglet « Académique » (parametres.html:156-282) — Phase H2.
@@ -405,23 +529,227 @@ public partial class ParametresViewModel : ViewModelBase
     /// liste).</summary>
     public void RetirerTypeEvaluation(TypeEvaluationLigne ligne) => TypesEvaluation.Remove(ligne);
 
+    // ---------- 5. Filières professionnelles ----------
+    //
+    // Visible seulement si TypeProfessionnelActif : les filières (CAP, BEP,
+    // BTS…) et leurs types se créent librement par établissement, la liste
+    // exacte n'étant standardisée nulle part (Étude des besoins, partie 11).
+
+    public ObservableCollection<TypeFiliereApiDto> TypesFilieres { get; } = [];
+
+    public ObservableCollection<FiliereApiDto> Filieres { get; } = [];
+
+    [ObservableProperty]
+    public partial TypeFiliereApiDto? TypeFiliereSelectionne { get; set; }
+
+    [ObservableProperty]
+    public partial string NouvelleFiliereNom { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? ErreurFiliere { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursAjoutFiliere { get; set; }
+
+    [ObservableProperty]
+    public partial string NouveauTypeFiliereCode { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string NouveauTypeFiliereNom { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? ErreurTypeFiliere { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursAjoutTypeFiliere { get; set; }
+
+    private async Task ChargerFilieresAsync()
+    {
+        try
+        {
+            var types = await _serviceTypesFilieres.ObtenirTypesFilieresAsync(CancellationToken.None);
+            TypesFilieres.Clear();
+            foreach (var type in types) TypesFilieres.Add(type);
+            TypeFiliereSelectionne = TypesFilieres.FirstOrDefault();
+
+            var filieres = await _serviceFilieres.ObtenirFilieresAsync(CancellationToken.None);
+            Filieres.Clear();
+            foreach (var filiere in filieres) Filieres.Add(filiere);
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurFiliere = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task AjouterTypeFiliereAsync()
+    {
+        if (string.IsNullOrWhiteSpace(NouveauTypeFiliereCode) || string.IsNullOrWhiteSpace(NouveauTypeFiliereNom))
+        {
+            ErreurTypeFiliere = "Entrez un code et un nom avant d'ajouter.";
+            return;
+        }
+
+        ErreurTypeFiliere = null;
+        EstEnCoursAjoutTypeFiliere = true;
+        try
+        {
+            var code = NouveauTypeFiliereCode.Trim();
+            var nom = NouveauTypeFiliereNom.Trim();
+            var id = await _serviceTypesFilieres.CreerTypeFiliereAsync(new CreerTypeFiliereApiRequest(code, nom), CancellationToken.None);
+
+            var nouveau = new TypeFiliereApiDto(id, code, nom, Systeme: false);
+            TypesFilieres.Add(nouveau);
+            TypeFiliereSelectionne = nouveau;
+            NouveauTypeFiliereCode = string.Empty;
+            NouveauTypeFiliereNom = string.Empty;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurTypeFiliere = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursAjoutTypeFiliere = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task AjouterFiliereAsync()
+    {
+        ErreurFiliere = TypeFiliereSelectionne is null ? "Ajoutez d'abord un type de filière."
+            : string.IsNullOrWhiteSpace(NouvelleFiliereNom) ? "Entrez un nom avant d'ajouter."
+            : null;
+        if (ErreurFiliere is not null) return;
+
+        EstEnCoursAjoutFiliere = true;
+        try
+        {
+            var nom = NouvelleFiliereNom.Trim();
+            var id = await _serviceFilieres.CreerFiliereAsync(new CreerFiliereApiRequest(nom, TypeFiliereSelectionne!.Id), CancellationToken.None);
+            Filieres.Add(new FiliereApiDto(id, nom, TypeFiliereSelectionne.Id));
+            NouvelleFiliereNom = string.Empty;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurFiliere = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursAjoutFiliere = false;
+        }
+    }
+
     // =====================================================================
-    // Onglet « Frais de scolarité » (parametres.html:284-349) — Phase H3.
+    // Onglet « Frais de scolarité » (parametres.html:284-349).
     // =====================================================================
     //
-    // Les 3 grilles EXACTES du HTML source (:294-342, #tariff-list). Collection
-    // simple (pas d'abonnement PropertyChanged comme Trimestres) : aucune
-    // commande d'ajout/retrait/édition réelle n'existe dans ce lot — le bouton
-    // "Nouvelle grille tarifaire" et le menu "..." de chaque ligne sont tous
-    // deux INERTES (décision H1 déjà actée, modale #modal-tariff hors
-    // périmètre) — cette collection ne grandit/rétrécit donc jamais après
-    // construction, contrairement à Trimestres/TypesEvaluation ci-dessus.
-    public ObservableCollection<GrilleTarifaireLigne> GrillesTarifaires { get; } =
-    [
-        new("Cotisation COGES — tout cycle", "Public", ["Général", "Professionnel"], "Montant unique · 2 000 FCFA / an"),
-        new("Scolarité — Collège Général", "Privé", ["Général"], "3 tranches (30 000 / 30 000 / 25 000 FCFA) · + Frais d'inscription 10 000 FCFA"),
-        new("Scolarité — Lycée Professionnel", "Privé", ["Professionnel"], "4 tranches (20 000 FCFA chacune) · + Frais d'inscription 15 000 FCFA · + Assurance scolaire 2 500 FCFA"),
-    ];
+    // Grille réelle (GET/POST /api/grilles-tarifaires) : montant par défaut
+    // pour une combinaison type de frais × période × secteur × type
+    // d'enseignement. GrillesTarifaires reste une collection de projections
+    // d'affichage (GrilleTarifaireLigne) pour ne pas modifier le DataTemplate
+    // existant ; AjouterGrilleTarifaireAsync reconstruit la ligne après coup.
+    public ObservableCollection<GrilleTarifaireLigne> GrillesTarifaires { get; } = [];
+
+    public ObservableCollection<TypeFraisApiDto> TypesFraisDisponibles { get; } = [];
+    public ObservableCollection<PeriodeFraisApiDto> PeriodesFraisDisponibles { get; } = [];
+
+    [ObservableProperty]
+    public partial TypeFraisApiDto? TypeFraisSelectionne { get; set; }
+
+    [ObservableProperty]
+    public partial PeriodeFraisApiDto? PeriodeFraisSelectionnee { get; set; }
+
+    [ObservableProperty]
+    public partial bool NouvelleGrilleSecteurEstPublic { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool NouvelleGrilleTypeEstGeneral { get; set; } = true;
+
+    [ObservableProperty]
+    public partial decimal? NouvelleGrilleMontant { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErreurGrilleTarifaire { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursAjoutGrilleTarifaire { get; set; }
+
+    [RelayCommand]
+    private void DefinirNouvelleGrilleSecteurPublic() => NouvelleGrilleSecteurEstPublic = true;
+
+    [RelayCommand]
+    private void DefinirNouvelleGrilleSecteurPrive() => NouvelleGrilleSecteurEstPublic = false;
+
+    [RelayCommand]
+    private void DefinirNouvelleGrilleTypeGeneral() => NouvelleGrilleTypeEstGeneral = true;
+
+    [RelayCommand]
+    private void DefinirNouvelleGrilleTypeProfessionnel() => NouvelleGrilleTypeEstGeneral = false;
+
+    private async Task ChargerGrillesTarifairesAsync()
+    {
+        try
+        {
+            TypesFraisDisponibles.Clear();
+            foreach (var type in await _serviceTypesFrais.ObtenirTypesFraisAsync(CancellationToken.None)) TypesFraisDisponibles.Add(type);
+            TypeFraisSelectionne = TypesFraisDisponibles.FirstOrDefault();
+
+            PeriodesFraisDisponibles.Clear();
+            foreach (var periode in await _servicePeriodesFrais.ObtenirPeriodesFraisAsync(CancellationToken.None)) PeriodesFraisDisponibles.Add(periode);
+            PeriodeFraisSelectionnee = PeriodesFraisDisponibles.FirstOrDefault();
+
+            GrillesTarifaires.Clear();
+            foreach (var grille in await _serviceGrillesTarifaires.ObtenirGrillesTarifairesAsync(CancellationToken.None))
+                GrillesTarifaires.Add(ProjeterGrilleTarifaire(grille));
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurGrilleTarifaire = ex.Message;
+        }
+    }
+
+    private static GrilleTarifaireLigne ProjeterGrilleTarifaire(GrilleTarifaireApiDto grille) => new(
+        $"{grille.TypeFraisNom} — {grille.PeriodeFraisLibelle}",
+        grille.Secteur == SecteurApi.Public ? "Public" : "Privé",
+        [grille.TypeEnseignement == TypeEnseignementApi.General ? "Général" : "Professionnel"],
+        $"{grille.Montant:N0} FCFA".Replace(",", " "));
+
+    [RelayCommand]
+    private async Task AjouterGrilleTarifaireAsync()
+    {
+        ErreurGrilleTarifaire = TypeFraisSelectionne is null ? "Sélectionnez un type de frais."
+            : PeriodeFraisSelectionnee is null ? "Sélectionnez une période."
+            : NouvelleGrilleMontant is null or <= 0 ? "Le montant doit être strictement positif."
+            : null;
+        if (ErreurGrilleTarifaire is not null) return;
+
+        EstEnCoursAjoutGrilleTarifaire = true;
+        try
+        {
+            var secteur = NouvelleGrilleSecteurEstPublic ? SecteurApi.Public : SecteurApi.Prive;
+            var type = NouvelleGrilleTypeEstGeneral ? TypeEnseignementApi.General : TypeEnseignementApi.Professionnel;
+            var montant = NouvelleGrilleMontant!.Value;
+
+            await _serviceGrillesTarifaires.CreerGrilleTarifaireAsync(
+                new CreerGrilleTarifaireApiRequest(TypeFraisSelectionne!.Id, PeriodeFraisSelectionnee!.Id, secteur, type, montant),
+                CancellationToken.None);
+
+            GrillesTarifaires.Add(ProjeterGrilleTarifaire(new GrilleTarifaireApiDto(
+                Guid.NewGuid(), TypeFraisSelectionne.Id, TypeFraisSelectionne.Nom, PeriodeFraisSelectionnee!.Id, PeriodeFraisSelectionnee.Libelle,
+                secteur, type, montant)));
+            NouvelleGrilleMontant = null;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurGrilleTarifaire = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursAjoutGrilleTarifaire = false;
+        }
+    }
 
     // =====================================================================
     // Onglet « Sécurité » (parametres.html:351-393) — Phase H4 (DERNIER lot).
@@ -531,11 +859,42 @@ public partial class ParametresViewModel : ViewModelBase
     [ObservableProperty]
     public partial int DensiteTableauIndex { get; set; }
 
+    private readonly IEtablissementRepository _serviceEtablissement;
+    private readonly IEtablissementTypeEnseignementRepository _serviceTypesEnseignement;
+    private readonly ITypeFiliereRepository _serviceTypesFilieres;
+    private readonly IFiliereRepository _serviceFilieres;
+    private readonly ITypeFraisRepository _serviceTypesFrais;
+    private readonly IPeriodeFraisRepository _servicePeriodesFrais;
+    private readonly IGrilleTarifaireRepository _serviceGrillesTarifaires;
+
     public ParametresViewModel()
+        : this(
+            new ServiceEtablissement(), new ServiceEtablissementTypesEnseignement(), new ServiceTypesFilieres(), new ServiceFilieres(),
+            new ServiceTypesFrais(), new ServicePeriodesFrais(), new ServiceGrillesTarifaires())
     {
+    }
+
+    public ParametresViewModel(
+        IEtablissementRepository serviceEtablissement, IEtablissementTypeEnseignementRepository serviceTypesEnseignement,
+        ITypeFiliereRepository serviceTypesFilieres, IFiliereRepository serviceFilieres,
+        ITypeFraisRepository serviceTypesFrais, IPeriodeFraisRepository servicePeriodesFrais, IGrilleTarifaireRepository serviceGrillesTarifaires)
+    {
+        _serviceEtablissement = serviceEtablissement;
+        _serviceTypesEnseignement = serviceTypesEnseignement;
+        _serviceTypesFilieres = serviceTypesFilieres;
+        _serviceFilieres = serviceFilieres;
+        _serviceTypesFrais = serviceTypesFrais;
+        _servicePeriodesFrais = servicePeriodesFrais;
+        _serviceGrillesTarifaires = serviceGrillesTarifaires;
+
         foreach (var ligne in Trimestres)
         {
             AbonnerTrimestre(ligne);
         }
+
+        _ = ChargerEtablissementAsync();
+        _ = ChargerTypesEnseignementAsync();
+        _ = ChargerFilieresAsync();
+        _ = ChargerGrillesTarifairesAsync();
     }
 }

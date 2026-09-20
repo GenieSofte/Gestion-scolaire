@@ -1360,6 +1360,43 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.ToTable("etablissement_cycle_actif", (string)null);
                 });
 
+            modelBuilder.Entity("GenieSoft.Domain.Entities.EtablissementTypeEnseignementActif", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_type_enseignement_actif_id");
+
+                    b.Property<DateTime?>("DateActivation")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_activation");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_modification");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<string>("TypeEnseignement")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type_enseignement");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EtablissementId", "TypeEnseignement")
+                        .IsUnique();
+
+                    b.ToTable("etablissement_type_enseignement_actif", (string)null);
+                });
+
             modelBuilder.Entity("GenieSoft.Domain.Entities.Evaluation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1580,6 +1617,61 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             Systeme = true,
                             ValidationAvantPublication = false
                         });
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.GrilleTarifaire", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("grille_tarifaire_id");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_modification");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<decimal>("Montant")
+                        .HasColumnType("decimal(12,2)")
+                        .HasColumnName("montant");
+
+                    b.Property<Guid>("PeriodeFraisId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periode_frais_id");
+
+                    b.Property<string>("Secteur")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("secteur");
+
+                    b.Property<string>("TypeEnseignement")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type_enseignement");
+
+                    b.Property<Guid>("TypeFraisId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("type_frais_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PeriodeFraisId");
+
+                    b.HasIndex("TypeFraisId");
+
+                    b.HasIndex("EtablissementId", "TypeFraisId", "PeriodeFraisId", "Secteur", "TypeEnseignement")
+                        .IsUnique();
+
+                    b.ToTable("grille_tarifaire", (string)null);
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.HistoriqueScolaire", b =>
@@ -3853,6 +3945,42 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             Module = "candidat_examen"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000130"),
+                            Action = "consulter",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "etablissement_type_enseignement"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000131"),
+                            Action = "creer",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "etablissement_type_enseignement"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000132"),
+                            Action = "consulter",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "grille_tarifaire"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000133"),
+                            Action = "creer",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "grille_tarifaire"
                         });
                 });
 
@@ -5292,6 +5420,42 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000129"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000130"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000130"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000131"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000131"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000132"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000132"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000133"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000133"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         });
                 });
 
@@ -6630,6 +6794,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GenieSoft.Domain.Entities.EtablissementTypeEnseignementActif", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GenieSoft.Domain.Entities.Evaluation", b =>
                 {
                     b.HasOne("GenieSoft.Domain.Entities.Classe", null)
@@ -6700,6 +6873,27 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("EtablissementId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.GrilleTarifaire", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.PeriodeFrais", null)
+                        .WithMany()
+                        .HasForeignKey("PeriodeFraisId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.TypeFrais", null)
+                        .WithMany()
+                        .HasForeignKey("TypeFraisId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.HistoriqueScolaire", b =>

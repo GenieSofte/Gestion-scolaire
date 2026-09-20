@@ -28,6 +28,7 @@ public sealed class GenieSoftDbContext : DbContext
     public DbSet<Classe> Classes => Set<Classe>();
     public DbSet<AffectationEnseignant> AffectationsEnseignants => Set<AffectationEnseignant>();
     public DbSet<EtablissementCycleActif> EtablissementsCyclesActifs => Set<EtablissementCycleActif>();
+    public DbSet<EtablissementTypeEnseignementActif> EtablissementsTypesEnseignementActifs => Set<EtablissementTypeEnseignementActif>();
     public DbSet<StatutEleve> StatutsEleves => Set<StatutEleve>();
     public DbSet<Eleve> Eleves => Set<Eleve>();
     public DbSet<Inscription> Inscriptions => Set<Inscription>();
@@ -57,6 +58,7 @@ public sealed class GenieSoftDbContext : DbContext
     public DbSet<PeriodeFrais> PeriodesFrais => Set<PeriodeFrais>();
     public DbSet<ModePaiement> ModesPaiement => Set<ModePaiement>();
     public DbSet<Echeancier> Echeanciers => Set<Echeancier>();
+    public DbSet<GrilleTarifaire> GrillesTarifaires => Set<GrilleTarifaire>();
     public DbSet<Recu> Recus => Set<Recu>();
     public DbSet<Paiement> Paiements => Set<Paiement>();
     public DbSet<GabaritBulletin> GabaritsBulletin => Set<GabaritBulletin>();
