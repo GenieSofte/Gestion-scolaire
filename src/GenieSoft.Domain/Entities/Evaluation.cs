@@ -47,6 +47,12 @@ public sealed class Evaluation : EntiteEtablissement
             throw new DomainException("Le type d'évaluation est obligatoire.");
         if (string.IsNullOrWhiteSpace(nom))
             throw new DomainException("Le nom de l'évaluation est obligatoire.");
+        if (nom.Length > 150)
+            throw new DomainException("Le nom de l'évaluation ne peut pas dépasser 150 caractères.");
+        if (noteMaximale.HasValue && (noteMaximale.Value <= 0 || noteMaximale.Value > 999.99m))
+            throw new DomainException("La note maximale doit être comprise entre 0 (exclu) et 999,99.");
+        if (coefficient.HasValue && (coefficient.Value <= 0 || coefficient.Value > 999.99m))
+            throw new DomainException("Le coefficient doit être compris entre 0 (exclu) et 999,99.");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

@@ -24,9 +24,12 @@ public sealed class ServiceNotesLocal : INoteRepository
 
     public async Task<Guid> CreerNoteAsync(CreerNoteApiRequest requete, CancellationToken ct)
     {
+        var creePar = SessionUtilisateur.UtilisateurId
+            ?? throw new DomainException("Aucun utilisateur connecté — impossible de créer la note.");
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalNoteRepository(contexte);
-        var note = new Note(ConfigurationClient.Actuelle.EtablissementId, requete.EvaluationId, requete.EleveId, requete.Valeur, requete.Absent);
+        var note = new Note(ConfigurationClient.Actuelle.EtablissementId, requete.EvaluationId, requete.EleveId, requete.Valeur, requete.Absent, creePar);
 
         repository.Ajouter(note);
         await contexte.SaveChangesAsync(ct);

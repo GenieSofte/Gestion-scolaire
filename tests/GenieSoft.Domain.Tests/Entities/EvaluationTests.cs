@@ -45,6 +45,84 @@ public class EvaluationTests
     }
 
     [Fact]
+    public void Constructeur_refuse_un_nom_trop_long()
+    {
+        var nom = new string('a', 151);
+
+        Assert.Throws<DomainException>(() => new Evaluation(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            nom, new DateTime(2026, 9, 10, 0, 0, 0, DateTimeKind.Utc)));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_nom_de_exactement_150_caracteres()
+    {
+        var nom = new string('a', 150);
+
+        var evaluation = new Evaluation(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            nom, new DateTime(2026, 9, 10, 0, 0, 0, DateTimeKind.Utc));
+
+        Assert.Equal(nom, evaluation.Nom);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void Constructeur_refuse_une_note_maximale_nulle_ou_negative(decimal noteMaximale)
+    {
+        Assert.Throws<DomainException>(() => new Evaluation(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            "Devoir n°1", new DateTime(2026, 9, 10, 0, 0, 0, DateTimeKind.Utc), noteMaximale));
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_note_maximale_trop_grande()
+    {
+        Assert.Throws<DomainException>(() => new Evaluation(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            "Devoir n°1", new DateTime(2026, 9, 10, 0, 0, 0, DateTimeKind.Utc), 1000m));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_une_note_maximale_de_exactement_999_99()
+    {
+        var evaluation = new Evaluation(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            "Devoir n°1", new DateTime(2026, 9, 10, 0, 0, 0, DateTimeKind.Utc), 999.99m);
+
+        Assert.Equal(999.99m, evaluation.NoteMaximale);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void Constructeur_refuse_un_coefficient_nul_ou_negatif(decimal coefficient)
+    {
+        Assert.Throws<DomainException>(() => new Evaluation(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            "Devoir n°1", new DateTime(2026, 9, 10, 0, 0, 0, DateTimeKind.Utc), 20, coefficient));
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_coefficient_trop_grand()
+    {
+        Assert.Throws<DomainException>(() => new Evaluation(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            "Devoir n°1", new DateTime(2026, 9, 10, 0, 0, 0, DateTimeKind.Utc), 20, 1000m));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_coefficient_de_exactement_999_99()
+    {
+        var evaluation = new Evaluation(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            "Devoir n°1", new DateTime(2026, 9, 10, 0, 0, 0, DateTimeKind.Utc), 20, 999.99m);
+
+        Assert.Equal(999.99m, evaluation.Coefficient);
+    }
+
+    [Fact]
     public void Soumettre_passe_de_brouillon_a_soumise()
     {
         var evaluation = CreerEvaluation();

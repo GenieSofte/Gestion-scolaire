@@ -87,6 +87,28 @@
           <TabItem Header="Saisie des notes">
             <StackPanel>
 
+              <!-- Chargement/erreur de l'onglet "Saisie des notes"
+                   (chargement initial de Classes/Matières/Périodes/
+                   Évaluations) : même patron que PresencesView.axaml
+                   (EstChargementAppel/AErreurAppel/EstPretAppel), sinon un
+                   utilisateur déconnecté ou une erreur de chargement se
+                   retrouvait devant trois ComboBox vides et aucun signal. -->
+              <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                          Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+                <StackPanel.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+                </StackPanel.Margin>
+                <controls:Spinner />
+                <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+              </StackPanel>
+
+              <controls:EmptyState IsVisible="{Binding AErreur}"
+                                    Icon="{DynamicResource IconAlertCircle}"
+                                    Title="Impossible de charger les notes"
+                                    Text="{Binding ErreurChargement}" />
+
+              <StackPanel IsVisible="{Binding EstPret}">
+
               <!-- Bloc 1 : sélection + liste des évaluations. Visible
                    seulement hors mode saisie. -->
               <StackPanel IsVisible="{Binding EvaluationSelectionnee, Converter={x:Static ObjectConverters.IsNull}}">
@@ -177,10 +199,10 @@
                         </Grid>
                         <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}">
                           <controls:Field Grid.Column="0" Label="Coefficient">
-                            <NumericUpDown Value="{Binding NouveauCoefficient}" Minimum="0" Increment="1" FormatString="0.#" />
+                            <NumericUpDown Value="{Binding NouveauCoefficient}" Minimum="0" Maximum="999.99" Increment="1" FormatString="0.#" />
                           </controls:Field>
                           <controls:Field Grid.Column="1" Label="Note maximale">
-                            <NumericUpDown Value="{Binding NouvelleNoteMaximale}" Minimum="0" Increment="1" FormatString="0.#" />
+                            <NumericUpDown Value="{Binding NouvelleNoteMaximale}" Minimum="0" Maximum="999.99" Increment="1" FormatString="0.#" />
                           </controls:Field>
                           <controls:Field Grid.Column="2" Label="Date" Error="{Binding NouvelleDateErreur}" IsRequired="True">
                             <DatePicker SelectedDate="{Binding NouvelleDateEvaluation}" HorizontalAlignment="Stretch" />
@@ -295,6 +317,8 @@
                   </StackPanel>
                 </StackPanel>
               </Border>
+
+              </StackPanel>
 
             </StackPanel>
           </TabItem>
