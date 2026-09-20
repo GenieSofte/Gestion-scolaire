@@ -1153,18 +1153,104 @@ trace dans `HistoriqueStatutEleve` comme le fait le chemin HTTP/serveur.
 Build + suite complète (net8.0 et net10.0) revérifiés après cette fusion,
 aucune régression.
 
-**Prochaine étape** : lot 3b (recâbler les 6 autres domaines déjà en HTTP
-côté client — Classes, Enseignants, Matières, Présences, Tableau de bord,
-Utilisateurs — Liste/Nouveau seulement, jamais Fiche), qui réutilise
-intégralement le mécanisme posé ici sans nouvelle conception : chaque
-domaine n'aura besoin que de son propre repository local, son propre
-`Service*Local`, et sa propre preuve bout-en-bout, suivant le patron des
-tâches 6 et 7 de ce lot. **À trancher avant ou pendant ce lot** : les 4
-points de vigilance de la revue finale ci-dessus, en particulier la mise
-en quarantaine des rejets de push (point 1), et le nouveau point sur
-l'historique de statut non répliqué — puisque chaque domaine supplémentaire
-câblé augmente la probabilité qu'un rejet silencieux ou une lacune de ce
-type se produise un jour en production.
+**Lot 3b (recâbler les domaines HTTP restants) — TERMINÉ**, voir section
+6undecies. Les points de vigilance ci-dessus (mise en quarantaine des
+rejets de push, historique de statut non répliqué) restent ouverts,
+hérités tels quels par le lot 3b et non résolus dans ce lot non plus —
+voir section 6undecies pour le détail exact de ce qui a été fait et ce
+qui reste en suspens.
+
+## 6undecies. Étape 6, sous-projet 3, lot 3b (domaines HTTP restants) — TERMINÉ et fusionné dans `main` (2026-09-20)
+
+**Plan exécuté** : `docs/superpowers/plans/2026-09-20-branchement-lot-3b-domaines-http.md`
+(8 tâches), via `subagent-driven-development` dans un worktree dédié
+(`worktree-branchement-lot-3b-domaines-http`).
+
+**Ce qui a été construit** : le patron posé au lot 3a (`Local<Entité>Repository`
++ `Service<Entité>Local`, remplacement direct du constructeur par défaut
+des ViewModels) appliqué à **7 domaines écran** (Matières, Utilisateurs,
+Enseignants, Classes, Inscriptions, Présences, Tableau de bord) et **4
+entités de référence sans écran propre** (StatutEnseignant, NiveauClasse,
+AnneeScolaire, SyntheseFinanciereEleve) dont ces écrans dépendent — soit
+**11 nouvelles paires repository/service** au total. Ordre d'exécution
+dicté par les dépendances réelles entre écrans, vérifiées avant l'écriture
+du plan (ex. `ClassesNouveauViewModel` dépend d'`IEnseignantRepository`,
+donc Enseignants avant Classes ; `PresencesViewModel` dépend de Classes ET
+Inscriptions simultanément, donc Présences en avant-dernier).
+
+**Élargissement de périmètre décidé pendant le brainstorming** (avant
+l'écriture du plan, sur question explicite à l'utilisateur) : les 3
+entités de référence (StatutEnseignant, NiveauClasse, AnneeScolaire)
+auraient pu rester en HTTP (écrans "mixtes", entité principale locale mais
+menus déroulants encore réseau) — décision : les câbler aussi, pour un
+hors-ligne réellement complet, cohérent avec le patron déjà suivi pour
+`StatutEleve` au lot 3a. Idem pour `SyntheseFinanciereEleve` (widget
+financier du Tableau de bord, entité du domaine Finances stricto sensu,
+hors des 7 domaines nommés) — décision : la câbler aussi plutôt que de
+laisser le Tableau de bord partiellement local.
+
+**Découverte pendant le brainstorming, avant l'écriture du plan** :
+`TableauDeBordViewModel` s'est révélé beaucoup plus simple que supposé au
+premier abord — seulement 2 sources de données réelles (compteur d'élèves
+et widget financier), le reste de l'écran est du texte figé du prototype.
+`SyntheseFinanciereEleve` est calculée/matérialisée côté serveur au fil
+des paiements (par un calculateur ailleurs dans le code), jamais créée par
+un écran client — son repository/service local est donc **lecture seule**
+(aucune méthode `Creer`), et cette tâche est la seule du lot 3b sans preuve
+de synchronisation bout-en-bout dédiée (rien à créer localement pour
+prouver un aller-retour).
+
+**Conversions d'énumérations** : les DTO `Client.Services` de plusieurs
+domaines (`CycleApi`, `TypeEnseignementApi`, `TypeInscriptionApi`,
+`StatutInscriptionApi`, `StatutPresenceApi`, `StatutJustificationApi`,
+`StatutPaiementEleveApi`) sont déclarées dans le même ordre que leurs
+équivalents `GenieSoft.Domain.Enums` — documenté explicitement en
+commentaire XML pour 5 d'entre elles, vérifié par inspection directe des
+valeurs pour les 2 restantes. Un simple cast C# suffit donc partout dans
+les nouveaux `Service*Local`, jamais de table de correspondance —
+vérifié dans le code réel avant l'écriture du plan, et revérifié à chaque
+tâche par la revue.
+
+**Revues** : les 8 tâches approuvées sans réserve bloquante (Task 5 :
+"Approved with minor notes" — `ServiceClassesLocal` sans test unitaire
+direct, cohérent avec la convention déjà établie de ne pas tester les
+`Service*Local` directement, pas un nouveau défaut). Deux écarts notables
+trouvés puis clarifiés en revue, aucun des deux n'étant un vrai défaut :
+Task 7 (Présences) — le sous-agent a trouvé 4 sites `catch
+(AppelApiEchoueException)` dans `PresencesViewModel.cs` au lieu des ~3
+attendus par le plan, tous les 4 correctement dotés d'un `catch
+(DomainException)` — recompté indépendamment par la revue, exact ; Task 8
+(Tableau de bord) — les catchs existants de `ChargerAsync()` ne liaient
+aucune variable d'exception (aucune propriété de message d'erreur sur cet
+écran), donc le sous-agent a ajouté des `catch (DomainException)` sans
+variable plutôt que de forcer un `ex` inutilisé — confirmé le bon choix
+par la revue, pas un raccourci.
+
+**Erreur de process notée et corrigée pendant l'écriture du plan** : les
+titres de tâche avaient été écrits en français ("Tâche N :"), alors que
+l'outillage `subagent-driven-development` (`task-brief`, etc.) recherche
+strictement le mot anglais "Task" dans les titres — détecté au premier
+appel de `task-brief`, corrigé sur les 8 titres avant de dispatcher la
+Tâche 1, aucun contenu perdu.
+
+**Points de vigilance hérités du lot 3a, toujours ouverts, non traités
+dans ce lot non plus** (voir section 6decies pour le détail complet) :
+absence de mise en quarantaine des rejets de push dans
+`MoteurSynchronisation`, historique de changement de statut d'élève non
+répliqué sur le chemin local, curseur de synchro non persisté entre
+redémarrages, écriture de fichier non protégée au démarrage,
+`EnsureCreated` sans migration client. **Ce lot en augmente mathématiquement
+le risque** (11 nouvelles paires repository/service de plus utilisant le
+même moteur de synchro non durci) sans en résoudre aucun — à trancher
+avant le prochain lot qui câble une écriture fréquente/à fort volume.
+
+**Prochaine étape** : lots 3c+ (les ~27 écrans jamais câblés — Finances,
+Notes, Documents, Emploi du temps, Portails, Divers/Admin), groupés par
+domaine fonctionnel à l'écriture de chaque plan — voir section 4 de la
+spec du sous-projet 3 pour les regroupements candidats. La coordination
+avec le collègue sur les zones de travail (section 3/4 de
+`COLLABORATEUR-DEMARRAGE.md`) doit être revue avant de démarrer, comme à
+chaque lot précédent.
 
 ## 7. Fichiers de référence
 

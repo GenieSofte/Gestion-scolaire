@@ -110,10 +110,18 @@ recommandation est maintenant obsolète** : le chemin HTTP direct est
 voué à être remplacé, lot après lot, par ce sous-projet — voir la section 4
 révisée ci-dessous pour ce qui reste réellement libre.
 
-**Prochain lot (3b), pas encore démarré** : recâbler les 6 autres domaines
-déjà en HTTP — Classes, Enseignants, Matières, Présences, Tableau de bord,
-Utilisateurs (Liste/Nouveau seulement, jamais Fiche). Je mettrai à jour
-cette section avec la liste exacte des fichiers dès que ce lot démarre.
+**Le lot 3b est maintenant terminé et fusionné dans `main` aussi.** Il a
+câblé en local les 7 domaines écran restants déjà en HTTP — Matières,
+Utilisateurs, Enseignants, Classes, Inscriptions, Présences, Tableau de
+bord (Liste/Nouveau seulement, jamais Fiche) — plus 4 entités de référence
+sans écran propre dont ces domaines dépendent (StatutEnseignant,
+NiveauClasse, AnneeScolaire, SyntheseFinanciereEleve). Voir section
+6undecies du document d'état pour le détail complet.
+
+**Prochains lots (3c+), pas encore démarrés** : les ~27 écrans jamais
+câblés (Finances, Notes, Documents, Emploi du temps, Portails,
+Divers/Admin), groupés par domaine fonctionnel. Je mettrai à jour cette
+section avec la liste exacte des fichiers dès qu'un de ces lots démarre.
 
 **`ElevesFicheViewModel.cs` (et tous les écrans "Fiche" en général) sont
 hors périmètre pour l'intégralité du sous-projet 3** — aucune navigation
@@ -122,16 +130,17 @@ avec passage de paramètre entre écrans n'existe dans le client actuel
 comme libres si tu veux un jour construire ce mécanisme de navigation
 toi-même, mais ce n'est pas dans mon périmètre proche.
 
-Les dossiers ci-dessous restent ceux où j'ai travaillé jusqu'ici (sous-projets 1, 2 et lot 3a) :
+Les dossiers ci-dessous restent ceux où j'ai travaillé jusqu'ici (sous-projets 1, 2 et lots 3a/3b) :
 
 - `src/GenieSoft.Domain/` (entités, `EntitesSynchronisables`, `FusionChampsHelper`, `IEntiteHybrideEtablissement`)
 - `src/GenieSoft.Application/Synchronisation/`
 - `src/GenieSoft.Infrastructure/Persistence/` (`GenieSoftDbContext.cs`, `JournalisationServeurInterceptor.cs`, les migrations)
 - `src/GenieSoft.Persistence.Commun/` (configurations EF)
-- `src/GenieSoft.Client/GenieSoft.Client.Data/` (moteur de synchro + tous les `Local*Repository.cs`)
-- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceAuthLocale.cs`, `ServiceAuthentification.cs`, `ServiceSynchronisationArrierePlan.cs`, `ServiceElevesLocal.cs`, `ServiceStatutsElevesLocal.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Data/` (moteur de synchro + tous les `Local*Repository.cs`, y compris les nouveaux du lot 3b : Matiere, Utilisateur (déjà existant), StatutEnseignant, NiveauClasse, AnneeScolaire, Enseignant, Classe, Inscription, Presence, SyntheseFinanciereEleve)
+- `src/GenieSoft.Client/GenieSoft.Client/Services/*Local.cs` (tous — `ServiceAuthLocale.cs`, `ServiceSynchronisationArrierePlan.cs`, et tous les `Service*Local.cs` posés aux lots 3a/3b), ainsi que `ServiceAuthentification.cs`
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Auth/ConnexionViewModel.cs`, `MainViewModel.cs`
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Eleves/ElevesListeViewModel.cs`, `ElevesNouveauViewModel.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Matieres/*.cs`, `Utilisateurs/*.cs`, `Enseignants/*.cs`, `Classes/ClassesListeViewModel.cs`, `Classes/ClassesNouveauViewModel.cs`, `Inscriptions/InscriptionsNouveauViewModel.cs`, `Presences/PresencesViewModel.cs`, `TableauDeBordViewModel.cs` (Liste/Nouveau uniquement — pas les "Fiche", toujours hors périmètre)
 
 **`ServiceAuthLocale.cs` est maintenant branché par défaut en repli**
 (depuis le lot 3a) — `ConnexionViewModel` l'utilise automatiquement si le
@@ -148,25 +157,29 @@ le plus élevé.
 
 **Cette section recommandait auparavant de câbler les écrans restants
 directement en HTTP (patron "Interface-seam", section 5 du document
-d'état). Ce n'est plus une bonne idée à partir du lot 3a** : le sous-projet
+d'état). Ce n'est plus une bonne idée depuis le lot 3a** : le sous-projet
 3 remplace maintenant le chemin HTTP direct par des repositories locaux,
-écran par écran (Élèves Liste/Nouveau déjà fait ; Classes, Enseignants,
-Matières, Présences, Tableau de bord, Utilisateurs prévus au lot 3b ; les
-~27 écrans encore non câblés ensuite). Câbler un écran en HTTP direct
-maintenant créerait du travail en double quasi immédiat, pas seulement
-"plus tard" comme avant.
+écran par écran. **Tous les 8 domaines qui parlaient HTTP direct sont
+maintenant câblés en local** (Élèves au lot 3a ; Classes, Enseignants,
+Matières, Présences, Tableau de bord, Utilisateurs, Inscriptions au lot
+3b) — il ne reste plus aucun écran "déjà câblé mais encore en HTTP".
+Restent les **~27 écrans jamais câblés du tout** (Finances, Notes,
+Documents, Emploi du temps, Portails, Divers/Admin), prévus pour les lots
+3c et suivants, pas encore démarrés. Câbler l'un de ces écrans en HTTP
+direct maintenant créerait du travail en double quasi immédiat, pas
+seulement "plus tard" comme avant.
 
 **Si tu veux quand même avancer sur un écran non câblé**, le patron le
-plus utile à suivre est maintenant celui de `ServiceElevesLocal.cs`
-(`src/GenieSoft.Client/GenieSoft.Client/Services/`) — un `Service*Local`
-qui implémente la même interface `Client.Services.I<Entite>Repository`
-que la version HTTP l'aurait fait, mais compose un
-`Local<Entite>Repository` (`GenieSoft.Client.Data/`, qui implémente
-`GenieSoft.Domain.Interfaces.I<Entite>Repository`, à créer sur le patron
-d'`EfEleveRepository.cs`/`EfStatutEleveRepository.cs` côté serveur) au
-lieu de faire un appel HTTP. **Coordonne-toi avec moi avant de démarrer un
-domaine** — je prends les lots 3b/3c dans l'ordre du plan, donc si tu veux
-un domaine précis, dis-le pour qu'on ne fasse pas le même en double.
+plus utile à suivre est maintenant n'importe lequel des `Service*Local.cs`
+déjà posés (`src/GenieSoft.Client/GenieSoft.Client/Services/`) — un
+`Service*Local` qui implémente la même interface
+`Client.Services.I<Entite>Repository` que la version HTTP l'aurait fait,
+mais compose un `Local<Entite>Repository` (`GenieSoft.Client.Data/`, qui
+implémente `GenieSoft.Domain.Interfaces.I<Entite>Repository`, à créer sur
+le patron des `Ef<Entite>Repository.cs` côté serveur) au lieu de faire un
+appel HTTP. **Coordonne-toi avec moi avant de démarrer un domaine** — je
+prends les lots 3c+ dans l'ordre du plan, donc si tu veux un domaine
+précis, dis-le pour qu'on ne fasse pas le même en double.
 
 **Écrans "Fiche" (Élèves, Classes, Enseignants, Matières, Utilisateurs)** :
 hors périmètre de tout le sous-projet 3, donc vraiment libres si ça
@@ -231,7 +244,31 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
-- **2026-09-19 (nuit)** (ce commit) — Document d'état et journal mis à
+- **2026-09-20** (ce commit) — Document d'état et journal mis à jour pour
+  la clôture du **lot 3b (domaines HTTP restants)**, avant de dispatcher
+  la revue finale de branche. 8 tâches : Matières, Utilisateurs
+  (repository local déjà existant depuis l'étape 5, seul le service
+  manquait), 3 entités de référence groupées (StatutEnseignant,
+  NiveauClasse, AnneeScolaire), Enseignants, Classes, Inscriptions,
+  Présences, et le Tableau de bord (compteur élèves + widget financier,
+  `SyntheseFinanciereEleve` en lecture seule). **Tous les domaines
+  autrefois câblés en HTTP direct sont maintenant en local** — voir
+  section 6undecies du document d'état pour le détail complet, en
+  particulier l'élargissement de périmètre décidé (câbler aussi les 3
+  entités de référence + le widget financier, plutôt que des écrans
+  "mixtes") et les points de vigilance hérités du lot 3a toujours ouverts.
+  Section 3/4 réécrites : il ne reste plus aucun écran "déjà câblé mais
+  encore en HTTP" à prendre en HTTP direct — seuls les ~27 écrans jamais
+  câblés restent, réservés aux lots 3c+.
+- **2026-09-20** (`d5bcb28`..`460cdc1`, 8 commits) — Les 8 tâches du lot
+  3b, dans l'ordre : `d5bcb28` (Matières), `3cae009` (Utilisateurs),
+  `c9134b8` (StatutEnseignant/NiveauClasse/AnneeScolaire), `d0ab2fa`
+  (Enseignants), `d383602` (Classes), `9d73340` (Inscriptions), `de8bde8`
+  (Présences), `460cdc1` (Tableau de bord). Chaque tâche revue
+  individuellement et approuvée (Task 5 avec une note mineure non
+  bloquante — absence de test unitaire direct sur `ServiceClassesLocal`,
+  cohérent avec la convention déjà établie pour tous les `Service*Local`).
+- **2026-09-19 (nuit)** — Document d'état et journal mis à
   jour après avoir réconcilié le lot 3a avec ton travail poussé sur
   `origin/main` pendant son exécution (ModalHost + "Archiver un élève").
   Un seul conflit réel (constructeur d'`ElevesListeViewModel`), résolu en
