@@ -65,52 +65,51 @@
           <!-- .fiche-header-text (:87-93). Nom, badge de type d'enseignement
               et effectif reflètent l'identité réelle transmise par
               ContexteFicheClasse quand la navigation vient du volet de
-              consultation (même câblage qu'Élèves/Enseignants) ; "Collège"
-              (cycle) et "Salle 7" du sous-titre demeurent démonstratifs —
-              la salle n'est fournie par aucune Api aujourd'hui (voir le
-              commentaire de tête de ClasseCarte). -->
+              consultation (même câblage qu'Élèves/Enseignants). Cycle et
+              salle (2026-09-20) le sont aussi désormais. -->
           <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center" MinWidth="0">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
               <TextBlock Classes="page-title" Text="{Binding NomAffiche}" VerticalAlignment="Center" />
               <controls:Badge Classes="neutral" Content="{Binding TypeAffiche}" VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock Classes="small">
-              <Run Text="Collège · " />
+              <Run Text="{Binding CycleAffiche}" />
+              <Run Text=" · " />
               <Run Text="{Binding EffectifAffiche}" />
-              <Run Text=" · Salle 7" />
+              <Run Text=" · " />
+              <Run Text="{Binding SalleAffichee}" />
             </TextBlock>
           </StackPanel>
 
-          <!-- .page-actions (:94-104). "Modifier" visible DIRECTEMENT ici
-               (pas seulement dans le dropdown, comme EnseignantsFicheView —
-               contrairement à ElevesFicheView) — ouvre #modal-classe, hors
-               périmètre comme tous les modaux d'édition déjà différés :
-               inerte. -->
+          <!-- .page-actions (:94-104). "Modifier" ouvre désormais la même
+               modale que ClassesListeView (2026-09-20). Les Button de ce
+               Flyout héritent normalement le DataContext de la page
+               (ClassesFicheViewModel) : ce Flyout n'est PAS dans un
+               DataTemplate d'item, contrairement à celui de chaque carte
+               dans ClassesListeView — {Binding} direct suffit, même patron
+               qu'ElevesListeView pour son Flyout d'en-tête (Importer/
+               Inscrire un élève). "Imprimer la liste"/"Archiver la classe"
+               restent inertes, hors périmètre. -->
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-            <Button Classes="secondary">
+            <Button Classes="secondary" Command="{Binding ModifierCommand}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconEdit}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Modifier" />
               </StackPanel>
             </Button>
 
-            <!-- "…" (:96-103, dropdown "fiche-menu") : "Emploi du temps" et
-                 "Voir les élèves" ciblent des écrans hors périmètre (le
-                 premier pas encore construit, le second existant mais sans
-                 navigation réelle) ; "Imprimer la liste" inerte ;
-                 "Archiver la classe" en danger, inerte. -->
             <Button Classes="ghost icon" ToolTip.Tip="Plus d'actions">
               <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
                   <StackPanel>
-                    <Button Classes="dropdown-item">
+                    <Button Classes="dropdown-item" Command="{Binding VoirEmploiDuTempsCommand}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconAttendance}" />
                         <TextBlock Text="Emploi du temps" />
                       </StackPanel>
                     </Button>
-                    <Button Classes="dropdown-item">
+                    <Button Classes="dropdown-item" Command="{Binding VoirLesElevesCommand}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconUsers}" />
                         <TextBlock Text="Voir les élèves" />
@@ -146,8 +145,10 @@
 
             <!-- "Informations générales" (classes-fiche.html:109-119).
                  info-grid à 6 paires (3 rangées de 2, contre 2 rangées de 2
-                 pour ElevesFicheView/EnseignantsFicheView) : Cycle/Niveau,
-                 Effectif/Salle, Professeure principale/Année scolaire. -->
+                 pour ElevesFicheView/EnseignantsFicheView) : Cycle/Effectif/
+                 Salle/Professeure principale réels (2026-09-20) ; Niveau et
+                 Année scolaire restent démonstratifs (voir le commentaire de
+                 tête du ViewModel — ni l'un ni l'autre n'est résolu ici). -->
             <Border Classes="card card-pad">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="Informations générales" />
@@ -160,7 +161,7 @@
                   </Grid.Margin>
                   <StackPanel Grid.Column="0" Grid.Row="0" Spacing="0">
                     <TextBlock Classes="xs" Text="Cycle" />
-                    <TextBlock Classes="body" Text="Collège" />
+                    <TextBlock Classes="body" Text="{Binding CycleAffiche}" />
                   </StackPanel>
                   <StackPanel Grid.Column="1" Grid.Row="0" Spacing="0">
                     <TextBlock Classes="xs" Text="Niveau" />
@@ -168,15 +169,15 @@
                   </StackPanel>
                   <StackPanel Grid.Column="0" Grid.Row="1" Spacing="0">
                     <TextBlock Classes="xs" Text="Effectif" />
-                    <TextBlock Classes="body" Text="40 / 45 élèves" />
+                    <TextBlock Classes="body" Text="{Binding EffectifAffiche}" />
                   </StackPanel>
                   <StackPanel Grid.Column="1" Grid.Row="1" Spacing="0">
                     <TextBlock Classes="xs" Text="Salle" />
-                    <TextBlock Classes="body" Text="Salle 7" />
+                    <TextBlock Classes="body" Text="{Binding SalleAffichee}" />
                   </StackPanel>
                   <StackPanel Grid.Column="0" Grid.Row="2" Spacing="0">
                     <TextBlock Classes="xs" Text="Professeure principale" />
-                    <TextBlock Classes="body" Text="Zeinabou Moussa · Français" />
+                    <TextBlock Classes="body" Text="{Binding TitulaireAffiche}" />
                   </StackPanel>
                   <StackPanel Grid.Column="1" Grid.Row="2" Spacing="0">
                     <TextBlock Classes="xs" Text="Année scolaire" />
@@ -255,9 +256,10 @@
             </Border>
 
             <!-- "Élèves de la classe" (:147-175). .panel-title-row (titre +
-                 bouton secondary sm "Voir tous les élèves", inerte — cible
-                 eleves.html) + .simple-table à 2 colonnes, 10 lignes, suivi
-                 d'un texte xs. -->
+                 bouton "Voir tous les élèves", câblé 2026-09-20 vers la même
+                 navigation filtrée que le menu "…") + .simple-table à 2
+                 colonnes (jusqu'à 10 lignes réelles), suivi d'un texte xs
+                 réel (TexteAffichageEleves). -->
             <Border Classes="card card-pad">
               <StackPanel>
                 <Grid ColumnDefinitions="*,Auto">
@@ -267,7 +269,7 @@
                              ConverterParameter="Space4" />
                   </Grid.Margin>
                   <TextBlock Grid.Column="0" Classes="card-title" Text="Élèves de la classe" VerticalAlignment="Center" />
-                  <Button Grid.Column="1" Classes="secondary sm" Content="Voir tous les élèves" />
+                  <Button Grid.Column="1" Classes="secondary sm" Content="Voir tous les élèves" Command="{Binding VoirLesElevesCommand}" />
                 </Grid>
 
                 <Border Background="{DynamicResource SurfaceBrush}"
@@ -314,7 +316,7 @@
                   </StackPanel>
                 </Border>
 
-                <TextBlock Classes="xs" Text="10 sur 40 élèves affichés.">
+                <TextBlock Classes="xs" Text="{Binding TexteAffichageEleves}">
                   <TextBlock.Margin>
                     <Binding RelativeSource="{RelativeSource Self}"
                              Converter="{StaticResource RessourceEnMargeHaute}"
@@ -382,9 +384,10 @@
               </StackPanel>
             </Border>
 
-            <!-- "Emploi du temps" (:191-195), même patron que la carte
-                 homonyme d'EnseignantsFicheView : texte + bouton secondary
-                 sm, inerte (écran cible hors périmètre). -->
+            <!-- "Emploi du temps" (:191-195). Texte de résumé démonstratif
+                 (aucune donnée de volume horaire agrégée n'est calculée par
+                 cette tâche) ; le bouton, lui, navigue réellement
+                 (2026-09-20) vers l'emploi du temps de cette classe. -->
             <Border Classes="card card-pad">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="Emploi du temps" />
@@ -395,7 +398,8 @@
                              ConverterParameter="Space3" />
                   </TextBlock.Margin>
                 </TextBlock>
-                <Button Classes="secondary sm" HorizontalAlignment="Left" Content="Voir l'emploi du temps complet">
+                <Button Classes="secondary sm" HorizontalAlignment="Left" Content="Voir l'emploi du temps complet"
+                        Command="{Binding VoirEmploiDuTempsCommand}">
                   <Button.Margin>
                     <Binding RelativeSource="{RelativeSource Self}"
                              Converter="{StaticResource RessourceEnMargeHaute}"

@@ -40,15 +40,19 @@
          instance partagée que StatistiquesView.axaml. -->
     <conv:PourcentageEnColonneProgression x:Key="PourcentageEnColonneProgression" />
 
-    <!-- Gabarit d'une carte (classes.html:97-118, class-card). "Salle" reste
-         absente (voir le commentaire de tête de ClasseCarte, aucune source
-         réelle) ; "Titulaire" et "Effectif/barre de progression",
-         initialement retirés pour la même raison, sont réintroduits le
-         2026-09-20 : ClasseCarte les calcule désormais à partir de vraies
-         données (affectations d'enseignants + inscriptions), voir le
-         commentaire de tête de ClassesListeViewModel. Le menu "…" (:101-107)
-         et le bouton "Voir la classe" (:117) restent purement locaux,
-         jamais liés à une donnée réelle. -->
+    <!-- Gabarit d'une carte (classes.html:97-118, class-card). "Salle",
+         "Titulaire" et "Effectif/barre de progression", tous initialement
+         retirés (donnée manifestement fausse), sont réintroduits le
+         2026-09-20 avec de vraies données (voir le commentaire de tête de
+         ClasseCarte/ClassesListeViewModel). Le badge affiche désormais la
+         salle (fidélité au prototype, classes.html:100) plutôt que le type
+         d'enseignement — celui-ci reste visible dans le volet/la fiche,
+         moins pertinent au coup d'œil sur la carte, et une classe sans
+         salle assignée n'affiche simplement aucun badge (pas de pastille
+         vide). Le menu "…" et "Voir la classe" sont désormais câblés à de
+         vraies commandes (voir ElementName="CartesXxx" plus bas : ce Button
+         vit dans le Popup d'un Flyout, hors de l'arbre visuel de
+         l'ItemsControl — même patron qu'ElevesListeView pour Archiver). -->
     <DataTemplate x:Key="GabaritCarteClasse" DataType="vm:ClasseCarte">
       <Border Classes="card card-pad" PointerPressed="SurClicCarte">
         <StackPanel Spacing="{DynamicResource Space3}">
@@ -56,40 +60,46 @@
           <!-- .class-card-head (classes.css:11-12). -->
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource Space2}">
             <TextBlock Grid.Column="0" Classes="card-title" Text="{Binding Nom}" VerticalAlignment="Center" />
-            <controls:Badge Grid.Column="1" Classes="neutral" Content="{Binding TypeEnseignementLibelle}" VerticalAlignment="Center" />
+            <controls:Badge Grid.Column="1" Classes="neutral" Content="{Binding Salle}" IsVisible="{Binding ASalle}" VerticalAlignment="Center" />
 
-            <!-- Bouton "more" (classes.html:101-107, dropdown "cls-N") :
-                 jamais lié à une propriété du ViewModel — inerte, navigation
-                 réelle différée, même idiome que le menu "…" des listes
-                 Élèves/Enseignants. "Voir la fiche" retiré (2026-09-20) :
-                 cliquer la carte ouvre déjà le volet de consultation, qui
-                 donne accès à "Ouvrir la fiche complète" — même choix que
-                 les deux écrans précédents. -->
+            <!-- Bouton "more" (classes.html:101-107, dropdown "cls-N").
+                 "Voir la fiche" retiré (2026-09-20) : cliquer la carte ouvre
+                 déjà le volet de consultation, qui donne accès à "Ouvrir la
+                 fiche complète" — même choix que les deux écrans
+                 précédents. Les 3 items restants sont désormais réels. -->
             <Button Grid.Column="2" Classes="ghost icon sm" ToolTip.Tip="Actions">
               <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
                   <StackPanel>
-                    <!-- "Voir les élèves" (:104) cible eleves.html, hors
-                         périmètre — inerte. -->
-                    <Button Classes="dropdown-item">
+                    <!-- ElementName="CartesPrimaire" bien que ce gabarit soit
+                         partagé entre les 3 ItemsControl (Primaire/Collège/
+                         Lycée) : x:Name s'enregistre dans le NameScope
+                         racine du fichier (l'UserControl), pas par groupe —
+                         les trois ItemsControl partagent de toute façon le
+                         même DataContext (ClassesListeViewModel), donc
+                         viser n'importe lequel des trois noms suffit ; un
+                         seul est déclaré pour ne pas nommer inutilement les
+                         deux autres. -->
+                    <Button Classes="dropdown-item"
+                            Command="{Binding ((vm:ClassesListeViewModel)DataContext).VoirElevesDeLaClasseCommand, ElementName=CartesPrimaire}"
+                            CommandParameter="{Binding}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconUsers}" />
                         <TextBlock Text="Voir les élèves" />
                       </StackPanel>
                     </Button>
-                    <!-- "Modifier" (:105) ouvre #modal-classe, un overlay
-                         d'édition hors périmètre comme tous les modaux déjà
-                         différés en C/D1 — inerte. -->
-                    <Button Classes="dropdown-item">
+                    <Button Classes="dropdown-item"
+                            Command="{Binding ((vm:ClassesListeViewModel)DataContext).ModifierClasseCommand, ElementName=CartesPrimaire}"
+                            CommandParameter="{Binding}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconEdit}" />
                         <TextBlock Text="Modifier" />
                       </StackPanel>
                     </Button>
-                    <!-- "Emploi du temps" (:106) cible emploi-du-temps.html,
-                         un écran pas encore construit — inerte. -->
-                    <Button Classes="dropdown-item">
+                    <Button Classes="dropdown-item"
+                            Command="{Binding ((vm:ClassesListeViewModel)DataContext).VoirEmploiDuTempsCommand, ElementName=CartesPrimaire}"
+                            CommandParameter="{Binding}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconAttendance}" />
                         <TextBlock Text="Emploi du temps" />
@@ -146,9 +156,14 @@
                        IsVisible="{Binding PourcentageRemplissage, Converter={x:Static ObjectConverters.IsNull}}" />
           </StackPanel>
 
-          <!-- .class-card-action (classes.css:15 : width:100%). Cible
-               classes-fiche.html (:117), hors périmètre — inerte. -->
-          <Button Classes="secondary sm" Content="Voir la classe" HorizontalAlignment="Stretch" />
+          <!-- .class-card-action (classes.css:15 : width:100%). Raccourci
+               direct vers la fiche complète (2026-09-20) : ce Button vit en
+               dehors de tout Flyout, donc $parent[UserControl] fonctionne
+               directement ici, contrairement au menu "…" ci-dessus — même
+               patron que les boutons du volet de consultation plus bas. -->
+          <Button Classes="secondary sm" Content="Voir la classe" HorizontalAlignment="Stretch"
+                  Command="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).OuvrirFicheDepuisCarteCommand}"
+                  CommandParameter="{Binding}" />
 
         </StackPanel>
       </Border>
@@ -259,7 +274,7 @@
               <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
             </TextBlock.Margin>
           </TextBlock>
-          <ItemsControl ItemsSource="{Binding ClassesPrimaire}" ItemTemplate="{StaticResource GabaritCarteClasse}" IsVisible="{Binding GroupePrimaireVisible}">
+          <ItemsControl x:Name="CartesPrimaire" ItemsSource="{Binding ClassesPrimaire}" ItemTemplate="{StaticResource GabaritCarteClasse}" IsVisible="{Binding GroupePrimaireVisible}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <!-- Grid.form-grid (Resources/Utilitaires.axaml, comportement
@@ -378,7 +393,10 @@
             <controls:Icon Data="{DynamicResource IconLayers}" Size="{DynamicResource IconMd}" />
           </Border>
           <TextBlock Text="{Binding Nom}" Classes="text-card-title" HorizontalAlignment="Center" />
-          <controls:Badge HorizontalAlignment="Center" Classes="neutral" Content="{Binding TypeEnseignementLibelle}" />
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+            <controls:Badge Classes="neutral" Content="{Binding TypeEnseignementLibelle}" />
+            <controls:Badge Classes="neutral" Content="{Binding Salle}" IsVisible="{Binding ASalle}" />
+          </StackPanel>
 
           <!-- Titulaire, même contenu que la carte (voir GabaritCarteClasse). -->
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}" IsVisible="{Binding ATitulaire}">

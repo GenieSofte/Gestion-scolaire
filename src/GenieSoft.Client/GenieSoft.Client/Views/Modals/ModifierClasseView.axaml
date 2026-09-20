@@ -1,0 +1,126 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.ModifierClasseView"
+             x:DataType="vm:ModifierClasseViewModel">
+  <!-- Première modale à formulaire de ce projet (jusqu'ici seule
+       ConfirmationView existait) — même coquille (Border SurfaceRaisedBrush/
+       RadiusFloat/ShadowModal, voir son commentaire de tête détaillé), mais
+       ModalWLg (640) plutôt que ModalW (480) : un formulaire à grille
+       2 colonnes a besoin de plus de largeur qu'un message de confirmation,
+       exactement le cas d'usage que le commentaire de ConfirmationView
+       réservait à ce jeton. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalWLg}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel>
+      <TextBlock Text="Modifier la classe" Classes="card-title" Foreground="{DynamicResource InkBrush}">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <!-- Grid.form-grid, ColonnesMax="2" (défaut) : Nom/Cycle, Effectif
+           maximum/Salle habituelle, Professeur principal/Matière — même
+           idiome que ClassesNouveauView, juste réutilisé dans une modale. -->
+      <Grid Classes="form-grid">
+        <Grid.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </Grid.Margin>
+
+        <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom de la classe" Error="{Binding NomErreur}" IsRequired="True">
+          <TextBox Text="{Binding Nom}" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="0" Label="Cycle" IsRequired="True">
+          <ComboBox SelectedIndex="{Binding CycleIndex}" HorizontalAlignment="Stretch">
+            <ComboBoxItem Content="Primaire" />
+            <ComboBoxItem Content="Collège" />
+            <ComboBoxItem Content="Lycée" />
+          </ComboBox>
+        </controls:Field>
+
+        <controls:Field Grid.Column="0" Grid.Row="1" Label="Effectif maximum" Error="{Binding EffectifMaximumErreur}" IsRequired="True">
+          <NumericUpDown Value="{Binding EffectifMaximum}" Minimum="1" FormatString="0" HorizontalAlignment="Stretch" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="1" Label="Salle habituelle">
+          <TextBox Text="{Binding SalleHabituelle}" PlaceholderText="ex. Salle 4" />
+        </controls:Field>
+
+        <!-- Professeur principal + Matière : les deux ensemble forment une
+             affectation de titulaire réelle (POST /api/affectations-
+             enseignants, voir le commentaire de tête du ViewModel) — la
+             matière n'est obligatoire QUE si un professeur est choisi
+             (MatiereErreur, calculée au submit). -->
+        <controls:Field Grid.Column="0" Grid.Row="2" Label="Professeur principal">
+          <ComboBox ItemsSource="{Binding EnseignantsDisponibles}"
+                    SelectedItem="{Binding ProfPrincipalSelectionne}"
+                    PlaceholderText="Aucun"
+                    HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                  <TextBlock Text="{Binding Prenom}" />
+                  <TextBlock Text="{Binding Nom}" />
+                </StackPanel>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="2" Label="Matière" Error="{Binding MatiereErreur}">
+          <ComboBox ItemsSource="{Binding MatieresDisponibles}"
+                    SelectedItem="{Binding MatiereSelectionnee}"
+                    PlaceholderText="Sélectionner…"
+                    HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding Nom}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </controls:Field>
+      </Grid>
+
+      <!-- Erreur inline : la modale reste ouverte, l'utilisateur peut
+           réessayer — même patron que ConfirmationView. -->
+      <controls:Banner Classes="danger"
+                        IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding MessageErreur}">
+        <controls:Banner.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </controls:Banner.Margin>
+      </controls:Banner>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler"
+                Classes="secondary"
+                Command="{Binding AnnulerCommand}"
+                IsCancel="True" />
+        <Button Content="Enregistrer les modifications"
+                Classes="primary"
+                Classes.loading="{Binding EstEnCours}"
+                Command="{Binding EnregistrerCommand}"
+                IsEnabled="{Binding !EstEnCours}"
+                IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

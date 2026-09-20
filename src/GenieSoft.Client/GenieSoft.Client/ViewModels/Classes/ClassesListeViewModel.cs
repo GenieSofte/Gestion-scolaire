@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 
 namespace GenieSoft.Client.ViewModels.Classes;
 
@@ -52,6 +53,12 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     private readonly IMatiereRepository _serviceMatieres;
     private readonly IEnseignantRepository _serviceEnseignants;
 
+    /// <summary>Enseignants/matières chargés par ChargerClassesAsync, réutilisés
+    /// tels quels par ModifierClasseAsync pour peupler les ComboBox de la
+    /// modale — pas de second appel réseau pour ces mêmes données.</summary>
+    private IReadOnlyList<EnseignantApiDto> _enseignantsDisponibles = [];
+    private IReadOnlyList<MatiereApiDto> _matieresDisponibles = [];
+
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
 
@@ -80,6 +87,57 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     }
 
     private bool PeutOuvrirFicheComplete() => CarteConsultee is not null;
+
+    /// <summary>Bouton "Voir la classe" de la carte (classes.css:15) :
+    /// raccourci direct vers la fiche complète, sans passer par le volet —
+    /// prend la carte en paramètre (CommandParameter="{Binding}") plutôt que
+    /// de dépendre de CarteConsultee, puisqu'il vit dans le DataTemplate de
+    /// la carte, pas dans le volet.</summary>
+    [RelayCommand]
+    private void OuvrirFicheDepuisCarte(ClasseCarte carte)
+    {
+        ContexteFicheClasse.Prochain = carte;
+        NavigationDemandee?.Invoke(this, "classes-fiche");
+    }
+
+    /// <summary>"Voir les élèves" (menu "…" de la carte) : navigation réelle
+    /// vers l'écran Élèves, filtrée sur cette classe — voir
+    /// ContexteFiltreClasseEleves, consommé par ElevesListeViewModel.</summary>
+    [RelayCommand]
+    private void VoirElevesDeLaClasse(ClasseCarte carte)
+    {
+        ContexteFiltreClasseEleves.Prochain = (carte.Id, carte.Nom);
+        NavigationDemandee?.Invoke(this, "eleves");
+    }
+
+    /// <summary>"Emploi du temps" (menu "…" de la carte) : navigation réelle
+    /// vers l'écran Emploi du temps, pour cette classe — voir
+    /// ContexteEmploiDuTempsClasse, consommé par EmploiDuTempsViewModel.</summary>
+    [RelayCommand]
+    private void VoirEmploiDuTemps(ClasseCarte carte)
+    {
+        ContexteEmploiDuTempsClasse.Prochain = (carte.Id, carte.Nom);
+        NavigationDemandee?.Invoke(this, "classes-emploi-du-temps");
+    }
+
+    /// <summary>"Modifier" (menu "…" de la carte) : ouvre la modale
+    /// "Modifier une classe" (Modals/ModifierClasseViewModel), pré-remplie
+    /// avec les données réelles de la carte. EnseignantsDisponibles/
+    /// MatieresDisponibles réutilisent les listes déjà chargées par
+    /// ChargerClassesAsync (aucun nouvel appel réseau). Recharge la liste
+    /// entière après une sauvegarde réussie — même patron que
+    /// ElevesListeViewModel.ArchiverAsync/ReactiverAsync (jamais de patch en
+    /// mémoire d'une carte isolée).</summary>
+    [RelayCommand]
+    private async Task ModifierClasseAsync(ClasseCarte carte)
+    {
+        var vm = new ModifierClasseViewModel(carte, _enseignantsDisponibles, _matieresDisponibles, _serviceClasses, _serviceAffectations);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerClassesAsync();
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
@@ -153,6 +211,8 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
             await Task.WhenAll(tacheClasses, tacheAffectations, tacheInscriptions, tacheMatieres, tacheEnseignants);
 
             var classes = tacheClasses.Result;
+            _enseignantsDisponibles = tacheEnseignants.Result;
+            _matieresDisponibles = tacheMatieres.Result;
             var nomsEnseignants = tacheEnseignants.Result.ToDictionary(e => e.Id, e => $"{e.Prenom} {e.Nom}");
             var nomsMatieres = tacheMatieres.Result.ToDictionary(m => m.Id, m => m.Nom);
             var titulairesParClasse = tacheAffectations.Result
@@ -169,18 +229,22 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 
             foreach (var classe in classes)
             {
+                Guid? titulaireEnseignantId = null;
                 string? titulaireNom = null;
+                Guid? titulaireMatiereId = null;
                 string? titulaireMatiere = null;
                 if (titulairesParClasse.TryGetValue(classe.Id, out var affectation))
                 {
+                    titulaireEnseignantId = affectation.EnseignantId;
                     nomsEnseignants.TryGetValue(affectation.EnseignantId, out titulaireNom);
+                    titulaireMatiereId = affectation.MatiereId;
                     nomsMatieres.TryGetValue(affectation.MatiereId, out titulaireMatiere);
                 }
 
                 var effectif = effectifsParClasse.GetValueOrDefault(classe.Id, 0);
 
-                var carte = new ClasseCarte(classe.Id, classe.Nom, classe.TypeEnseignement, classe.Capacite,
-                    titulaireNom, titulaireMatiere, effectif);
+                var carte = new ClasseCarte(classe.Id, classe.Nom, classe.Cycle, classe.TypeEnseignement, classe.Capacite, classe.Salle,
+                    classe.AnneeScolaireId, titulaireEnseignantId, titulaireNom, titulaireMatiereId, titulaireMatiere, effectif);
                 switch (classe.Cycle)
                 {
                     case CycleApi.Primaire: ClassesPrimaire.Add(carte); break;

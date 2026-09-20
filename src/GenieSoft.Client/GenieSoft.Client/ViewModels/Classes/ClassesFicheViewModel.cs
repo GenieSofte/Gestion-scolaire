@@ -1,42 +1,64 @@
+using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 
 namespace GenieSoft.Client.ViewModels.Classes;
 
 /// <summary>
 /// Alimente ClassesFicheView : la fiche détail d'une classe
 /// (classes-fiche.html, 328 lignes). L'identité affichée (NomAffiche,
-/// TypeAffiche) vient de ContexteFicheClasse.Prochain quand la navigation
-/// arrive de ClassesListeViewModel (bouton "Ouvrir la fiche complète" du
-/// volet de consultation) ; à défaut, elle retombe sur la même classe de
-/// démonstration qu'avant ce câblage ("3ème A", Général) — même patron
+/// TypeAffiche, TitulaireAffiche, EffectifAffiche, SalleAffichee, la carte
+/// "Matières et enseignants" et "Élèves de la classe") vient de
+/// ContexteFicheClasse.Prochain quand la navigation arrive de
+/// ClassesListeViewModel ; à défaut, elle retombe sur la même classe de
+/// démonstration qu'avant ce câblage ("3ème A") — même patron
 /// qu'ElevesFicheViewModel/EnseignantsFicheViewModel.
 ///
-/// EffectifAffiche (2026-09-20) reflète lui aussi l'identité réelle, calculé
-/// par ClassesListeViewModel (comptage d'Inscriptions) et transmis avec le
-/// reste via ContexteFicheClasse — voir le commentaire de tête de
-/// ClasseCarte. Le reste de la fiche (salle, présence, emploi du temps,
-/// alertes) demeure entièrement démonstratif et statique, écrit directement
-/// dans ClassesFicheView.axaml — la salle n'est stockée nulle part (même
-/// commentaire de tête). Seules deux listes
-/// (Matières, Élèves) passent par une propriété ici, pour alimenter un
-/// ItemsControl (patron ".simple-table", identique à celui d'ElevesFicheView).
+/// Retravaillée le 2026-09-20 : contrairement aux fiches Élèves/Enseignants,
+/// cette fiche charge désormais des données réellement asynchrones (comme
+/// ClassesListeViewModel) — "Matières et enseignants" (TOUTES les
+/// affectations de la classe, pas seulement le titulaire) et "Élèves de la
+/// classe" (via Inscriptions croisées avec Eleves, plafonné à 10 comme la
+/// maquette d'origine) n'existent pas dans le contexte transmis par la
+/// liste, elles viennent d'un second aller-retour Api. "Modifier",
+/// "Voir les élèves" et "Emploi du temps" sont désormais câblés (même
+/// commandes que ClassesListeViewModel, dupliquées ici : cette fiche est une
+/// destination de navigation à part entière, pas un sous-état de la liste).
 ///
-/// Différence de fond avec les deux fiches précédentes (brief D2) : PAS
-/// d'onglets — classes-fiche.html enchaîne .fiche-header puis directement
-/// .fiche-columns, sans .tabs. Aucun TabControl n'est construit par
-/// ClassesFicheView.axaml.
-///
-/// Aucune action (Modifier, menu "…", "Faire l'appel", "Voir tous les
-/// élèves"…) n'est câblée : toutes hors périmètre de cette tâche, comme
-/// documenté dans le brief D2.
+/// Niveau ("3ème") et Année scolaire ("2026-2027") du panneau "Informations
+/// générales" restent démonstratifs : ni l'un ni l'autre n'est résolu par
+/// cet écran (NiveauClasseId/AnneeScolaireId ne sont pas croisés avec leurs
+/// référentiels ici), seule la salle/le titulaire/l'effectif/le cycle le
+/// sont. Présence aujourd'hui reste également démonstrative — aucune donnée
+/// de présence n'est chargée par cette tâche.
 /// </summary>
-public sealed class ClassesFicheViewModel : ViewModelBase
+public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavigation
 {
+    private readonly IAffectationEnseignantRepository _serviceAffectations;
+    private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly IMatiereRepository _serviceMatieres;
+    private readonly IEnseignantRepository _serviceEnseignants;
+    private readonly IEleveRepository _serviceEleves;
+    private readonly IClasseRepository _serviceClasses;
+    private readonly ClasseCarte? _classe;
+
+    private IReadOnlyList<EnseignantApiDto> _enseignantsDisponibles = [];
+    private IReadOnlyList<MatiereApiDto> _matieresDisponibles = [];
+
     public string NomAffiche { get; }
     public string TypeAffiche { get; }
     public string EffectifAffiche { get; }
+    public string SalleAffichee { get; }
+    public string CycleAffiche { get; }
+    public string TitulaireAffiche { get; }
 
     /// <summary>Fil d'Ariane (classes-fiche.html:78-82). Le premier maillon
     /// ("Classes") navigue vers classes.html dans la maquette ; la vraie
@@ -45,53 +67,159 @@ public sealed class ClassesFicheViewModel : ViewModelBase
     /// déclencher au clic — même patron qu'ElevesFicheViewModel.FilAriane.</summary>
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; }
 
+    [ObservableProperty]
+    public partial bool EstChargement { get; set; } = true;
+
+    public ObservableCollection<MatiereLigne> Matieres { get; } = [];
+    public ObservableCollection<EleveClasseLigne> Eleves { get; } = [];
+
+    [ObservableProperty]
+    public partial string TexteAffichageEleves { get; set; } = string.Empty;
+
     public ClassesFicheViewModel()
+        : this(new ServiceAffectationsEnseignants(), new ServiceInscriptions(), new ServiceMatieres(),
+               new ServiceEnseignants(), new ServiceEleves(), new ServiceClasses())
     {
-        var contexte = ContexteFicheClasse.Prochain;
+    }
+
+    public ClassesFicheViewModel(
+        IAffectationEnseignantRepository serviceAffectations,
+        IInscriptionRepository serviceInscriptions,
+        IMatiereRepository serviceMatieres,
+        IEnseignantRepository serviceEnseignants,
+        IEleveRepository serviceEleves,
+        IClasseRepository serviceClasses)
+    {
+        _serviceAffectations = serviceAffectations;
+        _serviceInscriptions = serviceInscriptions;
+        _serviceMatieres = serviceMatieres;
+        _serviceEnseignants = serviceEnseignants;
+        _serviceEleves = serviceEleves;
+        _serviceClasses = serviceClasses;
+
+        _classe = ContexteFicheClasse.Prochain;
         ContexteFicheClasse.Prochain = null;
 
-        NomAffiche = contexte?.Nom ?? "3ème A";
-        TypeAffiche = contexte?.TypeEnseignementLibelle ?? "Général";
-        EffectifAffiche = contexte?.TexteEffectif ?? "40 / 45 élèves";
+        NomAffiche = _classe?.Nom ?? "3ème A";
+        TypeAffiche = _classe?.TypeEnseignementLibelle ?? "Général";
+        EffectifAffiche = _classe?.TexteEffectif ?? "40 / 45 élèves";
+        SalleAffichee = _classe?.Salle ?? "Salle 7";
+        CycleAffiche = _classe?.CycleLibelle ?? "Collège";
+        TitulaireAffiche = _classe?.ATitulaire == true
+            ? $"{_classe.TitulaireNom} · {_classe.TitulaireMatiere}"
+            : "Aucun titulaire assigné";
 
         FilAriane =
         [
             new("Classes", false),
             new(NomAffiche, true),
         ];
+
+        _ = ChargerAsync();
     }
 
-    /// <summary>Les 9 lignes de démonstration de "Matières et enseignants"
-    /// (classes-fiche.html:133-141), dans le même ordre. Aucune donnée
-    /// inventée.</summary>
-    public IReadOnlyList<MatiereLigne> Matieres { get; } =
-    [
-        new("Mathématiques", "Moussa Illiassou", "4"),
-        new("Français", "Zeinabou Moussa", "4"),
-        new("Physique-Chimie", "Adamou Chaibou", "3"),
-        new("Sciences (SVT)", "Aïssa Boubacar", "2"),
-        new("Histoire-Géographie", "Ibrahim Garba", "2"),
-        new("Anglais", "Ramatou Adamou", "2"),
-        new("Informatique", "Yacouba Boureima", "1"),
-        new("Éducation physique et sportive", "Boureima Hamidou", "1"),
-        new("Éducation islamique", "Fatima Rabo", "1"),
-    ];
+    private async Task ChargerAsync()
+    {
+        EstChargement = true;
 
-    /// <summary>Les 10 lignes de démonstration de "Élèves de la classe"
-    /// (classes-fiche.html:161-170), sur les 40 élèves réels de la classe —
-    /// voir le texte "10 sur 40 élèves affichés." posé sous le tableau dans
-    /// ClassesFicheView.axaml. Aucune donnée inventée.</summary>
-    public IReadOnlyList<EleveClasseLigne> Eleves { get; } =
-    [
-        new("Aminata Souleymane", "NE-LSA-2026-0107"),
-        new("Rakia Halidou", "NE-LSA-2026-0104"),
-        new("Yacouba Hamidou", "NE-LSA-2026-0112"),
-        new("Rahinatou Boubacar", "NE-LSA-2026-0119"),
-        new("Ali Boureima", "NE-LSA-2026-0121"),
-        new("Zeinabou Hassane", "NE-LSA-2026-0125"),
-        new("Moussa Abdou", "NE-LSA-2026-0130"),
-        new("Ramatou Issa", "NE-LSA-2026-0134"),
-        new("Idi Karimou", "NE-LSA-2026-0138"),
-        new("Fati Oumarou", "NE-LSA-2026-0142"),
-    ];
+        if (_classe is null || !SessionUtilisateur.EstConnecte)
+        {
+            EstChargement = false;
+            return;
+        }
+
+        try
+        {
+            var ct = CancellationToken.None;
+            var tacheAffectations = _serviceAffectations.ObtenirAffectationsEnseignantsAsync(ct);
+            var tacheMatieres = _serviceMatieres.ObtenirMatieresAsync(ct);
+            var tacheEnseignants = _serviceEnseignants.ObtenirEnseignantsAsync(ct);
+            var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
+            var tacheEleves = _serviceEleves.ObtenirElevesAsync(ct);
+            await Task.WhenAll(tacheAffectations, tacheMatieres, tacheEnseignants, tacheInscriptions, tacheEleves);
+
+            _enseignantsDisponibles = tacheEnseignants.Result;
+            _matieresDisponibles = tacheMatieres.Result;
+            var nomsEnseignants = tacheEnseignants.Result.ToDictionary(e => e.Id, e => $"{e.Prenom} {e.Nom}");
+            var nomsMatieres = tacheMatieres.Result.ToDictionary(m => m.Id, m => m.Nom);
+
+            Matieres.Clear();
+            foreach (var affectation in tacheAffectations.Result.Where(a => a.ClasseId == _classe.Id))
+            {
+                var matiere = nomsMatieres.GetValueOrDefault(affectation.MatiereId, "—");
+                var enseignant = nomsEnseignants.GetValueOrDefault(affectation.EnseignantId, "—");
+                var coefficient = affectation.Coefficient?.ToString("0.##") ?? "—";
+                Matieres.Add(new MatiereLigne(matiere, enseignant, coefficient));
+            }
+
+            var elevesParId = tacheEleves.Result.ToDictionary(e => e.Id);
+            var elevesDeLaClasse = tacheInscriptions.Result
+                .Where(i => i.ClasseId == _classe.Id)
+                .Select(i => elevesParId.GetValueOrDefault(i.EleveId))
+                .Where(e => e is not null)
+                .Select(e => e!)
+                .ToList();
+
+            Eleves.Clear();
+            foreach (var eleve in elevesDeLaClasse.Take(10))
+            {
+                Eleves.Add(new EleveClasseLigne($"{eleve.Prenom} {eleve.Nom}", eleve.NumeroMatricule));
+            }
+
+            TexteAffichageEleves = elevesDeLaClasse.Count == 0
+                ? "Aucun élève inscrit."
+                : $"{Eleves.Count} sur {elevesDeLaClasse.Count} élève(s) affiché(s).";
+        }
+        catch (AppelApiEchoueException)
+        {
+            // Les listes détaillées restent vides plutôt que de bloquer
+            // l'affichage du reste de la fiche (identité déjà connue via
+            // ContexteFicheClasse) — même tolérance que le reste de cette
+            // fiche, entièrement démonstratif hors de ces deux listes.
+        }
+        finally
+        {
+            EstChargement = false;
+        }
+    }
+
+    /// <summary>Permet à cette fiche de demander une navigation (Élèves
+    /// filtrés, Emploi du temps) sans passer par la liste — même contrat
+    /// qu'IDemandeNavigation partout ailleurs dans ce projet.</summary>
+    public event EventHandler<string>? NavigationDemandee;
+
+    /// <summary>"Voir les élèves" (menu "…") et "Voir tous les élèves" (carte
+    /// "Élèves de la classe") : même navigation filtrée que
+    /// ClassesListeViewModel.VoirElevesDeLaClasseCommand.</summary>
+    [RelayCommand]
+    private void VoirLesEleves()
+    {
+        if (_classe is null) return;
+        ContexteFiltreClasseEleves.Prochain = (_classe.Id, _classe.Nom);
+        NavigationDemandee?.Invoke(this, "eleves");
+    }
+
+    /// <summary>"Emploi du temps" (menu "…" et carte latérale) : même
+    /// navigation que ClassesListeViewModel.VoirEmploiDuTempsCommand.</summary>
+    [RelayCommand]
+    private void VoirEmploiDuTemps()
+    {
+        if (_classe is null) return;
+        ContexteEmploiDuTempsClasse.Prochain = (_classe.Id, _classe.Nom);
+        NavigationDemandee?.Invoke(this, "classes-emploi-du-temps");
+    }
+
+    /// <summary>"Modifier" (bouton d'en-tête) : même modale que
+    /// ClassesListeViewModel.ModifierClasseCommand. Recharge l'identité
+    /// affichée n'est PAS possible après coup ici (NomAffiche etc. sont en
+    /// lecture seule, posés une seule fois au constructeur) — un message est
+    /// affiché à la place invitant à revenir à la liste, cohérent avec le
+    /// fait qu'aucune fiche de ce projet ne se recharge en place aujourd'hui.</summary>
+    [RelayCommand]
+    private async Task ModifierAsync()
+    {
+        if (_classe is null) return;
+        var vm = new ModifierClasseViewModel(_classe, _enseignantsDisponibles, _matieresDisponibles, _serviceClasses, _serviceAffectations);
+        await ServiceModal.Instance.OuvrirAsync(vm);
+    }
 }
