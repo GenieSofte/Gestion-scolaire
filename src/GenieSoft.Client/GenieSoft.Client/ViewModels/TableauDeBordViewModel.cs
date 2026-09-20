@@ -7,6 +7,7 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels;
 
@@ -71,7 +72,7 @@ public partial class TableauDeBordViewModel : ViewModelBase
         new(520, 20),
     ];
 
-    public TableauDeBordViewModel() : this(new ServiceEleves(), new ServiceSynthesesFinancieres())
+    public TableauDeBordViewModel() : this(new ServiceElevesLocal(), new ServiceSynthesesFinancieresLocal())
     {
     }
 
@@ -100,6 +101,10 @@ public partial class TableauDeBordViewModel : ViewModelBase
         {
             TexteElevesInscrits = "—";
         }
+        catch (DomainException)
+        {
+            TexteElevesInscrits = "—";
+        }
 
         try
         {
@@ -125,6 +130,10 @@ public partial class TableauDeBordViewModel : ViewModelBase
             LibelleCentreDonut = "à jour";
         }
         catch (AppelApiEchoueException)
+        {
+            TexteCentreDonut = "—";
+        }
+        catch (DomainException)
         {
             TexteCentreDonut = "—";
         }
