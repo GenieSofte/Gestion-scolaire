@@ -804,4 +804,103 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    [Fact]
+    public async Task Un_paiement_et_son_echeancier_crees_via_le_repository_local_se_synchronisent_et_restent_coherents()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseStatutEleve = await client.PostAsJsonAsync("/api/statuts-eleves", new CreerStatutEleveRequeteApi($"ACTIF-{suffixe}", "Actif"), TestContext.Current.CancellationToken);
+        reponseStatutEleve.EnsureSuccessStatusCode();
+        var statutEleveId = await reponseStatutEleve.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseEleve = await client.PostAsJsonAsync("/api/eleves", new CreerEleveRequeteApi($"NE-{suffixe}", "Test", "Finances", new DateTime(2012, 1, 1), statutEleveId, null), TestContext.Current.CancellationToken);
+        reponseEleve.EnsureSuccessStatusCode();
+        var eleveId = await reponseEleve.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseModePaiement = await client.PostAsJsonAsync("/api/modes-paiement", new CreerModePaiementRequeteApi($"ESPECES-{suffixe}", "Espèces"), TestContext.Current.CancellationToken);
+        reponseModePaiement.EnsureSuccessStatusCode();
+        var modePaiementId = await reponseModePaiement.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var moteurA = new MoteurSynchronisation(contexteA);
+
+        // TypeFrais/PeriodeFrais n'ont pas d'endpoint Api de création (même situation que TypeFrais plus haut dans ce fichier) : créés directement, synchronisés une première fois pour exister côté serveur avant que l'Echeancier ne les référence.
+        var typeFrais = new GenieSoft.Domain.Entities.TypeFrais($"Frais-{suffixe}", $"FRAIS-{suffixe}", obligatoire: true, recurrent: false, montantDefaut: null, systeme: false, etablissementId);
+        var periodeFrais = new GenieSoft.Domain.Entities.PeriodeFrais($"PERIODE-{suffixe}", $"Periode {suffixe}", systeme: false, etablissementId);
+        contexteA.TypesFrais.Add(typeFrais);
+        contexteA.PeriodesFrais.Add(periodeFrais);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var resultatSeed = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(2, resultatSeed.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatSeed.Conflits);
+
+        // Échéancier + paiement + reçu + synthèse : même séquence de mutations que ServicePaiementsLocal.CreerPaiementAsync (Task 3), dans la même base locale.
+        var repositoryEcheancierA = new LocalEcheancierRepository(contexteA);
+        var echeancier = new GenieSoft.Domain.Entities.Echeancier(etablissementId, eleveId, typeFrais.Id, periodeFrais.Id, 50000m, new DateTime(2025, 12, 1));
+        var echeancierIdCreeParA = echeancier.Id;
+        repositoryEcheancierA.Ajouter(echeancier);
+
+        var maintenant = DateTime.UtcNow;
+        echeancier.AppliquerPaiement(20000m, maintenant);
+
+        var repositoryPaiementA = new LocalPaiementRepository(contexteA);
+        var paiement = new GenieSoft.Domain.Entities.Paiement(etablissementId, eleveId, echeancierIdCreeParA, 20000m, maintenant, modePaiementId, "TXN-TEST", enregistrePar: null);
+        var paiementIdCreeParA = paiement.Id;
+        repositoryPaiementA.Ajouter(paiement);
+
+        var repositoryRecuA = new LocalRecuRepository(contexteA);
+        var recu = new GenieSoft.Domain.Entities.Recu(etablissementId, $"REC-{suffixe}", eleveId, paiementIdCreeParA, 20000m, null, maintenant, null);
+        var recuIdCreeParA = recu.Id;
+        repositoryRecuA.Ajouter(recu);
+        paiement.LierRecu(recuIdCreeParA, maintenant);
+
+        var repositorySyntheseA = new LocalSyntheseFinanciereEleveRepository(contexteA);
+        repositorySyntheseA.Ajouter(new GenieSoft.Domain.Entities.SyntheseFinanciereEleve(
+            etablissementId, eleveId, totalDu: 50000m, totalPaye: 20000m, soldeRestant: 30000m, GenieSoft.Domain.Enums.StatutPaiementEleve.Partiel));
+
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var resultatPaiement = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(4, resultatPaiement.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatPaiement.Conflits);
+
+        // Appareil B : synchronise, doit recevoir les 4 entités et les retrouver cohérentes entre elles.
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryEcheancierB = new LocalEcheancierRepository(contexteB);
+        var echeancierRecu = await repositoryEcheancierB.ObtenirParIdAsync(echeancierIdCreeParA, etablissementId, TestContext.Current.CancellationToken);
+        Assert.NotNull(echeancierRecu);
+        Assert.Equal(20000m, echeancierRecu!.MontantPaye);
+        Assert.Equal(30000m, echeancierRecu.Solde);
+        Assert.Equal(GenieSoft.Domain.Enums.StatutEcheancier.Actif, echeancierRecu.Statut);
+
+        var repositoryPaiementB = new LocalPaiementRepository(contexteB);
+        var paiementsRecusParB = await repositoryPaiementB.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+        var paiementRecu = Assert.Single(paiementsRecusParB);
+        Assert.Equal(paiementIdCreeParA, paiementRecu.Id);
+        Assert.Equal(recuIdCreeParA, paiementRecu.RecuId);
+
+        var repositoryRecuB = new LocalRecuRepository(contexteB);
+        var recusRecusParB = await repositoryRecuB.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+        var recuRecu = Assert.Single(recusRecusParB);
+        Assert.Equal($"REC-{suffixe}", recuRecu.NumeroRecu);
+
+        var repositorySyntheseB = new LocalSyntheseFinanciereEleveRepository(contexteB);
+        var synthesesRecuesParB = await repositorySyntheseB.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+        var syntheseRecue = Assert.Single(synthesesRecuesParB);
+        Assert.Equal(30000m, syntheseRecue.SoldeRestant);
+        Assert.Equal(GenieSoft.Domain.Enums.StatutPaiementEleve.Partiel, syntheseRecue.StatutPaiement);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
 }
