@@ -114,4 +114,17 @@ public class EcheancierTests
         Assert.Equal(30000m, echeancier.Solde);
         Assert.Equal(StatutEcheancier.Actif, echeancier.Statut);
     }
+
+    [Fact]
+    public void Constructeur_refuse_un_montant_total_trop_grand()
+    {
+        Assert.Throws<DomainException>(() => new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 10_000_000_000m, null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_montant_total_de_exactement_9_999_999_999_99()
+    {
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 9_999_999_999.99m, null);
+        Assert.Equal(9_999_999_999.99m, echeancier.MontantTotal);
+    }
 }

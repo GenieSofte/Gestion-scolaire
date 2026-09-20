@@ -29,6 +29,8 @@ public sealed class Echeancier : EntiteEtablissement
             throw new DomainException("La période de frais est obligatoire.");
         if (montantTotal <= 0)
             throw new DomainException("Le montant total doit être strictement positif.");
+        if (montantTotal > 9_999_999_999.99m)
+            throw new DomainException("Le montant total ne peut pas dépasser 9 999 999 999,99.");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;
