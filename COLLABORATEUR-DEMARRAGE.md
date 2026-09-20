@@ -118,9 +118,9 @@ sans écran propre dont ces domaines dépendent (StatutEnseignant,
 NiveauClasse, AnneeScolaire, SyntheseFinanciereEleve). Voir section
 6undecies du document d'état pour le détail complet.
 
-**Le lot 3c (reconstruction de l'écran Notes) est implémenté, revu et
-corrigé — fusion dans `main` en attente.** Contrairement aux lots 3a/3b
-(recâblage d'un chemin HTTP existant), `NotesViewModel` était 100% figé
+**Le lot 3c (reconstruction de l'écran Notes) est maintenant terminé et
+fusionné dans `main`.** Contrairement aux lots 3a/3b (recâblage d'un
+chemin HTTP existant), `NotesViewModel` était 100% figé
 (aucune donnée réelle) et a été reconstruit pour de vrai : sélection
 Classe/Matière/Période réelle, liste d'évaluations, formulaire de
 création, saisie de notes par élève. 4 nouvelles paires repository/
@@ -144,11 +144,29 @@ la revue finale) mais à ne pas oublier.
 contenu figé sur un enregistrement unique) avant même que ce lot ne
 démarre. Voir la spec corrigée du 2026-09-20.
 
-**Prochains lots (3d+), pas encore démarrés** : les groupes fonctionnels
-restants des ~27 écrans jamais câblés (Finances, Documents, Portails,
-Divers/Admin, Auth restant — Notes et Emploi du temps sont maintenant
-réglés, l'un construit, l'autre exclu). Je mettrai à jour cette section
-avec la liste exacte des fichiers dès qu'un de ces lots démarre.
+**Le lot 3d (reconstruction de l'écran Finances) est implémenté et revu
+— fusion dans `main` en attente** (revue finale de branche pas encore
+faite). Même ampleur que Notes : `FinancesViewModel` était 100% figé,
+reconstruit pour de vrai — tableau réel des soldes par élève, formulaire
+"Enregistrer un paiement" (2 points d'entrée : bouton d'en-tête avec
+sélection d'élève, action de menu par ligne avec élève déjà déterminé).
+3 nouvelles paires repository/service (ModePaiement, Echeancier,
+Paiement — cette dernière avec `ServicePaiementsLocal.CreerPaiementAsync`,
+qui reproduit la transaction complète du serveur : échéancier + paiement
++ reçu + synthèse financière). Voir section 6terdecies du document d'état
+pour le détail complet, y compris **une vérification qui reste à faire** :
+même limite qu'au lot 3c, aucun agent n'a pu tester interactivement le
+formulaire de paiement (pas d'outil GUI).
+
+Groupes candidats passés en revue pour ce lot, décision documentée en
+section 6terdecies : Documents (4 fiches) et Portails écartés (même
+défaut Fiche) ; `EtatsViewModel`/`TableauDeBordEnseignantViewModel` sont
+des coquilles vides, rien à câbler.
+
+**Prochains lots (3e+), pas encore démarrés** : Documents (écran liste
+seulement, pas les 4 fiches), Statistiques, Parametres, Examens,
+JournalAudit, Auth restant. Je mettrai à jour cette section avec la
+liste exacte des fichiers dès qu'un de ces lots démarre.
 
 **`ElevesFicheViewModel.cs` (et tous les écrans "Fiche" en général, plus
 Emploi du temps depuis le brainstorming du lot 3c) sont hors périmètre
@@ -164,12 +182,13 @@ Les dossiers ci-dessous restent ceux où j'ai travaillé jusqu'ici (sous-projets
 - `src/GenieSoft.Application/Synchronisation/`
 - `src/GenieSoft.Infrastructure/Persistence/` (`GenieSoftDbContext.cs`, `JournalisationServeurInterceptor.cs`, les migrations)
 - `src/GenieSoft.Persistence.Commun/` (configurations EF)
-- `src/GenieSoft.Client/GenieSoft.Client.Data/` (moteur de synchro + tous les `Local*Repository.cs`, y compris ceux du lot 3b : Matiere, Utilisateur (déjà existant), StatutEnseignant, NiveauClasse, AnneeScolaire, Enseignant, Classe, Inscription, Presence, SyntheseFinanciereEleve, et ceux du lot 3c : Evaluation, Note, TypeEvaluation, PeriodeNotation)
-- `src/GenieSoft.Client/GenieSoft.Client/Services/*Local.cs` (tous — `ServiceAuthLocale.cs`, `ServiceSynchronisationArrierePlan.cs`, et tous les `Service*Local.cs` posés aux lots 3a/3b/3c), ainsi que `ServiceAuthentification.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Data/` (moteur de synchro + tous les `Local*Repository.cs`, y compris ceux du lot 3b : Matiere, Utilisateur (déjà existant), StatutEnseignant, NiveauClasse, AnneeScolaire, Enseignant, Classe, Inscription, Presence, SyntheseFinanciereEleve ; ceux du lot 3c : Evaluation, Note, TypeEvaluation, PeriodeNotation ; ceux du lot 3d : ModePaiement, Echeancier, Paiement, Recu)
+- `src/GenieSoft.Client/GenieSoft.Client/Services/*Local.cs` (tous — `ServiceAuthLocale.cs`, `ServiceSynchronisationArrierePlan.cs`, et tous les `Service*Local.cs` posés aux lots 3a/3b/3c/3d), ainsi que `ServiceAuthentification.cs`
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Auth/ConnexionViewModel.cs`, `MainViewModel.cs`
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Eleves/ElevesListeViewModel.cs`, `ElevesNouveauViewModel.cs`
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Matieres/*.cs`, `Utilisateurs/*.cs`, `Enseignants/*.cs`, `Classes/ClassesListeViewModel.cs`, `Classes/ClassesNouveauViewModel.cs`, `Inscriptions/InscriptionsNouveauViewModel.cs`, `Presences/PresencesViewModel.cs`, `TableauDeBordViewModel.cs` (Liste/Nouveau uniquement — pas les "Fiche", toujours hors périmètre)
-- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Notes/NotesViewModel.cs`, `NoteSaisieLigne.cs` (onglet "Saisie des notes" seulement — l'onglet "Bulletins" reste inchangé), `src/GenieSoft.Client/GenieSoft.Client/Views/Notes/NotesView.axaml` (première vue AXAML modifiée par ce sous-projet)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Notes/NotesViewModel.cs`, `NoteSaisieLigne.cs` (onglet "Saisie des notes" seulement — l'onglet "Bulletins" reste inchangé), `src/GenieSoft.Client/GenieSoft.Client/Views/Notes/NotesView.axaml`
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Finances/FinancesViewModel.cs`, `PaiementLigne.cs`, `src/GenieSoft.Client/GenieSoft.Client/Views/Finances/FinancesView.axaml`
 
 **`ServiceAuthLocale.cs` est maintenant branché par défaut en repli**
 (depuis le lot 3a) — `ConnexionViewModel` l'utilise automatiquement si le
@@ -192,10 +211,12 @@ d'état). Ce n'est plus une bonne idée depuis le lot 3a** : le sous-projet
 maintenant câblés en local** (Élèves au lot 3a ; Classes, Enseignants,
 Matières, Présences, Tableau de bord, Utilisateurs, Inscriptions au lot
 3b) — il ne reste plus aucun écran "déjà câblé mais encore en HTTP".
-Restent les écrans jamais câblés du tout hors Notes (déjà fait au lot 3c)
-et Emploi du temps (exclu) — Finances, Documents, Portails, Divers/Admin —
-prévus pour les lots 3d et suivants, pas encore démarrés. Câbler l'un de
-ces écrans en HTTP direct maintenant créerait du travail en double quasi
+Restent les écrans jamais câblés du tout hors Notes (lot 3c) et Finances
+(lot 3d), tous les deux faits, et Emploi du temps/Documents (4 fiches)/
+Portails (exclus, même défaut Fiche) — Documents (écran liste seulement),
+Statistiques, Parametres, Examens, JournalAudit, Auth restant — prévus
+pour les lots 3e et suivants, pas encore démarrés. Câbler l'un de ces
+écrans en HTTP direct maintenant créerait du travail en double quasi
 immédiat, pas seulement "plus tard" comme avant.
 
 **Si tu veux quand même avancer sur un écran non câblé**, le patron le
@@ -273,7 +294,41 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
-- **2026-09-20 (nuit)** (ce commit) — Re-revue ciblée de la vague de
+- **2026-09-20 (nuit)** (ce commit) — Document d'état et journal mis à
+  jour pour la clôture du **lot 3d (reconstruction de l'écran Finances)**,
+  avant de dispatcher la revue finale de branche. Corrige aussi la
+  mention "fusion en attente" du lot 3c dans les deux fichiers — ce lot a
+  bien été fusionné depuis (fast-forward `d823fb1..ca52af1`), l'ancienne
+  mention datait d'avant la fusion et n'avait jamais été mise à jour.
+  Voir section 6terdecies du document d'état pour le détail complet du
+  lot 3d.
+- **2026-09-20 (nuit)** (`6d0a4b2`..`9ee30d4`, 6 commits) — Les 6 tâches
+  du lot 3d, dans l'ordre : `6d0a4b2` (ModePaiement), `277a822`
+  (Echeancier), `5c052f5` (Paiement+Recu — la transaction la plus
+  complexe de tout le sous-projet 3 jusqu'ici : `CreerPaiementAsync`
+  reproduit fidèlement `CreerPaiementHandler` serveur en une seule
+  transaction locale sur 4 entités), `7e54bfc` (reconstruction de
+  `FinancesViewModel.cs`/`PaiementLigne.cs`), `1197ccc` (câblage de
+  `FinancesView.axaml`, amendé une fois après la revue — voir plus bas),
+  `9ee30d4` (preuve bout-en-bout). Chaque tâche revue individuellement.
+  Décisions/incidents notables : Tâche 3 — ordre exact des opérations
+  (mutation de l'échéancier avant toute création d'entité, re-lecture de
+  tous les échéanciers de l'élève pour le recalcul, un seul
+  `SaveChangesAsync`) revérifié ligne par ligne contre le vrai handler
+  serveur, aucun écart. Tâche 5 — un vrai bug trouvé : la colonne
+  "Échéance" du tableau restait liée au `DateTime?` brut au lieu de la
+  chaîne formatée `EcheanceLibelle` construite exactement pour cette
+  colonne à la Tâche 4 — l'implémenteur l'avait honnêtement signalé sans
+  le corriger (hors périmètre déclaré de sa tâche), la revue a jugé que
+  c'était bien un oubli du plan à corriger, pas un hors-périmètre légitime
+  — corrigé par une reprise ciblée du même agent, amendée dans le même
+  commit, re-revue confirmant le correctif sans régression. Validation de
+  bornes (4ᵉ récurrence de la classe de bug des lots 3a/3b/3c) posée dès
+  l'écriture du plan cette fois, pas découverte après coup par la revue
+  finale : ModePaiement, Echeancier, Paiement, Recu ont chacun leurs
+  bornes réelles (longueurs de chaînes, plafonds `decimal`) mirroriées
+  exactement sur la configuration EF partagée, TDD complet sur chacune.
+- **2026-09-20 (nuit)** (`ca52af1`) — Re-revue ciblée de la vague de
   correction `f1c84d2` : **approuvée sans réserve**, aucune régression.
   Points vérifiés indépendamment (pas seulement le rapport de
   l'implémenteur) : la borne `999.99` colle exactement à la sémantique

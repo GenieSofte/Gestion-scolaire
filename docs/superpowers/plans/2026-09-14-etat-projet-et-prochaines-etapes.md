@@ -1296,7 +1296,7 @@ synchro non durci) — à trancher avant le prochain lot qui câble une
 sous-projet 3** (même défaut que les écrans Fiche) avant que ce lot ne
 démarre — voir la spec corrigée du 2026-09-20.
 
-## 6duodecies. Étape 6, sous-projet 3, lot 3c (reconstruction de l'écran Notes) — implémentation + revue finale + vague de correction terminées, fusion dans `main` en attente (2026-09-20)
+## 6duodecies. Étape 6, sous-projet 3, lot 3c (reconstruction de l'écran Notes) — TERMINÉ et fusionné dans `main` (2026-09-20)
 
 **Spec** : `docs/superpowers/specs/2026-09-20-lot-3c-notes-evaluations-design.md`.
 **Plan exécuté** : `docs/superpowers/plans/2026-09-20-lot-3c-notes-evaluations.md`
@@ -1431,17 +1431,114 @@ un lot futur** :
   positionné côté serveur. Ni bloquant pour la synchro, ni trivial à
   corriger sans décision de conception sur le comportement voulu.
 
-**Prochaine étape** : lots 3d+ (Finances, Documents, Portails, Divers/Admin,
-Auth restant — les groupes fonctionnels restants des ~27 écrans jamais
-câblés ; Notes et Emploi du temps sont maintenant réglés, l'un construit,
-l'autre exclu), groupés par domaine fonctionnel à l'écriture de chaque
-plan — voir section 4 de la spec du sous-projet 3. **Avant de considérer
-le lot 3c pleinement clos** : faire la passe de vérification interactive
-manuelle de l'écran Notes décrite ci-dessus — non bloquante pour la
-fusion (jugement explicite de la revue finale) mais toujours à faire. La
-coordination avec le collègue sur les zones de travail (section 3/4 de
-`COLLABORATEUR-DEMARRAGE.md`) doit être revue avant de démarrer un
-nouveau lot, comme à chaque lot précédent.
+**Prochaine étape (à l'époque)** : lots 3d+ — voir section 6terdecies
+ci-dessous, lot 3d (Finances) maintenant terminé. **Reste toujours à
+faire, non bloquant pour aucune fusion (jugement explicite de la revue
+finale)** : la passe de vérification interactive manuelle de l'écran
+Notes décrite ci-dessus.
+
+## 6terdecies. Étape 6, sous-projet 3, lot 3d (reconstruction de l'écran Finances) — implémentation + 6 tâches revues terminées, revue finale de branche en attente (2026-09-20)
+
+**Spec** : `docs/superpowers/specs/2026-09-20-lot-3d-finances-design.md`.
+**Plan exécuté** : `docs/superpowers/plans/2026-09-20-lot-3d-finances.md`
+(6 tâches), via `subagent-driven-development` dans un worktree dédié
+(`worktree-lot-3d-finances`).
+
+**Groupes candidats passés en revue avant de choisir celui-ci** : Documents
+(4 fiches Bulletin/CarteScolaire/Certificat/Recu) et Portails
+(Élève/Parent) écartés — même défaut que les écrans Fiche déjà exclus
+(un seul enregistrement fictif figé, aucune navigation avec passage de
+paramètre). `EtatsViewModel`/`TableauDeBordEnseignantViewModel` sont des
+coquilles vides (contenu 100 % XAML statique), rien à câbler. Finances
+retenu : écran liste (pas de défaut Fiche), entités déjà généralisées
+dans le moteur de synchro au sous-projet 2.
+
+**Ce qui a été construit** :
+1. **3 nouvelles paires repository/service** : `ModePaiement` (référence
+   hybride, même patron que `TypeEvaluation`), `Echeancier` (référence
+   simple par établissement, lecture seule dans ce lot), `Paiement`
+   (lecture + création — `ServicePaiementsLocal.CreerPaiementAsync`
+   reproduit fidèlement `CreerPaiementHandler` serveur : applique le
+   paiement sur l'échéancier — refuse un surpaiement —, crée le paiement
+   et son reçu, recalcule la synthèse financière de l'élève, le tout dans
+   une seule transaction locale). Un `LocalRecuRepository` (`Client.Data`)
+   existe aussi, composé uniquement en interne par `ServicePaiementsLocal`
+   — aucune façade `Client.Services` publique pour `Recu`, aucun écran
+   n'en a besoin dans ce lot. Réutilisation telle quelle de
+   `ISyntheseFinanciereRepository`/`ServiceSynthesesFinancieresLocal`
+   (déjà local depuis le lot 3b) pour les cartes de stats et les colonnes
+   Payé/Dû/Solde/Statut du tableau.
+2. **`FinancesViewModel` entièrement reconstruit** : tableau réel (une
+   ligne par élève, jointure Synthèse+Élève+Inscription+Classe+Année
+   scolaire — la classe courante d'un élève est résolue en prenant
+   l'inscription dont l'année a la date de début la plus récente, aucun
+   signal "année en cours" n'existe ailleurs dans le client), formulaire
+   "Enregistrer un paiement" avec deux points d'entrée (bouton d'en-tête
+   avec sélection d'élève, action de menu par ligne avec élève déjà
+   déterminé). Statut affiché : adopte directement l'enum du domaine
+   (`StatutPaiementEleveApi` — À jour/Partiel/En retard/Soldé) plutôt que
+   l'ancien vocabulaire à 3 valeurs inventées de l'écran.
+3. **`FinancesView.axaml` câblé** : bouton d'en-tête et action de menu par
+   ligne réellement câblés, badge à 4 états, chargement/erreur affichés
+   (même patron que `PresencesView.axaml`/`NotesView.axaml`), formulaire
+   de paiement inline ajouté. Un vrai bug trouvé et corrigé pendant la
+   revue (pas par l'implémenteur, qui l'avait honnêtement signalé sans le
+   corriger, hors périmètre déclaré de sa tâche) : la colonne "Échéance"
+   du tableau restait liée à `PaiementLigne.Echeance` (un `DateTime?` brut)
+   au lieu de `EcheanceLibelle` (la chaîne calculée construite exactement
+   pour cette colonne, "Réglée" ou une date formatée) — un oubli du plan
+   lui-même, pas de l'implémenteur ; corrigé par une reprise ciblée du
+   même agent, amendée dans le même commit.
+
+**Limite de vérification assumée, comme au lot 3c** : aucun agent n'a pu
+tester interactivement le formulaire de paiement (pas d'outil GUI) —
+vérification de compilation (*compiled bindings* `x:DataType`) + relecture
+manuelle exhaustive de chaque chemin de binding à la place. Risques
+résiduels explicitement non couverts : mise en page réelle, bascule
+`IsVisible` à l'exécution (formulaire ouvert/fermé,
+`AffichageChampEleve`), aller-retour `NumericUpDown`/`decimal?`,
+fiabilité de `ComboBox.SelectedItem` par égalité de référence après un
+rechargement de liste.
+
+**Décision de portée assumée, pas un oubli** : `ServicePaiementsLocal.
+CreerPaiementAsync` ne revérifie pas l'existence de l'élève ni du mode de
+paiement (le serveur le fait, défense en profondeur d'un point d'entrée
+HTTP public) — l'échéancier et le mode de paiement viennent tous deux de
+collections déjà chargées localement par le ViewModel, jamais d'un ID
+arbitraire, même choix de portée que `CreerNoteAsync`/`CreerEvaluationAsync`
+au lot 3c. Le formulaire garantit structurellement qu'un échéancier
+affiché appartient toujours à l'élève sélectionné (liste filtrée par
+élève dès l'ouverture du formulaire).
+
+**Revues** : les 6 tâches approuvées (Task 5 avec une correction ciblée
+avant approbation finale, voir ci-dessus). Vérification approfondie
+notable : la Tâche 3 (`Paiement`+`Recu`, la transaction la plus complexe
+de tout le sous-projet 3 jusqu'ici) a eu son ordre exact d'opérations
+revérifié ligne par ligne contre le vrai `CreerPaiementHandler` serveur
+(mutation de l'échéancier AVANT toute création d'entité, re-lecture de
+TOUS les échéanciers de l'élève pour le recalcul plutôt que réutilisation
+du seul échéancier déjà en mémoire, un seul `SaveChangesAsync` final) —
+aucun écart trouvé.
+
+**4ᵉ récurrence de la classe de bug déjà trouvée aux lots 3a/3b/3c**
+(validation de bornes manquante côté domaine, SQLite ne l'impose pas,
+Postgres si) — mais cette fois **posée dès l'écriture du plan, pas
+découverte après coup par une revue finale** : `ModePaiement`
+(`Code`≤50/`Libelle`≤150), `Echeancier` (`MontantTotal`≤9 999 999 999,99),
+`Paiement` (`Montant`≤9 999 999 999,99, `ReferenceTransaction`≤100),
+`Recu` (`NumeroRecu`≤50, `Montant`≤9 999 999 999,99, `Motif`≤250) ont
+toutes leurs bornes ajoutées directement dans les Tâches 1-3, TDD complet
+(RED avant GREEN sur chacune). Reste ouvert, comme toujours : la question
+systémique de savoir si cette classe de bug mérite un correctif
+structurel plutôt qu'un mirroring manuel lot par lot.
+
+**Aucun point de vigilance hérité des lots précédents résolu dans ce
+lot** — tous restent ouverts (sections 6decies/6undecies/6duodecies).
+
+**Prochaine étape** : revue finale de branche (modèle le plus capable),
+puis lots 3e+ (Documents liste seule, Statistiques, Parametres, Examens,
+JournalAudit, Auth restant — voir la revue des groupes candidats
+ci-dessus) — pas encore démarrés.
 
 ## 7. Fichiers de référence
 
