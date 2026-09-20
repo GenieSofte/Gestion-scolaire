@@ -244,7 +244,24 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
-- **2026-09-20** (ce commit) — Document d'état et journal mis à jour pour
+- **2026-09-20** (ce commit) — Document d'état et journal mis à jour
+  après la vague de correction issue de la revue finale du **lot 3b**,
+  avant de fusionner la branche. Écart réel trouvé et corrigé (même
+  mécanisme qu'au lot 3a) : `Classe`/`Matiere`/`Enseignant`/`Utilisateur`
+  n'imposaient aucune limite de longueur alors que la config EF partagée
+  en déclare — un champ trop long pouvait bloquer silencieusement toute
+  la synchro de l'appareil. Corrigé (`f66d454`). Deux points de vigilance
+  restants documentés pour le lot 3c, en particulier le risque de
+  collision inter-appareils sur `Utilisateur` (noms d'utilisateur tirés
+  d'un vocabulaire partagé restreint, plus probable qu'un matricule
+  élève) — voir section 6undecies du document d'état.
+- **2026-09-20** (`f66d454`) — Vague de correction issue de la revue
+  finale du lot 3b : 10 contrôles de longueur ajoutés aux constructeurs
+  de `Classe`/`Matiere`/`Enseignant`/`Utilisateur` (mêmes limites que les
+  validateurs serveur), plus la contrainte `Classe.Capacite > 0` trouvée
+  manquante au même moment. Revue ciblée : approuvée sans réserve, chaque
+  limite revérifiée indépendamment contre le code réel.
+- **2026-09-20** — Document d'état et journal mis à jour pour
   la clôture du **lot 3b (domaines HTTP restants)**, avant de dispatcher
   la revue finale de branche. 8 tâches : Matières, Utilisateurs
   (repository local déjà existant depuis l'étape 5, seul le service

@@ -1233,16 +1233,63 @@ strictement le mot anglais "Task" dans les titres — détecté au premier
 appel de `task-brief`, corrigé sur les 8 titres avant de dispatcher la
 Tâche 1, aucun contenu perdu.
 
+**Revue finale de branche (modèle le plus capable) — un écart réel trouvé
+et corrigé avant fusion, exactement le même mécanisme que celui déjà
+trouvé et corrigé au lot 3a** : `Classe`, `Matiere`, `Enseignant` et
+`Utilisateur` (4 des 6 entités avec un chemin de création dans ce lot)
+n'imposaient aucune limite de longueur alors que la configuration EF
+partagée (client + serveur) en déclare — `HasMaxLength`, ignorée
+silencieusement par SQLite, respectée par Postgres. Un champ trop long
+saisi dans l'un des écrans concernés (ex. "Téléphone" sur Enseignants,
+30 caractères max côté serveur, aucune limite ni côté vue ni côté
+constructeur) s'enregistrait localement sans erreur, puis bloquait
+silencieusement toute la synchro de l'appareil (push ET pull) dès le
+premier cycle de synchronisation en tâche de fond. `Inscription` et
+`Presence` n'ont aucune colonne textuelle à longueur limitée — non
+concernés. **Corrigé** : 10 contrôles de longueur ajoutés aux 4
+constructeurs (mêmes limites que les validateurs `Creer*Validator`
+serveur), plus la contrainte `Classe.Capacite > 0` trouvée manquante au
+même moment. Vague de correction dédiée, un seul commit, re-revue ciblée
+approuvée sans réserve (chaque limite revérifiée indépendamment
+octet-pour-octet contre le code réel).
+
+**Nouveaux points de vigilance relevés par la revue finale, sciemment non
+corrigés en code dans cette passe — à trancher avant ou pendant le lot
+3c, puisque chaque domaine supplémentaire câblé reproduit le même
+mécanisme** :
+1. **`Utilisateur` est un cas de collision inter-appareils plus probable
+   qu'`Eleve.NumeroMatricule` ne l'était** — les noms d'utilisateur sont
+   tirés d'un vocabulaire partagé restreint ("directeur", "adjoint",
+   "secrétaire"...), contrairement aux matricules qui sont typiquement
+   distincts par appareil. Deux appareils hors ligne créant chacun le
+   même nom d'utilisateur produiront un rejet de push au moment de la
+   synchro — un scénario réaliste, pas seulement théorique. Le contrôle
+   de doublon côté client (`ServiceUtilisateursLocal.ObtenirParNomUtilisateurAsync`)
+   ne protège que contre une course sur le **même** appareil, jamais
+   entre deux appareils différents. C'est un angle nouveau et plus aigu
+   du même problème déjà identifié au lot 3a (absence de mise en
+   quarantaine des rejets de push dans `MoteurSynchronisation`) — pas un
+   nouveau problème en soi, mais une raison supplémentaire de le traiter
+   avant que d'autres domaines à fort risque de collision ne s'ajoutent.
+2. **La boucle d'enregistrement de présences (`PresencesViewModel`)
+   ouvre un nouveau `GenieSoftLocalDbContext` (avec son propre
+   `EnsureCreated`) à chaque élève de la classe**, et l'opération n'est
+   pas atomique (un échec à mi-parcours laisse une partie de la classe
+   enregistrée). Comportement identique au chemin HTTP précédent — pas
+   une régression — mais à durcir avant que le lot 3c ne multiplie les
+   écritures par lot.
+
 **Points de vigilance hérités du lot 3a, toujours ouverts, non traités
 dans ce lot non plus** (voir section 6decies pour le détail complet) :
 absence de mise en quarantaine des rejets de push dans
-`MoteurSynchronisation`, historique de changement de statut d'élève non
-répliqué sur le chemin local, curseur de synchro non persisté entre
-redémarrages, écriture de fichier non protégée au démarrage,
-`EnsureCreated` sans migration client. **Ce lot en augmente mathématiquement
-le risque** (11 nouvelles paires repository/service de plus utilisant le
-même moteur de synchro non durci) sans en résoudre aucun — à trancher
-avant le prochain lot qui câble une écriture fréquente/à fort volume.
+`MoteurSynchronisation` (voir point 1 ci-dessus pour un angle aggravant
+nouveau), historique de changement de statut d'élève non répliqué sur le
+chemin local, curseur de synchro non persisté entre redémarrages,
+écriture de fichier non protégée au démarrage, `EnsureCreated` sans
+migration client. **Ce lot en augmente mathématiquement le risque** (11
+nouvelles paires repository/service de plus utilisant le même moteur de
+synchro non durci) — à trancher avant le prochain lot qui câble une
+écriture fréquente/à fort volume.
 
 **Prochaine étape** : lots 3c+ (les ~27 écrans jamais câblés — Finances,
 Notes, Documents, Emploi du temps, Portails, Divers/Admin), groupés par
