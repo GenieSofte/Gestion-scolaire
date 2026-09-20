@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Enseignants;
 
@@ -143,7 +144,7 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
     private void MarquerModifie() => StatutFormulaire = "Modifications non enregistrées";
 
     public EnseignantsNouveauViewModel()
-        : this(new ServiceEnseignants(), new ServiceStatutsEnseignants(), new ServiceMatieres())
+        : this(new ServiceEnseignantsLocal(), new ServiceStatutsEnseignantsLocal(), new ServiceMatieresLocal())
     {
     }
 
@@ -264,6 +265,10 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
             StatutFormulaire = "Enseignant ajouté avec succès.";
         }
         catch (AppelApiEchoueException ex)
+        {
+            StatutFormulaire = ex.Message;
+        }
+        catch (DomainException ex)
         {
             StatutFormulaire = ex.Message;
         }
