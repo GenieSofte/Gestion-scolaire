@@ -559,4 +559,48 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    [Fact]
+    public async Task Une_classe_creee_via_le_repository_local_se_synchronise_et_reste_lisible_par_le_repository()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseNiveau = await client.PostAsJsonAsync("/api/niveaux-classes", new CreerNiveauClasseRequeteApi($"Niveau-{suffixe}", Cycle.College), TestContext.Current.CancellationToken);
+        reponseNiveau.EnsureSuccessStatusCode();
+        var niveauClasseId = await reponseNiveau.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseAnnee = await client.PostAsJsonAsync("/api/annees-scolaires", new CreerAnneeScolaireRequeteApi($"Annee-{suffixe}", new DateTime(2025, 9, 1), new DateTime(2026, 6, 30)), TestContext.Current.CancellationToken);
+        reponseAnnee.EnsureSuccessStatusCode();
+        var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var repositoryA = new LocalClasseRepository(contexteA);
+        var classe = new GenieSoft.Domain.Entities.Classe(etablissementId, $"6A-{suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General);
+        var classeIdCreeParA = classe.Id;
+        repositoryA.Ajouter(classe);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryB = new LocalClasseRepository(contexteB);
+        var classesRecuesParB = await repositoryB.ObtenirToutesAsync(etablissementId, TestContext.Current.CancellationToken);
+        var classeRecue = Assert.Single(classesRecuesParB);
+        Assert.Equal(classeIdCreeParA, classeRecue.Id);
+        Assert.Equal($"6A-{suffixe}", classeRecue.Nom);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
 }

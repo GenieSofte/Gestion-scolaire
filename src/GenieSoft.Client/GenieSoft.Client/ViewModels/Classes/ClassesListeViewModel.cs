@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Classes;
 
@@ -60,7 +61,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial bool GroupeLyceeVisible { get; set; }
 
-    public ClassesListeViewModel() : this(new ServiceClasses())
+    public ClassesListeViewModel() : this(new ServiceClassesLocal())
     {
     }
 
@@ -113,6 +114,10 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
             };
         }
         catch (AppelApiEchoueException ex)
+        {
+            ErreurChargement = ex.Message;
+        }
+        catch (DomainException ex)
         {
             ErreurChargement = ex.Message;
         }

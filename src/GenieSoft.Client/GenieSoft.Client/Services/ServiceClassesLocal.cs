@@ -1,0 +1,41 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using GenieSoft.Client.Configuration;
+using GenieSoft.Client.Data;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Enums;
+
+namespace GenieSoft.Client.Services;
+
+/// <summary>Implémentation locale (SQLite) d'IClasseRepository, en remplacement de ServiceClasses (HTTP).</summary>
+public sealed class ServiceClassesLocal : IClasseRepository
+{
+    public async Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalClasseRepository(contexte);
+        var classes = await repository.ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
+
+        return classes.Select(c => new ClasseApiDto(
+            c.Id, c.Nom, c.NiveauClasseId, c.FiliereId, c.AnneeScolaireId, c.Capacite,
+            (CycleApi)c.Cycle, (TypeEnseignementApi)c.TypeEnseignement)).ToList();
+    }
+
+    public async Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalClasseRepository(contexte);
+        var classe = new Classe(
+            ConfigurationClient.Actuelle.EtablissementId,
+            requete.Nom, requete.NiveauClasseId, requete.AnneeScolaireId,
+            (Cycle)requete.Cycle, (TypeEnseignement)requete.TypeEnseignement, requete.FiliereId, requete.Capacite);
+
+        repository.Ajouter(classe);
+        await contexte.SaveChangesAsync(ct);
+
+        return classe.Id;
+    }
+}
