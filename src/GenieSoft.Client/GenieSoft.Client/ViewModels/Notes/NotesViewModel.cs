@@ -1,151 +1,439 @@
+using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Notes;
 
 /// <summary>
-/// Alimente NotesView : le contenu de &lt;main class="main-content"&gt; de
-/// notes.html (lignes 76-357), à 2 onglets — "Saisie des notes" (:90-296) et
-/// "Bulletins" (:298-354). Un seul ViewModel pour les deux, même convention
-/// qu'ElevesFicheViewModel/PresencesViewModel (Phase F2). La sidebar (lignes
-/// 16-69) est hors périmètre — portée par AppShell, qui enveloppe cette vue
-/// dans MainViewModel.
+/// Alimente NotesView : le contenu à 2 onglets — "Saisie des notes"
+/// (reconstruit dans ce lot pour fonctionner réellement, voir la spec
+/// 2026-09-20-lot-3c-notes-evaluations-design.md) et "Bulletins" (inchangé,
+/// hors périmètre de ce lot — voir ConstruireLignesBulletins ci-dessous).
 ///
-/// Onglet "Saisie des notes" : la vraie différence de fond avec Présences
-/// (Phase F2) — le ComboBox Classe/Matière/Période sont liés pour un
-/// comportement de champ ordinaire (rien d'autre n'en dépend), mais la
-/// moyenne pondérée de chaque NoteEleveLigne ET le résumé de classe
-/// (grade-summary) sont RÉELLEMENT recalculés à chaque note saisie —
-/// reproduisant recalcRow/recalcSummary (notes.html:449-473), PAS un texte
-/// littéral comme le grade-summary de Présences. Le modal "Nouvelle
-/// évaluation" (colonne dynamique) est hors périmètre : les coefficients
-/// 1/1/2 sont donc FIXES ici, jamais lus depuis l'en-tête.
-///
-/// Onglet "Bulletins" : Banner + 3 StatCard + tableau "Génération par
-/// classe" (ItemsControl, 11 lignes fixes, PAS de ListBox — collection trop
-/// petite pour le verrou D2, même raisonnement que ClassesListeView). Aucun
-/// bouton n'est câblé (génération réelle hors périmètre).
+/// Onglet "Saisie des notes" — flux réel : Classe/Matière/Période pilotent
+/// une vraie liste d'évaluations (ObtenirEvaluationsAsync, filtrée côté
+/// client par les 3 identifiants sélectionnés — aucun filtre de ce type
+/// n'existe côté Api). Choisir une évaluation bascule en mode saisie : une
+/// ligne par élève inscrit dans la classe pour l'année scolaire de la
+/// période sélectionnée (même croisement Inscription+Élève que
+/// PresencesViewModel), avec la note déjà enregistrée pré-remplie si elle
+/// existe. "Nouvelle évaluation" est un formulaire local (pas un modal) —
+/// nom/type/enseignant/coefficient/note max/date, créé via
+/// ServiceEvaluationsLocal.
 /// </summary>
 public partial class NotesViewModel : ViewModelBase
 {
-    // ---------- Onglet "Saisie des notes" ----------
+    private readonly IClasseRepository _serviceClasses;
+    private readonly IMatiereRepository _serviceMatieres;
+    private readonly IPeriodeNotationRepository _servicePeriodesNotation;
+    private readonly IEleveRepository _serviceEleves;
+    private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly IEnseignantRepository _serviceEnseignants;
+    private readonly ITypeEvaluationRepository _serviceTypesEvaluation;
+    private readonly IEvaluationRepository _serviceEvaluations;
+    private readonly INoteRepository _serviceNotes;
 
-    /// <summary>ComboBox "Classe" (notes.html:95-101, 11 options, mêmes
-    /// libellés que ClassesListeView/Présences) — "3ème A" (:99) sélectionnée,
-    /// 7e option donc index 6.</summary>
+    private IReadOnlyList<EleveApiDto> _eleves = [];
+    private IReadOnlyList<InscriptionApiDto> _inscriptions = [];
+    private IReadOnlyList<EvaluationApiDto> _evaluationsToutes = [];
+    private IReadOnlyList<NoteApiDto> _notesToutes = [];
+
+    // ---------- Chargement initial ----------
+
     [ObservableProperty]
-    public partial int ClasseIndex { get; set; } = 6;
+    [NotifyPropertyChangedFor(nameof(EstPret))]
+    public partial bool EstChargement { get; set; } = true;
 
-    /// <summary>ComboBox "Matière" (notes.html:108-118, 10 options, mêmes
-    /// libellés que MatieresListeView) — "Mathématiques" (:109) sélectionnée,
-    /// 1ère option donc index 0.</summary>
     [ObservableProperty]
-    public partial int MatiereIndex { get; set; }
+    [NotifyPropertyChangedFor(nameof(EstPret))]
+    [NotifyPropertyChangedFor(nameof(AErreur))]
+    public partial string? ErreurChargement { get; set; }
 
-    /// <summary>ComboBox "Période" (notes.html:127-129) — "Trimestre 1"
-    /// sélectionnée, index 0.</summary>
+    public bool EstPret => !EstChargement && ErreurChargement is null;
+    public bool AErreur => ErreurChargement is not null;
+
+    // ---------- Sélection Classe/Matière/Période ----------
+
+    public ObservableCollection<ClasseApiDto> ClassesDisponibles { get; } = [];
+    public ObservableCollection<MatiereApiDto> MatieresDisponibles { get; } = [];
+    public ObservableCollection<PeriodeNotationApiDto> PeriodesDisponibles { get; } = [];
+
     [ObservableProperty]
-    public partial int PeriodeIndex { get; set; }
+    public partial ClasseApiDto? ClasseSelectionnee { get; set; }
 
-    public ObservableCollection<NoteEleveLigne> LignesNotes { get; } = ConstruireLignesNotes();
-
-    /// <summary>"Moyenne affichée X / 20" (notes.html:287, gs-moyenne) —
-    /// RECALCULÉ (recalcSummary, :466-473), moyenne des Moyenne non-nulles
-    /// des 10 lignes. .toFixed(1) SANS retirer le ".0" final (:470),
-    /// contrairement à Max/Min ci-dessous.</summary>
     [ObservableProperty]
-    public partial string MoyenneAffichee { get; set; } = string.Empty;
+    public partial MatiereApiDto? MatiereSelectionnee { get; set; }
 
-    /// <summary>"Note la plus haute Y / 20" (:288, gs-max) — max des Moyenne
-    /// non-nulles, ".0" final retiré (:471, replace(/\.0$/, '')) : "17 / 20",
-    /// pas "17,0 / 20".</summary>
     [ObservableProperty]
-    public partial string NoteMaxAffichee { get; set; } = string.Empty;
+    public partial PeriodeNotationApiDto? PeriodeSelectionnee { get; set; }
 
-    /// <summary>"Note la plus basse Z / 20" (:289, gs-min) — min des Moyenne
-    /// non-nulles, même règle de troncature que Max.</summary>
+    partial void OnClasseSelectionneeChanged(ClasseApiDto? value) => RafraichirEvaluationsDisponibles();
+    partial void OnMatiereSelectionneeChanged(MatiereApiDto? value) => RafraichirEvaluationsDisponibles();
+    partial void OnPeriodeSelectionneeChanged(PeriodeNotationApiDto? value) => RafraichirEvaluationsDisponibles();
+
+    // ---------- Liste des évaluations (mode "liste") ----------
+
+    public ObservableCollection<EvaluationApiDto> EvaluationsDisponibles { get; } = [];
+
     [ObservableProperty]
-    public partial string NoteMinAffichee { get; set; } = string.Empty;
+    public partial string TexteEvaluations { get; set; } = string.Empty;
 
-    // ---------- Onglet "Bulletins" ----------
+    // ---------- Formulaire "Nouvelle évaluation" ----------
+
+    [ObservableProperty]
+    public partial bool EstFormulaireOuvert { get; set; }
+
+    public ObservableCollection<TypeEvaluationApiDto> TypesEvaluationDisponibles { get; } = [];
+    public ObservableCollection<EnseignantApiDto> EnseignantsDisponibles { get; } = [];
+
+    [ObservableProperty]
+    public partial string NouveauNom { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? NouveauNomErreur { get; set; }
+
+    [ObservableProperty]
+    public partial TypeEvaluationApiDto? NouveauTypeSelectionne { get; set; }
+
+    [ObservableProperty]
+    public partial string? NouveauTypeErreur { get; set; }
+
+    [ObservableProperty]
+    public partial EnseignantApiDto? NouvelEnseignantSelectionne { get; set; }
+
+    [ObservableProperty]
+    public partial string? NouvelEnseignantErreur { get; set; }
+
+    [ObservableProperty]
+    public partial decimal? NouveauCoefficient { get; set; }
+
+    [ObservableProperty]
+    public partial decimal? NouvelleNoteMaximale { get; set; }
+
+    [ObservableProperty]
+    public partial DateTimeOffset? NouvelleDateEvaluation { get; set; } = DateTimeOffset.Now.Date;
+
+    [ObservableProperty]
+    public partial string? NouvelleDateErreur { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstCreationEnCours { get; set; }
+
+    [ObservableProperty]
+    public partial string StatutFormulaireEvaluation { get; set; } = string.Empty;
+
+    // ---------- Mode saisie ----------
+
+    [ObservableProperty]
+    public partial EvaluationApiDto? EvaluationSelectionnee { get; set; }
+
+    public ObservableCollection<NoteSaisieLigne> LignesSaisie { get; } = [];
+
+    [ObservableProperty]
+    public partial bool EstEnregistrementSaisieEnCours { get; set; }
+
+    [ObservableProperty]
+    public partial string StatutSaisie { get; set; } = string.Empty;
+
+    // ---------- Onglet "Bulletins" (inchangé) ----------
 
     public ObservableCollection<ClasseBulletinLigne> LignesBulletins { get; } = ConstruireLignesBulletins();
 
     public NotesViewModel()
+        : this(
+            new ServiceClassesLocal(), new ServiceMatieresLocal(), new ServicePeriodesNotationLocal(),
+            new ServiceElevesLocal(), new ServiceInscriptionsLocal(), new ServiceEnseignantsLocal(),
+            new ServiceTypesEvaluationLocal(), new ServiceEvaluationsLocal(), new ServiceNotesLocal())
     {
-        foreach (var ligne in LignesNotes)
-        {
-            // Même patron que PresencesViewModel s'abonnant à
-            // AbsenceLigne.PropertyChanged : MoyenneValeur change dès qu'une
-            // des 3 notes change (NotifyPropertyChangedFor sur NoteEleveLigne),
-            // ce qui suffit à déclencher le recalcul du résumé de classe.
-            ligne.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName == nameof(NoteEleveLigne.MoyenneValeur)) RecalculerResume();
-            };
-        }
-
-        RecalculerResume();
     }
 
-    /// <summary>Reproduit recalcSummary (notes.html:466-473) sur les moyennes
-    /// non-nulles des 10 lignes de démonstration.</summary>
-    private void RecalculerResume()
+    public NotesViewModel(
+        IClasseRepository serviceClasses, IMatiereRepository serviceMatieres, IPeriodeNotationRepository servicePeriodesNotation,
+        IEleveRepository serviceEleves, IInscriptionRepository serviceInscriptions, IEnseignantRepository serviceEnseignants,
+        ITypeEvaluationRepository serviceTypesEvaluation, IEvaluationRepository serviceEvaluations, INoteRepository serviceNotes)
     {
-        var moyennes = LignesNotes
-            .Select(l => l.MoyenneValeur)
-            .Where(m => m is not null)
-            .Select(m => m!.Value)
-            .ToList();
+        _serviceClasses = serviceClasses;
+        _serviceMatieres = serviceMatieres;
+        _servicePeriodesNotation = servicePeriodesNotation;
+        _serviceEleves = serviceEleves;
+        _serviceInscriptions = serviceInscriptions;
+        _serviceEnseignants = serviceEnseignants;
+        _serviceTypesEvaluation = serviceTypesEvaluation;
+        _serviceEvaluations = serviceEvaluations;
+        _serviceNotes = serviceNotes;
+        _ = ChargerDonneesInitialesAsync();
+    }
 
-        if (moyennes.Count == 0)
+    private async Task ChargerDonneesInitialesAsync()
+    {
+        EstChargement = true;
+        ErreurChargement = null;
+
+        if (!SessionUtilisateur.EstConnecte)
         {
-            MoyenneAffichee = "— / 20";
-            NoteMaxAffichee = "— / 20";
-            NoteMinAffichee = "— / 20";
+            ErreurChargement = "Vous devez être connecté pour consulter les notes.";
+            EstChargement = false;
             return;
         }
 
-        MoyenneAffichee = $"{FormaterUneDecimale(moyennes.Average())} / 20";
-        NoteMaxAffichee = $"{FormaterSansZeroFinal(moyennes.Max())} / 20";
-        NoteMinAffichee = $"{FormaterSansZeroFinal(moyennes.Min())} / 20";
+        try
+        {
+            var classes = await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
+            var matieres = await _serviceMatieres.ObtenirMatieresAsync(CancellationToken.None);
+            var periodes = await _servicePeriodesNotation.ObtenirPeriodesNotationAsync(CancellationToken.None);
+            _eleves = await _serviceEleves.ObtenirElevesAsync(CancellationToken.None);
+            _inscriptions = await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None);
+            var enseignants = await _serviceEnseignants.ObtenirEnseignantsAsync(CancellationToken.None);
+            var typesEvaluation = await _serviceTypesEvaluation.ObtenirTypesEvaluationAsync(CancellationToken.None);
+            _evaluationsToutes = await _serviceEvaluations.ObtenirEvaluationsAsync(CancellationToken.None);
+            _notesToutes = await _serviceNotes.ObtenirNotesAsync(CancellationToken.None);
+
+            ClassesDisponibles.Clear();
+            foreach (var classe in classes) ClassesDisponibles.Add(classe);
+
+            MatieresDisponibles.Clear();
+            foreach (var matiere in matieres) MatieresDisponibles.Add(matiere);
+
+            PeriodesDisponibles.Clear();
+            foreach (var periode in periodes) PeriodesDisponibles.Add(periode);
+
+            EnseignantsDisponibles.Clear();
+            foreach (var enseignant in enseignants.Where(e => e.Actif)) EnseignantsDisponibles.Add(enseignant);
+
+            TypesEvaluationDisponibles.Clear();
+            foreach (var type in typesEvaluation) TypesEvaluationDisponibles.Add(type);
+
+            EstChargement = false;
+            ClasseSelectionnee = ClassesDisponibles.FirstOrDefault();
+            MatiereSelectionnee = MatieresDisponibles.FirstOrDefault();
+            PeriodeSelectionnee = PeriodesDisponibles.FirstOrDefault();
+            if (ClasseSelectionnee is null || MatiereSelectionnee is null || PeriodeSelectionnee is null)
+                RafraichirEvaluationsDisponibles();
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurChargement = ex.Message;
+            EstChargement = false;
+        }
+        catch (DomainException ex)
+        {
+            ErreurChargement = ex.Message;
+            EstChargement = false;
+        }
     }
 
-    /// <summary>.toFixed(1).replace('.', ',') (notes.html:470) — toujours 1
-    /// décimale, jamais retirée.</summary>
-    private static string FormaterUneDecimale(decimal valeur) =>
-        valeur.ToString("F1", CultureInfo.InvariantCulture).Replace('.', ',');
+    /// <summary>Reconstruit EvaluationsDisponibles à partir du cache déjà
+    /// chargé (aucun appel réseau), filtré sur la classe/matière/période
+    /// actuellement sélectionnées. Referme le mode saisie si ouvert : changer
+    /// la sélection pendant la saisie d'une évaluation qui n'est plus dans la
+    /// liste filtrée n'a pas de sens.</summary>
+    private void RafraichirEvaluationsDisponibles()
+    {
+        EvaluationSelectionnee = null;
+        LignesSaisie.Clear();
+        EvaluationsDisponibles.Clear();
 
-    /// <summary>.toFixed(1).replace(/\.0$/, '').replace('.', ',')
-    /// (notes.html:471-472) — 1 décimale sauf si elle est nulle, auquel cas
-    /// elle est retirée ("17", pas "17,0" ; "12,5" reste tel quel).</summary>
-    private static string FormaterSansZeroFinal(decimal valeur) =>
-        (valeur % 1 == 0
-            ? valeur.ToString("F0", CultureInfo.InvariantCulture)
-            : valeur.ToString("F1", CultureInfo.InvariantCulture))
-        .Replace('.', ',');
+        var classe = ClasseSelectionnee;
+        var matiere = MatiereSelectionnee;
+        var periode = PeriodeSelectionnee;
 
-    /// <summary>Les 10 lignes de démonstration de notes.html:158-276 (sur les
-    /// 40 réelles d'une classe, voir pagination-info :271-273), dans le même
-    /// ordre. Aucune donnée inventée.</summary>
-    private static ObservableCollection<NoteEleveLigne> ConstruireLignesNotes() =>
-    [
-        new("Moussa Abdou", "MA", "NE-LSA-2026-0130", 11m, 12m, 12.5m),
-        new("Rahinatou Boubacar", "RB", "NE-LSA-2026-0119", 15m, 16m, 16.5m),
-        new("Ali Boureima", "AB", "NE-LSA-2026-0121", 9m, 7m, 8m),
-        new("Rakia Halidou", "RH", "NE-LSA-2026-0104", 8m, 9m, 9.5m),
-        new("Yacouba Hamidou", "YH", "NE-LSA-2026-0112", 10m, 11m, 11.5m),
-        new("Zeinabou Hassane", "ZH", "NE-LSA-2026-0125", 14m, 15m, 15.5m),
-        new("Ramatou Issa", "RI", "NE-LSA-2026-0134", 16m, 17m, 17.5m),
-        new("Idi Karimou", "IK", "NE-LSA-2026-0138", 9m, 10m, 10.5m),
-        new("Fati Oumarou", "FO", "NE-LSA-2026-0142", 12m, 13m, 13.5m),
-        new("Aminata Souleymane", "AS", "NE-LSA-2026-0107", 13m, 14m, 14.5m),
-    ];
+        if (classe is null || matiere is null || periode is null)
+        {
+            TexteEvaluations = "Sélectionnez une classe, une matière et une période.";
+            return;
+        }
 
-    /// <summary>Les 11 lignes de notes.html:339-349, dans le même ordre.
-    /// Aucune donnée inventée.</summary>
+        var evaluations = _evaluationsToutes
+            .Where(e => e.ClasseId == classe.Id && e.MatiereId == matiere.Id && e.PeriodeId == periode.Id)
+            .OrderBy(e => e.DateEvaluation)
+            .ToList();
+
+        foreach (var evaluation in evaluations) EvaluationsDisponibles.Add(evaluation);
+
+        TexteEvaluations = evaluations.Count switch
+        {
+            0 => "Aucune évaluation pour cette sélection.",
+            1 => "1 évaluation",
+            _ => $"{evaluations.Count} évaluations",
+        };
+    }
+
+    [RelayCommand]
+    private void OuvrirFormulaireNouvelleEvaluation() => EstFormulaireOuvert = true;
+
+    [RelayCommand]
+    private void FermerFormulaireNouvelleEvaluation()
+    {
+        EstFormulaireOuvert = false;
+        NouveauNom = string.Empty;
+        NouveauNomErreur = null;
+        NouveauTypeSelectionne = null;
+        NouveauTypeErreur = null;
+        NouvelEnseignantSelectionne = null;
+        NouvelEnseignantErreur = null;
+        NouveauCoefficient = null;
+        NouvelleNoteMaximale = null;
+        NouvelleDateEvaluation = DateTimeOffset.Now.Date;
+        NouvelleDateErreur = null;
+        StatutFormulaireEvaluation = string.Empty;
+    }
+
+    [RelayCommand]
+    private async Task CreerEvaluation()
+    {
+        NouveauNomErreur = string.IsNullOrWhiteSpace(NouveauNom) ? "Le nom de l'évaluation est obligatoire." : null;
+        NouveauTypeErreur = NouveauTypeSelectionne is null ? "Le type d'évaluation est obligatoire." : null;
+        NouvelEnseignantErreur = NouvelEnseignantSelectionne is null ? "L'enseignant est obligatoire." : null;
+        NouvelleDateErreur = NouvelleDateEvaluation is null ? "La date est obligatoire." : null;
+
+        if (NouveauNomErreur is not null || NouveauTypeErreur is not null
+            || NouvelEnseignantErreur is not null || NouvelleDateErreur is not null)
+        {
+            StatutFormulaireEvaluation = "Corrigez les champs en rouge avant d’enregistrer";
+            return;
+        }
+
+        if (ClasseSelectionnee is null || MatiereSelectionnee is null || PeriodeSelectionnee is null)
+        {
+            StatutFormulaireEvaluation = "Sélectionnez une classe, une matière et une période avant de créer une évaluation.";
+            return;
+        }
+
+        EstCreationEnCours = true;
+        StatutFormulaireEvaluation = "Enregistrement…";
+        try
+        {
+            var requete = new CreerEvaluationApiRequest(
+                PeriodeSelectionnee.Id, ClasseSelectionnee.Id, MatiereSelectionnee.Id,
+                NouvelEnseignantSelectionne!.Id, NouveauTypeSelectionne!.Id,
+                NouveauNom, NouvelleDateEvaluation!.Value.Date, NouvelleNoteMaximale, NouveauCoefficient);
+            await _serviceEvaluations.CreerEvaluationAsync(requete, CancellationToken.None);
+
+            _evaluationsToutes = await _serviceEvaluations.ObtenirEvaluationsAsync(CancellationToken.None);
+            RafraichirEvaluationsDisponibles();
+            FermerFormulaireNouvelleEvaluation();
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            StatutFormulaireEvaluation = ex.Message;
+        }
+        catch (DomainException ex)
+        {
+            StatutFormulaireEvaluation = ex.Message;
+        }
+        finally
+        {
+            EstCreationEnCours = false;
+        }
+    }
+
+    /// <summary>Bascule en mode saisie pour l'évaluation choisie : une ligne
+    /// par élève inscrit dans la classe sélectionnée pour l'année scolaire
+    /// de la période sélectionnée, avec sa note déjà enregistrée si elle
+    /// existe.</summary>
+    [RelayCommand]
+    private void OuvrirSaisie(EvaluationApiDto evaluation)
+    {
+        EvaluationSelectionnee = evaluation;
+        LignesSaisie.Clear();
+
+        var classe = ClasseSelectionnee;
+        var periode = PeriodeSelectionnee;
+        if (classe is null || periode is null) return;
+
+        var elevesInscrits = _inscriptions
+            .Where(i => i.ClasseId == classe.Id && i.AnneeScolaireId == periode.AnneeScolaireId)
+            .Select(i => _eleves.FirstOrDefault(e => e.Id == i.EleveId))
+            .Where(e => e is not null)
+            .Select(e => e!)
+            .OrderBy(e => e.Nom).ThenBy(e => e.Prenom)
+            .ToList();
+
+        foreach (var eleve in elevesInscrits)
+        {
+            var noteExistante = _notesToutes.FirstOrDefault(n => n.EvaluationId == evaluation.Id && n.EleveId == eleve.Id);
+            LignesSaisie.Add(new NoteSaisieLigne(
+                eleve.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom),
+                eleve.NumeroMatricule, noteExistante?.Id, noteExistante?.Valeur));
+        }
+
+        StatutSaisie = string.Empty;
+    }
+
+    [RelayCommand]
+    private void RetournerALaListe()
+    {
+        EvaluationSelectionnee = null;
+        LignesSaisie.Clear();
+        StatutSaisie = string.Empty;
+    }
+
+    /// <summary>Enregistre chaque ligne dont une valeur est saisie : crée une
+    /// Note si elle n'en a pas encore, modifie l'existante sinon.</summary>
+    [RelayCommand]
+    private async Task EnregistrerNotes()
+    {
+        var evaluation = EvaluationSelectionnee;
+        if (evaluation is null) return;
+
+        var aEnregistrer = LignesSaisie.Where(l => l.Valeur is not null).ToList();
+        if (aEnregistrer.Count == 0)
+        {
+            StatutSaisie = "Aucune note à enregistrer.";
+            return;
+        }
+
+        EstEnregistrementSaisieEnCours = true;
+        StatutSaisie = "Enregistrement…";
+        try
+        {
+            foreach (var ligne in aEnregistrer)
+            {
+                if (ligne.NoteId is { } noteId)
+                {
+                    await _serviceNotes.ModifierNoteAsync(noteId, new ModifierNoteApiRequest(ligne.Valeur, Absent: false, Motif: null), CancellationToken.None);
+                }
+                else
+                {
+                    var requete = new CreerNoteApiRequest(evaluation.Id, ligne.EleveId, ligne.Valeur, Absent: false);
+                    var idCree = await _serviceNotes.CreerNoteAsync(requete, CancellationToken.None);
+                    ligne.MarquerEnregistree(idCree);
+                }
+            }
+
+            _notesToutes = await _serviceNotes.ObtenirNotesAsync(CancellationToken.None);
+            StatutSaisie = $"{aEnregistrer.Count} note(s) enregistrée(s).";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            StatutSaisie = ex.Message;
+        }
+        catch (DomainException ex)
+        {
+            StatutSaisie = ex.Message;
+        }
+        finally
+        {
+            EstEnregistrementSaisieEnCours = false;
+        }
+    }
+
+    private static string CalculerInitiales(string prenom, string nom)
+    {
+        var premiere = prenom.Length > 0 ? char.ToUpperInvariant(prenom[0]) : '?';
+        var seconde = nom.Length > 0 ? char.ToUpperInvariant(nom[0]) : '?';
+        return $"{premiere}{seconde}";
+    }
+
+    /// <summary>Les 11 lignes de démonstration de l'onglet "Bulletins" —
+    /// INCHANGÉ, hors périmètre de ce lot (voir la spec).</summary>
     private static ObservableCollection<ClasseBulletinLigne> ConstruireLignesBulletins() =>
     [
         new("6ème A", 52, "—", false, "Générer"),
