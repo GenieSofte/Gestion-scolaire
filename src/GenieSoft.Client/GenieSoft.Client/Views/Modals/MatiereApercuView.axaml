@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.MatiereApercuView"
+             x:DataType="vm:MatiereApercuViewModel">
+  <!-- Modale autonome de consultation rapide (2026-09-20), même coquille
+       qu'EnseignantApercuView (ModalW 480, pas de ScrollViewer). Résumé
+       compact : cycles/coefficient sont désormais des valeurs calculées
+       (voir MatiereLigne), pas de simples champs — d'où la grille 2x2 plutôt
+       qu'un badge unique "Coefficient N" comme dans la maquette d'origine. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel Spacing="{DynamicResource Space4}" DataContext="{Binding Matiere}">
+      <Button Classes="ghost icon sm" HorizontalAlignment="Right"
+              Command="{Binding $parent[UserControl].((vm:MatiereApercuViewModel)DataContext).AnnulerCommand}">
+        <controls:Icon Data="{DynamicResource IconX}" />
+      </Button>
+
+      <Border Classes="avatar avatar-lg" HorizontalAlignment="Center"
+              Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
+              Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
+        <TextBlock Text="{Binding Initiales}" />
+      </Border>
+      <StackPanel Spacing="0" HorizontalAlignment="Center">
+        <TextBlock Text="{Binding Nom}" Classes="text-card-title" HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding CodeAffiche}" Classes="small muted" HorizontalAlignment="Center"
+                   IsVisible="{Binding CodeAffiche, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+
+      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space3}">
+        <StackPanel Grid.Column="0" Grid.Row="0" Spacing="0">
+          <TextBlock Classes="xs" Text="Cycles" />
+          <TextBlock Classes="body" Text="{Binding CyclesAffiche}" Foreground="{DynamicResource InkFaintBrush}" IsVisible="{Binding !CyclesConfigures}" />
+          <TextBlock Classes="body" Text="{Binding CyclesAffiche}" IsVisible="{Binding CyclesConfigures}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Grid.Row="0" Spacing="0">
+          <TextBlock Classes="xs" Text="Coefficient" />
+          <TextBlock Classes="body" Text="{Binding CoefficientAffiche}" />
+        </StackPanel>
+        <StackPanel Grid.Column="0" Grid.Row="1" Spacing="0">
+          <TextBlock Classes="xs" Text="Classes" />
+          <TextBlock Classes="body" Text="{Binding NombreClasses}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Grid.Row="1" Spacing="0">
+          <TextBlock Classes="xs" Text="Enseignants" />
+          <TextBlock Classes="body" Text="{Binding EnseignantsAffiche}" />
+        </StackPanel>
+      </Grid>
+
+      <Button Classes="primary" HorizontalAlignment="Stretch" Content="Ouvrir la fiche complète"
+              Command="{Binding $parent[UserControl].((vm:MatiereApercuViewModel)DataContext).OuvrirFicheCompleteCommand}" />
+    </StackPanel>
+  </Border>
+</UserControl>

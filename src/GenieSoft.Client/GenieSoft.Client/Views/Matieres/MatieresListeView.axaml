@@ -4,33 +4,20 @@
              xmlns:vm="using:GenieSoft.Client.ViewModels.Matieres"
              x:Class="GenieSoft.Client.Views.Matieres.MatieresListeView"
              x:DataType="vm:MatieresListeViewModel">
-  <!-- Transcrit matieres.html (lignes 76-295, main.main-content) : en-tête de
-       page, barre d'outils du tableau, filtre actif, le tableau lui-même
-       (matières réelles, GET /api/matieres), pagination SANS boutons de page
-       (voir plus bas), barre de sélection groupée. La sidebar (lignes 16-69)
-       est hors périmètre : cette vue est faite pour être enveloppée dans un
-       AppShell NavActif="matieres" (voir MainViewModel.Ecrans), jamais
-       affichée seule — même convention qu'EnseignantsListeView.
-
-       Colonnes Cycle/Coefficient/Enseignants RETIRÉES : MatiereDto
-       (GET /api/matieres, src/GenieSoft.Application/Matieres/Queries/
-       ObtenirMatieres/MatiereDto.cs) ne porte que Id/Nom/Code, aucune de ces
-       données n'existe côté Api — collapse honnête et documenté, voir le
-       commentaire de tête de MatiereLigne.cs. Le chip de filtre "Cycle :
-       Collège" (:99-101) reste en revanche, purement local comme la
-       recherche/le tri de colonne : il n'affiche jamais de donnée réelle
-       d'une matière, son retrait n'aurait donc aucun rapport avec cette
-       limite Api. Pagination à boutons également absente : matieres.html
-       n'en posait déjà pas (comptage désormais dynamique via
-       TexteEnTete/TexteToolbar/TexteTotal). -->
+  <!-- Retravaillée en profondeur le 2026-09-20 (recommandation UX/UI validée,
+       même chantier qu'Enseignants) : voir le commentaire de tête de
+       MatieresListeViewModel pour la logique de recherche/tri/dérivation
+       Cycles-Coefficient-Enseignants. Le chip de filtre "Cycle : Collège" et
+       le bouton "Filtrer" de la maquette d'origine sont retirés : les
+       colonnes Cycle/Coefficient ne sont plus des valeurs figées à filtrer,
+       ce sont des résumés calculés depuis les vrais coefficients par niveau
+       (GET /api/coefficients-matiere). Clic sur une ligne -> modale d'aperçu
+       autonome (MatiereApercuView, via ModalHost). -->
   <UserControl.DataContext>
     <vm:MatieresListeViewModel />
   </UserControl.DataContext>
 
   <UserControl.Resources>
-    <!-- ItemContainerTheme, même patron qu'EnseignantsListeView.ConteneurLigneEnseignant
-         (voir son commentaire détaillé) : ListBoxItem nu, tout le rendu de la
-         ligne vit dans le Border "data-row" posé par le DataTemplate. -->
     <ControlTheme x:Key="ConteneurLigneMatiere" TargetType="ListBoxItem">
       <Setter Property="Padding" Value="0" />
       <Setter Property="Background" Value="Transparent" />
@@ -47,11 +34,6 @@
   </UserControl.Resources>
 
   <UserControl.Styles>
-    <!-- Les quatre Style ci-dessous sont recopiés à l'identique
-         d'EnseignantsListeView/ElevesListeView (mêmes jetons, mêmes
-         sélecteurs, mêmes justifications déjà documentées là-bas) : survol de
-         ligne (design-system.css:477), ligne cochée (:478), actions de ligne
-         visibles au survol (:486-488), boutons de la bulk-bar (:499-500). -->
     <Style Selector="ListBoxItem:pointerover Border.data-row">
       <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
     </Style>
@@ -74,11 +56,10 @@
     </Style>
   </UserControl.Styles>
 
-  <!-- .main-content (matieres.html:76) : la page entière défile, sans
-       ScrollViewer dédié à la ListBox. -->
+  <!-- Tableau plein largeur, même décision produit qu'Enseignants/Élèves/
+       Classes : un tableau de données profite de tout l'écran. -->
   <ScrollViewer>
-    <!-- .page (design-system.css:190-194), même gabarit qu'EnseignantsListeView. -->
-    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+    <Border>
       <Border.Padding>
         <Binding RelativeSource="{RelativeSource Self}"
                  Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
@@ -86,9 +67,6 @@
       </Border.Padding>
       <StackPanel>
 
-        <!-- .page-header (matieres.html:78-86). Eyebrow + IconBook ; un seul
-             bouton d'action "Nouvelle matière" (primary) : pas de bouton
-             secondaire supplémentaire (brief D3, point Écran 1). -->
         <controls:PageHeader Title="Matières">
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -106,9 +84,11 @@
           </controls:PageHeader.Actions>
         </controls:PageHeader>
 
-        <!-- .table-toolbar (matieres.html:89-97), identique au patron
-             Enseignants hormis le texte du placeholder et le compteur. -->
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+        <!-- Barre d'outils : recherche réellement câblée (filtre client sur
+             Nom/Code, voir MatieresListeViewModel.AppliquerFiltreEtTri) —
+             contrairement à Enseignants/Élèves, aucun endpoint n'est requis
+             ici, le filtre porte sur des données déjà chargées. -->
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"
@@ -116,7 +96,7 @@
           </Grid.Margin>
 
           <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
-            <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher une matière, un enseignant…">
+            <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher une matière, un code…">
               <TextBox.Padding>
                 <Binding RelativeSource="{RelativeSource Self}"
                          Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
@@ -134,38 +114,9 @@
             </controls:Icon>
           </Grid>
 
-          <Button Grid.Column="1" Classes="secondary sm">
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <controls:Icon Data="{DynamicResource IconFilter}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="Filtrer" />
-            </StackPanel>
-          </Button>
-
-          <!-- .table-toolbar-spacer (matieres.html:95) : la colonne étoile
-               ci-dessus en tient déjà lieu. -->
-
-          <TextBlock Grid.Column="3" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
-
-          <!-- Bouton de densité : pas dans matieres.html (comme
-               enseignants.html) — omis, fidèle à la source. -->
+          <TextBlock Grid.Column="2" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
         </Grid>
 
-        <!-- .table-filters (matieres.html:99-101) : UN SEUL chip, "Cycle :
-             Collège". Purement visuel (voir le commentaire de tête du
-             fichier) : restauré, aucun rapport avec les colonnes retirées du
-             tableau plus bas. -->
-        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-          <StackPanel.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space3" />
-          </StackPanel.Margin>
-          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreCycleVisible}" Retire="SurRetraitFiltreCycle">
-            <TextBlock Text="Cycle : Collège" />
-          </controls:Chip>
-        </StackPanel>
-
-        <!-- Chargement : affiché pendant l'appel GET /api/matieres. -->
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                     Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
           <StackPanel.Margin>
@@ -175,13 +126,11 @@
           <TextBlock Classes="small" Text="Chargement des matières…" VerticalAlignment="Center" />
         </StackPanel>
 
-        <!-- Erreur : l'Api a refusé ou échoué la requête (ex. session expirée). -->
         <controls:EmptyState IsVisible="{Binding AErreur}"
                               Icon="{DynamicResource IconAlertCircle}"
                               Title="Impossible de charger les matières"
                               Text="{Binding ErreurChargement}" />
 
-        <!-- .table-scroll (matieres.html:103, design-system.css:451). -->
         <Border IsVisible="{Binding EstPret}"
                 MinWidth="{DynamicResource TableMinW}"
                 Background="{DynamicResource SurfaceBrush}"
@@ -191,9 +140,11 @@
                 ClipToBounds="True">
           <StackPanel>
 
-            <!-- thead : 3 colonnes (case à cocher, Matière, actions) — Cycle/
-                 Coefficient/Enseignants retirées, non fournies par MatiereDto
-                 aujourd'hui (voir le commentaire de tête du fichier). -->
+            <!-- thead : 6 colonnes (case à cocher, Matière, Cycles,
+                 Coefficient, Enseignants, actions) — même inventaire visuel
+                 que la maquette, mais Cycles/Coefficient/Enseignants sont
+                 désormais des valeurs calculées, jamais inventées (voir
+                 MatieresListeViewModel). -->
             <Border Background="{DynamicResource SurfaceSunkenBrush}"
                     BorderBrush="{DynamicResource LineBrush}"
                     BorderThickness="0,0,0,1"
@@ -205,7 +156,10 @@
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
                     </ColumnDefinition.Width>
                   </ColumnDefinition>
+                  <ColumnDefinition Width="2*" />
+                  <ColumnDefinition Width="1.3*" />
                   <ColumnDefinition Width="1*" />
+                  <ColumnDefinition Width="1.1*" />
                   <ColumnDefinition>
                     <ColumnDefinition.Width>
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
@@ -216,25 +170,47 @@
                 <CheckBox Grid.Column="0" MinHeight="0" HorizontalAlignment="Center" VerticalAlignment="Center"
                           IsChecked="{Binding ToutSelectionne}" />
 
-                <!-- Matière : tri visuel actif, chevron-up en Sage600Brush. -->
-                <Border Grid.Column="1" VerticalAlignment="Center">
+                <!-- Matière : tri réellement câblé (BasculerTriCommand),
+                     contrairement au chevron purement décoratif des autres
+                     tableaux de l'app. -->
+                <Button Grid.Column="1" Classes="ghost sm" HorizontalAlignment="Left" HorizontalContentAlignment="Left"
+                        Command="{Binding BasculerTriCommand}">
+                  <Button.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Button.Padding>
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                    <TextBlock Text="Matière" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                    <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}"
+                                   IsVisible="{Binding TriAscendant}" />
+                    <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}"
+                                   IsVisible="{Binding !TriAscendant}" />
+                  </StackPanel>
+                </Button>
+
+                <Border Grid.Column="2" VerticalAlignment="Center">
                   <Border.Padding>
                     <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
                   </Border.Padding>
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                    <TextBlock Text="Matière" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                    <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
-                  </StackPanel>
+                  <TextBlock Text="Cycles" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
                 </Border>
-
-                <!-- Colonne actions : aucun texte. -->
+                <Border Grid.Column="3" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <TextBlock Text="Coefficient" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                </Border>
+                <Border Grid.Column="4" VerticalAlignment="Center">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                  </Border.Padding>
+                  <TextBlock Text="Enseignants" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                </Border>
               </Grid>
             </Border>
 
-            <!-- tbody (matieres.html:115-266). Verrou D2 : ListBox
-                 (VirtualizingStackPanel), jamais un ItemsControl nu — voir
-                 PerformanceListeTests.cs. -->
-            <ListBox ItemsSource="{Binding Lignes}"
+            <ListBox x:Name="ListeMatieres"
+                     ItemsSource="{Binding LignesAffichees}"
+                     SelectedItem="{Binding LigneConsultee, Mode=TwoWay}"
                      ItemContainerTheme="{StaticResource ConteneurLigneMatiere}"
                      Background="Transparent"
                      BorderThickness="0"
@@ -252,7 +228,10 @@
                             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
                           </ColumnDefinition.Width>
                         </ColumnDefinition>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="1.3*" />
                         <ColumnDefinition Width="1*" />
+                        <ColumnDefinition Width="1.1*" />
                         <ColumnDefinition>
                           <ColumnDefinition.Width>
                             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
@@ -263,15 +242,14 @@
                       <CheckBox Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center"
                                 IsChecked="{Binding EstSelectionne}" />
 
-                      <!-- .cell-primary (matieres.html:120-122) : avatar sm +
-                           nom + "Code XXX" en sous-texte (masqué si pas de
-                           code, voir CodeAffiche). -->
                       <Border Grid.Column="1" VerticalAlignment="Center">
                         <Border.Padding>
                           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
                         </Border.Padding>
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-                          <Border Classes="avatar avatar-sm">
+                          <Border Classes="avatar avatar-sm"
+                                  Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
+                                  Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
                             <TextBlock Text="{Binding Initiales}" />
                           </Border>
                           <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
@@ -281,33 +259,64 @@
                         </StackPanel>
                       </Border>
 
-                      <!-- .row-actions (matieres.html:127-129). "Voir la
-                           fiche"/"Voir les enseignants"/"Modifier" : aucune
-                           navigation réelle vers ces écrans n'existe encore
-                           (MainViewModel), inerte comme les menus de ligne
-                           déjà posés pour Élèves/Enseignants/Classes. -->
-                      <Border Grid.Column="2" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
+                      <Border Grid.Column="2" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <Grid>
+                          <TextBlock Classes="small" Text="{Binding CyclesAffiche}" Foreground="{DynamicResource InkFaintBrush}" IsVisible="{Binding !CyclesConfigures}" />
+                          <TextBlock Classes="small" Text="{Binding CyclesAffiche}" IsVisible="{Binding CyclesConfigures}" />
+                        </Grid>
+                      </Border>
+
+                      <Border Grid.Column="3" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Classes="small" Text="{Binding CoefficientAffiche}" />
+                      </Border>
+
+                      <Border Grid.Column="4" VerticalAlignment="Center">
+                        <Border.Padding>
+                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                        </Border.Padding>
+                        <TextBlock Classes="small" Text="{Binding EnseignantsAffiche}" />
+                      </Border>
+
+                      <!-- .row-actions. ElementName="ListeMatieres" (pas
+                           $parent[UserControl]) : une fois le Flyout ouvert,
+                           son Popup vit dans un arbre visuel séparé de la
+                           ListBox — voir EnseignantsListeView pour la même
+                           justification détaillée. -->
+                      <Border Grid.Column="5" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button Classes="ghost icon sm">
                           <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
                           <Button.Flyout>
                             <Flyout>
                               <StackPanel>
-                                <Button Classes="dropdown-item">
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:MatieresListeViewModel)DataContext).VoirFicheCommand, ElementName=ListeMatieres}"
+                                        CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconBook}" />
                                     <TextBlock Text="Voir la fiche" />
                                   </StackPanel>
                                 </Button>
-                                <Button Classes="dropdown-item">
-                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                                    <controls:Icon Data="{DynamicResource IconUserCheck}" />
-                                    <TextBlock Text="Voir les enseignants" />
-                                  </StackPanel>
-                                </Button>
-                                <Button Classes="dropdown-item">
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:MatieresListeViewModel)DataContext).ModifierMatiereCommand, ElementName=ListeMatieres}"
+                                        CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconEdit}" />
                                     <TextBlock Text="Modifier" />
+                                  </StackPanel>
+                                </Button>
+                                <Border Classes="dropdown-sep" />
+                                <Button Classes="dropdown-item danger"
+                                        Command="{Binding ((vm:MatieresListeViewModel)DataContext).ArchiverCommand, ElementName=ListeMatieres}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconTrash}" />
+                                    <TextBlock Text="Archiver" />
                                   </StackPanel>
                                 </Button>
                               </StackPanel>
@@ -323,10 +332,6 @@
           </StackPanel>
         </Border>
 
-        <!-- .pagination (matieres.html:281-283). SEULEMENT le texte
-             pagination-info : matieres.html ne pose PAS de div
-             pagination-controls (contrairement à eleves.html/enseignants.html)
-             — aucun bouton de page ici, brief D3 point "Écran 1". -->
         <TextBlock Classes="small" Text="{Binding TexteTotal}" IsVisible="{Binding EstPret}">
           <TextBlock.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
@@ -335,10 +340,6 @@
           </TextBlock.Margin>
         </TextBlock>
 
-        <!-- .bulk-bar (matieres.html:285-291). Seule visibilité réellement
-             câblée à l'état des cases à cocher — même patron qu'Enseignants/
-             Élèves. Deux boutons seulement (Exporter, Annuler), comme
-             enseignants.html. -->
         <Border Classes="bulk-bar"
                 IsVisible="{Binding BarreSelectionVisible}"
                 Background="{DynamicResource Sage700Brush}"
@@ -360,8 +361,8 @@
                        FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
                        VerticalAlignment="Center" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <!-- Exporter : inerte, comme le permet explicitement le brief
-                   (aucun écran d'export n'existe encore côté Avalonia). -->
+              <!-- Exporter : inerte, comme partout ailleurs dans l'app
+                   (aucune capacité d'export nulle part). -->
               <Button Classes="sm">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />

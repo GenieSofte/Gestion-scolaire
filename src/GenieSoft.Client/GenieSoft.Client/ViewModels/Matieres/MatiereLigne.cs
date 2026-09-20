@@ -1,60 +1,89 @@
+using System;
 using CommunityToolkit.Mvvm.ComponentModel;
+using GenieSoft.Client.Utilitaires;
 
 namespace GenieSoft.Client.ViewModels.Matieres;
 
 /// <summary>
 /// Une ligne de la liste des matières (matieres.html:117-265 pour la mise en
-/// forme d'origine), réduite aux champs réellement renvoyés par
-/// GET /api/matieres : <c>MatiereDto</c>
-/// (src/GenieSoft.Application/Matieres/Queries/ObtenirMatieres/MatiereDto.cs)
-/// ne porte que Id/Nom/Code. Les colonnes Cycle, Coefficient et Enseignants de
-/// la maquette d'origine sont RETIRÉES ici : elles n'ont aucune source de
-/// données réelle (aucune ne serait "fausse" pour une ligne en particulier,
-/// elle n'existerait simplement pour aucune matière chargée depuis l'Api) —
-/// même politique de collapse honnête que la colonne "Statut" d'EleveLigne
-/// (commit 6a78c5f, qui remplace Classe/Tuteur/Paiement/Dernière activité, ce
-/// même DTO manquant). Le tableau ci-dessous (MatieresListeView) ne garde
-/// donc que la colonne Matière.
+/// forme d'origine). Retravaillée le 2026-09-20 (recommandation UX/UI
+/// validée) : <c>MatiereDto</c> ne porte que Id/Nom/Code, mais les colonnes
+/// Cycle/Coefficient/Enseignants de la maquette d'origine sont désormais
+/// RECALCULÉES en direct par MatieresListeViewModel depuis les vraies
+/// données (GET /api/coefficients-matiere + GET /api/affectations-enseignants),
+/// au lieu d'être retirées (collapse honnête, comme avant) OU inventées
+/// (comme la maquette). Un coefficient de matière est rattaché à un niveau de
+/// classe ET une année scolaire (voir CoefficientMatiere côté domaine) — donc
+/// "Cycle" et "Coefficient" ne sont plus des propriétés indépendantes de la
+/// matière : ce sont des résumés dérivés des coefficients réellement
+/// configurés, jamais désynchronisables par construction.
 ///
-/// ATTENTION NOMMAGE : type DIFFÉRENT de
-/// GenieSoft.Client.ViewModels.Classes.MatiereLigne (Phase D2, tableau
-/// "Matières et enseignants" de la fiche classe — 3 champs non mutables,
-/// simple record positionnel). Même nom de classe, namespace différent
-/// (GenieSoft.Client.ViewModels.Matieres ici) : aucun conflit qualifié, mais
-/// ce fichier ne doit jamais toucher l'autre. Celui-ci a besoin d'un
-/// EstSelectionne mutable (case à cocher de la colonne 0, matieres.html:118,
-/// row-select) : partial + ObservableObject, même raisonnement
-/// qu'EnseignantLigne/EleveLigne, pas le simple record positionnel de
-/// l'autre MatiereLigne.
+/// ATTENTION NOMMAGE : type DIFFÉRENT de GenieSoft.Client.ViewModels.Classes.MatiereLigne
+/// (tableau "Matières et enseignants" de la fiche classe) — même nom de
+/// classe, namespace différent, aucun conflit qualifié.
 /// </summary>
 public partial class MatiereLigne : ObservableObject
 {
+    public Guid Id { get; }
+
     /// <summary>Nom affiché dans cell-primary-name (matieres.html:121, etc.).</summary>
     public string Nom { get; }
 
-    /// <summary>Initiales affichées dans l'avatar (2 premières lettres du
-    /// nom, majuscules) — la maquette les codait en dur par ligne
-    /// ("MA", "FR", …), impossible à reproduire depuis Nom seul sans
-    /// hypothèse arbitraire ; calculées ici comme pour EleveLigne/
-    /// EnseignantLigne.</summary>
-    public string Initiales { get; }
-
-    /// <summary>Code de la matière (ex. "MATH"), optionnel côté Api
-    /// (MatiereDto.Code est nullable).</summary>
+    /// <summary>Code de la matière (ex. "MATH"), optionnel côté Api.</summary>
     public string? Code { get; }
 
-    /// <summary>Sous-texte de cell-primary-sub (matieres.html:121, etc.,
-    /// ex. "Code MATH") — masqué (chaîne vide) quand la matière n'a pas de
-    /// code.</summary>
     public string CodeAffiche => Code is { Length: > 0 } ? $"Code {Code}" : string.Empty;
+
+    /// <summary>Initiales affichées dans l'avatar (2 premières lettres du nom).</summary>
+    public string Initiales { get; }
+
+    /// <summary>0 à 3 — pilote la teinte d'avatar, même idiome purement
+    /// décoratif qu'EleveLigne/EnseignantLigne.TeinteIndex.</summary>
+    public int TeinteIndex { get; }
+
+    public bool EstTeinte0 => TeinteIndex == 0;
+    public bool EstTeinte1 => TeinteIndex == 1;
+    public bool EstTeinte2 => TeinteIndex == 2;
+    public bool EstTeinte3 => TeinteIndex == 3;
+
+    /// <summary>"Collège, Lycée" — dérivé des niveaux où un coefficient est
+    /// configuré pour cette matière ; "Non configuré" (affiché en muted par
+    /// la vue) si aucun coefficient n'existe encore.</summary>
+    public string CyclesAffiche { get; }
+
+    public bool CyclesConfigures { get; }
+
+    /// <summary>"4" si un coefficient unique, "1 – 4" si plusieurs valeurs
+    /// selon le niveau, "—" (muted) si aucun coefficient configuré.</summary>
+    public string CoefficientAffiche { get; }
+
+    public int NombreEnseignants { get; }
+
+    public string EnseignantsAffiche => NombreEnseignants switch
+    {
+        0 => "Aucun enseignant",
+        1 => "1 enseignant",
+        _ => $"{NombreEnseignants} enseignants",
+    };
+
+    public int NombreClasses { get; }
 
     [ObservableProperty]
     public partial bool EstSelectionne { get; set; }
 
-    public MatiereLigne(string nom, string? code)
+    public MatiereLigne(
+        Guid id, string nom, string? code, string cyclesAffiche, string coefficientAffiche,
+        int nombreEnseignants, int nombreClasses)
     {
+        Id = id;
         Nom = nom;
         Code = code;
         Initiales = nom.Length >= 2 ? nom[..2].ToUpperInvariant() : nom.ToUpperInvariant();
+        TeinteIndex = TeinteAvatar.IndexPourNom(nom);
+        CyclesAffiche = cyclesAffiche;
+        CyclesConfigures = cyclesAffiche != "Non configuré";
+        CoefficientAffiche = coefficientAffiche;
+        NombreEnseignants = nombreEnseignants;
+        NombreClasses = nombreClasses;
     }
 }

@@ -83,6 +83,12 @@ public class ClassesListeViewModelVoletTests
 
         public Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct)
             => throw new NotSupportedException("Non utilisé par ce test.");
+
+        public Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+
+        public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
     private sealed class FakeEnseignantRepository : IEnseignantRepository

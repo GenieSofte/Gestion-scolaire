@@ -13,6 +13,9 @@ public sealed record MatiereApiDto(Guid Id, string Nom, string? Code);
 /// <summary>Corps de la requête POST /api/matieres (voir backend/README.md, section Matières).</summary>
 public sealed record CreerMatiereApiRequest(string Nom, string? Code);
 
+/// <summary>Corps de la requête PUT /api/matieres/{id}.</summary>
+public sealed record ModifierMatiereApiRequest(string Nom, string? Code);
+
 /// <summary>Appelle les endpoints de gestion des matières de l'Api GénieSoft.</summary>
 public sealed class ServiceMatieres : ServiceApiBase, IMatiereRepository
 {
@@ -45,5 +48,33 @@ public sealed class ServiceMatieres : ServiceApiBase, IMatiereRepository
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+
+    /// <summary>Modifie l'identité (nom, code) d'une matière existante.</summary>
+    /// <param name="matiereId">Identifiant de la matière à modifier.</param>
+    /// <param name="requete">Les nouvelles données de la matière.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Put, $"api/matieres/{matiereId}");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    /// <summary>Archive (supprime logiquement) une matière.</summary>
+    /// <param name="matiereId">Identifiant de la matière à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Delete, $"api/matieres/{matiereId}");
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
 }

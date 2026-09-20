@@ -11,19 +11,12 @@
        NavActif="matieres" (voir MainViewModel.Ecrans), jamais affichée seule
        — même convention que ClassesNouveauView.
 
-       Câblage Api réel (voir MatieresNouveauViewModel) : POST /api/matieres
-       au submit, avec Nom et Code (CreerMatiereCommand n'accepte que ça).
-       Coefficient (:106-110) et "Cycles concernés" (:112-119) restent
-       visibles et saisissables pour la fidélité de l'écran — Coefficient en
-       NumericUpDown (Minimum=1), même raisonnement que
-       ClassesNouveauView.EffectifMaximum ; NumericUpDown possède bel et bien
-       une propriété PlaceholderText (vérifié par désassemblage
-       d'Avalonia.Controls.dll, StyledProperty héritée de TextBox via
-       AddOwner), et matieres-nouveau.html:108 en pose un ("ex. 2") — mais
-       aucun des deux n'est plus validé ni envoyé (voir le commentaire de tête
-       du ViewModel) : un texte d'aide (Field.Help / TextBlock xs) le signale
-       à l'utilisateur, même politique que la carte "Tuteur principal"
-       d'ElevesNouveauView (commit 6a78c5f). -->
+       Retravaillée le 2026-09-20 (recommandation UX/UI validée) : Coefficient
+       et "Cycles concernés" (matieres-nouveau.html:106-119) sont RETIRÉS, pas
+       seulement non envoyés — voir le commentaire de tête du ViewModel.
+       Nom + Code, seuls champs réellement mutables, tiennent sur une seule
+       rangée du form-grid fluide (2 colonnes, même comportement
+       GrilleFormulaire que Classes/Enseignants). -->
   <UserControl.DataContext>
     <vm:MatieresNouveauViewModel />
   </UserControl.DataContext>
@@ -81,17 +74,10 @@
             <StackPanel>
               <TextBlock Classes="card-title" Text="Identité de la matière" />
 
-              <!-- Grid.form-grid (Resources/Utilitaires.axaml:158). 3 champs :
-                   Nom, Code, Coefficient — Grid.Column/Grid.Row posés
-                   explicitement sur chacun (même raison que Classes/Élèves :
-                   le comportement attaché GrilleFormulaire les relit pour
-                   restaurer la disposition dépliée après un repli).
-                   Coefficient, 3e champ, seul sur sa propre rangée (2
-                   colonnes, 2 rangées : la dernière n'a qu'un seul champ
-                   occupé, fidèle à la maquette qui ne remplit pas
-                   artificiellement la cellule vide, matieres-nouveau.html:
-                   95-111). N'est plus obligatoire (pas d'IsRequired, pas
-                   d'Error) : non envoyé à l'Api aujourd'hui, voir Help. -->
+              <!-- Grid.form-grid (Resources/Utilitaires.axaml:158). 2 champs
+                   seulement, Nom et Code — les seuls réellement mutables
+                   (voir le commentaire de tête du ViewModel) : ils occupent
+                   la première et unique rangée du form-grid fluide. -->
               <Grid Classes="form-grid">
                 <Grid.Margin>
                   <Binding RelativeSource="{RelativeSource Self}"
@@ -106,59 +92,7 @@
                 <controls:Field Grid.Column="1" Grid.Row="0" Label="Code" Error="{Binding CodeErreur}" IsRequired="True">
                   <TextBox Text="{Binding Code}" PlaceholderText="ex. ESP" />
                 </controls:Field>
-
-                <controls:Field Grid.Column="0" Grid.Row="1" Label="Coefficient"
-                                 Help="Pas encore envoyé à l'Api (à venir).">
-                  <NumericUpDown Value="{Binding Coefficient}" Minimum="1" FormatString="0" PlaceholderText="ex. 2" HorizontalAlignment="Stretch" />
-                </controls:Field>
               </Grid>
-
-              <!-- "Cycles concernés" (:112-119) : champ SÉPARÉ, HORS du
-                   form-grid (le HTML le place dans un &lt;div class="field"&gt;
-                   distinct après le grid, pas dans une des 3 colonnes, brief
-                   D3). Pas de controls:Field ici (pas d'astérisque, pas
-                   d'erreur possible) : juste un TextBlock reproduisant le
-                   rendu ".field-label" (Resources/Controls/Champs.axaml:35-38)
-                   suivi d'un WrapPanel de 3 CheckBox indépendantes (pas de
-                   sélection exclusive : plusieurs cycles possibles
-                   simultanément). Même raisonnement de gap que le chip-group
-                   de MatieresFicheView : matieres-nouveau.html:114 réutilise
-                   la classe "chip-group" pour ce conteneur de checkbox-row
-                   (design-system.css:349, gap: space-2, valeur unique donc
-                   uniforme entre lignes et colonnes) —
-                   PAS .role-grid (:299, gap: space-1 space-5, jamais utilisé
-                   pour ce conteneur précis dans la maquette source), d'où
-                   ItemSpacing=Space2/LineSpacing=Space2 ici aussi.
-                   TextBlock "xs" ajouté à droite du libellé : non envoyé à
-                   l'Api aujourd'hui (CreerMatiereCommand n'a pas de Cycles),
-                   même patron que le Help du champ Coefficient ci-dessus. -->
-              <StackPanel Spacing="{DynamicResource Space1}">
-                <StackPanel.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}"
-                           Converter="{StaticResource RessourceEnMargeHaute}"
-                           ConverterParameter="Space4" />
-                </StackPanel.Margin>
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                  <TextBlock Text="Cycles concernés"
-                             FontSize="{DynamicResource TextSm}"
-                             FontWeight="{DynamicResource WeightMedium}"
-                             Foreground="{DynamicResource InkBrush}" />
-                  <TextBlock Classes="xs" Text="Pas encore envoyé à l'Api (à venir)"
-                             Foreground="{DynamicResource InkMutedBrush}"
-                             VerticalAlignment="Center" />
-                </StackPanel>
-                <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
-                  <CheckBox IsChecked="{Binding CyclePrimaire}">
-                    <TextBlock Classes="small" Text="Primaire" />
-                  </CheckBox>
-                  <CheckBox IsChecked="{Binding CycleCollege}">
-                    <TextBlock Classes="small" Text="Collège" />
-                  </CheckBox>
-                  <CheckBox IsChecked="{Binding CycleLycee}">
-                    <TextBlock Classes="small" Text="Lycée" />
-                  </CheckBox>
-                </WrapPanel>
-              </StackPanel>
             </StackPanel>
           </Border>
 

@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.ModifierMatiereView"
+             x:DataType="vm:ModifierMatiereViewModel">
+  <!-- Modale compacte (2026-09-20) : seuls Nom et Code sont réellement
+       mutables (voir le commentaire de tête de ModifierMatiereViewModel) —
+       ModalW (480) plutôt que ModalWLg, deux champs tiennent sur une seule
+       ligne du form-grid. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel>
+      <TextBlock Text="Modifier la matière" Classes="card-title" Foreground="{DynamicResource InkBrush}">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <Grid Classes="form-grid">
+        <Grid.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </Grid.Margin>
+
+        <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom de la matière" Error="{Binding NomErreur}" IsRequired="True">
+          <TextBox Text="{Binding Nom}" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="0" Label="Code" Error="{Binding CodeErreur}" IsRequired="True">
+          <TextBox Text="{Binding Code}" />
+        </controls:Field>
+      </Grid>
+
+      <controls:Banner Classes="danger"
+                        IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding MessageErreur}">
+        <controls:Banner.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </controls:Banner.Margin>
+      </controls:Banner>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler"
+                Classes="secondary"
+                Command="{Binding AnnulerCommand}"
+                IsCancel="True" />
+        <Button Content="Enregistrer les modifications"
+                Classes="primary"
+                Classes.loading="{Binding EstEnCours}"
+                Command="{Binding EnregistrerCommand}"
+                IsEnabled="{Binding !EstEnCours}"
+                IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>
