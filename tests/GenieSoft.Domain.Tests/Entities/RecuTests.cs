@@ -74,4 +74,40 @@ public class RecuTests
 
         Assert.Throws<DomainException>(() => recu.Annuler("Deuxième annulation", DateTime.UtcNow));
     }
+
+    [Fact]
+    public void Constructeur_refuse_un_numero_recu_trop_long()
+    {
+        var numero = new string('a', 51);
+        Assert.Throws<DomainException>(() => new Recu(Guid.NewGuid(), numero, Guid.NewGuid(), null, 1000m, null, DateTime.UtcNow, null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_numero_recu_de_exactement_50_caracteres()
+    {
+        var numero = new string('a', 50);
+        var recu = new Recu(Guid.NewGuid(), numero, Guid.NewGuid(), null, 1000m, null, DateTime.UtcNow, null);
+        Assert.Equal(numero, recu.NumeroRecu);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_montant_trop_grand()
+    {
+        Assert.Throws<DomainException>(() => new Recu(Guid.NewGuid(), "REC-0010", Guid.NewGuid(), null, 10_000_000_000m, null, DateTime.UtcNow, null));
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_motif_trop_long()
+    {
+        var motif = new string('a', 251);
+        Assert.Throws<DomainException>(() => new Recu(Guid.NewGuid(), "REC-0011", Guid.NewGuid(), null, 1000m, motif, DateTime.UtcNow, null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_motif_de_exactement_250_caracteres()
+    {
+        var motif = new string('a', 250);
+        var recu = new Recu(Guid.NewGuid(), "REC-0012", Guid.NewGuid(), null, 1000m, motif, DateTime.UtcNow, null);
+        Assert.Equal(motif, recu.Motif);
+    }
 }

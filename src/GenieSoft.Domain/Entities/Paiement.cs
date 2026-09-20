@@ -28,6 +28,10 @@ public sealed class Paiement : EntiteEtablissement
             throw new DomainException("Le mode de paiement est obligatoire.");
         if (montant <= 0)
             throw new DomainException("Le montant du paiement doit être strictement positif.");
+        if (montant > 9_999_999_999.99m)
+            throw new DomainException("Le montant du paiement ne peut pas dépasser 9 999 999 999,99.");
+        if (referenceTransaction is { Length: > 100 })
+            throw new DomainException("La référence de transaction ne peut pas dépasser 100 caractères.");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

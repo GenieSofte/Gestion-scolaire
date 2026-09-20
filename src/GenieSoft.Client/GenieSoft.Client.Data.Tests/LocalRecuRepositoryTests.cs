@@ -1,0 +1,40 @@
+using GenieSoft.Domain.Entities;
+using Xunit;
+
+namespace GenieSoft.Client.Data.Tests;
+
+public class LocalRecuRepositoryTests
+{
+    private static async Task<(GenieSoftLocalDbContext Contexte, string Chemin)> CreerContexteAsync()
+    {
+        var chemin = Path.Combine(Path.GetTempPath(), $"geniesoft-localrecu-{Guid.NewGuid()}.db");
+        var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+        await contexte.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        return (contexte, chemin);
+    }
+
+    [Fact]
+    public async Task ObtenirTousAsync_retourne_uniquement_les_recus_de_l_etablissement()
+    {
+        var (contexte, chemin) = await CreerContexteAsync();
+        try
+        {
+            var etablissementId = Guid.NewGuid();
+            var repository = new LocalRecuRepository(contexte);
+            var recu = new Recu(etablissementId, "REC-TEST-1", Guid.NewGuid(), null, 15000m, null, DateTime.UtcNow, null);
+            repository.Ajouter(recu);
+            repository.Ajouter(new Recu(Guid.NewGuid(), "REC-TEST-2", Guid.NewGuid(), null, 5000m, null, DateTime.UtcNow, null));
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var recus = await repository.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+
+            var trouve = Assert.Single(recus);
+            Assert.Equal(recu.Id, trouve.Id);
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+}

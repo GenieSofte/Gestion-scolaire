@@ -70,4 +70,32 @@ public class PaiementTests
 
         Assert.Equal(recuId, paiement.RecuId);
     }
+
+    [Fact]
+    public void Constructeur_refuse_un_montant_trop_grand()
+    {
+        Assert.Throws<DomainException>(() => new Paiement(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 10_000_000_000m, DateTime.UtcNow, Guid.NewGuid(), null, null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_montant_de_exactement_9_999_999_999_99()
+    {
+        var paiement = new Paiement(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 9_999_999_999.99m, DateTime.UtcNow, Guid.NewGuid(), null, null);
+        Assert.Equal(9_999_999_999.99m, paiement.Montant);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_reference_transaction_trop_longue()
+    {
+        var reference = new string('a', 101);
+        Assert.Throws<DomainException>(() => new Paiement(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1000m, DateTime.UtcNow, Guid.NewGuid(), reference, null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_une_reference_transaction_de_exactement_100_caracteres()
+    {
+        var reference = new string('a', 100);
+        var paiement = new Paiement(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1000m, DateTime.UtcNow, Guid.NewGuid(), reference, null);
+        Assert.Equal(reference, paiement.ReferenceTransaction);
+    }
 }
