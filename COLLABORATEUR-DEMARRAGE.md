@@ -158,6 +158,30 @@ pour le détail complet, y compris **une vérification qui reste à faire** :
 même limite qu'au lot 3c, aucun agent n'a pu tester interactivement le
 formulaire de paiement (pas d'outil GUI).
 
+**Fix-wave 1 (issue de la revue finale de branche) appliquée** : 1 Critical
++ 1 Important corrigés. Critical — défaut de machine à états dans le
+formulaire de paiement (les deux commandes d'ouverture ne réinitialisaient
+jamais les champs d'une session précédente, et le bouton d'en-tête restait
+cliquable pendant que le formulaire était déjà ouvert) pouvait faire
+soumettre un paiement pour l'élève A contre l'échéancier de l'élève B, sans
+aucun signal visuel ; corrigé en réinitialisant tous les champs à CHAQUE
+ouverture (`ReinitialiserChampsFormulaire`, appelée par
+`OuvrirFormulaireGlobal`/`OuvrirFormulairePourEleve`/`FermerFormulaire`) et
+en réintroduisant côté client la vérification élève/échéancier de
+`CreerPaiementHandler` serveur dans `ServicePaiementsLocal.
+CreerPaiementAsync` (défense en profondeur, l'hypothèse du plan qui avait
+justifié son omission ne tenait que pour un des deux points d'entrée).
+Important — les 3 `StatCard` d'en-tête et l'eyebrow de la page restaient
+des données de démonstration figées au-dessus d'un tableau désormais réel ;
+corrigé pour les 2 cartes dérivables des données déjà chargées (nombre
+d'élèves avec un solde restant, montant total encaissé), la 3e carte
+("Reçus émis") retirée plutôt que remplie d'un chiffre fabriqué (aucune
+façade `Recu` publique dans ce lot). Toujours en attente : la vérification
+interactive du formulaire mentionnée ci-dessus, et les points Minor
+sciemment parqués pour un futur lot (test automatisé de
+`CreerPaiementAsync`, no-op de formatage FCFA, pagination/compte de
+résultats en dur, absence d'état vide).
+
 Groupes candidats passés en revue pour ce lot, décision documentée en
 section 6terdecies : Documents (4 fiches) et Portails écartés (même
 défaut Fiche) ; `EtatsViewModel`/`TableauDeBordEnseignantViewModel` sont
@@ -294,6 +318,19 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-21** (`ed4884a`) — Fix-wave 1 sur la branche
+  `worktree-lot-3d-finances`, issue de la revue finale de branche du lot 3d
+  (1 Critical + 1 Important corrigés, résumé complet en section 3
+  ci-dessus). 3 fichiers touchés exactement (`FinancesViewModel.cs`,
+  `FinancesView.axaml`, `ServicePaiementsLocal.cs`) : réinitialisation des
+  champs du formulaire de paiement à chaque ouverture (pas seulement à la
+  fermeture), vérification élève/échéancier réintroduite côté client comme
+  défense en profondeur, eyebrow + 2 des 3 StatCard d'en-tête câblées sur
+  les vraies `Lignes` (3e carte retirée, aucune façade `Recu` publique dans
+  ce lot). Compilation `GenieSoft.Client` propre (0 erreur) et suite
+  `GenieSoft.Client.Tests` revérifiée sans régression (276/277, 1 ignoré
+  sans rapport). Vérification interactive du formulaire toujours pas faite
+  par un agent (pas d'outil GUI) — inchangé depuis la clôture du lot.
 - **2026-09-20 (nuit)** (ce commit) — Document d'état et journal mis à
   jour pour la clôture du **lot 3d (reconstruction de l'écran Finances)**,
   avant de dispatcher la revue finale de branche. Corrige aussi la
