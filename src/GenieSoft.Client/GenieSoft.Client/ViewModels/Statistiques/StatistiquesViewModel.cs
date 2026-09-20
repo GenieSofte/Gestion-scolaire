@@ -1,113 +1,526 @@
+using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Controls;
+using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Statistiques;
 
+public sealed record OptionCycleFiltre(string Libelle, CycleApi? Valeur);
+
+public sealed record OptionClasseFiltre(string Libelle, ClasseApiDto? Classe);
+
+public sealed record OptionSexeFiltre(string Libelle, string? Code);
+
+/// <summary>Un groupe de <see cref="EffectifBarLigne"/> sous un titre (ex.
+/// "COLLÈGE", "LYCÉE") — généralisation du groupe fixe Collège/Lycée de la
+/// première transcription : les trois cycles réels du schéma (Primaire/
+/// Collège/Lycée, voir CycleApi) n'affichent désormais que ceux qui ont
+/// réellement des classes dans la sélection courante, au lieu de deux
+/// groupes toujours présents.</summary>
+public sealed record GroupeEffectifClasse(string Titre, IReadOnlyList<EffectifBarLigne> Lignes);
+
 /// <summary>
-/// Alimente StatistiquesView (Phase F6, P2a) : le contenu de
-/// &lt;main class="main-content"&gt; de statistiques.html (lignes 76-241) —
-/// en-tête + entry-toolbar de filtres visuels (4 ComboBox, aucun filtrage
-/// réel derrière, comme partout ailleurs), 4 StatCard, 2 graphiques
-/// (MiniCourbe à 2 séries + Donut) et 2 listes à barres (âge, classe). La
-/// sidebar (lignes 16-69) est hors périmètre : cette vue est faite pour être
-/// enveloppée dans un AppShell NavActif="statistiques" (voir
-/// MainViewModel.Ecrans), jamais affichée seule — même convention que tous
-/// les modules précédents.
+/// Alimente StatistiquesView : le tableau de bord réel de l'établissement —
+/// réécriture complète du 2026-09-20 (recommandation UX/UI validée),
+/// remplaçant les 4 filtres inertes et les valeurs codées en dur de la
+/// première transcription.
+///
+/// Les 4 filtres (Année scolaire/Cycle/Classe/Sexe) recalculent désormais
+/// réellement toutes les cartes/graphiques/listes, y compris les résultats
+/// d'examens (chaque CandidatExamenDto porte sa ClasseId, donc filtrable par
+/// classe/cycle ; son EleveId permet de croiser avec Eleve.Sexe).
+///
+/// Sexe/DateNaissance viennent de l'extension d'EleveDto du 2026-09-20 (ces
+/// champs étaient déjà capturés à la création de l'élève mais jamais
+/// restitués par GET /api/eleves) : la répartition filles/garçons et
+/// l'effectif par âge affichent donc un état "non renseigné" honnête plutôt
+/// qu'un pourcentage inventé quand aucun élève de la sélection n'a de Sexe
+/// renseigné.
+///
+/// La courbe pluriannuelle "Taux de réussite par année" du prototype (deux
+/// séries BEPC/BAC sur 3 ans) est remplacée par une répartition réelle
+/// Admis/Ajourné/En attente par type d'examen pour la seule année
+/// réellement filtrable (GET /api/sessions-examen, nouveau
+/// ServiceSessionsExamen) : une tendance pluriannuelle inventée à partir
+/// d'une seule année de données réelles mentirait à l'écran. État "Aucune
+/// session" si rien n'a encore été créé pour ce type dans Examens.
 /// </summary>
 public partial class StatistiquesViewModel : ViewModelBase
 {
-    // ---------- entry-toolbar (:90-138), purement visuel ----------
+    private readonly IEleveRepository _serviceEleves;
+    private readonly IClasseRepository _serviceClasses;
+    private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
+    private readonly ISessionExamenRepository _serviceSessionsExamen;
 
-    /// <summary>"Année scolaire" (:94-98) : "2026-2027" (3e option)
-    /// sélectionnée -> index 2.</summary>
+    private IReadOnlyList<EleveApiDto> _eleves = [];
+    private Dictionary<Guid, EleveApiDto> _elevesParId = [];
+    private IReadOnlyList<ClasseApiDto> _classes = [];
+    private Dictionary<Guid, ClasseApiDto> _classesParId = [];
+    private IReadOnlyList<InscriptionApiDto> _inscriptions = [];
+    private IReadOnlyList<SessionExamenApiDto> _sessions = [];
+    private readonly Dictionary<Guid, IReadOnlyList<CandidatExamenApiDto>> _candidatsParSession = [];
+
     [ObservableProperty]
-    public partial int AnneeIndex { get; set; } = 2;
+    [NotifyPropertyChangedFor(nameof(EstPret))]
+    [NotifyPropertyChangedFor(nameof(EstVide))]
+    public partial bool EstChargement { get; set; } = true;
 
-    /// <summary>"Cycle" (:105-109) : "Tous les cycles" -> index 0.</summary>
     [ObservableProperty]
-    public partial int CycleIndex { get; set; }
+    [NotifyPropertyChangedFor(nameof(EstPret))]
+    [NotifyPropertyChangedFor(nameof(AErreur))]
+    [NotifyPropertyChangedFor(nameof(EstVide))]
+    public partial string? ErreurChargement { get; set; }
 
-    /// <summary>"Classe" (:116-123) : "Toutes les classes" -> index 0.</summary>
+    public bool EstPret => !EstChargement && ErreurChargement is null;
+    public bool AErreur => ErreurChargement is not null;
+    public bool EstVide => EstPret && AnneesDisponibles.Count == 0;
+
+    // ---------- Filtres réels ----------
+
+    public ObservableCollection<AnneeScolaireApiDto> AnneesDisponibles { get; } = [];
+
     [ObservableProperty]
-    public partial int ClasseIndex { get; set; }
+    public partial AnneeScolaireApiDto? AnneeSelectionnee { get; set; }
 
-    /// <summary>"Sexe" (:130-134) : "Tous" -> index 0.</summary>
+    public IReadOnlyList<OptionCycleFiltre> Cycles { get; } =
+    [
+        new("Tous les cycles", null),
+        new("Primaire", CycleApi.Primaire),
+        new("Collège", CycleApi.College),
+        new("Lycée", CycleApi.Lycee),
+    ];
+
     [ObservableProperty]
-    public partial int SexeIndex { get; set; }
+    public partial OptionCycleFiltre CycleSelectionne { get; set; } = new("Tous les cycles", null);
 
-    // ---------- dash-charts (:163-205) ----------
+    public ObservableCollection<OptionClasseFiltre> ClassesDisponibles { get; } = [];
 
-    /// <summary>Série primaire (BEPC) de MiniCourbe.Points : points EXACTS du
-    /// viewBox SVG source (:169-173, d= du path et polyline), aucun recalcul
-    /// — même convention que TableauDeBordViewModel.Points.</summary>
-    public IReadOnlyList<Point> Points { get; } =
+    [ObservableProperty]
+    public partial OptionClasseFiltre? ClasseSelectionnee { get; set; }
+
+    public IReadOnlyList<OptionSexeFiltre> SexeOptions { get; } =
     [
-        new(0, 64),
-        new(260, 49.3),
-        new(520, 38.3),
+        new("Tous", null),
+        new("Filles", "Féminin"),
+        new("Garçons", "Masculin"),
     ];
 
-    /// <summary>Série secondaire (BAC) : nouvelle propriété
-    /// MiniCourbe.PointsSecondaires (Phase F6) — points EXACTS (:174-177).</summary>
-    public IReadOnlyList<Point> PointsSecondaires { get; } =
-    [
-        new(0, 111.7),
-        new(260, 93.3),
-        new(520, 78.7),
-    ];
+    [ObservableProperty]
+    public partial OptionSexeFiltre SexeSelectionnee { get; set; } = new("Tous", null);
 
-    /// <summary>2 segments du donut "Effectif par sexe" (:201-204, dans
-    /// l'ORDRE du HTML source) : garçons puis filles.</summary>
-    public IReadOnlyList<SegmentDonut> Segments { get; } =
-    [
-        new(52, Pinceau("Sage600Brush")),
-        new(48, Pinceau("InfoBrush")),
-    ];
+    // ---------- Cartes de stats ----------
 
-    // ---------- stats-row-2col (:207-239) ----------
+    [ObservableProperty]
+    public partial string TexteEffectifTotal { get; set; } = "0";
 
-    /// <summary>"Effectif par âge" (:211-215), 5 lignes exactes.</summary>
-    public IReadOnlyList<EffectifBarLigne> EffectifParAge { get; } =
-    [
-        new("11-12 ans", 16.4, "210"),
-        new("13-14 ans", 26.5, "340"),
-        new("15-16 ans", 29.6, "380"),
-        new("17-18 ans", 22.6, "290"),
-        new("19 ans +", 5, "64"),
-    ];
+    [ObservableProperty]
+    public partial string TexteNombreClasses { get; set; } = "0";
 
-    /// <summary>"Effectif par classe", groupe Collège (:223-230), 8 lignes
-    /// exactes.</summary>
-    public IReadOnlyList<EffectifBarLigne> EffectifClasseCollege { get; } =
-    [
-        new("6ème A", 100, "52"),
-        new("6ème B", 94.2, "49"),
-        new("5ème A", 90.4, "47"),
-        new("5ème B", 84.6, "44"),
-        new("4ème A", 78.8, "41"),
-        new("4ème B", 73.1, "38"),
-        new("3ème A", 76.9, "40"),
-        new("3ème B", 69.2, "36"),
-    ];
+    [ObservableProperty]
+    public partial string TexteNombreClassesDelta { get; set; } = string.Empty;
 
-    /// <summary>"Effectif par classe", groupe Lycée (:234-236), 3 lignes
-    /// exactes.</summary>
-    public IReadOnlyList<EffectifBarLigne> EffectifClasseLycee { get; } =
-    [
-        new("2nde A", 67.3, "35"),
-        new("1ère A", 55.8, "29"),
-        new("Terminale A", 50, "26"),
-    ];
+    [ObservableProperty]
+    public partial string TexteRepartitionSexe { get; set; } = "—";
 
-    /// <summary>Même mécanisme de résolution que TableauDeBordViewModel.Pinceau
-    /// (et PrimitivesGraphiquesDemoViewModel) : SegmentDonut.Couleur veut un
-    /// IBrush déjà résolu, pas une clé de ressource à résoudre plus tard dans
-    /// le gabarit.</summary>
+    [ObservableProperty]
+    public partial string TexteRepartitionSexeDetail { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool RepartitionSexeDisponible { get; set; }
+
+    [ObservableProperty]
+    public partial string TexteTauxReussite { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string TexteTauxReussiteDetail { get; set; } = "Aucun résultat enregistré";
+
+    // ---------- Donut "Effectif par sexe" ----------
+
+    [ObservableProperty]
+    public partial IReadOnlyList<SegmentDonut> SegmentsSexe { get; set; } = [];
+
+    [ObservableProperty]
+    public partial string TexteCentreDonut { get; set; } = "—";
+
+    // ---------- Résultats d'examens (remplace la courbe pluriannuelle) ----------
+
+    [ObservableProperty]
+    public partial bool BepcDisponible { get; set; }
+
+    public ObservableCollection<EffectifBarLigne> ResultatsBepc { get; } = [];
+
+    [ObservableProperty]
+    public partial bool BaccalaureatDisponible { get; set; }
+
+    public ObservableCollection<EffectifBarLigne> ResultatsBaccalaureat { get; } = [];
+
+    // ---------- Listes à barres ----------
+
+    public ObservableCollection<EffectifBarLigne> EffectifParAge { get; } = [];
+
+    public ObservableCollection<GroupeEffectifClasse> EffectifParClasse { get; } = [];
+
+    public StatistiquesViewModel()
+        : this(new ServiceEleves(), new ServiceClasses(), new ServiceInscriptions(), new ServiceAnneesScolaires(), new ServiceSessionsExamen())
+    {
+    }
+
+    public StatistiquesViewModel(
+        IEleveRepository serviceEleves, IClasseRepository serviceClasses, IInscriptionRepository serviceInscriptions,
+        IAnneeScolaireRepository serviceAnneesScolaires, ISessionExamenRepository serviceSessionsExamen)
+    {
+        _serviceEleves = serviceEleves;
+        _serviceClasses = serviceClasses;
+        _serviceInscriptions = serviceInscriptions;
+        _serviceAnneesScolaires = serviceAnneesScolaires;
+        _serviceSessionsExamen = serviceSessionsExamen;
+
+        _ = ChargerDonneesInitialesAsync();
+    }
+
+    private async Task ChargerDonneesInitialesAsync()
+    {
+        EstChargement = true;
+        ErreurChargement = null;
+
+        if (!SessionUtilisateur.EstConnecte)
+        {
+            ErreurChargement = "Vous devez être connecté pour consulter les statistiques.";
+            EstChargement = false;
+            return;
+        }
+
+        try
+        {
+            var ct = CancellationToken.None;
+            var tacheEleves = _serviceEleves.ObtenirElevesAsync(ct);
+            var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
+            var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
+            var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
+            var tacheSessions = _serviceSessionsExamen.ObtenirSessionsExamenAsync(ct);
+            await Task.WhenAll(tacheEleves, tacheClasses, tacheInscriptions, tacheAnnees, tacheSessions);
+
+            _eleves = tacheEleves.Result;
+            _elevesParId = _eleves.ToDictionary(e => e.Id);
+            _classes = tacheClasses.Result;
+            _classesParId = _classes.ToDictionary(c => c.Id);
+            _inscriptions = tacheInscriptions.Result;
+            _sessions = tacheSessions.Result;
+
+            AnneesDisponibles.Clear();
+            foreach (var annee in tacheAnnees.Result.OrderByDescending(a => a.DateDebut)) AnneesDisponibles.Add(annee);
+
+            AnneeSelectionnee = AnneesDisponibles.FirstOrDefault();
+            if (AnneeSelectionnee is not null) await RecalculerToutAsync();
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurChargement = ex.Message;
+        }
+        finally
+        {
+            EstChargement = false;
+        }
+    }
+
+    partial void OnAnneeSelectionneeChanged(AnneeScolaireApiDto? value) => _ = RecalculerToutAsync();
+    partial void OnCycleSelectionneChanged(OptionCycleFiltre value) => RecalculerClassesDisponibles();
+    partial void OnClasseSelectionneeChanged(OptionClasseFiltre? value) => RecalculerEffectifsEtExamens();
+    partial void OnSexeSelectionneeChanged(OptionSexeFiltre value) => RecalculerEffectifsEtExamens();
+
+    private async Task RecalculerToutAsync()
+    {
+        if (AnneeSelectionnee is null) return;
+
+        RecalculerClassesDisponibles();
+        await RecalculerResultatsExamensAsync();
+    }
+
+    /// <summary>Reconstruit ClassesDisponibles pour l'année/le cycle courants,
+    /// puis délègue le reste du recalcul (RecalculerClasseSelectionneeChanged
+    /// se charge du recalcul complet via le changement de ClasseSelectionnee).</summary>
+    private void RecalculerClassesDisponibles()
+    {
+        if (AnneeSelectionnee is null) return;
+
+        var classesAnnee = _classes.Where(c => c.AnneeScolaireId == AnneeSelectionnee.Id);
+        if (CycleSelectionne.Valeur is { } cycle) classesAnnee = classesAnnee.Where(c => c.Cycle == cycle);
+
+        ClassesDisponibles.Clear();
+        ClassesDisponibles.Add(new OptionClasseFiltre("Toutes les classes", null));
+        foreach (var classe in classesAnnee.OrderBy(c => c.Nom, StringComparer.Ordinal)) ClassesDisponibles.Add(new OptionClasseFiltre(classe.Nom, classe));
+
+        ClasseSelectionnee = ClassesDisponibles[0];
+        RecalculerEffectifsEtExamens();
+    }
+
+    private IEnumerable<(EleveApiDto Eleve, ClasseApiDto Classe)> ObtenirElevesFiltres()
+    {
+        if (AnneeSelectionnee is null) return [];
+
+        var inscriptionsAnnee = _inscriptions.Where(i => i.AnneeScolaireId == AnneeSelectionnee.Id);
+        var lignes = new List<(EleveApiDto Eleve, ClasseApiDto Classe)>();
+        foreach (var inscription in inscriptionsAnnee)
+        {
+            if (!_elevesParId.TryGetValue(inscription.EleveId, out var eleve)) continue;
+            if (!_classesParId.TryGetValue(inscription.ClasseId, out var classe)) continue;
+            lignes.Add((eleve, classe));
+        }
+
+        IEnumerable<(EleveApiDto Eleve, ClasseApiDto Classe)> filtrees = lignes;
+        if (CycleSelectionne.Valeur is { } cycle) filtrees = filtrees.Where(l => l.Classe.Cycle == cycle);
+        if (ClasseSelectionnee?.Classe is { } classeChoisie) filtrees = filtrees.Where(l => l.Classe.Id == classeChoisie.Id);
+        if (SexeSelectionnee.Code is { } sexe) filtrees = filtrees.Where(l => l.Eleve.Sexe == sexe);
+        return filtrees;
+    }
+
+    private void RecalculerEffectifsEtExamens()
+    {
+        RecalculerEffectifs();
+        RecalculerRepartitionResultats(TypeExamenApi.Bepc, ResultatsBepc, v => BepcDisponible = v);
+        RecalculerRepartitionResultats(TypeExamenApi.Baccalaureat, ResultatsBaccalaureat, v => BaccalaureatDisponible = v);
+        RecalculerTauxReussiteGlobal();
+    }
+
+    private void RecalculerEffectifs()
+    {
+        var elevesFiltres = ObtenirElevesFiltres().ToList();
+
+        TexteEffectifTotal = elevesFiltres.Count.ToString(CultureInfo.InvariantCulture);
+
+        var classesDistinctes = elevesFiltres.Select(l => l.Classe).DistinctBy(c => c.Id).ToList();
+        TexteNombreClasses = classesDistinctes.Count.ToString(CultureInfo.InvariantCulture);
+        var parCycle = classesDistinctes.GroupBy(c => c.Cycle).ToDictionary(g => g.Key, g => g.Count());
+        var parties = new List<string>();
+        if (parCycle.TryGetValue(CycleApi.Primaire, out var nbPrimaire) && nbPrimaire > 0) parties.Add($"{nbPrimaire} Primaire");
+        if (parCycle.TryGetValue(CycleApi.College, out var nbCollege) && nbCollege > 0) parties.Add($"{nbCollege} Collège");
+        if (parCycle.TryGetValue(CycleApi.Lycee, out var nbLycee) && nbLycee > 0) parties.Add($"{nbLycee} Lycée");
+        TexteNombreClassesDelta = string.Join(" · ", parties);
+
+        var avecSexe = elevesFiltres.Where(l => l.Eleve.Sexe is not null).ToList();
+        RepartitionSexeDisponible = avecSexe.Count > 0;
+        if (RepartitionSexeDisponible)
+        {
+            var filles = avecSexe.Count(l => l.Eleve.Sexe == "Féminin");
+            var garcons = avecSexe.Count - filles;
+            var pctFilles = Math.Round(filles * 100.0 / avecSexe.Count, 0);
+            var pctGarcons = 100 - pctFilles;
+            TexteRepartitionSexe = $"{pctFilles:0} % · {pctGarcons:0} %";
+            TexteRepartitionSexeDetail = $"{filles} fille(s) · {garcons} garçon(s)";
+            SegmentsSexe = [new(pctGarcons, Pinceau("Sage600Brush")), new(pctFilles, Pinceau("InfoBrush"))];
+            TexteCentreDonut = $"{pctGarcons:0} %";
+        }
+        else
+        {
+            TexteRepartitionSexe = "Non renseigné";
+            TexteRepartitionSexeDetail = "Aucun élève de cette sélection n'a de sexe renseigné.";
+            SegmentsSexe = [];
+            TexteCentreDonut = "—";
+        }
+
+        EffectifParAge.Clear();
+        var total = elevesFiltres.Count;
+        var buckets = new (string Libelle, Func<int, bool> DansLaTranche)[]
+        {
+            ("≤ 10 ans", age => age <= 10),
+            ("11–13 ans", age => age is > 10 and <= 13),
+            ("14–16 ans", age => age is > 13 and <= 16),
+            ("17–19 ans", age => age is > 16 and <= 19),
+            ("20 ans et +", age => age > 19),
+        };
+        foreach (var (libelle, dansLaTranche) in buckets)
+        {
+            var nombre = elevesFiltres.Count(l => l.Eleve.DateNaissance is { } dateNaissance && dansLaTranche(CalculerAge(dateNaissance)));
+            var pourcentage = total > 0 ? nombre * 100.0 / total : 0;
+            EffectifParAge.Add(new EffectifBarLigne(libelle, pourcentage, nombre.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        EffectifParClasse.Clear();
+        var maxClasse = classesDistinctes.Count > 0
+            ? classesDistinctes.Max(c => elevesFiltres.Count(l => l.Classe.Id == c.Id))
+            : 0;
+        foreach (var cycle in new[] { CycleApi.Primaire, CycleApi.College, CycleApi.Lycee })
+        {
+            var classesDuCycle = classesDistinctes.Where(c => c.Cycle == cycle).OrderBy(c => c.Nom, StringComparer.Ordinal).ToList();
+            if (classesDuCycle.Count == 0) continue;
+
+            var lignes = classesDuCycle.Select(c =>
+            {
+                var nombre = elevesFiltres.Count(l => l.Classe.Id == c.Id);
+                var pourcentage = maxClasse > 0 ? nombre * 100.0 / maxClasse : 0;
+                return new EffectifBarLigne(c.Nom, pourcentage, nombre.ToString(CultureInfo.InvariantCulture));
+            }).ToList();
+
+            EffectifParClasse.Add(new GroupeEffectifClasse(LibelleCycle(cycle).ToUpperInvariant(), lignes));
+        }
+    }
+
+    private async Task RecalculerResultatsExamensAsync()
+    {
+        if (AnneeSelectionnee is null) return;
+
+        var sessionsAnnee = _sessions.Where(s => s.AnneeScolaireId == AnneeSelectionnee.Id).ToList();
+        foreach (var session in sessionsAnnee)
+        {
+            if (_candidatsParSession.ContainsKey(session.Id)) continue;
+            try
+            {
+                _candidatsParSession[session.Id] = await _serviceSessionsExamen.ObtenirCandidatsAsync(session.Id, CancellationToken.None);
+            }
+            catch (AppelApiEchoueException)
+            {
+                _candidatsParSession[session.Id] = [];
+            }
+        }
+
+        RecalculerEffectifsEtExamens();
+    }
+
+    private void RecalculerRepartitionResultats(TypeExamenApi type, ObservableCollection<EffectifBarLigne> cible, Action<bool> definirDisponible)
+    {
+        cible.Clear();
+
+        if (AnneeSelectionnee is null)
+        {
+            definirDisponible(false);
+            return;
+        }
+
+        var session = _sessions.FirstOrDefault(s => s.Type == type && s.AnneeScolaireId == AnneeSelectionnee.Id);
+        if (session is null || !_candidatsParSession.TryGetValue(session.Id, out var candidats))
+        {
+            definirDisponible(false);
+            return;
+        }
+
+        IEnumerable<CandidatExamenApiDto> filtres = candidats;
+        if (ClasseSelectionnee?.Classe is { } classeChoisie) filtres = filtres.Where(c => c.ClasseId == classeChoisie.Id);
+        else if (CycleSelectionne.Valeur is { } cycle) filtres = filtres.Where(c => _classesParId.TryGetValue(c.ClasseId, out var classe) && classe.Cycle == cycle);
+        if (SexeSelectionnee.Code is { } sexe) filtres = filtres.Where(c => _elevesParId.TryGetValue(c.EleveId, out var eleve) && eleve.Sexe == sexe);
+
+        var liste = filtres.ToList();
+        definirDisponible(liste.Count > 0);
+        if (liste.Count == 0) return;
+
+        var admis = liste.Count(c => c.Resultat == ResultatExamenApi.Admis);
+        var ajournes = liste.Count(c => c.Resultat == ResultatExamenApi.Ajourne);
+        var enAttente = liste.Count(c => c.Resultat == ResultatExamenApi.EnAttente);
+        var total = liste.Count;
+
+        cible.Add(new EffectifBarLigne("Admis", admis * 100.0 / total, admis.ToString(CultureInfo.InvariantCulture)));
+        cible.Add(new EffectifBarLigne("Ajourné", ajournes * 100.0 / total, ajournes.ToString(CultureInfo.InvariantCulture)));
+        cible.Add(new EffectifBarLigne("En attente", enAttente * 100.0 / total, enAttente.ToString(CultureInfo.InvariantCulture)));
+    }
+
+    private void RecalculerTauxReussiteGlobal()
+    {
+        var admis = ResultatsBepc.Concat(ResultatsBaccalaureat).Where(l => l.Libelle == "Admis").Sum(l => int.Parse(l.Valeur, CultureInfo.InvariantCulture));
+        var ajournes = ResultatsBepc.Concat(ResultatsBaccalaureat).Where(l => l.Libelle == "Ajourné").Sum(l => int.Parse(l.Valeur, CultureInfo.InvariantCulture));
+        var totalAvecResultat = admis + ajournes;
+
+        if (totalAvecResultat == 0)
+        {
+            TexteTauxReussite = "—";
+            TexteTauxReussiteDetail = "Aucun résultat enregistré";
+            return;
+        }
+
+        var taux = Math.Round(admis * 100.0 / totalAvecResultat, 0);
+        TexteTauxReussite = $"{taux:0} %";
+        TexteTauxReussiteDetail = $"{admis} admis(es) sur {totalAvecResultat} résultat(s)";
+    }
+
+    /// <summary>En-tête, "Exporter" : construit un vrai rapport texte de la
+    /// vue filtrée courante — le sélecteur de fichiers du système
+    /// (Avalonia.Platform.Storage) n'a rien à faire ici, voir le
+    /// code-behind (même séparation que Finances/Documents).</summary>
+    public (string NomFichier, byte[] Contenu) ConstruireExportTexte()
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine("STATISTIQUES DE L'ÉTABLISSEMENT");
+        builder.AppendLine(new string('-', 32));
+        builder.AppendLine();
+        builder.AppendLine($"Année scolaire : {AnneeSelectionnee?.Libelle ?? "—"}");
+        builder.AppendLine($"Cycle : {CycleSelectionne.Libelle}");
+        builder.AppendLine($"Classe : {ClasseSelectionnee?.Libelle ?? "Toutes les classes"}");
+        builder.AppendLine($"Sexe : {SexeSelectionnee.Libelle}");
+        builder.AppendLine();
+        builder.AppendLine($"Effectif total : {TexteEffectifTotal}");
+        builder.AppendLine($"Nombre de classes : {TexteNombreClasses} ({TexteNombreClassesDelta})");
+        builder.AppendLine($"Répartition filles/garçons : {TexteRepartitionSexe} ({TexteRepartitionSexeDetail})");
+        builder.AppendLine($"Taux de réussite (BEPC+BAC) : {TexteTauxReussite} ({TexteTauxReussiteDetail})");
+        builder.AppendLine();
+
+        AjouterBloc(builder, "Résultats BEPC", BepcDisponible, ResultatsBepc);
+        AjouterBloc(builder, "Résultats Baccalauréat", BaccalaureatDisponible, ResultatsBaccalaureat);
+        AjouterBloc(builder, "Effectif par âge", true, EffectifParAge);
+
+        builder.AppendLine("Effectif par classe");
+        foreach (var groupe in EffectifParClasse)
+        {
+            builder.AppendLine($"  {groupe.Titre}");
+            foreach (var ligne in groupe.Lignes) builder.AppendLine($"    {ligne.Libelle} : {ligne.Valeur}");
+        }
+
+        var nomFichier = $"statistiques-{DateTime.Today:yyyy-MM-dd}.txt";
+        return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+    }
+
+    private static void AjouterBloc(StringBuilder builder, string titre, bool disponible, IEnumerable<EffectifBarLigne> lignes)
+    {
+        builder.AppendLine(titre);
+        if (!disponible)
+        {
+            builder.AppendLine("  Aucune donnée disponible.");
+            builder.AppendLine();
+            return;
+        }
+
+        foreach (var ligne in lignes) builder.AppendLine($"  {ligne.Libelle} : {ligne.Valeur}");
+        builder.AppendLine();
+    }
+
+    private static int CalculerAge(DateTime dateNaissance)
+    {
+        var aujourdHui = DateTime.Today;
+        var age = aujourdHui.Year - dateNaissance.Year;
+        if (dateNaissance.Date > aujourdHui.AddYears(-age)) age--;
+        return age;
+    }
+
+    private static string LibelleCycle(CycleApi cycle) => cycle switch
+    {
+        CycleApi.Primaire => "Primaire",
+        CycleApi.College => "Collège",
+        CycleApi.Lycee => "Lycée",
+        _ => cycle.ToString(),
+    };
+
+    /// <summary>Même mécanisme de résolution que TableauDeBordViewModel.Pinceau :
+    /// SegmentDonut.Couleur veut un IBrush déjà résolu. Contrairement à ce
+    /// précédent, cette méthode est désormais atteinte depuis des tests
+    /// unitaires ordinaires (pas seulement [AvaloniaFact]) via
+    /// RecalculerEffectifs : Application.Current peut y être null (aucune
+    /// Application démarrée), ou bien exister mais appartenir au thread UI
+    /// d'un autre test [AvaloniaFact] — y accéder hors de ce thread lève
+    /// InvalidOperationException (Dispatcher.VerifyAccess). Les deux cas
+    /// retombent proprement sur Transparent plutôt que de faire échouer tout
+    /// le recalcul métier pour une simple couleur de graphique.</summary>
     private static IBrush Pinceau(string cle)
-        => Application.Current!.TryGetResource(cle, Application.Current.ActualThemeVariant, out var v) && v is IBrush pinceau
-            ? pinceau
-            : Brushes.Transparent;
+    {
+        if (Application.Current is not { } app || !Dispatcher.UIThread.CheckAccess()) return Brushes.Transparent;
+        return app.TryGetResource(cle, app.ActualThemeVariant, out var v) && v is IBrush pinceau ? pinceau : Brushes.Transparent;
+    }
 }

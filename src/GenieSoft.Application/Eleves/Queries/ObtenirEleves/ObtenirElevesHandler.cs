@@ -13,7 +13,7 @@ public sealed class ObtenirElevesHandler : IRequestHandler<ObtenirElevesQuery, I
     {
         var eleves = await _eleves.ObtenirTousAsync(request.EtablissementId, ct);
         return eleves
-            .Select(e => new EleveDto(e.Id, e.NumeroMatricule, e.Prenom, e.Nom, e.StatutEleveId, e.Actif))
+            .Select(e => new EleveDto(e.Id, e.NumeroMatricule, e.Prenom, e.Nom, e.StatutEleveId, e.Actif, e.Sexe, e.DateNaissance))
             .ToList();
     }
 }

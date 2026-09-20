@@ -7,8 +7,14 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>Un élève tel que renvoyé par GET /api/eleves (voir backend/README.md, section Élèves).</summary>
-public sealed record EleveApiDto(Guid Id, string NumeroMatricule, string Prenom, string Nom, Guid StatutEleveId, bool Actif);
+/// <summary>Un élève tel que renvoyé par GET /api/eleves (voir backend/README.md, section Élèves).
+/// Sexe/DateNaissance sont optionnels en fin de liste (défaut null) pour ne
+/// pas casser les nombreux sites d'appel positionnels existants — restitués
+/// depuis le 2026-09-20 (débloque Statistiques : Sexe/DateNaissance étaient
+/// déjà capturés à la création mais jamais relus).</summary>
+public sealed record EleveApiDto(
+    Guid Id, string NumeroMatricule, string Prenom, string Nom, Guid StatutEleveId, bool Actif,
+    string? Sexe = null, DateTime? DateNaissance = null);
 
 /// <summary>Corps de la requête POST /api/eleves (voir backend/README.md, section Élèves).</summary>
 public sealed record CreerEleveApiRequest(string NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe);
