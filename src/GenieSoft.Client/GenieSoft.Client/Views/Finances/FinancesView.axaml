@@ -2,26 +2,34 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Finances"
+             xmlns:services="using:GenieSoft.Client.Services"
              x:Class="GenieSoft.Client.Views.Finances.FinancesView"
              x:DataType="vm:FinancesViewModel">
   <!-- Transcrit finances.html (lignes 76-343, main.main-content) : en-tête de
        page, cartes de stats, barre d'outils du tableau, filtre actif, le
-       tableau lui-même (10 lignes de démonstration), pagination, barre de
-       sélection groupée. La sidebar (lignes 16-69) est hors périmètre : cette
-       vue est faite pour être enveloppée dans un AppShell NavActif="finances"
-       (voir MainViewModel.Ecrans), jamais affichée seule.
+       tableau, pagination, barre de sélection groupée. La sidebar (lignes
+       16-69) est hors périmètre : cette vue est faite pour être enveloppée
+       dans un AppShell NavActif="finances" (voir MainViewModel.Ecrans),
+       jamais affichée seule.
 
-       Brief F5 : finances.css (3 lignes) dit explicitement que cet écran
-       réutilise TEL QUEL le moteur de liste d'Élèves (toolbar+chip+ListBox+
-       dropdown+bulk-bar+pagination à boutons) et les cartes de stats du
-       tableau de bord — aucun nouveau patron visuel. Ce fichier recopie donc
-       ElevesListeView.axaml (verrou D2 : ListBox + ItemContainerTheme propre
-       à l'instance, effectif réel 1 284 élèves) pour tout le moteur de liste,
-       et le patron de dropdown à contenu conditionnel par ligne de
-       PresencesView.axaml (Phase F2, AbsenceLigne.EstEnAttente/
-       EstDelaiDepasse) pour le dropdown d'actions de chaque ligne : ici 2
-       booléens indépendants (PaiementLigne.EstPaye/EstNonAJour) plutôt que 3
-       états mutuellement exclusifs. -->
+       Reconstruit dans le lot 3d (Task 4/5) pour fonctionner réellement, voir
+       la spec 2026-09-20-lot-3d-finances-design.md : le tableau
+       (Lignes/PaiementLigne) est construit depuis les synthèses financières
+       chargées par FinancesViewModel (plus 10 lignes de démonstration), avec
+       chargement/erreur câblés (EstChargement/AErreur/EstPret, même patron
+       que NotesView.axaml/PresencesView.axaml). Le badge de statut a 4
+       classes réelles (PaiementLigne.EstBonEtat/EstPartiel/EstEnRetard,
+       Soldé retombant sur EstBonEtat — StatutPaiementEleveApi côté domaine).
+       Le bouton d'en-tête "Enregistrer un paiement" et l'action de menu par
+       ligne (dropdown à contenu conditionnel par ligne, patron
+       PresencesView.axaml/AbsenceLigne.EstEnAttente, ici PaiementLigne.
+       EstPaye/EstNonAJour) ouvrent tous deux le même formulaire inline
+       (EstFormulaireOuvert) : le premier avec le champ Élève visible
+       (AffichageChampEleve=true, OuvrirFormulaireGlobalCommand), le second
+       avec l'élève déjà déterminé (OuvrirFormulairePourEleveCommand, patron
+       ElementName déjà posé au lot 3c pour MarquerJustifieeCommand). "Voir le
+       reçu" et "Envoyer un rappel" (par ligne et en masse) restent inertes,
+       hors périmètre de ce lot. -->
   <UserControl.DataContext>
     <vm:FinancesViewModel />
   </UserControl.DataContext>
@@ -93,11 +101,121 @@
       </Border.Padding>
       <StackPanel>
 
+        <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                    Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+          </StackPanel.Margin>
+          <controls:Spinner />
+          <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <controls:EmptyState IsVisible="{Binding AErreur}"
+                              Icon="{DynamicResource IconAlertCircle}"
+                              Title="Impossible de charger les finances"
+                              Text="{Binding ErreurChargement}" />
+
+        <StackPanel IsVisible="{Binding EstPret}">
+
+        <!-- Formulaire "Enregistrer un paiement" (EstFormulaireOuvert) : deux
+             points d'entrée -> OuvrirFormulaireGlobalCommand (bouton
+             d'en-tête ci-dessous, champ Élève visible, AffichageChampEleve
+             =true) ou OuvrirFormulairePourEleveCommand (action de menu par
+             ligne du tableau, élève déjà déterminé, champ Élève masqué). -->
+        <Border IsVisible="{Binding EstFormulaireOuvert}"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource RadiusCard}">
+          <Border.Padding>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space6,Space6" />
+          </Border.Padding>
+          <Border.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </Border.Margin>
+          <StackPanel Spacing="{DynamicResource Space4}">
+            <TextBlock Text="Enregistrer un paiement" FontWeight="{DynamicResource WeightSemibold}" />
+
+            <controls:Field Label="Élève" Error="{Binding EleveErreur}" IsRequired="True" IsVisible="{Binding AffichageChampEleve}">
+              <ComboBox ItemsSource="{Binding ElevesDisponibles}"
+                        SelectedItem="{Binding EleveSelectionne}"
+                        PlaceholderText="Sélectionner…"
+                        HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate DataType="services:EleveApiDto">
+                    <TextBlock>
+                      <TextBlock.Text>
+                        <MultiBinding StringFormat="{}{0} {1} ({2})">
+                          <Binding Path="Prenom" />
+                          <Binding Path="Nom" />
+                          <Binding Path="NumeroMatricule" />
+                        </MultiBinding>
+                      </TextBlock.Text>
+                    </TextBlock>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </controls:Field>
+
+            <controls:Field Label="Échéancier à payer" Error="{Binding EcheancierErreur}" IsRequired="True">
+              <ComboBox ItemsSource="{Binding EcheanciersDisponibles}"
+                        SelectedItem="{Binding EcheancierSelectionne}"
+                        PlaceholderText="Sélectionner…"
+                        HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate DataType="services:EcheancierApiDto">
+                    <TextBlock>
+                      <TextBlock.Text>
+                        <MultiBinding StringFormat="{}{0:N0} FCFA restants — échéance {1:d}">
+                          <Binding Path="Solde" />
+                          <Binding Path="Echeance" />
+                        </MultiBinding>
+                      </TextBlock.Text>
+                    </TextBlock>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </controls:Field>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space4}">
+              <controls:Field Grid.Column="0" Label="Mode de paiement" Error="{Binding ModePaiementErreur}" IsRequired="True">
+                <ComboBox ItemsSource="{Binding ModesPaiementDisponibles}"
+                          SelectedItem="{Binding ModePaiementSelectionne}"
+                          PlaceholderText="Sélectionner…"
+                          HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate DataType="services:ModePaiementApiDto">
+                      <TextBlock Text="{Binding Libelle}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </controls:Field>
+              <controls:Field Grid.Column="1" Label="Montant (FCFA)" Error="{Binding MontantErreur}" IsRequired="True">
+                <NumericUpDown Value="{Binding NouveauMontant}" Minimum="0" Maximum="9999999999.99" Increment="1000" FormatString="0" />
+              </controls:Field>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space4}">
+              <controls:Field Grid.Column="0" Label="Date" Error="{Binding DateErreur}" IsRequired="True">
+                <DatePicker SelectedDate="{Binding NouvelleDatePaiement}" HorizontalAlignment="Stretch" />
+              </controls:Field>
+              <controls:Field Grid.Column="1" Label="Référence de transaction">
+                <TextBox Text="{Binding NouvelleReferenceTransaction}" />
+              </controls:Field>
+            </Grid>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space2}">
+              <TextBlock Text="{Binding StatutFormulaire}" VerticalAlignment="Center" Classes="xs" />
+              <Button Classes="ghost sm" Content="Annuler" Command="{Binding FermerFormulaireCommand}" />
+              <Button Classes="primary sm" Content="Enregistrer" Command="{Binding EnregistrerPaiementCommand}" IsEnabled="{Binding !EstEnregistrementEnCours}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
         <!-- .page-header (finances.html:78-86). Bouton "Enregistrer un
-             paiement" INERTE : cible #modal-paiement (data-modal-open), un
-             modal complexe (sélection élève, montant, mode de paiement,
-             date) explicitement hors périmètre comme tout data-modal-open
-             ailleurs dans ce portage — ne construit pas ce modal. -->
+             paiement" câblé sur OuvrirFormulaireGlobalCommand : ouvre le
+             formulaire inline ci-dessus avec le champ Élève visible
+             (AffichageChampEleve=true). -->
         <controls:PageHeader Title="Finances">
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -106,7 +224,7 @@
             </StackPanel>
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
-            <Button Classes="primary">
+            <Button Classes="primary" Command="{Binding OuvrirFormulaireGlobalCommand}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Enregistrer un paiement" />
@@ -326,7 +444,8 @@
 
             <!-- tbody (finances.html:136-306). Verrou D2 : ListBox
                  (VirtualizingStackPanel), jamais un ItemsControl nu. -->
-            <ListBox ItemsSource="{Binding Lignes}"
+            <ListBox x:Name="ListePaiements"
+                     ItemsSource="{Binding Lignes}"
                      ItemContainerTheme="{StaticResource ConteneurLignePaiement}"
                      Background="Transparent"
                      BorderThickness="0"
@@ -410,16 +529,16 @@
                         <Border.Padding>
                           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
                         </Border.Padding>
-                        <TextBlock Classes="truncate" Text="{Binding Echeance}" Foreground="{DynamicResource InkMutedBrush}" />
+                        <TextBlock Classes="truncate" Text="{Binding EcheanceLibelle}" Foreground="{DynamicResource InkMutedBrush}" />
                       </Border>
 
                       <Border Grid.Column="6" VerticalAlignment="Center" HorizontalAlignment="Left">
                         <Border.Padding>
                           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
                         </Border.Padding>
-                        <controls:Badge Classes.success="{Binding EstAJour}"
-                                        Classes.warn="{Binding EstEnRetard}"
-                                        Classes.danger="{Binding EstImpaye}"
+                        <controls:Badge Classes.success="{Binding EstBonEtat}"
+                                        Classes.warn="{Binding EstPartiel}"
+                                        Classes.danger="{Binding EstEnRetard}"
                                         Content="{Binding StatutLibelle}" />
                       </Border>
 
@@ -456,9 +575,15 @@
                                   </StackPanel>
                                 </Button>
                                 <!-- "Enregistrer un paiement" : toujours
-                                     présent, même modal hors périmètre que le
-                                     bouton du page-header (#modal-paiement). -->
-                                <Button Classes="dropdown-item">
+                                     présent, câblé sur
+                                     OuvrirFormulairePourEleveCommand (élève de
+                                     cette ligne déjà déterminé, champ Élève
+                                     masqué dans le formulaire) — même patron
+                                     ElementName que PresencesView.axaml
+                                     (MarquerJustifieeCommand). -->
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:FinancesViewModel)DataContext).OuvrirFormulairePourEleveCommand, ElementName=ListePaiements}"
+                                        CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconWallet}" />
                                     <TextBlock Text="Enregistrer un paiement" />
@@ -571,6 +696,8 @@
             </StackPanel>
           </Grid>
         </Border>
+
+        </StackPanel>
 
       </StackPanel>
     </Border>
