@@ -130,6 +130,11 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     public static readonly Guid IdMatiereArchiver = Guid.Parse("00000000-0000-0000-0003-000000000122");
     public static readonly Guid IdEvaluationModifier = Guid.Parse("00000000-0000-0000-0003-000000000123");
     public static readonly Guid IdPresenceModifier = Guid.Parse("00000000-0000-0000-0003-000000000124");
+    public static readonly Guid IdSessionExamenConsulter = Guid.Parse("00000000-0000-0000-0003-000000000125");
+    public static readonly Guid IdSessionExamenCreer = Guid.Parse("00000000-0000-0000-0003-000000000126");
+    public static readonly Guid IdSessionExamenTransmettre = Guid.Parse("00000000-0000-0000-0003-000000000127");
+    public static readonly Guid IdSessionExamenConvoquer = Guid.Parse("00000000-0000-0000-0003-000000000128");
+    public static readonly Guid IdCandidatExamenEnregistrerResultat = Guid.Parse("00000000-0000-0000-0003-000000000129");
     private static readonly DateTime DateSeed = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public void Configure(EntityTypeBuilder<Permission> builder)
@@ -270,7 +275,12 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
             Seed(IdMatiereModifier, "matiere", "modifier"),
             Seed(IdMatiereArchiver, "matiere", "archiver"),
             Seed(IdEvaluationModifier, "evaluation", "modifier"),
-            Seed(IdPresenceModifier, "presence", "modifier"));
+            Seed(IdPresenceModifier, "presence", "modifier"),
+            Seed(IdSessionExamenConsulter, "session_examen", "consulter"),
+            Seed(IdSessionExamenCreer, "session_examen", "creer"),
+            Seed(IdSessionExamenTransmettre, "session_examen", "transmettre"),
+            Seed(IdSessionExamenConvoquer, "session_examen", "convoquer"),
+            Seed(IdCandidatExamenEnregistrerResultat, "candidat_examen", "enregistrer_resultat"));
     }
 
     private static object Seed(Guid id, string module, string action) => new

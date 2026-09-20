@@ -64,6 +64,8 @@ public sealed class GenieSoftDbContext : DbContext
     public DbSet<LigneBulletin> LignesBulletin => Set<LigneBulletin>();
     public DbSet<SyntheseBulletin> SynthesesBulletin => Set<SyntheseBulletin>();
     public DbSet<SyntheseFinanciereEleve> SynthesesFinancieresEleve => Set<SyntheseFinanciereEleve>();
+    public DbSet<SessionExamen> SessionsExamen => Set<SessionExamen>();
+    public DbSet<CandidatExamen> CandidatsExamen => Set<CandidatExamen>();
     public DbSet<Appareil> Appareils => Set<Appareil>();
     public DbSet<JournalSynchronisation> JournauxSynchronisation => Set<JournalSynchronisation>();
     public DbSet<JournalConflit> JournauxConflit => Set<JournalConflit>();

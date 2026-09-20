@@ -74,6 +74,8 @@ public static class DependencyInjection
         services.AddScoped<IRecuRepository, EfRecuRepository>();
         services.AddScoped<IPaiementRepository, EfPaiementRepository>();
         services.AddScoped<ISyntheseFinanciereEleveRepository, EfSyntheseFinanciereEleveRepository>();
+        services.AddScoped<ISessionExamenRepository, EfSessionExamenRepository>();
+        services.AddScoped<ICandidatExamenRepository, EfCandidatExamenRepository>();
         services.AddScoped<IGabaritBulletinRepository, EfGabaritBulletinRepository>();
         services.AddScoped<IBulletinRepository, EfBulletinRepository>();
         services.AddScoped<ILigneBulletinRepository, EfLigneBulletinRepository>();
