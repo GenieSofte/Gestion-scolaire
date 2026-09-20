@@ -13,5 +13,6 @@ public interface IPresenceRepository
 {
     Task<IReadOnlyList<PresenceApiDto>> ObtenirPresencesAsync(CancellationToken ct);
     Task<Guid> CreerPresenceAsync(CreerPresenceApiRequest requete, CancellationToken ct);
+    Task ModifierPresenceAsync(Guid id, ModifierPresenceApiRequest requete, CancellationToken ct);
     Task JustifierAsync(Guid id, JustifierPresenceApiRequest requete, CancellationToken ct);
 }

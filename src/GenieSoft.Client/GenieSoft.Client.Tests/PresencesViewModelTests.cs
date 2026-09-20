@@ -1,0 +1,260 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Presences;
+using Xunit;
+
+namespace GenieSoft.Client.Tests;
+
+/// <summary>
+/// Couvre la réécriture du 2026-09-20 (recommandation UX/UI validée) : trois
+/// défauts corrigés d'un même mouvement — voir le commentaire de tête de
+/// PresencesViewModel pour le détail.
+/// </summary>
+public class PresencesViewModelTests
+{
+    private static readonly Guid IdEtablissement = Guid.NewGuid();
+    private static readonly Guid IdClasse = Guid.NewGuid();
+    private static readonly Guid IdAnnee = Guid.NewGuid();
+    private static readonly Guid IdEleveDeja = Guid.NewGuid();
+    private static readonly Guid IdEleveNouveau = Guid.NewGuid();
+    private static readonly Guid IdPresenceExistante = Guid.NewGuid();
+    private static readonly Guid IdMotifMaladie = Guid.NewGuid();
+
+    private sealed class FakeClasseRepository : IClasseRepository
+    {
+        public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<ClasseApiDto>>([new ClasseApiDto(IdClasse, "3ème A", Guid.NewGuid(), null, IdAnnee, 40, CycleApi.College, TypeEnseignementApi.General, null)]);
+        public Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeEleveRepository : IEleveRepository
+    {
+        public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<EleveApiDto>>([
+                new EleveApiDto(IdEleveDeja, "NE-0001", "Aïcha", "Boubacar", Guid.NewGuid(), true),
+                new EleveApiDto(IdEleveNouveau, "NE-0002", "Moussa", "Adamou", Guid.NewGuid(), true),
+            ]);
+        public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeInscriptionRepository : IInscriptionRepository
+    {
+        public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<InscriptionApiDto>>([
+                new InscriptionApiDto(Guid.NewGuid(), IdEleveDeja, IdAnnee, IdClasse, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive),
+                new InscriptionApiDto(Guid.NewGuid(), IdEleveNouveau, IdAnnee, IdClasse, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive),
+            ]);
+        public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeMotifAbsenceRepository : IMotifAbsenceRepository
+    {
+        public Task<IReadOnlyList<MotifAbsenceApiDto>> ObtenirMotifsAbsenceAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<MotifAbsenceApiDto>>([new MotifAbsenceApiDto(IdMotifMaladie, "MALADIE", "Maladie", true, null)]);
+    }
+
+    /// <summary>Faux dépôt de présences réellement tenu à jour (pas juste un
+    /// journal d'appels) : ObtenirPresencesAsync doit refléter les créations
+    /// et modifications déjà envoyées pour que RafraichirLignesRegistre (lu
+    /// après EnregistrerAppel) voie les données à jour, comme le ferait une
+    /// vraie Api.</summary>
+    private sealed class FakePresenceRepository : IPresenceRepository
+    {
+        public DateTime DateAppel { get; } = DateTime.UtcNow.Date;
+        private readonly List<PresenceApiDto> _presences;
+
+        public List<CreerPresenceApiRequest> Creations { get; } = [];
+        public List<(Guid Id, ModifierPresenceApiRequest Requete)> Modifications { get; } = [];
+        public List<(Guid Id, JustifierPresenceApiRequest Requete)> Justifications { get; } = [];
+
+        public FakePresenceRepository()
+        {
+            _presences = [new PresenceApiDto(IdPresenceExistante, IdEleveDeja, IdClasse, DateAppel, StatutPresenceApi.Present, null, null, null)];
+        }
+
+        public Task<IReadOnlyList<PresenceApiDto>> ObtenirPresencesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<PresenceApiDto>>(_presences.ToList());
+
+        public Task<Guid> CreerPresenceAsync(CreerPresenceApiRequest requete, CancellationToken ct)
+        {
+            Creations.Add(requete);
+            var id = Guid.NewGuid();
+            _presences.Add(new PresenceApiDto(id, requete.EleveId, requete.ClasseId, requete.Date, requete.Statut, requete.MotifAbsenceId, null, null));
+            return Task.FromResult(id);
+        }
+
+        public Task ModifierPresenceAsync(Guid id, ModifierPresenceApiRequest requete, CancellationToken ct)
+        {
+            Modifications.Add((id, requete));
+            var index = _presences.FindIndex(p => p.Id == id);
+            if (index >= 0) _presences[index] = _presences[index] with { Statut = requete.Statut, MotifAbsenceId = requete.MotifAbsenceId };
+            return Task.CompletedTask;
+        }
+
+        public Task JustifierAsync(Guid id, JustifierPresenceApiRequest requete, CancellationToken ct)
+        {
+            Justifications.Add((id, requete));
+            var index = _presences.FindIndex(p => p.Id == id);
+            if (index >= 0) _presences[index] = _presences[index] with { JustificationStatut = requete.NouveauStatut };
+            return Task.CompletedTask;
+        }
+    }
+
+    private static async Task<(PresencesViewModel Vm, FakePresenceRepository Presences)> CreerViewModelPretAsync()
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+        var presences = new FakePresenceRepository();
+        var vm = new PresencesViewModel(new FakeClasseRepository(), new FakeEleveRepository(), new FakeInscriptionRepository(), presences, new FakeMotifAbsenceRepository());
+
+        for (var i = 0; i < 100 && (vm.EstChargementAppel || vm.EstChargementRegistre); i++) await Task.Delay(10);
+        vm.DateAppel = presences.DateAppel;
+        for (var i = 0; i < 50 && vm.LignesAppel.Count == 0; i++) await Task.Delay(10);
+
+        return (vm, presences);
+    }
+
+    [Fact]
+    public async Task EnregistrerAppel_modifie_une_ligne_deja_enregistree_au_lieu_de_lignorer()
+    {
+        try
+        {
+            var (vm, presences) = await CreerViewModelPretAsync();
+
+            var ligneDeja = vm.LignesAppel.Single(l => l.EleveId == IdEleveDeja);
+            Assert.True(ligneDeja.ExisteDejaEnBase);
+            Assert.Equal(IdPresenceExistante, ligneDeja.PresenceId);
+
+            ligneDeja.Statut = "absent";
+            ligneDeja.MotifSelectionne = ligneDeja.MotifsDisponibles.Single(m => m.Id == IdMotifMaladie);
+
+            await vm.EnregistrerAppelCommand.ExecuteAsync(null);
+
+            Assert.Single(presences.Modifications);
+            var (id, requete) = presences.Modifications[0];
+            Assert.Equal(IdPresenceExistante, id);
+            Assert.Equal(StatutPresenceApi.Absent, requete.Statut);
+            Assert.Equal(IdMotifMaladie, requete.MotifAbsenceId);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task EnregistrerAppel_cree_une_nouvelle_presence_avec_son_motif_pour_un_eleve_sans_presence_existante()
+    {
+        try
+        {
+            var (vm, presences) = await CreerViewModelPretAsync();
+
+            var ligneNouvelle = vm.LignesAppel.Single(l => l.EleveId == IdEleveNouveau);
+            Assert.False(ligneNouvelle.ExisteDejaEnBase);
+
+            ligneNouvelle.Statut = "absent";
+            ligneNouvelle.MotifSelectionne = ligneNouvelle.MotifsDisponibles.Single(m => m.Id == IdMotifMaladie);
+
+            await vm.EnregistrerAppelCommand.ExecuteAsync(null);
+
+            var creation = Assert.Single(presences.Creations);
+            Assert.Equal(IdEleveNouveau, creation.EleveId);
+            Assert.Equal(StatutPresenceApi.Absent, creation.Statut);
+            Assert.Equal(IdMotifMaladie, creation.MotifAbsenceId);
+
+            // La ligne déjà enregistrée (Aïcha, restée "Présent") est modifiée
+            // en plus — "Enregistrer l'appel" commet l'état actuel de tout le
+            // registre, pas seulement les lignes qui ont changé.
+            Assert.Single(presences.Modifications);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Recherche_filtre_reellement_le_registre_des_absences()
+    {
+        try
+        {
+            var (vm, _) = await CreerViewModelPretAsync();
+
+            // Fait passer Aïcha Boubacar en "absent" et enregistre, pour peupler le registre.
+            var ligne = vm.LignesAppel.Single(l => l.EleveId == IdEleveDeja);
+            ligne.Statut = "absent";
+            await vm.EnregistrerAppelCommand.ExecuteAsync(null);
+            for (var i = 0; i < 50 && vm.LignesRegistre.Count == 0; i++) await Task.Delay(10);
+
+            Assert.NotEmpty(vm.LignesRegistre);
+
+            vm.TermeRecherche = "Boubacar";
+            Assert.Single(vm.LignesRegistre);
+
+            vm.TermeRecherche = "Nom-Qui-Nexiste-Pas";
+            Assert.Empty(vm.LignesRegistre);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public void VoirFicheEleve_positionne_le_contexte_et_demande_la_navigation()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+            var vm = new PresencesViewModel(new FakeClasseRepository(), new FakeEleveRepository(), new FakeInscriptionRepository(), new FakePresenceRepository(), new FakeMotifAbsenceRepository());
+            var eleve = new EleveApiDto(IdEleveDeja, "NE-0001", "Aïcha", "Boubacar", Guid.NewGuid(), true);
+            var ligne = new AbsenceLigne(
+                IdPresenceExistante, eleve, "Aïcha Boubacar", "AB", "NE-0001", "3ème A",
+                DateTime.Today, "20 sept. 2026", StatutPresenceApi.Absent, StatutJustificationApi.EnAttente, null);
+
+            string? cleDemandee = null;
+            vm.NavigationDemandee += (_, cle) => cleDemandee = cle;
+
+            vm.VoirFicheEleveCommand.Execute(ligne);
+
+            Assert.Equal("eleves-fiche", cleDemandee);
+            Assert.NotNull(ContexteFicheEleve.Prochain);
+            Assert.Equal(IdEleveDeja, ContexteFicheEleve.Prochain!.Id);
+            ContexteFicheEleve.Prochain = null;
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public void AbsenceLigne_passe_en_delai_depasse_apres_le_seuil_meme_si_jamais_justifiee_en_base()
+    {
+        var eleve = new EleveApiDto(IdEleveDeja, "NE-0001", "Aïcha", "Boubacar", Guid.NewGuid(), true);
+
+        // Avant la correction du 2026-09-20, StatutJustificationApi.NonJustifiee
+        // n'était JAMAIS positionné par aucun code réel : ce test prouve que
+        // l'état "Délai dépassé" est maintenant atteignable depuis une vraie
+        // donnée serveur (EnAttente + date ancienne), sans dépendre de cette
+        // valeur d'enum inatteignable.
+        var ligneRecente = new AbsenceLigne(
+            Guid.NewGuid(), eleve, "Aïcha Boubacar", "AB", "NE-0001", "3ème A",
+            DateTime.Today.AddDays(-1), "hier", StatutPresenceApi.Absent, StatutJustificationApi.EnAttente, null);
+        Assert.True(ligneRecente.EstEnAttente);
+        Assert.False(ligneRecente.EstDelaiDepasse);
+
+        var ligneAncienne = new AbsenceLigne(
+            Guid.NewGuid(), eleve, "Aïcha Boubacar", "AB", "NE-0001", "3ème A",
+            DateTime.Today.AddDays(-(AbsenceLigne.DelaiJoursJustification + 1)), "il y a longtemps",
+            StatutPresenceApi.Absent, StatutJustificationApi.EnAttente, null);
+        Assert.False(ligneAncienne.EstEnAttente);
+        Assert.True(ligneAncienne.EstDelaiDepasse);
+        Assert.Equal("Non justifiée", ligneAncienne.JustificationLibelle);
+    }
+}
