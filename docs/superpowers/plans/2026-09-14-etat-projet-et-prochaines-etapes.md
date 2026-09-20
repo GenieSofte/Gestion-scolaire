@@ -1296,7 +1296,7 @@ synchro non durci) — à trancher avant le prochain lot qui câble une
 sous-projet 3** (même défaut que les écrans Fiche) avant que ce lot ne
 démarre — voir la spec corrigée du 2026-09-20.
 
-## 6duodecies. Étape 6, sous-projet 3, lot 3c (reconstruction de l'écran Notes) — TERMINÉ et fusionné dans `main` (2026-09-20)
+## 6duodecies. Étape 6, sous-projet 3, lot 3c (reconstruction de l'écran Notes) — implémentation + revue finale + vague de correction terminées, fusion dans `main` en attente (2026-09-20)
 
 **Spec** : `docs/superpowers/specs/2026-09-20-lot-3c-notes-evaluations-design.md`.
 **Plan exécuté** : `docs/superpowers/plans/2026-09-20-lot-3c-notes-evaluations.md`
@@ -1394,14 +1394,52 @@ la mise en quarantaine des rejets de push, le curseur non persisté,
 l'écriture non protégée au démarrage et `EnsureCreated` sans migration
 restent tous ouverts (voir sections 6decies/6undecies).
 
+**Revue finale de branche (modèle le plus capable) et vague de
+correction** : verdict initial "Ready to merge: No" — 1 Critical, 1
+Important, 3 Minor. Les 3 premiers (F1/F2/F3) corrigés par une vague de
+correction dédiée (commit `f1c84d2`) : (F1, même mécanisme que les lots
+3a/3b — troisième récurrence de cette classe de bug) `Evaluation` n'avait
+aucune limite de longueur/valeur alors que la configuration EF partagée
+et le validateur serveur en déclarent — corrigé en miroir exact de
+`CreerEvaluationValidator` (`Nom` ≤ 150 caractères, `NoteMaximale`/
+`Coefficient` dans `]0 ; 999,99]`), plus `Maximum="999.99"` ajouté aux 2
+`NumericUpDown` concernés dans `NotesView.axaml` ; (F2) `EstChargement`/
+`ErreurChargement`/`EstPret`/`AErreur` étaient calculés correctement par
+le ViewModel mais jamais liés dans la vue — un utilisateur déconnecté ou
+une erreur de chargement se retrouvait devant trois `ComboBox` vides sans
+aucun signal — corrigé en reprenant le patron déjà établi par
+`PresencesView.axaml` ; (F3) `ServiceNotesLocal.CreerNoteAsync` ne
+traçait jamais l'auteur d'une note créée — corrigé en miroir de
+`ModifierNoteAsync`. Re-revue ciblée : approuvée sans réserve, aucune
+régression. Tests après la vague de correction : `Domain.Tests` 326/326,
+`Client.Data.Tests` 64/64, `Client.Tests` 276/277 (1 ignoré sans rapport,
+pas la flakiness déjà connue).
+
+**F4 et F5, sciemment non corrigés dans ce lot, points de vigilance pour
+un lot futur** :
+- **F4** : le `NumericUpDown` du mode saisie a un `Maximum="20"` figé,
+  indépendant de la `NoteMaximale` réelle de l'évaluation sélectionnée —
+  une évaluation notée sur 100 ne peut pas recevoir de note au-delà de
+  20. Nécessite de lier `Maximum` à
+  `EvaluationSelectionnee.NoteMaximale` et une décision de conception sur
+  le comportement quand `NoteMaximale` est `null` (illimité ? valeur par
+  défaut ?) — pas une correction mécanique d'une ligne.
+- **F5** : `EnregistrerNotes` n'a aucune atomicité (un aller-retour HTTP
+  par note — un échec partiel est récupérable, pas corrupteur, mais pas
+  transactionnel) et écrase toujours `Absent` à `false` à chaque
+  enregistrement, y compris pour une note où `Absent=true` avait déjà été
+  positionné côté serveur. Ni bloquant pour la synchro, ni trivial à
+  corriger sans décision de conception sur le comportement voulu.
+
 **Prochaine étape** : lots 3d+ (Finances, Documents, Portails, Divers/Admin,
 Auth restant — les groupes fonctionnels restants des ~27 écrans jamais
 câblés ; Notes et Emploi du temps sont maintenant réglés, l'un construit,
 l'autre exclu), groupés par domaine fonctionnel à l'écriture de chaque
 plan — voir section 4 de la spec du sous-projet 3. **Avant de considérer
 le lot 3c pleinement clos** : faire la passe de vérification interactive
-manuelle de l'écran Notes décrite ci-dessus. La coordination avec le
-collègue sur les zones de travail (section 3/4 de
+manuelle de l'écran Notes décrite ci-dessus — non bloquante pour la
+fusion (jugement explicite de la revue finale) mais toujours à faire. La
+coordination avec le collègue sur les zones de travail (section 3/4 de
 `COLLABORATEUR-DEMARRAGE.md`) doit être revue avant de démarrer un
 nouveau lot, comme à chaque lot précédent.
 

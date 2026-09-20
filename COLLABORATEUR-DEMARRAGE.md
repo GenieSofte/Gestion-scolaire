@@ -118,20 +118,26 @@ sans écran propre dont ces domaines dépendent (StatutEnseignant,
 NiveauClasse, AnneeScolaire, SyntheseFinanciereEleve). Voir section
 6undecies du document d'état pour le détail complet.
 
-**Le lot 3c (reconstruction de l'écran Notes) est maintenant terminé et
-fusionné dans `main` aussi.** Contrairement aux lots 3a/3b (recâblage
-d'un chemin HTTP existant), `NotesViewModel` était 100% figé (aucune
-donnée réelle) et a été reconstruit pour de vrai : sélection Classe/
-Matière/Période réelle, liste d'évaluations, formulaire de création,
-saisie de notes par élève. 4 nouvelles paires repository/service
-(Evaluation, Note, TypeEvaluation, PeriodeNotation). **Première fois que
-`NotesView.axaml` (une vue, pas juste un ViewModel) est modifiée dans ce
-sous-projet.** Voir section 6duodecies du document d'état pour le détail
-complet, en particulier **une vérification qui reste à faire** : la revue
-finale de ce lot n'a pas pu tester interactivement l'écran (agent sans
-outil GUI) — une passe manuelle sur les 5 étapes du flux Notes (sélection
-→ liste → création d'évaluation → saisie → enregistrement) est encore à
-faire avant de considérer cet écran pleinement vérifié.
+**Le lot 3c (reconstruction de l'écran Notes) est implémenté, revu et
+corrigé — fusion dans `main` en attente.** Contrairement aux lots 3a/3b
+(recâblage d'un chemin HTTP existant), `NotesViewModel` était 100% figé
+(aucune donnée réelle) et a été reconstruit pour de vrai : sélection
+Classe/Matière/Période réelle, liste d'évaluations, formulaire de
+création, saisie de notes par élève. 4 nouvelles paires repository/
+service (Evaluation, Note, TypeEvaluation, PeriodeNotation). **Première
+fois que `NotesView.axaml` (une vue, pas juste un ViewModel) est modifiée
+dans ce sous-projet.** La revue finale de branche a trouvé 1 Critical +
+1 Important + 3 Minor ; les 3 premiers sont corrigés (vague de
+correction, re-revue approuvée sans réserve), les 2 derniers (F4/F5)
+sciemment parqués comme points de vigilance — pas bloquants pour la
+synchro, mais nécessitent leur propre petite décision de conception. Voir
+section 6duodecies du document d'état pour le détail complet, en
+particulier **une vérification qui reste à faire** : aucun agent n'a pu
+tester interactivement l'écran (pas d'outil GUI) — une passe manuelle sur
+les 5 étapes du flux Notes (sélection → liste → création d'évaluation →
+saisie → enregistrement) est encore à faire avant de considérer cet écran
+pleinement vérifié — non bloquante pour la fusion (jugement explicite de
+la revue finale) mais à ne pas oublier.
 
 **"Emploi du temps" a été retiré du périmètre de tout le sous-projet 3**
 (même défaut que les écrans Fiche — aucun constructeur paramétré,
@@ -267,6 +273,26 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-20 (nuit)** (ce commit) — Re-revue ciblée de la vague de
+  correction `f1c84d2` : **approuvée sans réserve**, aucune régression.
+  Points vérifiés indépendamment (pas seulement le rapport de
+  l'implémenteur) : la borne `999.99` colle exactement à la sémantique
+  `decimal(5,2)` de Postgres (dépassement = erreur dure, jamais
+  d'arrondi silencieux) ; le `StackPanel IsVisible="{Binding EstPret}"`
+  dans `NotesView.axaml` ouvre et ferme correctement autour des deux
+  blocs existants (liste d'évaluations + saisie), onglet "Bulletins"
+  intact ; `Note.cs` a bien `creePar` en 6e paramètre positionnel et
+  `ServiceNotesLocal.CreerNoteAsync` le passe au bon endroit. Document
+  d'état (section 6duodecies) et ce fichier (section 3) mis à jour pour
+  refléter l'état réel — **le lot 3c n'est pas encore fusionné dans
+  `main`** (les deux fichiers disaient par erreur "terminé et fusionné"
+  avant la revue finale, corrigé ici) — et pour documenter F4/F5,
+  sciemment parqués comme points de vigilance plutôt que corrigés dans ce
+  lot (Maximum du `NumericUpDown` de saisie non lié à la `NoteMaximale`
+  réelle de l'évaluation ; `EnregistrerNotes` non atomique et
+  `Absent` toujours réécrit à `false`). Prochaine étape : nettoyage de
+  l'espace de travail SDD, puis remise des commandes de fusion à
+  l'utilisateur (`superpowers:finishing-a-development-branch`).
 - **2026-09-20 (nuit)** (`f1c84d2`) — Vague de correction issue de la revue
   finale du lot 3c, sur la branche `worktree-lot-3c-notes-evaluations` :
   (1) même mécanisme qu'aux lots 3a/3b — `Evaluation` n'imposait aucune
