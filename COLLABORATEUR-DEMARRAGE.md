@@ -118,17 +118,39 @@ sans écran propre dont ces domaines dépendent (StatutEnseignant,
 NiveauClasse, AnneeScolaire, SyntheseFinanciereEleve). Voir section
 6undecies du document d'état pour le détail complet.
 
-**Prochains lots (3c+), pas encore démarrés** : les ~27 écrans jamais
-câblés (Finances, Notes, Documents, Emploi du temps, Portails,
-Divers/Admin), groupés par domaine fonctionnel. Je mettrai à jour cette
-section avec la liste exacte des fichiers dès qu'un de ces lots démarre.
+**Le lot 3c (reconstruction de l'écran Notes) est maintenant terminé et
+fusionné dans `main` aussi.** Contrairement aux lots 3a/3b (recâblage
+d'un chemin HTTP existant), `NotesViewModel` était 100% figé (aucune
+donnée réelle) et a été reconstruit pour de vrai : sélection Classe/
+Matière/Période réelle, liste d'évaluations, formulaire de création,
+saisie de notes par élève. 4 nouvelles paires repository/service
+(Evaluation, Note, TypeEvaluation, PeriodeNotation). **Première fois que
+`NotesView.axaml` (une vue, pas juste un ViewModel) est modifiée dans ce
+sous-projet.** Voir section 6duodecies du document d'état pour le détail
+complet, en particulier **une vérification qui reste à faire** : la revue
+finale de ce lot n'a pas pu tester interactivement l'écran (agent sans
+outil GUI) — une passe manuelle sur les 5 étapes du flux Notes (sélection
+→ liste → création d'évaluation → saisie → enregistrement) est encore à
+faire avant de considérer cet écran pleinement vérifié.
 
-**`ElevesFicheViewModel.cs` (et tous les écrans "Fiche" en général) sont
-hors périmètre pour l'intégralité du sous-projet 3** — aucune navigation
-avec passage de paramètre entre écrans n'existe dans le client actuel
-(gap architectural séparé, non traité ici). Tu peux donc les considérer
-comme libres si tu veux un jour construire ce mécanisme de navigation
-toi-même, mais ce n'est pas dans mon périmètre proche.
+**"Emploi du temps" a été retiré du périmètre de tout le sous-projet 3**
+(même défaut que les écrans Fiche — aucun constructeur paramétré,
+contenu figé sur un enregistrement unique) avant même que ce lot ne
+démarre. Voir la spec corrigée du 2026-09-20.
+
+**Prochains lots (3d+), pas encore démarrés** : les groupes fonctionnels
+restants des ~27 écrans jamais câblés (Finances, Documents, Portails,
+Divers/Admin, Auth restant — Notes et Emploi du temps sont maintenant
+réglés, l'un construit, l'autre exclu). Je mettrai à jour cette section
+avec la liste exacte des fichiers dès qu'un de ces lots démarre.
+
+**`ElevesFicheViewModel.cs` (et tous les écrans "Fiche" en général, plus
+Emploi du temps depuis le brainstorming du lot 3c) sont hors périmètre
+pour l'intégralité du sous-projet 3** — aucune navigation avec passage
+de paramètre entre écrans n'existe dans le client actuel (gap
+architectural séparé, non traité ici). Tu peux donc les considérer comme
+libres si tu veux un jour construire ce mécanisme de navigation toi-même,
+mais ce n'est pas dans mon périmètre proche.
 
 Les dossiers ci-dessous restent ceux où j'ai travaillé jusqu'ici (sous-projets 1, 2 et lots 3a/3b) :
 
@@ -136,11 +158,12 @@ Les dossiers ci-dessous restent ceux où j'ai travaillé jusqu'ici (sous-projets
 - `src/GenieSoft.Application/Synchronisation/`
 - `src/GenieSoft.Infrastructure/Persistence/` (`GenieSoftDbContext.cs`, `JournalisationServeurInterceptor.cs`, les migrations)
 - `src/GenieSoft.Persistence.Commun/` (configurations EF)
-- `src/GenieSoft.Client/GenieSoft.Client.Data/` (moteur de synchro + tous les `Local*Repository.cs`, y compris les nouveaux du lot 3b : Matiere, Utilisateur (déjà existant), StatutEnseignant, NiveauClasse, AnneeScolaire, Enseignant, Classe, Inscription, Presence, SyntheseFinanciereEleve)
-- `src/GenieSoft.Client/GenieSoft.Client/Services/*Local.cs` (tous — `ServiceAuthLocale.cs`, `ServiceSynchronisationArrierePlan.cs`, et tous les `Service*Local.cs` posés aux lots 3a/3b), ainsi que `ServiceAuthentification.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Data/` (moteur de synchro + tous les `Local*Repository.cs`, y compris ceux du lot 3b : Matiere, Utilisateur (déjà existant), StatutEnseignant, NiveauClasse, AnneeScolaire, Enseignant, Classe, Inscription, Presence, SyntheseFinanciereEleve, et ceux du lot 3c : Evaluation, Note, TypeEvaluation, PeriodeNotation)
+- `src/GenieSoft.Client/GenieSoft.Client/Services/*Local.cs` (tous — `ServiceAuthLocale.cs`, `ServiceSynchronisationArrierePlan.cs`, et tous les `Service*Local.cs` posés aux lots 3a/3b/3c), ainsi que `ServiceAuthentification.cs`
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Auth/ConnexionViewModel.cs`, `MainViewModel.cs`
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Eleves/ElevesListeViewModel.cs`, `ElevesNouveauViewModel.cs`
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Matieres/*.cs`, `Utilisateurs/*.cs`, `Enseignants/*.cs`, `Classes/ClassesListeViewModel.cs`, `Classes/ClassesNouveauViewModel.cs`, `Inscriptions/InscriptionsNouveauViewModel.cs`, `Presences/PresencesViewModel.cs`, `TableauDeBordViewModel.cs` (Liste/Nouveau uniquement — pas les "Fiche", toujours hors périmètre)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Notes/NotesViewModel.cs`, `NoteSaisieLigne.cs` (onglet "Saisie des notes" seulement — l'onglet "Bulletins" reste inchangé), `src/GenieSoft.Client/GenieSoft.Client/Views/Notes/NotesView.axaml` (première vue AXAML modifiée par ce sous-projet)
 
 **`ServiceAuthLocale.cs` est maintenant branché par défaut en repli**
 (depuis le lot 3a) — `ConnexionViewModel` l'utilise automatiquement si le
@@ -163,11 +186,11 @@ d'état). Ce n'est plus une bonne idée depuis le lot 3a** : le sous-projet
 maintenant câblés en local** (Élèves au lot 3a ; Classes, Enseignants,
 Matières, Présences, Tableau de bord, Utilisateurs, Inscriptions au lot
 3b) — il ne reste plus aucun écran "déjà câblé mais encore en HTTP".
-Restent les **~27 écrans jamais câblés du tout** (Finances, Notes,
-Documents, Emploi du temps, Portails, Divers/Admin), prévus pour les lots
-3c et suivants, pas encore démarrés. Câbler l'un de ces écrans en HTTP
-direct maintenant créerait du travail en double quasi immédiat, pas
-seulement "plus tard" comme avant.
+Restent les écrans jamais câblés du tout hors Notes (déjà fait au lot 3c)
+et Emploi du temps (exclu) — Finances, Documents, Portails, Divers/Admin —
+prévus pour les lots 3d et suivants, pas encore démarrés. Câbler l'un de
+ces écrans en HTTP direct maintenant créerait du travail en double quasi
+immédiat, pas seulement "plus tard" comme avant.
 
 **Si tu veux quand même avancer sur un écran non câblé**, le patron le
 plus utile à suivre est maintenant n'importe lequel des `Service*Local.cs`
@@ -244,7 +267,32 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
-- **2026-09-20** (ce commit) — Document d'état et journal mis à jour
+- **2026-09-20 (nuit)** (ce commit) — Document d'état et journal mis à
+  jour pour la clôture du **lot 3c (reconstruction de l'écran Notes)**,
+  avant de dispatcher la revue finale de branche. Contrairement aux lots
+  3a/3b, ce lot reconstruit un ViewModel ET sa vue AXAML pour de vrai
+  (`NotesViewModel`/`NotesView.axaml`), pas juste un remplacement de
+  service — première fois qu'une vue est modifiée dans ce sous-projet.
+  4 nouvelles paires repository/service (Evaluation, Note, TypeEvaluation,
+  PeriodeNotation). **Point important** : la vérification interactive de
+  l'écran (5 étapes du flux) n'a pas pu être faite par un agent sans outil
+  GUI — reste à faire manuellement avant de considérer ce lot pleinement
+  vérifié. "Emploi du temps" a été retiré du périmètre du sous-projet 3
+  avant que ce lot ne démarre (même défaut que les écrans Fiche). Voir
+  section 6duodecies du document d'état pour le détail complet.
+- **2026-09-20 (nuit)** (`e293c3d`..`a479cfa`, 6 commits) — Les 6 tâches
+  du lot 3c, dans l'ordre : `e293c3d` (TypeEvaluation/PeriodeNotation),
+  `dbd46b2` (Evaluation), `4b25008` (Note), `f2a2cad` (reconstruction de
+  `NotesViewModel.cs`), `7d4d3c3` (reconstruction de `NotesView.axaml`),
+  `a479cfa` (preuve bout-en-bout). Chaque tâche revue individuellement et
+  approuvée sans réserve bloquante. Décisions de jugement notables :
+  Tâche 3 — le plan avait une vraie erreur de conception (`Note.Modifier`
+  attend un id d'utilisateur, le plan proposait par erreur l'id
+  d'établissement), corrigée par l'implémenteur avec `SessionUtilisateur.
+  UtilisateurId` + `DomainException` si aucune session n'est ouverte ;
+  Tâche 5 — un vrai bug trouvé pendant l'implémentation (`EvaluationApiDto`
+  dans le mauvais namespace XAML), corrigé et confirmé par la revue.
+- **2026-09-20** — Document d'état et journal mis à jour
   après la vague de correction issue de la revue finale du **lot 3b**,
   avant de fusionner la branche. Écart réel trouvé et corrigé (même
   mécanisme qu'au lot 3a) : `Classe`/`Matiere`/`Enseignant`/`Utilisateur`

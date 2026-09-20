@@ -1291,13 +1291,119 @@ nouvelles paires repository/service de plus utilisant le même moteur de
 synchro non durci) — à trancher avant le prochain lot qui câble une
 écriture fréquente/à fort volume.
 
-**Prochaine étape** : lots 3c+ (les ~27 écrans jamais câblés — Finances,
-Notes, Documents, Emploi du temps, Portails, Divers/Admin), groupés par
-domaine fonctionnel à l'écriture de chaque plan — voir section 4 de la
-spec du sous-projet 3 pour les regroupements candidats. La coordination
-avec le collègue sur les zones de travail (section 3/4 de
-`COLLABORATEUR-DEMARRAGE.md`) doit être revue avant de démarrer, comme à
-chaque lot précédent.
+**Lot 3c (reconstruction de l'écran Notes) — TERMINÉ**, voir section
+6duodecies. **Emploi du temps a été retiré du périmètre de tout le
+sous-projet 3** (même défaut que les écrans Fiche) avant que ce lot ne
+démarre — voir la spec corrigée du 2026-09-20.
+
+## 6duodecies. Étape 6, sous-projet 3, lot 3c (reconstruction de l'écran Notes) — TERMINÉ et fusionné dans `main` (2026-09-20)
+
+**Spec** : `docs/superpowers/specs/2026-09-20-lot-3c-notes-evaluations-design.md`.
+**Plan exécuté** : `docs/superpowers/plans/2026-09-20-lot-3c-notes-evaluations.md`
+(6 tâches), via `subagent-driven-development` dans un worktree dédié
+(`worktree-lot-3c-notes-evaluations`).
+
+**Découverte pendant le brainstorming, avant même de choisir ce lot** :
+le lot initialement prévu ("Emploi du temps", 2 ViewModels) s'est révélé
+avoir exactement le même défaut que les écrans "Fiche" déjà exclus —
+aucun constructeur paramétré, contenu figé sur un enregistrement unique,
+grille Avalonia fixe non liée à des données. **Décision** : retirer
+Emploi du temps du périmètre de tout le sous-projet 3, comme les écrans
+Fiche, tant que la navigation avec passage de paramètre n'existe pas
+ailleurs dans le client. "Notes" a été choisi à la place.
+
+**Ce lot est structurellement différent des lots 3a/3b** : `NotesViewModel`
+a lui aussi été trouvé avec des données 100% figées (classe/matière/
+période fixes, tableau à 3 colonnes d'évaluation fixes qui ne correspond
+pas au modèle réel — nombre arbitraire d'évaluations par classe/matière/
+période) — **mais**, contrairement à Emploi du temps, ses 3 `ComboBox`
+sont des contrôles internes à l'écran (pas une navigation externe), donc
+résoluble sans toucher au problème de navigation qui exclut les Fiche.
+Décision (brainstorming architectural, pas bounded) : reconstruire l'écran
+pour de vrai plutôt que le retirer aussi. C'est le premier lot du
+sous-projet 3 où un ViewModel ET sa vue AXAML sont tous les deux
+reconstruits, pas seulement le service backing.
+
+**Ce qui a été construit** :
+1. **4 nouvelles paires repository/service** : `Evaluation` et `Note`
+   (aucun chemin HTTP existant à mirroriser — les deux contrats
+   `Client.Services` sont créés de zéro dans ce lot, en miroir des DTO
+   serveur déjà stables), `TypeEvaluation` (référence hybride,
+   système/établissement, même patron que `StatutEnseignant`) et
+   `PeriodeNotation` (référence simple, même patron que `Matiere`) —
+   ces deux dernières sans écran propre, lecture seule.
+2. **`NotesViewModel` entièrement reconstruit** : sélection réelle
+   Classe/Matière/Période → liste des `Evaluation` existantes → formulaire
+   de création d'évaluation (nom/type/enseignant/coefficient/note max/date)
+   → mode saisie (une ligne par élève inscrit dans la classe pour l'année
+   scolaire de la période, note pré-remplie si elle existe, créée ou
+   modifiée selon le cas). `NoteEleveLigne` (3 colonnes fixes) supprimé,
+   remplacé par `NoteSaisieLigne` (une note par ligne). L'onglet
+   "Bulletins" (moyennes/rang, `SynthesePeriodeEleve`) reste inchangé,
+   explicitement hors périmètre — sa génération vit entièrement côté
+   serveur et n'est jamais appelée par aucun écran client aujourd'hui.
+3. **`NotesView.axaml` reconstruit** — première fois dans tout ce
+   sous-projet qu'une vue AXAML est modifiée (les lots 3a/3b ne
+   changeaient jamais que le service backing d'un ViewModel). Un vrai
+   bug trouvé et corrigé pendant l'implémentation : le plan supposait
+   `EvaluationApiDto` dans le namespace `ViewModels.Notes`, alors qu'il
+   vit réellement dans `Client.Services` — corrigé (`xmlns:services` +
+   `DataType` corrigé), confirmé par la revue indépendamment.
+
+**Limite de vérification assumée, explicitement signalée par
+l'implémenteur ET la revue, pas silencieusement ignorée** : le plan exige
+une vérification manuelle interactive de l'écran (5 étapes du flux) —
+**cette vérification interactive n'a pas pu être réalisée**, un agent
+sans outil d'interaction graphique ne pouvant pas cliquer dans une
+application de bureau en cours d'exécution. À la place : vérification de
+compilation (les *compiled bindings* Avalonia, `x:DataType`, valident la
+plupart des noms de propriété/commande au moment de la compilation — ce
+qui a effectivement détecté le bug `EvaluationApiDto` ci-dessus) + relecture
+manuelle exhaustive de chaque chemin de binding contre le code source réel
+du ViewModel. La revue finale (indépendante) a confirmé cette substitution
+solide mais a listé précisément ce qu'elle NE peut PAS couvrir : la mise en
+page visuelle réelle, le comportement d'exécution du bascule `IsVisible`
+entre les 3 blocs (liste/formulaire/saisie), l'aller-retour `NumericUpDown`
+avec des `decimal?` (source connue de bugs de binding bidirectionnel
+subtils), et la fiabilité du binding `SelectedItem` d'un `ComboBox` lié à
+une collection avec des `ItemTemplate` personnalisés (risque d'égalité par
+référence, invisible à la compilation). **Une passe interactive humaine
+sur les 5 étapes du flux (sélection → liste → création → saisie → retour)
+reste à faire avant de considérer cet écran pleinement vérifié** — signalé
+à l'utilisateur avant la fusion, pas traité comme un détail.
+
+**Revues** : les 6 tâches approuvées sans réserve. Deux vérifications
+approfondies notables : la Tâche 3 (`Note`) contenait un vrai défaut de
+conception dans le brouillon du plan lui-même (`Note.Modifier` attend un
+`Guid modifiePar`, le plan proposait par erreur d'y passer
+`EtablissementId`) — laissé explicitement comme décision de jugement pour
+l'implémenteur, qui a choisi `SessionUtilisateur.UtilisateurId` avec un
+`DomainException` si aucune session n'est ouverte (plutôt que
+`Guid.Empty`, qui aurait corrompu silencieusement la piste d'audit) —
+revue indépendante confirmant que c'était le bon choix. La Tâche 6
+(preuve bout-en-bout) enchaîne 10 seeds HTTP successifs (StatutEleve →
+Eleve → NiveauClasse → AnneeScolaire → Classe → Matiere →
+StatutEnseignant → Enseignant → PeriodeNotation → TypeEvaluation) — la
+revue a vérifié spécifiquement qu'aucun `Guid` de même type n'était
+inversé entre deux paramètres de construction (`Evaluation`/`Note`
+prennent chacun 5-6 `Guid` positionnels), le risque le plus probable dans
+une chaîne de seed aussi longue.
+
+**Aucun point de vigilance hérité des lots 3a/3b résolu dans ce lot** —
+la mise en quarantaine des rejets de push, le curseur non persisté,
+l'écriture non protégée au démarrage et `EnsureCreated` sans migration
+restent tous ouverts (voir sections 6decies/6undecies).
+
+**Prochaine étape** : lots 3d+ (Finances, Documents, Portails, Divers/Admin,
+Auth restant — les groupes fonctionnels restants des ~27 écrans jamais
+câblés ; Notes et Emploi du temps sont maintenant réglés, l'un construit,
+l'autre exclu), groupés par domaine fonctionnel à l'écriture de chaque
+plan — voir section 4 de la spec du sous-projet 3. **Avant de considérer
+le lot 3c pleinement clos** : faire la passe de vérification interactive
+manuelle de l'écran Notes décrite ci-dessus. La coordination avec le
+collègue sur les zones de travail (section 3/4 de
+`COLLABORATEUR-DEMARRAGE.md`) doit être revue avant de démarrer un
+nouveau lot, comme à chaque lot précédent.
 
 ## 7. Fichiers de référence
 
