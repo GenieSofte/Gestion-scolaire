@@ -30,10 +30,13 @@ public class ClassesListeViewModelVoletTests
         public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<ClasseApiDto>>(
             [
-                new ClasseApiDto(IdClasse, "6ème A", Guid.NewGuid(), null, Guid.NewGuid(), 2, CycleApi.College, TypeEnseignementApi.General),
+                new ClasseApiDto(IdClasse, "6ème A", Guid.NewGuid(), null, Guid.NewGuid(), 2, CycleApi.College, TypeEnseignementApi.General, "Salle 1"),
             ]);
 
         public Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+
+        public Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct)
             => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
@@ -44,6 +47,21 @@ public class ClassesListeViewModelVoletTests
             [
                 new AffectationEnseignantApiDto(Guid.NewGuid(), IdEnseignant, IdClasse, IdMatiere, Guid.NewGuid(), null, null, ProfesseurPrincipal: true),
             ]);
+
+        public Task<Guid> CreerAffectationEnseignantAsync(CreerAffectationEnseignantApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
+    private sealed class FakeEleveRepository : IEleveRepository
+    {
+        public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<EleveApiDto>>([]);
+
+        public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+
+        public Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct)
+            => Task.CompletedTask;
     }
 
     private sealed class FakeInscriptionRepository : IInscriptionRepository
@@ -131,7 +149,9 @@ public class ClassesListeViewModelVoletTests
 
             Assert.Same(carte, ContexteFicheClasse.Prochain);
 
-            var ficheVm = new ClassesFicheViewModel();
+            var ficheVm = new ClassesFicheViewModel(
+                new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
+                new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository());
             Assert.Equal(carte.Nom, ficheVm.NomAffiche);
             Assert.Equal(carte.TypeEnseignementLibelle, ficheVm.TypeAffiche);
             Assert.Equal(carte.TexteEffectif, ficheVm.EffectifAffiche);

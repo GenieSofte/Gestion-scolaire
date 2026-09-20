@@ -60,6 +60,15 @@ public class ElevesListeViewModelReactivationTests
             ]);
     }
 
+    private sealed class FakeInscriptionRepository : IInscriptionRepository
+    {
+        public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<InscriptionApiDto>>([]);
+
+        public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
     [Fact]
     public async Task ReactiverAsyncAppelleChangerStatutAvecLeStatutActifPuisRecharge()
     {
@@ -68,7 +77,7 @@ public class ElevesListeViewModelReactivationTests
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
             var repoEleves = new FakeEleveRepository();
-            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepository());
+            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepository(), new FakeInscriptionRepository());
             var ligne = vm.Lignes.Single();
 
             await vm.ReactiverCommand.ExecuteAsync(ligne);
@@ -88,7 +97,7 @@ public class ElevesListeViewModelReactivationTests
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
             var repoEleves = new FakeEleveRepository();
-            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepositorySansActif());
+            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepositorySansActif(), new FakeInscriptionRepository());
             var ligne = vm.Lignes.Single();
 
             await vm.ReactiverCommand.ExecuteAsync(ligne);
@@ -127,7 +136,7 @@ public class ElevesListeViewModelReactivationTests
 
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
             var repoEleves = new FakeEleveRepository();
-            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepository());
+            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepository(), new FakeInscriptionRepository());
             Assert.Single(vm.ElevesArchivesRecemment);
 
             vue.DataContext = vm;

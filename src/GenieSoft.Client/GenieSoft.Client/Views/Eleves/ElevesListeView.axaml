@@ -213,6 +213,22 @@
           <TextBlock Grid.Column="3" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
         </Grid>
 
+        <!-- Bandeau "Filtré par classe : X" (2026-09-20), quand la
+             navigation vient du bouton "Voir les élèves" d'une classe (voir
+             ContexteFiltreClasseEleves) — Chip.Retire relayé en code-behind
+             vers RetirerFiltreClasseCommand (ElevesListeView.axaml.cs), même
+             patron que l'ancienne chip de statut d'EnseignantsListeView. -->
+        <StackPanel Orientation="Horizontal" IsVisible="{Binding FiltreClasseActif}">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space3" />
+          </StackPanel.Margin>
+          <controls:Chip IsRemovable="True" Retire="SurRetraitFiltreClasse">
+            <TextBlock Text="{Binding FiltreClasseNom, StringFormat='Filtré par classe : {0}'}" />
+          </controls:Chip>
+        </StackPanel>
+
         <!-- Chargement : affiché pendant l'appel GET /api/eleves. -->
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                     Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">

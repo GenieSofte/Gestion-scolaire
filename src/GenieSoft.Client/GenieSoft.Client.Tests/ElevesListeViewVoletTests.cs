@@ -45,6 +45,15 @@ public class ElevesListeViewVoletTests
             => Task.FromResult<IReadOnlyList<StatutEleveApiDto>>([]);
     }
 
+    private sealed class FakeInscriptionRepository : IInscriptionRepository
+    {
+        public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<InscriptionApiDto>>([]);
+
+        public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
     /// <summary>
     /// Variante avec un statut "ACTIF" configuré, nécessaire pour que
     /// ReactiverAsync puisse aboutir (sinon il s'arrête sur ErreurChargement
@@ -71,7 +80,7 @@ public class ElevesListeViewVoletTests
             var vue = new ElevesListeView();
 
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository());
+            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository());
             vue.DataContext = vm;
 
             var fenetre = new Window { Width = 1200, Height = 700, Content = vue };
@@ -99,7 +108,7 @@ public class ElevesListeViewVoletTests
         try
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository());
+            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository());
             vm.LigneConsultee = vm.Lignes[0];
 
             string? cleDemandee = null;
@@ -124,7 +133,7 @@ public class ElevesListeViewVoletTests
         try
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository());
+            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository());
             vm.LigneConsultee = vm.Lignes[0];
 
             vm.FermerConsultationCommand.Execute(null);
@@ -151,7 +160,7 @@ public class ElevesListeViewVoletTests
         try
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepositoryAvecActif());
+            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepositoryAvecActif(), new FakeInscriptionRepository());
             var ligne = vm.Lignes[0];
             vm.LigneConsultee = ligne;
 

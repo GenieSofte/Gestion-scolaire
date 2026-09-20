@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
@@ -28,11 +29,52 @@ public enum FiltreStatutEleve { Tous, Actifs, Inactifs }
 /// du chargement et du filtre, est la sélection multiple -> barre de
 /// sélection groupée — et le bouton "Nouvel élève"
 /// (<see cref="IDemandeNavigation"/>, même contrat qu'AppShell.NavigationDemandee).
+///
+/// Filtre par classe (2026-09-20) : quand la navigation vient du bouton
+/// "Voir les élèves" d'une classe (ClassesListeView/ClassesFicheView), la
+/// liste arrive pré-filtrée sur cette classe (<see cref="FiltreClasseActif"/>,
+/// résolu via Inscriptions croisées avec ClasseId) — se combine avec
+/// <see cref="FiltreStatut"/> plutôt que de le remplacer, et se referme
+/// sans recharger depuis l'Api (<see cref="RetirerFiltreClasseCommand"/>).
 /// </summary>
 public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
 {
     private readonly IEleveRepository _serviceEleves;
     private readonly IStatutEleveRepository _serviceStatutsEleves;
+    private readonly IInscriptionRepository _serviceInscriptions;
+
+    /// <summary>Classe sur laquelle filtrer, consommée une seule fois au
+    /// constructeur depuis <see cref="ContexteFiltreClasseEleves"/> (même
+    /// patron que ContexteFicheEleve) — persiste ensuite dans ce champ pour
+    /// survivre aux rechargements déclenchés par Archiver/Réactiver.</summary>
+    private Guid? _filtreClasseId;
+
+    /// <summary>Identifiants des élèves inscrits dans <see cref="_filtreClasseId"/>,
+    /// résolus une fois par ChargerElevesAsync via IInscriptionRepository — null
+    /// quand aucun filtre de classe n'est actif (cas courant : pas de coût
+    /// supplémentaire).</summary>
+    private HashSet<Guid>? _elevesDeLaClasseFiltree;
+
+    /// <summary>Vrai quand la liste arrive filtrée sur une classe (bouton
+    /// "Voir les élèves" de ClassesListeView/ClassesFicheView) — pilote le
+    /// bandeau "Filtré par classe : X" d'ElevesListeView.axaml.</summary>
+    [ObservableProperty]
+    public partial bool FiltreClasseActif { get; set; }
+
+    [ObservableProperty]
+    public partial string FiltreClasseNom { get; set; } = string.Empty;
+
+    /// <summary>Referme le bandeau de filtre par classe, sans recharger
+    /// depuis l'Api : <see cref="_elevesDeLaClasseFiltree"/> est déjà en
+    /// mémoire, il suffit de ne plus l'appliquer.</summary>
+    [RelayCommand]
+    private void RetirerFiltreClasse()
+    {
+        _filtreClasseId = null;
+        _elevesDeLaClasseFiltree = null;
+        FiltreClasseActif = false;
+        AppliquerFiltre();
+    }
 
     public ObservableCollection<EleveLigne> Lignes { get; } = [];
 
@@ -57,6 +99,11 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
             FiltreStatutEleve.Inactifs => Lignes.Where(l => !l.Actif),
             _ => Lignes.AsEnumerable(),
         };
+
+        if (_elevesDeLaClasseFiltree is { } elevesDeLaClasse)
+        {
+            visibles = visibles.Where(l => elevesDeLaClasse.Contains(l.Id));
+        }
 
         LignesAffichees.Clear();
         foreach (var ligne in visibles) LignesAffichees.Add(ligne);
@@ -163,14 +210,24 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
-    public ElevesListeViewModel() : this(new ServiceEleves(), new ServiceStatutsEleves())
+    public ElevesListeViewModel() : this(new ServiceEleves(), new ServiceStatutsEleves(), new ServiceInscriptions())
     {
     }
 
-    public ElevesListeViewModel(IEleveRepository serviceEleves, IStatutEleveRepository serviceStatutsEleves)
+    public ElevesListeViewModel(IEleveRepository serviceEleves, IStatutEleveRepository serviceStatutsEleves, IInscriptionRepository serviceInscriptions)
     {
         _serviceEleves = serviceEleves;
         _serviceStatutsEleves = serviceStatutsEleves;
+        _serviceInscriptions = serviceInscriptions;
+
+        if (ContexteFiltreClasseEleves.Prochain is { } filtre)
+        {
+            ContexteFiltreClasseEleves.Prochain = null;
+            _filtreClasseId = filtre.ClasseId;
+            FiltreClasseNom = filtre.ClasseNom;
+            FiltreClasseActif = true;
+        }
+
         _ = ChargerElevesAsync();
     }
 
@@ -191,6 +248,12 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         try
         {
             var eleves = await _serviceEleves.ObtenirElevesAsync(CancellationToken.None);
+
+            if (_filtreClasseId is { } classeId)
+            {
+                var inscriptions = await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None);
+                _elevesDeLaClasseFiltree = inscriptions.Where(i => i.ClasseId == classeId).Select(i => i.EleveId).ToHashSet();
+            }
 
             Lignes.Clear();
             foreach (var eleve in eleves)

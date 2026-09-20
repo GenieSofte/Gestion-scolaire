@@ -60,6 +60,15 @@ public class ElevesListeViewFlyoutTests
             ]);
     }
 
+    private sealed class FakeInscriptionRepository : IInscriptionRepository
+    {
+        public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<InscriptionApiDto>>([]);
+
+        public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
     [AvaloniaFact]
     public void LeBoutonArchiverDuFlyoutResoutSaCommandeViaElementName()
     {
@@ -97,7 +106,7 @@ public class ElevesListeViewFlyoutTests
             // terminée continue de façon synchrone, donc Lignes est déjà
             // peuplé au retour du constructeur).
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test Fix 7", []);
-            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository());
+            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository());
             Assert.Single(vm.Lignes);
 
             vue.DataContext = vm;

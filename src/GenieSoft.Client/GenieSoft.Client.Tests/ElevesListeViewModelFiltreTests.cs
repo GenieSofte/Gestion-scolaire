@@ -33,10 +33,19 @@ public class ElevesListeViewModelFiltreTests
             => Task.FromResult<IReadOnlyList<StatutEleveApiDto>>([]);
     }
 
+    private sealed class FakeInscriptionRepository : IInscriptionRepository
+    {
+        public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<InscriptionApiDto>>([]);
+
+        public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
     private static ElevesListeViewModel CreerViewModelConnecte()
     {
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-        return new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository());
+        return new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository());
     }
 
     [Fact]
