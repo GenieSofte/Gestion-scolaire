@@ -220,7 +220,7 @@
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <controls:Icon Data="{DynamicResource IconWallet}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="47 élèves en retard" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding EyebrowLibelle}" VerticalAlignment="Center" />
             </StackPanel>
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
@@ -233,11 +233,14 @@
           </controls:PageHeader.Actions>
         </controls:PageHeader>
 
-        <!-- .stat-grid (design-system.css:355, finances.html:88-104) : 3
-             StatCard (Phase E1, réutilisation directe). Grid à 3 colonnes
-             égales (pas 4 comme le tableau de bord : cet écran n'a que 3
-             cartes). -->
-        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}">
+        <!-- .stat-grid (design-system.css:355, finances.html:88-104) : 2
+             StatCard réelles (Phase E1, réutilisation directe). La 3e carte
+             du gabarit ("Reçus émis") a été retirée dans le fix-wave 1 (lot
+             3d) : aucune façade Recu publique n'existe dans ce lot pour la
+             remplir avec une vraie valeur, et fabriquer un chiffre était
+             exclu — voir le rapport de la revue finale. Grid à 2 colonnes
+             égales en conséquence. -->
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space4}">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeHaute}"
@@ -245,35 +248,35 @@
           </Grid.Margin>
 
           <!-- Carte 1 (:89-93, stat-card suivi de deux tirets puis
-               attention) : recopiée telle quelle
-               de TableauDeBordView.axaml (même carte "Paiements en retard",
-               mêmes valeurs) — voir le commentaire de tête de StatCard.cs
-               pour Classes="attention"/Foreground d'instance/DeltaVariante
-               "honey". -->
+               attention) : câblée dans le fix-wave 1 (lot 3d) sur les
+               vraies Lignes (FinancesViewModel.NombreElevesEnSoldeLibelle/
+               SoldeEnAttenteLibelle). Libellé "Soldes restants" plutôt que
+               "Paiements en retard" : le calcul de statut réel
+               (StatutPaiementEleveApi) ne produit jamais EnRetard côté
+               synthèse financière actuelle (voir PaiementLigne.cs), donc ce
+               chiffre ne porte aucun signal de retard — juste un solde non
+               nul. -->
           <controls:StatCard Grid.Column="0"
                               Classes="attention"
                               Foreground="{DynamicResource HoneyInkBrush}"
-                              Label="Paiements en retard"
+                              Label="Soldes restants"
                               Icon="{DynamicResource IconWallet}"
-                              Valeur="47 élèves"
-                              Delta="3,2 M FCFA en attente"
+                              Valeur="{Binding NombreElevesEnSoldeLibelle}"
+                              Delta="{Binding SoldeEnAttenteLibelle}"
                               DeltaVariante="honey" />
 
           <!-- Carte 2 (:94-98). Delta neutre (:97, text-muted) -> aucun
                DeltaVariante posé, StatCard retombe sur InkMutedBrush par
-               défaut (voir StatCard.cs). -->
+               défaut (voir StatCard.cs). Câblée dans le fix-wave 1 (lot 3d)
+               sur MontantEncaisseLibelle/TauxEncaissementLibelle. Libellé
+               "Total encaissé" plutôt que "Encaissé ce trimestre" : aucun
+               filtre de période n'existe sur ces données, donc rien n'est
+               réellement scopé "ce trimestre". -->
           <controls:StatCard Grid.Column="1"
-                              Label="Encaissé ce trimestre"
+                              Label="Total encaissé"
                               Icon="{DynamicResource IconCloudCheck}"
-                              Valeur="58,9 M FCFA"
-                              Delta="76 % sur 77,0 M FCFA attendus" />
-
-          <!-- Carte 3 (:99-103), même remarque sur le delta neutre. -->
-          <controls:StatCard Grid.Column="2"
-                              Label="Reçus émis ce trimestre"
-                              Icon="{DynamicResource IconFileText}"
-                              Valeur="1 187"
-                              Delta="Numérotés séquentiellement" />
+                              Valeur="{Binding MontantEncaisseLibelle}"
+                              Delta="{Binding TauxEncaissementLibelle}" />
         </Grid>
 
         <!-- .table-toolbar (finances.html:107-115). Pas de bouton de densité

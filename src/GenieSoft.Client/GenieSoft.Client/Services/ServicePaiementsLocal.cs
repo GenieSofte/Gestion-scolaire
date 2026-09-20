@@ -47,6 +47,15 @@ public sealed class ServicePaiementsLocal : IPaiementRepository
         var echeancier = await echeanciers.ObtenirParIdAsync(requete.EcheancierId, etablissementId, ct)
             ?? throw new DomainException("Échéancier introuvable.");
 
+        // Défense en profondeur : reproduit la vérification de CreerPaiementHandler
+        // (Application, côté serveur). L'UI est censée ne jamais présenter une paire
+        // élève/échéancier incohérente, mais la revue finale du lot 3d a trouvé un
+        // enchaînement de clics ordinaires (formulaire non réinitialisé à l'ouverture)
+        // qui pouvait exactement produire ce cas — voir FinancesViewModel.
+        // ReinitialiserChampsFormulaire.
+        if (echeancier.EleveId != requete.EleveId)
+            throw new DomainException("L'élève du paiement doit correspondre à l'élève de l'échéancier.");
+
         var maintenant = DateTime.UtcNow;
 
         // Lève DomainException AVANT toute mutation si le montant dépasse le solde — surpaiement refusé, même règle que CreerPaiementHandler/Echeancier.AppliquerPaiement.

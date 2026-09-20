@@ -79,6 +79,54 @@ public partial class FinancesViewModel : ViewModelBase
         }
     }
 
+    // ---------- En-tête : eyebrow + StatCard 1/2 (dérivés de Lignes) ----------
+    // Card 3 ("Reçus émis") retirée : aucune façade Recu publique dans ce
+    // lot (voir FinancesView.axaml). Voir la revue finale du lot 3d — ces
+    // valeurs étaient jusqu'ici 100% figées dans le XAML.
+
+    private static readonly System.Globalization.CultureInfo CultureFcfa = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    private static string FormaterFcfa(decimal montant) => $"{montant.ToString("N0", CultureFcfa)} FCFA";
+
+    public string EyebrowLibelle
+    {
+        get
+        {
+            var nombre = Lignes.Count(l => l.SoldeRestant > 0m);
+            return nombre switch
+            {
+                0 => "Aucun solde restant",
+                1 => "1 élève avec un solde restant",
+                _ => $"{nombre} élèves avec un solde restant",
+            };
+        }
+    }
+
+    public string NombreElevesEnSoldeLibelle
+    {
+        get
+        {
+            var nombre = Lignes.Count(l => l.SoldeRestant > 0m);
+            return nombre == 1 ? "1 élève" : $"{nombre} élèves";
+        }
+    }
+
+    public string SoldeEnAttenteLibelle => $"{FormaterFcfa(Lignes.Sum(l => l.SoldeRestant))} en attente";
+
+    public string MontantEncaisseLibelle => FormaterFcfa(Lignes.Sum(l => l.TotalPaye));
+
+    public string TauxEncaissementLibelle
+    {
+        get
+        {
+            var totalDu = Lignes.Sum(l => l.TotalDu);
+            if (totalDu <= 0m) return "Aucun montant dû";
+            var totalPaye = Lignes.Sum(l => l.TotalPaye);
+            var pourcentage = Math.Round(totalPaye / totalDu * 100m, 0);
+            return $"{pourcentage:0} % sur {FormaterFcfa(totalDu)} attendus";
+        }
+    }
+
     // ---------- Formulaire "Enregistrer un paiement" ----------
 
     [ObservableProperty]
@@ -228,6 +276,7 @@ public partial class FinancesViewModel : ViewModelBase
         }
 
         RecalculerSelection();
+        RecalculerAgregats();
     }
 
     private void SurChangementLigne(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -258,6 +307,21 @@ public partial class FinancesViewModel : ViewModelBase
         OnPropertyChanged(nameof(ToutSelectionne));
     }
 
+    /// <summary>Recalcule l'eyebrow et les StatCard 1/2 de l'en-tête après
+    /// toute reconstruction de Lignes (chargement initial ou paiement
+    /// enregistré) — même idiome que RecalculerSelection/ToutSelectionne :
+    /// ces libellés dérivent du CONTENU de Lignes, pas d'une seule propriété
+    /// observable, donc notifiés manuellement plutôt que via
+    /// [NotifyPropertyChangedFor].</summary>
+    private void RecalculerAgregats()
+    {
+        OnPropertyChanged(nameof(EyebrowLibelle));
+        OnPropertyChanged(nameof(NombreElevesEnSoldeLibelle));
+        OnPropertyChanged(nameof(SoldeEnAttenteLibelle));
+        OnPropertyChanged(nameof(MontantEncaisseLibelle));
+        OnPropertyChanged(nameof(TauxEncaissementLibelle));
+    }
+
     [RelayCommand]
     private void RetirerFiltreStatut() => FiltreStatutVisible = false;
 
@@ -270,6 +334,7 @@ public partial class FinancesViewModel : ViewModelBase
     [RelayCommand]
     private void OuvrirFormulaireGlobal()
     {
+        ReinitialiserChampsFormulaire();
         AffichageChampEleve = true;
         _eleveCiblePourFormulaire = null;
         EstFormulaireOuvert = true;
@@ -278,6 +343,7 @@ public partial class FinancesViewModel : ViewModelBase
     [RelayCommand]
     private void OuvrirFormulairePourEleve(PaiementLigne ligne)
     {
+        ReinitialiserChampsFormulaire();
         AffichageChampEleve = false;
         _eleveCiblePourFormulaire = ligne.EleveId;
         RafraichirEcheanciersDisponibles(ligne.EleveId);
@@ -300,8 +366,21 @@ public partial class FinancesViewModel : ViewModelBase
     private void FermerFormulaire()
     {
         EstFormulaireOuvert = false;
+        ReinitialiserChampsFormulaire();
+        _eleveCiblePourFormulaire = null;
+    }
+
+    /// <summary>Remet à zéro tous les champs du formulaire "Enregistrer un
+    /// paiement" — appelée à CHAQUE ouverture (pas seulement à la fermeture)
+    /// pour empêcher qu'une session de formulaire précédente (élève et/ou
+    /// échéancier d'une autre ligne) ne survive à la réouverture par l'autre
+    /// point d'entrée. Voir le rapport de la revue finale du lot 3d (défaut
+    /// critique de machine à états).</summary>
+    private void ReinitialiserChampsFormulaire()
+    {
         EleveSelectionne = null;
         EcheancierSelectionne = null;
+        EcheanciersDisponibles.Clear();
         ModePaiementSelectionne = null;
         NouveauMontant = null;
         NouvelleDatePaiement = DateTimeOffset.Now.Date;
@@ -312,8 +391,6 @@ public partial class FinancesViewModel : ViewModelBase
         MontantErreur = null;
         DateErreur = null;
         StatutFormulaire = string.Empty;
-        _eleveCiblePourFormulaire = null;
-        EcheanciersDisponibles.Clear();
     }
 
     [RelayCommand]
