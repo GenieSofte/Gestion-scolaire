@@ -1,0 +1,39 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using GenieSoft.Client.Configuration;
+using GenieSoft.Client.Data;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Enums;
+
+namespace GenieSoft.Client.Services;
+
+/// <summary>Implémentation locale (SQLite) d'IInscriptionRepository, en remplacement de ServiceInscriptions (HTTP).</summary>
+public sealed class ServiceInscriptionsLocal : IInscriptionRepository
+{
+    public async Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalInscriptionRepository(contexte);
+        var inscriptions = await repository.ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
+
+        return inscriptions.Select(i => new InscriptionApiDto(
+            i.Id, i.EleveId, i.AnneeScolaireId, i.ClasseId, (TypeInscriptionApi)i.TypeInscription, (StatutInscriptionApi)i.StatutInscription)).ToList();
+    }
+
+    public async Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalInscriptionRepository(contexte);
+        var inscription = new Inscription(
+            ConfigurationClient.Actuelle.EtablissementId,
+            requete.EleveId, requete.AnneeScolaireId, requete.ClasseId, (TypeInscription)requete.TypeInscription);
+
+        repository.Ajouter(inscription);
+        await contexte.SaveChangesAsync(ct);
+
+        return inscription.Id;
+    }
+}
