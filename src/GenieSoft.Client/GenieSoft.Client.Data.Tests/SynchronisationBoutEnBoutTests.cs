@@ -659,4 +659,60 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    [Fact]
+    public async Task Une_presence_creee_via_le_repository_local_se_synchronise_et_reste_lisible_par_le_repository()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseStatutEleve = await client.PostAsJsonAsync("/api/statuts-eleves", new CreerStatutEleveRequeteApi($"ACTIF-{suffixe}", "Actif"), TestContext.Current.CancellationToken);
+        reponseStatutEleve.EnsureSuccessStatusCode();
+        var statutEleveId = await reponseStatutEleve.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseEleve = await client.PostAsJsonAsync("/api/eleves", new CreerEleveRequeteApi($"NE-{suffixe}", "Test", "Presence", new DateTime(2012, 1, 1), statutEleveId, null), TestContext.Current.CancellationToken);
+        reponseEleve.EnsureSuccessStatusCode();
+        var eleveId = await reponseEleve.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseNiveau = await client.PostAsJsonAsync("/api/niveaux-classes", new CreerNiveauClasseRequeteApi($"Niveau-{suffixe}", Cycle.College), TestContext.Current.CancellationToken);
+        reponseNiveau.EnsureSuccessStatusCode();
+        var niveauClasseId = await reponseNiveau.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseAnnee = await client.PostAsJsonAsync("/api/annees-scolaires", new CreerAnneeScolaireRequeteApi($"Annee-{suffixe}", new DateTime(2025, 9, 1), new DateTime(2026, 6, 30)), TestContext.Current.CancellationToken);
+        reponseAnnee.EnsureSuccessStatusCode();
+        var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi($"6A-{suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null), TestContext.Current.CancellationToken);
+        reponseClasse.EnsureSuccessStatusCode();
+        var classeId = await reponseClasse.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var repositoryA = new LocalPresenceRepository(contexteA);
+        var presence = new GenieSoft.Domain.Entities.Presence(etablissementId, eleveId, classeId, DateTime.UtcNow.Date, StatutPresence.Absent);
+        var presenceIdCreeParA = presence.Id;
+        repositoryA.Ajouter(presence);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryB = new LocalPresenceRepository(contexteB);
+        var presencesRecuesParB = await repositoryB.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+        var presenceRecue = Assert.Single(presencesRecuesParB);
+        Assert.Equal(presenceIdCreeParA, presenceRecue.Id);
+        Assert.Equal(StatutPresence.Absent, presenceRecue.Statut);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
 }

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Presences;
 
@@ -154,7 +155,7 @@ public partial class PresencesViewModel : ViewModelBase
         }
     }
 
-    public PresencesViewModel() : this(new ServiceClasses(), new ServiceEleves(), new ServiceInscriptions(), new ServicePresences())
+    public PresencesViewModel() : this(new ServiceClassesLocal(), new ServiceElevesLocal(), new ServiceInscriptionsLocal(), new ServicePresencesLocal())
     {
     }
 
@@ -205,6 +206,13 @@ public partial class PresencesViewModel : ViewModelBase
             if (ClasseSelectionnee is null) RafraichirLignesAppel();
         }
         catch (AppelApiEchoueException ex)
+        {
+            ErreurChargementAppel = ex.Message;
+            ErreurChargementRegistre = ex.Message;
+            EstChargementAppel = false;
+            EstChargementRegistre = false;
+        }
+        catch (DomainException ex)
         {
             ErreurChargementAppel = ex.Message;
             ErreurChargementRegistre = ex.Message;
@@ -396,6 +404,10 @@ public partial class PresencesViewModel : ViewModelBase
         {
             StatutEnregistrementAppel = ex.Message;
         }
+        catch (DomainException ex)
+        {
+            StatutEnregistrementAppel = ex.Message;
+        }
         finally
         {
             EstEnregistrementAppelEnCours = false;
@@ -415,6 +427,10 @@ public partial class PresencesViewModel : ViewModelBase
             StatutActionRegistre = string.Empty;
         }
         catch (AppelApiEchoueException ex)
+        {
+            StatutActionRegistre = ex.Message;
+        }
+        catch (DomainException ex)
         {
             StatutActionRegistre = ex.Message;
         }
@@ -439,6 +455,10 @@ public partial class PresencesViewModel : ViewModelBase
             AnnulerSelectionRegistre();
         }
         catch (AppelApiEchoueException ex)
+        {
+            StatutActionRegistre = ex.Message;
+        }
+        catch (DomainException ex)
         {
             StatutActionRegistre = ex.Message;
         }
