@@ -267,6 +267,29 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-20 (nuit)** (`f1c84d2`) — Vague de correction issue de la revue
+  finale du lot 3c, sur la branche `worktree-lot-3c-notes-evaluations` :
+  (1) même mécanisme qu'aux lots 3a/3b — `Evaluation` n'imposait aucune
+  limite de longueur/valeur alors que la configuration EF partagée et le
+  validateur serveur (`CreerEvaluationValidator`) en déclarent (`Nom` ≤ 150
+  caractères, `NoteMaximale`/`Coefficient` dans `]0 ; 999,99]`, bornes du
+  `decimal(5,2)` Postgres) — 3 contrôles ajoutés au constructeur, plus
+  `Maximum="999.99"` sur les deux `NumericUpDown` du formulaire de création
+  dans `NotesView.axaml` ; (2) `NotesView.axaml` ne liait jamais
+  `EstChargement`/`ErreurChargement`/`EstPret`/`AErreur` — un utilisateur
+  déconnecté ou une erreur de chargement se retrouvait devant trois
+  `ComboBox` vides sans aucun signal — corrigé en reprenant à l'identique
+  le patron déjà posé par `PresencesView.axaml` (spinner + `EmptyState` +
+  wrapper `IsVisible=EstPret`), seul l'onglet "Saisie des notes" touché,
+  "Bulletins" inchangé ; (3) `ServiceNotesLocal.CreerNoteAsync` ne traçait
+  jamais l'auteur d'une note créée (seulement d'une note modifiée) —
+  corrigé en miroir de `ModifierNoteAsync`. TDD complet sur (1) (8 tests
+  ajoutés à `EvaluationTests`, RED confirmé avant implémentation). Suite
+  complète revérifiée sans régression : `GenieSoft.Domain.Tests` (326/326),
+  `GenieSoft.Client.Data.Tests` (64/64), `GenieSoft.Client.Tests`
+  (276/277, 1 ignoré sans rapport). Compilation `GenieSoft.Client` propre
+  (0 erreur). Fichiers touchés : `Evaluation.cs`, `EvaluationTests.cs`,
+  `NotesView.axaml`, `ServiceNotesLocal.cs` — rien d'autre.
 - **2026-09-20 (nuit)** (ce commit) — Document d'état et journal mis à
   jour pour la clôture du **lot 3c (reconstruction de l'écran Notes)**,
   avant de dispatcher la revue finale de branche. Contrairement aux lots
