@@ -1,0 +1,47 @@
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace GenieSoft.Client.Services;
+
+/// <summary>Une note telle que renvoyée par GET /api/notes.</summary>
+public sealed record NoteApiDto(Guid Id, Guid EvaluationId, Guid EleveId, decimal? Valeur, bool Absent);
+
+/// <summary>Une note du lot à enregistrer (voir <see cref="INoteRepository.EnregistrerNotesLotAsync"/>).</summary>
+public sealed record NoteLotItemApiRequest(Guid EvaluationId, Guid EleveId, decimal? Valeur, bool Absent);
+
+/// <summary>Appelle les endpoints de gestion des notes de l'Api GénieSoft.</summary>
+public sealed class ServiceNotes : ServiceApiBase, INoteRepository
+{
+    /// <summary>Liste les notes de l'établissement du poste courant.</summary>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<IReadOnlyList<NoteApiDto>> ObtenirNotesAsync(CancellationToken ct)
+    {
+        using var requete = CreerRequeteAuthentifiee(HttpMethod.Get, "api/notes");
+        using var reponse = await Http.SendAsync(requete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<NoteApiDto>>(cancellationToken: ct) ?? [];
+    }
+
+    /// <summary>Enregistre plusieurs notes en une seule opération (grille de saisie) — crée
+    /// celles qui n'existent pas encore, modifie celles qui existent déjà.</summary>
+    /// <param name="notes">La liste des notes à créer ou mettre à jour.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task EnregistrerNotesLotAsync(IReadOnlyList<NoteLotItemApiRequest> notes, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, "api/notes/lot");
+        httpRequete.Content = JsonContent.Create(new { Notes = notes });
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+}

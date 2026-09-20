@@ -1,104 +1,361 @@
+using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 
 namespace GenieSoft.Client.ViewModels.Notes;
 
 /// <summary>
-/// Alimente NotesView : le contenu de &lt;main class="main-content"&gt; de
-/// notes.html (lignes 76-357), à 2 onglets — "Saisie des notes" (:90-296) et
-/// "Bulletins" (:298-354). Un seul ViewModel pour les deux, même convention
-/// qu'ElevesFicheViewModel/PresencesViewModel (Phase F2). La sidebar (lignes
-/// 16-69) est hors périmètre — portée par AppShell, qui enveloppe cette vue
-/// dans MainViewModel.
+/// Alimente NotesView : les 2 onglets "Saisie des notes" et "Bulletins".
 ///
-/// Onglet "Saisie des notes" : la vraie différence de fond avec Présences
-/// (Phase F2) — le ComboBox Classe/Matière/Période sont liés pour un
-/// comportement de champ ordinaire (rien d'autre n'en dépend), mais la
-/// moyenne pondérée de chaque NoteEleveLigne ET le résumé de classe
-/// (grade-summary) sont RÉELLEMENT recalculés à chaque note saisie —
-/// reproduisant recalcRow/recalcSummary (notes.html:449-473), PAS un texte
-/// littéral comme le grade-summary de Présences. Le modal "Nouvelle
-/// évaluation" (colonne dynamique) est hors périmètre : les coefficients
-/// 1/1/2 sont donc FIXES ici, jamais lus depuis l'en-tête.
+/// Réécrit intégralement le 2026-09-20 (recommandation UX/UI validée) : la
+/// première transcription n'avait aucun service Api pour ce module —
+/// 10 élèves et 3 notes figés, 11 classes de démonstration dans l'onglet
+/// Bulletins, aucun bouton fonctionnel. Désormais :
 ///
-/// Onglet "Bulletins" : Banner + 3 StatCard + tableau "Génération par
-/// classe" (ItemsControl, 11 lignes fixes, PAS de ListBox — collection trop
-/// petite pour le verrou D2, même raisonnement que ClassesListeView). Aucun
-/// bouton n'est câblé (génération réelle hors périmètre).
+/// - "Saisie des notes" : Classe/Matière/Période réels ; les colonnes du
+///   tableau sont les vraies évaluations de cette combinaison (plus 3
+///   colonnes fixes) — "Ajouter une évaluation" crée une évaluation réelle.
+///   La moyenne par élève et le résumé de classe reproduisent exactement la
+///   pondération par coefficient d'évaluation du serveur (voir
+///   NoteEleveLigne). "Enregistrer les notes" envoie un lot réel
+///   (POST /api/notes/lot). Une évaluation se verrouille ("Valider cette
+///   évaluation") une fois ses notes saisies : ses cellules deviennent alors
+///   réellement en lecture seule (Note.Modifier/CreerNote refusent déjà côté
+///   serveur toute écriture sur une évaluation validée) et ses notes
+///   entrent dans le calcul officiel des moyennes (seules les évaluations
+///   validées y comptent, voir GenererSynthesesPeriodeHandler).
+/// - "Bulletins" : classes/effectifs réels, génération réelle
+///   (POST /api/syntheses-periode/generer puis POST /api/bulletins/generer,
+///   orchestrés en une seule action car GenererBulletins exige des
+///   synthèses déjà calculées), statuts réels.
+///
+/// La Période sélectionnée est PARTAGÉE entre les deux onglets (un seul
+/// sélecteur, dans l'onglet Saisie) — l'eyebrow de la maquette d'origine
+/// ("Trimestre 1 · 2026-2027") est déjà une valeur unique pour tout l'écran,
+/// pas un état indépendant par onglet.
 /// </summary>
-public partial class NotesViewModel : ViewModelBase
+public partial class NotesViewModel : ViewModelBase, IDemandeNavigation
 {
+    private readonly IClasseRepository _serviceClasses;
+    private readonly IMatiereRepository _serviceMatieres;
+    private readonly IPeriodeNotationRepository _servicePeriodes;
+    private readonly IAffectationEnseignantRepository _serviceAffectations;
+    private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly IEleveRepository _serviceEleves;
+    private readonly IEvaluationRepository _serviceEvaluations;
+    private readonly INoteRepository _serviceNotes;
+    private readonly ITypeEvaluationRepository _serviceTypesEvaluation;
+    private readonly IEnseignantRepository _serviceEnseignants;
+    private readonly IBulletinRepository _serviceBulletins;
+    private readonly ISynthesePeriodeRepository _serviceSynthesesPeriode;
+
+    private IReadOnlyList<ClasseApiDto> _classes = [];
+    private IReadOnlyList<MatiereApiDto> _matieres = [];
+    private IReadOnlyList<AffectationEnseignantApiDto> _affectations = [];
+    private IReadOnlyList<TypeEvaluationApiDto> _typesEvaluation = [];
+    private IReadOnlyList<EnseignantApiDto> _enseignants = [];
+    private IReadOnlyList<EleveApiDto> _eleves = [];
+    private IReadOnlyList<InscriptionApiDto> _inscriptions = [];
+    private Guid? _enseignantResolu;
+
+    // ---------- Référentiels (chargés une fois, au démarrage) ----------
+
+    public ObservableCollection<ClasseApiDto> ClassesDisponibles { get; } = [];
+    public ObservableCollection<MatiereApiDto> MatieresDisponibles { get; } = [];
+    public ObservableCollection<PeriodeNotationApiDto> PeriodesDisponibles { get; } = [];
+
+    [ObservableProperty]
+    public partial bool EstChargementReferentiels { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string? ErreurReferentiels { get; set; }
+
     // ---------- Onglet "Saisie des notes" ----------
 
-    /// <summary>ComboBox "Classe" (notes.html:95-101, 11 options, mêmes
-    /// libellés que ClassesListeView/Présences) — "3ème A" (:99) sélectionnée,
-    /// 7e option donc index 6.</summary>
     [ObservableProperty]
-    public partial int ClasseIndex { get; set; } = 6;
+    public partial ClasseApiDto? ClasseSelectionnee { get; set; }
 
-    /// <summary>ComboBox "Matière" (notes.html:108-118, 10 options, mêmes
-    /// libellés que MatieresListeView) — "Mathématiques" (:109) sélectionnée,
-    /// 1ère option donc index 0.</summary>
     [ObservableProperty]
-    public partial int MatiereIndex { get; set; }
+    public partial MatiereApiDto? MatiereSelectionnee { get; set; }
 
-    /// <summary>ComboBox "Période" (notes.html:127-129) — "Trimestre 1"
-    /// sélectionnée, index 0.</summary>
     [ObservableProperty]
-    public partial int PeriodeIndex { get; set; }
+    public partial PeriodeNotationApiDto? PeriodeSelectionnee { get; set; }
 
-    public ObservableCollection<NoteEleveLigne> LignesNotes { get; } = ConstruireLignesNotes();
+    partial void OnClasseSelectionneeChanged(ClasseApiDto? value)
+    {
+        MettreAJourMatieresDisponibles();
+        _ = ChargerGrilleAsync();
+        _ = ChargerBulletinsAsync();
+    }
 
-    /// <summary>"Moyenne affichée X / 20" (notes.html:287, gs-moyenne) —
-    /// RECALCULÉ (recalcSummary, :466-473), moyenne des Moyenne non-nulles
-    /// des 10 lignes. .toFixed(1) SANS retirer le ".0" final (:470),
-    /// contrairement à Max/Min ci-dessous.</summary>
+    partial void OnMatiereSelectionneeChanged(MatiereApiDto? value) => _ = ChargerGrilleAsync();
+
+    partial void OnPeriodeSelectionneeChanged(PeriodeNotationApiDto? value)
+    {
+        _ = ChargerGrilleAsync();
+        _ = ChargerBulletinsAsync();
+    }
+
     [ObservableProperty]
-    public partial string MoyenneAffichee { get; set; } = string.Empty;
+    public partial bool EstChargementGrille { get; set; }
 
-    /// <summary>"Note la plus haute Y / 20" (:288, gs-max) — max des Moyenne
-    /// non-nulles, ".0" final retiré (:471, replace(/\.0$/, '')) : "17 / 20",
-    /// pas "17,0 / 20".</summary>
     [ObservableProperty]
-    public partial string NoteMaxAffichee { get; set; } = string.Empty;
+    public partial string? ErreurGrille { get; set; }
 
-    /// <summary>"Note la plus basse Z / 20" (:289, gs-min) — min des Moyenne
-    /// non-nulles, même règle de troncature que Max.</summary>
     [ObservableProperty]
-    public partial string NoteMinAffichee { get; set; } = string.Empty;
+    public partial string TitreCarte { get; set; } = "Sélectionnez une classe, une matière et une période";
+
+    [ObservableProperty]
+    public partial bool PeutAjouterEvaluation { get; set; }
+
+    public ObservableCollection<EvaluationColonneLigne> Colonnes { get; } = [];
+    public ObservableCollection<NoteEleveLigne> Lignes { get; } = [];
+
+    [ObservableProperty]
+    public partial string TexteAffichageGrille { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string MoyenneAffichee { get; set; } = "— / 20";
+
+    [ObservableProperty]
+    public partial string NoteMaxAffichee { get; set; } = "— / 20";
+
+    [ObservableProperty]
+    public partial string NoteMinAffichee { get; set; } = "— / 20";
+
+    [ObservableProperty]
+    public partial bool EstEnCoursEnregistrement { get; set; }
+
+    [ObservableProperty]
+    public partial string StatutEnregistrement { get; set; } = string.Empty;
 
     // ---------- Onglet "Bulletins" ----------
 
-    public ObservableCollection<ClasseBulletinLigne> LignesBulletins { get; } = ConstruireLignesBulletins();
+    public ObservableCollection<ClasseBulletinLigne> LignesBulletins { get; } = [];
+
+    [ObservableProperty]
+    public partial string StatBulletinsGeneres { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string StatClassesPubliees { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial bool EstChargementBulletins { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErreurBulletins { get; set; }
 
     public NotesViewModel()
+        : this(new ServiceClasses(), new ServiceMatieres(), new ServicePeriodesNotation(), new ServiceAffectationsEnseignants(),
+               new ServiceInscriptions(), new ServiceEleves(), new ServiceEvaluations(), new ServiceNotes(),
+               new ServiceTypesEvaluation(), new ServiceEnseignants(), new ServiceBulletins(), new ServiceSynthesesPeriode())
     {
-        foreach (var ligne in LignesNotes)
-        {
-            // Même patron que PresencesViewModel s'abonnant à
-            // AbsenceLigne.PropertyChanged : MoyenneValeur change dès qu'une
-            // des 3 notes change (NotifyPropertyChangedFor sur NoteEleveLigne),
-            // ce qui suffit à déclencher le recalcul du résumé de classe.
-            ligne.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName == nameof(NoteEleveLigne.MoyenneValeur)) RecalculerResume();
-            };
-        }
-
-        RecalculerResume();
     }
 
-    /// <summary>Reproduit recalcSummary (notes.html:466-473) sur les moyennes
-    /// non-nulles des 10 lignes de démonstration.</summary>
+    public NotesViewModel(
+        IClasseRepository serviceClasses, IMatiereRepository serviceMatieres, IPeriodeNotationRepository servicePeriodes,
+        IAffectationEnseignantRepository serviceAffectations, IInscriptionRepository serviceInscriptions, IEleveRepository serviceEleves,
+        IEvaluationRepository serviceEvaluations, INoteRepository serviceNotes, ITypeEvaluationRepository serviceTypesEvaluation,
+        IEnseignantRepository serviceEnseignants, IBulletinRepository serviceBulletins, ISynthesePeriodeRepository serviceSynthesesPeriode)
+    {
+        _serviceClasses = serviceClasses;
+        _serviceMatieres = serviceMatieres;
+        _servicePeriodes = servicePeriodes;
+        _serviceAffectations = serviceAffectations;
+        _serviceInscriptions = serviceInscriptions;
+        _serviceEleves = serviceEleves;
+        _serviceEvaluations = serviceEvaluations;
+        _serviceNotes = serviceNotes;
+        _serviceTypesEvaluation = serviceTypesEvaluation;
+        _serviceEnseignants = serviceEnseignants;
+        _serviceBulletins = serviceBulletins;
+        _serviceSynthesesPeriode = serviceSynthesesPeriode;
+
+        _ = ChargerReferentielsAsync();
+    }
+
+    private async Task ChargerReferentielsAsync()
+    {
+        EstChargementReferentiels = true;
+        ErreurReferentiels = null;
+
+        if (!SessionUtilisateur.EstConnecte)
+        {
+            ErreurReferentiels = "Vous devez être connecté pour consulter les notes.";
+            EstChargementReferentiels = false;
+            return;
+        }
+
+        try
+        {
+            var ct = CancellationToken.None;
+            var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
+            var tacheMatieres = _serviceMatieres.ObtenirMatieresAsync(ct);
+            var tachePeriodes = _servicePeriodes.ObtenirPeriodesNotationAsync(ct);
+            var tacheAffectations = _serviceAffectations.ObtenirAffectationsEnseignantsAsync(ct);
+            var tacheTypes = _serviceTypesEvaluation.ObtenirTypesEvaluationAsync(ct);
+            var tacheEnseignants = _serviceEnseignants.ObtenirEnseignantsAsync(ct);
+            var tacheEleves = _serviceEleves.ObtenirElevesAsync(ct);
+            var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
+            await Task.WhenAll(tacheClasses, tacheMatieres, tachePeriodes, tacheAffectations, tacheTypes, tacheEnseignants, tacheEleves, tacheInscriptions);
+
+            _classes = tacheClasses.Result;
+            _matieres = tacheMatieres.Result;
+            _affectations = tacheAffectations.Result;
+            _typesEvaluation = tacheTypes.Result;
+            _enseignants = tacheEnseignants.Result;
+            _eleves = tacheEleves.Result;
+            _inscriptions = tacheInscriptions.Result;
+
+            ClassesDisponibles.Clear();
+            foreach (var classe in _classes.OrderBy(c => c.Nom, StringComparer.OrdinalIgnoreCase))
+                ClassesDisponibles.Add(classe);
+
+            PeriodesDisponibles.Clear();
+            foreach (var periode in tachePeriodes.Result.OrderBy(p => p.DateDebut))
+                PeriodesDisponibles.Add(periode);
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurReferentiels = ex.Message;
+        }
+        finally
+        {
+            EstChargementReferentiels = false;
+        }
+    }
+
+    private void MettreAJourMatieresDisponibles()
+    {
+        MatieresDisponibles.Clear();
+        if (ClasseSelectionnee is null) return;
+
+        var idsMatieres = _affectations
+            .Where(a => a.ClasseId == ClasseSelectionnee.Id && a.AnneeScolaireId == ClasseSelectionnee.AnneeScolaireId)
+            .Select(a => a.MatiereId)
+            .Distinct()
+            .ToHashSet();
+
+        foreach (var matiere in _matieres.Where(m => idsMatieres.Contains(m.Id)).OrderBy(m => m.Nom, StringComparer.OrdinalIgnoreCase))
+            MatieresDisponibles.Add(matiere);
+
+        if (MatiereSelectionnee is not null && !idsMatieres.Contains(MatiereSelectionnee.Id))
+            MatiereSelectionnee = null;
+    }
+
+    private async Task ChargerGrilleAsync()
+    {
+        Colonnes.Clear();
+        Lignes.Clear();
+        PeutAjouterEvaluation = false;
+        ErreurGrille = null;
+
+        if (ClasseSelectionnee is null || MatiereSelectionnee is null || PeriodeSelectionnee is null)
+        {
+            TitreCarte = "Sélectionnez une classe, une matière et une période";
+            TexteAffichageGrille = string.Empty;
+            RecalculerResume();
+            return;
+        }
+
+        var affectation = _affectations.FirstOrDefault(a =>
+            a.ClasseId == ClasseSelectionnee.Id && a.MatiereId == MatiereSelectionnee.Id && a.AnneeScolaireId == ClasseSelectionnee.AnneeScolaireId);
+        _enseignantResolu = affectation?.EnseignantId;
+        var nomEnseignant = _enseignantResolu is { } idEns
+            ? _enseignants.Where(e => e.Id == idEns).Select(e => $"{e.Prenom} {e.Nom}").FirstOrDefault()
+            : null;
+
+        TitreCarte = nomEnseignant is not null
+            ? $"{ClasseSelectionnee.Nom} · {MatiereSelectionnee.Nom} · {nomEnseignant}"
+            : $"{ClasseSelectionnee.Nom} · {MatiereSelectionnee.Nom}";
+
+        if (_enseignantResolu is null)
+        {
+            ErreurGrille = "Aucun enseignant n'est assigné à cette matière pour cette classe — impossible d'ajouter une évaluation ou de saisir des notes.";
+            RecalculerResume();
+            return;
+        }
+
+        PeutAjouterEvaluation = true;
+        EstChargementGrille = true;
+
+        try
+        {
+            var ct = CancellationToken.None;
+            var tacheEvaluations = _serviceEvaluations.ObtenirEvaluationsAsync(ct);
+            var tacheNotes = _serviceNotes.ObtenirNotesAsync(ct);
+            await Task.WhenAll(tacheEvaluations, tacheNotes);
+
+            var evaluations = tacheEvaluations.Result
+                .Where(e => e.ClasseId == ClasseSelectionnee.Id && e.MatiereId == MatiereSelectionnee.Id && e.PeriodeId == PeriodeSelectionnee.Id)
+                .OrderBy(e => e.DateEvaluation)
+                .ToList();
+
+            foreach (var evaluation in evaluations)
+            {
+                Colonnes.Add(new EvaluationColonneLigne(
+                    evaluation.Id, evaluation.Nom, evaluation.Coefficient ?? 1m, evaluation.NoteMaximale ?? 20m,
+                    evaluation.Statut == StatutEvaluationApi.Validee));
+            }
+
+            var notesParEvaluationEtEleve = tacheNotes.Result.ToDictionary(n => (n.EvaluationId, n.EleveId));
+
+            var roster = _inscriptions
+                .Where(i => i.ClasseId == ClasseSelectionnee.Id)
+                .Select(i => i.EleveId)
+                .Distinct()
+                .Join(_eleves, id => id, e => e.Id, (_, eleve) => eleve)
+                .OrderBy(e => e.Nom, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(e => e.Prenom, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            foreach (var eleve in roster)
+            {
+                var cellules = evaluations.Select(evaluation =>
+                {
+                    notesParEvaluationEtEleve.TryGetValue((evaluation.Id, eleve.Id), out var note);
+                    return new NoteCelluleLigne(
+                        evaluation.Id, eleve.Id, evaluation.Coefficient ?? 1m, evaluation.NoteMaximale ?? 20m,
+                        evaluation.Statut == StatutEvaluationApi.Validee, note?.Valeur, note?.Absent ?? false);
+                });
+
+                var ligne = new NoteEleveLigne(eleve.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom), eleve.NumeroMatricule, cellules);
+                ligne.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(NoteEleveLigne.MoyenneValeur)) RecalculerResume();
+                };
+                Lignes.Add(ligne);
+            }
+
+            TexteAffichageGrille = roster.Count switch
+            {
+                0 => "Aucun élève inscrit dans cette classe.",
+                1 => "1 élève",
+                _ => $"{roster.Count} élèves",
+            };
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurGrille = ex.Message;
+        }
+        finally
+        {
+            EstChargementGrille = false;
+            RecalculerResume();
+        }
+    }
+
     private void RecalculerResume()
     {
-        var moyennes = LignesNotes
-            .Select(l => l.MoyenneValeur)
-            .Where(m => m is not null)
-            .Select(m => m!.Value)
-            .ToList();
+        var moyennes = Lignes.Select(l => l.MoyenneValeur).Where(m => m is not null).Select(m => m!.Value).ToList();
 
         if (moyennes.Count == 0)
         {
@@ -113,51 +370,200 @@ public partial class NotesViewModel : ViewModelBase
         NoteMinAffichee = $"{FormaterSansZeroFinal(moyennes.Min())} / 20";
     }
 
-    /// <summary>.toFixed(1).replace('.', ',') (notes.html:470) — toujours 1
-    /// décimale, jamais retirée.</summary>
-    private static string FormaterUneDecimale(decimal valeur) =>
-        valeur.ToString("F1", CultureInfo.InvariantCulture).Replace('.', ',');
+    private static string FormaterUneDecimale(decimal valeur) => valeur.ToString("F1", CultureInfo.InvariantCulture).Replace('.', ',');
 
-    /// <summary>.toFixed(1).replace(/\.0$/, '').replace('.', ',')
-    /// (notes.html:471-472) — 1 décimale sauf si elle est nulle, auquel cas
-    /// elle est retirée ("17", pas "17,0" ; "12,5" reste tel quel).</summary>
     private static string FormaterSansZeroFinal(decimal valeur) =>
-        (valeur % 1 == 0
-            ? valeur.ToString("F0", CultureInfo.InvariantCulture)
-            : valeur.ToString("F1", CultureInfo.InvariantCulture))
-        .Replace('.', ',');
+        (valeur % 1 == 0 ? valeur.ToString("F0", CultureInfo.InvariantCulture) : valeur.ToString("F1", CultureInfo.InvariantCulture)).Replace('.', ',');
 
-    /// <summary>Les 10 lignes de démonstration de notes.html:158-276 (sur les
-    /// 40 réelles d'une classe, voir pagination-info :271-273), dans le même
-    /// ordre. Aucune donnée inventée.</summary>
-    private static ObservableCollection<NoteEleveLigne> ConstruireLignesNotes() =>
-    [
-        new("Moussa Abdou", "MA", "NE-LSA-2026-0130", 11m, 12m, 12.5m),
-        new("Rahinatou Boubacar", "RB", "NE-LSA-2026-0119", 15m, 16m, 16.5m),
-        new("Ali Boureima", "AB", "NE-LSA-2026-0121", 9m, 7m, 8m),
-        new("Rakia Halidou", "RH", "NE-LSA-2026-0104", 8m, 9m, 9.5m),
-        new("Yacouba Hamidou", "YH", "NE-LSA-2026-0112", 10m, 11m, 11.5m),
-        new("Zeinabou Hassane", "ZH", "NE-LSA-2026-0125", 14m, 15m, 15.5m),
-        new("Ramatou Issa", "RI", "NE-LSA-2026-0134", 16m, 17m, 17.5m),
-        new("Idi Karimou", "IK", "NE-LSA-2026-0138", 9m, 10m, 10.5m),
-        new("Fati Oumarou", "FO", "NE-LSA-2026-0142", 12m, 13m, 13.5m),
-        new("Aminata Souleymane", "AS", "NE-LSA-2026-0107", 13m, 14m, 14.5m),
-    ];
+    private static string CalculerInitiales(string prenom, string nom)
+    {
+        var premiere = prenom.Length > 0 ? char.ToUpperInvariant(prenom[0]) : '?';
+        var seconde = nom.Length > 0 ? char.ToUpperInvariant(nom[0]) : '?';
+        return $"{premiere}{seconde}";
+    }
 
-    /// <summary>Les 11 lignes de notes.html:339-349, dans le même ordre.
-    /// Aucune donnée inventée.</summary>
-    private static ObservableCollection<ClasseBulletinLigne> ConstruireLignesBulletins() =>
-    [
-        new("6ème A", 52, "—", false, "Générer"),
-        new("6ème B", 49, "—", false, "Générer"),
-        new("5ème A", 47, "—", false, "Générer"),
-        new("5ème B", 44, "—", false, "Générer"),
-        new("4ème A", 41, "—", false, "Générer"),
-        new("4ème B", 38, "—", false, "Générer"),
-        new("3ème A", 40, "12,4", true, "Continuer"),
-        new("3ème B", 36, "—", false, "Générer"),
-        new("2nde A", 35, "—", false, "Générer"),
-        new("1ère A", 29, "—", false, "Générer"),
-        new("Terminale A", 26, "—", false, "Générer"),
-    ];
+    /// <summary>"Ajouter une évaluation" : ouvre la modale de création, recharge la grille si créée.</summary>
+    [RelayCommand]
+    private async Task AjouterEvaluationAsync()
+    {
+        if (ClasseSelectionnee is null || MatiereSelectionnee is null || PeriodeSelectionnee is null || _enseignantResolu is null) return;
+
+        var vm = new NouvelleEvaluationViewModel(
+            PeriodeSelectionnee.Id, ClasseSelectionnee.Id, MatiereSelectionnee.Id, _enseignantResolu.Value, _typesEvaluation, _serviceEvaluations);
+        var cree = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (cree == true)
+        {
+            await ChargerGrilleAsync();
+        }
+    }
+
+    /// <summary>"Valider cette évaluation" (icône de verrou de chaque
+    /// en-tête de colonne) : verrouille définitivement ses notes — elles
+    /// entrent alors dans le calcul officiel des moyennes.</summary>
+    [RelayCommand]
+    private async Task VerrouillerEvaluationAsync(EvaluationColonneLigne colonne)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Verrouiller cette évaluation ?",
+            $"« {colonne.Nom} » ne pourra plus être modifiée et ses notes compteront dans les moyennes officielles.",
+            async ct =>
+            {
+                await _serviceEvaluations.SoumettreEvaluationAsync(colonne.Id, ct);
+                await _serviceEvaluations.ValiderEvaluationAsync(colonne.Id, ct);
+            },
+            texteConfirmer: "Verrouiller",
+            destructif: true);
+
+        if (confirme)
+        {
+            await ChargerGrilleAsync();
+        }
+    }
+
+    /// <summary>"Enregistrer les notes" : envoie en un seul lot toutes les
+    /// cellules des évaluations non verrouillées.</summary>
+    [RelayCommand]
+    private async Task EnregistrerNotesAsync()
+    {
+        var items = Lignes
+            .SelectMany(l => l.Cellules)
+            .Where(c => !c.EstVerrouillee)
+            .Select(c => new NoteLotItemApiRequest(c.EvaluationId, c.EleveId, c.Valeur, c.EstAbsent))
+            .ToList();
+
+        if (items.Count == 0)
+        {
+            StatutEnregistrement = "Aucune évaluation modifiable à enregistrer.";
+            return;
+        }
+
+        EstEnCoursEnregistrement = true;
+        StatutEnregistrement = "Enregistrement…";
+        try
+        {
+            await _serviceNotes.EnregistrerNotesLotAsync(items, CancellationToken.None);
+            StatutEnregistrement = "Notes enregistrées avec succès.";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            StatutEnregistrement = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursEnregistrement = false;
+        }
+    }
+
+    // ---------- Onglet "Bulletins" ----------
+
+    private async Task ChargerBulletinsAsync()
+    {
+        LignesBulletins.Clear();
+        ErreurBulletins = null;
+
+        if (PeriodeSelectionnee is null || _classes.Count == 0)
+        {
+            StatBulletinsGeneres = "—";
+            StatClassesPubliees = "—";
+            return;
+        }
+
+        EstChargementBulletins = true;
+        try
+        {
+            var bulletins = await _serviceBulletins.ObtenirBulletinsAsync(null, PeriodeSelectionnee.Id, null, CancellationToken.None);
+            var bulletinsParClasse = bulletins.GroupBy(b => b.ClasseId).ToDictionary(g => g.Key, g => g.ToList());
+            var inscriptionsParClasse = _inscriptions.Where(i => i.AnneeScolaireId == PeriodeSelectionnee.AnneeScolaireId)
+                .GroupBy(i => i.ClasseId).ToDictionary(g => g.Key, g => g.Select(i => i.EleveId).Distinct().Count());
+
+            foreach (var classe in _classes.OrderBy(c => c.Nom, StringComparer.OrdinalIgnoreCase))
+            {
+                var effectif = inscriptionsParClasse.GetValueOrDefault(classe.Id, 0);
+                var bulletinsClasse = bulletinsParClasse.GetValueOrDefault(classe.Id, []);
+                var moyenneClasse = bulletinsClasse
+                    .Select(b => b.Synthese?.MoyenneClasse)
+                    .FirstOrDefault(m => m.HasValue);
+
+                var statut = bulletinsClasse.Count == 0
+                    ? "Non généré"
+                    : bulletinsClasse.All(b => b.Statut == StatutBulletinApi.Publie) ? "Publiés"
+                    : bulletinsClasse.Any(b => b.Statut == StatutBulletinApi.Publie) ? "Partiellement publiés"
+                    : "Générés";
+
+                LignesBulletins.Add(new ClasseBulletinLigne(
+                    classe.Id, classe.Nom, effectif, bulletinsClasse.Count,
+                    moyenneClasse is { } m ? FormaterUneDecimale(m) : "—", statut));
+            }
+
+            var totalBulletins = bulletins.Count;
+            var totalEleves = inscriptionsParClasse.Values.Sum();
+            StatBulletinsGeneres = $"{totalBulletins} / {totalEleves}";
+
+            var classesAvecBulletins = bulletinsParClasse.Count;
+            StatClassesPubliees = $"{bulletinsParClasse.Count(kv => kv.Value.All(b => b.Statut == StatutBulletinApi.Publie))} / {_classes.Count}";
+            _ = classesAvecBulletins;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurBulletins = ex.Message;
+        }
+        finally
+        {
+            EstChargementBulletins = false;
+        }
+    }
+
+    /// <summary>"Générer"/"Régénérer" (tableau "Génération par classe") :
+    /// régénère d'abord les synthèses de période puis les bulletins — les
+    /// deux étapes sont un préalable technique l'une de l'autre côté serveur
+    /// (GenererBulletinsHandler refuse sans synthèses existantes), l'écran
+    /// les présente comme une seule action.</summary>
+    [RelayCommand]
+    private async Task GenererPourClasseAsync(ClasseBulletinLigne ligne)
+    {
+        if (PeriodeSelectionnee is null) return;
+
+        ErreurBulletins = null;
+        EstChargementBulletins = true;
+        try
+        {
+            var ct = CancellationToken.None;
+            await _serviceSynthesesPeriode.GenererSynthesesAsync(ligne.ClasseId, PeriodeSelectionnee.Id, ct);
+            await _serviceBulletins.GenererBulletinsAsync(ligne.ClasseId, PeriodeSelectionnee.Id, ct);
+            await ChargerBulletinsAsync();
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurBulletins = ex.Message;
+            EstChargementBulletins = false;
+        }
+    }
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
+
+    /// <summary>"Voir" (menu de chaque ligne du tableau "Génération par
+    /// classe") : ouvre la liste des élèves de la classe et leur bulletin.</summary>
+    [RelayCommand]
+    private async Task VoirBulletinsClasseAsync(ClasseBulletinLigne ligne)
+    {
+        if (PeriodeSelectionnee is null) return;
+
+        try
+        {
+            var bulletins = await _serviceBulletins.ObtenirBulletinsAsync(ligne.ClasseId, PeriodeSelectionnee.Id, null, CancellationToken.None);
+            var elevesParId = _eleves.ToDictionary(e => e.Id);
+            var vm = new ClasseBulletinsApercuViewModel(ligne.Classe, bulletins, elevesParId);
+            var resultat = await ServiceModal.Instance.OuvrirAsync(vm);
+            if (resultat is { } cible)
+            {
+                ContexteBulletin.Prochain = cible;
+                NavigationDemandee?.Invoke(this, "bulletin");
+            }
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurBulletins = ex.Message;
+        }
+    }
 }

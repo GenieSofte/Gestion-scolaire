@@ -269,6 +269,7 @@ public partial class MainViewModel : ViewModelBase
             ["classes-emploi-du-temps"] = TrouverEcran("Emploi du temps (classe)"),
             ["matieres-nouveau"] = TrouverEcran("Nouvelle matière"),
             ["matieres-fiche"] = TrouverEcran("Fiche matière"),
+            ["bulletin"] = TrouverEcran("Bulletin"),
             ["utilisateurs-nouveau"] = TrouverEcran("Nouvel utilisateur"),
         };
 
