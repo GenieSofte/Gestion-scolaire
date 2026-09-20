@@ -22,6 +22,7 @@ public sealed class GenieSoftDbContext : DbContext
     public DbSet<Filiere> Filieres => Set<Filiere>();
     public DbSet<StatutEnseignant> StatutsEnseignants => Set<StatutEnseignant>();
     public DbSet<Enseignant> Enseignants => Set<Enseignant>();
+    public DbSet<DocumentEnseignant> DocumentsEnseignant => Set<DocumentEnseignant>();
     public DbSet<Matiere> Matieres => Set<Matiere>();
     public DbSet<NiveauClasse> NiveauxClasses => Set<NiveauClasse>();
     public DbSet<Classe> Classes => Set<Classe>();

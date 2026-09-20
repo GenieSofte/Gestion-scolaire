@@ -48,7 +48,7 @@ public class CreerClasseHandlerTests
         var (handler, classes, uow) = CreerHandler(etablissementId, niveauClasseId, anneeScolaireId, filiereId: null);
 
         var id = await handler.Handle(
-            new CreerClasseCommand(etablissementId, "6ème A", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null),
+            new CreerClasseCommand(etablissementId, "6ème A", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null),
             CancellationToken.None);
 
         Assert.NotEqual(Guid.Empty, id);
@@ -65,7 +65,7 @@ public class CreerClasseHandlerTests
         var (handler, classes, _) = CreerHandler(etablissementId, niveauClasseId, anneeScolaireId, filiereId: null, niveauClasseTrouve: false);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
-            new CreerClasseCommand(etablissementId, "6ème A", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null),
+            new CreerClasseCommand(etablissementId, "6ème A", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null),
             CancellationToken.None));
 
         classes.Verify(r => r.Ajouter(It.IsAny<Classe>()), Times.Never);
@@ -80,7 +80,7 @@ public class CreerClasseHandlerTests
         var (handler, classes, _) = CreerHandler(etablissementId, niveauClasseId, anneeScolaireId, filiereId: null, anneeScolaireTrouvee: false);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
-            new CreerClasseCommand(etablissementId, "6ème A", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null),
+            new CreerClasseCommand(etablissementId, "6ème A", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null),
             CancellationToken.None));
 
         classes.Verify(r => r.Ajouter(It.IsAny<Classe>()), Times.Never);
@@ -96,7 +96,7 @@ public class CreerClasseHandlerTests
         var (handler, classes, _) = CreerHandler(etablissementId, niveauClasseId, anneeScolaireId, filiereId, filiereTrouvee: false);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
-            new CreerClasseCommand(etablissementId, "Terminale C", niveauClasseId, anneeScolaireId, Cycle.Lycee, TypeEnseignement.General, filiereId, null),
+            new CreerClasseCommand(etablissementId, "Terminale C", niveauClasseId, anneeScolaireId, Cycle.Lycee, TypeEnseignement.General, filiereId, null, null),
             CancellationToken.None));
 
         classes.Verify(r => r.Ajouter(It.IsAny<Classe>()), Times.Never);

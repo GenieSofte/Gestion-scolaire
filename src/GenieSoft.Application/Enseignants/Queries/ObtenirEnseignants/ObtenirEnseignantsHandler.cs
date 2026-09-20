@@ -13,7 +13,9 @@ public sealed class ObtenirEnseignantsHandler : IRequestHandler<ObtenirEnseignan
     {
         var enseignants = await _enseignants.ObtenirTousAsync(request.EtablissementId, ct);
         return enseignants
-            .Select(e => new EnseignantDto(e.Id, e.Prenom, e.Nom, e.StatutEnseignantId, e.Actif))
+            .Select(e => new EnseignantDto(
+                e.Id, e.Prenom, e.Nom, e.StatutEnseignantId, e.Actif,
+                e.CodeEnseignant, e.Sexe, e.Telephone, e.Qualification, e.Specialite))
             .ToList();
     }
 }

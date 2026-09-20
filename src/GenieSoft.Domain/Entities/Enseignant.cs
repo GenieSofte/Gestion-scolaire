@@ -50,4 +50,39 @@ public sealed class Enseignant : EntiteEtablissement
         Actif = true;
         DateCreation = DateTime.UtcNow;
     }
+
+    /// <summary>Modifie les champs descriptifs d'un enseignant existant. Le
+    /// statut Actif ne change pas ici — voir <see cref="Desactiver"/> et
+    /// <see cref="Activer"/>, actions dédiées et distinctes d'une simple
+    /// modification de profil.</summary>
+    public void Modifier(string prenom, string nom, Guid statutEnseignantId, string? sexe, string? telephone, string? qualification, string? specialite, DateTime maintenant)
+    {
+        if (string.IsNullOrWhiteSpace(prenom))
+            throw new DomainException("Le prénom de l'enseignant est obligatoire.");
+        if (string.IsNullOrWhiteSpace(nom))
+            throw new DomainException("Le nom de l'enseignant est obligatoire.");
+        if (statutEnseignantId == Guid.Empty)
+            throw new DomainException("Le statut de l'enseignant est obligatoire.");
+
+        Prenom = prenom;
+        Nom = nom;
+        StatutEnseignantId = statutEnseignantId;
+        Sexe = sexe;
+        Telephone = telephone;
+        Qualification = qualification;
+        Specialite = specialite;
+        MarquerModifie(maintenant);
+    }
+
+    public void Desactiver(DateTime maintenant)
+    {
+        Actif = false;
+        MarquerModifie(maintenant);
+    }
+
+    public void Activer(DateTime maintenant)
+    {
+        Actif = true;
+        MarquerModifie(maintenant);
+    }
 }

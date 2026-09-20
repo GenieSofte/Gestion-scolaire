@@ -60,7 +60,7 @@ public class PresencesControllerTests
         var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>();
 
         var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi(
-            $"6e A {suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null));
+            $"6e A {suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null));
         reponseClasse.EnsureSuccessStatusCode();
         var classeId = await reponseClasse.Content.ReadFromJsonAsync<Guid>();
 
