@@ -32,4 +32,49 @@ public class MatiereTests
     {
         Assert.Throws<DomainException>(() => new Matiere(Guid.NewGuid(), ""));
     }
+
+    [Fact]
+    public void Modifier_met_a_jour_le_nom_et_le_code()
+    {
+        var matiere = new Matiere(Guid.NewGuid(), "Mathématiques", "MATH");
+        var maintenant = DateTime.UtcNow;
+
+        matiere.Modifier("Mathématiques appliquées", "MATHA", maintenant);
+
+        Assert.Equal("Mathématiques appliquées", matiere.Nom);
+        Assert.Equal("MATHA", matiere.Code);
+        Assert.Equal(maintenant, matiere.DateModification);
+    }
+
+    [Fact]
+    public void Modifier_accepte_un_code_absent()
+    {
+        var matiere = new Matiere(Guid.NewGuid(), "Mathématiques", "MATH");
+
+        matiere.Modifier("Mathématiques", null, DateTime.UtcNow);
+
+        Assert.Null(matiere.Code);
+    }
+
+    [Fact]
+    public void Modifier_refuse_un_nom_vide()
+    {
+        var matiere = new Matiere(Guid.NewGuid(), "Mathématiques", "MATH");
+
+        Assert.Throws<DomainException>(() => matiere.Modifier("", "MATH", DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void MarquerSupprime_archive_la_matiere()
+    {
+        var matiere = new Matiere(Guid.NewGuid(), "Mathématiques", "MATH");
+        var utilisateurId = Guid.NewGuid();
+        var maintenant = DateTime.UtcNow;
+
+        matiere.MarquerSupprime(utilisateurId, maintenant);
+
+        Assert.True(matiere.EstSupprime);
+        Assert.Equal(maintenant, matiere.SupprimeLe);
+        Assert.Equal(utilisateurId, matiere.SupprimeParId);
+    }
 }
