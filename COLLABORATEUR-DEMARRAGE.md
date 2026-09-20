@@ -144,9 +144,9 @@ la revue finale) mais à ne pas oublier.
 contenu figé sur un enregistrement unique) avant même que ce lot ne
 démarre. Voir la spec corrigée du 2026-09-20.
 
-**Le lot 3d (reconstruction de l'écran Finances) est implémenté et revu
-— fusion dans `main` en attente** (revue finale de branche pas encore
-faite). Même ampleur que Notes : `FinancesViewModel` était 100% figé,
+**Le lot 3d (reconstruction de l'écran Finances) est implémenté, revu et
+corrigé — fusion dans `main` en attente.** Même ampleur que Notes :
+`FinancesViewModel` était 100% figé,
 reconstruit pour de vrai — tableau réel des soldes par élève, formulaire
 "Enregistrer un paiement" (2 points d'entrée : bouton d'en-tête avec
 sélection d'élève, action de menu par ligne avec élève déjà déterminé).

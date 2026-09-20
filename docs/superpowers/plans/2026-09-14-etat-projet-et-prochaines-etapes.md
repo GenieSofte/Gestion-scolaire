@@ -1437,7 +1437,7 @@ faire, non bloquant pour aucune fusion (jugement explicite de la revue
 finale)** : la passe de vérification interactive manuelle de l'écran
 Notes décrite ci-dessus.
 
-## 6terdecies. Étape 6, sous-projet 3, lot 3d (reconstruction de l'écran Finances) — implémentation + 6 tâches revues terminées, revue finale de branche en attente (2026-09-20)
+## 6terdecies. Étape 6, sous-projet 3, lot 3d (reconstruction de l'écran Finances) — implémentation + revue finale + vague de correction terminées, fusion dans `main` en attente (2026-09-20)
 
 **Spec** : `docs/superpowers/specs/2026-09-20-lot-3d-finances-design.md`.
 **Plan exécuté** : `docs/superpowers/plans/2026-09-20-lot-3d-finances.md`
@@ -1535,10 +1535,81 @@ structurel plutôt qu'un mirroring manuel lot par lot.
 **Aucun point de vigilance hérité des lots précédents résolu dans ce
 lot** — tous restent ouverts (sections 6decies/6undecies/6duodecies).
 
-**Prochaine étape** : revue finale de branche (modèle le plus capable),
-puis lots 3e+ (Documents liste seule, Statistiques, Parametres, Examens,
-JournalAudit, Auth restant — voir la revue des groupes candidats
-ci-dessus) — pas encore démarrés.
+**Revue finale de branche (modèle le plus capable) et vague de
+correction** : verdict initial "Ready to merge: No" — 1 Critical, 2
+Important, plusieurs Minor. La revue a relancé les 3 suites de tests
+elle-même (`Domain.Tests` 341/341, `Client.Data.Tests` 70/70,
+`Client.Tests` 276/277) et revérifié indépendamment la cohérence
+inter-tâches, l'ordre exact des opérations de `CreerPaiementAsync` et la
+4ᵉ récurrence de bornes — tout confirmé propre. Les 2 écarts réels
+corrigés par une vague de correction dédiée (commit `ed4884a`) :
+
+- **C1 Critical** (défaut de machine à états entre les 2 points d'entrée
+  du formulaire, pas un défaut de binding — ni les *compiled bindings* ni
+  une relecture de chemins de binding n'auraient pu le voir) :
+  `OuvrirFormulaireGlobal` ne réinitialisait jamais `EleveSelectionne`/
+  `EcheancierSelectionne`/`EcheanciersDisponibles` d'une session de
+  formulaire précédente, et le bouton d'en-tête restait cliquable pendant
+  que le formulaire était ouvert (pas de modal) — un enchaînement de
+  clics ordinaires (ouvrir pour l'élève A, sans fermer ouvrir pour
+  l'élève B via une ligne, rouvrir le bouton d'en-tête) pouvait soumettre
+  un paiement pour A contre l'échéancier de B, corrompant les deux
+  synthèses financières. Racine : la Tâche 3 avait explicitrement fait
+  l'économie de la vérification élève/échéancier de `CreerPaiementHandler`
+  en supposant que l'UI ne pouvait jamais présenter une paire incohérente
+  — hypothèse vraie pour un des deux points d'entrée seulement, jamais
+  vérifiée pour l'autre. Corrigé en réinitialisant tous les champs à
+  CHAQUE ouverture (pas seulement à la fermeture), et en réintroduisant
+  la vérification serveur comme défense en profondeur.
+- **I2 Important** : les 3 `StatCard` d'en-tête et l'eyebrow de la page
+  restaient des données de démonstration figées au-dessus d'un tableau
+  désormais réel, sans aucune distinction visuelle — le document de
+  clôture initial de ce lot (paragraphe ci-dessus) affirmait à tort
+  qu'elles avaient été câblées. Corrigé pour les 2 cartes dérivables des
+  données déjà chargées (nombre d'élèves avec un solde restant, montant
+  total encaissé, libellés reformulés honnêtement — "Soldes restants" et
+  "Total encaissé" plutôt que "en retard"/"ce trimestre", signaux que les
+  données ne portent pas réellement) ; la 3ᵉ carte ("Reçus émis") est
+  retirée plutôt que remplie d'un chiffre fabriqué, aucune façade `Recu`
+  publique n'existant dans ce lot.
+
+Re-revue ciblée : approuvée sans réserve, aucune régression (retracé
+indépendamment le scénario de défaillance exact contre le code corrigé,
+pas seulement relu le diff).
+
+**I3 Important et points Minor, sciemment non corrigés dans ce lot,
+points de vigilance pour un lot futur** :
+- **I3** : `CreerPaiementAsync` — le cœur de tout ce lot — n'a aucune
+  couverture de test automatisée ; la preuve bout-en-bout reproduit sa
+  séquence de mutations en ligne plutôt que d'appeler la méthode
+  elle-même (choix assumé à l'écriture du plan : les classes
+  `Service*Local` utilisent un chemin de base SQLite par défaut codé en
+  dur, les rendant impossibles à piloter isolément depuis un test —
+  convention déjà présente dans tout le projet, mais c'est la première
+  fois qu'une méthode `Service*Local` est assez complexe pour que le vide
+  compte réellement). Un correctif structurel (une surcharge acceptant un
+  contexte explicite, ou l'extraction de la transaction dans une méthode
+  statique testable prenant des repositories) dépasse le périmètre d'une
+  vague de correction.
+- Le `.Replace(' ', ' ')` de normalisation d'espace FCFA
+  (`PaiementLigne.cs`) est un no-op littéral : la culture fr-FR sous ICU
+  émet en réalité U+202F (espace fine insécable) comme séparateur de
+  milliers pour `"N0"`, pas U+00A0 — la normalisation prévue ne se
+  déclenche jamais. Inoffensif sur la plupart des polices, mais à
+  corriger un jour avec le bon point de code.
+- Plusieurs éléments du tableau restent en dur (nombre de résultats,
+  pagination, le chip "Statut : En retard") — incohérent avec la
+  convention déjà suivie par d'autres écrans liste de ce sous-projet
+  (`ElevesListeView`/`PresencesView` câblent ces éléments).
+- Aucun état vide pour une installation neuve (tableau blanc sous des
+  en-têtes réels).
+- `Recu.Annuler`/`SyntheseFinanciereEleve` n'ont toujours pas de contrôle
+  de bornes — même classe de bug, mais `Annuler` est hors périmètre de ce
+  lot et `SyntheseFinanciereEleve` mirroire exactement le serveur.
+
+**Prochaine étape** : fusion dans `main`, puis lots 3e+ (Documents liste
+seule, Statistiques, Parametres, Examens, JournalAudit, Auth restant —
+voir la revue des groupes candidats ci-dessus) — pas encore démarrés.
 
 ## 7. Fichiers de référence
 
