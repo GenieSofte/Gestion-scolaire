@@ -1,6 +1,8 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.Filieres.Commands.ArchiverFiliere;
 using GenieSoft.Application.Filieres.Commands.CreerFiliere;
+using GenieSoft.Application.Filieres.Commands.ModifierFiliere;
 using GenieSoft.Application.Filieres.Queries.ObtenirFilieres;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -45,9 +47,38 @@ public sealed class FilieresController : ControllerBase
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
+
+    /// <summary>Renomme une filière existante. Le type de filière n'est pas modifiable. Requiert la permission "filiere.modifier".</summary>
+    /// <param name="id">Identifiant de la filière à modifier.</param>
+    /// <param name="requete">Les nouvelles données de la filière.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPut("{id:guid}")]
+    [RequierPermission("filiere.modifier")]
+    public async Task<IActionResult> Modifier(Guid id, ModifierFiliereRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new ModifierFiliereCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Nom);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
+
+    /// <summary>Archive (supprime logiquement) une filière. Requiert la permission "filiere.archiver".</summary>
+    /// <param name="id">Identifiant de la filière à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpDelete("{id:guid}")]
+    [RequierPermission("filiere.archiver")]
+    public async Task<IActionResult> Archiver(Guid id, CancellationToken ct)
+    {
+        var commande = new ArchiverFiliereCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
 }
 
 /// <summary>Corps de la requête pour créer une filière.</summary>
 /// <param name="Nom">Nom de la filière.</param>
 /// <param name="TypeFiliereId">Identifiant du type de filière.</param>
 public sealed record CreerFiliereRequeteApi(string Nom, Guid TypeFiliereId);
+
+/// <summary>Corps de la requête pour renommer une filière existante.</summary>
+/// <param name="Nom">Nouveau nom de la filière.</param>
+public sealed record ModifierFiliereRequeteApi(string Nom);

@@ -27,4 +27,17 @@ public sealed class AnneeScolaire : EntiteEtablissement
         DateFin = DateTime.SpecifyKind(dateFin, DateTimeKind.Utc);
         DateCreation = DateTime.UtcNow;
     }
+
+    public void Modifier(string libelle, DateTime dateDebut, DateTime dateFin, DateTime maintenant)
+    {
+        if (string.IsNullOrWhiteSpace(libelle))
+            throw new DomainException("Le libellé de l'année scolaire est obligatoire.");
+        if (dateFin <= dateDebut)
+            throw new DomainException("La date de fin doit être postérieure à la date de début.");
+
+        Libelle = libelle;
+        DateDebut = DateTime.SpecifyKind(dateDebut, DateTimeKind.Utc);
+        DateFin = DateTime.SpecifyKind(dateFin, DateTimeKind.Utc);
+        MarquerModifie(maintenant);
+    }
 }

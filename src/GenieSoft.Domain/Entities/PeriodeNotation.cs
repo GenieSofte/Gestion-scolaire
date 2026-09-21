@@ -35,4 +35,17 @@ public sealed class PeriodeNotation : EntiteEtablissement
         EnCours = false;
         DateCreation = DateTime.UtcNow;
     }
+
+    public void Modifier(string nom, DateTime dateDebut, DateTime dateFin, DateTime maintenant)
+    {
+        if (string.IsNullOrWhiteSpace(nom))
+            throw new DomainException("Le nom de la période de notation est obligatoire.");
+        if (dateFin <= dateDebut)
+            throw new DomainException("La date de fin doit être postérieure à la date de début.");
+
+        Nom = nom;
+        DateDebut = DateTime.SpecifyKind(dateDebut, DateTimeKind.Utc);
+        DateFin = DateTime.SpecifyKind(dateFin, DateTimeKind.Utc);
+        MarquerModifie(maintenant);
+    }
 }

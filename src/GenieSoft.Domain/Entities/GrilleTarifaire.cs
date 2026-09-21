@@ -34,4 +34,17 @@ public sealed class GrilleTarifaire : EntiteEtablissement
         Montant = montant;
         DateCreation = DateTime.UtcNow;
     }
+
+    /// <summary>Modifie le montant. La combinaison type de frais × période × secteur ×
+    /// type d'enseignement définit l'identité de la grille (contrainte d'unicité à la
+    /// création) : la changer ferait de cette grille une autre grille, pas une
+    /// modification — seul le montant est donc modifiable ici.</summary>
+    public void Modifier(decimal montant, DateTime maintenant)
+    {
+        if (montant <= 0)
+            throw new DomainException("Le montant doit être strictement positif.");
+
+        Montant = montant;
+        MarquerModifie(maintenant);
+    }
 }

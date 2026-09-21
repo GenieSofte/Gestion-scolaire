@@ -19,8 +19,16 @@ public sealed class GrilleTarifaireConfiguration : IEntityTypeConfiguration<Gril
         builder.Property(g => g.Montant).HasColumnName("montant").HasColumnType("decimal(12,2)").IsRequired();
         builder.Property(g => g.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(g => g.DateModification).HasColumnName("date_modification");
+        // EstSupprime seul (pas les 3 autres colonnes de synchronisation) : voir
+        // GenieSoftDbContext.EntitesArchivablesSansSynchronisation.
+        builder.Property(g => g.EstSupprime).HasColumnName("est_supprime").IsRequired().HasDefaultValue(false);
 
-        builder.HasIndex(g => new { g.EtablissementId, g.TypeFraisId, g.PeriodeFraisId, g.Secteur, g.TypeEnseignement }).IsUnique();
+        // Filtrée sur est_supprime=false : sans ce filtre, archiver une grille puis en
+        // recréer une avec la même combinaison violerait l'index unique alors que
+        // ObtenirParCombinaisonAsync (filtré lui aussi) ne la verrait plus comme un doublon.
+        builder.HasIndex(g => new { g.EtablissementId, g.TypeFraisId, g.PeriodeFraisId, g.Secteur, g.TypeEnseignement })
+            .IsUnique()
+            .HasFilter("est_supprime = false");
 
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(g => g.EtablissementId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<TypeFrais>().WithMany().HasForeignKey(g => g.TypeFraisId).OnDelete(DeleteBehavior.Restrict);

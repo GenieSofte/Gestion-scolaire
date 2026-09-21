@@ -17,6 +17,9 @@ public sealed class TypeEvaluationConfiguration : IEntityTypeConfiguration<TypeE
         builder.Property(t => t.EtablissementId).HasColumnName("etablissement_id");
         builder.Property(t => t.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(t => t.DateModification).HasColumnName("date_modification");
+        // EstSupprime seul (pas les 3 autres colonnes de synchronisation) : voir
+        // GenieSoftDbContext.EntitesArchivablesSansSynchronisation.
+        builder.Property(t => t.EstSupprime).HasColumnName("est_supprime").IsRequired().HasDefaultValue(false);
 
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(t => t.EtablissementId).OnDelete(DeleteBehavior.Restrict);
     }

@@ -32,4 +32,20 @@ public sealed class TypeEvaluation : EntiteBase
         EtablissementId = etablissementId;
         DateCreation = DateTime.UtcNow;
     }
+
+    /// <summary>Modifie le code/libellé. Réservé aux types propres à un établissement :
+    /// les types système (fournis par GénieSoft) ne sont jamais modifiables.</summary>
+    public void Modifier(string code, string libelle, DateTime maintenant)
+    {
+        if (Systeme)
+            throw new DomainException("Un type d'évaluation système ne peut pas être modifié.");
+        if (string.IsNullOrWhiteSpace(code))
+            throw new DomainException("Le code du type d'évaluation est obligatoire.");
+        if (string.IsNullOrWhiteSpace(libelle))
+            throw new DomainException("Le libellé du type d'évaluation est obligatoire.");
+
+        Code = code;
+        Libelle = libelle;
+        MarquerModifie(maintenant);
+    }
 }

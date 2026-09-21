@@ -1,5 +1,7 @@
 using GenieSoft.Api.Authorization;
+using GenieSoft.Application.AnneesScolaires.Commands.ArchiverAnneeScolaire;
 using GenieSoft.Application.AnneesScolaires.Commands.CreerAnneeScolaire;
+using GenieSoft.Application.AnneesScolaires.Commands.ModifierAnneeScolaire;
 using GenieSoft.Application.AnneesScolaires.Queries.ObtenirAnneesScolaires;
 using GenieSoft.Application.Common.Interfaces;
 using MediatR;
@@ -45,6 +47,31 @@ public sealed class AnneesScolairesController : ControllerBase
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
+
+    /// <summary>Modifie une année scolaire existante. Requiert la permission "annee_scolaire.modifier".</summary>
+    /// <param name="id">Identifiant de l'année scolaire à modifier.</param>
+    /// <param name="requete">Les nouvelles données de l'année scolaire.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPut("{id:guid}")]
+    [RequierPermission("annee_scolaire.modifier")]
+    public async Task<IActionResult> Modifier(Guid id, ModifierAnneeScolaireRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new ModifierAnneeScolaireCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Libelle, requete.DateDebut, requete.DateFin);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
+
+    /// <summary>Archive (supprime logiquement) une année scolaire. Requiert la permission "annee_scolaire.archiver".</summary>
+    /// <param name="id">Identifiant de l'année scolaire à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpDelete("{id:guid}")]
+    [RequierPermission("annee_scolaire.archiver")]
+    public async Task<IActionResult> Archiver(Guid id, CancellationToken ct)
+    {
+        var commande = new ArchiverAnneeScolaireCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
 }
 
 /// <summary>Corps de la requête pour créer une année scolaire.</summary>
@@ -52,3 +79,9 @@ public sealed class AnneesScolairesController : ControllerBase
 /// <param name="DateDebut">Date de début de l'année scolaire.</param>
 /// <param name="DateFin">Date de fin de l'année scolaire.</param>
 public sealed record CreerAnneeScolaireRequeteApi(string Libelle, DateTime DateDebut, DateTime DateFin);
+
+/// <summary>Corps de la requête pour modifier une année scolaire existante.</summary>
+/// <param name="Libelle">Libellé de l'année scolaire.</param>
+/// <param name="DateDebut">Date de début de l'année scolaire.</param>
+/// <param name="DateFin">Date de fin de l'année scolaire.</param>
+public sealed record ModifierAnneeScolaireRequeteApi(string Libelle, DateTime DateDebut, DateTime DateFin);

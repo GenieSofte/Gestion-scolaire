@@ -20,6 +20,9 @@ public sealed class PeriodeNotationConfiguration : IEntityTypeConfiguration<Peri
         builder.Property(p => p.EnCours).HasColumnName("en_cours").IsRequired();
         builder.Property(p => p.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(p => p.DateModification).HasColumnName("date_modification");
+        // EstSupprime seul (pas les 3 autres colonnes de synchronisation) : voir
+        // GenieSoftDbContext.EntitesArchivablesSansSynchronisation.
+        builder.Property(p => p.EstSupprime).HasColumnName("est_supprime").IsRequired().HasDefaultValue(false);
 
         builder.HasIndex(p => new { p.EtablissementId, p.AnneeScolaireId });
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(p => p.EtablissementId).OnDelete(DeleteBehavior.Restrict);

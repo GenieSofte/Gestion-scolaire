@@ -79,4 +79,44 @@ public class GrillesTarifairesControllerTests
             new CreerGrilleTarifaireRequeteApi(typeFraisId, periodeFraisId, Secteur.Public, TypeEnseignement.General, 18000m));
         Assert.Equal(HttpStatusCode.Conflict, doublon.StatusCode);
     }
+
+    [Fact]
+    public async Task Modifier_change_le_montant()
+    {
+        var client = await ObtenirClientAuthentifieAsync("grille3");
+
+        var typeFrais = await client.PostAsJsonAsync("/api/types-frais", new CreerTypeFraisRequeteApi("Scolarité", "SCOL", true, true, null));
+        var typeFraisId = await typeFrais.Content.ReadFromJsonAsync<Guid>();
+        var periodeFrais = await client.PostAsJsonAsync("/api/periodes-frais", new CreerPeriodeFraisRequeteApi("ANNUEL", "Annuel"));
+        var periodeFraisId = await periodeFrais.Content.ReadFromJsonAsync<Guid>();
+        var creation = await client.PostAsJsonAsync("/api/grilles-tarifaires",
+            new CreerGrilleTarifaireRequeteApi(typeFraisId, periodeFraisId, Secteur.Public, TypeEnseignement.Professionnel, 20000m));
+        var id = await creation.Content.ReadFromJsonAsync<Guid>();
+
+        var modification = await client.PutAsJsonAsync($"/api/grilles-tarifaires/{id}", new ModifierGrilleTarifaireRequeteApi(22000m));
+        Assert.Equal(HttpStatusCode.NoContent, modification.StatusCode);
+
+        var liste = await client.GetFromJsonAsync<List<GenieSoft.Application.GrillesTarifaires.Queries.ObtenirGrillesTarifaires.GrilleTarifaireDto>>("/api/grilles-tarifaires");
+        Assert.Equal(22000m, liste!.Single().Montant);
+    }
+
+    [Fact]
+    public async Task Archiver_retire_la_grille_de_la_liste()
+    {
+        var client = await ObtenirClientAuthentifieAsync("grille4");
+
+        var typeFrais = await client.PostAsJsonAsync("/api/types-frais", new CreerTypeFraisRequeteApi("Scolarité", "SCOL", true, true, null));
+        var typeFraisId = await typeFrais.Content.ReadFromJsonAsync<Guid>();
+        var periodeFrais = await client.PostAsJsonAsync("/api/periodes-frais", new CreerPeriodeFraisRequeteApi("ANNUEL", "Annuel"));
+        var periodeFraisId = await periodeFrais.Content.ReadFromJsonAsync<Guid>();
+        var creation = await client.PostAsJsonAsync("/api/grilles-tarifaires",
+            new CreerGrilleTarifaireRequeteApi(typeFraisId, periodeFraisId, Secteur.Public, TypeEnseignement.Professionnel, 20000m));
+        var id = await creation.Content.ReadFromJsonAsync<Guid>();
+
+        var archivage = await client.DeleteAsync($"/api/grilles-tarifaires/{id}");
+        Assert.Equal(HttpStatusCode.NoContent, archivage.StatusCode);
+
+        var liste = await client.GetFromJsonAsync<List<GenieSoft.Application.GrillesTarifaires.Queries.ObtenirGrillesTarifaires.GrilleTarifaireDto>>("/api/grilles-tarifaires");
+        Assert.Empty(liste!);
+    }
 }

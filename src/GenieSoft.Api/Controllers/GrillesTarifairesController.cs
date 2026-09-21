@@ -1,6 +1,8 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.GrillesTarifaires.Commands.ArchiverGrilleTarifaire;
 using GenieSoft.Application.GrillesTarifaires.Commands.CreerGrilleTarifaire;
+using GenieSoft.Application.GrillesTarifaires.Commands.ModifierGrilleTarifaire;
 using GenieSoft.Application.GrillesTarifaires.Queries.ObtenirGrillesTarifaires;
 using GenieSoft.Domain.Enums;
 using MediatR;
@@ -47,7 +49,37 @@ public sealed class GrillesTarifairesController : ControllerBase
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
+
+    /// <summary>Modifie le montant d'une grille tarifaire existante. La combinaison secteur ×
+    /// type d'enseignement × type de frais × période n'est pas modifiable (elle définit
+    /// l'identité de la grille). Requiert la permission "grille_tarifaire.modifier".</summary>
+    /// <param name="id">Identifiant de la grille tarifaire à modifier.</param>
+    /// <param name="requete">Le nouveau montant.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPut("{id:guid}")]
+    [RequierPermission("grille_tarifaire.modifier")]
+    public async Task<IActionResult> Modifier(Guid id, ModifierGrilleTarifaireRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new ModifierGrilleTarifaireCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Montant);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
+
+    /// <summary>Archive (supprime logiquement) une grille tarifaire. Requiert la permission "grille_tarifaire.archiver".</summary>
+    /// <param name="id">Identifiant de la grille tarifaire à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpDelete("{id:guid}")]
+    [RequierPermission("grille_tarifaire.archiver")]
+    public async Task<IActionResult> Archiver(Guid id, CancellationToken ct)
+    {
+        var commande = new ArchiverGrilleTarifaireCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
 }
 
 /// <summary>Corps de la requête pour créer une grille tarifaire.</summary>
 public sealed record CreerGrilleTarifaireRequeteApi(Guid TypeFraisId, Guid PeriodeFraisId, Secteur Secteur, TypeEnseignement TypeEnseignement, decimal Montant);
+
+/// <summary>Corps de la requête pour modifier le montant d'une grille tarifaire existante.</summary>
+public sealed record ModifierGrilleTarifaireRequeteApi(decimal Montant);

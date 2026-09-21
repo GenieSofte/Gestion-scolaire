@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -85,6 +87,20 @@ public sealed class GenieSoftDbContext : DbContext
         nameof(GenieSoft.Domain.Common.EntiteBase.HorodatagesChamps),
     ];
 
+    /// <summary>Entités avec un archivage (EstSupprime) réel mais SANS rejoindre le moteur de
+    /// synchronisation offline-first — contrairement à EntitesSynchronisables, cette liste n'a
+    /// aucun effet sur PousserChangements/TirerChangements/MoteurSynchronisation. Ajoutée le
+    /// 2026-09-21 (refonte Paramètres) pour les listes de référence (Périodes de notation, Types
+    /// d'évaluation, Grilles tarifaires) : seul EstSupprime est mappé, pas SupprimeLe/SupprimeParId/
+    /// HorodatagesChamps (pas besoin de cette traçabilité fine pour de simples données de
+    /// référence) — rejoindre EntitesSynchronisables aurait engagé bien plus que l'archivage.</summary>
+    private static readonly Type[] EntitesArchivablesSansSynchronisation =
+    [
+        typeof(GenieSoft.Domain.Entities.PeriodeNotation),
+        typeof(GenieSoft.Domain.Entities.TypeEvaluation),
+        typeof(GenieSoft.Domain.Entities.GrilleTarifaire),
+    ];
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(GenieSoftDbContext).Assembly);
@@ -108,7 +124,14 @@ public sealed class GenieSoftDbContext : DbContext
                 continue;
             }
 
-            foreach (var propriete in ProprietesSynchronisation)
+            // Ignore les 4 propriétés partout, SAUF EstSupprime pour les entités
+            // archivables-sans-synchronisation (mappée directement par leur propre
+            // IEntityTypeConfiguration, voir PeriodeNotationConfiguration et consorts).
+            var proprietesAIgnorer = EntitesArchivablesSansSynchronisation.Contains(entityType.ClrType)
+                ? ProprietesSynchronisation.Where(p => p != nameof(GenieSoft.Domain.Common.EntiteBase.EstSupprime))
+                : ProprietesSynchronisation;
+
+            foreach (var propriete in proprietesAIgnorer)
             {
                 modelBuilder.Entity(entityType.ClrType).Ignore(propriete);
             }

@@ -141,6 +141,18 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     public static readonly Guid IdGrilleTarifaireCreer = Guid.Parse("00000000-0000-0000-0003-000000000133");
     public static readonly Guid IdJournalAuditConsulter = Guid.Parse("00000000-0000-0000-0003-000000000134");
     public static readonly Guid IdEleveModifier = Guid.Parse("00000000-0000-0000-0003-000000000135");
+    public static readonly Guid IdAnneeScolaireModifier = Guid.Parse("00000000-0000-0000-0003-000000000136");
+    public static readonly Guid IdAnneeScolaireArchiver = Guid.Parse("00000000-0000-0000-0003-000000000137");
+    public static readonly Guid IdPeriodeNotationModifier = Guid.Parse("00000000-0000-0000-0003-000000000138");
+    public static readonly Guid IdPeriodeNotationArchiver = Guid.Parse("00000000-0000-0000-0003-000000000139");
+    public static readonly Guid IdNiveauClasseModifier = Guid.Parse("00000000-0000-0000-0003-000000000140");
+    public static readonly Guid IdNiveauClasseArchiver = Guid.Parse("00000000-0000-0000-0003-000000000141");
+    public static readonly Guid IdTypeEvaluationModifier = Guid.Parse("00000000-0000-0000-0003-000000000142");
+    public static readonly Guid IdTypeEvaluationArchiver = Guid.Parse("00000000-0000-0000-0003-000000000143");
+    public static readonly Guid IdFiliereModifier = Guid.Parse("00000000-0000-0000-0003-000000000144");
+    public static readonly Guid IdFiliereArchiver = Guid.Parse("00000000-0000-0000-0003-000000000145");
+    public static readonly Guid IdGrilleTarifaireModifier = Guid.Parse("00000000-0000-0000-0003-000000000146");
+    public static readonly Guid IdGrilleTarifaireArchiver = Guid.Parse("00000000-0000-0000-0003-000000000147");
     private static readonly DateTime DateSeed = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public void Configure(EntityTypeBuilder<Permission> builder)
@@ -292,7 +304,19 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
             Seed(IdGrilleTarifaireConsulter, "grille_tarifaire", "consulter"),
             Seed(IdGrilleTarifaireCreer, "grille_tarifaire", "creer"),
             Seed(IdJournalAuditConsulter, "journal_audit", "consulter"),
-            Seed(IdEleveModifier, "eleve", "modifier"));
+            Seed(IdEleveModifier, "eleve", "modifier"),
+            Seed(IdAnneeScolaireModifier, "annee_scolaire", "modifier"),
+            Seed(IdAnneeScolaireArchiver, "annee_scolaire", "archiver"),
+            Seed(IdPeriodeNotationModifier, "periode_notation", "modifier"),
+            Seed(IdPeriodeNotationArchiver, "periode_notation", "archiver"),
+            Seed(IdNiveauClasseModifier, "niveau_classe", "modifier"),
+            Seed(IdNiveauClasseArchiver, "niveau_classe", "archiver"),
+            Seed(IdTypeEvaluationModifier, "type_evaluation", "modifier"),
+            Seed(IdTypeEvaluationArchiver, "type_evaluation", "archiver"),
+            Seed(IdFiliereModifier, "filiere", "modifier"),
+            Seed(IdFiliereArchiver, "filiere", "archiver"),
+            Seed(IdGrilleTarifaireModifier, "grille_tarifaire", "modifier"),
+            Seed(IdGrilleTarifaireArchiver, "grille_tarifaire", "archiver"));
     }
 
     private static object Seed(Guid id, string module, string action) => new
