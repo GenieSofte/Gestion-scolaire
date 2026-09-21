@@ -462,9 +462,20 @@
                  UX/UI validée) : grille 2 colonnes (au lieu de 4-5 cartes
                  empilées verticalement) pour mieux occuper la largeur
                  ContentMax, et toutes les sections rebranchées sur du réel
-                 (voir ParametresViewModel). -->
+                 (voir ParametresViewModel). RowDefinitions EXPLICITE
+                 (corrigé le 2026-09-21, bug de superposition remonté par
+                 l'utilisateur) : sans elle, Avalonia.Controls.Grid ne crée
+                 qu'une seule rangée implicite — tout Grid.Row posé sur un
+                 enfant au-delà de 0 est silencieusement ramené dans cette
+                 unique rangée, empilant les 5 cartes exactement les unes sur
+                 les autres (vérifié empiriquement : Bounds identiques pour
+                 deux enfants à Grid.Row="0"/"1" sans RowDefinitions). 3
+                 rangées = Année scolaire/Paramètres académiques (0),
+                 Niveaux/Types d'évaluation (1), Filières professionnelles
+                 (2, ColumnSpan=2). -->
             <Grid IsVisible="{Binding OngletEstAcademique}"
-                  ColumnDefinitions="1*,1*" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+                  ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto"
+                  ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
 
               <!-- 1. Année scolaire & trimestres — réel : seule la création
                    existe côté serveur (pas de modification/suppression),
@@ -522,7 +533,12 @@
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
                     </TextBlock.Margin>
                   </TextBlock>
-                  <Grid ColumnDefinitions="1*,1*" ColumnSpacing="{DynamicResource Space2}" RowSpacing="{DynamicResource Space2}">
+                  <!-- RowDefinitions explicite (corrigé le 2026-09-21) : sans
+                       elle, la 2e rangée (DatePickers) se superposait
+                       exactement sur la 1ère (TextBox du nom) — voir le
+                       commentaire détaillé sur la grille Académique
+                       ci-dessus. -->
+                  <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space2}" RowSpacing="{DynamicResource Space2}">
                     <Grid.Margin>
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
                     </Grid.Margin>
@@ -549,7 +565,7 @@
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
                     </TextBlock.Margin>
                   </TextBlock>
-                  <Grid ColumnDefinitions="1*,1*" ColumnSpacing="{DynamicResource Space2}" RowSpacing="{DynamicResource Space2}">
+                  <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space2}" RowSpacing="{DynamicResource Space2}">
                     <Grid.Margin>
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
                     </Grid.Margin>
@@ -932,7 +948,12 @@
                      que la modale "Assigner des frais" de l'écran
                      Finances). -->
                 <TextBlock Classes="card-title" Text="Nouvelle grille tarifaire" Margin="0,16,0,8" />
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space3}" RowSpacing="{DynamicResource Space3}" MaxWidth="640" HorizontalAlignment="Left">
+                <!-- RowDefinitions explicite (corrigé le 2026-09-21) : sans
+                     elle, les 3 rangées (Type/Période, Secteur/Type
+                     d'enseignement, Montant/bouton) se superposaient — voir
+                     le commentaire détaillé sur la grille Académique
+                     ci-dessus. -->
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space3}" RowSpacing="{DynamicResource Space3}" MaxWidth="640" HorizontalAlignment="Left">
                   <controls:Field Grid.Column="0" Grid.Row="0" Label="Type de frais">
                     <ComboBox ItemsSource="{Binding TypesFraisDisponibles}" SelectedItem="{Binding TypeFraisSelectionne}"
                               HorizontalAlignment="Stretch" PlaceholderText="Aucun type de frais">

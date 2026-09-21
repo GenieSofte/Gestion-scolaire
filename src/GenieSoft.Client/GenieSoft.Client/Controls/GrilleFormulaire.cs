@@ -20,17 +20,17 @@ namespace GenieSoft.Client.Controls;
 /// écrire ColumnDefinitions à la main et la tenir à jour à chaque
 /// changement de largeur mesurée du Grid.
 ///
-/// Chaque enfant est replacé en pur auto-flow (Colonne = index % colonnes,
-/// Rangée = index / colonnes), où "index" est l'ordre de déclaration XAML
-/// (grille.Children itère dans cet ordre) — les attributs Grid.Row/
-/// Grid.Column posés dans le XAML consommateur sont donc ignorés par ce
-/// comportement une fois EstActif=True ; les laisser dans le XAML pour la
-/// lisibilité visuelle du gabarit source n'a pas d'effet néfaste. Plus
-/// simple que l'ancienne version (mémorisation d'une disposition "2
-/// colonnes" d'origine, restaurée au dépli) : cette dernière ne
-/// généralisait pas au-delà de 2 colonnes, alors que l'auto-flow par index
-/// fonctionne pour n'importe quel nombre de colonnes sans mémoriser quoi
-/// que ce soit.
+/// Chaque enfant est replacé en auto-flow par ordre de déclaration XAML
+/// (grille.Children itère dans cet ordre), EN RESPECTANT son
+/// Grid.ColumnSpan (clampé à colonnesVoulues) : un enfant de span 2 fait
+/// sauter le curseur à la rangée suivante s'il ne tient pas dans la
+/// cellule courante, exactement comme l'auto-flow de CSS Grid — corrigé le
+/// 2026-09-21 (voir AppliquerColonnes), la version d'origine ignorait
+/// ColumnSpan et décalait tout enfant suivant un champ pleine largeur. Les
+/// attributs Grid.Row/Grid.Column posés dans le XAML consommateur sont
+/// ignorés par ce comportement une fois EstActif=True ; les laisser dans
+/// le XAML pour la lisibilité visuelle du gabarit source n'a pas d'effet
+/// néfaste.
 ///
 /// ColonnesMax vaut 2 par défaut — comportement inchangé pour les 9 autres
 /// écrans qui posent Classes="form-grid" sans le préciser (Matières,
@@ -62,6 +62,19 @@ public static class GrilleFormulaire
     // rien à nettoyer tant que le Grid lui-même n'est pas détruit
     // (l'abonnement meurt avec lui).
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Grid, object> GrillesCablees = new();
+
+    // Mémorise le VRAI Grid.ColumnSpan d'origine de chaque enfant (posé par
+    // XAML/Style, ex. Border.field-full -> 2), capturé au tout premier
+    // passage de ce contrôle dans AppliquerColonnes. Indispensable : cette
+    // méthode réécrit Grid.ColumnSpan sur chaque enfant à CHAQUE appel (pour
+    // le rendu), donc une relecture directe de Grid.GetColumnSpan à l'appel
+    // suivant renverrait la valeur déjà clampée par le passage précédent,
+    // pas l'originale — un champ field-full (span=2) vu une première fois
+    // avec colonnesVoulues=1 (cas réel : le tout premier appel a lieu à
+    // l'attache, quand grille.Bounds.Width vaut encore 0, donc 1 seule
+    // colonne) verrait son span écrasé à 1 pour toujours, sans jamais
+    // pouvoir redevenir 2 même une fois la vraie largeur mesurée.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, object> EnverguresOriginales = new();
 
     static GrilleFormulaire()
     {
@@ -125,8 +138,22 @@ public static class GrilleFormulaire
 
         grille.ColumnDefinitions = new ColumnDefinitions(string.Join(",", System.Linq.Enumerable.Repeat("*", colonnesVoulues)));
 
-        var index = 0;
-        var rangeeMax = 0;
+        // Auto-flow avec prise en compte de Grid.ColumnSpan (corrigé le
+        // 2026-09-21, bug remonté par l'utilisateur) : la version
+        // précédente plaçait chaque enfant par pur index%colonnes sans
+        // jamais lire son ColumnSpan — un enfant "field-full" (span=2,
+        // Style Border.field-full, Resources/Utilitaires.axaml) au milieu
+        // du flux ne "consommait" qu'UNE cellule aux yeux de l'algorithme,
+        // décalant tout ce qui suit d'une cellule et écrasant le champ
+        // suivant sur la moitié de la largeur du field-full (constaté sur
+        // l'onglet Identité de Paramètres : "Cycles proposés" écrasé à
+        // mi-largeur, collé contre "Fonction du signataire"). Seul ce
+        // fichier (ParametresView.axaml) pose Classes="field-full" dans un
+        // form-grid à ce jour — les 8 autres écrans consommateurs de
+        // form-grid n'ont que des champs à 1 cellule, donc un span
+        // implicitement clampé à 1 ne change rien pour eux.
+        var colonne = 0;
+        var rangee = 0;
         foreach (var enfant in grille.Children)
         {
             if (enfant is not Control controle)
@@ -134,16 +161,34 @@ public static class GrilleFormulaire
                 continue;
             }
 
-            var colonne = index % colonnesVoulues;
-            var rangee = index / colonnesVoulues;
+            if (!EnverguresOriginales.TryGetValue(controle, out var boxed))
+            {
+                boxed = Grid.GetColumnSpan(controle);
+                EnverguresOriginales.Add(controle, boxed);
+            }
+
+            var envergure = Math.Clamp((int)boxed, 1, colonnesVoulues);
+            if (colonne + envergure > colonnesVoulues)
+            {
+                colonne = 0;
+                rangee++;
+            }
+
             Grid.SetColumn(controle, colonne);
             Grid.SetRow(controle, rangee);
-            rangeeMax = Math.Max(rangeeMax, rangee);
-            index++;
+            Grid.SetColumnSpan(controle, envergure);
+
+            colonne += envergure;
+            if (colonne >= colonnesVoulues)
+            {
+                colonne = 0;
+                rangee++;
+            }
         }
 
+        var nombreRangees = Math.Max(colonne == 0 ? rangee : rangee + 1, 1);
         var rangees = new RowDefinitions();
-        for (var i = 0; i <= rangeeMax; i++)
+        for (var i = 0; i < nombreRangees; i++)
         {
             rangees.Add(new RowDefinition(GridLength.Auto));
         }
