@@ -17,6 +17,27 @@ public class GenieSoftLocalDbContextTests
     }
 
     [Fact]
+    public async Task Base_neuve_expose_parametre_local_et_les_colonnes_de_quarantaine()
+    {
+        var (contexte, cheminFichier) = await CreerContexteAsync();
+        try
+        {
+            var cx = contexte.Database.GetDbConnection();
+            await cx.OpenAsync(TestContext.Current.CancellationToken);
+            using var cmd = cx.CreateCommand();
+            cmd.CommandText = "SELECT COUNT(*) FROM pragma_table_info('changement_sortant') WHERE name IN ('NbTentatives','DerniereErreur','EnQuarantaine','DateQuarantaine')";
+            Assert.Equal(4L, Convert.ToInt64(await cmd.ExecuteScalarAsync(TestContext.Current.CancellationToken)));
+            cmd.CommandText = "SELECT COUNT(*) FROM pragma_table_info('parametre_local')";
+            Assert.Equal(2L, Convert.ToInt64(await cmd.ExecuteScalarAsync(TestContext.Current.CancellationToken)));
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(cheminFichier);
+        }
+    }
+
+    [Fact]
     public async Task Peut_inserer_et_relire_un_eleve()
     {
         var (contexte, cheminFichier) = await CreerContexteAsync();
