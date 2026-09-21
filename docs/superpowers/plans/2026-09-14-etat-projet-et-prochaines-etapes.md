@@ -1437,7 +1437,7 @@ faire, non bloquant pour aucune fusion (jugement explicite de la revue
 finale)** : la passe de vérification interactive manuelle de l'écran
 Notes décrite ci-dessus.
 
-## 6terdecies. Étape 6, sous-projet 3, lot 3d (reconstruction de l'écran Finances) — implémentation + revue finale + vague de correction terminées, fusion dans `main` en attente (2026-09-20)
+## 6terdecies. Étape 6, sous-projet 3, lot 3d (reconstruction de l'écran Finances) — TERMINÉ et fusionné dans `main` (2026-09-20)
 
 **Spec** : `docs/superpowers/specs/2026-09-20-lot-3d-finances-design.md`.
 **Plan exécuté** : `docs/superpowers/plans/2026-09-20-lot-3d-finances.md`
@@ -1607,9 +1607,81 @@ points de vigilance pour un lot futur** :
   de bornes — même classe de bug, mais `Annuler` est hors périmètre de ce
   lot et `SyntheseFinanciereEleve` mirroire exactement le serveur.
 
-**Prochaine étape** : fusion dans `main`, puis lots 3e+ (Documents liste
-seule, Statistiques, Parametres, Examens, JournalAudit, Auth restant —
-voir la revue des groupes candidats ci-dessus) — pas encore démarrés.
+**Prochaine étape (à l'époque)** : lots 3e+ — voir section 6quaterdecies
+ci-dessous, lot 3e (Statistiques) implémenté mais pas fusionné.
+
+## 6quaterdecies. Étape 6, sous-projet 3, lot 3e (reconstruction de l'écran Statistiques) — implémenté et revu dans un worktree local, NON fusionné : à valider avec le collègue avant fusion (2026-09-21)
+
+**Spec** : `docs/superpowers/specs/2026-09-21-lot-3e-statistiques-design.md`.
+**Plan exécuté** : `docs/superpowers/plans/2026-09-21-lot-3e-statistiques.md`
+(3 tâches), via `subagent-driven-development` dans un worktree dédié
+(`worktree-lot-3e-statistiques`, jamais fusionné ni poussé à la date de
+cette section).
+
+**⚠ Point de coordination non respecté au démarrage, à traiter avant toute
+fusion** : contrairement aux sections 3/4 de `COLLABORATEUR-DEMARRAGE.md`
+(coordination + mise à jour de la liste des fichiers *avant* de démarrer un
+lot), ce lot a été démarré sans avoir vérifié que le collègue ne travaille
+pas sur cet écran ; l'utilisateur l'a relevé pendant l'exécution. Ce lot
+touche `StatistiquesViewModel.cs` et `StatistiquesView.axaml` (UI d'un
+écran jamais modifié depuis le premier commit du projet), plus
+`ServiceEleves.cs`/`ServiceElevesLocal.cs` (DTO partagé) et
+`ElevesListeViewFlyoutTests.cs` (une ligne, pour que le test compile).
+**Décision de l'utilisateur : terminer en local, ne fusionner qu'après
+accord du collègue.**
+
+**Groupes candidats passés en revue** : Documents (liste) — valable, une
+entité serveur `DocumentGenere` existe déjà, non retenu ; Parametres —
+gain partiel (2 onglets sur 5), non retenu ; **JournalAudit — soupçonné
+réutilisable via le sous-projet 1, vérifié et écarté** : la table
+`JournalAudit` existe mais n'est écrite nulle part dans le code et n'a
+aucune méthode de lecture ; ce que le sous-projet 1 a construit
+(`ChangementServeur`) est un journal de synchro technique, pas un journal
+lisible par un humain ; Examens — aucune fondation serveur ; Auth restant —
+demande une vraie capacité de réinitialisation de mot de passe.
+Statistiques retenu : aucun nouveau repository.
+
+**Ce qui a été construit** :
+1. `EleveApiDto` gagne `DateNaissance`/`Sexe` (existaient sur l'entité,
+   pas dans le DTO). Le serveur (`EleveDto`) ne les expose pas non plus ;
+   sans conséquence tant que `ServiceEleves` (HTTP) n'est appelé par aucun
+   écran câblé (chemin mort depuis le lot 3b), mais si ce chemin était
+   réactivé, ces deux champs reviendraient silencieusement à `default`/`null`.
+2. `StatistiquesViewModel` reconstruit : les 4 filtres (Année/Cycle/Classe/
+   Sexe) pilotent une seule population d'élèves filtrée dont dérivent toutes
+   les statistiques. Deux conventions de pourcentage volontairement
+   différentes, vérifiées dans les données du prototype : effectif par âge =
+   part du total, effectif par classe = part du maximum de sa liste. Les
+   élèves sans sexe renseigné comptent dans l'effectif total mais pas dans
+   la répartition filles/garçons.
+3. `StatistiquesView.axaml` câblé (chargement/erreur, listes réelles
+   d'années et de classes, cartes et donut).
+4. **Restent des données d'exemple inchangées** : la StatCard "Taux de
+   réussite global" et le graphique BEPC/BAC (aucun domaine Examens), déjà
+   signalés comme tels par un bandeau dans la vue.
+
+**Revues, défauts trouvés et corrigés** (chaque tâche a eu un tour de
+correction) : Tâche 2 — la logique était juste mais les tests ne
+mobilisaient jamais le filtre Sexe, donc ne pouvaient pas détecter les deux
+calculs (nombre de classes, effectif par classe) que le premier brouillon
+du plan avait faux ; le test du pourcentage-du-maximum n'utilisait qu'une
+classe et passait quelle que soit la convention. Tâche 3 — la carte
+"Répartition filles/garçons" affichait deux nombres bruts sans dire lequel
+était lequel, et le centre du donut un effectif au lieu d'un pourcentage
+(défaut introduit par le plan lui-même, signalé par l'implémenteur avant
+la revue) ; corrigé par 3 textes formatés dont les deux pourcentages font
+toujours 100. Le sous-titre de la page affichait en dur un faux nom
+d'établissement et une année fixe : remplacé par un texte neutre.
+
+**Limites assumées** : aucune vérification interactive (pas d'outil GUI),
+comme aux lots 3c/3d. Risque résiduel précis à vérifier à la main : les
+deux `ComboBox` Année/Classe combinent `ItemsSource` et `SelectedIndex`
+liés (aucun précédent ailleurs dans le dépôt) — un `Clear()`/re-remplissage
+de la liste pourrait laisser une sélection visuellement vide alors que le
+ViewModel croit à l'index 0 (confiance ~75 % que ça fonctionne). Points
+parqués : "1 filles" (pas de singulier), pas de test pour un arrondi
+exactement à .5, un test d'âge qui perd son pouvoir discriminant vers le
+28-31 décembre.
 
 ## 7. Fichiers de référence
 
