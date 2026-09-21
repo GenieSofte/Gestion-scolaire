@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using GenieSoft.Contracts.Synchronisation;
 using GenieSoft.Domain.Common;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.Data;
 
-public sealed record ResultatSynchronisation(int EnvoyesAvecSucces, int Recus, int Conflits, long NouveauCurseur);
+public sealed record ResultatSynchronisation(int EnvoyesAvecSucces, int Recus, int Conflits, long NouveauCurseur, int Rejetes = 0, int Ignores = 0);
 
 /// <summary>
 /// Le cycle complet côté client (spec "Côté serveur — le cycle complet") :
@@ -19,6 +20,9 @@ public sealed record ResultatSynchronisation(int EnvoyesAvecSucces, int Recus, i
 /// </summary>
 public sealed class MoteurSynchronisation
 {
+    /// <summary>Nombre de rejets serveur après lequel un changement est mis en quarantaine.</summary>
+    public const int MaxTentatives = 3;
+
     private readonly GenieSoftLocalDbContext _contexte;
     private readonly IRegistreEntitesSynchronisables _registre;
 
@@ -30,63 +34,118 @@ public sealed class MoteurSynchronisation
 
     public async Task<ResultatSynchronisation> SynchroniserAsync(Guid appareilId, HttpClient client, long curseurActuel, CancellationToken ct)
     {
-        var enAttente = await _contexte.ChangementsSortants.Where(c => !c.EstEnvoye).ToListAsync(ct);
         var envoyesAvecSucces = 0;
         var conflits = 0;
+        var rejetes = 0;
+        HttpRequestException? erreurEnvoi = null;
 
-        if (enAttente.Count > 0)
+        // Un échec d'envoi ne doit pas empêcher la réception : on reçoit quand même, puis on relance l'erreur d'envoi.
+        try
         {
-            var changementsDto = enAttente.Select(c => new ChangementEntrantDto(
-                c.Id, c.NomTable, c.EnregistrementId, c.TypeOperation,
-                JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(c.ChampsJson)!,
-                JsonSerializer.Deserialize<Dictionary<string, DateTime>>(c.HorodatagesChampsJson)!)).ToList();
-
-            var reponsePush = await client.PostAsJsonAsync("api/sync/push", new PousserChangementsRequeteDto(appareilId, changementsDto), ct);
-            reponsePush.EnsureSuccessStatusCode();
-            var resultatPush = await reponsePush.Content.ReadFromJsonAsync<PousserChangementsReponseDto>(cancellationToken: ct)
-                ?? throw new InvalidOperationException("Réponse de /api/sync/push vide.");
-
-            foreach (var resultat in resultatPush.Resultats)
-            {
-                var ligne = enAttente.First(c => c.Id == resultat.IdChangementClient);
-                ligne.MarquerEnvoye();
-                if (resultat.Statut == "Conflit")
-                {
-                    conflits++;
-                }
-                else
-                {
-                    envoyesAvecSucces++;
-                }
-            }
-
-            await _contexte.SaveChangesAsync(ct);
+            (envoyesAvecSucces, conflits, rejetes) = await PousserAsync(appareilId, client, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            erreurEnvoi = ex;
         }
 
         var reponsePull = await client.GetFromJsonAsync<TirerChangementsReponseDto>($"api/sync/pull?curseur={curseurActuel}", ct)
             ?? throw new InvalidOperationException("Réponse de /api/sync/pull vide.");
 
-        foreach (var changement in reponsePull.Changements)
+        var ignores = await AppliquerReceptionAsync(reponsePull.Changements, ct);
+
+        if (erreurEnvoi is not null)
         {
-            var typeEntite = EntitesSynchronisables.ObtenirType(changement.NomTable);
-            if (typeEntite is null)
+            ExceptionDispatchInfo.Capture(erreurEnvoi).Throw();
+        }
+
+        return new ResultatSynchronisation(
+            envoyesAvecSucces, reponsePull.Changements.Count, conflits, reponsePull.NouveauCurseur, rejetes, ignores);
+    }
+
+    private async Task<(int EnvoyesAvecSucces, int Conflits, int Rejetes)> PousserAsync(Guid appareilId, HttpClient client, CancellationToken ct)
+    {
+        var enAttente = await _contexte.ChangementsSortants
+            .Where(c => !c.EstEnvoye && !c.EnQuarantaine)
+            .OrderBy(c => c.DateEnregistrement)
+            .ToListAsync(ct);
+        var envoyesAvecSucces = 0;
+        var conflits = 0;
+        var rejetes = 0;
+
+        if (enAttente.Count == 0)
+        {
+            return (0, 0, 0);
+        }
+
+        var changementsDto = enAttente.Select(c => new ChangementEntrantDto(
+            c.Id, c.NomTable, c.EnregistrementId, c.TypeOperation,
+            JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(c.ChampsJson)!,
+            JsonSerializer.Deserialize<Dictionary<string, DateTime>>(c.HorodatagesChampsJson)!)).ToList();
+
+        var reponsePush = await client.PostAsJsonAsync("api/sync/push", new PousserChangementsRequeteDto(appareilId, changementsDto, VersionProtocole: 2), ct);
+        reponsePush.EnsureSuccessStatusCode();
+        var resultatPush = await reponsePush.Content.ReadFromJsonAsync<PousserChangementsReponseDto>(cancellationToken: ct)
+            ?? throw new InvalidOperationException("Réponse de /api/sync/push vide.");
+
+        foreach (var resultat in resultatPush.Resultats)
+        {
+            var ligne = enAttente.FirstOrDefault(c => c.Id == resultat.IdChangementClient);
+            if (ligne is null) continue;   // id inattendu : ignoré, jamais une exception
+
+            if (resultat.Statut == "Rejete")
             {
+                ligne.EnregistrerRejet(resultat.Motif ?? "Rejeté par le serveur.", MaxTentatives);
+                rejetes++;
                 continue;
             }
 
-            var entiteLocale = await _registre.ObtenirParIdAsync(changement.NomTable, changement.EnregistrementId, ct);
-            if (entiteLocale is null && changement.TypeOperation == "Creation")
+            ligne.MarquerEnvoye();
+            if (resultat.Statut == "Conflit") conflits++; else envoyesAvecSucces++;
+        }
+
+        await _contexte.SaveChangesAsync(ct);
+        return (envoyesAvecSucces, conflits, rejetes);
+    }
+
+    /// <summary>Applique les changements reçus en un lot ; si le lot échoue, reprend élément par élément et ignore les éléments fautifs.</summary>
+    private async Task<int> AppliquerReceptionAsync(IReadOnlyList<ChangementEntrantDto> changements, CancellationToken ct)
+    {
+        try
+        {
+            foreach (var changement in changements)
             {
-                var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
-                    typeEntite, changement.EnregistrementId, changement.Champs, changement.HorodatagesChamps);
-                _registre.Ajouter(nouvelleEntite);
+                await AppliquerChangementRecuAsync(changement, ct);
             }
-            else if (entiteLocale is not null)
+
+            await SauvegarderReceptionAsync(ct);
+            return 0;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _contexte.ChangeTracker.Clear();
+        }
+
+        var ignores = 0;
+        foreach (var changement in changements)
+        {
+            try
             {
-                FusionChampsHelper.AppliquerChangement(entiteLocale, changement.Champs, changement.HorodatagesChamps);
+                await AppliquerChangementRecuAsync(changement, ct);
+                await SauvegarderReceptionAsync(ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _contexte.ChangeTracker.Clear();
+                ignores++;
             }
         }
 
+        return ignores;
+    }
+
+    private async Task SauvegarderReceptionAsync(CancellationToken ct)
+    {
         _contexte.ApplicationDistanteEnCours = true;
         try
         {
@@ -96,7 +155,26 @@ public sealed class MoteurSynchronisation
         {
             _contexte.ApplicationDistanteEnCours = false;
         }
+    }
 
-        return new ResultatSynchronisation(envoyesAvecSucces, reponsePull.Changements.Count, conflits, reponsePull.NouveauCurseur);
+    private async Task AppliquerChangementRecuAsync(ChangementEntrantDto changement, CancellationToken ct)
+    {
+        var typeEntite = EntitesSynchronisables.ObtenirType(changement.NomTable);
+        if (typeEntite is null)
+        {
+            return;
+        }
+
+        var entiteLocale = await _registre.ObtenirParIdAsync(changement.NomTable, changement.EnregistrementId, ct);
+        if (entiteLocale is null && changement.TypeOperation == "Creation")
+        {
+            var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
+                typeEntite, changement.EnregistrementId, changement.Champs, changement.HorodatagesChamps);
+            _registre.Ajouter(nouvelleEntite);
+        }
+        else if (entiteLocale is not null)
+        {
+            FusionChampsHelper.AppliquerChangement(entiteLocale, changement.Champs, changement.HorodatagesChamps);
+        }
     }
 }

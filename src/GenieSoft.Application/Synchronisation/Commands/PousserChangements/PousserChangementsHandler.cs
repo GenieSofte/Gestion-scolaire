@@ -60,8 +60,11 @@ public sealed class PousserChangementsHandler
         {
             try
             {
-                resultats.Add(await TraiterChangementAsync(request, changement, ct));
+                // Le résultat n'est ajouté qu'APRÈS l'enregistrement réussi : sinon un échec d'enregistrement
+                // laisserait un résultat "Applique" suivi d'un "Rejete" pour le même changement.
+                var resultat = await TraiterChangementAsync(request, changement, ct);
                 await _uow.EnregistrerAsync(ct);
+                resultats.Add(resultat);
             }
             catch (OperationCanceledException)
             {
