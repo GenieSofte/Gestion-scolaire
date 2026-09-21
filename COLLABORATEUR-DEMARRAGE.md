@@ -187,18 +187,19 @@ section 6terdecies : Documents (4 fiches) et Portails écartés (même
 défaut Fiche) ; `EtatsViewModel`/`TableauDeBordEnseignantViewModel` sont
 des coquilles vides, rien à câbler.
 
-**⚠ Lot 3e (écran Statistiques) : implémenté en local, NON fusionné — À
-VALIDER AVEC TOI (le collègue) AVANT FUSION.** Je l'ai démarré sans te
-prévenir alors que cette section demande de se coordonner d'abord — c'est
-un oubli de ma part, relevé par Sidikou pendant l'exécution. Rien n'est
-fusionné ni poussé. Fichiers touchés, à confirmer que tu n'es pas en train
-de les modifier :
+**Lot 3e (écran Statistiques) : terminé et fusionné dans `main` (2026-09-21)
+— après accord du collègue, transmis par Sidikou.** Je l'avais démarré sans
+te prévenir alors que cette section demande de se coordonner d'abord — c'est
+un oubli de ma part, relevé par Sidikou pendant l'exécution ; le lot est
+resté dans un worktree local, non fusionné, jusqu'à ton accord. Fichiers
+touchés (à connaître si tu modifies l'un d'eux à l'avenir) :
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Statistiques/StatistiquesViewModel.cs` (réécrit) et `Views/Statistiques/StatistiquesView.axaml` (câblage, sous-titre codé en dur remplacé) — **c'est de l'UI**, jamais modifiée depuis le premier commit du projet ;
 - `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceEleves.cs` (`EleveApiDto` gagne `DateNaissance`/`Sexe`, en fin de liste de paramètres) et `ServiceElevesLocal.cs` (mapping) ;
 - `src/GenieSoft.Client/GenieSoft.Client.Tests/ElevesListeViewFlyoutTests.cs` (une ligne : le test construit un `EleveApiDto`, il fallait 2 arguments de plus pour qu'il compile — ce fichier est lié au ModalHost) ;
 - nouveau `src/GenieSoft.Client/GenieSoft.Client.Tests/ViewModels/Statistiques/StatistiquesViewModelTests.cs`.
-Si tu as des modifications en cours sur l'un de ces fichiers, dis-le avant
-qu'on fusionne : on adaptera ou on abandonnera ce lot.
+Si tu as des modifications en cours sur l'un de ces fichiers, dis-le vite :
+la fusion a eu lieu en avance rapide, donc c'est à ta prochaine
+synchronisation avec `main` que d'éventuels conflits apparaîtraient chez toi.
 
 **Prochains lots (3f+), pas encore démarrés** : Documents (écran liste
 seulement, pas les 4 fiches), Parametres, Examens, JournalAudit, Auth
@@ -331,7 +332,14 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
-- **2026-09-21** (`0746ee7` + ce commit de documentation) — Vague de
+- **2026-09-21** (ce commit) — Le lot 3e (Statistiques) est **fusionné
+  dans `main`** en avance rapide (`3fbb4c0..c49a84e`) après accord du
+  collègue ; suite de tests du client relancée sur le résultat fusionné
+  (299 réussis, 1 ignoré, 0 échec). Documents corrigés : les mentions
+  "non fusionné, à valider avec le collègue" (section 3, section 6quaterdecies
+  du document d'état) sont retirées. Le worktree et la branche du lot sont
+  supprimés.
+- **2026-09-21** (`0746ee7` + `c49a84e`) — Vague de
   correction issue de la revue finale du lot 3e (toujours **non fusionné,
   à valider avec le collègue**). Trois défauts de données reproduits par
   des tests-sondes : effectif compté par inscription et non par élève (un

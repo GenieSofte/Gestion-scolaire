@@ -1610,16 +1610,18 @@ points de vigilance pour un lot futur** :
 **Prochaine étape (à l'époque)** : lots 3e+ — voir section 6quaterdecies
 ci-dessous, lot 3e (Statistiques) implémenté mais pas fusionné.
 
-## 6quaterdecies. Étape 6, sous-projet 3, lot 3e (reconstruction de l'écran Statistiques) — implémenté et revu dans un worktree local, NON fusionné : à valider avec le collègue avant fusion (2026-09-21)
+## 6quaterdecies. Étape 6, sous-projet 3, lot 3e (reconstruction de l'écran Statistiques) — TERMINÉ et fusionné dans `main` après accord du collègue (2026-09-21)
 
 **Spec** : `docs/superpowers/specs/2026-09-21-lot-3e-statistiques-design.md`.
 **Plan exécuté** : `docs/superpowers/plans/2026-09-21-lot-3e-statistiques.md`
 (3 tâches), via `subagent-driven-development` dans un worktree dédié
-(`worktree-lot-3e-statistiques`, jamais fusionné ni poussé à la date de
-cette section).
+(`worktree-lot-3e-statistiques`), resté non fusionné jusqu'à l'accord du
+collègue, puis fusionné en avance rapide (`3fbb4c0..c49a84e`), suite de
+tests du client relancée sur le résultat fusionné : 299 réussis, 1
+ignoré, 0 échec.
 
-**⚠ Point de coordination non respecté au démarrage, à traiter avant toute
-fusion** : contrairement aux sections 3/4 de `COLLABORATEUR-DEMARRAGE.md`
+**⚠ Point de coordination non respecté au démarrage (traité avant la
+fusion, voir plus haut)** : contrairement aux sections 3/4 de `COLLABORATEUR-DEMARRAGE.md`
 (coordination + mise à jour de la liste des fichiers *avant* de démarrer un
 lot), ce lot a été démarré sans avoir vérifié que le collègue ne travaille
 pas sur cet écran ; l'utilisateur l'a relevé pendant l'exécution. Ce lot
