@@ -15,8 +15,12 @@
   </UserControl.DataContext>
 
   <ScrollViewer>
-    <!-- .page (design-system.css:190-194), même gabarit que ElevesListeView. -->
-    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+    <!-- Contrairement à .page d'origine (largeur maximale ContentMax,
+         centrée), la fiche occupe toute la largeur disponible en permanence
+         — même décision produit qu'ElevesListeView le 2026-09-19, étendue
+         ici le 2026-09-21 (refonte Élèves validée, "qu'elle occupe tout
+         l'espace disponible"). -->
+    <Border>
       <Border.Padding>
         <Binding RelativeSource="{RelativeSource Self}"
                  Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
@@ -45,10 +49,9 @@
                      ConverterParameter="Space6" />
           </Grid.Margin>
 
-          <!-- Bouton retour (eleves-fiche.html:85) : cible eleves.html, hors
-               périmètre (navigation réelle différée) — inerte comme le permet
-               explicitement le brief. -->
-          <Button Grid.Column="0" Classes="ghost icon" ToolTip.Tip="Retour à la liste">
+          <!-- Bouton retour (eleves-fiche.html:85) : navigue réellement vers
+               la liste des élèves (2026-09-21, refonte Élèves validée). -->
+          <Button Grid.Column="0" Classes="ghost icon" ToolTip.Tip="Retour à la liste" Command="{Binding RetourCommand}">
             <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
           </Button>
 
@@ -59,7 +62,7 @@
                ElevesListeView.axaml est Border Classes="avatar avatar-lg" +
                TextBlock d'initiales, reprise ici telle quelle. -->
           <Border Grid.Column="1" Classes="avatar avatar-lg">
-            <TextBlock Text="AS" />
+            <TextBlock Text="{Binding InitialesAffichees}" />
           </Border>
 
           <!-- .fiche-header-text (eleves-fiche.html:87-93). -->
@@ -69,18 +72,27 @@
               <TextBlock Classes="page-title" Text="{Binding NomAffiche}" VerticalAlignment="Center" />
               <controls:Badge Classes.success="{Binding ActifAffiche}" Classes.danger="{Binding !ActifAffiche}" Content="{Binding StatutAffiche}" VerticalAlignment="Center" />
             </StackPanel>
+            <!-- "· 3ème A · 14 ans" du prototype (classe + âge en dur)
+                 remplacé par la classe RÉELLE (résolue via l'inscription la
+                 plus récente, voir ElevesFicheViewModel._classeId) : aucun
+                 âge n'est calculé ici (la date de naissance est déjà
+                 affichée en toutes lettres dans "Informations
+                 personnelles" plus bas, pas besoin d'un second calcul dérivé
+                 dans l'en-tête). -->
             <TextBlock Classes="small">
               <Run Text="{Binding MatriculeAffiche}" />
-              <Run Text=" · 3ème A · 14 ans" />
+              <Run Text=" · " />
+              <Run Text="{Binding ClasseAffichee}" />
             </TextBlock>
           </StackPanel>
 
           <!-- .page-actions (:94-107, design-system.css:201, gap:space-2). -->
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-            <!-- Modifier (:95) : cible eleves-nouveau.html?edit=1, un écran
-                 qui n'existe pas encore côté Avalonia — inerte, comme le
-                 permet explicitement le brief. -->
-            <Button Classes="secondary">
+            <!-- Modifier (:95) : ouvre réellement la modale "Modifier un
+                 élève" (2026-09-21, refonte Élèves validée) — demandée
+                 explicitement comme modale, PAS eleves-nouveau.html?edit=1
+                 (écran plein écran) comme le fait le prototype. -->
+            <Button Classes="secondary" Command="{Binding ModifierCommand}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconEdit}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Modifier" />
@@ -88,55 +100,46 @@
             </Button>
 
             <!-- "…" (:96-106, dropdown "fiche-menu") : Button.Flyout, même
-                 patron que le menu utilisateur d'AppShell.axaml. 3 groupes
-                 séparés par Border.dropdown-sep, dernier item en variante
-                 "danger" (DropdownStyles.axaml pose "danger", pas "is-danger"
-                 — le préfixe "is-" du CSS n'est jamais conservé dans ce
-                 projet, voir le commentaire de tête de ce fichier ; le brief
-                 se trompait sur ce nom exact). Toutes les cibles (carte
-                 scolaire, certificat, impression, portails, désinscription)
-                 sont hors périmètre : items visuellement complets, inertes. -->
+                 patron que le menu utilisateur d'AppShell.axaml. Retravaillé
+                 le 2026-09-21 (refonte Élèves validée) : "Générer la carte
+                 scolaire"/"le certificat" naviguent réellement vers les
+                 documents réels de cet élève ; "Voir l'emploi du temps"
+                 ajouté (absent du prototype) et réutilise l'emploi du temps
+                 réel de la classe de l'élève ; "Imprimer le relevé" et les 2
+                 "Aperçu — portail" sont retirés (aucune capacité PDF/
+                 impression ni portail self-service parent/élève n'existe
+                 dans ce projet, voir le commentaire de tête du ViewModel) ;
+                 "Désinscrire l'élève" rebaptisé "Désactiver l'élève" et
+                 câblé sur le vrai changement de statut. -->
             <Button Classes="ghost icon" ToolTip.Tip="Plus d'actions">
               <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
                   <StackPanel>
-                    <Button Classes="dropdown-item">
+                    <Button Classes="dropdown-item" Command="{Binding VoirCarteScolaireCommand}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconIdCard}" />
                         <TextBlock Text="Générer la carte scolaire" />
                       </StackPanel>
                     </Button>
-                    <Button Classes="dropdown-item">
+                    <Button Classes="dropdown-item" Command="{Binding VoirCertificatCommand}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconFileText}" />
                         <TextBlock Text="Générer le certificat de scolarité" />
                       </StackPanel>
                     </Button>
-                    <Button Classes="dropdown-item">
+                    <Button Classes="dropdown-item" Command="{Binding VoirEmploiDuTempsCommand}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconFileText}" />
-                        <TextBlock Text="Imprimer le relevé" />
+                        <controls:Icon Data="{DynamicResource IconLayers}" />
+                        <TextBlock Text="Voir l'emploi du temps" />
                       </StackPanel>
                     </Button>
                     <Border Classes="dropdown-sep" />
-                    <Button Classes="dropdown-item">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconUsers}" />
-                        <TextBlock Text="Aperçu — portail parent" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="dropdown-item">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconUserCircle}" />
-                        <TextBlock Text="Aperçu — portail élève" />
-                      </StackPanel>
-                    </Button>
-                    <Border Classes="dropdown-sep" />
-                    <Button Classes="dropdown-item danger">
+                    <Button Classes="dropdown-item danger" Command="{Binding BasculerActifCommand}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconTrash}" />
-                        <TextBlock Text="Désinscrire l'élève" />
+                        <TextBlock Text="Désactiver l'élève" IsVisible="{Binding ActifAffiche}" />
+                        <TextBlock Text="Réactiver l'élève" IsVisible="{Binding !ActifAffiche}" />
                       </StackPanel>
                     </Button>
                   </StackPanel>
@@ -172,13 +175,17 @@
                                  Converter="{StaticResource RessourceEnMargeHaute}"
                                  ConverterParameter="Space3" />
                       </Grid.Margin>
+                      <!-- Date de naissance/Sexe : réels (Eleve en porte les
+                           deux, voir EleveDto) — "· Niamey" (lieu de
+                           naissance) du prototype retiré, Eleve ne porte
+                           aucun champ pour ça côté backend. -->
                       <StackPanel Grid.Column="0" Grid.Row="0" Spacing="0">
                         <TextBlock Classes="xs" Text="Date de naissance" />
-                        <TextBlock Classes="body" Text="12 mars 2012 · Niamey" />
+                        <TextBlock Classes="body" Text="{Binding DateNaissanceAffichee}" />
                       </StackPanel>
                       <StackPanel Grid.Column="1" Grid.Row="0" Spacing="0">
                         <TextBlock Classes="xs" Text="Sexe" />
-                        <TextBlock Classes="body" Text="Féminin" />
+                        <TextBlock Classes="body" Text="{Binding SexeAffiche}" />
                       </StackPanel>
                       <StackPanel Grid.Column="0" Grid.Row="1" Spacing="0">
                         <TextBlock Classes="xs" Text="Adresse" />
@@ -203,10 +210,10 @@
                                  ConverterParameter="Space4" />
                       </Grid.Margin>
                       <TextBlock Grid.Column="0" Classes="card-title" Text="Tuteurs et contacts" VerticalAlignment="Center" />
-                      <!-- Ajouter (:132) : ouvre #modal-tuteur, un overlay
-                           hors périmètre de cette phase (comme
-                           #command-palette l'a été pour C2) — inerte. -->
-                      <Button Grid.Column="1" Classes="ghost sm">
+                      <!-- Ajouter (:132) : ouvre réellement la modale
+                           "Ajouter un tuteur" (2026-09-21, refonte Élèves
+                           validée) — voir AjouterTuteurViewModel. -->
+                      <Button Grid.Column="1" Classes="ghost sm" Command="{Binding AjouterTuteurCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                           <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                           <TextBlock Text="Ajouter" />
@@ -214,55 +221,56 @@
                       </Button>
                     </Grid>
 
-                    <!-- .contact-list (design-system.css:647-650). 2 contacts
-                         en dur, données de démonstration statique (voir le
-                         commentaire de tête d'ElevesFicheViewModel). -->
-                    <StackPanel Spacing="{DynamicResource Space4}">
-                      <StackPanel.Margin>
+                    <!-- .contact-list (design-system.css:647-650). Liste
+                         réelle (2026-09-21, refonte Élèves validée) — les 2
+                         contacts en dur du prototype étaient nécessairement
+                         faux dès lors qu'"Ajouter" crée réellement un tuteur
+                         (POST /api/tuteurs + /api/eleves-tuteurs) : les
+                         laisser figés aurait rendu invisible tout ajout
+                         réel. EmptyState minimal si aucun tuteur. -->
+                    <TextBlock Classes="xs muted" Text="Aucun tuteur enregistré pour cet élève."
+                               IsVisible="{Binding !Tuteurs.Count}">
+                      <TextBlock.Margin>
                         <Binding RelativeSource="{RelativeSource Self}"
                                  Converter="{StaticResource RessourceEnMargeHaute}"
                                  ConverterParameter="Space3" />
-                      </StackPanel.Margin>
-
-                      <!-- .contact-row 1 : Souleymane Hassane, père,
-                           contact principal (:134-140). -->
-                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
-                        <Border Grid.Column="0" Classes="avatar avatar-sm" VerticalAlignment="Top">
-                          <TextBlock Text="SH" />
-                        </Border>
-                        <StackPanel Grid.Column="1" Spacing="0" MinWidth="0">
-                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                            <TextBlock Classes="body" Text="Souleymane Hassane" FontWeight="{DynamicResource WeightSemibold}" />
-                            <controls:Badge Classes="neutral" Content="Père · Contact principal" VerticalAlignment="Center" />
-                          </StackPanel>
-                          <!-- 2px entre les deux &lt;p&gt; (design-system.css:650,
-                               .contact-text p + p, littéral non tokenisé). -->
-                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}" Margin="0,2,0,0">
-                            <controls:Icon Data="{DynamicResource IconPhone}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkMutedBrush}" />
-                            <TextBlock Classes="small" Text="+227 96 12 34 56 ·" />
-                            <controls:Icon Data="{DynamicResource IconMail}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkMutedBrush}" />
-                            <TextBlock Classes="small" Text="h.souleymane@gmail.com" />
-                          </StackPanel>
-                        </StackPanel>
-                      </Grid>
-
-                      <!-- .contact-row 2 : Mariama Souleymane, mère (:141-147). -->
-                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
-                        <Border Grid.Column="0" Classes="avatar avatar-sm" VerticalAlignment="Top">
-                          <TextBlock Text="MS" />
-                        </Border>
-                        <StackPanel Grid.Column="1" Spacing="0" MinWidth="0">
-                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                            <TextBlock Classes="body" Text="Mariama Souleymane" FontWeight="{DynamicResource WeightSemibold}" />
-                            <controls:Badge Classes="neutral" Content="Mère" VerticalAlignment="Center" />
-                          </StackPanel>
-                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}" Margin="0,2,0,0">
-                            <controls:Icon Data="{DynamicResource IconPhone}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkMutedBrush}" />
-                            <TextBlock Classes="small" Text="+227 90 45 67 89" />
-                          </StackPanel>
-                        </StackPanel>
-                      </Grid>
-                    </StackPanel>
+                      </TextBlock.Margin>
+                    </TextBlock>
+                    <ItemsControl ItemsSource="{Binding Tuteurs}">
+                      <ItemsControl.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourceEnMargeHaute}"
+                                 ConverterParameter="Space3" />
+                      </ItemsControl.Margin>
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Spacing="{DynamicResource Space4}" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:TuteurEleveLigne">
+                          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
+                            <Border Grid.Column="0" Classes="avatar avatar-sm" VerticalAlignment="Top">
+                              <TextBlock Text="{Binding Initiales}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="0" MinWidth="0">
+                              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                <TextBlock Classes="body" Text="{Binding Nom}" FontWeight="{DynamicResource WeightSemibold}" />
+                                <controls:Badge Classes="neutral" Content="{Binding LienParente}"
+                                                 IsVisible="{Binding LienParente, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" />
+                                <controls:Badge Classes="warn" Content="Contact d'urgence" IsVisible="{Binding ContactUrgence}" VerticalAlignment="Center" />
+                              </StackPanel>
+                              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}" Margin="0,2,0,0">
+                                <controls:Icon Data="{DynamicResource IconPhone}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkMutedBrush}" />
+                                <TextBlock Classes="small" Text="{Binding TelephonePrincipal}" />
+                                <TextBlock Classes="small" Text="{Binding TelephoneSecondaire, StringFormat=' · {0}'}"
+                                           IsVisible="{Binding TelephoneSecondaire, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                              </StackPanel>
+                            </StackPanel>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                   </StackPanel>
                 </Border>
 
@@ -443,35 +451,48 @@
                   </StackPanel>
                 </Border>
 
-                <!-- "Documents" (:188-202). -->
+                <!-- "Documents" (:188-202). Réécrit le 2026-09-21 (refonte
+                     Élèves validée) : liste réelle (GET /api/documents-eleve
+                     croisé avec GET /api/types-document) — SANS bouton
+                     "Télécharger" : DocumentsEleveController ne porte que
+                     des métadonnées (Fourni oui/non + un chemin texte),
+                     aucun contenu binaire réel à servir (contrairement aux
+                     documents enseignant, voir le commentaire de tête du
+                     ViewModel) — un badge Fourni/Non fourni remplace le
+                     bouton d'action inerte du prototype. -->
                 <Border Classes="card card-pad">
                   <StackPanel>
                     <TextBlock Classes="card-title" Text="Documents" />
-                    <!-- .doc-list (design-system.css:666-670, margin-top:space-3,
-                         gap:space-3). -->
-                    <StackPanel Spacing="{DynamicResource Space3}">
-                      <StackPanel.Margin>
+                    <TextBlock Classes="xs muted" Text="Aucun document enregistré pour cet élève."
+                               IsVisible="{Binding !Documents.Count}">
+                      <TextBlock.Margin>
                         <Binding RelativeSource="{RelativeSource Self}"
                                  Converter="{StaticResource RessourceEnMargeHaute}"
                                  ConverterParameter="Space3" />
-                      </StackPanel.Margin>
-
-                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
-                        <controls:Icon Grid.Column="0" Data="{DynamicResource IconIdCard}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Classes="body" Text="Carte scolaire 2026–2027" VerticalAlignment="Center" />
-                        <Button Grid.Column="2" Classes="ghost icon sm" ToolTip.Tip="Télécharger">
-                          <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
-                        </Button>
-                      </Grid>
-
-                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
-                        <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Classes="body" Text="Bulletin T1 2026–2027" VerticalAlignment="Center" />
-                        <Button Grid.Column="2" Classes="ghost icon sm" ToolTip.Tip="Voir le bulletin">
-                          <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
-                        </Button>
-                      </Grid>
-                    </StackPanel>
+                      </TextBlock.Margin>
+                    </TextBlock>
+                    <ItemsControl ItemsSource="{Binding Documents}">
+                      <ItemsControl.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourceEnMargeHaute}"
+                                 ConverterParameter="Space3" />
+                      </ItemsControl.Margin>
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Spacing="{DynamicResource Space3}" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:DocumentEleveLigne">
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                            <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="body" Text="{Binding Type}" VerticalAlignment="Center" />
+                            <controls:Badge Grid.Column="2" Classes.success="{Binding Fourni}" Classes.neutral="{Binding !Fourni}"
+                                             Content="{Binding FourniLibelle}" VerticalAlignment="Center" />
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                   </StackPanel>
                 </Border>
 
@@ -826,42 +847,45 @@
             </Border>
           </TabItem>
 
-          <!-- data-tab-panel="documents" (eleves-fiche.html:312-333). -->
+          <!-- data-tab-panel="documents" (eleves-fiche.html:312-333). Réécrit
+               le 2026-09-21 (refonte Élèves validée) : même liste réelle que
+               la carte "Documents" de l'onglet Vue d'ensemble (voir son
+               commentaire détaillé) — même ItemsSource, deux vues du même
+               ObservableCollection. -->
           <TabItem Header="Documents">
             <Border Classes="card card-pad">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="Tous les documents" />
-                <StackPanel Spacing="{DynamicResource Space3}">
-                  <StackPanel.Margin>
+                <TextBlock Classes="xs muted" Text="Aucun document enregistré pour cet élève."
+                           IsVisible="{Binding !Documents.Count}">
+                  <TextBlock.Margin>
                     <Binding RelativeSource="{RelativeSource Self}"
                              Converter="{StaticResource RessourceEnMargeHaute}"
                              ConverterParameter="Space3" />
-                  </StackPanel.Margin>
-
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
-                    <controls:Icon Grid.Column="0" Data="{DynamicResource IconIdCard}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Classes="body" Text="Carte scolaire 2026–2027" VerticalAlignment="Center" />
-                    <Button Grid.Column="2" Classes="ghost icon sm" ToolTip.Tip="Télécharger">
-                      <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
-                    </Button>
-                  </Grid>
-
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
-                    <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Classes="body" Text="Bulletin T1 2026–2027" VerticalAlignment="Center" />
-                    <Button Grid.Column="2" Classes="ghost icon sm" ToolTip.Tip="Voir le bulletin">
-                      <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
-                    </Button>
-                  </Grid>
-
-                  <!-- .doc-row.is-muted (:670) : texte en InkMutedBrush, un
-                       badge remplace le bouton d'action (:329, Non généré). -->
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
-                    <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Classes="body muted" Text="Certificat de scolarité" VerticalAlignment="Center" />
-                    <controls:Badge Grid.Column="2" Classes="neutral" Content="Non généré" VerticalAlignment="Center" />
-                  </Grid>
-                </StackPanel>
+                  </TextBlock.Margin>
+                </TextBlock>
+                <ItemsControl ItemsSource="{Binding Documents}">
+                  <ItemsControl.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space3" />
+                  </ItemsControl.Margin>
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="{DynamicResource Space3}" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:DocumentEleveLigne">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                        <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Classes="body" Text="{Binding Type}" VerticalAlignment="Center" />
+                        <controls:Badge Grid.Column="2" Classes.success="{Binding Fourni}" Classes.neutral="{Binding !Fourni}"
+                                         Content="{Binding FourniLibelle}" VerticalAlignment="Center" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
               </StackPanel>
             </Border>
           </TabItem>

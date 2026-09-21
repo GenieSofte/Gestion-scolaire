@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.AjouterTuteurView"
+             x:DataType="vm:AjouterTuteurViewModel">
+  <!-- Modale "Ajouter un tuteur" (2026-09-21, refonte Élèves validée) — même
+       gabarit que ModifierEleveView/ModifierEnseignantView : ModalWLg (640),
+       Grid statique 2 colonnes (PAS Classes="form-grid", voir le commentaire
+       détaillé dans ModifierClasseView.axaml). -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalWLg}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel>
+      <TextBlock Text="Ajouter un tuteur" Classes="card-title" Foreground="{DynamicResource InkBrush}">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+        <Grid.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </Grid.Margin>
+
+        <controls:Field Grid.Column="0" Grid.Row="0" Label="Prénom" Error="{Binding PrenomErreur}" IsRequired="True">
+          <TextBox Text="{Binding Prenom}" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="0" Label="Nom" Error="{Binding NomErreur}" IsRequired="True">
+          <TextBox Text="{Binding Nom}" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="0" Grid.Row="1" Label="Lien avec l'élève">
+          <TextBox Text="{Binding LienParente}" PlaceholderText="ex. Père, Mère, Tuteur légal…" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="1" Label="Téléphone principal" Error="{Binding TelephonePrincipalErreur}" IsRequired="True">
+          <TextBox Text="{Binding TelephonePrincipal}" PlaceholderText="+227 90 00 00 00" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="0" Grid.Row="2" Label="Téléphone secondaire">
+          <TextBox Text="{Binding TelephoneSecondaire}" PlaceholderText="Facultatif" />
+        </controls:Field>
+
+        <StackPanel Grid.Column="1" Grid.Row="2" Spacing="{DynamicResource Space2}" VerticalAlignment="Bottom">
+          <CheckBox IsChecked="{Binding EstPayeur}" Content="Responsable du paiement des frais" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="0" Grid.Row="3" Grid.ColumnSpan="2" VerticalAlignment="Bottom">
+          <CheckBox IsChecked="{Binding ContactUrgence}" Content="Contact d'urgence" />
+        </StackPanel>
+      </Grid>
+
+      <controls:Banner Classes="danger"
+                        IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding MessageErreur}">
+        <controls:Banner.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </controls:Banner.Margin>
+      </controls:Banner>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler"
+                Classes="secondary"
+                Command="{Binding AnnulerCommand}"
+                IsCancel="True" />
+        <Button Content="Ajouter"
+                Classes="primary"
+                Classes.loading="{Binding EstEnCours}"
+                Command="{Binding EnregistrerCommand}"
+                IsEnabled="{Binding !EstEnCours}"
+                IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

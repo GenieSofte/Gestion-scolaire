@@ -62,6 +62,7 @@ public class ClassesListeViewModelVoletTests
 
         public Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct)
             => Task.CompletedTask;
+        public Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeInscriptionRepository : IInscriptionRepository

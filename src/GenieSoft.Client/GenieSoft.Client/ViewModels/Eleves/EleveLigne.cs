@@ -10,11 +10,19 @@ namespace GenieSoft.Client.ViewModels.Eleves;
 /// (nom, matricule, actif/inactif) — les colonnes de la maquette d'origine
 /// (classe, tuteur, statut de paiement, dernière activité) ont été retirées :
 /// aucun endpoint ne les fournit encore (voir backend/README.md, EleveDto).
+/// Prenom/DateNaissance/Sexe ajoutés le 2026-09-21 (refonte Élèves validée) :
+/// nécessaires à la modale "Modifier l'élève" (voir ModifierEleveViewModel),
+/// même raisonnement que l'extension d'EnseignantLigne le 2026-09-20 pour
+/// exposer le profil complet.
 /// </summary>
 public partial class EleveLigne : ObservableObject
 {
     public Guid Id { get; }
+    public string Prenom { get; }
+    public string NomFamille { get; }
     public string Nom { get; }
+    public DateTime DateNaissance { get; }
+    public string? Sexe { get; }
 
     /// <summary>Initiales affichées dans l'avatar, calculées à partir du prénom et du nom.</summary>
     public string Initiales { get; }
@@ -44,14 +52,18 @@ public partial class EleveLigne : ObservableObject
     [ObservableProperty]
     public partial bool EstEnCoursDeReactivation { get; set; }
 
-    public EleveLigne(Guid id, string prenom, string nom, string matricule, bool actif)
+    public EleveLigne(Guid id, string prenom, string nom, string matricule, bool actif, DateTime dateNaissance = default, string? sexe = null)
     {
         Id = id;
+        Prenom = prenom;
+        NomFamille = nom;
         Nom = $"{prenom} {nom}";
         Initiales = CalculerInitiales(prenom, nom);
         TeinteIndex = TeinteAvatar.IndexPourNom(Nom);
         Matricule = matricule;
         Actif = actif;
+        DateNaissance = dateNaissance;
+        Sexe = sexe;
     }
 
     private static string CalculerInitiales(string prenom, string nom)

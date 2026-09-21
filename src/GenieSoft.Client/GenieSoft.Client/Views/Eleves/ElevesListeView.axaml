@@ -93,33 +93,43 @@
     </Style>
   </UserControl.Styles>
 
-  <!-- .main-content (eleves.html:76) : la page entière défile, le tableau
-       n'a pas son propre défilement interne — 15 lignes de démonstration
-       tiennent de toute façon sans qu'un ScrollViewer dédié à la ListBox soit
-       nécessaire (voir le commentaire sur .table-scroll plus bas). -->
-  <ScrollViewer>
-    <!-- Contrairement à .page d'origine (largeur maximale ContentMax,
-         centrée), le tableau occupe toute la largeur disponible en
-         permanence — décision produit du 2026-09-19, même raisonnement que
-         ElevesNouveauView : un tableau de données profite de tout l'écran,
-         et ne doit surtout pas rétrécir quand une ligne est consultée (voir
-         la restructuration du volet ci-dessous). -->
-    <Border>
-      <Border.Padding>
-        <Binding RelativeSource="{RelativeSource Self}"
-                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
-                 ConverterParameter="Space8,Space6,Space24" />
-      </Border.Padding>
-      <!-- Grid à une seule colonne implicite, enfants empilés par calque
-           (Task 6 posait 2 colonnes réelles *,Auto — le volet rétrécissait
-           alors le tableau à chaque consultation, exactement le défaut
-           signalé). Ordre de déclaration = ordre d'empilement en Avalonia
-           (dernier déclaré = au-dessus, aucun Panel.ZIndex nécessaire) :
-           1) le contenu de la page (plein Grid, jamais redimensionné par le
-           volet), 2) le voile de fond (scrim) qui assombrit le tableau et se
-           ferme au clic, 3) le volet flottant lui-même, ancré à droite. -->
-      <Grid>
-      <StackPanel>
+  <!-- Grid racine à 1 seule cellule implicite, enfants empilés par calque
+       (ordre de déclaration = ordre d'empilement en Avalonia, dernier
+       déclaré = au-dessus, aucun Panel.ZIndex nécessaire) : 1) le
+       ScrollViewer de la page, 2) le voile de fond (scrim), 3) le volet
+       flottant. Restructuré le 2026-09-21 (bug remonté par l'utilisateur) :
+       le voile et le volet vivaient auparavant DANS le Grid situé à
+       l'intérieur du ScrollViewer (donc dans son contenu scrollable) — ils
+       défilaient avec le tableau malgré le commentaire d'origine prétendant
+       les avoir déjà sortis du flux ("restructuré en overlay flottant"), ce
+       qui les faisait disparaître hors-écran dès qu'on scrollait vers le
+       bas d'une longue liste. Ici, le ScrollViewer ne contient plus QUE le
+       contenu de page ; le voile et le volet sont des frères du
+       ScrollViewer dans ce Grid racine, donc positionnés relativement au
+       VIEWPORT de l'écran entier, jamais affectés par son défilement
+       interne — sans devenir une vraie modale bloquante pour autant (le
+       voile n'est toujours qu'un Button transparent, pas un ModalHost) :
+       les flèches ↑/↓ continuent de faire défiler la sélection de la
+       ListeEleves pendant que le volet reste ouvert, exactement comme
+       avant. -->
+  <Grid>
+    <!-- .main-content (eleves.html:76) : la page entière défile, le tableau
+         n'a pas son propre défilement interne — 15 lignes de démonstration
+         tiennent de toute façon sans qu'un ScrollViewer dédié à la ListBox
+         soit nécessaire (voir le commentaire sur .table-scroll plus bas). -->
+    <ScrollViewer>
+      <!-- Contrairement à .page d'origine (largeur maximale ContentMax,
+           centrée), le tableau occupe toute la largeur disponible en
+           permanence — décision produit du 2026-09-19, même raisonnement que
+           ElevesNouveauView : un tableau de données profite de tout l'écran,
+           et ne doit surtout pas rétrécir quand une ligne est consultée. -->
+      <Border>
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                   ConverterParameter="Space8,Space6,Space24" />
+        </Border.Padding>
+        <StackPanel>
 
         <!-- .page-header (eleves.html:78-87) -->
         <controls:PageHeader Title="Élèves">
@@ -444,19 +454,28 @@
                           <Button.Flyout>
                             <Flyout>
                               <StackPanel>
-                                <Button Classes="dropdown-item">
+                                <!-- Voir la fiche/Modifier/Carte scolaire : même patron
+                                     qu'Archiver ci-dessous (ElementName + cast du
+                                     DataContext, requis dans un Popup de Flyout). -->
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:ElevesListeViewModel)DataContext).VoirLaFicheCommand, ElementName=ListeEleves}"
+                                        CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconUsers}" />
                                     <TextBlock Text="Voir la fiche" />
                                   </StackPanel>
                                 </Button>
-                                <Button Classes="dropdown-item">
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:ElevesListeViewModel)DataContext).ModifierEleveCommand, ElementName=ListeEleves}"
+                                        CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconEdit}" />
                                     <TextBlock Text="Modifier" />
                                   </StackPanel>
                                 </Button>
-                                <Button Classes="dropdown-item">
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:ElevesListeViewModel)DataContext).VoirCarteScolaireCommand, ElementName=ListeEleves}"
+                                        CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconIdCard}" />
                                     <TextBlock Text="Carte scolaire" />
@@ -585,9 +604,11 @@
           </Grid>
         </Border>
 
-      </StackPanel>
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
 
-      <!-- Voile de fond (scrim) : assombrit le tableau pendant la
+    <!-- Voile de fond (scrim) : assombrit le tableau pendant la
            consultation, comme n'importe quel overlay/modal — mais SANS
            bloquer le clavier ni voler le focus de la ListBox (contrairement
            à une vraie boîte de dialogue modale ouverte via ServiceModal/
@@ -679,7 +700,5 @@
                   CommandParameter="{Binding}" />
         </StackPanel>
       </Border>
-      </Grid>
-    </Border>
-  </ScrollViewer>
+  </Grid>
 </UserControl>

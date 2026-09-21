@@ -15,4 +15,6 @@ public interface IEleveRepository
     Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct);
     /// <summary>Change le statut d'un élève (POST /api/eleves/{id}/changer-statut).</summary>
     Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct);
+    /// <summary>Modifie l'identité d'un élève (PUT /api/eleves/{id}).</summary>
+    Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct);
 }

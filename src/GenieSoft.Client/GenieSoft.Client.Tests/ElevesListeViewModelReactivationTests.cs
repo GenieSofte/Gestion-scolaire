@@ -37,6 +37,8 @@ public class ElevesListeViewModelReactivationTests
             DernierStatutDemande = nouveauStatutId;
             return Task.CompletedTask;
         }
+
+        public Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeStatutEleveRepository : IStatutEleveRepository

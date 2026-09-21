@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 
 namespace GenieSoft.Client.ViewModels.Eleves;
 
@@ -157,6 +158,39 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
 
     private bool PeutOuvrirFicheComplete() => LigneConsultee is not null;
 
+    /// <summary>"Voir la fiche" (menu "…" de chaque ligne) : même
+    /// destination que "Ouvrir la fiche complète" du volet, mais depuis le
+    /// menu de ligne, sans passer par LigneConsultee.</summary>
+    [RelayCommand]
+    private void VoirLaFiche(EleveLigne ligne)
+    {
+        ContexteFicheEleve.Prochain = ligne;
+        NavigationDemandee?.Invoke(this, "eleves-fiche");
+    }
+
+    /// <summary>"Modifier" (menu "…" de chaque ligne) : ouvre la modale
+    /// "Modifier un élève" (voir ModifierEleveViewModel) et recharge la
+    /// liste si elle a été enregistrée.</summary>
+    [RelayCommand]
+    private async Task ModifierEleveAsync(EleveLigne ligne)
+    {
+        var vm = new ModifierEleveViewModel(ligne, _serviceEleves);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerElevesAsync();
+        }
+    }
+
+    /// <summary>"Carte scolaire" (menu "…" de chaque ligne) : navigue vers
+    /// la carte scolaire réelle de cet élève (voir CarteScolaireViewModel).</summary>
+    [RelayCommand]
+    private void VoirCarteScolaire(EleveLigne ligne)
+    {
+        ContexteDocumentEleve.Prochain = ligne;
+        NavigationDemandee?.Invoke(this, "eleves-carte-scolaire");
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
     public partial bool EstChargement { get; set; } = true;
@@ -258,7 +292,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
             Lignes.Clear();
             foreach (var eleve in eleves)
             {
-                var ligne = new EleveLigne(eleve.Id, eleve.Prenom, eleve.Nom, eleve.NumeroMatricule, eleve.Actif);
+                var ligne = new EleveLigne(eleve.Id, eleve.Prenom, eleve.Nom, eleve.NumeroMatricule, eleve.Actif, eleve.DateNaissance ?? default, eleve.Sexe);
                 ligne.PropertyChanged += (_, e) =>
                 {
                     if (e.PropertyName == nameof(EleveLigne.EstSelectionne)) RecalculerSelection();

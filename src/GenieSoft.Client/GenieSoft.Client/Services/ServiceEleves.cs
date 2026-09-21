@@ -22,6 +22,9 @@ public sealed record CreerEleveApiRequest(string NumeroMatricule, string Prenom,
 /// <summary>Corps de la requête POST /api/eleves/{id}/changer-statut.</summary>
 public sealed record ChangerStatutEleveApiRequest(Guid NouveauStatutId);
 
+/// <summary>Corps de la requête PUT /api/eleves/{id}.</summary>
+public sealed record ModifierEleveApiRequest(string Prenom, string Nom, DateTime DateNaissance, string? Sexe);
+
 /// <summary>Appelle les endpoints de gestion des élèves de l'Api GénieSoft.</summary>
 public sealed class ServiceEleves : ServiceApiBase, IEleveRepository
 {
@@ -65,6 +68,21 @@ public sealed class ServiceEleves : ServiceApiBase, IEleveRepository
     {
         using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, $"api/eleves/{eleveId}/changer-statut");
         httpRequete.Content = JsonContent.Create(new ChangerStatutEleveApiRequest(nouveauStatutId));
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    /// <summary>Modifie l'identité (Prénom/Nom/Date de naissance/Sexe) d'un élève de l'établissement du poste courant.</summary>
+    /// <param name="eleveId">Identifiant de l'élève.</param>
+    /// <param name="requete">Les nouvelles données de l'élève.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Put, $"api/eleves/{eleveId}");
+        httpRequete.Content = JsonContent.Create(requete);
         using var reponse = await Http.SendAsync(httpRequete, ct);
 
         if (!reponse.IsSuccessStatusCode)

@@ -1,75 +1,327 @@
+using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 
 namespace GenieSoft.Client.ViewModels.Eleves;
 
+/// <summary>Un tuteur réel de l'élève consulté (carte "Tuteurs et
+/// contacts"), résolu en croisant GET /api/eleves-tuteurs et GET
+/// /api/tuteurs.</summary>
+public sealed record TuteurEleveLigne(
+    string Nom, string Initiales, string? LienParente, bool ContactUrgence, string TelephonePrincipal, string? TelephoneSecondaire);
+
+/// <summary>Un document réel de l'élève consulté (cartes "Documents"),
+/// résolu en croisant GET /api/documents-eleve et GET /api/types-document.
+/// Pas de bouton "Télécharger" associé : DocumentsEleveController ne porte
+/// que des métadonnées (Fourni oui/non + un chemin texte), aucun contenu
+/// binaire réel à servir — contrairement aux documents enseignant.</summary>
+public sealed record DocumentEleveLigne(Guid Id, string Type, bool Fourni)
+{
+    public string FourniLibelle => Fourni ? "Fourni" : "Non fourni";
+}
+
 /// <summary>
 /// Alimente ElevesFicheView : la fiche détail d'un élève (eleves-fiche.html,
-/// 482 lignes). L'identité affichée (NomAffiche, MatriculeAffiche,
-/// ActifAffiche) vient de ContexteFicheEleve.Prochain quand la navigation
-/// arrive d'ElevesListeViewModel (Task 6) ; à défaut, elle retombe sur la
-/// même élève de démonstration que la 6e ligne d'ElevesListeViewModel
-/// (Aminata Souleymane, NE-LSA-2026-0107, 3ème A).
+/// 482 lignes). L'identité affichée vient de ContexteFicheEleve.Prochain
+/// quand la navigation arrive d'ElevesListeViewModel ; à défaut, elle
+/// retombe sur une élève de démonstration.
 ///
-/// Comme ElevesListeViewModel, l'essentiel de cette fiche est démonstratif
-/// et statique : la tâche C3 documente explicitement que la plupart des
-/// sections (informations personnelles, contacts, historique, documents,
-/// situation financière) n'ont besoin d'AUCUNE liaison dynamique — leur
-/// contenu est écrit directement dans ElevesFicheView.axaml, comme les 15
-/// lignes d'ElevesListeViewModel le sont pour la liste. Seules deux listes
-/// (Notes, Versements) passent par une propriété ici : leurs lignes
-/// alimentent un ItemsControl (le brief C3 le demande explicitement pour le
-/// gabarit ".simple-table"), ce qui suppose une collection à lier plutôt que
-/// des lignes répétées à la main dans le XAML.
+/// Retravaillée le 2026-09-21 (refonte Élèves validée), même chantier que
+/// EnseignantsFicheViewModel/ClassesFicheViewModel : "Tuteurs et contacts"
+/// (relations réelles élève-tuteur) et "Documents" (réels, métadonnées
+/// seulement) chargés de façon asynchrone au lieu d'être écrits en dur.
+/// "Modifier" (modale, PAS l'écran "Nouvel élève" en plein écran — demandé
+/// explicitement ainsi), "Générer la carte scolaire/le certificat", "Voir
+/// l'emploi du temps" (résolu via la classe de l'inscription active de
+/// l'élève) et "Désactiver/Réactiver" sont désormais câblés. "Imprimer le
+/// relevé" et les "Aperçu — portail parent/élève" sont retirés : aucune
+/// capacité PDF/impression réelle n'existe dans ce projet (même
+/// raisonnement que le bouton retiré de BulletinView/RecuView), et aucun
+/// portail self-service parent/élève n'existe côté Avalonia (chantier
+/// séparé, hors périmètre).
 ///
-/// Aucun onglet, aucune action (Modifier, menu "…", Ajouter un tuteur,
-/// télécharger un document…) n'est câblé : tous hors périmètre de cette
-/// tâche, comme documenté dans le brief.
+/// Adresse/Régime du panneau "Informations personnelles", "Historique de
+/// scolarité" et "Situation financière" restent démonstratifs : Eleve ne
+/// porte aucun de ces champs côté backend, et Notes/Versements restent hors
+/// périmètre de ce chantier (onglets Notes &amp; Finances).
 /// </summary>
-public sealed class ElevesFicheViewModel : ViewModelBase
+public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNavigation
 {
+    private readonly IEleveRepository _serviceEleves;
+    private readonly IStatutEleveRepository _serviceStatutsEleves;
+    private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly IClasseRepository _serviceClasses;
+    private readonly ITuteurRepository _serviceTuteurs;
+    private readonly IEleveTuteurRepository _serviceElevesTuteurs;
+    private readonly IDocumentEleveRepository _serviceDocuments;
+    private readonly ITypeDocumentRepository _serviceTypesDocument;
+    private readonly EleveLigne? _eleve;
+
+    /// <summary>Classe résolue via l'inscription la plus récente de l'élève
+    /// — alimente <see cref="ClasseAffichee"/> et <see cref="VoirEmploiDuTempsCommand"/>.</summary>
+    private Guid? _classeId;
+
     public string NomAffiche { get; }
+    public string InitialesAffichees { get; }
     public string MatriculeAffiche { get; }
     public bool ActifAffiche { get; }
-
-    /// <summary>Texte du badge de statut (eleves-fiche.html:90, ligne 70 de
-    /// ElevesFicheView.axaml). Corrige un défaut relevé en revue : le badge
-    /// changeait déjà de couleur via ActifAffiche/Classes.danger mais son
-    /// Content restait le littéral "Actif", ce qui affichait le mot "Actif"
-    /// en rouge pour une élève inactive. Reprend EleveLigne.StatutLibelle
-    /// (même calcul, même convention de repli que NomAffiche/MatriculeAffiche/
-    /// ActifAffiche) au lieu de dupliquer la logique ici.</summary>
     public string StatutAffiche { get; }
+    public string DateNaissanceAffichee { get; }
+    public string SexeAffiche { get; }
 
-    /// <summary>Fil d'Ariane (eleves-fiche.html:78-82). Le premier maillon
-    /// ("Élèves") navigue vers eleves.html dans la maquette ; la vraie
-    /// navigation entre écrans est hors périmètre de cette phase (différée
-    /// en fin de feuille de route), donc EstCourant=false suffit à lui
-    /// donner le style "lien" sans jamais rien déclencher au clic — voir
-    /// Controls/Breadcrumb.cs, qui ne construit lui-même aucune navigation.</summary>
+    /// <summary>Fil d'Ariane (eleves-fiche.html:78-82).</summary>
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; }
 
+    [ObservableProperty]
+    public partial bool EstChargement { get; set; } = true;
+
+    /// <summary>Nom de la classe de l'inscription la plus récente de
+    /// l'élève, résolu au chargement — "—" tant qu'aucune inscription n'est
+    /// trouvée (élève jamais inscrit, ou chargement en cours).</summary>
+    [ObservableProperty]
+    public partial string ClasseAffichee { get; set; } = "—";
+
+    public ObservableCollection<TuteurEleveLigne> Tuteurs { get; } = [];
+
+    public ObservableCollection<DocumentEleveLigne> Documents { get; } = [];
+
     public ElevesFicheViewModel()
+        : this(new ServiceEleves(), new ServiceStatutsEleves(), new ServiceInscriptions(), new ServiceClasses(),
+               new ServiceTuteurs(), new ServiceElevesTuteurs(), new ServiceDocumentsEleve(), new ServiceTypesDocument())
     {
-        var contexte = ContexteFicheEleve.Prochain;
+    }
+
+    public ElevesFicheViewModel(
+        IEleveRepository serviceEleves,
+        IStatutEleveRepository serviceStatutsEleves,
+        IInscriptionRepository serviceInscriptions,
+        IClasseRepository serviceClasses,
+        ITuteurRepository serviceTuteurs,
+        IEleveTuteurRepository serviceElevesTuteurs,
+        IDocumentEleveRepository serviceDocuments,
+        ITypeDocumentRepository serviceTypesDocument)
+    {
+        _serviceEleves = serviceEleves;
+        _serviceStatutsEleves = serviceStatutsEleves;
+        _serviceInscriptions = serviceInscriptions;
+        _serviceClasses = serviceClasses;
+        _serviceTuteurs = serviceTuteurs;
+        _serviceElevesTuteurs = serviceElevesTuteurs;
+        _serviceDocuments = serviceDocuments;
+        _serviceTypesDocument = serviceTypesDocument;
+
+        _eleve = ContexteFicheEleve.Prochain;
         ContexteFicheEleve.Prochain = null;
 
-        NomAffiche = contexte?.Nom ?? "Aminata Souleymane";
-        MatriculeAffiche = contexte?.Matricule ?? "NE-LSA-2026-0107";
-        ActifAffiche = contexte?.Actif ?? true;
-        StatutAffiche = contexte?.StatutLibelle ?? "Actif";
+        NomAffiche = _eleve?.Nom ?? "Aminata Souleymane";
+        InitialesAffichees = _eleve?.Initiales ?? "AS";
+        MatriculeAffiche = _eleve?.Matricule ?? "NE-LSA-2026-0107";
+        ActifAffiche = _eleve?.Actif ?? true;
+        StatutAffiche = _eleve?.StatutLibelle ?? "Actif";
+        DateNaissanceAffichee = _eleve is { DateNaissance.Ticks: > 0 } ? _eleve.DateNaissance.ToString("dd/MM/yyyy") : "—";
+        SexeAffiche = string.IsNullOrWhiteSpace(_eleve?.Sexe) ? "—" : _eleve.Sexe;
 
         FilAriane =
         [
             new("Élèves", false),
             new(NomAffiche, true),
         ];
+
+        _ = ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        EstChargement = true;
+
+        if (_eleve is null || !SessionUtilisateur.EstConnecte)
+        {
+            EstChargement = false;
+            return;
+        }
+
+        try
+        {
+            var ct = CancellationToken.None;
+            var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
+            var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
+            var tacheTuteursLiens = _serviceElevesTuteurs.ObtenirElevesTuteursAsync(ct);
+            var tacheTuteurs = _serviceTuteurs.ObtenirTuteursAsync(ct);
+            var tacheDocuments = _serviceDocuments.ObtenirDocumentsEleveAsync(ct);
+            var tacheTypesDocument = _serviceTypesDocument.ObtenirTypesDocumentAsync(ct);
+            await Task.WhenAll(tacheInscriptions, tacheClasses, tacheTuteursLiens, tacheTuteurs, tacheDocuments, tacheTypesDocument);
+
+            // Classe résolue via la DERNIÈRE inscription trouvée pour cet
+            // élève (l'Api ne distingue pas explicitement une inscription
+            // "active" — même limite assumée qu'ElevesListeViewModel pour
+            // son filtre par classe).
+            var inscription = tacheInscriptions.Result.LastOrDefault(i => i.EleveId == _eleve.Id);
+            if (inscription is not null)
+            {
+                _classeId = inscription.ClasseId;
+                ClasseAffichee = tacheClasses.Result.FirstOrDefault(c => c.Id == inscription.ClasseId)?.Nom ?? "—";
+            }
+
+            var tuteursParId = tacheTuteurs.Result.ToDictionary(t => t.Id);
+            Tuteurs.Clear();
+            foreach (var lien in tacheTuteursLiens.Result.Where(l => l.EleveId == _eleve.Id))
+            {
+                if (!tuteursParId.TryGetValue(lien.TuteurId, out var tuteur)) continue;
+                Tuteurs.Add(new TuteurEleveLigne(
+                    $"{tuteur.Prenom} {tuteur.Nom}", CalculerInitiales(tuteur.Prenom, tuteur.Nom),
+                    tuteur.LienParente, lien.ContactUrgence, tuteur.TelephonePrincipal, tuteur.TelephoneSecondaire));
+            }
+
+            var nomsTypesDocument = tacheTypesDocument.Result.ToDictionary(t => t.Id, t => t.Nom);
+            Documents.Clear();
+            foreach (var document in tacheDocuments.Result.Where(d => d.EleveId == _eleve.Id))
+            {
+                Documents.Add(new DocumentEleveLigne(document.Id, nomsTypesDocument.GetValueOrDefault(document.TypeDocumentId, "—"), document.Fourni));
+            }
+        }
+        catch (AppelApiEchoueException)
+        {
+            // Les listes détaillées restent vides plutôt que de bloquer
+            // l'affichage du reste de la fiche (identité déjà connue via
+            // ContexteFicheEleve) — même tolérance qu'EnseignantsFicheViewModel.
+        }
+        finally
+        {
+            EstChargement = false;
+        }
+    }
+
+    private static string CalculerInitiales(string prenom, string nom)
+    {
+        var premiere = prenom.Length > 0 ? char.ToUpperInvariant(prenom[0]) : '?';
+        var seconde = nom.Length > 0 ? char.ToUpperInvariant(nom[0]) : '?';
+        return $"{premiere}{seconde}";
+    }
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
+
+    /// <summary>Bouton retour (eleves-fiche.html:85) : cible réellement la
+    /// liste des élèves.</summary>
+    [RelayCommand]
+    private void Retour() => NavigationDemandee?.Invoke(this, "eleves");
+
+    /// <summary>"Modifier" (bouton d'en-tête) : ouvre la modale "Modifier un
+    /// élève" (voir ModifierEleveViewModel) — PAS une réutilisation
+    /// d'ElevesNouveauView en plein écran, contrairement au prototype.
+    /// Recharger l'identité affichée en place n'est pas possible ici
+    /// (NomAffiche etc. sont en lecture seule, posés une seule fois au
+    /// constructeur) — même limite assumée que ClassesFicheViewModel/
+    /// EnseignantsFicheViewModel.ModifierAsync.</summary>
+    [RelayCommand]
+    private async Task ModifierAsync()
+    {
+        if (_eleve is null) return;
+        var vm = new ModifierEleveViewModel(_eleve, _serviceEleves);
+        await ServiceModal.Instance.OuvrirAsync(vm);
+    }
+
+    /// <summary>"Générer la carte scolaire" (menu "…") : navigue vers la
+    /// carte scolaire réelle de cet élève (voir CarteScolaireViewModel).</summary>
+    [RelayCommand]
+    private void VoirCarteScolaire()
+    {
+        if (_eleve is null) return;
+        ContexteDocumentEleve.Prochain = _eleve;
+        NavigationDemandee?.Invoke(this, "eleves-carte-scolaire");
+    }
+
+    /// <summary>"Générer le certificat de scolarité" (menu "…") : navigue
+    /// vers le certificat réel de cet élève (voir CertificatViewModel).</summary>
+    [RelayCommand]
+    private void VoirCertificat()
+    {
+        if (_eleve is null) return;
+        ContexteDocumentEleve.Prochain = _eleve;
+        NavigationDemandee?.Invoke(this, "eleves-certificat");
+    }
+
+    /// <summary>"Voir l'emploi du temps" (menu "…") : absent du prototype
+    /// (aucun onglet ni bouton dédié dans eleves-fiche.html) mais demandé
+    /// explicitement — réutilise l'écran "Emploi du temps (classe)" déjà
+    /// réel, filtré sur la classe de l'inscription la plus récente de
+    /// l'élève (voir <see cref="_classeId"/>), un élève n'ayant pas d'emploi
+    /// du temps qui lui soit propre : le sien EST celui de sa classe.</summary>
+    [RelayCommand(CanExecute = nameof(PeutVoirEmploiDuTemps))]
+    private void VoirEmploiDuTemps()
+    {
+        if (_classeId is not { } classeId) return;
+        ContexteEmploiDuTempsClasse.Prochain = (classeId, ClasseAffichee);
+        NavigationDemandee?.Invoke(this, "classes-emploi-du-temps");
+    }
+
+    private bool PeutVoirEmploiDuTemps() => _classeId is not null;
+
+    partial void OnClasseAfficheeChanged(string value) => VoirEmploiDuTempsCommand.NotifyCanExecuteChanged();
+
+    /// <summary>"Ajouter" (carte "Tuteurs et contacts") : ouvre la modale
+    /// "Ajouter un tuteur" (voir AjouterTuteurViewModel), qui crée
+    /// réellement un tuteur (POST /api/tuteurs) et l'associe à cet élève
+    /// (POST /api/eleves-tuteurs), puis recharge la liste si enregistrée.</summary>
+    [RelayCommand]
+    private async Task AjouterTuteurAsync()
+    {
+        if (_eleve is null) return;
+        var vm = new AjouterTuteurViewModel(_eleve.Id, _serviceTuteurs, _serviceElevesTuteurs);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerAsync();
+        }
+    }
+
+    /// <summary>"Désactiver l'élève" / "Réactiver" (menu "…", rebaptisé
+    /// depuis "Désinscrire l'élève" du prototype pour refléter la vraie
+    /// action derrière : même changement de statut qu'ElevesListeViewModel.
+    /// ArchiverAsync/ReactiverAsync, dupliqué ici — cette fiche est une
+    /// destination de navigation à part entière, même patron
+    /// qu'EnseignantsFicheViewModel.BasculerActifAsync.</summary>
+    [RelayCommand]
+    private async Task BasculerActifAsync()
+    {
+        if (_eleve is null) return;
+        var nouvelActif = !ActifAffiche;
+        var titre = nouvelActif ? "Réactiver cet élève ?" : "Désactiver cet élève ?";
+        var message = nouvelActif
+            ? $"{NomAffiche} redeviendra actif et apparaîtra de nouveau parmi les élèves actifs."
+            : $"{NomAffiche} sera marqué comme inactif. Il restera consultable et pourra être réactivé plus tard.";
+
+        await ServiceModal.Instance.ConfirmerAsync(
+            titre, message,
+            async ct =>
+            {
+                var statuts = await _serviceStatutsEleves.ObtenirStatutsElevesAsync(ct);
+                var code = nouvelActif ? "ACTIF" : "INACTIF";
+                var statut = statuts.FirstOrDefault(s => s.Code == code);
+                if (statut is null)
+                {
+                    throw new AppelApiEchoueException(
+                        $"Aucun statut « {(nouvelActif ? "Actif" : "Inactif")} » n'est configuré pour cet établissement.");
+                }
+
+                await _serviceEleves.ChangerStatutAsync(_eleve.Id, statut.Id, ct);
+            },
+            texteConfirmer: nouvelActif ? "Réactiver" : "Désactiver",
+            destructif: !nouvelActif);
     }
 
     /// <summary>Les 9 lignes de démonstration du relevé de notes
     /// (eleves-fiche.html:232-240), dans le même ordre. Aucune donnée
-    /// inventée.</summary>
+    /// inventée — hors périmètre du chantier "Documents/Tuteurs/Actions"
+    /// (onglet Notes).</summary>
     public IReadOnlyList<NoteLigne> Notes { get; } =
     [
         new("Mathématiques", "4", "14", "Bon trimestre"),
@@ -85,8 +337,8 @@ public sealed class ElevesFicheViewModel : ViewModelBase
 
     /// <summary>Les 3 lignes de démonstration de l'échéancier
     /// (eleves-fiche.html:292-306), dans le même ordre. Aucune donnée
-    /// inventée — voir VersementLigne pour le détail des propriétés qui
-    /// distinguent les 3 formes que prend la cellule Statut.</summary>
+    /// inventée — hors périmètre du chantier "Documents/Tuteurs/Actions"
+    /// (onglet Finances).</summary>
     public IReadOnlyList<VersementLigne> Versements { get; } =
     [
         new("Versement 1 sur 3", "60 000 FCFA", "Réglé le 20 août 2026", AvecRecu: false, AVenir: false, Echeance: null),
