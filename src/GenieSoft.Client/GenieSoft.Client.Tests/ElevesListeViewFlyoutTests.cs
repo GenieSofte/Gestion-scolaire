@@ -41,7 +41,7 @@ public class ElevesListeViewFlyoutTests
         public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<EleveApiDto>>(
             [
-                new EleveApiDto(Guid.NewGuid(), "M-0001", "Awa", "Kader", Guid.NewGuid(), true),
+                new EleveApiDto(Guid.NewGuid(), "M-0001", "Awa", "Kader", Guid.NewGuid(), true, new DateTime(2012, 3, 15), "Féminin"),
             ]);
 
         public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct)

@@ -25,7 +25,7 @@ public sealed class ServiceElevesLocal : IEleveRepository
         var eleves = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
         return eleves
-            .Select(e => new EleveApiDto(e.Id, e.NumeroMatricule, e.Prenom, e.Nom, e.StatutEleveId, e.Actif))
+            .Select(e => new EleveApiDto(e.Id, e.NumeroMatricule, e.Prenom, e.Nom, e.StatutEleveId, e.Actif, e.DateNaissance, e.Sexe))
             .ToList();
     }
 

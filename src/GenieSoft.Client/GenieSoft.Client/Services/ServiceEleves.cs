@@ -7,8 +7,14 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>Un élève tel que renvoyé par GET /api/eleves (voir backend/README.md, section Élèves).</summary>
-public sealed record EleveApiDto(Guid Id, string NumeroMatricule, string Prenom, string Nom, Guid StatutEleveId, bool Actif);
+/// <summary>DateNaissance/Sexe : ajoutés au lot 3e (Statistiques) pour les
+/// calculs de tranches d'âge et de répartition par sexe. Le serveur
+/// (GET /api/eleves) ne renvoie pas encore ces deux champs — sans
+/// conséquence, ServiceEleves (HTTP) n'est appelé par aucun écran câblé
+/// depuis la fin du lot 3b (voir le plan du lot 3e, Task 1).</summary>
+public sealed record EleveApiDto(
+    Guid Id, string NumeroMatricule, string Prenom, string Nom, Guid StatutEleveId, bool Actif,
+    DateTime DateNaissance, string? Sexe);
 
 /// <summary>Corps de la requête POST /api/eleves (voir backend/README.md, section Élèves).</summary>
 public sealed record CreerEleveApiRequest(string NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe);
