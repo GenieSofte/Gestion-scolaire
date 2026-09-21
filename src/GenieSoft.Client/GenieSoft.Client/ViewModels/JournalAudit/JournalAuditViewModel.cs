@@ -1,64 +1,45 @@
+using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Threading;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Controls;
+using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.JournalAudit;
 
 /// <summary>
-/// Alimente JournalAuditView : le contenu de &lt;main class="main-content"&gt;
-/// de journal-audit.html (291 lignes, tâche F8 — dernier écran de la Phase
-/// F). La sidebar (lignes 16-69) est hors périmètre — portée par AppShell,
-/// qui enveloppe cette vue dans MainViewModel, même convention que tous les
-/// modules opérationnels précédents.
-///
-/// Écran STRICTEMENT en lecture seule (UC-016 : le journal d'audit
-/// n'accorde que "Consulter", jamais "Exporter", même aux administrateurs) —
-/// PREMIER data-table du portage sans case à cocher NI colonne d'actions :
-/// pas de sélection, pas de barre groupée, pas de dropdown de ligne,
-/// contrairement à UtilisateursListeViewModel/PaiementLigne. Recherche et
-/// filtre (3 chips ici, contre 1 pour les listes précédentes) sont VISUELS
-/// SEULEMENT, même limite déjà documentée partout ailleurs. Pas de
-/// pagination à boutons (journal-audit.html:233-235, un seul pagination-info
-/// littéral) : aucune propriété de page n'existe ici.
+/// Alimente JournalAuditView. Rebranché le 2026-09-21 (recommandation UX/UI
+/// validée) sur GET /api/journal-audit — jusque-là 9 entrées codées en dur,
+/// aucun service injecté, malgré l'entité et le repository déjà présents
+/// côté serveur (seul le contrôleur/la query manquaient). Écran toujours
+/// STRICTEMENT en lecture seule (UC-016 : ni exporter, ni modifier, même
+/// pour les administrateurs). Recherche et filtres restent visuels
+/// seulement, hors périmètre de ce rebranchement.
 /// </summary>
 public partial class JournalAuditViewModel : ViewModelBase
 {
-    /// <summary>Fil d'Ariane (journal-audit.html:78-82). "Paramètres" cible
-    /// parametres.html dans la maquette, un écran pas encore transcrit :
-    /// EstCourant=false suffit ici à poser le style "lien" sans rien
-    /// déclencher au clic (navigation réelle différée), même patron que
-    /// ElevesNouveauViewModel.FilAriane.</summary>
+    private readonly IJournalAuditRepository _serviceJournalAudit;
+
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
     [
         new("Paramètres", false),
         new("Journal d'audit", true),
     ];
 
-    /// <summary>Les 9 lignes EXACTES de journal-audit.html:129-217, dans le
-    /// même ordre. Aucune donnée inventée.</summary>
-    public IReadOnlyList<EntreeJournalLigne> Entrees { get; } =
-    [
-        new("Aujourd'hui, 08:14", "Halima Garba", "HG", VarianteBadgeAudit.Success, "Paiement enregistré", "Finances", "Ibrahim Moussa · Terminale A · 60 000 FCFA"),
-        new("Aujourd'hui, 07:58", "Moussa Illiassou", "MI", VarianteBadgeAudit.Info, "Notes ajoutées", "Notes & bulletins", "Mathématiques · 3ème A"),
-        new("Aujourd'hui, 07:42", "Halima Garba", "HG", VarianteBadgeAudit.Neutral, "Connexion", "Utilisateurs", "Tablette Secrétariat — Android"),
-        new("Aujourd'hui, 07:42", "Halima Garba", "HG", VarianteBadgeAudit.Neutral, "Synchronisation", "Système", "12 fiches transmises au serveur central"),
-        new("Aujourd'hui, 07:30", "Halima Garba", "HG", VarianteBadgeAudit.Info, "Nouvelle inscription", "Élèves", "Rakia Halidou · 3ème A · dossier incomplet"),
-        new("Aujourd'hui, 07:28", "Zeinabou Moussa", "ZM", VarianteBadgeAudit.Neutral, "Connexion", "Utilisateurs", "—"),
-        new("Aujourd'hui, 07:15", "Amadou Souley", "AS", VarianteBadgeAudit.Neutral, "Connexion", "Utilisateurs", "—"),
-        new("Hier, 18:32", "Amadou Souley", "AS", VarianteBadgeAudit.Warn, "Paramètre modifié", "Paramètres", "Délai de justification d'une absence : 3 jours → 5 jours"),
-        new("Il y a 6 jours", "Fatima Rabo", "FR", VarianteBadgeAudit.Danger, "Verrouillage de compte", "Sécurité", "5 tentatives échouées"),
-    ];
+    public ObservableCollection<EntreeJournalLigne> Entrees { get; } = [];
 
-    /// <summary>Champ de recherche de la barre d'outils (journal-audit.html:103,
-    /// data-table-search) : lié pour que la saisie fonctionne comme un champ
-    /// de texte ordinaire, mais ne filtre aucune ligne.</summary>
+    [ObservableProperty]
+    public partial bool EstChargement { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string? ErreurChargement { get; set; }
+
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
 
-    /// <summary>Trois chips (journal-audit.html:110-112), contre un seul pour
-    /// les listes précédentes (ex. UtilisateursListeViewModel.FiltreStatutVisible)
-    /// — un booléen de visibilité par chip, retrait purement visuel.</summary>
     [ObservableProperty]
     public partial bool FiltreUtilisateurVisible { get; set; } = true;
 
@@ -76,4 +57,67 @@ public partial class JournalAuditViewModel : ViewModelBase
 
     [RelayCommand]
     private void RetirerFiltreDate() => FiltreDateVisible = false;
+
+    public JournalAuditViewModel() : this(new ServiceJournalAudit())
+    {
+    }
+
+    public JournalAuditViewModel(IJournalAuditRepository serviceJournalAudit)
+    {
+        _serviceJournalAudit = serviceJournalAudit;
+
+        _ = ChargerJournalAuditAsync();
+    }
+
+    private async Task ChargerJournalAuditAsync()
+    {
+        EstChargement = true;
+        ErreurChargement = null;
+
+        if (!SessionUtilisateur.EstConnecte)
+        {
+            ErreurChargement = "Vous devez être connecté pour consulter le journal d'audit.";
+            EstChargement = false;
+            return;
+        }
+
+        try
+        {
+            var entrees = await _serviceJournalAudit.ObtenirJournalAuditAsync(CancellationToken.None);
+            Entrees.Clear();
+            foreach (var entree in entrees) Entrees.Add(Projeter(entree));
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurChargement = ex.Message;
+        }
+        finally
+        {
+            EstChargement = false;
+        }
+    }
+
+    private static EntreeJournalLigne Projeter(JournalAuditEntreeApiDto entree) => new(
+        FormaterHorodatage(entree.Horodatage), entree.NomUtilisateur, CalculerInitiales(entree.NomUtilisateur),
+        VarianteBadgeAudit.Neutral, entree.Action, entree.Module ?? "—", entree.TypeEntite ?? "—");
+
+    private static string FormaterHorodatage(DateTime horodatage)
+    {
+        var local = horodatage.ToLocalTime();
+        var aujourdHui = DateTime.Today;
+        if (local.Date == aujourdHui) return $"Aujourd'hui, {local:HH:mm}";
+        if (local.Date == aujourdHui.AddDays(-1)) return $"Hier, {local:HH:mm}";
+        return local.ToString("dd/MM/yyyy HH:mm");
+    }
+
+    private static string CalculerInitiales(string nomComplet)
+    {
+        var segments = nomComplet.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return segments.Length switch
+        {
+            0 => "?",
+            1 => segments[0][..1].ToUpperInvariant(),
+            _ => (segments[0][..1] + segments[^1][..1]).ToUpperInvariant(),
+        };
+    }
 }

@@ -7,24 +7,13 @@
              xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              x:Class="GenieSoft.Client.Views.Parametres.ParametresView"
              x:DataType="vm:ParametresViewModel">
-  <!-- Transcrit parametres.html (802 lignes, main.main-content) : le plus
-       dense écran du prototype (5 onglets, ~12 sections), découpé en 4 lots
-       dispatchables H1-H4, même logique que C1-C4/D1-D4/E1-E4. La sidebar
-       (lignes 16-69) est hors périmètre : cette vue est faite pour être
-       enveloppée dans un AppShell NavActif="parametres" (voir
-       MainViewModel.Ecrans), jamais affichée seule.
-
-       CE LOT (H1) construit : la coquille de page (en-tête SANS action,
-       premier écran du projet dans ce cas), la navigation verticale
-       "SettingsNav" (:86-92, remplace .settings-nav) et l'onglet « Général »
-       avec du vrai contenu (:96-153). Les 4 autres onglets (:156-419)
-       restent des panneaux minimaux "À venir" derrière IsVisible=False —
-       H2-H4 les rempliront un par un sans toucher au mécanisme de sélection
-       posé ici (ParametresViewModel.OngletActif / OngletEst*).
-
-       Palette de commandes, modale "Nouvelle grille tarifaire", upload réel
-       du logo, vrai changement de thème, navigation réelle : HORS PÉRIMÈTRE,
-       décision du contrôleur (brief H1). -->
+  <!-- Écran Paramètres : réorganisé le 2026-09-21 (recommandation UX/UI
+       validée) en 2 groupes de nav (Établissement / Ce poste) et 5 onglets
+       — Identité, Académique, Frais de scolarité, Compte et sécurité,
+       Apparence — chacun rebranché sur du réel (voir ParametresViewModel).
+       La sidebar principale est hors périmètre : cette vue est faite pour
+       être enveloppée dans un AppShell NavActif="parametres" (voir
+       MainViewModel.Ecrans), jamais affichée seule. -->
   <UserControl.DataContext>
     <vm:ParametresViewModel />
   </UserControl.DataContext>
@@ -36,14 +25,7 @@
     <conv:RessourceEnMargeBasse x:Key="RessourceEnMargeBasse" />
     <conv:RessourcesEnMargeHorizontaleEtBasse x:Key="RessourcesEnMargeHorizontaleEtBasse" />
     <conv:RessourcesEnPaddingHorizontalHautBas x:Key="RessourcesEnPaddingHorizontalHautBas" />
-    <!-- .tariff-scope (parametres.css:85 : margin: space-1 0) — H3. -->
     <conv:RessourceEnMargeVerticale x:Key="RessourceEnMargeVerticale" />
-
-    <!-- ItemContainerTheme du ListBox SettingsNav ci-dessous : même patron
-         que ConteneurLigneEleve (ElevesListeView) — un ContentPresenter nu,
-         tout le rendu visuel (fond, texte, icône, états survol/actif) vit
-         dans le Border.settings-nav-item posé par chaque ListBoxItem, pas
-         ici. -->
   </UserControl.Resources>
 
   <UserControl.Styles>

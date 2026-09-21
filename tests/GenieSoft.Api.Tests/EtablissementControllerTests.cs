@@ -65,4 +65,32 @@ public class EtablissementControllerTests
         Assert.Equal("AG-2026-001", dto.NumeroAgrement);
         Assert.Equal(Secteur.Prive, dto.Secteur);
     }
+
+    [Fact]
+    public async Task ModifierParametresAcademiques_met_a_jour_les_champs()
+    {
+        var client = await ObtenirClientAuthentifieAsync("etab3");
+
+        var reponse = await client.PutAsJsonAsync("/api/etablissement/parametres-academiques",
+            new ModifierParametresAcademiquesEtablissementRequeteApi(12m, 7, 45, false, false));
+        Assert.Equal(HttpStatusCode.NoContent, reponse.StatusCode);
+
+        var dto = await client.GetFromJsonAsync<EtablissementDto>("/api/etablissement");
+        Assert.Equal(12m, dto!.SeuilMoyennePassage);
+        Assert.Equal(7, dto.DelaiJustificationAbsenceJours);
+        Assert.Equal(45, dto.CapaciteMaxClasse);
+        Assert.False(dto.BlocageBulletinSiImpaye);
+        Assert.False(dto.GenerationMatriculeAutomatique);
+    }
+
+    [Fact]
+    public async Task ModifierParametresAcademiques_refuse_un_seuil_hors_de_0_a_20()
+    {
+        var client = await ObtenirClientAuthentifieAsync("etab4");
+
+        var reponse = await client.PutAsJsonAsync("/api/etablissement/parametres-academiques",
+            new ModifierParametresAcademiquesEtablissementRequeteApi(25m, 5, 60, true, true));
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+    }
 }
