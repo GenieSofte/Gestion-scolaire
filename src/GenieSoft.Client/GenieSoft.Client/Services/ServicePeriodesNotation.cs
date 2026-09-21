@@ -10,7 +10,10 @@ namespace GenieSoft.Client.Services;
 /// <summary>Une période de notation telle que renvoyée par GET /api/periodes-notation.</summary>
 public sealed record PeriodeNotationApiDto(Guid Id, Guid AnneeScolaireId, string Nom, DateTime DateDebut, DateTime DateFin, bool Cloturee, bool EnCours);
 
-/// <summary>Appelle les endpoints de lecture des périodes de notation de l'Api GénieSoft.</summary>
+/// <summary>Corps de la requête POST /api/periodes-notation.</summary>
+public sealed record CreerPeriodeNotationApiRequest(Guid AnneeScolaireId, string Nom, DateTime DateDebut, DateTime DateFin);
+
+/// <summary>Appelle les endpoints de gestion des périodes de notation de l'Api GénieSoft.</summary>
 public sealed class ServicePeriodesNotation : ServiceApiBase, IPeriodeNotationRepository
 {
     /// <summary>Liste les périodes de notation de l'établissement du poste courant.</summary>
@@ -25,5 +28,17 @@ public sealed class ServicePeriodesNotation : ServiceApiBase, IPeriodeNotationRe
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<PeriodeNotationApiDto>>(cancellationToken: ct) ?? [];
+    }
+
+    public async Task<Guid> CreerPeriodeNotationAsync(CreerPeriodeNotationApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, "api/periodes-notation");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
     }
 }

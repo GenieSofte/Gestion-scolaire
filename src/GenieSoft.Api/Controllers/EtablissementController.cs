@@ -1,6 +1,7 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Etablissements.Commands.ModifierIdentiteEtablissement;
+using GenieSoft.Application.Etablissements.Commands.ModifierParametresAcademiquesEtablissement;
 using GenieSoft.Application.Etablissements.Queries.ObtenirEtablissement;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -46,9 +47,28 @@ public sealed class EtablissementController : ControllerBase
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
+
+    /// <summary>Modifie les paramètres académiques de l'établissement courant (seuil de passage, délai de justification, capacité de classe, blocage du bulletin, mode de génération du matricule). Requiert la permission "etablissement.modifier".</summary>
+    /// <param name="requete">Les nouveaux paramètres académiques.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPut("parametres-academiques")]
+    [RequierPermission("etablissement.modifier")]
+    public async Task<IActionResult> ModifierParametresAcademiques(ModifierParametresAcademiquesEtablissementRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new ModifierParametresAcademiquesEtablissementCommand(
+            _utilisateurCourant.EtablissementId!.Value, requete.SeuilMoyennePassage, requete.DelaiJustificationAbsenceJours,
+            requete.CapaciteMaxClasse, requete.BlocageBulletinSiImpaye, requete.GenerationMatriculeAutomatique);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
 }
 
 /// <summary>Corps de la requête pour modifier l'identité de l'établissement.</summary>
 public sealed record ModifierIdentiteEtablissementRequeteApi(
     string Nom, string? Ville, string? Region, string? Telephone, string? Email,
     string? LogoUrl, string? NomSignataire, string? FonctionSignataire, string? NumeroAgrement);
+
+/// <summary>Corps de la requête pour modifier les paramètres académiques de l'établissement.</summary>
+public sealed record ModifierParametresAcademiquesEtablissementRequeteApi(
+    decimal SeuilMoyennePassage, int DelaiJustificationAbsenceJours, int CapaciteMaxClasse,
+    bool BlocageBulletinSiImpaye, bool GenerationMatriculeAutomatique);

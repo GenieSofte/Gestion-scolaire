@@ -10,6 +10,9 @@ namespace GenieSoft.Client.Services;
 /// <summary>Une année scolaire telle que renvoyée par GET /api/annees-scolaires.</summary>
 public sealed record AnneeScolaireApiDto(Guid Id, string Libelle, DateTime DateDebut, DateTime DateFin);
 
+/// <summary>Corps de la requête POST /api/annees-scolaires.</summary>
+public sealed record CreerAnneeScolaireApiRequest(string Libelle, DateTime DateDebut, DateTime DateFin);
+
 /// <summary>Appelle les endpoints de gestion des années scolaires de l'Api GénieSoft.</summary>
 public sealed class ServiceAnneesScolaires : ServiceApiBase, IAnneeScolaireRepository
 {
@@ -25,5 +28,17 @@ public sealed class ServiceAnneesScolaires : ServiceApiBase, IAnneeScolaireRepos
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<AnneeScolaireApiDto>>(cancellationToken: ct) ?? [];
+    }
+
+    public async Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, "api/annees-scolaires");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
     }
 }

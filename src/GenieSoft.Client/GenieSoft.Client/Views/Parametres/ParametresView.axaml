@@ -34,6 +34,7 @@
     <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
     <conv:RessourceEnMargeHaute x:Key="RessourceEnMargeHaute" />
     <conv:RessourceEnMargeBasse x:Key="RessourceEnMargeBasse" />
+    <conv:RessourcesEnMargeHorizontaleEtBasse x:Key="RessourcesEnMargeHorizontaleEtBasse" />
     <conv:RessourcesEnPaddingHorizontalHautBas x:Key="RessourcesEnPaddingHorizontalHautBas" />
     <!-- .tariff-scope (parametres.css:85 : margin: space-1 0) — H3. -->
     <conv:RessourceEnMargeVerticale x:Key="RessourceEnMargeVerticale" />
@@ -43,54 +44,40 @@
          tout le rendu visuel (fond, texte, icône, états survol/actif) vit
          dans le Border.settings-nav-item posé par chaque ListBoxItem, pas
          ici. -->
-    <ControlTheme x:Key="ConteneurOngletParametre" TargetType="ListBoxItem">
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-      <Setter Property="Template">
-        <ControlTemplate>
-          <ContentPresenter Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}"
-                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-        </ControlTemplate>
-      </Setter>
-    </ControlTheme>
   </UserControl.Resources>
 
   <UserControl.Styles>
-    <!-- .settings-nav-item (parametres.css:13-24). Base : fond transparent,
-         texte InkMutedBrush, icône InkFaintBrush (posés directement sur
-         chaque instance ci-dessous, pas ici, faute de valeur commune aux
-         deux styles à réutiliser sur PLUSIEURS types d'enfants). -->
-    <Style Selector="Border.settings-nav-item">
+    <!-- Nav des paramètres réorganisée le 2026-09-21 (recommandation UX/UI
+         validée) : Button "dépouillé" (pas de chrome par défaut) plutôt que
+         ListBoxItem — voir ParametresViewModel.OngletCle. Base : fond
+         transparent, texte InkMutedBrush, icône InkFaintBrush (posés
+         directement sur chaque instance, comme avant). -->
+    <Style Selector="Button.settings-nav-item">
       <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
       <Setter Property="MinHeight" Value="{DynamicResource TapTarget}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
     </Style>
 
-    <!-- :hover (:22) : fond SurfaceSunkenBrush, SEUL le texte passe à
-         InkBrush — l'icône reste InkFaintBrush, la maquette ne pose aucune
-         règle ".settings-nav-item:hover .icon". -->
-    <Style Selector="ListBoxItem:pointerover Border.settings-nav-item">
+    <Style Selector="Button.settings-nav-item:pointerover">
       <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
     </Style>
-    <Style Selector="ListBoxItem:pointerover Border.settings-nav-item TextBlock">
+    <Style Selector="Button.settings-nav-item:pointerover TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
     </Style>
 
-    <!-- .is-active (:23-24) : fond SageTintBrush, texte ET icône Sage700Brush.
-         Déclaré APRÈS :pointerover ci-dessus pour l'emporter sur un item à
-         la fois sélectionné et survolé, même ordre de priorité que le CSS
-         source (.is-active après :hover) et même convention que
-         ElevesListeView (Border.data-row.selectionnee après :pointerover). -->
-    <Style Selector="ListBoxItem:selected Border.settings-nav-item">
+    <!-- .selected : fond SageTintBrush, texte ET icône Sage700Brush. Déclaré
+         APRÈS :pointerover pour l'emporter sur un item à la fois sélectionné
+         et survolé. -->
+    <Style Selector="Button.settings-nav-item.selected">
       <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
     </Style>
-    <Style Selector="ListBoxItem:selected Border.settings-nav-item TextBlock">
+    <Style Selector="Button.settings-nav-item.selected TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource Sage700Brush}" />
     </Style>
-    <Style Selector="ListBoxItem:selected Border.settings-nav-item controls|Icon">
+    <Style Selector="Button.settings-nav-item.selected controls|Icon">
       <Setter Property="Foreground" Value="{DynamicResource Sage700Brush}" />
     </Style>
 
@@ -195,86 +182,85 @@
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
 
-          <!-- SettingsNav (:86-92) : ListBox à sélection unique, PAS le
-               TabControl déjà construit (Resources/Controls/Onglets.axaml) —
-               brief H1, une navigation verticale en rail est visuellement et
-               structurellement différente des onglets horizontaux déjà bâtis
-               ailleurs (Bulletin/Reçu/PresencesView/etc.). Position:sticky
-               (parametres.css:12) non reproduite : cette page ne défile que
-               dans son ensemble (un seul ScrollViewer, comme tous les écrans
-               du projet), et 5 items tiennent largement dans la hauteur
-               visible — écart assumé, aucun écran précédent n'a eu besoin de
-               "sticky" pour un élément aussi court. -->
-          <ListBox Grid.Column="0"
-                   SelectedIndex="{Binding OngletActif}"
-                   ItemContainerTheme="{StaticResource ConteneurOngletParametre}"
-                   Background="Transparent"
-                   BorderThickness="0">
-            <ListBox.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Spacing="{DynamicResource Space1}" />
-              </ItemsPanelTemplate>
-            </ListBox.ItemsPanel>
+          <!-- Nav réorganisée le 2026-09-21 (recommandation UX/UI validée) :
+               2 groupes séparés par un en-tête (même style que les groupes
+               de la sidebar principale, Resources/Controls/AppShell.axaml)
+               — ÉTABLISSEMENT (réglages partagés par tout le monde) et CE
+               POSTE (réglages locaux à cette machine/cet utilisateur). Plus
+               de ListBox : chaque item est un Button "dépouillé"
+               (Classes="settings-nav-item"), sélectionné via
+               SelectionnerOngletCommand/OngletCle plutôt qu'un index de
+               position — ce qui permet d'intercaler ces en-têtes sans jamais
+               décaler l'index d'un onglet. -->
+          <StackPanel Grid.Column="0" Spacing="{DynamicResource Space1}">
+            <TextBlock Text="Établissement" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkFaintBrush}">
+              <TextBlock.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnMargeHorizontaleEtBasse}" ConverterParameter="Space3,Space1" />
+              </TextBlock.Margin>
+            </TextBlock>
 
-            <!-- 5 items statiques (pas de collection liée : 5 sections
-                 fixes, jamais dynamiques) — icônes déjà présentes dans
-                 Icons.axaml (vérifié), même ordre que parametres.html:87-91. -->
-            <ListBoxItem>
-              <Border Classes="settings-nav-item">
-                <Border.Padding>
-                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
-                </Border.Padding>
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
-                  <controls:Icon Data="{DynamicResource IconBuilding}" Foreground="{DynamicResource InkFaintBrush}" />
-                  <TextBlock Text="Général" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
-                </StackPanel>
-              </Border>
-            </ListBoxItem>
-            <ListBoxItem>
-              <Border Classes="settings-nav-item">
-                <Border.Padding>
-                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
-                </Border.Padding>
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
-                  <controls:Icon Data="{DynamicResource IconBook}" Foreground="{DynamicResource InkFaintBrush}" />
-                  <TextBlock Text="Académique" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
-                </StackPanel>
-              </Border>
-            </ListBoxItem>
-            <ListBoxItem>
-              <Border Classes="settings-nav-item">
-                <Border.Padding>
-                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
-                </Border.Padding>
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
-                  <controls:Icon Data="{DynamicResource IconWallet}" Foreground="{DynamicResource InkFaintBrush}" />
-                  <TextBlock Text="Frais de scolarité" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
-                </StackPanel>
-              </Border>
-            </ListBoxItem>
-            <ListBoxItem>
-              <Border Classes="settings-nav-item">
-                <Border.Padding>
-                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
-                </Border.Padding>
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
-                  <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}" />
-                  <TextBlock Text="Sécurité" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
-                </StackPanel>
-              </Border>
-            </ListBoxItem>
-            <ListBoxItem>
-              <Border Classes="settings-nav-item">
-                <Border.Padding>
-                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
-                </Border.Padding>
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
-                  <controls:Icon Data="{DynamicResource IconSun}" Foreground="{DynamicResource InkFaintBrush}" />
-                  <TextBlock Text="Apparence" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
-                </StackPanel>
-              </Border>
-            </ListBoxItem>
-          </ListBox>
+            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstGeneral}"
+                    Command="{Binding SelectionnerOngletCommand}" CommandParameter="general">
+              <Button.Padding>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
+              </Button.Padding>
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+                <controls:Icon Data="{DynamicResource IconBuilding}" Foreground="{DynamicResource InkFaintBrush}" />
+                <TextBlock Text="Identité" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstAcademique}"
+                    Command="{Binding SelectionnerOngletCommand}" CommandParameter="academique">
+              <Button.Padding>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
+              </Button.Padding>
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+                <controls:Icon Data="{DynamicResource IconBook}" Foreground="{DynamicResource InkFaintBrush}" />
+                <TextBlock Text="Académique" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstFrais}"
+                    Command="{Binding SelectionnerOngletCommand}" CommandParameter="frais">
+              <Button.Padding>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
+              </Button.Padding>
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+                <controls:Icon Data="{DynamicResource IconWallet}" Foreground="{DynamicResource InkFaintBrush}" />
+                <TextBlock Text="Frais de scolarité" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <Border>
+              <Border.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+              </Border.Margin>
+              <TextBlock Text="Ce poste" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkFaintBrush}">
+                <TextBlock.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnMargeHorizontaleEtBasse}" ConverterParameter="Space3,Space1" />
+                </TextBlock.Margin>
+              </TextBlock>
+            </Border>
+            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstSecurite}"
+                    Command="{Binding SelectionnerOngletCommand}" CommandParameter="securite">
+              <Button.Padding>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
+              </Button.Padding>
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+                <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}" />
+                <TextBlock Text="Compte et sécurité" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstApparence}"
+                    Command="{Binding SelectionnerOngletCommand}" CommandParameter="apparence">
+              <Button.Padding>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
+              </Button.Padding>
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+                <controls:Icon Data="{DynamicResource IconSun}" Foreground="{DynamicResource InkFaintBrush}" />
+                <TextBlock Text="Apparence" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
 
           <!-- .settings-content (parametres.css:26-27) : un seul panneau
                visible à la fois (attribut "hidden" HTML sur les 4 autres,
@@ -347,25 +333,6 @@
                     </StackPanel>
                   </StackPanel>
 
-                  <!-- "Afficher le logo sur" (:112-119, classes CSS "field
-                       field-full", deux tirets d'origine, un seul ici).
-                       field-full omis ici (Grid.ColumnSpan=2 n'aurait aucun
-                       effet hors d'un Grid : identity-header est un simple
-                       bloc, pas .settings-content ni .form-grid — même
-                       constat que le CSS source, où field-full ne s'active
-                       QUE dans un display:grid, donc no-op ici aussi dans le
-                       navigateur). 4 cases INERTES (brief H1, décision 2 :
-                       dépendent du logo, lui-même inerte), toutes cochées
-                       par défaut. -->
-                  <controls:Field Label="Afficher le logo sur">
-                    <WrapPanel Classes="role-grid">
-                      <CheckBox IsChecked="True"><TextBlock Classes="small" Text="Bulletin" /></CheckBox>
-                      <CheckBox IsChecked="True"><TextBlock Classes="small" Text="Reçu" /></CheckBox>
-                      <CheckBox IsChecked="True"><TextBlock Classes="small" Text="Carte scolaire" /></CheckBox>
-                      <CheckBox IsChecked="True"><TextBlock Classes="small" Text="Certificat" /></CheckBox>
-                    </WrapPanel>
-                  </controls:Field>
-
                   <!-- Numéro d'agrément (:121). -->
                   <controls:Field Label="Numéro d'agrément">
                     <TextBox Text="{Binding NumeroAgrement}" PlaceholderText="ex. MEP/A-2019-00214" />
@@ -386,75 +353,35 @@
                   <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom de l'établissement">
                     <TextBox Text="{Binding NomEtablissement}" />
                   </controls:Field>
-                  <!-- Code établissement (:126, disabled natif HTML) :
-                       IsEnabled=False rend ce champ inerte pour de bon (ne
-                       peut jamais produire de "modification") -> littéral
-                       directement dans la vue, pas de propriété ViewModel,
-                       même choix que le "Zaki" désactivé d'EtatsView. -->
-                  <controls:Field Grid.Column="1" Grid.Row="0" Label="Code établissement">
-                    <TextBox Text="NE-NIA-00214" IsEnabled="False" />
-                  </controls:Field>
 
-                  <!-- Secteur (:127-134, JS :594-599) : field SIMPLE dans le
-                       HTML (pas de classe field-full ici) — respecté à la
-                       lettre malgré le paragraphe d'aide qui suggère
-                       visuellement la pleine largeur (brief H1 : ne pas
-                       ajouter field-full que le HTML ne pose pas).
-                       SegmentedControl : 2 Button Classes="secondary sm"
+                  <!-- Secteur : SegmentedControl à 2 Button "secondary sm"
                        côte à côte, coins/chevauchement traités par instance
-                       (CornerRadius/Margin -1), EXACTEMENT le patron déjà
-                       posé par AppelLigne.DefinirPresenceCommand
-                       (PresencesView, Phase F2) et resultat-group
-                       (ExamensView, Phase F4) — pas de nouveau Style
-                       ".btn-group" partagé pour seulement 2 boutons toujours
-                       dans le même ordre. Classes.pressed="{Binding
+                       (CornerRadius/Margin -1), même patron que
+                       AppelLigne.DefinirPresenceCommand (PresencesView) et
+                       resultat-group (ExamensView). Classes.pressed="{Binding
                        SecteurEstPublic}" réutilise le Style
-                       "^.secondary.pressed" déjà existant
-                       (Resources/Controls/Button.axaml:134-138, premier
-                       consommateur : presence-group) plutôt que d'en poser
-                       un nouveau ".active" comme l'envisageait le brief à
-                       titre d'exemple — même rendu visuel exact
-                       ([aria-pressed=true].btn.secondary, design-system.css:
-                       252), zéro code ajouté. Commande RelayCommand sans
-                       paramètre (DefinirSecteurPublicCommand/
-                       DefinirSecteurPriveCommand) plutôt qu'un binding
-                       bidirectionnel bool<->string : plus simple à lire pour
-                       un choix binaire, même esprit que
-                       DefinirPresenceCommand mais réduit à 2 états. -->
-                  <controls:Field Grid.Column="0" Grid.Row="1" Label="Secteur"
+                       "^.secondary.pressed" (Resources/Controls/Button.axaml). -->
+                  <controls:Field Grid.Column="1" Grid.Row="0" Label="Secteur"
                                   Help="Défini à la création de l'établissement — contactez le support pour le modifier. Détermine les grilles tarifaires applicables (voir l'onglet « Frais de scolarité »).">
                     <controls:Badge Content="{Binding SecteurLibelle}" HorizontalAlignment="Left"
                                      Background="{DynamicResource SageTintBrush}" Foreground="{DynamicResource Sage700Brush}" />
                   </controls:Field>
 
-                  <!-- Pays (:135-137) : une seule option ("Niger") -> jamais
-                       une vraie sélection possible, littéral SelectedIndex=0
-                       sans propriété ViewModel (même raisonnement que Code
-                       établissement ci-dessus : rien ne peut jamais changer
-                       ici). Pas "disabled" dans le HTML source, donc pas
-                       IsEnabled=False non plus : juste un ComboBox normal à
-                       une seule entrée. -->
-                  <controls:Field Grid.Column="1" Grid.Row="1" Label="Pays">
-                    <ComboBox SelectedIndex="0" HorizontalAlignment="Stretch">
-                      <ComboBoxItem Content="Niger" />
-                    </ComboBox>
-                  </controls:Field>
-
-                  <controls:Field Grid.Column="0" Grid.Row="2" Label="Ville">
+                  <controls:Field Grid.Column="0" Grid.Row="1" Label="Ville">
                     <TextBox Text="{Binding Ville}" />
                   </controls:Field>
-                  <controls:Field Grid.Column="1" Grid.Row="2" Label="Téléphone">
+                  <controls:Field Grid.Column="1" Grid.Row="1" Label="Téléphone">
                     <TextBox Text="{Binding Telephone}" />
                   </controls:Field>
 
-                  <controls:Field Grid.Column="0" Grid.Row="3" Label="Email">
+                  <controls:Field Grid.Column="0" Grid.Row="2" Label="Email">
                     <TextBox Text="{Binding Email}" />
                   </controls:Field>
-                  <controls:Field Grid.Column="1" Grid.Row="3" Label="Signataire des documents">
+                  <controls:Field Grid.Column="1" Grid.Row="2" Label="Signataire des documents">
                     <TextBox Text="{Binding Signataire}" />
                   </controls:Field>
 
-                  <controls:Field Grid.Column="0" Grid.Row="4" Label="Fonction du signataire">
+                  <controls:Field Grid.Column="0" Grid.Row="3" Label="Fonction du signataire">
                     <TextBox Text="{Binding FonctionSignataire}" />
                   </controls:Field>
 
@@ -474,7 +401,7 @@
                        (valeurs propres à CETTE rangée, différentes de
                        .role-grid ci-dessus qui vaut Space5/Space1 — pas la
                        même classe, pas le même Style partagé). -->
-                  <Border Classes="field-full" Grid.Row="5">
+                  <Border Classes="field-full" Grid.Row="4">
                     <StackPanel Spacing="{DynamicResource Space1}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
                         <TextBlock Text="Cycles proposés"
@@ -505,7 +432,7 @@
                   <!-- Types d'enseignement actifs : activation réelle et
                        définitive (aucun endpoint de désactivation) — une
                        fois cochée, la case reste cochée et désactivée. -->
-                  <Border Classes="field-full" Grid.Row="6">
+                  <Border Classes="field-full" Grid.Row="5">
                     <StackPanel Spacing="{DynamicResource Space1}">
                       <TextBlock Text="Types d'enseignement actifs"
                                  FontSize="{DynamicResource TextSm}"

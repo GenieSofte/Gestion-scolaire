@@ -30,29 +30,30 @@ namespace GenieSoft.Client.ViewModels.Parametres;
 /// </summary>
 public partial class ParametresViewModel : ViewModelBase
 {
-    // ---------- Navigation verticale des paramètres (parametres.css:12-24) ----------
+    // ---------- Navigation verticale des paramètres ----------
     //
-    // SettingsNav (voir ParametresView.axaml) est un ListBox à sélection
-    // unique, page-scoped : OngletActif est l'index sélectionné (0=Général,
-    // 1=Académique, 2=Frais de scolarité, 3=Sécurité, 4=Apparence, même
-    // ordre que les 5 boutons de parametres.html:87-91). Les 5 propriétés
-    // OngletEst* ci-dessous sont recalculées à chaque changement — elles
-    // pilotent l'IsVisible de chacun des 5 panneaux de contenu
-    // (parametres.html:96/156/284/351/395, attribut "hidden" HTML), sans
-    // qu'aucun converter int->bool générique ne soit nécessaire. H2-H4
-    // n'ont qu'à lier leur contenu à la propriété OngletEst* déjà posée ici,
-    // jamais à réinventer la mécanique de sélection.
+    // Réorganisée le 2026-09-21 (recommandation UX/UI validée) : les 5
+    // onglets se répartissent en 2 groupes visuellement séparés — les
+    // réglages d'ÉTABLISSEMENT (Identité, Académique, Frais de scolarité,
+    // partagés par tout le monde) et ceux de CE POSTE (Compte et sécurité,
+    // Apparence, propres à cette machine/cet utilisateur). OngletCle
+    // (string) remplace l'ancien index entier : chaque item de nav est
+    // désormais un bouton (SelectionnerOngletCommand) plutôt qu'un
+    // ListBoxItem, ce qui permet d'intercaler librement des en-têtes de
+    // groupe sans décaler d'index. Les 5 propriétés OngletEst* ci-dessous
+    // gardent leur nom (pilotent déjà l'IsVisible des 5 panneaux) pour ne
+    // rien casser côté vue.
 
     [ObservableProperty]
-    public partial int OngletActif { get; set; }
+    public partial string OngletCle { get; set; } = "general";
 
-    public bool OngletEstGeneral => OngletActif == 0;
-    public bool OngletEstAcademique => OngletActif == 1;
-    public bool OngletEstFrais => OngletActif == 2;
-    public bool OngletEstSecurite => OngletActif == 3;
-    public bool OngletEstApparence => OngletActif == 4;
+    public bool OngletEstGeneral => OngletCle == "general";
+    public bool OngletEstAcademique => OngletCle == "academique";
+    public bool OngletEstFrais => OngletCle == "frais";
+    public bool OngletEstSecurite => OngletCle == "securite";
+    public bool OngletEstApparence => OngletCle == "apparence";
 
-    partial void OnOngletActifChanged(int value)
+    partial void OnOngletCleChanged(string value)
     {
         OnPropertyChanged(nameof(OngletEstGeneral));
         OnPropertyChanged(nameof(OngletEstAcademique));
@@ -60,6 +61,9 @@ public partial class ParametresViewModel : ViewModelBase
         OnPropertyChanged(nameof(OngletEstSecurite));
         OnPropertyChanged(nameof(OngletEstApparence));
     }
+
+    [RelayCommand]
+    private void SelectionnerOnglet(string cle) => OngletCle = cle;
 
     // ---------- Identité de l'établissement (parametres.html:96-153) ----------
     //

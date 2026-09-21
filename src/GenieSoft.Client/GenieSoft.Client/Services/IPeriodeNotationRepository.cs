@@ -5,11 +5,14 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>Abstraction de lecture des périodes de notation, portée
-/// aujourd'hui par <see cref="ServicePeriodesNotation"/> (appel HTTP réel).
-/// Lecture seule ici : leur gestion (créer/clôturer) relève des Paramètres
-/// académiques, hors périmètre de l'écran Notes.</summary>
+/// <summary>Abstraction des périodes de notation, portée aujourd'hui par
+/// <see cref="ServicePeriodesNotation"/> (appel HTTP réel). La création a
+/// été ajoutée le 2026-09-21 (refonte Paramètres, onglet Académique) —
+/// aucune modification/clôture n'existe côté serveur, une période créée
+/// garde ses dates.</summary>
 public interface IPeriodeNotationRepository
 {
     Task<IReadOnlyList<PeriodeNotationApiDto>> ObtenirPeriodesNotationAsync(CancellationToken ct);
+
+    Task<Guid> CreerPeriodeNotationAsync(CreerPeriodeNotationApiRequest requete, CancellationToken ct);
 }

@@ -23,6 +23,11 @@ public sealed class EtablissementConfiguration : IEntityTypeConfiguration<Etabli
         builder.Property(e => e.NomSignataire).HasColumnName("nom_signataire").HasMaxLength(200);
         builder.Property(e => e.FonctionSignataire).HasColumnName("fonction_signataire").HasMaxLength(200);
         builder.Property(e => e.NumeroAgrement).HasColumnName("numero_agrement").HasMaxLength(100);
+        builder.Property(e => e.SeuilMoyennePassage).HasColumnName("seuil_moyenne_passage").HasColumnType("decimal(4,2)").IsRequired();
+        builder.Property(e => e.DelaiJustificationAbsenceJours).HasColumnName("delai_justification_absence_jours").IsRequired();
+        builder.Property(e => e.CapaciteMaxClasse).HasColumnName("capacite_max_classe").IsRequired();
+        builder.Property(e => e.BlocageBulletinSiImpaye).HasColumnName("blocage_bulletin_si_impaye").IsRequired();
+        builder.Property(e => e.GenerationMatriculeAutomatique).HasColumnName("generation_matricule_automatique").IsRequired();
         builder.Property(e => e.Version).HasColumnName("version").IsConcurrencyToken();
         builder.Property(e => e.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(e => e.DateModification).HasColumnName("date_modification");

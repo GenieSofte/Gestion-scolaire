@@ -5,12 +5,15 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>Abstraction de lecture des types d'évaluation (Interrogation,
-/// Devoir, Composition, Examen…), portée aujourd'hui par
-/// <see cref="ServiceTypesEvaluation"/> (appel HTTP réel). Lecture seule ici
-/// : leur gestion (créer/modifier/archiver) relève des Paramètres
-/// académiques, hors périmètre de l'écran Notes.</summary>
+/// <summary>Abstraction des types d'évaluation (Interrogation, Devoir,
+/// Composition, Examen…), portée aujourd'hui par
+/// <see cref="ServiceTypesEvaluation"/> (appel HTTP réel). La création a été
+/// ajoutée le 2026-09-21 (refonte Paramètres, onglet Académique) — aucune
+/// suppression n'existe côté serveur, un type d'évaluation créé reste
+/// définitivement disponible.</summary>
 public interface ITypeEvaluationRepository
 {
     Task<IReadOnlyList<TypeEvaluationApiDto>> ObtenirTypesEvaluationAsync(CancellationToken ct);
+
+    Task<Guid> CreerTypeEvaluationAsync(CreerTypeEvaluationApiRequest requete, CancellationToken ct);
 }

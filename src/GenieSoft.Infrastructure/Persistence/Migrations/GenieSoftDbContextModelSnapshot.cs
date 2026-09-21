@@ -1227,6 +1227,14 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("actif");
 
+                    b.Property<bool>("BlocageBulletinSiImpaye")
+                        .HasColumnType("boolean")
+                        .HasColumnName("blocage_bulletin_si_impaye");
+
+                    b.Property<int>("CapaciteMaxClasse")
+                        .HasColumnType("integer")
+                        .HasColumnName("capacite_max_classe");
+
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_creation");
@@ -1234,6 +1242,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("DateModification")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
+
+                    b.Property<int>("DelaiJustificationAbsenceJours")
+                        .HasColumnType("integer")
+                        .HasColumnName("delai_justification_absence_jours");
 
                     b.Property<string>("Email")
                         .HasMaxLength(200)
@@ -1244,6 +1256,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("fonction_signataire");
+
+                    b.Property<bool>("GenerationMatriculeAutomatique")
+                        .HasColumnType("boolean")
+                        .HasColumnName("generation_matricule_automatique");
 
                     b.Property<string>("LogoUrl")
                         .HasColumnType("text")
@@ -1279,6 +1295,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("secteur");
+
+                    b.Property<decimal>("SeuilMoyennePassage")
+                        .HasColumnType("decimal(4,2)")
+                        .HasColumnName("seuil_moyenne_passage");
 
                     b.Property<string>("Telephone")
                         .HasMaxLength(30)
@@ -3981,6 +4001,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             Module = "grille_tarifaire"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000134"),
+                            Action = "consulter",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "journal_audit"
                         });
                 });
 
@@ -5455,6 +5484,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000133"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000134"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000134"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         });
                 });

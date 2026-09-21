@@ -19,6 +19,8 @@ public sealed class ObtenirEtablissementHandler : IRequestHandler<ObtenirEtablis
         return new EtablissementDto(
             etablissement.Id, etablissement.Nom, etablissement.Secteur, etablissement.Ville, etablissement.Region,
             etablissement.Telephone, etablissement.Email, etablissement.LogoUrl, etablissement.NomSignataire,
-            etablissement.FonctionSignataire, etablissement.NumeroAgrement);
+            etablissement.FonctionSignataire, etablissement.NumeroAgrement,
+            etablissement.SeuilMoyennePassage, etablissement.DelaiJustificationAbsenceJours, etablissement.CapaciteMaxClasse,
+            etablissement.BlocageBulletinSiImpaye, etablissement.GenerationMatriculeAutomatique);
     }
 }

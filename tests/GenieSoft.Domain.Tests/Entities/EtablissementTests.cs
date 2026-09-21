@@ -68,4 +68,40 @@ public class EtablissementTests
 
         Assert.Equal(Secteur.Public, etablissement.Secteur);
     }
+
+    [Fact]
+    public void ModifierParametresAcademiques_met_a_jour_les_champs()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);
+        var maintenant = new DateTime(2026, 9, 21, 10, 0, 0, DateTimeKind.Utc);
+
+        etablissement.ModifierParametresAcademiques(12m, 7, 45, false, false, maintenant);
+
+        Assert.Equal(12m, etablissement.SeuilMoyennePassage);
+        Assert.Equal(7, etablissement.DelaiJustificationAbsenceJours);
+        Assert.Equal(45, etablissement.CapaciteMaxClasse);
+        Assert.False(etablissement.BlocageBulletinSiImpaye);
+        Assert.False(etablissement.GenerationMatriculeAutomatique);
+        Assert.Equal(maintenant, etablissement.DateModification);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(21)]
+    public void ModifierParametresAcademiques_refuse_un_seuil_hors_de_0_a_20(decimal seuilInvalide)
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);
+
+        Assert.Throws<DomainException>(() =>
+            etablissement.ModifierParametresAcademiques(seuilInvalide, 5, 60, true, true, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void ModifierParametresAcademiques_refuse_une_capacite_de_classe_nulle_ou_negative()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);
+
+        Assert.Throws<DomainException>(() =>
+            etablissement.ModifierParametresAcademiques(10m, 5, 0, true, true, DateTime.UtcNow));
+    }
 }

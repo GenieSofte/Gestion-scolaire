@@ -256,6 +256,13 @@ public partial class MainViewModel : ViewModelBase
             ["statistiques"] = TrouverEcran("Statistiques"),
             ["utilisateurs"] = TrouverEcran("Utilisateurs"),
             ["parametres"] = TrouverEcran("Paramètres"),
+            // Rebranchement du 2026-09-21 (refonte Paramètres) : le bouton
+            // "Consulter" de l'onglet Sécurité navigue enfin réellement vers
+            // cet écran (jusqu'ici accessible seulement via son item de nav
+            // dédié, sans lien entrant depuis Paramètres malgré l'intention
+            // d'origine du prototype — voir le commentaire de "Journal
+            // d'audit" ci-dessous).
+            ["journal-audit"] = TrouverEcran("Journal d'audit"),
             // Clés supplémentaires, pas des sections de sidebar : le bouton
             // "Nouveau X" d'un écran de liste (IDemandeNavigation) demande
             // par ces clés, jamais un nav-item — voir OnEcranActuelChanged.

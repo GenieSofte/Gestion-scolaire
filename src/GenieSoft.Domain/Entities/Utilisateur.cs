@@ -65,6 +65,16 @@ public sealed class Utilisateur : EntiteEtablissement
         MarquerModifie(maintenant);
     }
 
+    public void ChangerMotDePasse(string nouveauHash, DateTime maintenant)
+    {
+        if (string.IsNullOrWhiteSpace(nouveauHash))
+            throw new DomainException("Le mot de passe est obligatoire.");
+
+        MotDePasseHash = nouveauHash;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
     public void Desactiver(DateTime maintenant)
     {
         Actif = false;

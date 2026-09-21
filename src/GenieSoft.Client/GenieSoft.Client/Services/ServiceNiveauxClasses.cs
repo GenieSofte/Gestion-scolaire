@@ -10,6 +10,9 @@ namespace GenieSoft.Client.Services;
 /// <summary>Un niveau de classe tel que renvoyé par GET /api/niveaux-classes.</summary>
 public sealed record NiveauClasseApiDto(Guid Id, string Nom, CycleApi Cycle);
 
+/// <summary>Corps de la requête POST /api/niveaux-classes.</summary>
+public sealed record CreerNiveauClasseApiRequest(string Nom, CycleApi Cycle);
+
 /// <summary>Appelle les endpoints de gestion des niveaux de classe de l'Api GénieSoft.</summary>
 public sealed class ServiceNiveauxClasses : ServiceApiBase, INiveauClasseRepository
 {
@@ -25,5 +28,17 @@ public sealed class ServiceNiveauxClasses : ServiceApiBase, INiveauClasseReposit
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<NiveauClasseApiDto>>(cancellationToken: ct) ?? [];
+    }
+
+    public async Task<Guid> CreerNiveauClasseAsync(CreerNiveauClasseApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, "api/niveaux-classes");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
     }
 }
