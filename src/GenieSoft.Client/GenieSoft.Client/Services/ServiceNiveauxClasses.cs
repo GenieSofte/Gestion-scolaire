@@ -13,6 +13,9 @@ public sealed record NiveauClasseApiDto(Guid Id, string Nom, CycleApi Cycle);
 /// <summary>Corps de la requête POST /api/niveaux-classes.</summary>
 public sealed record CreerNiveauClasseApiRequest(string Nom, CycleApi Cycle);
 
+/// <summary>Corps de la requête PUT /api/niveaux-classes/{id}.</summary>
+public sealed record ModifierNiveauClasseApiRequest(string Nom);
+
 /// <summary>Appelle les endpoints de gestion des niveaux de classe de l'Api GénieSoft.</summary>
 public sealed class ServiceNiveauxClasses : ServiceApiBase, INiveauClasseRepository
 {
@@ -40,5 +43,24 @@ public sealed class ServiceNiveauxClasses : ServiceApiBase, INiveauClasseReposit
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+
+    public async Task ModifierNiveauClasseAsync(Guid niveauClasseId, ModifierNiveauClasseApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Put, $"api/niveaux-classes/{niveauClasseId}");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    public async Task ArchiverNiveauClasseAsync(Guid niveauClasseId, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Delete, $"api/niveaux-classes/{niveauClasseId}");
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
 }

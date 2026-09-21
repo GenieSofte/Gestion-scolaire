@@ -13,6 +13,9 @@ public sealed record AnneeScolaireApiDto(Guid Id, string Libelle, DateTime DateD
 /// <summary>Corps de la requête POST /api/annees-scolaires.</summary>
 public sealed record CreerAnneeScolaireApiRequest(string Libelle, DateTime DateDebut, DateTime DateFin);
 
+/// <summary>Corps de la requête PUT /api/annees-scolaires/{id}.</summary>
+public sealed record ModifierAnneeScolaireApiRequest(string Libelle, DateTime DateDebut, DateTime DateFin);
+
 /// <summary>Appelle les endpoints de gestion des années scolaires de l'Api GénieSoft.</summary>
 public sealed class ServiceAnneesScolaires : ServiceApiBase, IAnneeScolaireRepository
 {
@@ -40,5 +43,24 @@ public sealed class ServiceAnneesScolaires : ServiceApiBase, IAnneeScolaireRepos
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+
+    public async Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Put, $"api/annees-scolaires/{anneeScolaireId}");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    public async Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Delete, $"api/annees-scolaires/{anneeScolaireId}");
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
 }

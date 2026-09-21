@@ -16,4 +16,8 @@ public interface IAnneeScolaireRepository
     Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct);
 
     Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct);
+
+    Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct);
+
+    Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct);
 }

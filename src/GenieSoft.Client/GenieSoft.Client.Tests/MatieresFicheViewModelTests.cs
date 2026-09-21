@@ -57,6 +57,8 @@ public class MatieresFicheViewModelTests
         public Task<IReadOnlyList<NiveauClasseApiDto>> ObtenirNiveauxClassesAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<NiveauClasseApiDto>>([new NiveauClasseApiDto(IdNiveauSixieme, "6ème", CycleApi.College)]);
         public Task<Guid> CreerNiveauClasseAsync(CreerNiveauClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierNiveauClasseAsync(Guid niveauClasseId, ModifierNiveauClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverNiveauClasseAsync(Guid niveauClasseId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeAnneeScolaireRepository : IAnneeScolaireRepository
@@ -69,6 +71,8 @@ public class MatieresFicheViewModelTests
                 new AnneeScolaireApiDto(IdAnneeEnCours, "Année en cours", DateTime.Today.AddMonths(-3), DateTime.Today.AddMonths(9)),
             ]);
         public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeAffectationRepository : IAffectationEnseignantRepository

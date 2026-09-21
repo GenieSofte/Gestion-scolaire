@@ -16,12 +16,17 @@ public sealed record GrilleTarifaireApiDto(
 /// <summary>Corps de la requête POST /api/grilles-tarifaires.</summary>
 public sealed record CreerGrilleTarifaireApiRequest(Guid TypeFraisId, Guid PeriodeFraisId, SecteurApi Secteur, TypeEnseignementApi TypeEnseignement, decimal Montant);
 
+/// <summary>Corps de la requête PUT /api/grilles-tarifaires/{id}.</summary>
+public sealed record ModifierGrilleTarifaireApiRequest(decimal Montant);
+
 /// <summary>Abstraction des opérations sur la grille tarifaire de l'établissement,
 /// portée aujourd'hui par <see cref="ServiceGrillesTarifaires"/> (appel HTTP réel).</summary>
 public interface IGrilleTarifaireRepository
 {
     Task<IReadOnlyList<GrilleTarifaireApiDto>> ObtenirGrillesTarifairesAsync(CancellationToken ct);
     Task<Guid> CreerGrilleTarifaireAsync(CreerGrilleTarifaireApiRequest requete, CancellationToken ct);
+    Task ModifierGrilleTarifaireAsync(Guid grilleTarifaireId, ModifierGrilleTarifaireApiRequest requete, CancellationToken ct);
+    Task ArchiverGrilleTarifaireAsync(Guid grilleTarifaireId, CancellationToken ct);
 }
 
 /// <summary>Appelle les endpoints de gestion de la grille tarifaire de l'Api GénieSoft.</summary>
@@ -48,5 +53,24 @@ public sealed class ServiceGrillesTarifaires : ServiceApiBase, IGrilleTarifaireR
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+
+    public async Task ModifierGrilleTarifaireAsync(Guid grilleTarifaireId, ModifierGrilleTarifaireApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Put, $"api/grilles-tarifaires/{grilleTarifaireId}");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    public async Task ArchiverGrilleTarifaireAsync(Guid grilleTarifaireId, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Delete, $"api/grilles-tarifaires/{grilleTarifaireId}");
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
 }

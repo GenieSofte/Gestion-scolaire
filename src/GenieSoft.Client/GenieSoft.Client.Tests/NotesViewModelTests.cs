@@ -57,6 +57,8 @@ public class NotesViewModelTests
         public Task<IReadOnlyList<PeriodeNotationApiDto>> ObtenirPeriodesNotationAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<PeriodeNotationApiDto>>([new PeriodeNotationApiDto(IdPeriode, IdAnnee, "Trimestre 1", DateTime.Today.AddMonths(-1), DateTime.Today.AddMonths(2), false, true)]);
         public Task<Guid> CreerPeriodeNotationAsync(CreerPeriodeNotationApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierPeriodeNotationAsync(Guid periodeNotationId, ModifierPeriodeNotationApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverPeriodeNotationAsync(Guid periodeNotationId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeAffectationRepository : IAffectationEnseignantRepository
@@ -128,6 +130,8 @@ public class NotesViewModelTests
         public Task<IReadOnlyList<TypeEvaluationApiDto>> ObtenirTypesEvaluationAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<TypeEvaluationApiDto>>([new TypeEvaluationApiDto(Guid.NewGuid(), "DEVOIR", "Devoir", true)]);
         public Task<Guid> CreerTypeEvaluationAsync(CreerTypeEvaluationApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierTypeEvaluationAsync(Guid typeEvaluationId, ModifierTypeEvaluationApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverTypeEvaluationAsync(Guid typeEvaluationId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeEnseignantRepository : IEnseignantRepository

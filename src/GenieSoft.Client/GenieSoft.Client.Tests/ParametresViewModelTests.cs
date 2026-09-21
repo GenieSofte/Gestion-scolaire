@@ -60,6 +60,19 @@ public class ParametresViewModelTests
             Annees.Add(dto);
             return Task.FromResult(dto.Id);
         }
+
+        public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct)
+        {
+            var index = Annees.FindIndex(a => a.Id == anneeScolaireId);
+            Annees[index] = new AnneeScolaireApiDto(anneeScolaireId, requete.Libelle, requete.DateDebut, requete.DateFin);
+            return Task.CompletedTask;
+        }
+
+        public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct)
+        {
+            Annees.RemoveAll(a => a.Id == anneeScolaireId);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FakePeriodeNotationRepository : IPeriodeNotationRepository
@@ -74,6 +87,20 @@ public class ParametresViewModelTests
             var dto = new PeriodeNotationApiDto(Guid.NewGuid(), requete.AnneeScolaireId, requete.Nom, requete.DateDebut, requete.DateFin, false, false);
             Periodes.Add(dto);
             return Task.FromResult(dto.Id);
+        }
+
+        public Task ModifierPeriodeNotationAsync(Guid periodeNotationId, ModifierPeriodeNotationApiRequest requete, CancellationToken ct)
+        {
+            var index = Periodes.FindIndex(p => p.Id == periodeNotationId);
+            var existante = Periodes[index];
+            Periodes[index] = existante with { Nom = requete.Nom, DateDebut = requete.DateDebut, DateFin = requete.DateFin };
+            return Task.CompletedTask;
+        }
+
+        public Task ArchiverPeriodeNotationAsync(Guid periodeNotationId, CancellationToken ct)
+        {
+            Periodes.RemoveAll(p => p.Id == periodeNotationId);
+            return Task.CompletedTask;
         }
     }
 
@@ -90,6 +117,19 @@ public class ParametresViewModelTests
             Niveaux.Add(dto);
             return Task.FromResult(dto.Id);
         }
+
+        public Task ModifierNiveauClasseAsync(Guid niveauClasseId, ModifierNiveauClasseApiRequest requete, CancellationToken ct)
+        {
+            var index = Niveaux.FindIndex(n => n.Id == niveauClasseId);
+            Niveaux[index] = Niveaux[index] with { Nom = requete.Nom };
+            return Task.CompletedTask;
+        }
+
+        public Task ArchiverNiveauClasseAsync(Guid niveauClasseId, CancellationToken ct)
+        {
+            Niveaux.RemoveAll(n => n.Id == niveauClasseId);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FakeTypeEvaluationRepository : ITypeEvaluationRepository
@@ -104,6 +144,19 @@ public class ParametresViewModelTests
             var dto = new TypeEvaluationApiDto(Guid.NewGuid(), requete.Code, requete.Libelle, Systeme: false);
             Types.Add(dto);
             return Task.FromResult(dto.Id);
+        }
+
+        public Task ModifierTypeEvaluationAsync(Guid typeEvaluationId, ModifierTypeEvaluationApiRequest requete, CancellationToken ct)
+        {
+            var index = Types.FindIndex(t => t.Id == typeEvaluationId);
+            Types[index] = Types[index] with { Code = requete.Code, Libelle = requete.Libelle };
+            return Task.CompletedTask;
+        }
+
+        public Task ArchiverTypeEvaluationAsync(Guid typeEvaluationId, CancellationToken ct)
+        {
+            Types.RemoveAll(t => t.Id == typeEvaluationId);
+            return Task.CompletedTask;
         }
     }
 
@@ -174,6 +227,19 @@ public class ParametresViewModelTests
             Filieres.Add(dto);
             return Task.FromResult(dto.Id);
         }
+
+        public Task ModifierFiliereAsync(Guid filiereId, ModifierFiliereApiRequest requete, CancellationToken ct)
+        {
+            var index = Filieres.FindIndex(f => f.Id == filiereId);
+            Filieres[index] = Filieres[index] with { Nom = requete.Nom };
+            return Task.CompletedTask;
+        }
+
+        public Task ArchiverFiliereAsync(Guid filiereId, CancellationToken ct)
+        {
+            Filieres.RemoveAll(f => f.Id == filiereId);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FakeTypeFraisRepository : ITypeFraisRepository
@@ -202,6 +268,19 @@ public class ParametresViewModelTests
             var dto = new GrilleTarifaireApiDto(Guid.NewGuid(), requete.TypeFraisId, "Scolarité", requete.PeriodeFraisId, "Annuel", requete.Secteur, requete.TypeEnseignement, requete.Montant);
             Grilles.Add(dto);
             return Task.FromResult(dto.Id);
+        }
+
+        public Task ModifierGrilleTarifaireAsync(Guid grilleTarifaireId, ModifierGrilleTarifaireApiRequest requete, CancellationToken ct)
+        {
+            var index = Grilles.FindIndex(g => g.Id == grilleTarifaireId);
+            Grilles[index] = Grilles[index] with { Montant = requete.Montant };
+            return Task.CompletedTask;
+        }
+
+        public Task ArchiverGrilleTarifaireAsync(Guid grilleTarifaireId, CancellationToken ct)
+        {
+            Grilles.RemoveAll(g => g.Id == grilleTarifaireId);
+            return Task.CompletedTask;
         }
     }
 

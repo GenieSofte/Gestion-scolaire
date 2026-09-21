@@ -71,6 +71,8 @@ public class MatieresListeViewModelTests
                 new NiveauClasseApiDto(IdNiveauTerminale, "Terminale", CycleApi.Lycee),
             ]);
         public Task<Guid> CreerNiveauClasseAsync(CreerNiveauClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierNiveauClasseAsync(Guid niveauClasseId, ModifierNiveauClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverNiveauClasseAsync(Guid niveauClasseId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeAffectationRepository : IAffectationEnseignantRepository

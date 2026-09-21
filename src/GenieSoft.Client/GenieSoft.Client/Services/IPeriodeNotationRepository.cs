@@ -15,4 +15,8 @@ public interface IPeriodeNotationRepository
     Task<IReadOnlyList<PeriodeNotationApiDto>> ObtenirPeriodesNotationAsync(CancellationToken ct);
 
     Task<Guid> CreerPeriodeNotationAsync(CreerPeriodeNotationApiRequest requete, CancellationToken ct);
+
+    Task ModifierPeriodeNotationAsync(Guid periodeNotationId, ModifierPeriodeNotationApiRequest requete, CancellationToken ct);
+
+    Task ArchiverPeriodeNotationAsync(Guid periodeNotationId, CancellationToken ct);
 }

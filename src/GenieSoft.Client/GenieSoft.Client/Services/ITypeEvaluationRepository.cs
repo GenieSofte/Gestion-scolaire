@@ -16,4 +16,8 @@ public interface ITypeEvaluationRepository
     Task<IReadOnlyList<TypeEvaluationApiDto>> ObtenirTypesEvaluationAsync(CancellationToken ct);
 
     Task<Guid> CreerTypeEvaluationAsync(CreerTypeEvaluationApiRequest requete, CancellationToken ct);
+
+    Task ModifierTypeEvaluationAsync(Guid typeEvaluationId, ModifierTypeEvaluationApiRequest requete, CancellationToken ct);
+
+    Task ArchiverTypeEvaluationAsync(Guid typeEvaluationId, CancellationToken ct);
 }

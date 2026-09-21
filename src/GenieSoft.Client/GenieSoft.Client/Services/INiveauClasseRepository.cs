@@ -14,4 +14,8 @@ public interface INiveauClasseRepository
     Task<IReadOnlyList<NiveauClasseApiDto>> ObtenirNiveauxClassesAsync(CancellationToken ct);
 
     Task<Guid> CreerNiveauClasseAsync(CreerNiveauClasseApiRequest requete, CancellationToken ct);
+
+    Task ModifierNiveauClasseAsync(Guid niveauClasseId, ModifierNiveauClasseApiRequest requete, CancellationToken ct);
+
+    Task ArchiverNiveauClasseAsync(Guid niveauClasseId, CancellationToken ct);
 }
