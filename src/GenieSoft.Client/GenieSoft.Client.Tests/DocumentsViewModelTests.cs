@@ -63,11 +63,13 @@ public class DocumentsViewModelTests
     private sealed class FakePeriodeNotationRepository : IPeriodeNotationRepository
     {
         public Task<IReadOnlyList<PeriodeNotationApiDto>> ObtenirPeriodesNotationAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<PeriodeNotationApiDto>>([Periode]);
+        public Task<Guid> CreerPeriodeNotationAsync(CreerPeriodeNotationApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeAnneeScolaireRepository : IAnneeScolaireRepository
     {
         public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>([Annee]);
+        public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeDocumentGenereRepository(IReadOnlyList<DocumentGenereApiDto> documents) : IDocumentGenereRepository

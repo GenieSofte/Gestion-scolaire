@@ -32,6 +32,7 @@ public class ExamensViewModelTests
     private sealed class FakeAnneeScolaireRepository : IAnneeScolaireRepository
     {
         public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>([Annee]);
+        public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeClasseRepository : IClasseRepository

@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
+using GenieSoft.Client.Configuration;
 using GenieSoft.Client.ViewModels;
 using GenieSoft.Client.Views;
 
@@ -15,6 +17,8 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        AppliquerThemePersiste();
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.MainWindow = new MainWindow
@@ -42,5 +46,20 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>Applique le thème choisi dans Paramètres → Apparence, persisté
+    /// dans "preferences.json" (voir <see cref="PreferencesLocales"/>) — dès
+    /// le démarrage, pas seulement quand l'utilisateur revisite l'écran
+    /// Paramètres (2026-09-21).</summary>
+    private static void AppliquerThemePersiste()
+    {
+        var theme = PreferencesLocales.Charger().Theme;
+        Current!.RequestedThemeVariant = theme switch
+        {
+            "light" => ThemeVariant.Light,
+            "dark" => ThemeVariant.Dark,
+            _ => ThemeVariant.Default,
+        };
     }
 }

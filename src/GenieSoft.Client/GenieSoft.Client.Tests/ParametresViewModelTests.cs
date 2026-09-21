@@ -27,9 +27,10 @@ public class ParametresViewModelTests
     {
         public EtablissementApiDto Etablissement { get; set; } = new(
             Guid.NewGuid(), "Complexe Scolaire Le Sahel", SecteurApi.Prive, "Niamey", null, "+22790000000", "contact@sahel.ne",
-            null, "Amadou Sahel", "Directeur", "AG-2026-001");
+            null, "Amadou Sahel", "Directeur", "AG-2026-001", 10m, 5, 60, true, true);
 
         public ModifierIdentiteEtablissementApiRequest? DerniereModification { get; private set; }
+        public ModifierParametresAcademiquesEtablissementApiRequest? DerniereModificationAcademique { get; private set; }
 
         public Task<EtablissementApiDto> ObtenirEtablissementAsync(CancellationToken ct) => Task.FromResult(Etablissement);
 
@@ -38,6 +39,94 @@ public class ParametresViewModelTests
             DerniereModification = requete;
             return Task.CompletedTask;
         }
+
+        public Task ModifierParametresAcademiquesAsync(ModifierParametresAcademiquesEtablissementApiRequest requete, CancellationToken ct)
+        {
+            DerniereModificationAcademique = requete;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeAnneeScolaireRepository : IAnneeScolaireRepository
+    {
+        public List<AnneeScolaireApiDto> Annees { get; } = [];
+
+        public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>(Annees.ToList());
+
+        public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct)
+        {
+            var dto = new AnneeScolaireApiDto(Guid.NewGuid(), requete.Libelle, requete.DateDebut, requete.DateFin);
+            Annees.Add(dto);
+            return Task.FromResult(dto.Id);
+        }
+    }
+
+    private sealed class FakePeriodeNotationRepository : IPeriodeNotationRepository
+    {
+        public List<PeriodeNotationApiDto> Periodes { get; } = [];
+
+        public Task<IReadOnlyList<PeriodeNotationApiDto>> ObtenirPeriodesNotationAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<PeriodeNotationApiDto>>(Periodes.ToList());
+
+        public Task<Guid> CreerPeriodeNotationAsync(CreerPeriodeNotationApiRequest requete, CancellationToken ct)
+        {
+            var dto = new PeriodeNotationApiDto(Guid.NewGuid(), requete.AnneeScolaireId, requete.Nom, requete.DateDebut, requete.DateFin, false, false);
+            Periodes.Add(dto);
+            return Task.FromResult(dto.Id);
+        }
+    }
+
+    private sealed class FakeNiveauClasseRepository : INiveauClasseRepository
+    {
+        public List<NiveauClasseApiDto> Niveaux { get; } = [];
+
+        public Task<IReadOnlyList<NiveauClasseApiDto>> ObtenirNiveauxClassesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<NiveauClasseApiDto>>(Niveaux.ToList());
+
+        public Task<Guid> CreerNiveauClasseAsync(CreerNiveauClasseApiRequest requete, CancellationToken ct)
+        {
+            var dto = new NiveauClasseApiDto(Guid.NewGuid(), requete.Nom, requete.Cycle);
+            Niveaux.Add(dto);
+            return Task.FromResult(dto.Id);
+        }
+    }
+
+    private sealed class FakeTypeEvaluationRepository : ITypeEvaluationRepository
+    {
+        public List<TypeEvaluationApiDto> Types { get; } = [];
+
+        public Task<IReadOnlyList<TypeEvaluationApiDto>> ObtenirTypesEvaluationAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<TypeEvaluationApiDto>>(Types.ToList());
+
+        public Task<Guid> CreerTypeEvaluationAsync(CreerTypeEvaluationApiRequest requete, CancellationToken ct)
+        {
+            var dto = new TypeEvaluationApiDto(Guid.NewGuid(), requete.Code, requete.Libelle, Systeme: false);
+            Types.Add(dto);
+            return Task.FromResult(dto.Id);
+        }
+    }
+
+    private sealed class FakeUtilisateurRepository : IUtilisateurRepository
+    {
+        public ChangerMotDePasseApiRequest? DerniereDemande { get; private set; }
+        public Exception? Echec { get; set; }
+
+        public Task<IReadOnlyList<UtilisateurApiDto>> ObtenirUtilisateursAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<Guid> CreerUtilisateurAsync(CreerUtilisateurApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task ChangerMonMotDePasseAsync(ChangerMotDePasseApiRequest requete, CancellationToken ct)
+        {
+            DerniereDemande = requete;
+            if (Echec is not null) throw Echec;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeAppareilRepository : IAppareilRepository
+    {
+        public Task<IReadOnlyList<AppareilApiDto>> ObtenirAppareilsAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<AppareilApiDto>>([new AppareilApiDto(Guid.NewGuid(), "Tablette Secrétariat", "Android", DateTime.UtcNow)]);
     }
 
     private sealed class FakeTypeEnseignementRepository : IEtablissementTypeEnseignementRepository
@@ -117,18 +206,27 @@ public class ParametresViewModelTests
     }
 
     private static (ParametresViewModel vm, FakeEtablissementRepository etab, FakeTypeEnseignementRepository typesEns,
-        FakeTypeFiliereRepository typesFil, FakeFiliereRepository filieres, FakeGrilleTarifaireRepository grilles) CreerViewModel()
+        FakeTypeFiliereRepository typesFil, FakeFiliereRepository filieres, FakeGrilleTarifaireRepository grilles,
+        FakeAnneeScolaireRepository annees, FakePeriodeNotationRepository periodes, FakeNiveauClasseRepository niveaux,
+        FakeTypeEvaluationRepository typesEval, FakeUtilisateurRepository utilisateurs, FakeAppareilRepository appareils) CreerViewModel()
     {
         var etab = new FakeEtablissementRepository();
         var typesEns = new FakeTypeEnseignementRepository();
         var typesFil = new FakeTypeFiliereRepository();
         var filieres = new FakeFiliereRepository();
         var grilles = new FakeGrilleTarifaireRepository();
+        var annees = new FakeAnneeScolaireRepository();
+        var periodes = new FakePeriodeNotationRepository();
+        var niveaux = new FakeNiveauClasseRepository();
+        var typesEval = new FakeTypeEvaluationRepository();
+        var utilisateurs = new FakeUtilisateurRepository();
+        var appareils = new FakeAppareilRepository();
 
         var vm = new ParametresViewModel(
-            etab, typesEns, typesFil, filieres, new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), grilles);
+            etab, typesEns, typesFil, filieres, new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), grilles,
+            annees, periodes, niveaux, typesEval, utilisateurs, appareils);
 
-        return (vm, etab, typesEns, typesFil, filieres, grilles);
+        return (vm, etab, typesEns, typesFil, filieres, grilles, annees, periodes, niveaux, typesEval, utilisateurs, appareils);
     }
 
     private static async Task AttendreAsync(Func<bool> condition)
@@ -139,7 +237,7 @@ public class ParametresViewModelTests
     [Fact]
     public async Task Constructeur_charge_lidentite_reelle_et_le_secteur_en_lecture_seule()
     {
-        var (vm, _, _, _, _, _) = CreerViewModel();
+        var (vm, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
         await AttendreAsync(() => vm.NomEtablissement.Length > 0);
 
         Assert.Equal("Complexe Scolaire Le Sahel", vm.NomEtablissement);
@@ -151,7 +249,7 @@ public class ParametresViewModelTests
     [Fact]
     public async Task EnregistrerIdentiteAsync_transmet_les_champs_modifies()
     {
-        var (vm, etab, _, _, _, _) = CreerViewModel();
+        var (vm, etab, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
         await AttendreAsync(() => vm.NomEtablissement.Length > 0);
 
         vm.NomEtablissement = "CS Le Sahel — Site Niamey";
@@ -166,7 +264,7 @@ public class ParametresViewModelTests
     [Fact]
     public async Task ActiverTypeGeneral_active_reellement_puis_devient_non_reactivable()
     {
-        var (vm, _, typesEns, _, _, _) = CreerViewModel();
+        var (vm, _, typesEns, _, _, _, _, _, _, _, _, _) = CreerViewModel();
         await AttendreAsync(() => true);
 
         await vm.ActiverTypeGeneralCommand.ExecuteAsync(null);
@@ -185,7 +283,7 @@ public class ParametresViewModelTests
     [Fact]
     public async Task AjouterFiliereAsync_refuse_si_aucun_type_de_filiere_nexiste()
     {
-        var (vm, _, _, _, filieres, _) = CreerViewModel();
+        var (vm, _, _, _, filieres, _, _, _, _, _, _, _) = CreerViewModel();
         await AttendreAsync(() => true);
         vm.NouvelleFiliereNom = "Électricité";
 
@@ -198,7 +296,7 @@ public class ParametresViewModelTests
     [Fact]
     public async Task AjouterTypeFiliere_puis_AjouterFiliere_reussissent()
     {
-        var (vm, _, _, typesFil, filieres, _) = CreerViewModel();
+        var (vm, _, _, typesFil, filieres, _, _, _, _, _, _, _) = CreerViewModel();
         await AttendreAsync(() => true);
 
         vm.NouveauTypeFiliereCode = "CFPT";
@@ -219,7 +317,7 @@ public class ParametresViewModelTests
     [Fact]
     public async Task AjouterGrilleTarifaireAsync_refuse_un_montant_non_positif()
     {
-        var (vm, _, _, _, _, grilles) = CreerViewModel();
+        var (vm, _, _, _, _, grilles, _, _, _, _, _, _) = CreerViewModel();
         await AttendreAsync(() => vm.TypesFraisDisponibles.Count > 0 && vm.PeriodesFraisDisponibles.Count > 0);
         vm.NouvelleGrilleMontant = 0;
 
@@ -232,7 +330,7 @@ public class ParametresViewModelTests
     [Fact]
     public async Task AjouterGrilleTarifaireAsync_reussit_et_projette_la_ligne_affichee()
     {
-        var (vm, _, _, _, _, grilles) = CreerViewModel();
+        var (vm, _, _, _, _, grilles, _, _, _, _, _, _) = CreerViewModel();
         await AttendreAsync(() => vm.TypesFraisDisponibles.Count > 0 && vm.PeriodesFraisDisponibles.Count > 0);
         vm.NouvelleGrilleMontant = 25000m;
 
@@ -246,5 +344,172 @@ public class ParametresViewModelTests
         Assert.Equal("Public", ligne.Secteur);
         Assert.Equal(["Général"], ligne.TypesEnseignement);
         Assert.Null(vm.ErreurGrilleTarifaire);
+    }
+
+    [Fact]
+    public async Task EnregistrerParametresAcademiquesAsync_transmet_les_valeurs_reelles()
+    {
+        var (vm, etab, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => vm.NomEtablissement.Length > 0);
+
+        vm.SeuilMoyennePassage = 12m;
+        vm.DelaiJustificationAbsenceJours = 3;
+        vm.CapaciteMaxClasse = 50;
+        vm.BlocageBulletinImpaye = false;
+        vm.DefinirMatriculeManuelCommand.Execute(null);
+
+        await vm.EnregistrerParametresAcademiquesCommand.ExecuteAsync(null);
+
+        Assert.NotNull(etab.DerniereModificationAcademique);
+        Assert.Equal(12m, etab.DerniereModificationAcademique!.SeuilMoyennePassage);
+        Assert.Equal(3, etab.DerniereModificationAcademique.DelaiJustificationAbsenceJours);
+        Assert.Equal(50, etab.DerniereModificationAcademique.CapaciteMaxClasse);
+        Assert.False(etab.DerniereModificationAcademique.BlocageBulletinSiImpaye);
+        Assert.False(etab.DerniereModificationAcademique.GenerationMatriculeAutomatique);
+        Assert.Equal("Paramètres enregistrés.", vm.MessageParametresAcademiques);
+    }
+
+    [Fact]
+    public async Task AjouterNiveauClasseAsync_ajoute_le_niveau_dans_le_bon_cycle()
+    {
+        var (vm, _, _, _, _, _, _, _, niveaux, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => true);
+
+        vm.NouveauNiveauNom = "6ème";
+        vm.DefinirNouveauNiveauCycleCollegeCommand.Execute(null);
+        await vm.AjouterNiveauClasseCommand.ExecuteAsync(null);
+
+        Assert.Single(niveaux.Niveaux);
+        Assert.Single(vm.NiveauxCollege);
+        Assert.Empty(vm.NiveauxPrimaire);
+        Assert.Equal("6ème", vm.NiveauxCollege[0].Nom);
+    }
+
+    [Fact]
+    public async Task AjouterTypeEvaluationAsync_refuse_un_code_vide()
+    {
+        var (vm, _, _, _, _, _, _, _, _, typesEval, _, _) = CreerViewModel();
+        await AttendreAsync(() => true);
+        vm.NouveauTypeEvaluationLibelle = "Travaux pratiques";
+
+        await vm.AjouterTypeEvaluationCommand.ExecuteAsync(null);
+
+        Assert.Equal("Le code est obligatoire (ex. « TP »).", vm.ErreurTypeEvaluation);
+        Assert.Empty(typesEval.Types);
+    }
+
+    [Fact]
+    public async Task AjouterAnneeScolaireAsync_puis_AjouterTrimestreAsync_reussissent()
+    {
+        var (vm, _, _, _, _, _, annees, periodes, _, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => true);
+
+        vm.NouvelleAnneeLibelle = "2027-2028";
+        vm.NouvelleAnneeDebut = new DateTimeOffset(2027, 10, 1, 0, 0, 0, TimeSpan.Zero);
+        vm.NouvelleAnneeFin = new DateTimeOffset(2028, 6, 30, 0, 0, 0, TimeSpan.Zero);
+        await vm.AjouterAnneeScolaireCommand.ExecuteAsync(null);
+
+        Assert.Single(annees.Annees);
+        Assert.NotNull(vm.AnneeScolaireSelectionnee);
+        Assert.Equal("2027-2028", vm.AnneeScolaireSelectionnee!.Libelle);
+
+        vm.NouveauTrimestreNom = "Trimestre 1";
+        vm.NouveauTrimestreDebut = new DateTimeOffset(2027, 10, 1, 0, 0, 0, TimeSpan.Zero);
+        vm.NouveauTrimestreFin = new DateTimeOffset(2027, 12, 20, 0, 0, 0, TimeSpan.Zero);
+        await vm.AjouterTrimestreCommand.ExecuteAsync(null);
+
+        Assert.Single(periodes.Periodes);
+        Assert.Single(vm.PeriodesNotation);
+        Assert.Null(vm.ErreurTrimestre);
+    }
+
+    [Fact]
+    public async Task AjouterTrimestreAsync_refuse_un_chevauchement()
+    {
+        var (vm, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => true);
+
+        vm.NouvelleAnneeLibelle = "2027-2028";
+        vm.NouvelleAnneeDebut = new DateTimeOffset(2027, 10, 1, 0, 0, 0, TimeSpan.Zero);
+        vm.NouvelleAnneeFin = new DateTimeOffset(2028, 6, 30, 0, 0, 0, TimeSpan.Zero);
+        await vm.AjouterAnneeScolaireCommand.ExecuteAsync(null);
+
+        vm.NouveauTrimestreNom = "Trimestre 1";
+        vm.NouveauTrimestreDebut = new DateTimeOffset(2027, 10, 1, 0, 0, 0, TimeSpan.Zero);
+        vm.NouveauTrimestreFin = new DateTimeOffset(2027, 12, 20, 0, 0, 0, TimeSpan.Zero);
+        await vm.AjouterTrimestreCommand.ExecuteAsync(null);
+
+        vm.NouveauTrimestreNom = "Trimestre 2";
+        vm.NouveauTrimestreDebut = new DateTimeOffset(2027, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        vm.NouveauTrimestreFin = new DateTimeOffset(2028, 3, 1, 0, 0, 0, TimeSpan.Zero);
+        await vm.AjouterTrimestreCommand.ExecuteAsync(null);
+
+        Assert.Equal("Cette période chevauche un trimestre déjà créé pour cette année scolaire.", vm.ErreurTrimestre);
+    }
+
+    [Fact]
+    public async Task ChangerMotDePasseAsync_refuse_un_mot_de_passe_trop_court()
+    {
+        var (vm, _, _, _, _, _, _, _, _, _, utilisateurs, _) = CreerViewModel();
+        await AttendreAsync(() => true);
+        vm.MotDePasseActuel = "ancien-mdp";
+        vm.NouveauMotDePasse = "court";
+        vm.ConfirmationNouveauMotDePasse = "court";
+
+        await vm.ChangerMotDePasseCommand.ExecuteAsync(null);
+
+        Assert.Equal("Le nouveau mot de passe doit contenir au moins 12 caractères.", vm.NouveauMotDePasseErreur);
+        Assert.Null(utilisateurs.DerniereDemande);
+    }
+
+    [Fact]
+    public async Task ChangerMotDePasseAsync_reussit_et_vide_les_champs()
+    {
+        var (vm, _, _, _, _, _, _, _, _, _, utilisateurs, _) = CreerViewModel();
+        await AttendreAsync(() => true);
+        vm.MotDePasseActuel = "ancien-mdp";
+        vm.NouveauMotDePasse = "NouveauMotDePasseSolide123!";
+        vm.ConfirmationNouveauMotDePasse = "NouveauMotDePasseSolide123!";
+
+        await vm.ChangerMotDePasseCommand.ExecuteAsync(null);
+
+        Assert.NotNull(utilisateurs.DerniereDemande);
+        Assert.Equal("Mot de passe mis à jour.", vm.MessageMotDePasse);
+        Assert.Equal(string.Empty, vm.MotDePasseActuel);
+        Assert.Equal(string.Empty, vm.NouveauMotDePasse);
+    }
+
+    [Fact]
+    public async Task Constructeur_charge_les_postes_synchronises()
+    {
+        var (vm, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => vm.PostesSynchronises.Count > 0);
+
+        Assert.Single(vm.PostesSynchronises);
+        Assert.Equal("Tablette Secrétariat", vm.PostesSynchronises[0].NomAppareil);
+    }
+
+    [Fact]
+    public void VoirJournalAudit_demande_la_navigation_vers_lecran_journal_audit()
+    {
+        var (vm, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+
+        string? cible = null;
+        vm.NavigationDemandee += (_, cle) => cible = cle;
+        vm.VoirJournalAuditCommand.Execute(null);
+
+        Assert.Equal("journal-audit", cible);
+    }
+
+    [Fact]
+    public void SelectionnerThemeSombre_met_a_jour_les_proprietes_derivees()
+    {
+        var (vm, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+
+        vm.SelectionnerThemeSombreCommand.Execute(null);
+
+        Assert.True(vm.ThemeEstSombre);
+        Assert.False(vm.ThemeEstClair);
+        Assert.False(vm.ThemeEstSysteme);
     }
 }
