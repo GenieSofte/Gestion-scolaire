@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -35,6 +37,7 @@ public partial class StatistiquesViewModel : ViewModelBase
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
 
     private IReadOnlyList<EleveApiDto> _eleves = [];
+    private readonly Dictionary<Guid, EleveApiDto> _elevesParId = [];
     private IReadOnlyList<ClasseApiDto> _classes = [];
     private IReadOnlyList<InscriptionApiDto> _inscriptions = [];
     private IReadOnlyList<AnneeScolaireApiDto> _anneesDisponibles = [];
@@ -68,7 +71,7 @@ public partial class StatistiquesViewModel : ViewModelBase
     [ObservableProperty]
     public partial int AnneeIndex { get; set; }
 
-    /// <summary>0 = "Tous les cycles", 1 = "Collège", 2 = "Lycée" — choix fixes, jamais chargés depuis un repository.</summary>
+    /// <summary>0 = "Tous les cycles", 1 = "Primaire", 2 = "Collège", 3 = "Lycée" — choix fixes, jamais chargés depuis un repository.</summary>
     [ObservableProperty]
     public partial int CycleIndex { get; set; }
 
@@ -101,6 +104,7 @@ public partial class StatistiquesViewModel : ViewModelBase
     public partial int NombreFilles { get; set; }
 
     public ObservableCollection<EffectifBarLigne> EffectifParAge { get; } = [];
+    public ObservableCollection<EffectifBarLigne> EffectifClassePrimaire { get; } = [];
     public ObservableCollection<EffectifBarLigne> EffectifClasseCollege { get; } = [];
     public ObservableCollection<EffectifBarLigne> EffectifClasseLycee { get; } = [];
 
@@ -117,7 +121,39 @@ public partial class StatistiquesViewModel : ViewModelBase
     public string RepartitionPourcentages =>
         PourcentageFilles is { } f ? $"{f} % · {100 - f} %" : "—";
 
-    public string RepartitionEffectifs => $"{NombreFilles} filles · {NombreGarcons} garçons";
+    /// <summary>Élèves filtrés dont le sexe est absent ou non reconnu : comptés dans l'effectif total, exclus de la répartition.</summary>
+    [ObservableProperty]
+    public partial int NombreSexeInconnu { get; set; }
+
+    /// <summary>Vrai si au moins une classe Primaire figure dans l'effectif par classe (groupe masqué sinon).</summary>
+    public bool GroupePrimaireVisible => EffectifClassePrimaire.Count > 0;
+
+    public string RepartitionEffectifs =>
+        $"{NombreFilles} {(NombreFilles == 1 ? "fille" : "filles")} · {NombreGarcons} {(NombreGarcons == 1 ? "garçon" : "garçons")}"
+        + (NombreSexeInconnu > 0 ? $" · {NombreSexeInconnu} {(NombreSexeInconnu == 1 ? "non renseigné" : "non renseignés")}" : "");
+
+    private enum SexeClasse { Feminin, Masculin, Inconnu }
+
+    // Permissif à dessein : après trim/sans accents/minuscules, tout ce qui commence par "f" est Féminin, par "m" Masculin, le reste (dont vide/null) Inconnu.
+    private static SexeClasse ClasserSexe(string? sexe)
+    {
+        var texte = sexe?.Trim();
+        if (string.IsNullOrEmpty(texte)) return SexeClasse.Inconnu;
+        var normalise = new string(texte.Normalize(NormalizationForm.FormD)
+            .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray())
+            .ToLowerInvariant();
+        if (normalise.StartsWith('f')) return SexeClasse.Feminin;
+        if (normalise.StartsWith('m')) return SexeClasse.Masculin;
+        return SexeClasse.Inconnu;
+    }
+
+    private bool CycleCorrespond(ClasseApiDto c) => CycleIndex switch
+    {
+        1 => c.Cycle == CycleApi.Primaire,
+        2 => c.Cycle == CycleApi.College,
+        3 => c.Cycle == CycleApi.Lycee,
+        _ => true,
+    };
 
     public string PourcentageGarconsCentre =>
         PourcentageFilles is { } f ? $"{100 - f} %" : "—";
@@ -158,6 +194,8 @@ public partial class StatistiquesViewModel : ViewModelBase
         try
         {
             _eleves = await _serviceEleves.ObtenirElevesAsync(CancellationToken.None);
+            _elevesParId.Clear();
+            foreach (var eleve in _eleves) _elevesParId[eleve.Id] = eleve; // indexeur : tolère un id dupliqué sans lever
             _classes = await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
             _inscriptions = await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None);
             _anneesDisponibles = [.. (await _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None)).OrderByDescending(a => a.DateDebut)];
@@ -208,7 +246,7 @@ public partial class StatistiquesViewModel : ViewModelBase
 
         _classesFiltrees = _classes
             .Where(c => c.AnneeScolaireId == anneeId)
-            .Where(c => CycleIndex switch { 1 => c.Cycle == CycleApi.College, 2 => c.Cycle == CycleApi.Lycee, _ => true })
+            .Where(CycleCorrespond)
             .OrderBy(c => c.Nom)
             .ToList();
 
@@ -225,7 +263,7 @@ public partial class StatistiquesViewModel : ViewModelBase
 
         var classesDuCycle = _classes
             .Where(c => c.AnneeScolaireId == anneeId)
-            .Where(c => CycleIndex switch { 1 => c.Cycle == CycleApi.College, 2 => c.Cycle == CycleApi.Lycee, _ => true })
+            .Where(CycleCorrespond)
             .ToList();
         if (ClasseIndex > 0 && ClasseIndex - 1 < _classesFiltrees.Count)
             classesDuCycle = classesDuCycle.Where(c => c.Id == _classesFiltrees[ClasseIndex - 1].Id).ToList();
@@ -236,10 +274,16 @@ public partial class StatistiquesViewModel : ViewModelBase
             .ToList();
 
         var elevesFiltres = inscriptionsFiltrees
-            .Select(i => _eleves.FirstOrDefault(e => e.Id == i.EleveId))
+            .Select(i => _elevesParId.GetValueOrDefault(i.EleveId))
             .Where(e => e is not null)
             .Select(e => e!)
-            .Where(e => SexeIndex switch { 1 => e.Sexe == "Féminin", 2 => e.Sexe == "Masculin", _ => true })
+            .DistinctBy(e => e.Id) // un élève inscrit deux fois la même année (ex. Transfert) ne compte qu'une fois
+            .Where(e => SexeIndex switch
+            {
+                1 => ClasserSexe(e.Sexe) == SexeClasse.Feminin,
+                2 => ClasserSexe(e.Sexe) == SexeClasse.Masculin,
+                _ => true,
+            })
             .ToList();
 
         var eleveIdsFiltres = elevesFiltres.Select(e => e.Id).ToHashSet();
@@ -248,8 +292,9 @@ public partial class StatistiquesViewModel : ViewModelBase
         // "Nombre de classes" reflète la MÊME population filtrée que le reste (y compris Sexe) — une classe sans aucun
         // élève filtré (ex. aucune fille dans cette classe si SexeIndex==1) ne compte plus, cohérent avec la spec.
         NombreClasses = classesDuCycle.Count(c => inscriptionsFiltrees.Any(i => i.ClasseId == c.Id && eleveIdsFiltres.Contains(i.EleveId)));
-        NombreGarcons = elevesFiltres.Count(e => e.Sexe == "Masculin");
-        NombreFilles = elevesFiltres.Count(e => e.Sexe == "Féminin");
+        NombreGarcons = elevesFiltres.Count(e => ClasserSexe(e.Sexe) == SexeClasse.Masculin);
+        NombreFilles = elevesFiltres.Count(e => ClasserSexe(e.Sexe) == SexeClasse.Feminin);
+        NombreSexeInconnu = elevesFiltres.Count(e => ClasserSexe(e.Sexe) == SexeClasse.Inconnu);
         OnPropertyChanged(nameof(Segments));
         OnPropertyChanged(nameof(RepartitionPourcentages));
         OnPropertyChanged(nameof(RepartitionEffectifs));
@@ -271,6 +316,7 @@ public partial class StatistiquesViewModel : ViewModelBase
 
         var tranches = new (string Libelle, Func<int, bool> DansLaTranche)[]
         {
+            ("< 11 ans", age => age < 11),
             ("11-12 ans", age => age is >= 11 and <= 12),
             ("13-14 ans", age => age is >= 13 and <= 14),
             ("15-16 ans", age => age is >= 15 and <= 16),
@@ -310,8 +356,10 @@ public partial class StatistiquesViewModel : ViewModelBase
             }
         }
 
+        Remplir(EffectifClassePrimaire, CycleApi.Primaire);
         Remplir(EffectifClasseCollege, CycleApi.College);
         Remplir(EffectifClasseLycee, CycleApi.Lycee);
+        OnPropertyChanged(nameof(GroupePrimaireVisible));
     }
 
     private static IBrush Pinceau(string cle)

@@ -6,8 +6,8 @@
              x:Class="GenieSoft.Client.Views.Statistiques.StatistiquesView"
              x:DataType="vm:StatistiquesViewModel">
   <!-- Transcrit statistiques.html (319 lignes, main.main-content) : en-tête
-       de page (action "Exporter" inerte), 4 filtres visuels (entry-toolbar,
-       aucun filtrage réel), 4 StatCard, 2 graphiques (dash-charts, MÊME
+       de page (action "Exporter" inerte), 4 filtres réels (entry-toolbar :
+       Année/Cycle/Classe/Sexe, pilotant les données locales), 4 StatCard, 2 graphiques (dash-charts, MÊME
        patron que TableauDeBordView — MiniCourbe à 2 séries + Donut) et 2
        listes à barres (stats-row-2col, patron PourcentageEnColonneProgression
        de ClassesListeView, brief D2). La sidebar (lignes 16-69) est hors
@@ -169,18 +169,19 @@
               <ComboBox ItemsSource="{Binding AnneesLibelles}" SelectedIndex="{Binding AnneeIndex}" HorizontalAlignment="Stretch" />
             </controls:Field>
 
-            <!-- "Cycle" (:105-109) : "Tous les cycles" -> index 0. -->
+            <!-- "Cycle" (:105-109) : Tous(0)/Primaire(1)/Collège(2)/Lycée(3),
+                 même ordre que StatistiquesViewModel.CycleIndex. -->
             <controls:Field Grid.Column="1" Label="Cycle">
               <ComboBox SelectedIndex="{Binding CycleIndex}" HorizontalAlignment="Stretch">
                 <ComboBoxItem Content="Tous les cycles" />
+                <ComboBoxItem Content="Primaire" />
                 <ComboBoxItem Content="Collège" />
                 <ComboBoxItem Content="Lycée" />
               </ComboBox>
             </controls:Field>
 
-            <!-- "Classe" (:116-123) : "Toutes les classes" + les 11 classes
-                 déjà connues (mêmes libellés que ClassesListeView/Notes),
-                 "Toutes les classes" -> index 0. -->
+            <!-- "Classe" (:116-123) : "Toutes les classes" (index 0) + les
+                 classes des données locales pour l'année et le cycle choisis. -->
             <controls:Field Grid.Column="2" Label="Classe">
               <ComboBox ItemsSource="{Binding ClassesLibelles}" SelectedIndex="{Binding ClasseIndex}" HorizontalAlignment="Stretch" />
             </controls:Field>
@@ -385,8 +386,8 @@
             </StackPanel>
           </Border>
 
-          <!-- "Effectif par classe" (:219-238) : 2 groupes (Collège 8 lignes,
-               Lycée 3 lignes) séparés par un titre .stat-bar-group-title
+          <!-- "Effectif par classe" (:219-238) : jusqu'à 3 groupes réels
+               (Primaire masqué s'il est vide, Collège, Lycée) séparés par un titre .stat-bar-group-title
                (statistiques.css:21-22, text-xs/ink-faint/weight-medium/
                MAJUSCULES/letter-spacing:.02em — même traitement que doc-title
                de la Phase F1 pour les majuscules+letter-spacing : Avalonia
@@ -422,6 +423,22 @@
           <Border Grid.Column="1" Classes="card card-pad" VerticalAlignment="Top">
             <StackPanel>
               <TextBlock Text="Effectif par classe" Classes="card-title" />
+
+              <TextBlock Text="PRIMAIRE"
+                         IsVisible="{Binding GroupePrimaireVisible}"
+                         FontSize="{DynamicResource TextXs}"
+                         FontWeight="{DynamicResource WeightMedium}"
+                         Foreground="{DynamicResource InkFaintBrush}"
+                         LetterSpacing="0.24"
+                         Margin="0,8,0,4" />
+              <ItemsControl ItemsSource="{Binding EffectifClassePrimaire}" ItemTemplate="{StaticResource GabaritLigneBarre}"
+                            IsVisible="{Binding GroupePrimaireVisible}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="{DynamicResource Space3}" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
 
               <TextBlock Text="COLLÈGE"
                          FontSize="{DynamicResource TextXs}"

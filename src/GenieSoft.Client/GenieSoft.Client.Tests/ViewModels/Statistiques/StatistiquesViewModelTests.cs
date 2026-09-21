@@ -116,7 +116,7 @@ public class StatistiquesViewModelTests
 
         // 1 fille, 2 garçons : 33 % arrondi, garçons = 100 - 33 = 67.
         Assert.Equal("33 % · 67 %", vm.RepartitionPourcentages);
-        Assert.Equal("1 filles · 2 garçons", vm.RepartitionEffectifs);
+        Assert.Equal("1 fille · 2 garçons · 1 non renseigné", vm.RepartitionEffectifs);
         Assert.Equal("67 %", vm.PourcentageGarconsCentre);
     }
 
@@ -126,7 +126,7 @@ public class StatistiquesViewModelTests
         var (_, _, _, vm) = CreerViewModelDeTest();
         await Task.Delay(50);
 
-        vm.CycleIndex = 2; // Lycée : 1 garçon + 1 élève sans sexe
+        vm.CycleIndex = 3; // Lycée : 1 garçon + 1 élève sans sexe
         vm.SexeIndex = 1;  // Filles -> population vide, total sexes connus = 0
 
         Assert.Equal("—", vm.RepartitionPourcentages);
@@ -143,7 +143,7 @@ public class StatistiquesViewModelTests
         vm.SexeIndex = 1;
 
         Assert.Equal("100 % · 0 %", vm.RepartitionPourcentages);
-        Assert.Equal("1 filles · 0 garçons", vm.RepartitionEffectifs);
+        Assert.Equal("1 fille · 0 garçons", vm.RepartitionEffectifs);
         Assert.Equal("0 %", vm.PourcentageGarconsCentre);
     }
 
@@ -156,7 +156,7 @@ public class StatistiquesViewModelTests
 
         vm.SexeIndex = 2; // Garçons
 
-        Assert.Equal(("33 % · 67 %", "1 filles · 2 garçons", "67 %"), avant);
+        Assert.Equal(("33 % · 67 %", "1 fille · 2 garçons · 1 non renseigné", "67 %"), avant);
         Assert.Equal("0 % · 100 %", vm.RepartitionPourcentages);
         Assert.Equal("0 filles · 2 garçons", vm.RepartitionEffectifs);
         Assert.Equal("100 %", vm.PourcentageGarconsCentre);
@@ -168,7 +168,7 @@ public class StatistiquesViewModelTests
         var (_, _, _, vm) = CreerViewModelDeTest();
         await Task.Delay(50);
 
-        vm.CycleIndex = 2; // "Lycée"
+        vm.CycleIndex = 3; // "Lycée"
 
         Assert.Equal(2, vm.EffectifTotal);
     }
@@ -348,5 +348,221 @@ public class StatistiquesViewModelTests
 
         vm.ClasseIndex = 0; // "Toutes les classes"
         Assert.Equal(4, vm.EffectifTotal);
+    }
+
+    // ---------- Correctifs de la revue finale (élèves distincts, Primaire, sexe tolérant, Année) ----------
+
+    private static StatistiquesViewModel Construire(
+        List<AnneeScolaireApiDto> annees, List<ClasseApiDto> classes, List<EleveApiDto> eleves, List<InscriptionApiDto> inscriptions)
+    {
+        SessionUtilisateur.Ouvrir("jeton-de-test", Guid.NewGuid(), "Utilisateur de Test", []);
+        return new StatistiquesViewModel(
+            new ServiceElevesDeTest(eleves), new ServiceClassesDeTest(classes),
+            new ServiceInscriptionsDeTest(inscriptions), new ServiceAnneesScolairesDeTest(annees));
+    }
+
+    private static ClasseApiDto Classe(Guid id, string nom, Guid anneeId, CycleApi cycle)
+        => new(id, nom, Guid.NewGuid(), null, anneeId, null, cycle, TypeEnseignementApi.General);
+
+    private static EleveApiDto Eleve(int ageAns, string? sexe)
+        => new(Guid.NewGuid(), "M-" + Guid.NewGuid().ToString("N")[..6], "X", "X", Guid.NewGuid(), true, DateTime.Today.AddYears(-ageAns), sexe);
+
+    private static InscriptionApiDto Inscription(Guid eleveId, Guid anneeId, Guid classeId, TypeInscriptionApi type = TypeInscriptionApi.Nouvelle)
+        => new(Guid.NewGuid(), eleveId, anneeId, classeId, type, StatutInscriptionApi.Definitive);
+
+    private static AnneeScolaireApiDto Annee(Guid id, string libelle, int anneeDebut)
+        => new(id, libelle, new DateTime(anneeDebut, 9, 1), new DateTime(anneeDebut + 1, 6, 30));
+
+    private static int SommeTranches(StatistiquesViewModel vm) => vm.EffectifParAge.Sum(l => int.Parse(l.Valeur));
+
+    [Fact]
+    public async Task Un_eleve_inscrit_deux_fois_la_meme_annee_n_est_compte_qu_une_fois()
+    {
+        var anneeId = Guid.NewGuid();
+        var classeA = Guid.NewGuid();
+        var classeB = Guid.NewGuid();
+        var e1 = Eleve(12, "Masculin");
+        var e2 = Eleve(13, "Féminin");
+        var e3 = Eleve(16, "Masculin");
+        var e4 = Eleve(17, "Féminin"); // transféré de 6ème A vers 6ème B en cours d'année
+        var vm = Construire(
+            [Annee(anneeId, "2026-2027", 2026)],
+            [Classe(classeA, "6ème A", anneeId, CycleApi.College), Classe(classeB, "6ème B", anneeId, CycleApi.College)],
+            [e1, e2, e3, e4],
+            [Inscription(e1.Id, anneeId, classeA), Inscription(e2.Id, anneeId, classeA), Inscription(e3.Id, anneeId, classeB),
+             Inscription(e4.Id, anneeId, classeA), Inscription(e4.Id, anneeId, classeB, TypeInscriptionApi.Transfert)]);
+        await Task.Delay(50);
+
+        Assert.Equal(4, vm.EffectifTotal);
+        Assert.Equal(2, vm.NombreFilles);
+        Assert.Equal(2, vm.NombreGarcons);
+        Assert.Equal(4, SommeTranches(vm));
+        // Par classe, en revanche, chaque inscription compte : 6ème A = 3 (e1, e2, e4), 6ème B = 2 (e3, e4).
+        Assert.Equal("3", vm.EffectifClasseCollege.Single(l => l.Libelle == "6ème A").Valeur);
+        Assert.Equal("2", vm.EffectifClasseCollege.Single(l => l.Libelle == "6ème B").Valeur);
+    }
+
+    [Fact]
+    public async Task Le_sexe_est_classe_sans_tenir_compte_de_la_casse_des_espaces_des_accents_ni_des_initiales()
+    {
+        var anneeId = Guid.NewGuid();
+        var classeId = Guid.NewGuid();
+        var eleves = new List<EleveApiDto>
+        {
+            Eleve(12, "F"), Eleve(12, "  Féminin "), Eleve(12, "FEMININ"),
+            Eleve(12, "masculin"), Eleve(12, "M"),
+        };
+        var vm = Construire(
+            [Annee(anneeId, "2026-2027", 2026)], [Classe(classeId, "6ème A", anneeId, CycleApi.College)], eleves,
+            [.. eleves.Select(e => Inscription(e.Id, anneeId, classeId))]);
+        await Task.Delay(50);
+
+        Assert.Equal(5, vm.EffectifTotal);
+        Assert.Equal(3, vm.NombreFilles);
+        Assert.Equal(2, vm.NombreGarcons);
+        Assert.Equal(0, vm.NombreSexeInconnu);
+        Assert.Equal("3 filles · 2 garçons", vm.RepartitionEffectifs);
+    }
+
+    [Fact]
+    public async Task Un_sexe_inconnu_est_compte_dans_le_total_exclu_de_la_repartition_et_signale()
+    {
+        var anneeId = Guid.NewGuid();
+        var classeId = Guid.NewGuid();
+        var eleves = new List<EleveApiDto> { Eleve(12, "?"), Eleve(12, null), Eleve(12, "  "), Eleve(12, "Féminin") };
+        var vm = Construire(
+            [Annee(anneeId, "2026-2027", 2026)], [Classe(classeId, "6ème A", anneeId, CycleApi.College)], eleves,
+            [.. eleves.Select(e => Inscription(e.Id, anneeId, classeId))]);
+        await Task.Delay(50);
+
+        Assert.Equal(4, vm.EffectifTotal);
+        Assert.Equal(1, vm.NombreFilles);
+        Assert.Equal(0, vm.NombreGarcons);
+        Assert.Equal(3, vm.NombreSexeInconnu);
+        Assert.Equal("1 fille · 0 garçons · 3 non renseignés", vm.RepartitionEffectifs);
+        Assert.Equal("100 % · 0 %", vm.RepartitionPourcentages); // calculé sur les seuls sexes connus
+    }
+
+    [Fact]
+    public async Task Le_filtre_sexe_reconnait_les_variantes_et_ecarte_les_sexes_inconnus()
+    {
+        var anneeId = Guid.NewGuid();
+        var classeId = Guid.NewGuid();
+        var eleves = new List<EleveApiDto> { Eleve(12, "F"), Eleve(12, "féminin"), Eleve(12, "Masculin"), Eleve(12, "m"), Eleve(12, "?"), Eleve(12, null) };
+        var vm = Construire(
+            [Annee(anneeId, "2026-2027", 2026)], [Classe(classeId, "6ème A", anneeId, CycleApi.College)], eleves,
+            [.. eleves.Select(e => Inscription(e.Id, anneeId, classeId))]);
+        await Task.Delay(50);
+        Assert.Equal(6, vm.EffectifTotal);
+
+        vm.SexeIndex = 1; // Filles
+        Assert.Equal(2, vm.EffectifTotal);
+
+        vm.SexeIndex = 2; // Garçons
+        Assert.Equal(2, vm.EffectifTotal);
+    }
+
+    [Fact]
+    public async Task Repartition_effectifs_s_accorde_au_singulier_et_au_pluriel()
+    {
+        var anneeId = Guid.NewGuid();
+        var classeId = Guid.NewGuid();
+        var eleves = new List<EleveApiDto> { Eleve(12, "Féminin"), Eleve(12, "Féminin"), Eleve(12, "Masculin") };
+        var vm = Construire(
+            [Annee(anneeId, "2026-2027", 2026)], [Classe(classeId, "6ème A", anneeId, CycleApi.College)], eleves,
+            [.. eleves.Select(e => Inscription(e.Id, anneeId, classeId))]);
+        await Task.Delay(50);
+
+        Assert.Equal("2 filles · 1 garçon", vm.RepartitionEffectifs);
+    }
+
+    [Fact]
+    public async Task Filtrer_par_cycle_primaire_montre_les_eleves_de_primaire_dans_l_effectif_les_ages_et_les_classes()
+    {
+        var anneeId = Guid.NewGuid();
+        var cp = Guid.NewGuid();
+        var college = Guid.NewGuid();
+        var lycee = Guid.NewGuid();
+        var p1 = Eleve(7, "Masculin");
+        var p2 = Eleve(9, "Féminin");
+        var c1 = Eleve(13, "Masculin");
+        var l1 = Eleve(17, "Féminin");
+        var vm = Construire(
+            [Annee(anneeId, "2026-2027", 2026)],
+            [Classe(cp, "CP", anneeId, CycleApi.Primaire), Classe(college, "6ème A", anneeId, CycleApi.College), Classe(lycee, "2nde A", anneeId, CycleApi.Lycee)],
+            [p1, p2, c1, l1],
+            [Inscription(p1.Id, anneeId, cp), Inscription(p2.Id, anneeId, cp), Inscription(c1.Id, anneeId, college), Inscription(l1.Id, anneeId, lycee)]);
+        await Task.Delay(50);
+
+        // Sans filtre de cycle : tous comptés, les tranches réconcilient avec le total, le groupe Primaire est visible.
+        Assert.Equal(4, vm.EffectifTotal);
+        Assert.Equal(4, SommeTranches(vm));
+        Assert.True(vm.GroupePrimaireVisible);
+
+        vm.CycleIndex = 1; // Primaire
+
+        Assert.Equal(2, vm.EffectifTotal);
+        Assert.Equal(1, vm.NombreClasses);
+        Assert.Equal("2", vm.EffectifParAge.Single(l => l.Libelle == "< 11 ans").Valeur);
+        Assert.Equal(2, SommeTranches(vm));
+        var ligne = Assert.Single(vm.EffectifClassePrimaire);
+        Assert.Equal("CP", ligne.Libelle);
+        Assert.Equal("2", ligne.Valeur);
+        Assert.Empty(vm.EffectifClasseCollege);
+        Assert.Empty(vm.EffectifClasseLycee);
+        Assert.True(vm.GroupePrimaireVisible);
+        Assert.Equal(["Toutes les classes", "CP"], vm.ClassesLibelles);
+
+        vm.CycleIndex = 2; // Collège : le groupe Primaire disparaît
+        Assert.False(vm.GroupePrimaireVisible);
+        Assert.Empty(vm.EffectifClassePrimaire);
+        Assert.Equal(1, vm.EffectifTotal);
+    }
+
+    [Fact]
+    public async Task Selectionner_une_classe_de_primaire_donne_un_effectif_coherent_avec_les_listes()
+    {
+        var anneeId = Guid.NewGuid();
+        var cp = Guid.NewGuid();
+        var p1 = Eleve(8, "Féminin");
+        var vm = Construire(
+            [Annee(anneeId, "2026-2027", 2026)], [Classe(cp, "CP", anneeId, CycleApi.Primaire)], [p1],
+            [Inscription(p1.Id, anneeId, cp)]);
+        await Task.Delay(50);
+
+        vm.ClasseIndex = 1;
+
+        Assert.Equal(1, vm.EffectifTotal);
+        Assert.Equal(1, SommeTranches(vm));
+        Assert.Equal("1", Assert.Single(vm.EffectifClassePrimaire).Valeur);
+    }
+
+    [Fact]
+    public async Task Le_filtre_annee_selectionne_la_plus_recente_par_defaut_et_les_classe_du_plus_recent_au_plus_ancien()
+    {
+        var ancienneId = Guid.NewGuid();
+        var recenteId = Guid.NewGuid();
+        var classeAncienne = Guid.NewGuid();
+        var classeRecente = Guid.NewGuid();
+        var eleves = new List<EleveApiDto> { Eleve(12, "Masculin"), Eleve(12, "Féminin"), Eleve(13, "Féminin") };
+        var vm = Construire(
+            // Volontairement fournies de la plus ancienne à la plus récente : l'ordre d'entrée ne doit pas compter.
+            [Annee(ancienneId, "2025-2026", 2025), Annee(recenteId, "2026-2027", 2026)],
+            [Classe(classeAncienne, "6ème A", ancienneId, CycleApi.College), Classe(classeRecente, "5ème A", recenteId, CycleApi.College)],
+            eleves,
+            [Inscription(eleves[0].Id, ancienneId, classeAncienne), Inscription(eleves[1].Id, recenteId, classeRecente), Inscription(eleves[2].Id, recenteId, classeRecente)]);
+        await Task.Delay(50);
+
+        Assert.Equal(["2026-2027", "2025-2026"], vm.AnneesLibelles);
+        Assert.Equal(0, vm.AnneeIndex);
+        Assert.Equal(2, vm.EffectifTotal); // la plus récente : 2 élèves
+        Assert.Equal(["Toutes les classes", "5ème A"], vm.ClassesLibelles);
+
+        vm.ClasseIndex = 1;
+        vm.AnneeIndex = 1; // 2025-2026 : 1 élève, et le filtre Classe est remis à "Toutes les classes"
+
+        Assert.Equal(1, vm.EffectifTotal);
+        Assert.Equal(0, vm.ClasseIndex);
+        Assert.Equal(["Toutes les classes", "6ème A"], vm.ClassesLibelles);
     }
 }
