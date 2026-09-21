@@ -50,4 +50,23 @@ public class DocumentGenereTests
     {
         Assert.Throws<DomainException>(() => new DocumentGenere(Guid.NewGuid(), Guid.NewGuid(), null!));
     }
+
+    [Fact]
+    public void Constructeur_refuse_un_type_document_de_plus_de_100_caracteres()
+    {
+        var typeDocumentTrop_Long = new string('a', 101);
+        Assert.Throws<DomainException>(() => new DocumentGenere(Guid.NewGuid(), Guid.NewGuid(), typeDocumentTrop_Long));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_type_document_de_exactement_100_caracteres()
+    {
+        var etablissementId = Guid.NewGuid();
+        var eleveId = Guid.NewGuid();
+        var typeDocumentExact_100 = new string('a', 100);
+
+        var document = new DocumentGenere(etablissementId, eleveId, typeDocumentExact_100);
+
+        Assert.Equal(typeDocumentExact_100, document.TypeDocument);
+    }
 }

@@ -21,6 +21,8 @@ public sealed class DocumentGenere : EntiteEtablissement
             throw new DomainException("L'élève est obligatoire.");
         if (string.IsNullOrWhiteSpace(typeDocument))
             throw new DomainException("Le type de document est obligatoire.");
+        if (typeDocument.Length > 100)
+            throw new DomainException("Le type de document ne peut pas dépasser 100 caractères.");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

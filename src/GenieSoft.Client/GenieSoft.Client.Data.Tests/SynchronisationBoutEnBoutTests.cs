@@ -903,4 +903,50 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    [Fact]
+    public async Task Un_document_genere_cree_via_le_repository_local_se_synchronise_et_reste_lisible_par_le_repository()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseStatut = await client.PostAsJsonAsync("/api/statuts-eleves", new CreerStatutEleveRequeteApi($"ACTIF-{suffixe}", "Actif"), TestContext.Current.CancellationToken);
+        reponseStatut.EnsureSuccessStatusCode();
+        var statutEleveId = await reponseStatut.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseEleve = await client.PostAsJsonAsync("/api/eleves", new CreerEleveRequeteApi($"NE-{suffixe}", "Test", "Document", new DateTime(2012, 1, 1), statutEleveId, null), TestContext.Current.CancellationToken);
+        reponseEleve.EnsureSuccessStatusCode();
+        var eleveId = await reponseEleve.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var repositoryA = new LocalDocumentGenereRepository(contexteA);
+        var document = new GenieSoft.Domain.Entities.DocumentGenere(etablissementId, eleveId, "BULLETIN");
+        var documentIdCreeParA = document.Id;
+        var documentTypeDocumentCreeParA = document.TypeDocument;
+        repositoryA.Ajouter(document);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryB = new LocalDocumentGenereRepository(contexteB);
+        var documentsRecusParB = await repositoryB.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+        var documentRecu = Assert.Single(documentsRecusParB);
+        Assert.Equal(documentIdCreeParA, documentRecu.Id);
+        Assert.Equal(eleveId, documentRecu.EleveId);
+        Assert.Equal(documentTypeDocumentCreeParA, documentRecu.TypeDocument);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
 }
