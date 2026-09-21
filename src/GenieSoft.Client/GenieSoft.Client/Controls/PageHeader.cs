@@ -18,6 +18,9 @@ public class PageHeader : TemplatedControl
     public static readonly StyledProperty<object?> EyebrowProperty =
         AvaloniaProperty.Register<PageHeader, object?>(nameof(Eyebrow));
 
+    public static readonly StyledProperty<object?> SubtitleProperty =
+        AvaloniaProperty.Register<PageHeader, object?>(nameof(Subtitle));
+
     public static readonly StyledProperty<object?> ActionsProperty =
         AvaloniaProperty.Register<PageHeader, object?>(nameof(Actions));
 
@@ -35,6 +38,16 @@ public class PageHeader : TemplatedControl
     {
         get => GetValue(EyebrowProperty);
         set => SetValue(EyebrowProperty, value);
+    }
+
+    /// <summary>Ligne libre sous le titre — optionnelle, nulle par défaut.
+    /// Avant son ajout, chaque écran qui avait besoin d'un sous-titre
+    /// (Paramètres, Carte scolaire, Statistiques) le recomposait à la main
+    /// juste après le PageHeader ; ce slot leur évite la duplication.</summary>
+    public object? Subtitle
+    {
+        get => GetValue(SubtitleProperty);
+        set => SetValue(SubtitleProperty, value);
     }
 
     public object? Actions

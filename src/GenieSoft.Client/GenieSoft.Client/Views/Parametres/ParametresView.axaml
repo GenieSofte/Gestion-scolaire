@@ -120,9 +120,12 @@
   </UserControl.Styles>
 
   <ScrollViewer>
-    <!-- .page (design-system.css:190-194), même gabarit que tous les écrans
-         précédents. -->
-    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+    <!-- Contrairement à .page d'origine (largeur maximale ContentMax,
+         centrée), l'écran occupe toute la largeur disponible en permanence
+         — même décision produit qu'ElevesListeView/ElevesFicheView,
+         étendue ici le 2026-09-21 (refonte Paramètres validée, "que les
+         écrans occupent toute l'espace disponible"). -->
+    <Border>
       <Border.Padding>
         <Binding RelativeSource="{RelativeSource Self}"
                  Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
@@ -130,21 +133,16 @@
       </Border.Padding>
       <StackPanel>
 
-        <!-- .page-header (:78-83) : SANS action, PREMIER écran du projet
-             dans ce cas (contrairement à tous les précédents). Sous-titre
-             text-small posé en TextBlock ordinaire juste après PageHeader,
-             même patron que StatistiquesView/CarteScolaireView (PageHeader
-             n'expose ni sous-titre natif ni surtitre à 2 lignes). -->
-        <StackPanel>
-          <StackPanel.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space6" />
-          </StackPanel.Margin>
-          <controls:PageHeader Title="Paramètres" />
-          <TextBlock Classes="small"
-                     Text="Complexe Scolaire Le Sahel · les réglages ci-dessous s'appliquent à tout l'établissement, sauf indication contraire." />
-        </StackPanel>
+        <!-- .page-header (:78-83) : SANS action. Sous-titre porté par le
+             slot PageHeader.Subtitle (ajouté lors de cette même refonte)
+             plutôt que par un TextBlock séparé — supprime la duplication
+             encore présente sur CarteScolaireView/StatistiquesView. -->
+        <controls:PageHeader Title="Paramètres">
+          <controls:PageHeader.Subtitle>
+            <TextBlock Classes="small"
+                       Text="Complexe Scolaire Le Sahel · les réglages ci-dessous s'appliquent à tout l'établissement, sauf indication contraire." />
+          </controls:PageHeader.Subtitle>
+        </controls:PageHeader>
 
         <!-- .settings-layout (parametres.css:5-10) : Grid 2 colonnes,
              SettingsNavW (220, Dimensions.axaml) puis *, écart Space6.
@@ -625,13 +623,20 @@
                       <TextBlock Classes="body" Text="Génération du matricule élève" />
                       <TextBlock Classes="xs" Text="S'applique à toute nouvelle inscription dans cet établissement" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
-                      <Button Classes="secondary sm" Content="Automatique" CornerRadius="6,0,0,6"
-                              Classes.pressed="{Binding MatriculeAutomatique}"
-                              Command="{Binding DefinirMatriculeAutomatiqueCommand}" />
-                      <Button Classes="secondary sm" Content="Manuel" CornerRadius="0,6,6,0" Margin="-1,0,0,0"
-                              Classes.pressed="{Binding MatriculeAutomatique, Converter={x:Static convBase:BoolConverters.Not}}"
-                              Command="{Binding DefinirMatriculeManuelCommand}" />
+                    <!-- SegmentedControl unifié (refonte Paramètres,
+                         2026-09-21) : Resources/Controls/Segmented.axaml,
+                         même style "segment" que le filtre de statut
+                         Tous/Actifs/Inactifs d'ElevesListeView — remplace la
+                         paire de Button.secondary.sm à CornerRadius/Margin
+                         posés à la main (source du bug de superposition de
+                         lignes déjà corrigé ailleurs sur cet écran). -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="1" VerticalAlignment="Center">
+                      <RadioButton GroupName="MatriculeMode" Classes="segment" Content="Automatique"
+                                   IsChecked="{Binding MatriculeAutomatique, Mode=OneWay}"
+                                   Command="{Binding DefinirMatriculeAutomatiqueCommand}" />
+                      <RadioButton GroupName="MatriculeMode" Classes="segment" Content="Manuel"
+                                   IsChecked="{Binding MatriculeAutomatique, Converter={x:Static convBase:BoolConverters.Not}, Mode=OneWay}"
+                                   Command="{Binding DefinirMatriculeManuelCommand}" />
                     </StackPanel>
                   </Grid>
 
@@ -694,16 +699,16 @@
                     <Grid.Margin>
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
                     </Grid.Margin>
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
-                      <Button Classes="secondary sm" Content="Primaire" CornerRadius="6,0,0,6"
-                              Classes.pressed="{Binding NouveauNiveauCycle, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static services:CycleApi.Primaire}}"
-                              Command="{Binding DefinirNouveauNiveauCyclePrimaireCommand}" />
-                      <Button Classes="secondary sm" Content="Collège" Margin="-1,0,0,0"
-                              Classes.pressed="{Binding NouveauNiveauCycle, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static services:CycleApi.College}}"
-                              Command="{Binding DefinirNouveauNiveauCycleCollegeCommand}" />
-                      <Button Classes="secondary sm" Content="Lycée" CornerRadius="0,6,6,0" Margin="-1,0,0,0"
-                              Classes.pressed="{Binding NouveauNiveauCycle, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static services:CycleApi.Lycee}}"
-                              Command="{Binding DefinirNouveauNiveauCycleLyceeCommand}" />
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="1" VerticalAlignment="Center">
+                      <RadioButton GroupName="NouveauNiveauCycle" Classes="segment" Content="Primaire"
+                                   IsChecked="{Binding NouveauNiveauCycle, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static services:CycleApi.Primaire}, Mode=OneWay}"
+                                   Command="{Binding DefinirNouveauNiveauCyclePrimaireCommand}" />
+                      <RadioButton GroupName="NouveauNiveauCycle" Classes="segment" Content="Collège"
+                                   IsChecked="{Binding NouveauNiveauCycle, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static services:CycleApi.College}, Mode=OneWay}"
+                                   Command="{Binding DefinirNouveauNiveauCycleCollegeCommand}" />
+                      <RadioButton GroupName="NouveauNiveauCycle" Classes="segment" Content="Lycée"
+                                   IsChecked="{Binding NouveauNiveauCycle, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static services:CycleApi.Lycee}, Mode=OneWay}"
+                                   Command="{Binding DefinirNouveauNiveauCycleLyceeCommand}" />
                     </StackPanel>
                     <TextBox Grid.Column="1" Text="{Binding NouveauNiveauNom}" PlaceholderText="ex. 6ème" />
                     <Button Grid.Column="2" Classes="secondary" Command="{Binding AjouterNiveauClasseCommand}"
@@ -976,23 +981,23 @@
                   </controls:Field>
 
                   <controls:Field Grid.Column="0" Grid.Row="1" Label="Secteur">
-                    <StackPanel Orientation="Horizontal" Spacing="0" HorizontalAlignment="Left">
-                      <Button Classes="secondary sm" Content="Public" CornerRadius="6,0,0,6"
-                              Classes.pressed="{Binding NouvelleGrilleSecteurEstPublic}"
-                              Command="{Binding DefinirNouvelleGrilleSecteurPublicCommand}" />
-                      <Button Classes="secondary sm" Content="Privé" CornerRadius="0,6,6,0" Margin="-1,0,0,0"
-                              Classes.pressed="{Binding NouvelleGrilleSecteurEstPublic, Converter={x:Static convBase:BoolConverters.Not}}"
-                              Command="{Binding DefinirNouvelleGrilleSecteurPriveCommand}" />
+                    <StackPanel Orientation="Horizontal" Spacing="1" HorizontalAlignment="Left">
+                      <RadioButton GroupName="NouvelleGrilleSecteur" Classes="segment" Content="Public"
+                                   IsChecked="{Binding NouvelleGrilleSecteurEstPublic, Mode=OneWay}"
+                                   Command="{Binding DefinirNouvelleGrilleSecteurPublicCommand}" />
+                      <RadioButton GroupName="NouvelleGrilleSecteur" Classes="segment" Content="Privé"
+                                   IsChecked="{Binding NouvelleGrilleSecteurEstPublic, Converter={x:Static convBase:BoolConverters.Not}, Mode=OneWay}"
+                                   Command="{Binding DefinirNouvelleGrilleSecteurPriveCommand}" />
                     </StackPanel>
                   </controls:Field>
                   <controls:Field Grid.Column="1" Grid.Row="1" Label="Type d'enseignement">
-                    <StackPanel Orientation="Horizontal" Spacing="0" HorizontalAlignment="Left">
-                      <Button Classes="secondary sm" Content="Général" CornerRadius="6,0,0,6"
-                              Classes.pressed="{Binding NouvelleGrilleTypeEstGeneral}"
-                              Command="{Binding DefinirNouvelleGrilleTypeGeneralCommand}" />
-                      <Button Classes="secondary sm" Content="Professionnel" CornerRadius="0,6,6,0" Margin="-1,0,0,0"
-                              Classes.pressed="{Binding NouvelleGrilleTypeEstGeneral, Converter={x:Static convBase:BoolConverters.Not}}"
-                              Command="{Binding DefinirNouvelleGrilleTypeProfessionnelCommand}" />
+                    <StackPanel Orientation="Horizontal" Spacing="1" HorizontalAlignment="Left">
+                      <RadioButton GroupName="NouvelleGrilleType" Classes="segment" Content="Général"
+                                   IsChecked="{Binding NouvelleGrilleTypeEstGeneral, Mode=OneWay}"
+                                   Command="{Binding DefinirNouvelleGrilleTypeGeneralCommand}" />
+                      <RadioButton GroupName="NouvelleGrilleType" Classes="segment" Content="Professionnel"
+                                   IsChecked="{Binding NouvelleGrilleTypeEstGeneral, Converter={x:Static convBase:BoolConverters.Not}, Mode=OneWay}"
+                                   Command="{Binding DefinirNouvelleGrilleTypeProfessionnelCommand}" />
                     </StackPanel>
                   </controls:Field>
 

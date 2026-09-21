@@ -83,35 +83,31 @@
       </Border.Padding>
       <StackPanel>
 
-        <StackPanel>
-          <StackPanel.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space6" />
-          </StackPanel.Margin>
-          <controls:PageHeader Title="Statistiques">
-            <controls:PageHeader.Eyebrow>
+        <controls:PageHeader Title="Statistiques">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconBarChart}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Rapport pour le ministère" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+          <controls:PageHeader.Subtitle>
+            <TextBlock Classes="small">
+              <TextBlock.Text>
+                <MultiBinding StringFormat="{}Année scolaire {0} — chiffres calculés en direct depuis les données réelles de cet établissement.">
+                  <Binding Path="AnneeSelectionnee.Libelle" />
+                </MultiBinding>
+              </TextBlock.Text>
+            </TextBlock>
+          </controls:PageHeader.Subtitle>
+          <controls:PageHeader.Actions>
+            <Button Classes="secondary" Click="SurClicExporter">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                <controls:Icon Data="{DynamicResource IconBarChart}" Size="{DynamicResource IconSm}" />
-                <TextBlock Text="Rapport pour le ministère" VerticalAlignment="Center" />
+                <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="Exporter" />
               </StackPanel>
-            </controls:PageHeader.Eyebrow>
-            <controls:PageHeader.Actions>
-              <Button Classes="secondary" Click="SurClicExporter">
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
-                  <TextBlock Text="Exporter" />
-                </StackPanel>
-              </Button>
-            </controls:PageHeader.Actions>
-          </controls:PageHeader>
-
-          <TextBlock Classes="small">
-            <TextBlock.Text>
-              <MultiBinding StringFormat="{}Année scolaire {0} — chiffres calculés en direct depuis les données réelles de cet établissement.">
-                <Binding Path="AnneeSelectionnee.Libelle" />
-              </MultiBinding>
-            </TextBlock.Text>
-          </TextBlock>
-        </StackPanel>
+            </Button>
+          </controls:PageHeader.Actions>
+        </controls:PageHeader>
 
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                     Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
