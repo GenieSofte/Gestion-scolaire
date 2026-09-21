@@ -6,7 +6,8 @@
              xmlns:conv="using:GenieSoft.Client.Converters"
              xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              x:Class="GenieSoft.Client.Views.Parametres.ParametresView"
-             x:DataType="vm:ParametresViewModel">
+             x:DataType="vm:ParametresViewModel"
+             x:Name="RacineParametres">
   <!-- Écran Paramètres : réorganisé le 2026-09-21 (recommandation UX/UI
        validée) en 2 groupes de nav (Établissement / Ce poste) et 5 onglets
        — Identité, Académique, Frais de scolarité, Compte et sécurité,
@@ -483,17 +484,48 @@
                 <StackPanel>
                   <TextBlock Classes="card-title" Text="Année scolaire" />
                   <TextBlock Classes="xs" Margin="0,-8,0,8"
-                             Text="Seule la création est possible : une année ou un trimestre déjà créé ne peut plus être modifié." />
+                             Text="Le menu « … » permet de modifier ou d'archiver l'année active et chaque trimestre." />
 
                   <controls:Field Label="Année scolaire active">
-                    <ComboBox ItemsSource="{Binding AnneesScolaires}" SelectedItem="{Binding AnneeScolaireSelectionnee}"
-                              HorizontalAlignment="Stretch" PlaceholderText="Aucune année scolaire">
-                      <ComboBox.ItemTemplate>
-                        <DataTemplate DataType="services:AnneeScolaireApiDto">
-                          <TextBlock Text="{Binding Libelle}" />
-                        </DataTemplate>
-                      </ComboBox.ItemTemplate>
-                    </ComboBox>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                      <ComboBox Grid.Column="0" ItemsSource="{Binding AnneesScolaires}" SelectedItem="{Binding AnneeScolaireSelectionnee}"
+                                HorizontalAlignment="Stretch" PlaceholderText="Aucune année scolaire">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate DataType="services:AnneeScolaireApiDto">
+                            <TextBlock Text="{Binding Libelle}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <!-- Menu "…" (refonte Paramètres, 2026-09-21) : hors DataTemplate
+                           ici (contrairement aux ItemsControl plus bas), le DataContext
+                           ambiant est déjà le ViewModel — pas besoin d'ElementName. -->
+                      <Button Grid.Column="1" Classes="ghost icon sm" IsEnabled="{Binding AnneeScolaireSelectionnee, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+                        <Button.Flyout>
+                          <Flyout>
+                            <StackPanel>
+                              <Button Classes="dropdown-item"
+                                      Command="{Binding ModifierAnneeScolaireCommand}"
+                                      CommandParameter="{Binding AnneeScolaireSelectionnee}">
+                                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                  <controls:Icon Data="{DynamicResource IconEdit}" />
+                                  <TextBlock Text="Modifier" />
+                                </StackPanel>
+                              </Button>
+                              <Border Classes="dropdown-sep" />
+                              <Button Classes="dropdown-item danger"
+                                      Command="{Binding ArchiverAnneeScolaireCommand}"
+                                      CommandParameter="{Binding AnneeScolaireSelectionnee}">
+                                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                  <controls:Icon Data="{DynamicResource IconTrash}" />
+                                  <TextBlock Text="Archiver" />
+                                </StackPanel>
+                              </Button>
+                            </StackPanel>
+                          </Flyout>
+                        </Button.Flyout>
+                      </Button>
+                    </Grid>
                   </controls:Field>
 
                   <TextBlock Text="Trimestres de cette année" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}">
@@ -512,9 +544,9 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="services:PeriodeNotationApiDto">
-                        <Grid ColumnDefinitions="*,Auto">
+                        <Grid ColumnDefinitions="*,Auto,Auto">
                           <TextBlock Grid.Column="0" Classes="small" Text="{Binding Nom}" />
-                          <TextBlock Grid.Column="1" Classes="xs muted">
+                          <TextBlock Grid.Column="1" Classes="xs muted" VerticalAlignment="Center">
                             <TextBlock.Text>
                               <MultiBinding StringFormat="{}{0:dd/MM/yyyy} – {1:dd/MM/yyyy}">
                                 <Binding Path="DateDebut" />
@@ -522,6 +554,35 @@
                               </MultiBinding>
                             </TextBlock.Text>
                           </TextBlock>
+                          <!-- Menu "…" : DataContext ambiant = l'item (PeriodeNotationApiDto),
+                               ElementName=RacineParametres pour remonter au ViewModel — même
+                               patron que MatieresListeView.axaml (.row-actions). -->
+                          <Button Grid.Column="2" Classes="ghost icon sm" Margin="4,0,0,0">
+                            <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+                            <Button.Flyout>
+                              <Flyout>
+                                <StackPanel>
+                                  <Button Classes="dropdown-item"
+                                          Command="{Binding ((vm:ParametresViewModel)DataContext).ModifierTrimestreCommand, ElementName=RacineParametres}"
+                                          CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                      <controls:Icon Data="{DynamicResource IconEdit}" />
+                                      <TextBlock Text="Modifier" />
+                                    </StackPanel>
+                                  </Button>
+                                  <Border Classes="dropdown-sep" />
+                                  <Button Classes="dropdown-item danger"
+                                          Command="{Binding ((vm:ParametresViewModel)DataContext).ArchiverTrimestreCommand, ElementName=RacineParametres}"
+                                          CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                      <controls:Icon Data="{DynamicResource IconTrash}" />
+                                      <TextBlock Text="Archiver" />
+                                    </StackPanel>
+                                  </Button>
+                                </StackPanel>
+                              </Flyout>
+                            </Button.Flyout>
+                          </Button>
                         </Grid>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -660,13 +721,42 @@
                              Text="Propres à cet établissement — créez les niveaux que vous utilisez réellement." />
 
                   <TextBlock Classes="small" Text="Primaire" FontWeight="{DynamicResource WeightSemibold}" Margin="0,0,0,4" />
+                  <!-- Chaque niveau est cliquable (refonte Paramètres, 2026-09-21) :
+                       Badge enveloppé d'un Button "ghost" sans chrome propre (Padding=0,
+                       Background transparent) — visuellement identique au Badge au repos,
+                       ouvre le menu Modifier/Archiver au clic/survol. -->
                   <ItemsControl ItemsSource="{Binding NiveauxPrimaire}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="services:NiveauClasseApiDto">
-                        <controls:Badge Classes="neutral" Content="{Binding Nom}" />
+                        <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="{DynamicResource RadiusPill}">
+                          <controls:Badge Classes="neutral" Content="{Binding Nom}" />
+                          <Button.Flyout>
+                            <Flyout>
+                              <StackPanel>
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ModifierNiveauClasseCommand, ElementName=RacineParametres}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconEdit}" />
+                                    <TextBlock Text="Modifier" />
+                                  </StackPanel>
+                                </Button>
+                                <Border Classes="dropdown-sep" />
+                                <Button Classes="dropdown-item danger"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ArchiverNiveauClasseCommand, ElementName=RacineParametres}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconTrash}" />
+                                    <TextBlock Text="Archiver" />
+                                  </StackPanel>
+                                </Button>
+                              </StackPanel>
+                            </Flyout>
+                          </Button.Flyout>
+                        </Button>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -678,7 +768,32 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="services:NiveauClasseApiDto">
-                        <controls:Badge Classes="neutral" Content="{Binding Nom}" />
+                        <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="{DynamicResource RadiusPill}">
+                          <controls:Badge Classes="neutral" Content="{Binding Nom}" />
+                          <Button.Flyout>
+                            <Flyout>
+                              <StackPanel>
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ModifierNiveauClasseCommand, ElementName=RacineParametres}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconEdit}" />
+                                    <TextBlock Text="Modifier" />
+                                  </StackPanel>
+                                </Button>
+                                <Border Classes="dropdown-sep" />
+                                <Button Classes="dropdown-item danger"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ArchiverNiveauClasseCommand, ElementName=RacineParametres}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconTrash}" />
+                                    <TextBlock Text="Archiver" />
+                                  </StackPanel>
+                                </Button>
+                              </StackPanel>
+                            </Flyout>
+                          </Button.Flyout>
+                        </Button>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -690,7 +805,32 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="services:NiveauClasseApiDto">
-                        <controls:Badge Classes="neutral" Content="{Binding Nom}" />
+                        <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="{DynamicResource RadiusPill}">
+                          <controls:Badge Classes="neutral" Content="{Binding Nom}" />
+                          <Button.Flyout>
+                            <Flyout>
+                              <StackPanel>
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ModifierNiveauClasseCommand, ElementName=RacineParametres}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconEdit}" />
+                                    <TextBlock Text="Modifier" />
+                                  </StackPanel>
+                                </Button>
+                                <Border Classes="dropdown-sep" />
+                                <Button Classes="dropdown-item danger"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ArchiverNiveauClasseCommand, ElementName=RacineParametres}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconTrash}" />
+                                    <TextBlock Text="Archiver" />
+                                  </StackPanel>
+                                </Button>
+                              </StackPanel>
+                            </Flyout>
+                          </Button.Flyout>
+                        </Button>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -743,7 +883,41 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="services:TypeEvaluationApiDto">
-                        <controls:Chip Content="{Binding Libelle}" IsRemovable="False" />
+                        <!-- Cliquable pour les types propres à l'établissement seulement
+                             (refonte Paramètres, 2026-09-21) : un type système reste un Chip
+                             simple, non enveloppé de Button — rien à y modifier/archiver
+                             (voir TypeEvaluation.Modifier côté Domain). Panel racine unique
+                             (DataTemplate n'accepte qu'un seul enfant direct). -->
+                        <Panel>
+                          <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0"
+                                  CornerRadius="{DynamicResource RadiusPill}" IsVisible="{Binding !Systeme}">
+                            <controls:Chip Content="{Binding Libelle}" IsRemovable="False" />
+                            <Button.Flyout>
+                              <Flyout>
+                                <StackPanel>
+                                  <Button Classes="dropdown-item"
+                                          Command="{Binding ((vm:ParametresViewModel)DataContext).ModifierTypeEvaluationCommand, ElementName=RacineParametres}"
+                                          CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                      <controls:Icon Data="{DynamicResource IconEdit}" />
+                                      <TextBlock Text="Modifier" />
+                                    </StackPanel>
+                                  </Button>
+                                  <Border Classes="dropdown-sep" />
+                                  <Button Classes="dropdown-item danger"
+                                          Command="{Binding ((vm:ParametresViewModel)DataContext).ArchiverTypeEvaluationCommand, ElementName=RacineParametres}"
+                                          CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                      <controls:Icon Data="{DynamicResource IconTrash}" />
+                                      <TextBlock Text="Archiver" />
+                                    </StackPanel>
+                                  </Button>
+                                </StackPanel>
+                              </Flyout>
+                            </Button.Flyout>
+                          </Button>
+                          <controls:Chip Content="{Binding Libelle}" IsRemovable="False" IsVisible="{Binding Systeme}" />
+                        </Panel>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -786,7 +960,32 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="services:FiliereApiDto">
-                        <controls:Badge Classes="neutral" Content="{Binding Nom}" />
+                        <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="{DynamicResource RadiusPill}">
+                          <controls:Badge Classes="neutral" Content="{Binding Nom}" />
+                          <Button.Flyout>
+                            <Flyout>
+                              <StackPanel>
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ModifierFiliereCommand, ElementName=RacineParametres}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconEdit}" />
+                                    <TextBlock Text="Modifier" />
+                                  </StackPanel>
+                                </Button>
+                                <Border Classes="dropdown-sep" />
+                                <Button Classes="dropdown-item danger"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ArchiverFiliereCommand, ElementName=RacineParametres}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconTrash}" />
+                                    <TextBlock Text="Archiver" />
+                                  </StackPanel>
+                                </Button>
+                              </StackPanel>
+                            </Flyout>
+                          </Button.Flyout>
+                        </Button>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -941,6 +1140,35 @@
 
                             <TextBlock Classes="xs muted" Text="{Binding SousTexte}" />
                           </StackPanel>
+
+                          <!-- Menu "…" (refonte Paramètres, 2026-09-21) : 3e colonne
+                               Auto déjà déclarée, jusqu'ici inoccupée. -->
+                          <Button Grid.Column="2" Classes="ghost icon sm" VerticalAlignment="Center">
+                            <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+                            <Button.Flyout>
+                              <Flyout>
+                                <StackPanel>
+                                  <Button Classes="dropdown-item"
+                                          Command="{Binding ((vm:ParametresViewModel)DataContext).ModifierGrilleTarifaireCommand, ElementName=RacineParametres}"
+                                          CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                      <controls:Icon Data="{DynamicResource IconEdit}" />
+                                      <TextBlock Text="Modifier le montant" />
+                                    </StackPanel>
+                                  </Button>
+                                  <Border Classes="dropdown-sep" />
+                                  <Button Classes="dropdown-item danger"
+                                          Command="{Binding ((vm:ParametresViewModel)DataContext).ArchiverGrilleTarifaireCommand, ElementName=RacineParametres}"
+                                          CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                      <controls:Icon Data="{DynamicResource IconTrash}" />
+                                      <TextBlock Text="Archiver" />
+                                    </StackPanel>
+                                  </Button>
+                                </StackPanel>
+                              </Flyout>
+                            </Button.Flyout>
+                          </Button>
                         </Grid>
                       </Border>
                     </DataTemplate>

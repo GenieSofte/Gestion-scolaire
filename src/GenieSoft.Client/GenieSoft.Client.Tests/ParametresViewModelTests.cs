@@ -3,8 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.Tests.Services;
 using GenieSoft.Client.ViewModels.Parametres;
+using GenieSoft.Client.Views.Parametres;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
@@ -590,5 +596,57 @@ public class ParametresViewModelTests
         Assert.True(vm.ThemeEstSombre);
         Assert.False(vm.ThemeEstClair);
         Assert.False(vm.ThemeEstSysteme);
+    }
+
+    /// <summary>Même préoccupation que ElevesListeViewFlyoutTests (Fix 7) :
+    /// les menus "…" ajoutés le 2026-09-21 (refonte Paramètres) relient leurs
+    /// Command via <c>((vm:ParametresViewModel)DataContext).XCommand,
+    /// ElementName=RacineParametres</c> depuis l'intérieur d'un Button.Flyout
+    /// — donc, une fois ouvert, dans un Popup séparé de l'arbre visuel de
+    /// ParametresView. La compilation XAML ne garantit jamais que la
+    /// résolution de NameScope à l'exécution retrouve l'élément nommé depuis
+    /// ce Popup ; ce test ouvre RÉELLEMENT un Flyout (celui du niveau
+    /// scolaire "6ème") et vérifie que son bouton "Modifier" expose bien la
+    /// même instance que ParametresViewModel.ModifierNiveauClasseCommand — la
+    /// même syntaxe étant réutilisée à l'identique pour les 7 autres menus
+    /// de cet écran, une résolution réussie ici vaut pour tous.</summary>
+    [AvaloniaFact]
+    public async Task LeMenuDUnNiveauScolaireResoutSaCommandeViaElementName()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+
+        var (vm, _, _, _, _, _, _, _, niveaux, _, _, _) = CreerViewModel();
+        vm.OngletCle = "academique";
+        vm.NouveauNiveauNom = "6ème";
+        await vm.AjouterNiveauClasseCommand.ExecuteAsync(null);
+        Assert.Single(vm.NiveauxCollege);
+
+        var vue = new ParametresView { DataContext = vm };
+        var fenetre = new Window { Width = 1400, Height = 1000, Content = vue };
+        fenetre.Show();
+        fenetre.Measure(new Size(1400, 1000));
+        fenetre.Arrange(new Rect(0, 0, 1400, 1000));
+
+        var boutonNiveau = vue.GetVisualDescendants()
+            .OfType<Button>()
+            .FirstOrDefault(b => b.Flyout is Flyout && b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "6ème"));
+        Assert.True(boutonNiveau is not null, "Aucun bouton \"6ème\" avec Flyout trouvé dans la vue réalisée.");
+
+        var flyout = (Flyout)boutonNiveau!.Flyout!;
+        flyout.ShowAt(boutonNiveau);
+
+        var contenuFlyout = flyout.Content as Control;
+        Assert.NotNull(contenuFlyout);
+
+        var texteModifier = contenuFlyout!.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .FirstOrDefault(t => t.Text == "Modifier");
+        Assert.True(texteModifier is not null, "Aucun TextBlock \"Modifier\" trouvé dans le contenu ouvert du Flyout.");
+
+        var boutonModifier = texteModifier!.GetVisualAncestors().OfType<Button>().FirstOrDefault();
+        Assert.True(boutonModifier is not null, "Le TextBlock \"Modifier\" n'est enveloppé par aucun Button ancêtre.");
+
+        Assert.NotNull(boutonModifier!.Command);
+        Assert.Same(vm.ModifierNiveauClasseCommand, boutonModifier.Command);
     }
 }

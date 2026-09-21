@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 
 namespace GenieSoft.Client.ViewModels.Parametres;
 
@@ -345,6 +346,37 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
+    /// <summary>"Modifier" (menu "…" de chaque année scolaire) : ouvre la modale
+    /// et remplace la ligne en mémoire si elle a été enregistrée.</summary>
+    [RelayCommand]
+    private async Task ModifierAnneeScolaireAsync(AnneeScolaireApiDto annee)
+    {
+        var vm = new ModifierAnneeScolaireViewModel(annee, _serviceAnneesScolaires);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerAnneesScolairesAsync();
+        }
+    }
+
+    /// <summary>"Archiver" (menu "…" de chaque année scolaire) : supprime
+    /// logiquement l'année (DELETE /api/annees-scolaires/{id}), avec confirmation.</summary>
+    [RelayCommand]
+    private async Task ArchiverAnneeScolaireAsync(AnneeScolaireApiDto annee)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver cette année scolaire ?",
+            $"{annee.Libelle} sera archivée et ne sera plus visible dans la liste.",
+            ct => _serviceAnneesScolaires.ArchiverAnneeScolaireAsync(annee.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            await ChargerAnneesScolairesAsync();
+        }
+    }
+
     // ---------- Trimestres (périodes de notation) — réel (2026-09-21) ----------
     //
     // Même constat que l'année scolaire : créer une période fonctionne
@@ -426,6 +458,37 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
         finally
         {
             EstEnCoursAjoutTrimestre = false;
+        }
+    }
+
+    /// <summary>"Modifier" (menu "…" de chaque trimestre) : ouvre la modale
+    /// et recharge la liste si elle a été enregistrée.</summary>
+    [RelayCommand]
+    private async Task ModifierTrimestreAsync(PeriodeNotationApiDto periode)
+    {
+        var vm = new ModifierPeriodeNotationViewModel(periode, _servicePeriodesNotation);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerPeriodesNotationAsync();
+        }
+    }
+
+    /// <summary>"Archiver" (menu "…" de chaque trimestre) : supprime
+    /// logiquement la période (DELETE /api/periodes-notation/{id}), avec confirmation.</summary>
+    [RelayCommand]
+    private async Task ArchiverTrimestreAsync(PeriodeNotationApiDto periode)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver ce trimestre ?",
+            $"{periode.Nom} sera archivé et ne sera plus visible dans la liste.",
+            ct => _servicePeriodesNotation.ArchiverPeriodeNotationAsync(periode.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            await ChargerPeriodesNotationAsync();
         }
     }
 
@@ -568,6 +631,37 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
+    /// <summary>"Modifier" (menu "…" de chaque niveau) : ouvre la modale de
+    /// renommage et recharge la liste si elle a été enregistrée.</summary>
+    [RelayCommand]
+    private async Task ModifierNiveauClasseAsync(NiveauClasseApiDto niveau)
+    {
+        var vm = new ModifierNiveauClasseViewModel(niveau, _serviceNiveauxClasses);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerNiveauxClassesAsync();
+        }
+    }
+
+    /// <summary>"Archiver" (menu "…" de chaque niveau) : supprime
+    /// logiquement le niveau (DELETE /api/niveaux-classes/{id}), avec confirmation.</summary>
+    [RelayCommand]
+    private async Task ArchiverNiveauClasseAsync(NiveauClasseApiDto niveau)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver ce niveau ?",
+            $"{niveau.Nom} sera archivé et ne sera plus visible dans la liste.",
+            ct => _serviceNiveauxClasses.ArchiverNiveauClasseAsync(niveau.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            await ChargerNiveauxClassesAsync();
+        }
+    }
+
     // ---------- 4. Types d'évaluation — réel (2026-09-21) ----------
     //
     // Brancher sur l'API existante (GET/POST /api/types-evaluation, jamais
@@ -629,6 +723,38 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
         finally
         {
             EstEnCoursAjoutTypeEvaluation = false;
+        }
+    }
+
+    /// <summary>"Modifier" (menu "…" de chaque type propre à l'établissement —
+    /// jamais un type système, voir TypeEvaluationApiDto.Systeme) : ouvre la
+    /// modale et recharge la liste si elle a été enregistrée.</summary>
+    [RelayCommand]
+    private async Task ModifierTypeEvaluationAsync(TypeEvaluationApiDto type)
+    {
+        var vm = new ModifierTypeEvaluationViewModel(type, _serviceTypesEvaluation);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerTypesEvaluationAsync();
+        }
+    }
+
+    /// <summary>"Archiver" (menu "…" de chaque type propre à l'établissement) :
+    /// supprime logiquement le type (DELETE /api/types-evaluation/{id}), avec confirmation.</summary>
+    [RelayCommand]
+    private async Task ArchiverTypeEvaluationAsync(TypeEvaluationApiDto type)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver ce type d'évaluation ?",
+            $"{type.Libelle} sera archivé et ne sera plus visible dans la liste.",
+            ct => _serviceTypesEvaluation.ArchiverTypeEvaluationAsync(type.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            await ChargerTypesEvaluationAsync();
         }
     }
 
@@ -744,6 +870,37 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
+    /// <summary>"Modifier" (menu "…" de chaque filière) : ouvre la modale de
+    /// renommage et recharge la liste si elle a été enregistrée.</summary>
+    [RelayCommand]
+    private async Task ModifierFiliereAsync(FiliereApiDto filiere)
+    {
+        var vm = new ModifierFiliereViewModel(filiere, _serviceFilieres);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerFilieresAsync();
+        }
+    }
+
+    /// <summary>"Archiver" (menu "…" de chaque filière) : supprime
+    /// logiquement la filière (DELETE /api/filieres/{id}), avec confirmation.</summary>
+    [RelayCommand]
+    private async Task ArchiverFiliereAsync(FiliereApiDto filiere)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver cette filière ?",
+            $"{filiere.Nom} sera archivée et ne sera plus visible dans la liste.",
+            ct => _serviceFilieres.ArchiverFiliereAsync(filiere.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            await ChargerFilieresAsync();
+        }
+    }
+
     // =====================================================================
     // Onglet « Frais de scolarité » (parametres.html:284-349).
     // =====================================================================
@@ -814,10 +971,12 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
     }
 
     private static GrilleTarifaireLigne ProjeterGrilleTarifaire(GrilleTarifaireApiDto grille) => new(
+        grille.Id,
         $"{grille.TypeFraisNom} — {grille.PeriodeFraisLibelle}",
         grille.Secteur == SecteurApi.Public ? "Public" : "Privé",
         [grille.TypeEnseignement == TypeEnseignementApi.General ? "Général" : "Professionnel"],
-        $"{grille.Montant:N0} FCFA".Replace(",", " "));
+        $"{grille.Montant:N0} FCFA".Replace(",", " "),
+        grille.Montant);
 
     [RelayCommand]
     private async Task AjouterGrilleTarifaireAsync()
@@ -835,12 +994,12 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
             var type = NouvelleGrilleTypeEstGeneral ? TypeEnseignementApi.General : TypeEnseignementApi.Professionnel;
             var montant = NouvelleGrilleMontant!.Value;
 
-            await _serviceGrillesTarifaires.CreerGrilleTarifaireAsync(
+            var id = await _serviceGrillesTarifaires.CreerGrilleTarifaireAsync(
                 new CreerGrilleTarifaireApiRequest(TypeFraisSelectionne!.Id, PeriodeFraisSelectionnee!.Id, secteur, type, montant),
                 CancellationToken.None);
 
             GrillesTarifaires.Add(ProjeterGrilleTarifaire(new GrilleTarifaireApiDto(
-                Guid.NewGuid(), TypeFraisSelectionne.Id, TypeFraisSelectionne.Nom, PeriodeFraisSelectionnee!.Id, PeriodeFraisSelectionnee.Libelle,
+                id, TypeFraisSelectionne.Id, TypeFraisSelectionne.Nom, PeriodeFraisSelectionnee!.Id, PeriodeFraisSelectionnee.Libelle,
                 secteur, type, montant)));
             NouvelleGrilleMontant = null;
         }
@@ -851,6 +1010,37 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
         finally
         {
             EstEnCoursAjoutGrilleTarifaire = false;
+        }
+    }
+
+    /// <summary>"Modifier" (menu "…" de chaque grille) : ouvre la modale de
+    /// changement de montant et recharge la liste si elle a été enregistrée.</summary>
+    [RelayCommand]
+    private async Task ModifierGrilleTarifaireAsync(GrilleTarifaireLigne grille)
+    {
+        var vm = new ModifierGrilleTarifaireViewModel(grille, _serviceGrillesTarifaires);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerGrillesTarifairesAsync();
+        }
+    }
+
+    /// <summary>"Archiver" (menu "…" de chaque grille) : supprime
+    /// logiquement la grille (DELETE /api/grilles-tarifaires/{id}), avec confirmation.</summary>
+    [RelayCommand]
+    private async Task ArchiverGrilleTarifaireAsync(GrilleTarifaireLigne grille)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver cette grille tarifaire ?",
+            $"{grille.Nom} sera archivée et ne sera plus visible dans la liste.",
+            ct => _serviceGrillesTarifaires.ArchiverGrilleTarifaireAsync(grille.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            await ChargerGrillesTarifairesAsync();
         }
     }
 
