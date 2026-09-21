@@ -4,5 +4,5 @@ using MediatR;
 namespace GenieSoft.Application.Synchronisation.Commands.PousserChangements;
 
 public sealed record PousserChangementsCommand(
-    Guid EtablissementId, Guid AppareilId, IReadOnlyList<ChangementEntrantDto> Changements)
+    Guid EtablissementId, Guid AppareilId, IReadOnlyList<ChangementEntrantDto> Changements, int VersionProtocole = 1)
     : IRequest<IReadOnlyList<ResultatChangementDto>>;

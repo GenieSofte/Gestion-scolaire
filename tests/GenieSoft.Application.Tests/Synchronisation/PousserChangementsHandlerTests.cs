@@ -3,6 +3,7 @@ using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Application.Synchronisation.Commands.PousserChangements;
 using GenieSoft.Contracts.Synchronisation;
 using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Interfaces;
 using Moq;
 
@@ -415,5 +416,119 @@ public class PousserChangementsHandlerTests
 
         Assert.Equal("Fusionne", resultats[0].Statut);
         Assert.Equal("Libellé mis à jour", statutSysteme.Libelle);
+    }
+
+    // ---- Isolation par élément (VersionProtocole >= 2) ----
+
+    private static ChangementEntrantDto CreationEleve(Guid enregistrementId) => new(
+        Guid.NewGuid(), "eleve", enregistrementId, "Creation",
+        new Dictionary<string, JsonElement>
+        {
+            [nameof(GenieSoft.Domain.Entities.Eleve.NumeroMatricule)] = VersJsonElement("NE-" + enregistrementId.ToString("N")[..6]),
+            [nameof(GenieSoft.Domain.Entities.Eleve.Prenom)] = VersJsonElement("Test"),
+            [nameof(GenieSoft.Domain.Entities.Eleve.Nom)] = VersJsonElement("Iso"),
+            [nameof(GenieSoft.Domain.Entities.Eleve.DateNaissance)] = VersJsonElement(new DateTime(2012, 1, 1)),
+            [nameof(GenieSoft.Domain.Entities.Eleve.StatutEleveId)] = VersJsonElement(Guid.NewGuid()),
+        },
+        new Dictionary<string, DateTime>
+        {
+            [nameof(GenieSoft.Domain.Entities.Eleve.NumeroMatricule)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Eleve.Prenom)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Eleve.Nom)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Eleve.DateNaissance)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Eleve.StatutEleveId)] = DateTime.UtcNow,
+        });
+
+    private sealed class Contexte
+    {
+        public Mock<IRegistreEntitesSynchronisables> Registre { get; } = new();
+        public Mock<IUnitOfWork> Uow { get; } = new();
+        public PousserChangementsHandler Handler { get; }
+
+        public Contexte()
+        {
+            var horloge = new Mock<IDateTimeProvider>();
+            horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+            Registre.Setup(r => r.ObtenirParIdAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((EntiteBase?)null);
+            Handler = new PousserChangementsHandler(
+                Registre.Object, new Mock<IChangementServeurRepository>().Object,
+                new Mock<IJournalConflitRepository>().Object, Uow.Object, horloge.Object);
+        }
+    }
+
+    [Fact]
+    public async Task Handle_mode2_un_element_en_echec_ne_fait_pas_perdre_les_autres()
+    {
+        var c = new Contexte();
+        var ids = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        c.Registre.Setup(r => r.ObtenirParIdAsync("eleve", ids[1], It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DomainException("ligne défectueuse"));
+        var commande = new PousserChangementsCommand(
+            Guid.NewGuid(), Guid.NewGuid(), ids.Select(CreationEleve).ToList(), VersionProtocole: 2);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal(new[] { "Applique", "Rejete", "Applique" }, resultats.Select(r => r.Statut));
+        Assert.False(string.IsNullOrWhiteSpace(resultats[1].Motif));
+        c.Uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
+        c.Uow.Verify(u => u.AbandonnerChangements(), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_mode2_tous_reussis_enregistre_chaque_changement()
+    {
+        var c = new Contexte();
+        var commande = new PousserChangementsCommand(
+            Guid.NewGuid(), Guid.NewGuid(),
+            new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() }.Select(CreationEleve).ToList(), VersionProtocole: 2);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.All(resultats, r => Assert.Equal("Applique", r.Statut));
+        c.Uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Exactly(3));
+        c.Uow.Verify(u => u.AbandonnerChangements(), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_mode1_reste_atomique_une_exception_remonte_sans_rien_enregistrer()
+    {
+        var c = new Contexte();
+        var ids = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        c.Registre.Setup(r => r.ObtenirParIdAsync("eleve", ids[1], It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DomainException("ligne défectueuse"));
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), ids.Select(CreationEleve).ToList());
+
+        await Assert.ThrowsAsync<DomainException>(() => c.Handler.Handle(commande, CancellationToken.None));
+
+        c.Uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Never);
+        c.Uow.Verify(u => u.AbandonnerChangements(), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_mode2_tronque_le_motif_a_300_caracteres()
+    {
+        var c = new Contexte();
+        var id = Guid.NewGuid();
+        c.Registre.Setup(r => r.ObtenirParIdAsync("eleve", id, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DomainException(new string('x', 1000)));
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [CreationEleve(id)], VersionProtocole: 2);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Rejete", resultats[0].Statut);
+        Assert.Equal(300, resultats[0].Motif!.Length);
+    }
+
+    [Fact]
+    public async Task Handle_mode2_ne_convertit_pas_une_annulation_en_rejet()
+    {
+        var c = new Contexte();
+        var id = Guid.NewGuid();
+        c.Registre.Setup(r => r.ObtenirParIdAsync("eleve", id, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException());
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [CreationEleve(id)], VersionProtocole: 2);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => c.Handler.Handle(commande, CancellationToken.None));
     }
 }
