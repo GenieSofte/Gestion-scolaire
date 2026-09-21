@@ -201,10 +201,24 @@ Si tu as des modifications en cours sur l'un de ces fichiers, dis-le vite :
 la fusion a eu lieu en avance rapide, donc c'est à ta prochaine
 synchronisation avec `main` que d'éventuels conflits apparaîtraient chez toi.
 
-**Prochains lots (3f+), pas encore démarrés** : Documents (écran liste
-seulement, pas les 4 fiches), Parametres, Examens, JournalAudit, Auth
-restant. Je mettrai à jour cette section avec la liste exacte des fichiers
-**et te préviendrai avant** de démarrer l'un de ces lots.
+**Documents — partie données faite, écran à faire par toi (le collègue).**
+Sur demande de Sidikou (ne pas toucher au client), seule la couche données
+est faite : `LocalDocumentGenereRepository` dans `GenieSoft.Client.Data/`
+(miroir de `EfDocumentGenereRepository`, avec tests et preuve de synchro
+bout en bout) et le contrôle de longueur de `TypeDocument` (100) dans
+l'entité. Le serveur avait déjà tout (entité, CQRS, contrôleur `api/documents-generes`,
+synchro). **Reste, dans ta zone** : l'interface `Client.Services`
+(`IDocumentGenereRepository` + son DTO), un `ServiceDocumentsGeneresLocal`
+sur le modèle des autres `Service*Local`, la réécriture de
+`DocumentsViewModel` (7 lignes inventées aujourd'hui) et le câblage de
+`DocumentsView.axaml`. Les 4 écrans "fiche" documents (Bulletin,
+CarteScolaire, Certificat, Reçu) restent hors périmètre (pas de navigation
+avec paramètre).
+
+**Autres lots possibles, pas démarrés** : Parametres (2 onglets sur 5),
+Examens (aucun domaine côté serveur), JournalAudit (jamais écrit côté
+serveur), Auth restant (pas de réinitialisation de mot de passe côté
+serveur). Tout lot qui touche l'interface t'est annoncé avant démarrage.
 
 **`ElevesFicheViewModel.cs` (et tous les écrans "Fiche" en général, plus
 Emploi du temps depuis le brainstorming du lot 3c) sont hors périmètre
@@ -332,7 +346,16 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
-- **2026-09-21** (ce commit) — Le lot 3e (Statistiques) est **fusionné
+- **2026-09-21** (`f73624d` + ce commit de documentation) — Documents,
+  **couche données uniquement** (aucun fichier du projet
+  `GenieSoft.Client`) : `LocalDocumentGenereRepository`, ses 2 tests
+  unitaires, une preuve de synchro bout en bout (un document créé sur un
+  appareil arrive sur un second), et la borne de longueur de
+  `TypeDocument` dans `DocumentGenere`. Seuls les tests concernés ont été
+  lancés (7 domaine, 2 repository, 1 bout en bout) — décision de Sidikou :
+  ne pas lancer les suites sans rapport. L'écran reste à faire côté
+  client : voir la section 3.
+- **2026-09-21** (`7594e94`) — Le lot 3e (Statistiques) est **fusionné
   dans `main`** en avance rapide (`3fbb4c0..c49a84e`) après accord du
   collègue ; suite de tests du client relancée sur le résultat fusionné
   (299 réussis, 1 ignoré, 0 échec). Documents corrigés : les mentions
