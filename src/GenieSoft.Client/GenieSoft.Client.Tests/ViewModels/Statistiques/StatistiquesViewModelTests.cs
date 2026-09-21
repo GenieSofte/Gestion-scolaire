@@ -109,6 +109,60 @@ public class StatistiquesViewModelTests
     }
 
     [Fact]
+    public async Task Repartition_affiche_pourcentages_qui_somment_100_et_effectifs()
+    {
+        var (_, _, _, vm) = CreerViewModelDeTest();
+        await Task.Delay(50);
+
+        // 1 fille, 2 garçons : 33 % arrondi, garçons = 100 - 33 = 67.
+        Assert.Equal("33 % · 67 %", vm.RepartitionPourcentages);
+        Assert.Equal("1 filles · 2 garçons", vm.RepartitionEffectifs);
+        Assert.Equal("67 %", vm.PourcentageGarconsCentre);
+    }
+
+    [Fact]
+    public async Task Repartition_sans_sexe_connu_affiche_un_tiret()
+    {
+        var (_, _, _, vm) = CreerViewModelDeTest();
+        await Task.Delay(50);
+
+        vm.CycleIndex = 2; // Lycée : 1 garçon + 1 élève sans sexe
+        vm.SexeIndex = 1;  // Filles -> population vide, total sexes connus = 0
+
+        Assert.Equal("—", vm.RepartitionPourcentages);
+        Assert.Equal("0 filles · 0 garçons", vm.RepartitionEffectifs);
+        Assert.Equal("—", vm.PourcentageGarconsCentre);
+    }
+
+    [Fact]
+    public async Task Repartition_filtre_filles_donne_100_et_0()
+    {
+        var (_, _, _, vm) = CreerViewModelDeTest();
+        await Task.Delay(50);
+
+        vm.SexeIndex = 1;
+
+        Assert.Equal("100 % · 0 %", vm.RepartitionPourcentages);
+        Assert.Equal("1 filles · 0 garçons", vm.RepartitionEffectifs);
+        Assert.Equal("0 %", vm.PourcentageGarconsCentre);
+    }
+
+    [Fact]
+    public async Task Repartition_change_apres_un_changement_de_filtre()
+    {
+        var (_, _, _, vm) = CreerViewModelDeTest();
+        await Task.Delay(50);
+        var avant = (vm.RepartitionPourcentages, vm.RepartitionEffectifs, vm.PourcentageGarconsCentre);
+
+        vm.SexeIndex = 2; // Garçons
+
+        Assert.Equal(("33 % · 67 %", "1 filles · 2 garçons", "67 %"), avant);
+        Assert.Equal("0 % · 100 %", vm.RepartitionPourcentages);
+        Assert.Equal("0 filles · 2 garçons", vm.RepartitionEffectifs);
+        Assert.Equal("100 %", vm.PourcentageGarconsCentre);
+    }
+
+    [Fact]
     public async Task Filtrer_par_cycle_lycee_ne_garde_que_les_eleves_de_2nde()
     {
         var (_, _, _, vm) = CreerViewModelDeTest();

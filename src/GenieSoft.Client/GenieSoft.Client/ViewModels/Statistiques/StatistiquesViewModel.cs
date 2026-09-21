@@ -110,6 +110,18 @@ public partial class StatistiquesViewModel : ViewModelBase
         new(NombreGarcons + NombreFilles == 0 ? 0 : NombreFilles * 100.0 / (NombreGarcons + NombreFilles), Pinceau("InfoBrush")),
     ];
 
+    private int? PourcentageFilles =>
+        NombreFilles + NombreGarcons == 0 ? null : (int)Math.Round(NombreFilles * 100.0 / (NombreFilles + NombreGarcons));
+
+    /// <summary>"{filles} % · {garçons} %" — le pourcentage garçons est 100 - filles pour que la somme fasse toujours 100 ; "—" si aucun sexe connu.</summary>
+    public string RepartitionPourcentages =>
+        PourcentageFilles is { } f ? $"{f} % · {100 - f} %" : "—";
+
+    public string RepartitionEffectifs => $"{NombreFilles} filles · {NombreGarcons} garçons";
+
+    public string PourcentageGarconsCentre =>
+        PourcentageFilles is { } f ? $"{100 - f} %" : "—";
+
     // ---------- dash-charts : données d'exemple, hors périmètre de ce lot (voir la spec) ----------
 
     public IReadOnlyList<Point> Points { get; } = [new(0, 64), new(260, 49.3), new(520, 38.3)];
@@ -150,6 +162,9 @@ public partial class StatistiquesViewModel : ViewModelBase
             _inscriptions = await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None);
             _anneesDisponibles = [.. (await _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None)).OrderByDescending(a => a.DateDebut)];
 
+            // -1 avant de remplir la liste : garantit que l'AnneeIndex = 0 posé plus bas est un vrai changement
+            // (donc une notification pour la ComboBox), même si elle n'a jamais renvoyé de -1 avec une liste vide.
+            AnneeIndex = -1;
             AnneesLibelles.Clear();
             foreach (var annee in _anneesDisponibles) AnneesLibelles.Add(annee.Libelle);
 
@@ -236,6 +251,9 @@ public partial class StatistiquesViewModel : ViewModelBase
         NombreGarcons = elevesFiltres.Count(e => e.Sexe == "Masculin");
         NombreFilles = elevesFiltres.Count(e => e.Sexe == "Féminin");
         OnPropertyChanged(nameof(Segments));
+        OnPropertyChanged(nameof(RepartitionPourcentages));
+        OnPropertyChanged(nameof(RepartitionEffectifs));
+        OnPropertyChanged(nameof(PourcentageGarconsCentre));
 
         RecalculerEffectifParAge(elevesFiltres);
         RecalculerEffectifParClasse(inscriptionsFiltrees, classesDuCycle, eleveIdsFiltres);

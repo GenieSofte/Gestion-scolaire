@@ -89,6 +89,22 @@
       </Border.Padding>
       <StackPanel>
 
+        <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                    Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+          </StackPanel.Margin>
+          <controls:Spinner />
+          <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <controls:EmptyState IsVisible="{Binding AErreur}"
+                              Icon="{DynamicResource IconAlertCircle}"
+                              Title="Impossible de charger les statistiques"
+                              Text="{Binding ErreurChargement}" />
+
+        <StackPanel IsVisible="{Binding EstPret}">
+
         <!-- .page-header (:79-87). PageHeader n'expose ni sous-titre natif
              ni surtitre à 2 lignes (Controls/PageHeader.cs : Title/Eyebrow/
              Actions seulement) : le sous-titre text-small (:83) est donc posé
@@ -126,7 +142,7 @@
                InkMutedBrush (Resources/Text.axaml:34-38), même couleur que
                .text-small (design-system.css). -->
           <TextBlock Classes="small"
-                     Text="Complexe Scolaire Le Sahel · année scolaire 2026-2027 — chiffres pour le rapport statistique annuel." />
+                     Text="Chiffres pour le rapport statistique annuel." />
         </StackPanel>
 
         <!-- .entry-toolbar (:90-138, design-system.css:381-383) : 4 champs
@@ -146,14 +162,11 @@
                      ConverterParameter="Space6" />
           </Border.Margin>
           <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
-            <!-- "Année scolaire" (:94-98) : "2026-2027" (:97, 3e option)
-                 sélectionnée -> index 2. -->
+            <!-- "Année scolaire" (:94-98) : liste chargée depuis les données
+                 locales (plus récente d'abord), la plus récente sélectionnée
+                 par défaut (index 0). -->
             <controls:Field Grid.Column="0" Label="Année scolaire">
-              <ComboBox SelectedIndex="{Binding AnneeIndex}" HorizontalAlignment="Stretch">
-                <ComboBoxItem Content="2024-2025" />
-                <ComboBoxItem Content="2025-2026" />
-                <ComboBoxItem Content="2026-2027" />
-              </ComboBox>
+              <ComboBox ItemsSource="{Binding AnneesLibelles}" SelectedIndex="{Binding AnneeIndex}" HorizontalAlignment="Stretch" />
             </controls:Field>
 
             <!-- "Cycle" (:105-109) : "Tous les cycles" -> index 0. -->
@@ -169,20 +182,7 @@
                  déjà connues (mêmes libellés que ClassesListeView/Notes),
                  "Toutes les classes" -> index 0. -->
             <controls:Field Grid.Column="2" Label="Classe">
-              <ComboBox SelectedIndex="{Binding ClasseIndex}" HorizontalAlignment="Stretch">
-                <ComboBoxItem Content="Toutes les classes" />
-                <ComboBoxItem Content="6ème A" />
-                <ComboBoxItem Content="6ème B" />
-                <ComboBoxItem Content="5ème A" />
-                <ComboBoxItem Content="5ème B" />
-                <ComboBoxItem Content="4ème A" />
-                <ComboBoxItem Content="4ème B" />
-                <ComboBoxItem Content="3ème A" />
-                <ComboBoxItem Content="3ème B" />
-                <ComboBoxItem Content="2nde A" />
-                <ComboBoxItem Content="1ère A" />
-                <ComboBoxItem Content="Terminale A" />
-              </ComboBox>
+              <ComboBox ItemsSource="{Binding ClassesLibelles}" SelectedIndex="{Binding ClasseIndex}" HorizontalAlignment="Stretch" />
             </controls:Field>
 
             <!-- "Sexe" (:130-134) : "Tous" -> index 0. -->
@@ -202,19 +202,16 @@
           <controls:StatCard Grid.Column="0"
                               Label="Effectif total"
                               Icon="{DynamicResource IconUsers}"
-                              Valeur="1 284"
-                              Delta="+18 depuis la rentrée"
-                              DeltaVariante="up" />
+                              Valeur="{Binding EffectifTotal}" />
           <controls:StatCard Grid.Column="1"
                               Label="Nombre de classes"
                               Icon="{DynamicResource IconLayers}"
-                              Valeur="11"
-                              Delta="8 Collège · 3 Lycée" />
+                              Valeur="{Binding NombreClasses}" />
           <controls:StatCard Grid.Column="2"
                               Label="Répartition filles / garçons"
                               Icon="{DynamicResource IconUsers}"
-                              Valeur="48 % · 52 %"
-                              Delta="616 filles · 668 garçons" />
+                              Valeur="{Binding RepartitionPourcentages}"
+                              Delta="{Binding RepartitionEffectifs}" />
           <!-- "Taux de réussite global" (:156-159) : la maquette source a un
                vrai lien <a href="examens.html"> DANS le texte du delta, mais
                StatCard.Delta est une simple string (aucun Inlines/Run exposé
@@ -322,7 +319,7 @@
             <StackPanel Spacing="{DynamicResource Space4}">
               <TextBlock Text="Effectif par sexe" Classes="card-title" />
               <controls:Donut Segments="{Binding Segments}"
-                               TexteCentre="52 %"
+                               TexteCentre="{Binding PourcentageGarconsCentre}"
                                LibelleCentre="garçons"
                                HorizontalAlignment="Center" />
 
@@ -334,14 +331,14 @@
                           CornerRadius="{DynamicResource RadiusXs}"
                           Background="{DynamicResource Sage600Brush}" />
                   <TextBlock Grid.Column="1" Classes="small" Text="Garçons" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="668" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding NombreGarcons}" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
                 </Grid>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
                   <Border Grid.Column="0" Width="10" Height="10"
                           CornerRadius="{DynamicResource RadiusXs}"
                           Background="{DynamicResource InfoBrush}" />
                   <TextBlock Grid.Column="1" Classes="small" Text="Filles" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="616" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding NombreFilles}" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" />
                 </Grid>
               </StackPanel>
             </StackPanel>
@@ -456,6 +453,8 @@
             </StackPanel>
           </Border>
         </Grid>
+
+        </StackPanel>
 
       </StackPanel>
     </Border>
