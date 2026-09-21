@@ -4,8 +4,12 @@
              xmlns:controls="using:GenieSoft.Client.Controls"
              x:Class="GenieSoft.Client.Views.Modals.ModifierEnseignantView"
              x:DataType="vm:ModifierEnseignantViewModel">
-  <!-- Même gabarit que ModifierClasseView (2026-09-20) : ModalWLg (640),
-       Grid.form-grid à 2 colonnes. -->
+  <!-- Même gabarit que ModifierClasseView (2026-09-20). Grid statique 2
+       colonnes (corrigé le 2026-09-21) : voir le commentaire détaillé dans
+       ModifierClasseView.axaml — Classes="form-grid" (GrilleFormulaire)
+       mesurait la largeur FIXE de cette modale plutôt que celle de la
+       fenêtre, l'écrasant systématiquement à 1 seule colonne au lieu des 2
+       voulues. -->
   <Border Background="{DynamicResource SurfaceRaisedBrush}"
           CornerRadius="{DynamicResource RadiusFloat}"
           BoxShadow="{DynamicResource ShadowModal}"
@@ -26,7 +30,8 @@
         </TextBlock.Margin>
       </TextBlock>
 
-      <Grid Classes="form-grid">
+      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto,Auto"
+            ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
         <Grid.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourceEnMargeBasse}"

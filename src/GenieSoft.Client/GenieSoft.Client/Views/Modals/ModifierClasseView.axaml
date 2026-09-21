@@ -31,10 +31,25 @@
         </TextBlock.Margin>
       </TextBlock>
 
-      <!-- Grid.form-grid, ColonnesMax="2" (défaut) : Nom/Cycle, Effectif
-           maximum/Salle habituelle, Professeur principal/Matière — même
-           idiome que ClassesNouveauView, juste réutilisé dans une modale. -->
-      <Grid Classes="form-grid">
+      <!-- Grid statique 2 colonnes (corrigé le 2026-09-21, bug remonté par
+           l'utilisateur — "modal bizarre") : Classes="form-grid" posait ici
+           GrilleFormulaire, qui recalcule ses colonnes d'après la largeur
+           MESURÉE du Grid — or cette modale a une largeur FIXE (ModalWLg,
+           640) et non responsive à la fenêtre. Dans le prototype d'origine,
+           le repli à 1 colonne de .form-grid est un @media(max-width:640px)
+           sur la largeur du NAVIGATEUR, jamais sur celle de la modale
+           (640px de modale dans un navigateur de bureau ≥1024px affiche
+           toujours 2 colonnes) : GrilleFormulaire mesure le mauvais
+           conteneur. Ici, ModalWLg(640) moins le padding interne
+           (2×Space6=48) ne laisse que ~592px au Grid, sous le seuil de
+           640 → collapse systématique à 1 colonne, un empilement vertical
+           bien plus haut et "étrange" que prévu (vérifié en capture
+           headless avant correctif). Un Grid classique avec
+           RowDefinitions explicite, comme ClassesNouveauView, restitue la
+           disposition 2 colonnes voulue : Nom/Cycle, Effectif maximum/Salle
+           habituelle, Professeur principal/Matière. -->
+      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto"
+            ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
         <Grid.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourceEnMargeBasse}"

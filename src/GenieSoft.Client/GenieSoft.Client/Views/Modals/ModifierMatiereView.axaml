@@ -7,7 +7,16 @@
   <!-- Modale compacte (2026-09-20) : seuls Nom et Code sont réellement
        mutables (voir le commentaire de tête de ModifierMatiereViewModel) —
        ModalW (480) plutôt que ModalWLg, deux champs tiennent sur une seule
-       ligne du form-grid. -->
+       ligne. Grid statique (corrigé le 2026-09-21, bug remonté par
+       l'utilisateur — "modal bizarre") : Classes="form-grid" posait
+       GrilleFormulaire, qui recalcule ses colonnes d'après la largeur
+       MESURÉE du Grid plutôt que celle de la fenêtre (contrairement au
+       @media(max-width:640px) du prototype, relatif au NAVIGATEUR) — ici
+       ModalW(480) moins le padding interne (2×Space6=48) ne laisse que
+       ~432px, toujours sous le seuil de 640 -> collapse permanent à 1
+       colonne, les 2 champs empilés au lieu de côte à côte (vérifié en
+       capture headless). Voir aussi ModifierClasseView.axaml, même
+       correctif. -->
   <Border Background="{DynamicResource SurfaceRaisedBrush}"
           CornerRadius="{DynamicResource RadiusFloat}"
           BoxShadow="{DynamicResource ShadowModal}"
@@ -28,7 +37,7 @@
         </TextBlock.Margin>
       </TextBlock>
 
-      <Grid Classes="form-grid">
+      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto" ColumnSpacing="{DynamicResource Space4}">
         <Grid.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourceEnMargeBasse}"
