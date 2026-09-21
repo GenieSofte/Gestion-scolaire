@@ -94,4 +94,45 @@ public class ElevesControllerTests
         Assert.Equal("INSCRIT-statut1", entree.AncienStatut);
         Assert.Equal("SUSPENDU-statut1", entree.NouveauStatut);
     }
+
+    [Fact]
+    public async Task Modifier_un_eleve_change_reellement_son_identite_sans_toucher_au_matricule_ni_au_statut()
+    {
+        var client = await ObtenirClientAuthentifieAsync("modif1");
+
+        var reponseStatut = await client.PostAsJsonAsync("/api/statuts-eleves", new CreerStatutEleveRequeteApi("INSCRIT-modif1", "Inscrit"));
+        reponseStatut.EnsureSuccessStatusCode();
+        var statutId = await reponseStatut.Content.ReadFromJsonAsync<Guid>();
+
+        var reponseCreation = await client.PostAsJsonAsync("/api/eleves", new CreerEleveRequeteApi(
+            "MAT-modif1", "Fatima", "Souley", new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc), statutId, "Féminin"));
+        reponseCreation.EnsureSuccessStatusCode();
+        var eleveId = await reponseCreation.Content.ReadFromJsonAsync<Guid>();
+
+        var reponseModifier = await client.PutAsJsonAsync($"/api/eleves/{eleveId}", new ModifierEleveRequeteApi(
+            "Fatimata", "Souleymane", new DateTime(2012, 4, 1, 0, 0, 0, DateTimeKind.Utc), "Féminin"));
+        Assert.Equal(HttpStatusCode.NoContent, reponseModifier.StatusCode);
+
+        var reponseListe = await client.GetAsync("/api/eleves");
+        reponseListe.EnsureSuccessStatusCode();
+        var eleves = await reponseListe.Content.ReadFromJsonAsync<List<EleveDto>>();
+        var eleveModifie = Assert.Single(eleves!, e => e.Id == eleveId);
+
+        Assert.Equal("Fatimata", eleveModifie.Prenom);
+        Assert.Equal("Souleymane", eleveModifie.Nom);
+        Assert.Equal(new DateTime(2012, 4, 1, 0, 0, 0, DateTimeKind.Utc), eleveModifie.DateNaissance);
+        Assert.Equal("MAT-modif1", eleveModifie.NumeroMatricule);
+        Assert.Equal(statutId, eleveModifie.StatutEleveId);
+    }
+
+    [Fact]
+    public async Task Modifier_un_eleve_inexistant_retourne_404()
+    {
+        var client = await ObtenirClientAuthentifieAsync("modif2");
+
+        var reponse = await client.PutAsJsonAsync($"/api/eleves/{Guid.NewGuid()}", new ModifierEleveRequeteApi(
+            "Fatimata", "Souleymane", new DateTime(2012, 4, 1, 0, 0, 0, DateTimeKind.Utc), null));
+
+        Assert.Equal(HttpStatusCode.NotFound, reponse.StatusCode);
+    }
 }

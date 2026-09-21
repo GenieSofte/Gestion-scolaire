@@ -66,6 +66,25 @@ public sealed class Eleve : EntiteEtablissement
         Id = id;
     }
 
+    /// <summary>Modifie l'identité de l'élève (Prénom/Nom/Date de
+    /// naissance/Sexe). Matricule et statut ne changent PAS ici — le
+    /// matricule est immuable après création, et le statut a sa propre
+    /// action dédiée, voir <see cref="ChangerStatut"/> (même distinction
+    /// que Enseignant.Modifier/Desactiver/Activer).</summary>
+    public void Modifier(string prenom, string nom, DateTime dateNaissance, string? sexe, DateTime maintenant)
+    {
+        if (string.IsNullOrWhiteSpace(prenom))
+            throw new DomainException("Le prénom de l'élève est obligatoire.");
+        if (string.IsNullOrWhiteSpace(nom))
+            throw new DomainException("Le nom de l'élève est obligatoire.");
+
+        Prenom = prenom;
+        Nom = nom;
+        DateNaissance = DateTime.SpecifyKind(dateNaissance, DateTimeKind.Utc);
+        Sexe = sexe;
+        MarquerModifie(maintenant);
+    }
+
     public void ChangerStatut(Guid nouveauStatutId, DateTime maintenant)
     {
         if (nouveauStatutId == Guid.Empty)

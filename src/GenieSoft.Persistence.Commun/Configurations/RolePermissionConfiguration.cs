@@ -160,7 +160,8 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             PermissionConfiguration.IdEtablissementTypeEnseignementCreer,
             PermissionConfiguration.IdGrilleTarifaireConsulter,
             PermissionConfiguration.IdGrilleTarifaireCreer,
-            PermissionConfiguration.IdJournalAuditConsulter
+            PermissionConfiguration.IdJournalAuditConsulter,
+            PermissionConfiguration.IdEleveModifier
         };
 
         builder.HasData(permissionIds.Select((permissionId, index) => new
