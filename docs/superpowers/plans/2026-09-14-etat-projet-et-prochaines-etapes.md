@@ -1673,15 +1673,66 @@ la revue) ; corrigé par 3 textes formatés dont les deux pourcentages font
 toujours 100. Le sous-titre de la page affichait en dur un faux nom
 d'établissement et une année fixe : remplacé par un texte neutre.
 
+**Revue finale de branche (modèle le plus capable) et vague de
+correction** : verdict initial "Ready to merge: No" — 0 Critical, 3
+Important, plusieurs Minor. La revue a écrit des tests-sondes jetables
+(supprimés ensuite) pour reproduire chaque défaut et pour trancher par
+l'expérience le risque Avalonia que les revues par tâche n'avaient pas pu
+trancher. Les trois Important, aucun visible par des liaisons compilées ni
+par les tests par tâche (des défauts de *forme des données*, pas de
+liaison) :
+- **Effectif compté par inscription et non par élève** : un élève avec deux
+  inscriptions la même année (le type `Transfert` existe pour cela ; l'index
+  (élève, année) n'est pas unique en base) comptait deux fois dans
+  l'effectif total, la répartition par sexe et les tranches d'âge. Corrigé
+  (élèves distincts). Conséquence assumée : dans "Effectif par classe", un
+  élève transféré apparaît dans les deux classes (il est réellement dans les
+  deux listes), donc la somme des barres peut dépasser l'effectif total.
+- **Cycle Primaire** : l'écran ne le proposait pas comme filtre ni comme
+  groupe, un élève de primaire n'entrait dans aucune tranche d'âge (elles
+  commençaient à 11 ans), et sélectionner une classe de primaire affichait
+  un effectif total au-dessus de listes vides. **Écart assumé par rapport à
+  la spec, qui l'excluait** : le filtre Cycle a maintenant 4 entrées
+  (Tous/Primaire/Collège/Lycée), un groupe "Primaire" (masqué s'il est vide,
+  comme `ClassesListeView`) et une tranche "< 11 ans", pour que la carte
+  d'âge se réconcilie avec l'effectif total.
+- **Sexe comparé en chaîne exacte** : les données locales arrivent par
+  synchronisation depuis un serveur qui ne contraint que la longueur
+  (`MaxLength(10)`), donc "F" ou "masculin" disparaissait sans signal de la
+  répartition (une cohorte 50/50 s'affichait "67 % · 33 %"). Corrigé par
+  une classification tolérante (casse, accents, initiale) et l'effectif
+  "non renseigné" est affiché à côté de la répartition quand il n'est pas
+  nul.
+Corrigés aussi : commentaires de la vue devenus faux, absence totale de test
+du filtre Année, accord "1 fille", jointure élève par dictionnaire.
+Re-revue ciblée : approuvée, aucun nouveau défaut.
+
+**Risque Avalonia tranché** (les revues par tâche disaient ~75 % de
+confiance) : les deux `ComboBox` Année/Classe combinent `ItemsSource` et
+`SelectedIndex` liés (aucun précédent dans le dépôt). Testé
+empiriquement sur le build Avalonia du projet : `Clear()` remet
+`SelectedIndex` à -1 **et l'écrit en retour** dans le ViewModel ; le
+re-remplissage ne restaure rien ; le ViewModel remet ensuite l'index à 0,
+ce qui sélectionne bien "Toutes les classes". Au montage avec une liste
+vide, le `ComboBox` se corrige à -1 **sans l'écrire en retour** : sans le
+durcissement `AnneeIndex = -1` posé avant le remplissage, la liste Année
+s'affichait vide — ce durcissement est donc indispensable, pas cosmétique.
+
+**Décisions non tranchées, documentées** : les inscriptions provisoires
+(`StatutInscription == Provisoire`) et les élèves inactifs (`Actif ==
+false`) sont comptés dans toutes les statistiques — défendable, mais à
+confirmer pour un rapport destiné au ministère.
+
 **Limites assumées** : aucune vérification interactive (pas d'outil GUI),
-comme aux lots 3c/3d. Risque résiduel précis à vérifier à la main : les
-deux `ComboBox` Année/Classe combinent `ItemsSource` et `SelectedIndex`
-liés (aucun précédent ailleurs dans le dépôt) — un `Clear()`/re-remplissage
-de la liste pourrait laisser une sélection visuellement vide alors que le
-ViewModel croit à l'index 0 (confiance ~75 % que ça fonctionne). Points
-parqués : "1 filles" (pas de singulier), pas de test pour un arrondi
-exactement à .5, un test d'âge qui perd son pouvoir discriminant vers le
-28-31 décembre.
+comme aux lots 3c/3d. Ne peut pas produire un *mauvais chiffre* mais reste à
+voir à l'œil : mise en page (grille à 4 colonnes des filtres, largeur des
+barres, rendu du donut à deux arcs, bascule spinner → contenu), latence
+perçue du recalcul (3 recalculs par changement d'année/cycle, ~1300 élèves),
+comportement de la liste déroulante ouverte. Points parqués : attentes
+`Task.Delay(50)` dans les tests, pas de garde de réentrance sur le triple
+recalcul, pas de test pour un arrondi exactement à .5, la règle de sexe
+"commence par f/m" est volontairement permissive ("Mixte" compterait comme
+Masculin).
 
 ## 7. Fichiers de référence
 

@@ -54,6 +54,13 @@ Les 4 filtres (Année scolaire / Cycle / Classe / Sexe) déterminent ensemble UN
 - **Répartition par sexe** (StatCard 3 + `Segments` du donut) : calculée UNIQUEMENT sur les élèves de la population filtrée dont `Sexe` est renseigné (`"Masculin"` ou `"Féminin"`) — un élève sans sexe renseigné n'entre dans aucun des deux segments et ne fausse pas le pourcentage (décision déjà validée). L'effectif total (StatCard 1), lui, compte TOUS les élèves filtrés, sexe renseigné ou non.
 - **Effectif total** (StatCard 1) = nombre d'élèves dans la population filtrée.
 
+### 3 bis. Correction après la revue finale (le plan et cette spec se trompaient)
+
+Deux points ci-dessus sont **remplacés** par les décisions suivantes, prises après que la revue finale a reproduit les défauts avec des sondes :
+- **Cycle Primaire est dans le périmètre** (la spec et le plan l'excluaient) : filtre Cycle à 4 entrées (Tous/Primaire/Collège/Lycée), 3ᵉ groupe "Primaire" dans Effectif par classe masqué s'il est vide, et tranche d'âge "< 11 ans" pour que la carte d'âge se réconcilie avec l'effectif total.
+- **La population filtrée compte des élèves distincts**, pas des inscriptions (un `Transfert` en cours d'année produit deux inscriptions pour un même élève). Effectif par classe, lui, compte les inscriptions par classe : un élève transféré figure dans les deux listes.
+- **`Sexe` est classé de façon tolérante** (casse, accents, initiale f/m) car les données arrivent par synchronisation ; les élèves sans sexe reconnu restent dans l'effectif total, hors de la répartition, et leur nombre est affiché.
+
 ### 4. Hors périmètre explicite de ce lot
 
 - **StatCard "Taux de réussite global"** et les **2 courbes `MiniCourbe`** (taux de réussite BEPC/BAC) — restent des données d'exemple inchangées, déjà documentées comme telles par le prototype lui-même (bandeau d'avertissement déjà visible dans la vue). Nécessitent le domaine Examens, qui n'existe pas.

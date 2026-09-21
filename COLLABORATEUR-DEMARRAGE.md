@@ -331,7 +331,21 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
-- **2026-09-21** (ce commit) — Documents mis à jour pour le lot 3e
+- **2026-09-21** (`0746ee7` + ce commit de documentation) — Vague de
+  correction issue de la revue finale du lot 3e (toujours **non fusionné,
+  à valider avec le collègue**). Trois défauts de données reproduits par
+  des tests-sondes : effectif compté par inscription et non par élève (un
+  transfert comptait deux fois) ; cycle Primaire ni filtrable ni affiché
+  (**écart assumé par rapport à la spec** : il est maintenant dans le
+  périmètre, avec un groupe masqué s'il est vide et une tranche d'âge
+  "< 11 ans") ; sexe comparé en chaîne exacte (une valeur "F" arrivée par
+  synchronisation disparaissait sans signal). Tests du filtre Année ajoutés
+  (il n'en avait aucun), accord "1 fille". Mêmes 3 fichiers de code que
+  listés en section 3, rien de plus. Détail en section 6quaterdecies du
+  document d'état, y compris le risque Avalonia (liste déroulante avec
+  `ItemsSource` + `SelectedIndex` liés) désormais tranché par
+  l'expérience.
+- **2026-09-21** (`4041c0b`) — Documents mis à jour pour le lot 3e
   (Statistiques), branche `worktree-lot-3e-statistiques`, **non fusionnée,
   à valider avec le collègue avant fusion** (voir l'avertissement en
   section 3 : le lot a été démarré sans la coordination que ce document
