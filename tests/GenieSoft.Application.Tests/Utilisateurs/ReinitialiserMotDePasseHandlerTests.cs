@@ -1,0 +1,80 @@
+using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.Utilisateurs.Commands.ReinitialiserMotDePasse;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Interfaces;
+using Moq;
+using Xunit;
+
+namespace GenieSoft.Application.Tests.Utilisateurs;
+
+public class ReinitialiserMotDePasseHandlerTests
+{
+    private static readonly DateTime Maintenant = new(2026, 9, 5, 10, 0, 0, DateTimeKind.Utc);
+    private const string Temporaire = "MotDePasseTemporaire12!";
+
+    private static (ReinitialiserMotDePasseHandler handler, Utilisateur cible, Mock<IUnitOfWork> uow) Creer()
+    {
+        var etab = Guid.NewGuid();
+        var cible = new Utilisateur(etab, "b.cible", "hash-ancien", "Cible");
+
+        var repo = new Mock<IUtilisateurRepository>();
+        repo.Setup(r => r.ObtenirParIdAsync(cible.Id, etab, It.IsAny<CancellationToken>())).ReturnsAsync(cible);
+
+        var hasher = new Mock<IPasswordHasher>();
+        hasher.Setup(h => h.Hacher(Temporaire)).Returns("hash-temporaire");
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(Maintenant);
+        var uow = new Mock<IUnitOfWork>();
+
+        return (new ReinitialiserMotDePasseHandler(repo.Object, hasher.Object, horloge.Object, uow.Object), cible, uow);
+    }
+
+    [Fact]
+    public async Task Handle_pose_le_hash_temporaire_exige_un_changement_et_leve_le_verrou()
+    {
+        var (handler, cible, uow) = Creer();
+        for (var i = 0; i < 5; i++) cible.EnregistrerEchecConnexion(Maintenant, 5, TimeSpan.FromMinutes(15));
+
+        await handler.Handle(new ReinitialiserMotDePasseCommand(cible.EtablissementId, cible.Id, Temporaire, Guid.NewGuid()), CancellationToken.None);
+
+        Assert.Equal("hash-temporaire", cible.MotDePasseHash);
+        Assert.True(cible.DoitChangerMotDePasse);
+        Assert.False(cible.EstVerrouille(Maintenant));
+        Assert.Equal(0, cible.TentativesEchec);
+        uow.Verify(x => x.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_cible_dun_autre_etablissement_ou_inconnue_leve_RessourceIntrouvable()
+    {
+        var (handler, cible, uow) = Creer();
+
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() =>
+            handler.Handle(new ReinitialiserMotDePasseCommand(Guid.NewGuid(), cible.Id, Temporaire, Guid.NewGuid()), CancellationToken.None));
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() =>
+            handler.Handle(new ReinitialiserMotDePasseCommand(cible.EtablissementId, Guid.NewGuid(), Temporaire, Guid.NewGuid()), CancellationToken.None));
+
+        uow.Verify(x => x.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ladministrateur_peut_reinitialiser_son_propre_compte()
+    {
+        var (handler, cible, _) = Creer();
+
+        await handler.Handle(new ReinitialiserMotDePasseCommand(cible.EtablissementId, cible.Id, Temporaire, cible.Id), CancellationToken.None);
+
+        Assert.True(cible.DoitChangerMotDePasse);
+    }
+
+    [Fact]
+    public void Validateur_refuse_un_temporaire_de_moins_de_12_caracteres()
+    {
+        var v = new ReinitialiserMotDePasseValidator();
+        var id = Guid.NewGuid();
+
+        Assert.False(v.Validate(new ReinitialiserMotDePasseCommand(id, id, "court", id)).IsValid);
+        Assert.True(v.Validate(new ReinitialiserMotDePasseCommand(id, id, Temporaire, id)).IsValid);
+    }
+}

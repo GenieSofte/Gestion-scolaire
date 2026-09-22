@@ -1,8 +1,11 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.Utilisateurs.Commands.ChangerMonMotDePasse;
 using GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
+using GenieSoft.Application.Utilisateurs.Commands.ReinitialiserMotDePasse;
 using GenieSoft.Application.Utilisateurs.Queries.ObtenirUtilisateurs;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GenieSoft.Api.Controllers;
@@ -45,6 +48,37 @@ public sealed class UtilisateursController : ControllerBase
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
+
+    /// <summary>Change le mot de passe de l'utilisateur connecté (vérifie l'ancien). Utilisable même si un changement est exigé. L'identité provient du jeton.</summary>
+    /// <param name="requete">L'ancien et le nouveau mot de passe.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>204 en cas de succès.</returns>
+    [HttpPost("moi/mot-de-passe")]
+    [Authorize]
+    public async Task<IActionResult> ChangerMonMotDePasse(ChangerMonMotDePasseRequeteApi requete, CancellationToken ct)
+    {
+        var utilisateurId = _utilisateurCourant.UtilisateurId;
+        var etablissementId = _utilisateurCourant.EtablissementId;
+        if (utilisateurId is null || etablissementId is null)
+            return Unauthorized();
+
+        await _mediateur.Send(new ChangerMonMotDePasseCommand(etablissementId.Value, utilisateurId.Value, requete.AncienMotDePasse, requete.NouveauMotDePasse), ct);
+        return NoContent();
+    }
+
+    /// <summary>Réinitialise le mot de passe d'un utilisateur de l'établissement avec un mot de passe temporaire (changement exigé à la connexion). Nécessite la permission 'utilisateur.modifier'.</summary>
+    /// <param name="id">Identifiant de l'utilisateur ciblé.</param>
+    /// <param name="requete">Le mot de passe temporaire.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>204 en cas de succès.</returns>
+    [HttpPost("{id:guid}/reinitialiser-mot-de-passe")]
+    [RequierPermission("utilisateur.modifier")]
+    public async Task<IActionResult> ReinitialiserMotDePasse(Guid id, ReinitialiserMotDePasseRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new ReinitialiserMotDePasseCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.MotDePasseTemporaire, _utilisateurCourant.UtilisateurId!.Value);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
 }
 
 /// <summary>Corps de la requête pour créer un nouvel utilisateur.</summary>
@@ -52,3 +86,12 @@ public sealed class UtilisateursController : ControllerBase
 /// <param name="MotDePasse">Mot de passe initial de l'utilisateur.</param>
 /// <param name="NomComplet">Nom complet de l'utilisateur (prénom et nom).</param>
 public sealed record CreerUtilisateurRequeteApi(string NomUtilisateur, string MotDePasse, string NomComplet);
+
+/// <summary>Corps de la requête pour changer son propre mot de passe.</summary>
+/// <param name="AncienMotDePasse">Mot de passe actuel.</param>
+/// <param name="NouveauMotDePasse">Nouveau mot de passe (12 caractères minimum, différent de l'actuel).</param>
+public sealed record ChangerMonMotDePasseRequeteApi(string AncienMotDePasse, string NouveauMotDePasse);
+
+/// <summary>Corps de la requête pour réinitialiser le mot de passe d'un utilisateur.</summary>
+/// <param name="MotDePasseTemporaire">Mot de passe temporaire (12 caractères minimum) à communiquer à l'utilisateur.</param>
+public sealed record ReinitialiserMotDePasseRequeteApi(string MotDePasseTemporaire);

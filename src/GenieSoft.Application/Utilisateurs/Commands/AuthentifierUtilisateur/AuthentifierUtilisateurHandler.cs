@@ -66,6 +66,6 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
 
         var token = _jwt.GenererToken(utilisateur, codes);
 
-        return new AuthentifierUtilisateurResult(token, utilisateur.Id, utilisateur.NomComplet, codes);
+        return new AuthentifierUtilisateurResult(token, utilisateur.Id, utilisateur.NomComplet, codes, utilisateur.DoitChangerMotDePasse);
     }
 }
