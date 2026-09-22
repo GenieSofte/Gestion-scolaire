@@ -1,6 +1,7 @@
 using System.Text.Json;
 using GenieSoft.Application.Synchronisation.Commands.PousserChangements;
 using GenieSoft.Contracts.Synchronisation;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Infrastructure.Common;
@@ -26,7 +27,7 @@ public class PousserChangementsHandlerJournalisationTests
             .AddInterceptors(new HorodatageChampsInterceptor(), new JournalisationServeurInterceptor())
             .Options);
 
-    private static JsonElement VersJsonElement(object valeur) => JsonSerializer.SerializeToElement(valeur);
+    private static JsonElement VersJsonElement(object? valeur) => JsonSerializer.SerializeToElement(valeur);
 
     [Fact]
     public async Task Handle_ne_produit_qu_une_seule_ligne_ChangementServeur_par_changement_pousse()
@@ -77,5 +78,138 @@ public class PousserChangementsHandlerJournalisationTests
             .CountAsync(c => c.EnregistrementId == enregistrementId);
 
         Assert.Equal(1, nombreDeChangements);
+    }
+
+    private sealed record Seed(Guid EtablissementId, Guid EleveId, Guid EcheancierId, Guid ModePaiementId, Guid UtilisateurId);
+
+    private async Task<Seed> SemerDonneesFinancieresAsync()
+    {
+        await using var contexteEtablissement = _fixture.CreerContexte();
+        var etablissement = new Etablissement(PaysConfiguration.IdNiger, "École de test", Secteur.Public);
+        contexteEtablissement.Etablissements.Add(etablissement);
+        var statut = new StatutEleve("ACTIF-AUDIT-" + Guid.NewGuid().ToString("N")[..8], "Actif", systeme: false, etablissement.Id);
+        contexteEtablissement.StatutsEleves.Add(statut);
+        var eleve = new Eleve(etablissement.Id, "NE-AUDIT-" + Guid.NewGuid().ToString("N")[..8], "Test", "Audit", new DateTime(2012, 1, 1, 0, 0, 0, DateTimeKind.Utc), statut.Id);
+        contexteEtablissement.Eleves.Add(eleve);
+        var typeFrais = new TypeFrais("Scolarité", null, obligatoire: true, recurrent: false, montantDefaut: null, systeme: false, etablissement.Id);
+        contexteEtablissement.TypesFrais.Add(typeFrais);
+        var periodeFrais = new PeriodeFrais("ANNEE-AUDIT", "Année", systeme: false, etablissement.Id);
+        contexteEtablissement.PeriodesFrais.Add(periodeFrais);
+        var echeancier = new Echeancier(etablissement.Id, eleve.Id, typeFrais.Id, periodeFrais.Id, 50000m, null);
+        contexteEtablissement.Echeanciers.Add(echeancier);
+        var modePaiement = new ModePaiement("ESPECES-AUDIT", "Espèces", systeme: false, etablissement.Id);
+        contexteEtablissement.ModesPaiement.Add(modePaiement);
+        var utilisateur = new Utilisateur(etablissement.Id, "u.audit." + Guid.NewGuid().ToString("N")[..8], "hash", "Utilisateur Audit");
+        contexteEtablissement.Utilisateurs.Add(utilisateur);
+        await contexteEtablissement.SaveChangesAsync();
+
+        return new Seed(etablissement.Id, eleve.Id, echeancier.Id, modePaiement.Id, utilisateur.Id);
+    }
+
+    private static ChangementEntrantDto CreationPaiement(Guid enregistrementId, Guid eleveId, Guid echeancierId, Guid modePaiementId, decimal montant, Guid? enregistrePar) => new(
+        Guid.NewGuid(), "paiement", enregistrementId, "Creation",
+        new Dictionary<string, JsonElement>
+        {
+            [nameof(Paiement.EleveId)] = VersJsonElement(eleveId),
+            [nameof(Paiement.EcheancierId)] = VersJsonElement(echeancierId),
+            [nameof(Paiement.Montant)] = VersJsonElement(montant),
+            [nameof(Paiement.ModePaiementId)] = VersJsonElement(modePaiementId),
+            [nameof(Paiement.DatePaiement)] = VersJsonElement(DateTime.UtcNow),
+            [nameof(Paiement.EnregistrePar)] = VersJsonElement(enregistrePar),
+        },
+        new Dictionary<string, DateTime>
+        {
+            [nameof(Paiement.EleveId)] = DateTime.UtcNow,
+            [nameof(Paiement.EcheancierId)] = DateTime.UtcNow,
+            [nameof(Paiement.Montant)] = DateTime.UtcNow,
+            [nameof(Paiement.ModePaiementId)] = DateTime.UtcNow,
+            [nameof(Paiement.DatePaiement)] = DateTime.UtcNow,
+            [nameof(Paiement.EnregistrePar)] = DateTime.UtcNow,
+        });
+
+    /// <summary>
+    /// Preuve concrète, contre un vrai contexte EF/Postgres, que le hook
+    /// d'audit du push (angle mort de la synchro, section 7 de la
+    /// conception) écrit réellement une ligne journal_audit pour un paiement
+    /// créé hors ligne, avec le bon module/action/entité/utilisateur — pas
+    /// seulement une vérification d'appel sur un mock.
+    /// </summary>
+    [Fact]
+    public async Task Handle_push_creation_paiement_ecrit_une_ligne_journal_audit()
+    {
+        var seed = await SemerDonneesFinancieresAsync();
+
+        await using var contexte = CreerContexteAvecIntercepteurs();
+        var handler = new PousserChangementsHandler(
+            new RegistreEntitesSynchronisablesEf(contexte),
+            new EfChangementServeurRepository(contexte),
+            new EfJournalConflitRepository(contexte),
+            new EfJournalAuditRepository(contexte),
+            new EfUnitOfWork(contexte),
+            new SystemDateTimeProvider());
+
+        var enregistrementId = Guid.NewGuid();
+        var changement = CreationPaiement(enregistrementId, seed.EleveId, seed.EcheancierId, seed.ModePaiementId, 15000m, seed.UtilisateurId);
+        var commande = new PousserChangementsCommand(seed.EtablissementId, Guid.NewGuid(), [changement], VersionProtocole: 2);
+
+        var resultats = await handler.Handle(commande, CancellationToken.None);
+        Assert.Equal("Applique", resultats[0].Statut);
+
+        await using var contexteLecture = _fixture.CreerContexte();
+        var lignes = await contexteLecture.JournauxAudit
+            .Where(j => j.EntiteId == enregistrementId)
+            .ToListAsync();
+
+        var ligne = Assert.Single(lignes);
+        Assert.Equal(ModulesAudit.Paiement, ligne.Module);
+        Assert.Equal(ActionsAudit.Creation, ligne.Action);
+        Assert.Equal(nameof(Paiement), ligne.TypeEntite);
+        Assert.Equal(enregistrementId, ligne.EntiteId);
+        Assert.Equal(seed.UtilisateurId, ligne.UtilisateurId);
+        Assert.Equal(seed.EtablissementId, ligne.EtablissementId);
+    }
+
+    /// <summary>
+    /// Contre-preuve, dans la même transaction EF/Postgres réelle : quand un
+    /// 2e élément du même lot (mode 2) échoue à l'enregistrement (ici une
+    /// violation de contrainte de clé étrangère sur ModePaiementId), sa
+    /// ligne journal_audit — pourtant déjà ajoutée au ChangeTracker par le
+    /// hook avant l'échec — ne doit PAS se retrouver en base : c'est la
+    /// garantie "même unité de travail" (Task 7) que
+    /// PousserChangementsHandlerTests (Application, mocks) ne peut pas
+    /// observer directement faute d'état partagé simulable.
+    /// </summary>
+    [Fact]
+    public async Task Handle_mode2_un_paiement_rejete_ne_laisse_aucune_ligne_journal_audit()
+    {
+        var seed = await SemerDonneesFinancieresAsync();
+
+        await using var contexte = CreerContexteAvecIntercepteurs();
+        var handler = new PousserChangementsHandler(
+            new RegistreEntitesSynchronisablesEf(contexte),
+            new EfChangementServeurRepository(contexte),
+            new EfJournalConflitRepository(contexte),
+            new EfJournalAuditRepository(contexte),
+            new EfUnitOfWork(contexte),
+            new SystemDateTimeProvider());
+
+        var idOk = Guid.NewGuid();
+        var idRejete = Guid.NewGuid();
+        var changementOk = CreationPaiement(idOk, seed.EleveId, seed.EcheancierId, seed.ModePaiementId, 15000m, seed.UtilisateurId);
+        // ModePaiementId inexistant : viole la contrainte de clé étrangère à
+        // l'enregistrement, APRÈS que le hook d'audit a déjà ajouté sa ligne
+        // au ChangeTracker — exactement le scénario que le test mock ne peut
+        // pas prouver.
+        var changementRejete = CreationPaiement(idRejete, seed.EleveId, seed.EcheancierId, Guid.NewGuid(), 15000m, seed.UtilisateurId);
+        var commande = new PousserChangementsCommand(seed.EtablissementId, Guid.NewGuid(), [changementOk, changementRejete], VersionProtocole: 2);
+
+        var resultats = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal(new[] { "Applique", "Rejete" }, resultats.Select(r => r.Statut));
+
+        await using var contexteLecture = _fixture.CreerContexte();
+        Assert.Equal(1, await contexteLecture.JournauxAudit.CountAsync(j => j.EntiteId == idOk));
+        Assert.Equal(0, await contexteLecture.JournauxAudit.CountAsync(j => j.EntiteId == idRejete));
+        Assert.Equal(0, await contexteLecture.Set<Paiement>().CountAsync(p => p.Id == idRejete));
     }
 }

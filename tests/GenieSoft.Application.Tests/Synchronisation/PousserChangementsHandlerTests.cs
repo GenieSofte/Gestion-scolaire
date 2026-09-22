@@ -717,4 +717,49 @@ public class PousserChangementsHandlerTests
         c.JournalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a => a.EntiteId == idOk)), Times.Once);
         c.JournalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a => a.EntiteId == idRejete)), Times.Never);
     }
+
+    /// <summary>
+    /// Complète le test précédent, qui injecte l'échec AVANT même que le
+    /// hook d'audit ne s'exécute (l'entité n'est jamais ajoutée non plus) —
+    /// il ne prouve donc pas qu'une ligne d'audit déjà ajoutée à l'unité de
+    /// travail est bien écartée avec le reste. Ici, le 2e élément va bien
+    /// jusqu'à `_journalAudit.Ajouter` (comme le 1er, qui réussit) : seul
+    /// `EnregistrerAsync` échoue APRÈS coup, ce que le mock `IUnitOfWork`
+    /// peut simuler. Avec un mock, on ne peut pas observer un "retrait" de
+    /// `Ajouter` (il n'y a pas d'état partagé à interroger) ; ce test prouve
+    /// donc seulement que l'échec ferme la boucle strictement après l'ajout
+    /// de l'audit (fermant l'angle mort temporel identifié en revue), et
+    /// que `AbandonnerChangements` est bien appelé une fois pour cet
+    /// élément. La garantie réelle de non-persistance de la ligne d'audit
+    /// (même transaction EF, `ChangeTracker.Clear()` retire l'entité ET
+    /// l'audit ajoutés ensemble) est prouvée contre un vrai contexte EF/
+    /// Postgres dans
+    /// GenieSoft.Infrastructure.Tests.PousserChangementsHandlerJournalisationTests
+    /// (aucun fake in-memory `IUnitOfWork`/`IJournalAuditRepository` couplé
+    /// n'existe dans ce projet de tests unitaires).
+    /// </summary>
+    [Fact]
+    public async Task Handle_mode2_paiement_rejete_a_lenregistrement_laudit_a_bien_ete_ajoute_avant_labandon()
+    {
+        var c = new Contexte();
+        var idOk = Guid.NewGuid();
+        var idRejeteApresAudit = Guid.NewGuid();
+        var eleveId = Guid.NewGuid();
+        var appels = 0;
+        c.Uow.Setup(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()))
+            .Returns(() => ++appels == 2 ? throw new InvalidOperationException("doublon") : Task.FromResult(0));
+        var commande = new PousserChangementsCommand(
+            Guid.NewGuid(), Guid.NewGuid(),
+            [CreationPaiement(idOk, eleveId, 15000m, Guid.NewGuid()), CreationPaiement(idRejeteApresAudit, eleveId, 15000m, Guid.NewGuid())],
+            VersionProtocole: 2);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal(new[] { "Applique", "Rejete" }, resultats.Select(r => r.Statut));
+        // L'audit du 2e élément a bien été ajouté à l'unité de travail avant
+        // que son EnregistrerAsync n'échoue — la défaillance survient
+        // strictement APRÈS l'ajout, jamais avant.
+        c.JournalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a => a.EntiteId == idRejeteApresAudit)), Times.Once);
+        c.Uow.Verify(u => u.AbandonnerChangements(), Times.Once);
+    }
 }
