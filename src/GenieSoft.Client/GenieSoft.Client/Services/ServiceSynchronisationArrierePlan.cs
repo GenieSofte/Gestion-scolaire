@@ -27,10 +27,16 @@ public sealed class ServiceSynchronisationArrierePlan
     private Task? _boucle;
     private long _curseurActuel;
 
+    /// <summary>Résultat du dernier cycle de synchronisation abouti (aucun affichage).</summary>
+    public ResultatSynchronisation? DernierResultat { get; private set; }
+
+    /// <summary>Message de la dernière erreur d'un cycle, ou null si le dernier cycle a réussi.</summary>
+    public string? DerniereErreur { get; private set; }
+
     public ServiceSynchronisationArrierePlan(TimeSpan intervalle)
     {
         _intervalle = intervalle;
-        _appareilId = GestionnaireAppareil.ObtenirOuGenererId(AppContext.BaseDirectory);
+        _appareilId = GestionnaireAppareil.ObtenirOuGenererId(DossierDonneesLocal.Resoudre());
     }
 
     public void Demarrer()
@@ -84,12 +90,25 @@ public sealed class ServiceSynchronisationArrierePlan
             using var client = new HttpClient { BaseAddress = new Uri(ConfigurationClient.Actuelle.ApiBaseUrl) };
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Jeton);
 
+            if (_curseurActuel == 0)
+            {
+                _curseurActuel = await StockageCurseur.LireAsync(contexte, ct);
+            }
+
             var moteur = new MoteurSynchronisation(contexte);
             var resultat = await moteur.SynchroniserAsync(_appareilId, client, _curseurActuel, ct);
-            _curseurActuel = resultat.NouveauCurseur;
+            await StockageCurseur.EcrireAsync(contexte, resultat.NouveauCurseur, ct);
+            _curseurActuel = Math.Max(_curseurActuel, resultat.NouveauCurseur);
+            DernierResultat = resultat;
+            DerniereErreur = null;
         }
-        catch (Exception) when (ct.IsCancellationRequested is false)
+        catch (HttpRequestException e) when (ct.IsCancellationRequested is false)
         {
+            DerniereErreur = $"Réseau ou serveur indisponible : {e.Message}";
+        }
+        catch (Exception e) when (ct.IsCancellationRequested is false)
+        {
+            DerniereErreur = e.Message;
             // Un cycle qui échoue (réseau, serveur indisponible, jeton
             // expiré entre l'instant de la lecture et l'appel) ne doit
             // jamais faire planter l'application — le prochain cycle
