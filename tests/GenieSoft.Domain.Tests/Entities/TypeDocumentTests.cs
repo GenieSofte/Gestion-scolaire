@@ -45,4 +45,19 @@ public class TypeDocumentTests
     {
         Assert.Throws<DomainException>(() => new TypeDocument("Test", true, false, null));
     }
+
+    [Fact]
+    public void Constructeur_accepte_un_nom_de_exactement_100_caracteres()
+    {
+        var nom = new string('a', 100);
+        var type = new TypeDocument(nom, true, true, null);
+        Assert.Equal(nom, type.Nom);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_de_101_caracteres()
+    {
+        var nom = new string('a', 101);
+        Assert.Throws<DomainException>(() => new TypeDocument(nom, true, true, null));
+    }
 }

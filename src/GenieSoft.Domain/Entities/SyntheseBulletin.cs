@@ -21,6 +21,10 @@ public sealed class SyntheseBulletin : EntiteEtablissement
     {
         if (bulletinId == Guid.Empty)
             throw new DomainException("Le bulletin est obligatoire.");
+        if (moyenneGenerale.HasValue)
+            Garde.Montant(moyenneGenerale.Value, 5, 2, "La moyenne générale");
+        if (moyenneClasse.HasValue)
+            Garde.Montant(moyenneClasse.Value, 5, 2, "La moyenne de la classe");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;
@@ -34,6 +38,9 @@ public sealed class SyntheseBulletin : EntiteEtablissement
 
     public void RenseignerDecision(string? commentaireDirection, string? decision, DateTime maintenant)
     {
+        Garde.Longueur(commentaireDirection, 1000, "Le commentaire de la direction");
+        Garde.Longueur(decision, 500, "La décision");
+
         CommentaireDirection = commentaireDirection;
         Decision = decision;
         MarquerModifie(maintenant);

@@ -27,6 +27,10 @@ public sealed class TypeFrais : EntiteBase, IEntiteHybrideEtablissement
             throw new DomainException("Un type de frais système ne peut pas appartenir à un établissement.");
         if (!systeme && !etablissementId.HasValue)
             throw new DomainException("Un type de frais personnalisé doit appartenir à un établissement.");
+        Garde.Longueur(nom, 150, "Le nom du type de frais");
+        Garde.Longueur(code, 50, "Le code du type de frais");
+        if (montantDefaut.HasValue)
+            Garde.Montant(montantDefaut.Value, 12, 2, "Le montant par défaut");
 
         Id = Guid.NewGuid();
         Nom = nom;

@@ -74,4 +74,24 @@ public class SanctionTests
         Assert.Null(sanction.ValidePar);
         Assert.Null(sanction.MotifAnnulation);
     }
+
+    [Fact]
+    public void ChangerStatut_accepte_un_motif_annulation_de_exactement_500_caracteres()
+    {
+        var sanction = new Sanction(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var motif = new string('a', 500);
+
+        sanction.ChangerStatut(StatutSanction.Annulee, DateTime.UtcNow, motifAnnulation: motif);
+
+        Assert.Equal(motif, sanction.MotifAnnulation);
+    }
+
+    [Fact]
+    public void ChangerStatut_refuse_un_motif_annulation_de_501_caracteres()
+    {
+        var sanction = new Sanction(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var motif = new string('a', 501);
+
+        Assert.Throws<DomainException>(() => sanction.ChangerStatut(StatutSanction.Annulee, DateTime.UtcNow, motifAnnulation: motif));
+    }
 }

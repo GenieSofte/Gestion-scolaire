@@ -110,4 +110,24 @@ public class RecuTests
         var recu = new Recu(Guid.NewGuid(), "REC-0012", Guid.NewGuid(), null, 1000m, motif, DateTime.UtcNow, null);
         Assert.Equal(motif, recu.Motif);
     }
+
+    [Fact]
+    public void Annuler_accepte_un_motif_annulation_de_exactement_250_caracteres()
+    {
+        var recu = new Recu(Guid.NewGuid(), "REC-0013", Guid.NewGuid(), null, 1000m, null, DateTime.UtcNow, null);
+        var motif = new string('a', 250);
+
+        recu.Annuler(motif, DateTime.UtcNow);
+
+        Assert.Equal(motif, recu.MotifAnnulation);
+    }
+
+    [Fact]
+    public void Annuler_refuse_un_motif_annulation_de_251_caracteres()
+    {
+        var recu = new Recu(Guid.NewGuid(), "REC-0014", Guid.NewGuid(), null, 1000m, null, DateTime.UtcNow, null);
+        var motif = new string('a', 251);
+
+        Assert.Throws<DomainException>(() => recu.Annuler(motif, DateTime.UtcNow));
+    }
 }

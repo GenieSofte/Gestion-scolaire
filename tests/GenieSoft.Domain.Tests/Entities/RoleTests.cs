@@ -46,4 +46,34 @@ public class RoleTests
 
         Assert.Equal("utilisateur.consulter", permission.Code);
     }
+
+    [Fact]
+    public void Constructeur_accepte_un_code_de_exactement_50_caracteres()
+    {
+        var code = new string('a', 50);
+        var role = new Role(code, "Nom", systeme: true, etablissementId: null);
+        Assert.Equal(code, role.Code);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_code_de_51_caracteres()
+    {
+        var code = new string('a', 51);
+        Assert.Throws<DomainException>(() => new Role(code, "Nom", systeme: true, etablissementId: null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_nom_de_exactement_100_caracteres()
+    {
+        var nom = new string('a', 100);
+        var role = new Role("CODE", nom, systeme: true, etablissementId: null);
+        Assert.Equal(nom, role.Nom);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_de_101_caracteres()
+    {
+        var nom = new string('a', 101);
+        Assert.Throws<DomainException>(() => new Role("CODE", nom, systeme: true, etablissementId: null));
+    }
 }

@@ -57,4 +57,18 @@ public class SynthesePeriodeEleveTests
         Assert.Throws<DomainException>(() =>
             new SynthesePeriodeEleve(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Empty, "{}", null, null, null));
     }
+
+    [Fact]
+    public void Constructeur_accepte_une_moyenne_generale_de_exactement_999_99()
+    {
+        var synthese = new SynthesePeriodeEleve(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "{}", 999.99m, null, null);
+        Assert.Equal(999.99m, synthese.MoyenneGenerale);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_moyenne_generale_de_1000()
+    {
+        Assert.Throws<DomainException>(() =>
+            new SynthesePeriodeEleve(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "{}", 1000m, null, null));
+    }
 }

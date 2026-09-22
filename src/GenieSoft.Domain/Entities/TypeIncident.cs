@@ -24,6 +24,8 @@ public sealed class TypeIncident : EntiteBase, IEntiteHybrideEtablissement
             throw new DomainException("Un type d'incident système ne peut pas appartenir à un établissement.");
         if (!systeme && !etablissementId.HasValue)
             throw new DomainException("Un type d'incident personnalisé doit appartenir à un établissement.");
+        Garde.Longueur(code, 50, "Le code du type d'incident");
+        Garde.Longueur(libelle, 150, "Le libellé du type d'incident");
 
         Id = Guid.NewGuid();
         Code = code;

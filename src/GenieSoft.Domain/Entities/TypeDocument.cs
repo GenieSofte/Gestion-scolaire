@@ -22,6 +22,7 @@ public sealed class TypeDocument : EntiteBase, IEntiteHybrideEtablissement
             throw new DomainException("Un type de document système ne peut pas appartenir à un établissement.");
         if (!systeme && !etablissementId.HasValue)
             throw new DomainException("Un type de document personnalisé doit appartenir à un établissement.");
+        Garde.Longueur(nom, 100, "Le nom du type de document");
 
         Id = Guid.NewGuid();
         Nom = nom;

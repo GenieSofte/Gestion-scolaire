@@ -20,6 +20,9 @@ public sealed class SyntheseFinanciereEleve : EntiteEtablissement
     {
         if (eleveId == Guid.Empty)
             throw new DomainException("L'élève est obligatoire.");
+        Garde.Montant(totalDu, 12, 2, "Le total dû");
+        Garde.Montant(totalPaye, 12, 2, "Le total payé");
+        Garde.Montant(soldeRestant, 12, 2, "Le solde restant");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;
@@ -33,6 +36,10 @@ public sealed class SyntheseFinanciereEleve : EntiteEtablissement
 
     public void Recalculer(decimal totalDu, decimal totalPaye, decimal soldeRestant, StatutPaiementEleve statutPaiement, DateTime maintenant)
     {
+        Garde.Montant(totalDu, 12, 2, "Le total dû");
+        Garde.Montant(totalPaye, 12, 2, "Le total payé");
+        Garde.Montant(soldeRestant, 12, 2, "Le solde restant");
+
         TotalDu = totalDu;
         TotalPaye = totalPaye;
         SoldeRestant = soldeRestant;

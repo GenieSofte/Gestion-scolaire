@@ -25,6 +25,8 @@ public sealed class Role : EntiteBase
             throw new DomainException("Un rôle système ne peut pas appartenir à un établissement.");
         if (!systeme && !etablissementId.HasValue)
             throw new DomainException("Un rôle personnalisé doit appartenir à un établissement.");
+        Garde.Longueur(code, 50, "Le code du rôle");
+        Garde.Longueur(nom, 100, "Le nom du rôle");
 
         Id = Guid.NewGuid();
         Code = code;

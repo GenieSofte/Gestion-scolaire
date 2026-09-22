@@ -56,4 +56,47 @@ public class TypeFraisTests
         Assert.Throws<DomainException>(() => new TypeFrais("Test", null, false, false, 0m, true, null));
         Assert.Throws<DomainException>(() => new TypeFrais("Test", null, false, false, -10m, true, null));
     }
+
+    [Fact]
+    public void Constructeur_accepte_un_nom_de_exactement_150_caracteres()
+    {
+        var nom = new string('a', 150);
+        var type = new TypeFrais(nom, null, false, false, null, true, null);
+        Assert.Equal(nom, type.Nom);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_de_151_caracteres()
+    {
+        var nom = new string('a', 151);
+        Assert.Throws<DomainException>(() => new TypeFrais(nom, null, false, false, null, true, null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_code_de_exactement_50_caracteres()
+    {
+        var code = new string('a', 50);
+        var type = new TypeFrais("Nom", code, false, false, null, true, null);
+        Assert.Equal(code, type.Code);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_code_de_51_caracteres()
+    {
+        var code = new string('a', 51);
+        Assert.Throws<DomainException>(() => new TypeFrais("Nom", code, false, false, null, true, null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_montant_defaut_de_exactement_9999999999_99()
+    {
+        var type = new TypeFrais("Nom", null, false, false, 9_999_999_999.99m, true, null);
+        Assert.Equal(9_999_999_999.99m, type.MontantDefaut);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_montant_defaut_trop_grand()
+    {
+        Assert.Throws<DomainException>(() => new TypeFrais("Nom", null, false, false, 10_000_000_000m, true, null));
+    }
 }

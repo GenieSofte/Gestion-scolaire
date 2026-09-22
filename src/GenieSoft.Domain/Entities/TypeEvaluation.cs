@@ -24,6 +24,8 @@ public sealed class TypeEvaluation : EntiteBase, IEntiteHybrideEtablissement
             throw new DomainException("Un type d'évaluation système ne peut pas appartenir à un établissement.");
         if (!systeme && !etablissementId.HasValue)
             throw new DomainException("Un type d'évaluation personnalisé doit appartenir à un établissement.");
+        Garde.Longueur(code, 50, "Le code du type d'évaluation");
+        Garde.Longueur(libelle, 100, "Le libellé du type d'évaluation");
 
         Id = Guid.NewGuid();
         Code = code;
