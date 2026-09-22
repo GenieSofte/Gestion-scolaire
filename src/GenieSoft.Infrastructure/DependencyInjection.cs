@@ -86,6 +86,7 @@ public static class DependencyInjection
         services.AddScoped<IJournalSynchronisationRepository, EfJournalSynchronisationRepository>();
         services.AddScoped<IJournalConflitRepository, EfJournalConflitRepository>();
         services.AddScoped<ICreneauEdtRepository, EfCreneauEdtRepository>();
+        services.AddScoped<IStageRepository, EfStageRepository>();
         services.AddScoped<IDocumentGenereRepository, EfDocumentGenereRepository>();
         services.AddScoped<IChangementServeurRepository, EfChangementServeurRepository>();
         services.AddScoped<IRegistreEntitesSynchronisables>(sp => new RegistreEntitesSynchronisablesEf(sp.GetRequiredService<GenieSoftDbContext>()));

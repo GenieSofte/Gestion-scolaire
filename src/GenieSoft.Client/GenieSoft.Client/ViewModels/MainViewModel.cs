@@ -23,6 +23,7 @@ using GenieSoft.Client.Views.Notes;
 using GenieSoft.Client.Views.Parametres;
 using GenieSoft.Client.Views.Portails;
 using GenieSoft.Client.Views.Presences;
+using GenieSoft.Client.Views.Stages;
 using GenieSoft.Client.Views.Statistiques;
 using GenieSoft.Client.Views.Utilisateurs;
 
@@ -70,12 +71,20 @@ public partial class MainViewModel : ViewModelBase
         new("Classes", () => new AppShell { NavActif = "classes", Content = new ClassesListeView() }),
         new("Fiche classe", () => new AppShell { NavActif = "classes", Content = new ClassesFicheView() }),
         new("Nouvelle classe", () => new AppShell { NavActif = "classes", Content = new ClassesNouveauView() }),
-        // Tâche F1 (Phase F, écrans opérationnels) : accessible depuis la
-        // fiche classe (bouton "Emploi du temps" à câbler plus tard), jamais
-        // depuis un item de menu dédié — d'où NavActif="classes", pas une
-        // nouvelle entrée de sidebar.
-        new("Emploi du temps (classe)", () => new AppShell { NavActif = "classes", Content = new EmploiDuTempsView() }),
-        new("Emploi du temps (enseignant)", () => new AppShell { NavActif = "enseignants", Content = new EmploiDuTempsEnseignantView() }),
+        // Module Emploi du temps refondu le 2026-09-21 (recommandation UX/UI
+        // validée) : un seul écran désormais (grille horaire, classe ET
+        // enseignant réunis via un sélecteur de mode), qui remplace les deux
+        // entrées séparées "Emploi du temps (classe)"/"Emploi du temps
+        // (enseignant)" d'origine — et gagne enfin son propre item de
+        // sidebar ("emploi-du-temps", voir Controls/AppShell.cs) en plus des
+        // deux points d'entrée contextuels déjà existants (menu "…" d'une
+        // fiche Classe/Enseignant, toujours câblés sur les mêmes clés
+        // "classes-emploi-du-temps"/"enseignants-emploi-du-temps" plus bas).
+        new("Emploi du temps", () => new AppShell { NavActif = "emploi-du-temps", Content = new EmploiDuTempsView() }),
+        // Module Gestion des stages (2026-09-21, recommandation UX/UI
+        // validée) : "stages" est un vrai item de sidebar dédié (voir
+        // Controls/AppShell.cs), d'où NavActif="stages" ici.
+        new("Stages", () => new AppShell { NavActif = "stages", Content = new StagesListeView() }),
         new("Matières", () => new AppShell { NavActif = "matieres", Content = new MatieresListeView() }),
         new("Fiche matière", () => new AppShell { NavActif = "matieres", Content = new MatieresFicheView() }),
         new("Nouvelle matière", () => new AppShell { NavActif = "matieres", Content = new MatieresNouveauView() }),
@@ -247,6 +256,8 @@ public partial class MainViewModel : ViewModelBase
             ["eleves"] = TrouverEcran("Élèves"),
             ["enseignants"] = TrouverEcran("Enseignants"),
             ["classes"] = TrouverEcran("Classes"),
+            ["emploi-du-temps"] = TrouverEcran("Emploi du temps"),
+            ["stages"] = TrouverEcran("Stages"),
             ["matieres"] = TrouverEcran("Matières"),
             ["notes"] = TrouverEcran("Notes & bulletins"),
             ["presences"] = TrouverEcran("Présences"),
@@ -273,10 +284,15 @@ public partial class MainViewModel : ViewModelBase
             ["eleves-certificat"] = TrouverEcran("Certificat"),
             ["enseignants-nouveau"] = TrouverEcran("Nouvel enseignant"),
             ["enseignants-fiche"] = TrouverEcran("Fiche enseignant"),
-            ["enseignants-emploi-du-temps"] = TrouverEcran("Emploi du temps (enseignant)"),
+            // Repointées le 2026-09-21 (refonte Emploi du temps) vers l'écran
+            // unifié unique — le contexte transmis (ContexteEmploiDuTempsClasse/
+            // ContexteEmploiDuTempsEnseignant.Prochain, posé juste avant cette
+            // navigation par ClassesFicheViewModel/EnseignantsFicheViewModel)
+            // décide lui-même du mode et de la présélection à l'ouverture.
+            ["enseignants-emploi-du-temps"] = TrouverEcran("Emploi du temps"),
             ["classes-nouveau"] = TrouverEcran("Nouvelle classe"),
             ["classes-fiche"] = TrouverEcran("Fiche classe"),
-            ["classes-emploi-du-temps"] = TrouverEcran("Emploi du temps (classe)"),
+            ["classes-emploi-du-temps"] = TrouverEcran("Emploi du temps"),
             ["matieres-nouveau"] = TrouverEcran("Nouvelle matière"),
             ["matieres-fiche"] = TrouverEcran("Fiche matière"),
             ["bulletin"] = TrouverEcran("Bulletin"),

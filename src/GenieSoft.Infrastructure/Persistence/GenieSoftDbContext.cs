@@ -74,6 +74,7 @@ public sealed class GenieSoftDbContext : DbContext
     public DbSet<JournalSynchronisation> JournauxSynchronisation => Set<JournalSynchronisation>();
     public DbSet<JournalConflit> JournauxConflit => Set<JournalConflit>();
     public DbSet<CreneauEdt> CreneauxEdt => Set<CreneauEdt>();
+    public DbSet<Stage> Stages => Set<Stage>();
     public DbSet<DocumentGenere> DocumentsGeneres => Set<DocumentGenere>();
     public DbSet<ChangementServeur> ChangementsServeur => Set<ChangementServeur>();
 
@@ -99,6 +100,14 @@ public sealed class GenieSoftDbContext : DbContext
         typeof(GenieSoft.Domain.Entities.PeriodeNotation),
         typeof(GenieSoft.Domain.Entities.TypeEvaluation),
         typeof(GenieSoft.Domain.Entities.GrilleTarifaire),
+        // Module Gestion des stages (2026-09-21) : CreneauEdt (même famille
+        // d'entité — relationnelle, pas roster/identité) n'a même pas encore
+        // d'archivage du tout (aucun DELETE côté Api) ; Stage en a un (créer/
+        // modifier/SUPPRIMER explicitement demandé), donc rejoint cette liste
+        // plutôt que EntitesSynchronisables — même raisonnement que les 3
+        // listes de référence ci-dessus : la traçabilité fine du moteur de
+        // synchronisation offline-first ne lui est pas nécessaire.
+        typeof(GenieSoft.Domain.Entities.Stage),
     ];
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

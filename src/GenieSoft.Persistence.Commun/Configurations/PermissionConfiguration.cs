@@ -153,6 +153,10 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     public static readonly Guid IdFiliereArchiver = Guid.Parse("00000000-0000-0000-0003-000000000145");
     public static readonly Guid IdGrilleTarifaireModifier = Guid.Parse("00000000-0000-0000-0003-000000000146");
     public static readonly Guid IdGrilleTarifaireArchiver = Guid.Parse("00000000-0000-0000-0003-000000000147");
+    public static readonly Guid IdStageConsulter = Guid.Parse("00000000-0000-0000-0003-000000000148");
+    public static readonly Guid IdStageCreer = Guid.Parse("00000000-0000-0000-0003-000000000149");
+    public static readonly Guid IdStageModifier = Guid.Parse("00000000-0000-0000-0003-000000000150");
+    public static readonly Guid IdStageArchiver = Guid.Parse("00000000-0000-0000-0003-000000000151");
     private static readonly DateTime DateSeed = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public void Configure(EntityTypeBuilder<Permission> builder)
@@ -316,7 +320,11 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
             Seed(IdFiliereModifier, "filiere", "modifier"),
             Seed(IdFiliereArchiver, "filiere", "archiver"),
             Seed(IdGrilleTarifaireModifier, "grille_tarifaire", "modifier"),
-            Seed(IdGrilleTarifaireArchiver, "grille_tarifaire", "archiver"));
+            Seed(IdGrilleTarifaireArchiver, "grille_tarifaire", "archiver"),
+            Seed(IdStageConsulter, "stage", "consulter"),
+            Seed(IdStageCreer, "stage", "creer"),
+            Seed(IdStageModifier, "stage", "modifier"),
+            Seed(IdStageArchiver, "stage", "archiver"));
     }
 
     private static object Seed(Guid id, string module, string action) => new
