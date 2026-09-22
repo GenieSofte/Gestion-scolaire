@@ -21,6 +21,7 @@ public sealed class UtilisateurConfiguration : IEntityTypeConfiguration<Utilisat
         builder.Property(u => u.DerniereConnexion).HasColumnName("derniere_connexion");
         builder.Property(u => u.TentativesEchec).HasColumnName("tentatives_echec").IsRequired();
         builder.Property(u => u.VerrouilleJusquA).HasColumnName("verrouille_jusqu_a");
+        builder.Property(u => u.DoitChangerMotDePasse).HasColumnName("doit_changer_mot_de_passe").IsRequired().HasDefaultValue(false);
         builder.Property(u => u.Version).HasColumnName("version").IsConcurrencyToken();
         builder.Property(u => u.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(u => u.DateModification).HasColumnName("date_modification");

@@ -14,6 +14,7 @@ public sealed class Utilisateur : EntiteEtablissement
     public DateTime? DerniereConnexion { get; private set; }
     public int TentativesEchec { get; private set; }
     public DateTime? VerrouilleJusquA { get; private set; }
+    public bool DoitChangerMotDePasse { get; private set; }
     public int Version { get; private set; }
 
     private Utilisateur()
@@ -65,6 +66,32 @@ public sealed class Utilisateur : EntiteEtablissement
         TentativesEchec = 0;
         VerrouilleJusquA = null;
         DerniereConnexion = maintenant;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    public void ChangerMotDePasse(string nouveauHash, DateTime maintenant)
+    {
+        if (string.IsNullOrWhiteSpace(nouveauHash))
+            throw new DomainException("Le mot de passe est obligatoire.");
+        if (nouveauHash == MotDePasseHash)
+            throw new DomainException("Le nouveau mot de passe doit être différent de l'actuel.");
+
+        MotDePasseHash = nouveauHash;
+        DoitChangerMotDePasse = false;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    public void ReinitialiserMotDePasse(string hashTemporaire, DateTime maintenant)
+    {
+        if (string.IsNullOrWhiteSpace(hashTemporaire))
+            throw new DomainException("Le mot de passe est obligatoire.");
+
+        MotDePasseHash = hashTemporaire;
+        DoitChangerMotDePasse = true;
+        TentativesEchec = 0;
+        VerrouilleJusquA = null;
         Version++;
         MarquerModifie(maintenant);
     }

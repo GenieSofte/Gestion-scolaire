@@ -16,6 +16,7 @@ public static class MigrationsLocales
     private static readonly IReadOnlyList<(int Version, Action<DbConnection> Etape)> Etapes = new (int, Action<DbConnection>)[]
     {
         (1, Etape1),
+        (2, Etape2),
     };
 
     public static int DerniereVersion => Etapes[^1].Version;
@@ -83,6 +84,17 @@ public static class MigrationsLocales
         AjouterColonneSiAbsente(cx, "changement_sortant", "DateQuarantaine", "TEXT NULL");
         Executer(cx, "CREATE TABLE IF NOT EXISTS \"parametre_local\" (\"Cle\" TEXT NOT NULL CONSTRAINT \"PK_parametre_local\" PRIMARY KEY, \"Valeur\" TEXT NOT NULL)");
         Executer(cx, "CREATE INDEX IF NOT EXISTS \"IX_changement_sortant_EstEnvoye_EnQuarantaine\" ON \"changement_sortant\" (\"EstEnvoye\", \"EnQuarantaine\")");
+    }
+
+    private static void Etape2(DbConnection cx)
+    {
+        // Une base sans table utilisateur (pas encore créée) sera complète à sa création.
+        var tableExiste = Convert.ToInt64(Scalaire(cx,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'utilisateur'")) > 0;
+        if (tableExiste)
+        {
+            AjouterColonneSiAbsente(cx, "utilisateur", "doit_changer_mot_de_passe", "INTEGER NOT NULL DEFAULT 0");
+        }
     }
 
     private static void AjouterColonneSiAbsente(DbConnection cx, string table, string colonne, string definition)

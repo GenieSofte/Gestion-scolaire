@@ -161,4 +161,67 @@ public class MigrationsLocalesTests
         }
         finally { Nettoyer(chemin); }
     }
+
+    private const string TableUtilisateurAncienne = """
+        CREATE TABLE "utilisateur" ("utilisateur_id" TEXT NOT NULL PRIMARY KEY, "nom_utilisateur" TEXT NOT NULL);
+        INSERT INTO "utilisateur" VALUES ('33333333-3333-3333-3333-333333333333','a.souley');
+        """;
+
+    [Fact]
+    public void Base_ancienne_recoit_la_colonne_doit_changer_mot_de_passe_et_garde_ses_utilisateurs()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            CreerBaseAncienne(chemin);
+            ExecuterBrut(chemin, TableUtilisateurAncienne);
+            AppliquerSurFichier(chemin);
+
+            Assert.Equal(1, CompterColonne(chemin, "utilisateur", "doit_changer_mot_de_passe"));
+            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM utilisateur"));
+            Assert.Equal(0, Scalaire<int>(chemin, "SELECT doit_changer_mot_de_passe FROM utilisateur"));
+            Assert.Equal(2, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    [Fact]
+    public void Base_a_la_version_1_monte_a_2_sans_rejouer_l_etape_1()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            CreerBaseAncienne(chemin);
+            ExecuterBrut(chemin, TableUtilisateurAncienne);
+            // Base marquée version 1 sans les effets de l'étape 1 : si elle était rejouée,
+            // parametre_local et les colonnes de quarantaine apparaîtraient.
+            ExecuterBrut(chemin, "PRAGMA user_version = 1");
+
+            AppliquerSurFichier(chemin);
+
+            Assert.Equal(1, CompterColonne(chemin, "utilisateur", "doit_changer_mot_de_passe"));
+            Assert.Equal(0, CompterColonne(chemin, "parametre_local", "Cle"));
+            Assert.Equal(0, CompterColonne(chemin, "changement_sortant", "NbTentatives"));
+            Assert.Equal(2, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    [Fact]
+    public void Base_neuve_contient_la_colonne_doit_changer_mot_de_passe_et_l_etape_2_est_idempotente()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using (var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+            {
+                contexte.Database.EnsureCreated();
+                MigrationsLocales.Appliquer(contexte);
+            }
+            AppliquerSurFichier(chemin);
+
+            Assert.Equal(1, CompterColonne(chemin, "utilisateur", "doit_changer_mot_de_passe"));
+        }
+        finally { Nettoyer(chemin); }
+    }
 }
