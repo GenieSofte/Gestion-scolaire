@@ -143,4 +143,14 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
 
     [RelayCommand]
     private void NaviguerVersNouvelUtilisateur() => NavigationDemandee?.Invoke(this, "utilisateurs-nouveau");
+
+    /// <summary>"Voir la fiche" (menu "…" de chaque ligne) : navigation réelle
+    /// vers la fiche complète de l'utilisateur — même patron que
+    /// MatieresListeViewModel/EnseignantsListeViewModel.VoirFiche.</summary>
+    [RelayCommand]
+    private void VoirFiche(UtilisateurLigne ligne)
+    {
+        ContexteFicheUtilisateur.Prochain = ligne;
+        NavigationDemandee?.Invoke(this, "utilisateurs-fiche");
+    }
 }

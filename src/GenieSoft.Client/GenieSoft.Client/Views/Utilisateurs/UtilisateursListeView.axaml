@@ -237,7 +237,8 @@
             <!-- tbody (utilisateurs.html:115-356). Verrou D2 : ListBox
                  (VirtualizingStackPanel), jamais un ItemsControl nu — voir
                  PerformanceListeTests.cs. -->
-            <ListBox ItemsSource="{Binding Lignes}"
+            <ListBox x:Name="ListeUtilisateurs"
+                     ItemsSource="{Binding Lignes}"
                      ItemContainerTheme="{StaticResource ConteneurLigneUtilisateur}"
                      Background="Transparent"
                      BorderThickness="0"
@@ -308,12 +309,17 @@
                           <Button.Flyout>
                             <Flyout>
                               <StackPanel>
-                                <!-- "Voir la fiche" cible utilisateurs-fiche.html
-                                     (construit dans cette même tâche), mais
-                                     aucune navigation réelle n'existe entre
-                                     écrans (MainViewModel) : inerte, comme les
-                                     menus de ligne déjà posés. -->
-                                <Button Classes="dropdown-item">
+                                <!-- Recâblé le 2026-09-22 : navigation réelle
+                                     vers utilisateurs-fiche (voir
+                                     UtilisateursListeViewModel.VoirFiche).
+                                     ElementName="ListeUtilisateurs" (pas
+                                     $parent[UserControl]) : une fois le Flyout
+                                     ouvert, son Popup vit dans un arbre visuel
+                                     séparé de la ListBox — même patron que
+                                     MatieresListeView/EnseignantsListeView. -->
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:UtilisateursListeViewModel)DataContext).VoirFicheCommand, ElementName=ListeUtilisateurs}"
+                                        CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconKey}" />
                                     <TextBlock Text="Voir la fiche" />

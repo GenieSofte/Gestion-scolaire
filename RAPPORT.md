@@ -699,5 +699,207 @@ seulement le maintien de cette rigueur.
 **Statut** : recommandation en attente de validation par l'utilisateur, aucune
 implémentation commencée à partir de cette section.
 
+---
+
+## 11. Phase 1 de la feuille de route — Documents, câblage écran sur repositories locaux (2026-09-22)
+
+L'utilisateur a validé la feuille de route des sections 8/9/10 et demandé de démarrer par la
+première étape qui lui revient sans dépendance (§9.4) : recâbler l'écran Documents sur des
+repositories locaux, puis documenter chaque phase terminée ici au fil de l'eau.
+
+### 11.1 État réel constaté avant de commencer — correction d'une description obsolète
+
+Les sections 8.1/9.2 de ce document et la section 3 de `COLLABORATEUR-DEMARRAGE.md` décrivaient
+`DocumentsViewModel` comme « 7 lignes inventées » restant à reconstruire, et l'interface
+`IDocumentGenereRepository` (`Client.Services`) comme restant à créer. Vérification dans le code
+(pas dans la doc) : **ces deux affirmations sont obsolètes**. L'écran a déjà été entièrement
+reconstruit le 2026-09-20 (doc-commentaire daté en tête de fichier) — agrégation réelle
+Reçus/Bulletins publiés/Documents générés, recherche/tri/filtre réels, modale « Générer un
+document » fonctionnelle (`POST /api/documents-generes`), téléchargement produisant un vrai
+fichier texte ou CSV — mais restait **entièrement en HTTP** : les 8 dépendances de son
+constructeur de commodité (`ServiceEleves`, `ServiceClasses`, `ServiceInscriptions`,
+`ServiceRecus`, `ServiceBulletins`, `ServicePeriodesNotation`, `ServiceAnneesScolaires`,
+`ServiceDocumentsGeneres`) étaient toutes les versions HTTP. La tâche réelle restante était donc
+uniquement le recâblage Local, pas une reconstruction d'écran.
+
+### 11.2 Décisions de conception
+
+- Repris à l'identique le patron déjà éprouvé une douzaine de fois
+  (`ServicePeriodesNotationLocal`, `ServiceEvaluationsLocal`, etc.) : pas de conteneur
+  d'injection de dépendances (n'existe pas encore côté client, voir §10.2) — chaque méthode ouvre
+  son propre `GenieSoftLocalDbContext.OuvrirBaseParDefaut()`, compose un `Local<Entité>Repository`
+  (`Client.Data`), mappe vers/depuis les DTO `Client.Services`.
+- Sur les 8 dépendances, 5 avaient déjà leur `Service*Local` prêt à l'emploi (Élèves, Classes,
+  Inscriptions, Périodes de notation, Années scolaires) — recâblées telles quelles, aucun nouveau
+  fichier.
+- **Reçus** : `LocalRecuRepository` (`Client.Data`) existait déjà (posé par Sidikou au lot 3d
+  Finances) mais n'était composé qu'en interne par `ServicePaiementsLocal` — aucune façade
+  `Client.Services` publique n'existait, car aucun écran n'avait encore besoin de *lire* des
+  reçus. Documents est ce premier écran : `ServiceRecusLocal` créé (lecture seule,
+  `IRecuRepository` n'expose que `ObtenirRecusAsync`).
+- **Documents générés** : `LocalDocumentGenereRepository` (`Client.Data`) existait déjà (livré par
+  Sidikou le 21/09, avec preuve de synchro bout en bout — voir `COLLABORATEUR-DEMARRAGE.md` §7).
+  `ServiceDocumentsGeneresLocal` créé en miroir (lecture + création). `CheminFichier` reste
+  volontairement toujours `null`, exactement comme côté serveur — ce n'est pas une décision
+  rouverte ici : elle avait déjà été prise lors de la reconstruction HTTP du 20/09 (le contenu
+  téléchargeable est reconstruit côté client par `DocumentsViewModel.ConstruireDocumentTexte`), la
+  version locale ne fait que reproduire le même comportement.
+- **Bulletins : reste en HTTP** (`ServiceBulletins`, non touché). Aucun `LocalBulletinRepository`
+  n'existe côté `Client.Data` — c'est la zone de Sidikou (`Domain`/`Application`/`Infrastructure`/
+  `Client.Data`, voir §9.1), pas la mienne. Décision : ne pas construire ce repository moi-même
+  (violerait la répartition des zones actée en §9.1), documenter le blocage plutôt que de le
+  contourner en sortant de mon périmètre.
+
+### 11.3 Fichiers concernés
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceRecusLocal.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceDocumentsGeneresLocal.cs`
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Documents/DocumentsViewModel.cs` — uniquement
+  le constructeur de commodité (celui utilisé par `<vm:DocumentsViewModel />` dans le XAML) ; le
+  constructeur DI-testable et toute la logique métier restent inchangés, ainsi que les tests
+  existants (`DocumentsViewModelTests`, qui testent déjà via le constructeur DI avec des fakes).
+
+### 11.4 Bugs trouvés en cours de route — pré-existants, non introduits par ce lot
+
+Suite complète `GenieSoft.Client.Tests` relancée avant et après ce lot (405 tests). Deux échecs
+intermittents rencontrés, **vérifiés comme pré-existants** en relançant la suite complète après
+`git stash` de mes changements (même résultat sans mon code) :
+
+- `ElevesListeViewVoletTests.OuvrirFicheCompleteDefinitLeContexteEtDemandeLaNavigation` : accède à
+  `vm.Lignes[0]` juste après construction du ViewModel, sans attendre la fin du chargement
+  asynchrone lancé par son constructeur (`_ = ChargerDonneesInitialesAsync()`) — contrairement au
+  patron `AttendreChargementAsync` déjà utilisé ailleurs (ex. `DocumentsViewModelTests`). Passe
+  systématiquement seul (suite filtrée), échoue de façon intermittente en suite complète
+  (contention du thread pool avec 405 tests, dont plusieurs xUnit en parallèle par classe).
+- `ServiceAuthLocaleTests.SeConnecterAsync_leve_une_exception_pour_un_compte_verrouille` : échec
+  intermittent similaire en suite complète, non reproduit isolément.
+
+Diagnostic : problème d'isolation entre tests (course/contention en exécution parallèle), pas un
+défaut du code testé ni de mes deux nouveaux fichiers. **Non corrigé dans ce lot** (hors périmètre
+Documents, fichiers appartenant à d'autres domaines) — signalé ici pour qu'une prochaine session
+(la mienne ou celle de Sidikou) corrige `ElevesListeViewVoletTests` en lui appliquant le même
+patron d'attente que le reste de la suite. Aucun échec lié à Documents : les 5 tests
+`DocumentsViewModelTests`/`GenererDocumentViewModelTests` passent, isolés comme en pleine suite.
+
+### 11.5 État final
+
+- Compilation `GenieSoft.Client` : propre (0 erreur).
+- L'écran Documents fonctionne désormais hors ligne pour 7 de ses 8 sources (Élèves, Classes,
+  Inscriptions, Reçus, Périodes de notation, Années scolaires, Documents générés) ; reste
+  dépendant du réseau uniquement pour les Bulletins publiés, bloqué en amont sur
+  `LocalBulletinRepository` (zone Sidikou).
+- **Rien n'est commité** : changements dans l'arbre de travail sur
+  `integration/fusion-2026-09-22`, en attente de la décision de l'utilisateur sur le commit.
+- Vérification interactive de l'écran (lancer le client, couper le réseau, confirmer que Documents
+  reste utilisable) **pas encore faite** — aucun outil GUI disponible côté agent, à faire
+  manuellement avant de considérer ce lot pleinement vérifié (même réserve que les lots 3c/3d de
+  Sidikou).
+- Prochaine étape suggérée (§9.4) : cahier des charges de la navigation paramétrée, ou indicateur
+  hors-ligne + catalogue d'erreurs, pendant que Sidikou avance sur sa Phase 0 (robustesse synchro).
+
+---
+
+## 12. Phase 2 — correction majeure de §8.1/§9.3 : la navigation paramétrée existe déjà (2026-09-22)
+
+L'utilisateur a demandé de passer à la « Phase 2 » de la feuille de route. Avant de commencer,
+vérification de l'état réel des dépendances de chaque piste envisagée (jamais la documentation
+seule) — deux découvertes majeures ont changé le plan initial.
+
+### 12.1 Stages et Emploi du temps sont bloqués — vérifié, pas supposé
+
+`Stage` n'a pas rejoint `EntitesSynchronisables` et aucun `LocalStageRepository` n'existe. Aucun
+nouveau commit de Sidikou depuis la fusion (vérifié par `git fetch` + comparaison avec
+`origin/integration/fusion-2026-09-22`) : sa Phase 0 n'a pas encore atterri. Même chose pour
+Emploi du temps : bien que `CreneauEdt` soit déjà dans le registre de synchro depuis le lot 6,
+**aucun `LocalCreneauEdtRepository` n'existe** — vérifié, zéro fichier. Les deux lots restent donc
+« Attend le repo Sidikou » comme documenté en §9.2, rien à faire côté utilisateur pour l'instant.
+
+### 12.2 Découverte majeure : le problème de « navigation paramétrée » que §8.1/§9.3 décrivaient comme un blocage architectural majeur est déjà résolu à 80 %
+
+En vérifiant `ElevesFicheViewModel` (le cas d'école prévu par §9.3 pour le cahier des charges),
+constat que §8.1 (« ⚫ Statique, bloqué par un problème d'architecture… le vrai blocage est
+l'absence de navigation avec transmission de paramètre ») et §9.3 (qui prévoyait de faire écrire
+par l'utilisateur un cahier des charges pour que **Sidikou** conçoive un mécanisme de transmission
+de paramètre) sont **obsolètes** — troisième fois que cette documentation se révèle en retard sur
+le code réel après Documents (§11.1) et l'écran Documents lui-même.
+
+**Le mécanisme existe déjà et fonctionne**, sous la forme d'un patron `Contexte<Écran>` répliqué 4
+fois (`ContexteFicheEleve`, `ContexteFicheEnseignant`, `ContexteFicheClasse`, `ContexteFicheMatiere`) :
+une classe statique pose l'objet de ligne déjà chargé juste avant de naviguer, la fiche le lit une
+seule fois dans son constructeur puis le remet à `null` (à défaut, elle retombe sur des données de
+démonstration — cas d'usage du sélecteur `MainViewModel.Ecrans`, qui construit les ViewModels hors
+navigation réelle). Câblé bout en bout dans `MainViewModel` (`eleves-fiche`, `enseignants-fiche`,
+`classes-fiche`, `matieres-fiche` existent tous dans la table de routage) et déjà couvert par des
+tests. Ça répond même à la question ouverte que §9.3 posait explicitement (« un `Guid` suffit-il,
+ou faut-il transporter un objet déjà chargé ? ») : la réponse retenue et implémentée est l'objet
+déjà chargé, pas de round-trip réseau.
+
+**Seul un écran reproduisait encore l'ancien état** : `UtilisateursFicheViewModel`, resté
+100 % démonstratif, avec un menu « Voir la fiche » déjà posé dans `UtilisateursListeView.axaml`
+mais explicitement documenté comme inerte (« aucune navigation réelle n'existe entre écrans »).
+Les 2 Portails (Élève/Parent) restent, eux, réellement hors périmètre — mais pour une raison plus
+large que la navigation : aucune donnée réelle n'y est branchée nulle part, pas seulement l'identité.
+
+**Conséquence** : le cahier des charges pour Sidikou n'avait plus lieu d'être — répliquer le
+patron une 5ᵉ fois est une tâche mécanique, dans ma zone (`Client/Services` + `Client/ViewModels`),
+sans dépendre de lui. Présenté à l'utilisateur, qui a validé l'implémentation directe.
+
+### 12.3 Décisions de conception
+
+- Repris à l'identique le patron `Contexte*` (classe statique, lue une fois puis remise à `null`)
+  et le patron de sélection le plus récent (2026-09-20, aperçu inline via menu de ligne plutôt que
+  volet latéral) déjà utilisé par `MatieresListeViewModel.VoirFiche`/`EnseignantsListeViewModel`.
+- Scope volontairement limité à l'identité (nom, initiales, identifiant, statut) et à la navigation
+  aller-retour (liste → fiche → retour) : Rôles/Téléphone/Email/Dernière connexion/Tentatives
+  d'échec restent démonstratifs, `UtilisateurResumeDto` (`GET /api/utilisateurs`) ne portant
+  aujourd'hui aucune de ces données (décision déjà actée au « brief D4 », pas rouverte ici). Pas de
+  reconstruction complète de l'écran comme l'ont eue Notes/Finances/Documents en leur temps — la
+  tâche demandée était le câblage de la navigation, pas une refonte de contenu.
+- Bouton retour (`Retour`), jusqu'ici inerte, câblé vers `"utilisateurs"` — complète la boucle
+  aller-retour, même patron que les 4 fiches précédentes.
+
+### 12.4 Fichiers concernés
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ContexteFicheUtilisateur.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/UtilisateursListeViewModelTests.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/UtilisateursFicheViewModelTests.cs`
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Utilisateurs/UtilisateursListeViewModel.cs`
+  (ajout de `VoirFiche`)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Utilisateurs/UtilisateursFicheViewModel.cs`
+  (réécrit : consomme `ContexteFicheUtilisateur`, expose l'identité réelle, `IDemandeNavigation`)
+- `src/GenieSoft.Client/GenieSoft.Client/Views/Utilisateurs/UtilisateursListeView.axaml` (le menu
+  « Voir la fiche », déjà présent, câblé sur la vraie commande)
+- `src/GenieSoft.Client/GenieSoft.Client/Views/Utilisateurs/UtilisateursFicheView.axaml` (bouton
+  retour, avatar, nom, badge statut, carte Identité liés aux vraies propriétés)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs` (ajout de
+  `["utilisateurs-fiche"]` à la table de routage)
+
+### 12.5 Bugs trouvés en cours de route
+
+Aucun bug introduit. Suite complète relancée (409 tests, +4 par rapport à la Phase 1) : mêmes 2
+échecs intermittents pré-existants documentés en §11.4 (cette fois `NotesViewModelTests` au lieu
+d'`ElevesListeViewVoletTests`/`ServiceAuthLocaleTests` — confirme qu'il s'agit bien d'une course
+entre tests à l'échelle de toute la suite, pas d'un fichier précis) — non corrigé, toujours hors
+périmètre de ce lot. Les 4 nouveaux tests passent, isolés comme en pleine suite.
+
+### 12.6 État final
+
+- Compilation propre (0 erreur). 4 nouveaux tests, tous verts.
+- Navigation Utilisateurs ↔ Fiche utilisateur entièrement réelle, aller et retour, cinquième écran
+  à suivre ce patron.
+- **Rien n'est commité** — arbre de travail sur `integration/fusion-2026-09-22`.
+- §8.1 et §9.3 de ce document restent tels quels ci-dessus (règle de non-réécriture de
+  l'historique, §0) : cette section 12 fait foi comme correction la plus récente. À retenir pour la
+  suite : **les Portails Élève/Parent restent un vrai chantier de données**, pas un simple lot de
+  navigation — à ne pas sous-estimer par analogie avec Utilisateurs-Fiche.
+- Prochaine étape suggérée : indicateur hors-ligne + catalogue d'erreurs (§9.4), ou attendre que
+  Sidikou livre sa Phase 0/les repositories locaux pour débloquer Stages/Emploi du temps.
+
 
 
