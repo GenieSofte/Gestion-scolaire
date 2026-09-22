@@ -1,4 +1,5 @@
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
 using Xunit;
 
 namespace GenieSoft.Domain.Tests.Entities;
@@ -45,5 +46,25 @@ public class NoteTests
         Assert.Equal(14, note.Valeur);
         Assert.False(note.Absent);
         Assert.Equal(modifiePar, note.ModifiePar);
+    }
+
+    [Fact]
+    public void Constructeur_accepte_une_valeur_de_exactement_999_99()
+    {
+        var note = new Note(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), valeur: 999.99m);
+        Assert.Equal(999.99m, note.Valeur);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_valeur_de_1000()
+    {
+        Assert.Throws<DomainException>(() => new Note(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), valeur: 1000m));
+    }
+
+    [Fact]
+    public void Modifier_refuse_une_nouvelle_valeur_de_1000()
+    {
+        var note = new Note(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), valeur: 12);
+        Assert.Throws<DomainException>(() => note.Modifier(nouvelleValeur: 1000m, absent: false, modifiePar: Guid.NewGuid(), maintenant: DateTime.UtcNow));
     }
 }

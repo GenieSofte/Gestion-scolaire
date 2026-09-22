@@ -24,6 +24,7 @@ public sealed class PeriodeNotation : EntiteEtablissement
             throw new DomainException("Le nom de la période de notation est obligatoire.");
         if (dateFin <= dateDebut)
             throw new DomainException("La date de fin doit être postérieure à la date de début.");
+        Garde.Longueur(nom, 50, "Le nom de la période de notation");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

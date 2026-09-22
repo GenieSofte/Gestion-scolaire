@@ -46,4 +46,73 @@ public class LigneBulletinTests
     {
         Assert.Throws<DomainException>(() => new LigneBulletin(Guid.NewGuid(), Guid.NewGuid(), null, "", null, null, null, null, null));
     }
+
+    [Fact]
+    public void Constructeur_accepte_un_nom_matiere_de_exactement_150_caracteres()
+    {
+        var nom = new string('a', 150);
+        var ligne = new LigneBulletin(Guid.NewGuid(), Guid.NewGuid(), null, nom, null, null, null, null, null);
+        Assert.Equal(nom, ligne.NomMatiere);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_matiere_de_151_caracteres()
+    {
+        var nom = new string('a', 151);
+        Assert.Throws<DomainException>(() => new LigneBulletin(Guid.NewGuid(), Guid.NewGuid(), null, nom, null, null, null, null, null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_nom_enseignant_de_exactement_200_caracteres()
+    {
+        var nom = new string('a', 200);
+        var ligne = new LigneBulletin(Guid.NewGuid(), Guid.NewGuid(), null, "Test", null, nom, null, null, null);
+        Assert.Equal(nom, ligne.NomEnseignant);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_enseignant_de_201_caracteres()
+    {
+        var nom = new string('a', 201);
+        Assert.Throws<DomainException>(() => new LigneBulletin(Guid.NewGuid(), Guid.NewGuid(), null, "Test", null, nom, null, null, null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_coefficient_de_exactement_999_99()
+    {
+        var ligne = new LigneBulletin(Guid.NewGuid(), Guid.NewGuid(), null, "Test", 999.99m, null, null, null, null);
+        Assert.Equal(999.99m, ligne.Coefficient);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_coefficient_de_1000()
+    {
+        Assert.Throws<DomainException>(() => new LigneBulletin(Guid.NewGuid(), Guid.NewGuid(), null, "Test", 1000m, null, null, null, null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_une_moyenne_eleve_de_exactement_999_99()
+    {
+        var ligne = new LigneBulletin(Guid.NewGuid(), Guid.NewGuid(), null, "Test", null, null, 999.99m, null, null);
+        Assert.Equal(999.99m, ligne.MoyenneEleve);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_moyenne_eleve_de_1000()
+    {
+        Assert.Throws<DomainException>(() => new LigneBulletin(Guid.NewGuid(), Guid.NewGuid(), null, "Test", null, null, 1000m, null, null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_une_moyenne_classe_de_exactement_999_99()
+    {
+        var ligne = new LigneBulletin(Guid.NewGuid(), Guid.NewGuid(), null, "Test", null, null, null, 999.99m, null);
+        Assert.Equal(999.99m, ligne.MoyenneClasse);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_moyenne_classe_de_1000()
+    {
+        Assert.Throws<DomainException>(() => new LigneBulletin(Guid.NewGuid(), Guid.NewGuid(), null, "Test", null, null, null, 1000m, null));
+    }
 }

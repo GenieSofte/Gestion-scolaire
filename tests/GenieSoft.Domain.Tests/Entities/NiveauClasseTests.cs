@@ -25,4 +25,19 @@ public class NiveauClasseTests
     {
         Assert.Throws<DomainException>(() => new NiveauClasse(Guid.NewGuid(), "", Cycle.Primaire));
     }
+
+    [Fact]
+    public void Constructeur_accepte_un_nom_de_exactement_50_caracteres()
+    {
+        var nom = new string('a', 50);
+        var niveau = new NiveauClasse(Guid.NewGuid(), nom, Cycle.Primaire);
+        Assert.Equal(nom, niveau.Nom);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_de_51_caracteres()
+    {
+        var nom = new string('a', 51);
+        Assert.Throws<DomainException>(() => new NiveauClasse(Guid.NewGuid(), nom, Cycle.Primaire));
+    }
 }

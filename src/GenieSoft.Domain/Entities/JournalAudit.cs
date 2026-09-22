@@ -33,6 +33,9 @@ public sealed class JournalAudit : EntiteEtablissement
             throw new DomainException("L'utilisateur est obligatoire pour une entrée d'audit.");
         if (string.IsNullOrWhiteSpace(action))
             throw new DomainException("L'action est obligatoire pour une entrée d'audit.");
+        Garde.Longueur(action, 100, "L'action");
+        Garde.Longueur(module, 50, "Le module");
+        Garde.Longueur(typeEntite, 50, "Le type d'entité");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

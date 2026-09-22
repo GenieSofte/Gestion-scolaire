@@ -24,6 +24,8 @@ public sealed class PeriodeFrais : EntiteBase, IEntiteHybrideEtablissement
             throw new DomainException("Une période de frais système ne peut pas appartenir à un établissement.");
         if (!systeme && !etablissementId.HasValue)
             throw new DomainException("Une période de frais personnalisée doit appartenir à un établissement.");
+        Garde.Longueur(code, 50, "Le code");
+        Garde.Longueur(libelle, 150, "Le libellé");
 
         Id = Guid.NewGuid();
         Code = code;

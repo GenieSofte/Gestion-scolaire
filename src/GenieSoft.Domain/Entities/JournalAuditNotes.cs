@@ -39,6 +39,13 @@ public sealed class JournalAuditNotes : EntiteEtablissement
         decimal? nouvelleValeur = null,
         string? motif = null)
     {
+        Garde.Longueur(action, 50, "L'action");
+        Garde.Longueur(motif, 500, "Le motif");
+        if (ancienneValeur.HasValue)
+            Garde.Montant(ancienneValeur.Value, 5, 2, "L'ancienne valeur");
+        if (nouvelleValeur.HasValue)
+            Garde.Montant(nouvelleValeur.Value, 5, 2, "La nouvelle valeur");
+
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;
         NoteId = noteId;

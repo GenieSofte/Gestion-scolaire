@@ -17,6 +17,9 @@ public sealed class Note : EntiteEtablissement
 
     public Note(Guid etablissementId, Guid evaluationId, Guid eleveId, decimal? valeur = null, bool absent = false, Guid? creePar = null)
     {
+        if (valeur.HasValue)
+            Garde.Montant(valeur.Value, 5, 2, "La valeur");
+
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;
         EvaluationId = evaluationId;
@@ -29,6 +32,9 @@ public sealed class Note : EntiteEtablissement
 
     public void Modifier(decimal? nouvelleValeur, bool absent, Guid modifiePar, DateTime maintenant)
     {
+        if (nouvelleValeur.HasValue)
+            Garde.Montant(nouvelleValeur.Value, 5, 2, "La valeur");
+
         Valeur = nouvelleValeur;
         Absent = absent;
         ModifiePar = modifiePar;

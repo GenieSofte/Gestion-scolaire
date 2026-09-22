@@ -43,6 +43,21 @@ public class IncidentDisciplinaireTests
     }
 
     [Fact]
+    public void Constructeur_accepte_un_lieu_de_exactement_200_caracteres()
+    {
+        var lieu = new string('a', 200);
+        var incident = new IncidentDisciplinaire(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, lieu: lieu);
+        Assert.Equal(lieu, incident.Lieu);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_lieu_de_201_caracteres()
+    {
+        var lieu = new string('a', 201);
+        Assert.Throws<DomainException>(() => new IncidentDisciplinaire(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, lieu: lieu));
+    }
+
+    [Fact]
     public void ChangerStatut_met_a_jour_le_statut()
     {
         var incident = new IncidentDisciplinaire(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow);
