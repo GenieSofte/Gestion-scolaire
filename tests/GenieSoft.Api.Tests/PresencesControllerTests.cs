@@ -60,7 +60,7 @@ public class PresencesControllerTests
         var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>();
 
         var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi(
-            $"6e A {suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null));
+            $"6e A {suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null));
         reponseClasse.EnsureSuccessStatusCode();
         var classeId = await reponseClasse.Content.ReadFromJsonAsync<Guid>();
 
@@ -87,5 +87,30 @@ public class PresencesControllerTests
         Assert.Equal(StatutJustification.Justifiee, presence.JustificationStatut);
     }
 
-    private sealed record PresenceDtoTest(Guid Id, StatutJustification? JustificationStatut);
+    [Fact]
+    public async Task Creer_puis_Modifier_puis_Lister_reflete_le_nouveau_statut_et_motif()
+    {
+        var client = await ObtenirClientAuthentifieAsync("presencesmod");
+        var (eleveId, classeId) = await CreerEleveEtClasseAsync(client, "presencesmod");
+
+        var creation = await client.PostAsJsonAsync("/api/presences", new CreerPresenceRequeteApi(
+            eleveId, classeId, DateTime.UtcNow.Date, StatutPresence.Present, null));
+        Assert.Equal(HttpStatusCode.Created, creation.StatusCode);
+        var presenceId = await creation.Content.ReadFromJsonAsync<Guid>();
+
+        var motif = await client.PostAsJsonAsync("/api/motifs-absence", new { Code = "MALADIE-MOD", Libelle = "Maladie" });
+        motif.EnsureSuccessStatusCode();
+        var motifId = await motif.Content.ReadFromJsonAsync<Guid>();
+
+        var modification = await client.PutAsJsonAsync(
+            $"/api/presences/{presenceId}", new ModifierPresenceRequeteApi(StatutPresence.Absent, motifId));
+        Assert.Equal(HttpStatusCode.NoContent, modification.StatusCode);
+
+        var liste = await client.GetFromJsonAsync<List<PresenceDtoTest>>("/api/presences");
+        var presence = liste!.Single(p => p.Id == presenceId);
+        Assert.Equal(StatutPresence.Absent, presence.Statut);
+        Assert.Equal(motifId, presence.MotifAbsenceId);
+    }
+
+    private sealed record PresenceDtoTest(Guid Id, StatutPresence Statut, Guid? MotifAbsenceId, StatutJustification? JustificationStatut);
 }

@@ -626,7 +626,7 @@ public class SynchronisationBoutEnBoutTests
         reponseAnnee.EnsureSuccessStatusCode();
         var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
 
-        var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi($"6A-{suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null), TestContext.Current.CancellationToken);
+        var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi($"6A-{suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null), TestContext.Current.CancellationToken);
         reponseClasse.EnsureSuccessStatusCode();
         var classeId = await reponseClasse.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
 
@@ -682,7 +682,7 @@ public class SynchronisationBoutEnBoutTests
         reponseAnnee.EnsureSuccessStatusCode();
         var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
 
-        var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi($"6A-{suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null), TestContext.Current.CancellationToken);
+        var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi($"6A-{suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null), TestContext.Current.CancellationToken);
         reponseClasse.EnsureSuccessStatusCode();
         var classeId = await reponseClasse.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
 
@@ -738,7 +738,7 @@ public class SynchronisationBoutEnBoutTests
         reponseAnnee.EnsureSuccessStatusCode();
         var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
 
-        var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi($"6A-{suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null), TestContext.Current.CancellationToken);
+        var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi($"6A-{suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null), TestContext.Current.CancellationToken);
         reponseClasse.EnsureSuccessStatusCode();
         var classeId = await reponseClasse.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
 

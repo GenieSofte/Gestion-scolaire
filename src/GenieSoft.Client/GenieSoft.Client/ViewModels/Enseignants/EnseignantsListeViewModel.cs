@@ -6,32 +6,97 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
-using GenieSoft.Domain.Exceptions;
+using GenieSoft.Client.ViewModels.Modals;
 
 namespace GenieSoft.Client.ViewModels.Enseignants;
+
+/// <summary>Les 3 positions du segmented control de statut, même idiome que
+/// FiltreStatutEleve (Eleves/ElevesListeViewModel).</summary>
+public enum FiltreStatutEnseignant { Tous, Actifs, Inactifs }
 
 /// <summary>
 /// Alimente EnseignantsListeView avec les enseignants réels de
 /// l'établissement du poste (GET /api/enseignants via
-/// <see cref="ServiceEnseignants"/>) — fusion du câblage Api réel avec la
-/// chip de filtre visuelle (enseignants.html:100) déjà construite : purement
-/// locale, jamais liée à une donnée réelle même avant ce câblage, donc rien
-/// ne justifiait de la retirer en même temps que les données en dur (même
-/// raisonnement qu'ElevesListeViewModel, Phase C, commit 6a78c5f).
+/// <see cref="ServiceEnseignants"/>).
 ///
-/// Recherche, tri de colonne, densité et pagination restent VISUELS
-/// SEULEMENT : aucun endpoint ne les prend en charge encore (voir
-/// backend/README.md — aucune liste n'est paginée). Le seul comportement
-/// câblé de bout en bout, en plus du chargement, est la sélection multiple
-/// -> barre de sélection groupée — et, maintenant, le bouton "Nouvel
-/// enseignant" (<see cref="IDemandeNavigation"/>, même contrat
-/// qu'AppShell.NavigationDemandee).
+/// Retravaillé le 2026-09-20 (recommandation UX/UI validée) : le volet
+/// latéral flottant précédent (LigneConsultee + OuvrirFicheCompleteCommand)
+/// est remplacé par une vraie modale autonome (<see cref="EnseignantApercuViewModel"/>,
+/// via le ModalHost) — voir son commentaire de tête. "Modifier", "Emploi du
+/// temps" et "Désactiver/Réactiver" deviennent réellement fonctionnels : la
+/// modale "Modifier" (PUT /api/enseignants/{id}), la navigation vers
+/// l'emploi du temps réel de l'enseignant (ContexteEmploiDuTempsEnseignant),
+/// et le changement de statut actif/inactif (PUT /api/enseignants/{id}/statut,
+/// confirmé via ServiceModal.ConfirmerAsync).
+///
+/// Recherche, tri de colonne et pagination restent VISUELS SEULEMENT : aucun
+/// endpoint ne les prend en charge encore.
 /// </summary>
 public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigation
 {
     private readonly IEnseignantRepository _serviceEnseignants;
+    private readonly IStatutEnseignantRepository _serviceStatutsEnseignants;
+
+    private System.Collections.Generic.IReadOnlyList<StatutEnseignantApiDto> _statutsDisponibles = [];
 
     public ObservableCollection<EnseignantLigne> Lignes { get; } = [];
+
+    /// <summary>Sous-ensemble de <see cref="Lignes"/> retenu par
+    /// <see cref="FiltreStatut"/> — c'est cette collection, et non
+    /// <see cref="Lignes"/>, que l'ItemsSource de la ListBox lie désormais.</summary>
+    public ObservableCollection<EnseignantLigne> LignesAffichees { get; } = [];
+
+    /// <summary>Position du segmented control de statut. Recalcule
+    /// <see cref="LignesAffichees"/> à chaque changement.</summary>
+    [ObservableProperty]
+    public partial FiltreStatutEnseignant FiltreStatut { get; set; } = FiltreStatutEnseignant.Tous;
+
+    partial void OnFiltreStatutChanged(FiltreStatutEnseignant value) => AppliquerFiltre();
+
+    private void AppliquerFiltre()
+    {
+        var visibles = FiltreStatut switch
+        {
+            FiltreStatutEnseignant.Actifs => Lignes.Where(l => l.Actif),
+            FiltreStatutEnseignant.Inactifs => Lignes.Where(l => !l.Actif),
+            _ => Lignes.AsEnumerable(),
+        };
+
+        LignesAffichees.Clear();
+        foreach (var ligne in visibles) LignesAffichees.Add(ligne);
+    }
+
+    /// <summary>Ligne sélectionnée dans la ListBox (TwoWay sur
+    /// ListBox.SelectedItem, EnseignantsListeView.axaml) : sélectionner une
+    /// ligne ouvre la modale d'aperçu autonome (<see cref="OuvrirApercuAsync"/>),
+    /// remise à null par cette même méthode une fois la modale refermée, pour
+    /// qu'une resélection de la même ligne rouvre bien la modale.</summary>
+    [ObservableProperty]
+    public partial EnseignantLigne? LigneConsultee { get; set; }
+
+    partial void OnLigneConsulteeChanged(EnseignantLigne? value)
+    {
+        if (value is not null) _ = OuvrirApercuAsync(value);
+    }
+
+    /// <summary>Ouvre la modale d'aperçu autonome (2026-09-20, remplace le
+    /// volet latéral non-modal précédent). Si l'utilisateur clique "Ouvrir la
+    /// fiche complète" depuis la modale (Fermer(true)), transmet l'identité
+    /// via ContexteFicheEnseignant et demande la navigation — même patron que
+    /// l'ancien OuvrirFicheCompleteCommand, déclenché ici après fermeture de
+    /// la modale plutôt que par une commande séparée.</summary>
+    private async Task OuvrirApercuAsync(EnseignantLigne ligne)
+    {
+        var vm = new EnseignantApercuViewModel(ligne);
+        var ouvrirFiche = await ServiceModal.Instance.OuvrirAsync(vm);
+        LigneConsultee = null;
+
+        if (ouvrirFiche == true)
+        {
+            ContexteFicheEnseignant.Prochain = ligne;
+            NavigationDemandee?.Invoke(this, "enseignants-fiche");
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
@@ -54,12 +119,6 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     /// recherche encore).</summary>
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
-
-    /// <summary>Chip "Statut : Titulaire" (enseignants.html:100). Purement
-    /// locale et sans rapport avec l'Api : son retrait reste visuel, comme
-    /// avant le câblage réel de la liste elle-même.</summary>
-    [ObservableProperty]
-    public partial bool FiltreStatutVisible { get; set; } = true;
 
     /// <summary>Nombre de lignes actuellement cochées. Recalculé par
     /// <see cref="RecalculerSelection"/> à chaque changement de
@@ -97,13 +156,14 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
         }
     }
 
-    public EnseignantsListeViewModel() : this(new ServiceEnseignantsLocal())
+    public EnseignantsListeViewModel() : this(new ServiceEnseignantsLocal(), new ServiceStatutsEnseignantsLocal())
     {
     }
 
-    public EnseignantsListeViewModel(IEnseignantRepository serviceEnseignants)
+    public EnseignantsListeViewModel(IEnseignantRepository serviceEnseignants, IStatutEnseignantRepository serviceStatutsEnseignants)
     {
         _serviceEnseignants = serviceEnseignants;
+        _serviceStatutsEnseignants = serviceStatutsEnseignants;
         _ = ChargerEnseignantsAsync();
     }
 
@@ -111,6 +171,7 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     {
         EstChargement = true;
         ErreurChargement = null;
+        LigneConsultee = null;
 
         if (!SessionUtilisateur.EstConnecte)
         {
@@ -122,12 +183,19 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
 
         try
         {
-            var enseignants = await _serviceEnseignants.ObtenirEnseignantsAsync(CancellationToken.None);
+            var ct = CancellationToken.None;
+            var tacheEnseignants = _serviceEnseignants.ObtenirEnseignantsAsync(ct);
+            var tacheStatuts = _serviceStatutsEnseignants.ObtenirStatutsEnseignantsAsync(ct);
+            await Task.WhenAll(tacheEnseignants, tacheStatuts);
+
+            _statutsDisponibles = tacheStatuts.Result;
 
             Lignes.Clear();
-            foreach (var enseignant in enseignants)
+            foreach (var enseignant in tacheEnseignants.Result)
             {
-                var ligne = new EnseignantLigne(enseignant.Id, enseignant.Prenom, enseignant.Nom, enseignant.Actif);
+                var ligne = new EnseignantLigne(
+                    enseignant.Id, enseignant.Prenom, enseignant.Nom, enseignant.StatutEnseignantId, enseignant.Actif,
+                    enseignant.CodeEnseignant, enseignant.Sexe, enseignant.Telephone, enseignant.Qualification, enseignant.Specialite);
                 ligne.PropertyChanged += (_, e) =>
                 {
                     if (e.PropertyName == nameof(EnseignantLigne.EstSelectionne)) RecalculerSelection();
@@ -139,15 +207,12 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
         {
             ErreurChargement = ex.Message;
         }
-        catch (DomainException ex)
-        {
-            ErreurChargement = ex.Message;
-        }
         finally
         {
             EstChargement = false;
             MettreAJourTextesCompteur();
             OnPropertyChanged(nameof(ToutSelectionne));
+            AppliquerFiltre();
         }
     }
 
@@ -170,9 +235,6 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
         OnPropertyChanged(nameof(ToutSelectionne));
     }
 
-    [RelayCommand]
-    private void RetirerFiltreStatut() => FiltreStatutVisible = false;
-
     /// <summary>enseignants.html:327, data-bulk-clear : décoche toutes les
     /// lignes, ce qui referme la barre par le même chemin que n'importe quel
     /// décochage individuel (RecalculerSelection, via l'abonnement posé dans
@@ -188,4 +250,52 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
 
     [RelayCommand]
     private void NaviguerVersNouvelEnseignant() => NavigationDemandee?.Invoke(this, "enseignants-nouveau");
+
+    /// <summary>"Modifier" (menu "…" de chaque ligne) : ouvre la modale
+    /// "Modifier un enseignant" (voir ModifierEnseignantViewModel) et
+    /// recharge la liste si elle a été enregistrée.</summary>
+    [RelayCommand]
+    private async Task ModifierEnseignantAsync(EnseignantLigne ligne)
+    {
+        var vm = new ModifierEnseignantViewModel(ligne, _statutsDisponibles, _serviceEnseignants);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerEnseignantsAsync();
+        }
+    }
+
+    /// <summary>"Emploi du temps" (menu "…" de chaque ligne) : navigue vers
+    /// l'emploi du temps réel de cet enseignant.</summary>
+    [RelayCommand]
+    private void VoirEmploiDuTemps(EnseignantLigne ligne)
+    {
+        ContexteEmploiDuTempsEnseignant.Prochain = (ligne.Id, ligne.Nom);
+        NavigationDemandee?.Invoke(this, "enseignants-emploi-du-temps");
+    }
+
+    /// <summary>"Désactiver l'enseignant" / "Réactiver" (menu "…" de chaque
+    /// ligne) : bascule Enseignant.Actif via PUT /api/enseignants/{id}/statut,
+    /// avec confirmation (ServiceModal.ConfirmerAsync, même patron
+    /// qu'ElevesListeViewModel.ArchiverAsync), puis recharge la liste.</summary>
+    [RelayCommand]
+    private async Task BasculerActifAsync(EnseignantLigne ligne)
+    {
+        var nouvelActif = !ligne.Actif;
+        var titre = nouvelActif ? "Réactiver cet enseignant ?" : "Désactiver cet enseignant ?";
+        var message = nouvelActif
+            ? $"{ligne.Nom} redeviendra actif et apparaîtra de nouveau parmi les enseignants actifs."
+            : $"{ligne.Nom} sera marqué comme inactif. Il restera consultable et pourra être réactivé plus tard.";
+
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            titre, message,
+            ct => _serviceEnseignants.ChangerStatutActifEnseignantAsync(ligne.Id, nouvelActif, ct),
+            texteConfirmer: nouvelActif ? "Réactiver" : "Désactiver",
+            destructif: !nouvelActif);
+
+        if (confirme)
+        {
+            await ChargerEnseignantsAsync();
+        }
+    }
 }

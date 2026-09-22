@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Classes"
+             xmlns:conv="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Classes.ClassesListeView"
              x:DataType="vm:ClassesListeViewModel">
   <!-- Transcrit classes.html (lignes 76-363, main.main-content) : en-tête de
@@ -22,69 +23,83 @@
        avec la fidélité de la transcription d'origine : voir le commentaire
        de tête du DataTemplate GabaritCarteClasse ci-dessous pour ce qui a
        été retiré (donnée manifestement fausse) et ce qui a été conservé
-       (actions purement locales). -->
+       (actions purement locales).
+
+       Retravaillée le 2026-09-20 pour aligner cet écran sur le patron déjà
+       validé d'ElevesListeView/EnseignantsListeView : page pleine largeur,
+       grille de cartes réellement fluide (auto-flow par largeur mesurée,
+       réutilise le comportement attaché GrilleFormulaire construit pour
+       ElevesNouveauView plutôt qu'un UniformGrid à 3 colonnes figées), et
+       volet de consultation flottant au clic sur une carte. -->
   <UserControl.DataContext>
     <vm:ClassesListeViewModel />
   </UserControl.DataContext>
 
   <UserControl.Resources>
-    <!-- Gabarit d'une carte (classes.html:97-118, class-card), réduit aux
-         champs réels de l'Api (nom, type d'enseignement, capacité) —
-         "Salle", "Professeur(e) principal(e)" et "Effectif actuel / barre de
-         progression" de la maquette d'origine retirés : voir le commentaire
-         de tête de ClasseCarte (donnée manifestement fausse, aucune source
-         réelle sur l'entité Classe aujourd'hui, même collapse honnête que
-         EleveLigne). Le menu "…" (:101-107) et le bouton "Voir la classe"
-         (:117) RESTENT en revanche : purement locaux, jamais liés à une
-         propriété du ViewModel ni à une donnée réelle même avant ce câblage
-         — rien ne justifiait de les retirer en même temps que les données en
-         dur. -->
+    <!-- Voir le commentaire de tête de ProgressionConverters.cs — même
+         instance partagée que StatistiquesView.axaml. -->
+    <conv:PourcentageEnColonneProgression x:Key="PourcentageEnColonneProgression" />
+
+    <!-- Gabarit d'une carte (classes.html:97-118, class-card). "Salle",
+         "Titulaire" et "Effectif/barre de progression", tous initialement
+         retirés (donnée manifestement fausse), sont réintroduits le
+         2026-09-20 avec de vraies données (voir le commentaire de tête de
+         ClasseCarte/ClassesListeViewModel). Le badge affiche désormais la
+         salle (fidélité au prototype, classes.html:100) plutôt que le type
+         d'enseignement — celui-ci reste visible dans le volet/la fiche,
+         moins pertinent au coup d'œil sur la carte, et une classe sans
+         salle assignée n'affiche simplement aucun badge (pas de pastille
+         vide). Le menu "…" et "Voir la classe" sont désormais câblés à de
+         vraies commandes (voir ElementName="CartesXxx" plus bas : ce Button
+         vit dans le Popup d'un Flyout, hors de l'arbre visuel de
+         l'ItemsControl — même patron qu'ElevesListeView pour Archiver). -->
     <DataTemplate x:Key="GabaritCarteClasse" DataType="vm:ClasseCarte">
-      <Border Classes="card card-pad">
+      <Border Classes="card card-pad" PointerPressed="SurClicCarte">
         <StackPanel Spacing="{DynamicResource Space3}">
 
           <!-- .class-card-head (classes.css:11-12). -->
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource Space2}">
             <TextBlock Grid.Column="0" Classes="card-title" Text="{Binding Nom}" VerticalAlignment="Center" />
-            <controls:Badge Grid.Column="1" Classes="neutral" Content="{Binding TypeEnseignementLibelle}" VerticalAlignment="Center" />
+            <controls:Badge Grid.Column="1" Classes="neutral" Content="{Binding Salle}" IsVisible="{Binding ASalle}" VerticalAlignment="Center" />
 
-            <!-- Bouton "more" (classes.html:101-107, dropdown "cls-N") : 4
-                 items, jamais liés à une propriété du ViewModel — inertes,
-                 navigation réelle différée, même idiome que le menu "…" des
-                 listes Élèves/Enseignants. -->
+            <!-- Bouton "more" (classes.html:101-107, dropdown "cls-N").
+                 "Voir la fiche" retiré (2026-09-20) : cliquer la carte ouvre
+                 déjà le volet de consultation, qui donne accès à "Ouvrir la
+                 fiche complète" — même choix que les deux écrans
+                 précédents. Les 3 items restants sont désormais réels. -->
             <Button Grid.Column="2" Classes="ghost icon sm" ToolTip.Tip="Actions">
               <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
                   <StackPanel>
-                    <!-- "Voir la fiche" (:103) cible classes-fiche.html, hors
-                         périmètre de cette fusion — inerte. -->
-                    <Button Classes="dropdown-item">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconLayers}" />
-                        <TextBlock Text="Voir la fiche" />
-                      </StackPanel>
-                    </Button>
-                    <!-- "Voir les élèves" (:104) cible eleves.html, hors
-                         périmètre — inerte. -->
-                    <Button Classes="dropdown-item">
+                    <!-- ElementName="CartesPrimaire" bien que ce gabarit soit
+                         partagé entre les 3 ItemsControl (Primaire/Collège/
+                         Lycée) : x:Name s'enregistre dans le NameScope
+                         racine du fichier (l'UserControl), pas par groupe —
+                         les trois ItemsControl partagent de toute façon le
+                         même DataContext (ClassesListeViewModel), donc
+                         viser n'importe lequel des trois noms suffit ; un
+                         seul est déclaré pour ne pas nommer inutilement les
+                         deux autres. -->
+                    <Button Classes="dropdown-item"
+                            Command="{Binding ((vm:ClassesListeViewModel)DataContext).VoirElevesDeLaClasseCommand, ElementName=CartesPrimaire}"
+                            CommandParameter="{Binding}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconUsers}" />
                         <TextBlock Text="Voir les élèves" />
                       </StackPanel>
                     </Button>
-                    <!-- "Modifier" (:105) ouvre #modal-classe, un overlay
-                         d'édition hors périmètre comme tous les modaux déjà
-                         différés en C/D1 — inerte. -->
-                    <Button Classes="dropdown-item">
+                    <Button Classes="dropdown-item"
+                            Command="{Binding ((vm:ClassesListeViewModel)DataContext).ModifierClasseCommand, ElementName=CartesPrimaire}"
+                            CommandParameter="{Binding}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconEdit}" />
                         <TextBlock Text="Modifier" />
                       </StackPanel>
                     </Button>
-                    <!-- "Emploi du temps" (:106) cible emploi-du-temps.html,
-                         un écran pas encore construit — inerte. -->
-                    <Button Classes="dropdown-item">
+                    <Button Classes="dropdown-item"
+                            Command="{Binding ((vm:ClassesListeViewModel)DataContext).VoirEmploiDuTempsCommand, ElementName=CartesPrimaire}"
+                            CommandParameter="{Binding}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconAttendance}" />
                         <TextBlock Text="Emploi du temps" />
@@ -96,11 +111,59 @@
             </Button>
           </Grid>
 
-          <TextBlock Classes="small muted" Text="{Binding TexteCapacite}" />
+          <!-- .class-card-titulaire (classes.html:109-112). Absente si
+               aucune affectation ProfesseurPrincipal=true n'existe pour
+               cette classe (IsVisible="{Binding ATitulaire}") — pas de ligne
+               vide plutôt qu'un "Aucun titulaire assigné" toujours visible,
+               qui alourdirait la carte pour un cas qui devrait rester rare. -->
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}" IsVisible="{Binding ATitulaire}">
+            <Border Grid.Column="0" Classes="avatar avatar-sm"
+                    Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
+                    Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
+              <TextBlock Text="{Binding TitulaireInitiales}" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="0" MinWidth="0">
+              <TextBlock Classes="truncate body" Text="{Binding TitulaireNom}" />
+              <TextBlock Classes="truncate xs" Text="{Binding TitulaireDetailAffiche}" />
+            </StackPanel>
+          </Grid>
 
-          <!-- .class-card-action (classes.css:15 : width:100%). Cible
-               classes-fiche.html (:117), hors périmètre — inerte. -->
-          <Button Classes="secondary sm" Content="Voir la classe" HorizontalAlignment="Stretch" />
+          <!-- .class-card-effectif + .progress-track/.progress-fill
+               (classes.html:113-116). Barre visible seulement si Capacite
+               est renseignée (PourcentageRemplissage non null) : sans
+               dénominateur, une barre n'a pas de sens — TexteCapacite seul
+               reste affiché dans ce cas (même repli que la carte d'avant ce
+               câblage). -->
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding PourcentageRemplissage, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Grid.Column="0" Classes="small" Text="Effectif" />
+              <TextBlock Grid.Column="1" Classes="body" Text="{Binding TexteEffectif}" />
+            </Grid>
+            <Border Height="6"
+                    CornerRadius="{DynamicResource RadiusPill}"
+                    Background="{DynamicResource SurfaceSunkenBrush}"
+                    ClipToBounds="True"
+                    IsVisible="{Binding PourcentageRemplissage, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{Binding PourcentageRemplissage, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=remplissage}" />
+                  <ColumnDefinition Width="{Binding PourcentageRemplissage, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=reste}" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
+              </Grid>
+            </Border>
+            <TextBlock Classes="small muted" Text="{Binding TexteCapacite}"
+                       IsVisible="{Binding PourcentageRemplissage, Converter={x:Static ObjectConverters.IsNull}}" />
+          </StackPanel>
+
+          <!-- .class-card-action (classes.css:15 : width:100%). Raccourci
+               direct vers la fiche complète (2026-09-20) : ce Button vit en
+               dehors de tout Flyout, donc $parent[UserControl] fonctionne
+               directement ici, contrairement au menu "…" ci-dessus — même
+               patron que les boutons du volet de consultation plus bas. -->
+          <Button Classes="secondary sm" Content="Voir la classe" HorizontalAlignment="Stretch"
+                  Command="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).OuvrirFicheDepuisCarteCommand}"
+                  CommandParameter="{Binding}" />
 
         </StackPanel>
       </Border>
@@ -108,13 +171,20 @@
   </UserControl.Resources>
 
   <ScrollViewer>
-    <!-- .page (design-system.css:190-194), même gabarit qu'ElevesListeView. -->
-    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+    <!-- Contrairement à .page d'origine (largeur maximale ContentMax,
+         centrée), la page occupe toute la largeur disponible en permanence —
+         même décision produit qu'Élèves/Enseignants (2026-09-19/20). -->
+    <Border>
       <Border.Padding>
         <Binding RelativeSource="{RelativeSource Self}"
                  Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
                  ConverterParameter="Space8,Space6,Space24" />
       </Border.Padding>
+      <!-- Grid à une seule colonne implicite, enfants empilés par calque
+           (contenu de page, voile de fond, volet flottant) — même patron
+           qu'ElevesListeView/EnseignantsListeView, voir leur commentaire
+           détaillé. -->
+      <Grid>
       <StackPanel>
 
         <!-- .page-header (classes.html:78-87). -->
@@ -204,10 +274,14 @@
               <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
             </TextBlock.Margin>
           </TextBlock>
-          <ItemsControl ItemsSource="{Binding ClassesPrimaire}" ItemTemplate="{StaticResource GabaritCarteClasse}" IsVisible="{Binding GroupePrimaireVisible}">
+          <ItemsControl x:Name="CartesPrimaire" ItemsSource="{Binding ClassesPrimaire}" ItemTemplate="{StaticResource GabaritCarteClasse}" IsVisible="{Binding GroupePrimaireVisible}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
-                <UniformGrid Columns="3" RowSpacing="{DynamicResource Space4}" ColumnSpacing="{DynamicResource Space4}" />
+                <!-- Grid.form-grid (Resources/Utilitaires.axaml, comportement
+                     attaché GrilleFormulaire) : auto-flow par largeur
+                     mesurée jusqu'à 4 colonnes, au lieu des 3 colonnes fixes
+                     d'UniformGrid — même incantation qu'ElevesNouveauView. -->
+                <Grid Classes="form-grid" controls:GrilleFormulaire.ColonnesMax="4" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
@@ -227,7 +301,11 @@
             </ItemsControl.Margin>
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
-                <UniformGrid Columns="3" RowSpacing="{DynamicResource Space4}" ColumnSpacing="{DynamicResource Space4}" />
+                <!-- Grid.form-grid (Resources/Utilitaires.axaml, comportement
+                     attaché GrilleFormulaire) : auto-flow par largeur
+                     mesurée jusqu'à 4 colonnes, au lieu des 3 colonnes fixes
+                     d'UniformGrid — même incantation qu'ElevesNouveauView. -->
+                <Grid Classes="form-grid" controls:GrilleFormulaire.ColonnesMax="4" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
@@ -246,13 +324,122 @@
             </ItemsControl.Margin>
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
-                <UniformGrid Columns="3" RowSpacing="{DynamicResource Space4}" ColumnSpacing="{DynamicResource Space4}" />
+                <!-- Grid.form-grid (Resources/Utilitaires.axaml, comportement
+                     attaché GrilleFormulaire) : auto-flow par largeur
+                     mesurée jusqu'à 4 colonnes, au lieu des 3 colonnes fixes
+                     d'UniformGrid — même incantation qu'ElevesNouveauView. -->
+                <Grid Classes="form-grid" controls:GrilleFormulaire.ColonnesMax="4" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
         </StackPanel>
 
       </StackPanel>
+
+      <!-- Voile de fond (scrim), même patron qu'Élèves/Enseignants (voir
+           leur commentaire détaillé) : assombrit la page pendant la
+           consultation sans bloquer le clavier ni voler le focus.
+           Height="NaN" indispensable pour la même raison (le ControlTheme
+           implicite de Button impose Height=ControlH=38px, qui l'emporterait
+           sinon sur VerticalAlignment="Stretch"). -->
+      <Button IsVisible="{Binding CarteConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Command="{Binding FermerConsultationCommand}"
+              Background="{DynamicResource OverlayScrimBrush}"
+              BorderThickness="0" CornerRadius="0" Padding="0"
+              Height="NaN"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <Button.Transitions>
+          <Transitions>
+            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
+          </Transitions>
+        </Button.Transitions>
+      </Button>
+
+      <!-- Volet de consultation, même patron qu'Élèves/Enseignants : ancré à
+           droite par-dessus la page. S'ouvre au clic sur une carte (voir
+           SurClicCarte, ClassesListeView.axaml.cs), montre l'identité réelle
+           de la carte consultée, et permet d'ouvrir la fiche complète
+           (ClassesFicheView, via ContexteFicheClasse + la route
+           "classes-fiche" enregistrée dans MainViewModel), avec le même
+           titulaire/effectif que la carte (2026-09-20). Pas de statut
+           Actif/Inactif ici, à la différence d'Élèves/Enseignants : une
+           classe n'a pas de notion d'archivage. Échap referme (même
+           commande que le voile et le bouton "X"). -->
+      <Border Width="{DynamicResource FicheVoletW}"
+              HorizontalAlignment="Right"
+              IsVisible="{Binding CarteConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Background="{DynamicResource SurfaceBrush}"
+              BorderBrush="{DynamicResource LineBrush}"
+              BorderThickness="1,0,0,0"
+              BoxShadow="{DynamicResource ShadowFloat}">
+        <Border.KeyBindings>
+          <KeyBinding Gesture="Escape" Command="{Binding FermerConsultationCommand}" />
+        </Border.KeyBindings>
+        <Border.Transitions>
+          <Transitions>
+            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
+          </Transitions>
+        </Border.Transitions>
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space5,Space4" />
+        </Border.Padding>
+        <StackPanel Spacing="{DynamicResource Space4}" DataContext="{Binding CarteConsultee}">
+          <Button Classes="ghost icon sm" HorizontalAlignment="Right"
+                  Command="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).FermerConsultationCommand}">
+            <controls:Icon Data="{DynamicResource IconX}" />
+          </Button>
+          <Border Classes="avatar avatar-lg" HorizontalAlignment="Center">
+            <controls:Icon Data="{DynamicResource IconLayers}" Size="{DynamicResource IconMd}" />
+          </Border>
+          <TextBlock Text="{Binding Nom}" Classes="text-card-title" HorizontalAlignment="Center" />
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+            <controls:Badge Classes="neutral" Content="{Binding TypeEnseignementLibelle}" />
+            <controls:Badge Classes="neutral" Content="{Binding Salle}" IsVisible="{Binding ASalle}" />
+          </StackPanel>
+
+          <!-- Titulaire, même contenu que la carte (voir GabaritCarteClasse). -->
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}" IsVisible="{Binding ATitulaire}">
+            <Border Grid.Column="0" Classes="avatar avatar-sm"
+                    Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
+                    Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
+              <TextBlock Text="{Binding TitulaireInitiales}" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="0" MinWidth="0">
+              <TextBlock Classes="truncate body" Text="{Binding TitulaireNom}" />
+              <TextBlock Classes="truncate xs" Text="{Binding TitulaireDetailAffiche}" />
+            </StackPanel>
+          </Grid>
+
+          <!-- Effectif + barre de progression, même contenu/mêmes conditions
+               que la carte. -->
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding PourcentageRemplissage, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Grid.Column="0" Classes="small" Text="Effectif" />
+              <TextBlock Grid.Column="1" Classes="body" Text="{Binding TexteEffectif}" />
+            </Grid>
+            <Border Height="6"
+                    CornerRadius="{DynamicResource RadiusPill}"
+                    Background="{DynamicResource SurfaceSunkenBrush}"
+                    ClipToBounds="True"
+                    IsVisible="{Binding PourcentageRemplissage, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{Binding PourcentageRemplissage, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=remplissage}" />
+                  <ColumnDefinition Width="{Binding PourcentageRemplissage, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=reste}" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
+              </Grid>
+            </Border>
+            <TextBlock Text="{Binding TexteCapacite}" Classes="small muted"
+                       IsVisible="{Binding PourcentageRemplissage, Converter={x:Static ObjectConverters.IsNull}}" />
+          </StackPanel>
+
+          <Button Classes="primary" HorizontalAlignment="Stretch" Content="Ouvrir la fiche complète"
+                  Command="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).OuvrirFicheCompleteCommand}" />
+        </StackPanel>
+      </Border>
+      </Grid>
     </Border>
   </ScrollViewer>
 </UserControl>

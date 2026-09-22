@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Notes"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Notes.ClasseBulletinsApercuView"
+             x:DataType="vm:ClasseBulletinsApercuViewModel">
+  <!-- Modale "Bulletins de [classe]" (2026-09-20) : contrairement aux
+       modales d'aperçu compactes (Matière/Enseignant), le contenu ici peut
+       compter jusqu'à ~40 lignes (un élève par bulletin) — un ScrollViewer
+       interne est donc nécessaire, à la différence du patron "tout tient
+       sans défiler" des autres apercus. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalWLg}"
+          MaxHeight="600"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <DockPanel>
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto">
+        <Grid.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </Grid.Margin>
+        <TextBlock Grid.Column="0" Text="{Binding NomClasse, StringFormat='Bulletins de {0}'}" Classes="card-title" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="ghost icon sm" Command="{Binding AnnulerCommand}">
+          <controls:Icon Data="{DynamicResource IconX}" />
+        </Button>
+      </Grid>
+
+      <controls:EmptyState DockPanel.Dock="Top" IsVisible="{Binding !Lignes.Count}"
+                            Icon="{DynamicResource IconFileText}"
+                            Text="Aucun bulletin généré pour cette classe et cette période." />
+
+      <ScrollViewer IsVisible="{Binding Lignes.Count}">
+        <ItemsControl ItemsSource="{Binding Lignes}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:EleveBulletinLigne">
+              <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space3}" Margin="0,8,0,8">
+                  <Border Grid.Column="0" Classes="avatar avatar-sm">
+                    <TextBlock Text="{Binding Initiales}" />
+                  </Border>
+                  <TextBlock Grid.Column="1" Classes="body" Text="{Binding Nom}" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
+                    <TextBlock Classes="small muted" Text="{Binding MoyenneAffichee}" />
+                    <controls:Badge Classes="neutral" Content="{Binding StatutLibelle}" />
+                  </StackPanel>
+                  <Button Grid.Column="3" Classes="secondary sm" Content="Voir"
+                          Command="{Binding $parent[UserControl].((vm:ClasseBulletinsApercuViewModel)DataContext).VoirBulletinCommand}"
+                          CommandParameter="{Binding}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

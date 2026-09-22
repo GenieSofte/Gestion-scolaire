@@ -101,4 +101,34 @@
     <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
   </Style>
 
+  <!-- Teintes d'avatar par élève (TeinteAvatar.IndexPourNom, tâche « Avatars
+       teintés par élève »). Chaque .avatar de liste porte en plus l'une de
+       ces 4 classes (Classes.teinte-0../teinte-3 sur EleveLigne), pour que
+       deux élèves consécutifs ne partagent pas la même teinte de fond
+       plate qu'aujourd'hui. Réutilise 4 paires ton/texte déjà posées
+       ailleurs dans l'appli (jamais DangerBrush/WarnBrush : ces teintes
+       portent un sens erreur/avertissement ailleurs dans l'UI, pas une
+       identité neutre) : Sage (déjà la teinte par défaut de .avatar
+       ci-dessus), Honey (AppShellStyles.axaml), Info (EtatsSysteme.axaml)
+       et un neutre Surface/Ink (avatar-square ci-dessus). Sélecteur à deux
+       classes, donc plus spécifique que "Border.avatar" seul plus
+       haut : ces règles l'emportent bien à l'affichage, même logique que
+       avatar-sm/avatar-lg/avatar-2xl ci-dessus. -->
+  <Style Selector="Border.avatar.teinte-0">
+    <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource Sage700Brush}" />
+  </Style>
+  <Style Selector="Border.avatar.teinte-1">
+    <Setter Property="Background" Value="{DynamicResource HoneyTintBrush}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource HoneyInkBrush}" />
+  </Style>
+  <Style Selector="Border.avatar.teinte-2">
+    <Setter Property="Background" Value="{DynamicResource InfoTintBrush}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource InfoBrush}" />
+  </Style>
+  <Style Selector="Border.avatar.teinte-3">
+    <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource InkMutedBrush}" />
+  </Style>
+
 </Styles>

@@ -1,31 +1,45 @@
+using System;
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Controls;
+using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Documents;
 
 /// <summary>
 /// Alimente CarteScolaireView : carte-scolaire.html (319 lignes, tâche G5 —
-/// DERNIER document imprimable de la Phase G, UC-008). Contrairement aux
-/// documents précédents de la phase (bulletin/reçu/certificat, tous
-/// .doc-sheet), cet écran introduit un NOUVEAU patron visuel .id-card*
-/// (format ~CR80), page-scoped comme l'explique carte-scolaire.css:1-5 —
-/// aucune extension de patron partagé, tout vit dans CarteScolaireView.axaml.
+/// DERNIER document imprimable de la Phase G, UC-008).
 ///
-/// Onglet 1 "Carte individuelle" : recto/verso d'Aminata Souleymane,
-/// entièrement statiques SAUF la case "Inclure un QR code de vérification"
-/// (InclureQrCode ci-dessous), la SEULE vraie interactivité de cet écran —
-/// elle pilote directement la visibilité du bloc QR du verso, assez simple
-/// et autonome pour être câblée pour de vrai (contrairement aux modaux
-/// complexes laissés inertes ailleurs dans le projet).
+/// Onglet 1 "Carte individuelle" — rebranché le 2026-09-21 (refonte Élèves
+/// validée) sur le vrai élève consulté (<see cref="ContexteDocumentEleve"/>,
+/// posé par ElevesListeViewModel/ElevesFicheViewModel) au lieu d'Aminata
+/// Souleymane figée : Nom/Matricule/Initiales/DateNaissance réels. "Née le …"
+/// n'est affiché que si la date de naissance est connue (élève de secours,
+/// aucune navigation entrante). "Imprimer" retiré (aucune capacité PDF/
+/// impression réelle n'existe dans ce projet, même raisonnement que Bulletin/
+/// Reçu). "3ème A" reste littéral : résoudre la classe demanderait de
+/// dupliquer la résolution par inscription d'ElevesFicheViewModel pour un
+/// document dont le prototype ne montre de toute façon la classe qu'à titre
+/// décoratif — hors périmètre de ce chantier (Carte scolaire n'est pas la
+/// fiche elle-même).
 ///
 /// Onglet 2 "Planche de classe" : 10 cartes fixes (CartesClasse), même
 /// principe que ClassesListeViewModel/ClasseCarte — aucune pagination ni
 /// filtrage réel, la mention "Affichage de 1 à 10 sur 40 élèves" est un
 /// texte littéral de la maquette (carte-scolaire.html:162), pas recalculé.
+/// Hors périmètre du rebranchement 2026-09-21 : afficherait les vrais
+/// camarades de classe de l'élève consulté, un chantier distinct (liste
+/// paginée d'une classe entière) de la simple identité d'un élève déjà
+/// montré partout ailleurs dans ce projet.
 /// </summary>
-public partial class CarteScolaireViewModel : ViewModelBase
+public partial class CarteScolaireViewModel : ViewModelBase, IDemandeNavigation
 {
+    public string NomAffiche { get; }
+    public string InitialesAffichees { get; }
+    public string MatriculeAffiche { get; }
+    public string? DateNaissanceAffichee { get; }
+
     /// <summary>Fil d'Ariane (carte-scolaire.html:79-85). "Élèves" navigue
     /// vers eleves.html et "Aminata Souleymane" vers eleves-fiche.html dans
     /// la maquette ; la vraie navigation entre écrans est hors périmètre de
@@ -33,12 +47,18 @@ public partial class CarteScolaireViewModel : ViewModelBase
     /// suffit à leur donner le style "lien" sans jamais rien déclencher au
     /// clic — même convention que BulletinViewModel/RecuViewModel/
     /// CertificatViewModel.</summary>
-    public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
-    [
-        new("Élèves", false),
-        new("Aminata Souleymane", false),
-        new("Carte scolaire", true),
-    ];
+    public IReadOnlyList<BreadcrumbItem> FilAriane { get; }
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
+
+    /// <summary>"Retour à la fiche" (:92) : réel depuis le 2026-09-21,
+    /// navigue vers la fiche du même élève.</summary>
+    [RelayCommand]
+    private void RetourFiche()
+    {
+        NavigationDemandee?.Invoke(this, "eleves-fiche");
+    }
 
     /// <summary>Case "Inclure un QR code de vérification (optionnel —
     /// UC-008)" (carte-scolaire.html:108-111, id="qr-toggle", coché par
@@ -48,6 +68,26 @@ public partial class CarteScolaireViewModel : ViewModelBase
     /// reproduit ici nativement par un binding, sans code-behind.</summary>
     [ObservableProperty]
     public partial bool InclureQrCode { get; set; } = true;
+
+    public CarteScolaireViewModel()
+    {
+        var eleve = ContexteDocumentEleve.Prochain;
+        ContexteDocumentEleve.Prochain = null;
+
+        NomAffiche = eleve?.Nom ?? "Aminata Souleymane";
+        InitialesAffichees = eleve?.Initiales ?? "AS";
+        MatriculeAffiche = eleve?.Matricule ?? "NE-LSA-2026-0107";
+        DateNaissanceAffichee = eleve is { DateNaissance.Ticks: > 0 }
+            ? $"Née le {eleve.DateNaissance:dd/MM/yyyy}"
+            : null;
+
+        FilAriane =
+        [
+            new("Élèves", false),
+            new(NomAffiche, false),
+            new("Carte scolaire", true),
+        ];
+    }
 
     /// <summary>Les 10 cartes de "Planche de classe" (carte-scolaire.html:
     /// 166-245), toutes en 3ème A, matricules NE-LSA-2026-0101 à 0110

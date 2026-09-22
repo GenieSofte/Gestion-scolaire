@@ -1,0 +1,78 @@
+using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Interfaces;
+using MediatR;
+
+namespace GenieSoft.Application.SessionsExamen.Commands.CreerSessionExamen;
+
+/// <summary>Constitue la liste de candidats à la création : tout élève actif
+/// inscrit dans l'une des classes choisies devient candidat, sa classe
+/// capturée telle quelle (voir CandidatExamen). Aucune inférence depuis le
+/// nom du niveau ("3ème", "Terminale") — le choix des classes reste un geste
+/// humain, voir la recommandation UX/UI validée du 2026-09-20.</summary>
+public sealed class CreerSessionExamenHandler : IRequestHandler<CreerSessionExamenCommand, Guid>
+{
+    private readonly IAnneeScolaireRepository _anneesScolaires;
+    private readonly IClasseRepository _classes;
+    private readonly IInscriptionRepository _inscriptions;
+    private readonly IEleveRepository _eleves;
+    private readonly ISessionExamenRepository _sessions;
+    private readonly ICandidatExamenRepository _candidats;
+    private readonly IUnitOfWork _uow;
+
+    public CreerSessionExamenHandler(
+        IAnneeScolaireRepository anneesScolaires, IClasseRepository classes, IInscriptionRepository inscriptions,
+        IEleveRepository eleves, ISessionExamenRepository sessions, ICandidatExamenRepository candidats, IUnitOfWork uow)
+    {
+        _anneesScolaires = anneesScolaires;
+        _classes = classes;
+        _inscriptions = inscriptions;
+        _eleves = eleves;
+        _sessions = sessions;
+        _candidats = candidats;
+        _uow = uow;
+    }
+
+    public async Task<Guid> Handle(CreerSessionExamenCommand request, CancellationToken ct)
+    {
+        var anneeScolaire = await _anneesScolaires.ObtenirParIdAsync(request.AnneeScolaireId, request.EtablissementId, ct);
+        if (anneeScolaire is null)
+            throw new RessourceReferenceeIntrouvableException("année scolaire");
+
+        var classesChoisies = new HashSet<Guid>(request.ClasseIds);
+        foreach (var classeId in classesChoisies)
+        {
+            var classe = await _classes.ObtenirParIdAsync(classeId, request.EtablissementId, ct);
+            if (classe is null)
+                throw new RessourceReferenceeIntrouvableException("classe");
+        }
+
+        var inscriptions = await _inscriptions.ObtenirToutesAsync(request.EtablissementId, ct);
+        var eleves = await _eleves.ObtenirTousAsync(request.EtablissementId, ct);
+        var elevesParId = eleves.ToDictionary(e => e.Id);
+
+        var candidatsParEleve = new Dictionary<Guid, Guid>();
+        foreach (var inscription in inscriptions)
+        {
+            if (!classesChoisies.Contains(inscription.ClasseId)) continue;
+            if (!elevesParId.TryGetValue(inscription.EleveId, out var eleve) || !eleve.Actif) continue;
+
+            candidatsParEleve.TryAdd(inscription.EleveId, inscription.ClasseId);
+        }
+
+        if (candidatsParEleve.Count == 0)
+            throw new ErreurValidationException(["Aucun élève actif trouvé dans les classes sélectionnées."]);
+
+        var session = new SessionExamen(request.EtablissementId, request.Type, request.AnneeScolaireId);
+        _sessions.Ajouter(session);
+
+        foreach (var (eleveId, classeId) in candidatsParEleve)
+        {
+            _candidats.Ajouter(new CandidatExamen(request.EtablissementId, session.Id, eleveId, classeId));
+        }
+
+        await _uow.EnregistrerAsync(ct);
+
+        return session.Id;
+    }
+}

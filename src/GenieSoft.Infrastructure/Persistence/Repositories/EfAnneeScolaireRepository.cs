@@ -11,10 +11,10 @@ public sealed class EfAnneeScolaireRepository : IAnneeScolaireRepository
     public EfAnneeScolaireRepository(GenieSoftDbContext contexte) => _contexte = contexte;
 
     public Task<AnneeScolaire?> ObtenirParIdAsync(Guid id, Guid etablissementId, CancellationToken ct) =>
-        _contexte.AnneesScolaires.SingleOrDefaultAsync(a => a.Id == id && a.EtablissementId == etablissementId, ct);
+        _contexte.AnneesScolaires.SingleOrDefaultAsync(a => a.Id == id && a.EtablissementId == etablissementId && !a.EstSupprime, ct);
 
     public async Task<IReadOnlyList<AnneeScolaire>> ObtenirToutesAsync(Guid etablissementId, CancellationToken ct) =>
-        await _contexte.AnneesScolaires.Where(a => a.EtablissementId == etablissementId).ToListAsync(ct);
+        await _contexte.AnneesScolaires.Where(a => a.EtablissementId == etablissementId && !a.EstSupprime).ToListAsync(ct);
 
     public void Ajouter(AnneeScolaire anneeScolaire) => _contexte.AnneesScolaires.Add(anneeScolaire);
 }

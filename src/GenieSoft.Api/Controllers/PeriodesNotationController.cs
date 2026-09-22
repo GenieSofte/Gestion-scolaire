@@ -1,6 +1,8 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.PeriodesNotation.Commands.ArchiverPeriodeNotation;
 using GenieSoft.Application.PeriodesNotation.Commands.CreerPeriodeNotation;
+using GenieSoft.Application.PeriodesNotation.Commands.ModifierPeriodeNotation;
 using GenieSoft.Application.PeriodesNotation.Queries.ObtenirPeriodesNotation;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -46,6 +48,31 @@ public sealed class PeriodesNotationController : ControllerBase
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
+
+    /// <summary>Modifie une période de notation existante. Requiert la permission "periode_notation.modifier".</summary>
+    /// <param name="id">Identifiant de la période de notation à modifier.</param>
+    /// <param name="requete">Les nouvelles données de la période de notation.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPut("{id:guid}")]
+    [RequierPermission("periode_notation.modifier")]
+    public async Task<IActionResult> Modifier(Guid id, ModifierPeriodeNotationRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new ModifierPeriodeNotationCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Nom, requete.DateDebut, requete.DateFin);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
+
+    /// <summary>Archive (supprime logiquement) une période de notation. Requiert la permission "periode_notation.archiver".</summary>
+    /// <param name="id">Identifiant de la période de notation à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpDelete("{id:guid}")]
+    [RequierPermission("periode_notation.archiver")]
+    public async Task<IActionResult> Archiver(Guid id, CancellationToken ct)
+    {
+        var commande = new ArchiverPeriodeNotationCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
 }
 
 /// <summary>Corps de la requête pour créer une période de notation.</summary>
@@ -54,3 +81,9 @@ public sealed class PeriodesNotationController : ControllerBase
 /// <param name="DateDebut">Date de début de la période.</param>
 /// <param name="DateFin">Date de fin de la période.</param>
 public sealed record CreerPeriodeNotationRequeteApi(Guid AnneeScolaireId, string Nom, DateTime DateDebut, DateTime DateFin);
+
+/// <summary>Corps de la requête pour modifier une période de notation existante.</summary>
+/// <param name="Nom">Nom de la période de notation.</param>
+/// <param name="DateDebut">Date de début de la période.</param>
+/// <param name="DateFin">Date de fin de la période.</param>
+public sealed record ModifierPeriodeNotationRequeteApi(string Nom, DateTime DateDebut, DateTime DateFin);

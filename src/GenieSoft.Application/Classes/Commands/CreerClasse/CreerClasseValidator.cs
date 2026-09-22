@@ -13,5 +13,6 @@ public sealed class CreerClasseValidator : AbstractValidator<CreerClasseCommand>
         RuleFor(x => x.Cycle).IsInEnum();
         RuleFor(x => x.TypeEnseignement).IsInEnum();
         RuleFor(x => x.Capacite).GreaterThan(0).When(x => x.Capacite.HasValue);
+        RuleFor(x => x.Salle).MaximumLength(100);
     }
 }

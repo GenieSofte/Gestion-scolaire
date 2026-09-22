@@ -49,4 +49,15 @@ public sealed class ServicePresencesLocal : IPresenceRepository
         presence.Justifier((StatutJustification)requete.NouveauStatut, DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);
     }
+
+    public async Task ModifierPresenceAsync(Guid id, ModifierPresenceApiRequest requete, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalPresenceRepository(contexte);
+        var presence = await repository.ObtenirParIdAsync(id, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Présence introuvable.");
+
+        presence.Modifier((StatutPresence)requete.Statut, requete.MotifAbsenceId, DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
+    }
 }

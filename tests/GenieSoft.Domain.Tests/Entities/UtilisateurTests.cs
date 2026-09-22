@@ -120,6 +120,26 @@ public class UtilisateurTests
     }
 
     [Fact]
+    public void ChangerMotDePasse_remplace_le_hash_et_incremente_la_version()
+    {
+        var utilisateur = CreerUtilisateur();
+        var versionInitiale = utilisateur.Version;
+
+        utilisateur.ChangerMotDePasse("nouveau-hash", Maintenant);
+
+        Assert.Equal("nouveau-hash", utilisateur.MotDePasseHash);
+        Assert.Equal(versionInitiale + 1, utilisateur.Version);
+    }
+
+    [Fact]
+    public void ChangerMotDePasse_refuse_un_hash_vide()
+    {
+        var utilisateur = CreerUtilisateur();
+
+        Assert.Throws<DomainException>(() => utilisateur.ChangerMotDePasse("", Maintenant));
+    }
+
+    [Fact]
     public void Desactiver_puis_Activer_bascule_correctement_le_statut()
     {
         var utilisateur = CreerUtilisateur();

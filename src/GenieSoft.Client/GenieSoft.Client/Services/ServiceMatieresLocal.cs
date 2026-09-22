@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.Services;
 
@@ -31,5 +32,27 @@ public sealed class ServiceMatieresLocal : IMatiereRepository
         await contexte.SaveChangesAsync(ct);
 
         return matiere.Id;
+    }
+
+    public async Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalMatiereRepository(contexte);
+        var matiere = await repository.ObtenirParIdAsync(matiereId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Matière introuvable.");
+
+        matiere.Modifier(requete.Nom, requete.Code, DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
+    }
+
+    public async Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalMatiereRepository(contexte);
+        var matiere = await repository.ObtenirParIdAsync(matiereId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Matière introuvable.");
+
+        matiere.MarquerSupprime(SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
     }
 }

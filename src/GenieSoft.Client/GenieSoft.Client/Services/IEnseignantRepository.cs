@@ -13,4 +13,6 @@ public interface IEnseignantRepository
 {
     Task<IReadOnlyList<EnseignantApiDto>> ObtenirEnseignantsAsync(CancellationToken ct);
     Task<Guid> CreerEnseignantAsync(CreerEnseignantApiRequest requete, CancellationToken ct);
+    Task ModifierEnseignantAsync(Guid enseignantId, ModifierEnseignantApiRequest requete, CancellationToken ct);
+    Task ChangerStatutActifEnseignantAsync(Guid enseignantId, bool actif, CancellationToken ct);
 }

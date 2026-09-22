@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
@@ -6,43 +7,102 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
-using GenieSoft.Domain.Exceptions;
+using GenieSoft.Client.ViewModels.Modals;
 
 namespace GenieSoft.Client.ViewModels.Matieres;
 
 /// <summary>
 /// Alimente MatieresListeView avec les matières réelles de l'établissement du
-/// poste (GET /api/matieres via <see cref="ServiceMatieres"/>).
+/// poste (GET /api/matieres). Retravaillée le 2026-09-20 (recommandation
+/// UX/UI validée, même chantier qu'Enseignants) :
 ///
-/// Recherche (matieres.html:92, data-table-search), tri de colonne et chip de
-/// filtre "Cycle : Collège" (matieres.html:100) sont VISUELS SEULEMENT, comme
-/// pour EnseignantsListeViewModel/ElevesListeViewModel : ce sont des
-/// comportements purement client, jamais liés à une donnée réelle même avant
-/// le câblage Api (app.js hors périmètre de la transcription Avalonia), donc
-/// aucune régression à corriger en les gardant. Sélection multiple -> barre
-/// de sélection groupée conservée de même.
+/// - Recherche (Nom/Code) réellement câblée — contrairement à Enseignants/
+///   Élèves, où elle reste décorative faute d'endpoint dédié : ici le filtre
+///   est purement client sur des données déjà chargées, aucun endpoint
+///   n'est nécessaire.
+/// - Tri réel sur la colonne "Matière" (bascule ascendant/descendant).
+/// - Le chip "Cycle : Collège" et le bouton "Filtrer" de la maquette sont
+///   retirés : les colonnes Cycle/Coefficient ne sont plus des valeurs
+///   figées à filtrer, mais des résumés calculés (voir MatiereLigne) —
+///   un filtre statique sur une valeur qui n'existe plus telle quelle
+///   n'aurait aucun sens.
+/// - Clic sur une ligne -> modale d'aperçu autonome (MatiereApercuViewModel),
+///   même patron que EnseignantsListeViewModel/ClassesListeViewModel.
+/// - Menu "…" de chaque ligne : "Voir la fiche" (navigation réelle),
+///   "Modifier" (modale réelle, PUT /api/matieres/{id}), "Archiver" (réel,
+///   DELETE /api/matieres/{id}, avec confirmation) — remplace "Voir les
+///   enseignants" de la maquette, qui ne cible aucun écran séparé (cette
+///   information vit déjà dans la fiche, carte "Enseignants assignés").
 /// </summary>
 public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
 {
     private readonly IMatiereRepository _serviceMatieres;
+    private readonly ICoefficientMatiereRepository _serviceCoefficients;
+    private readonly INiveauClasseRepository _serviceNiveauxClasses;
+    private readonly IAffectationEnseignantRepository _serviceAffectations;
 
     public ObservableCollection<MatiereLigne> Lignes { get; } = [];
 
-    /// <summary>Champ de recherche de la barre d'outils (matieres.html:92,
-    /// data-table-search) : lié pour que la saisie fonctionne comme un champ
-    /// de texte ordinaire, mais ne filtre aucune ligne.</summary>
+    /// <summary>Sous-ensemble filtré (recherche) et trié de <see cref="Lignes"/>
+    /// — c'est cette collection que l'ItemsSource de la ListBox lie.</summary>
+    public ObservableCollection<MatiereLigne> LignesAffichees { get; } = [];
+
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
 
-    /// <summary>Chip "Cycle : Collège" (matieres.html:100). Un seul filtre
-    /// actif sur cet écran, comme EnseignantsListeViewModel.FiltreStatutVisible.
-    /// Purement local : Cycle n'existe pas côté Api (MatiereDto), mais ce
-    /// chip ne prétend afficher aucune donnée d'une matière en particulier —
-    /// contrairement aux colonnes Cycle/Coefficient/Enseignants du tableau
-    /// (voir MatiereLigne), retirées, lui n'affiche jamais rien de "faux" :
-    /// son retrait n'a donc aucun rapport avec cette limite Api, restauré.</summary>
+    partial void OnTermeRechercheChanged(string value) => AppliquerFiltreEtTri();
+
+    /// <summary>Tri sur la colonne "Matière" (matieres.html:108, th-sort) :
+    /// vrai = ordre alphabétique croissant (état par défaut de la maquette,
+    /// chevron-up), faux = décroissant.</summary>
     [ObservableProperty]
-    public partial bool FiltreCycleVisible { get; set; } = true;
+    public partial bool TriAscendant { get; set; } = true;
+
+    [RelayCommand]
+    private void BasculerTri()
+    {
+        TriAscendant = !TriAscendant;
+        AppliquerFiltreEtTri();
+    }
+
+    private void AppliquerFiltreEtTri()
+    {
+        IEnumerable<MatiereLigne> visibles = string.IsNullOrWhiteSpace(TermeRecherche)
+            ? Lignes
+            : Lignes.Where(l =>
+                l.Nom.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase) ||
+                (l.Code?.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase) ?? false));
+
+        visibles = TriAscendant
+            ? visibles.OrderBy(l => l.Nom, StringComparer.OrdinalIgnoreCase)
+            : visibles.OrderByDescending(l => l.Nom, StringComparer.OrdinalIgnoreCase);
+
+        LignesAffichees.Clear();
+        foreach (var ligne in visibles) LignesAffichees.Add(ligne);
+    }
+
+    /// <summary>Ligne sélectionnée dans la ListBox : sélectionner une ligne
+    /// ouvre la modale d'aperçu autonome, remise à null une fois refermée
+    /// pour qu'une resélection de la même ligne rouvre bien la modale.</summary>
+    [ObservableProperty]
+    public partial MatiereLigne? LigneConsultee { get; set; }
+
+    partial void OnLigneConsulteeChanged(MatiereLigne? value)
+    {
+        if (value is not null) _ = OuvrirApercuAsync(value);
+    }
+
+    private async Task OuvrirApercuAsync(MatiereLigne ligne)
+    {
+        var vm = new MatiereApercuViewModel(ligne);
+        var ouvrirFiche = await ServiceModal.Instance.OuvrirAsync(vm);
+        LigneConsultee = null;
+
+        if (ouvrirFiche == true)
+        {
+            VoirFiche(ligne);
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
@@ -65,25 +125,15 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial string TexteTotal { get; set; } = string.Empty;
 
-    /// <summary>Nombre de lignes actuellement cochées. Recalculé par
-    /// <see cref="RecalculerSelection"/> à chaque changement de
-    /// <see cref="MatiereLigne.EstSelectionne"/> sur n'importe quelle ligne.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BarreSelectionVisible))]
     [NotifyPropertyChangedFor(nameof(TexteSelection))]
     public partial int NombreSelectionnes { get; set; }
 
-    /// <summary>Visibilité de la barre de sélection groupée (matieres.html:285,
-    /// data-bulk-bar hidden au départ) : apparaît dès qu'au moins une ligne
-    /// est cochée.</summary>
     public bool BarreSelectionVisible => NombreSelectionnes > 0;
 
-    /// <summary>Texte de la barre (matieres.html:286, bulk-bar-count).</summary>
     public string TexteSelection => $"{NombreSelectionnes} matière(s) sélectionnée(s)";
 
-    /// <summary>Case "tout sélectionner" de l'en-tête (matieres.html:107,
-    /// data-select-all), même simplification qu'EnseignantsListeViewModel.ToutSelectionne
-    /// (pas d'état indéterminé).</summary>
     public bool ToutSelectionne
     {
         get => Lignes.Count > 0 && Lignes.All(l => l.EstSelectionne);
@@ -93,13 +143,22 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
-    public MatieresListeViewModel() : this(new ServiceMatieresLocal())
+    /// <summary>ServiceCoefficientsMatiere/ServiceAffectationsEnseignants restent en
+    /// ligne (HTTP) : pas encore d'équivalent SQLite local pour ces deux domaines
+    /// — écart connu (voir la même remarque sur FinancesViewModel).</summary>
+    public MatieresListeViewModel()
+        : this(new ServiceMatieresLocal(), new ServiceCoefficientsMatiere(), new ServiceNiveauxClassesLocal(), new ServiceAffectationsEnseignants())
     {
     }
 
-    public MatieresListeViewModel(IMatiereRepository serviceMatieres)
+    public MatieresListeViewModel(
+        IMatiereRepository serviceMatieres, ICoefficientMatiereRepository serviceCoefficients,
+        INiveauClasseRepository serviceNiveauxClasses, IAffectationEnseignantRepository serviceAffectations)
     {
         _serviceMatieres = serviceMatieres;
+        _serviceCoefficients = serviceCoefficients;
+        _serviceNiveauxClasses = serviceNiveauxClasses;
+        _serviceAffectations = serviceAffectations;
         _ = ChargerMatieresAsync();
     }
 
@@ -107,6 +166,7 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
     {
         EstChargement = true;
         ErreurChargement = null;
+        LigneConsultee = null;
 
         if (!SessionUtilisateur.EstConnecte)
         {
@@ -117,12 +177,28 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
 
         try
         {
-            var matieres = await _serviceMatieres.ObtenirMatieresAsync(CancellationToken.None);
+            var ct = CancellationToken.None;
+            var tacheMatieres = _serviceMatieres.ObtenirMatieresAsync(ct);
+            var tacheCoefficients = _serviceCoefficients.ObtenirCoefficientsAsync(ct);
+            var tacheNiveaux = _serviceNiveauxClasses.ObtenirNiveauxClassesAsync(ct);
+            var tacheAffectations = _serviceAffectations.ObtenirAffectationsEnseignantsAsync(ct);
+            await Task.WhenAll(tacheMatieres, tacheCoefficients, tacheNiveaux, tacheAffectations);
+
+            var cycleParNiveau = tacheNiveaux.Result.ToDictionary(n => n.Id, n => n.Cycle);
 
             Lignes.Clear();
-            foreach (var matiere in matieres)
+            foreach (var matiere in tacheMatieres.Result)
             {
-                var ligne = new MatiereLigne(matiere.Nom, matiere.Code);
+                var coefficientsMatiere = tacheCoefficients.Result.Where(c => c.MatiereId == matiere.Id).ToList();
+                var affectationsMatiere = tacheAffectations.Result.Where(a => a.MatiereId == matiere.Id).ToList();
+
+                var ligne = new MatiereLigne(
+                    matiere.Id, matiere.Nom, matiere.Code,
+                    CalculsMatiere.CalculerCyclesAffiche(coefficientsMatiere, cycleParNiveau),
+                    CalculsMatiere.CalculerCoefficientAffiche(coefficientsMatiere),
+                    affectationsMatiere.Select(a => a.EnseignantId).Distinct().Count(),
+                    affectationsMatiere.Select(a => a.ClasseId).Distinct().Count());
+
                 ligne.PropertyChanged += (_, e) =>
                 {
                     if (e.PropertyName == nameof(MatiereLigne.EstSelectionne)) RecalculerSelection();
@@ -130,31 +206,29 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
                 Lignes.Add(ligne);
             }
 
-            TexteEnTete = matieres.Count switch
+            TexteEnTete = tacheMatieres.Result.Count switch
             {
                 0 => "Aucune matière",
                 1 => "1 matière",
-                _ => $"{matieres.Count} matières",
+                _ => $"{tacheMatieres.Result.Count} matières",
             };
-            TexteToolbar = $"{matieres.Count} sur {matieres.Count}";
-            TexteTotal = matieres.Count switch
+            TexteToolbar = $"{tacheMatieres.Result.Count} sur {tacheMatieres.Result.Count}";
+            TexteTotal = tacheMatieres.Result.Count switch
             {
                 0 => "Aucune matière au total",
                 1 => "1 matière au total",
-                _ => $"{matieres.Count} matières au total",
+                _ => $"{tacheMatieres.Result.Count} matières au total",
             };
         }
         catch (AppelApiEchoueException ex)
         {
             ErreurChargement = ex.Message;
         }
-        catch (DomainException ex)
-        {
-            ErreurChargement = ex.Message;
-        }
         finally
         {
             EstChargement = false;
+            OnPropertyChanged(nameof(ToutSelectionne));
+            AppliquerFiltreEtTri();
         }
     }
 
@@ -164,13 +238,6 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
         OnPropertyChanged(nameof(ToutSelectionne));
     }
 
-    [RelayCommand]
-    private void RetirerFiltreCycle() => FiltreCycleVisible = false;
-
-    /// <summary>matieres.html:289, data-bulk-clear : décoche toutes les
-    /// lignes, ce qui referme la barre par le même chemin que n'importe quel
-    /// décochage individuel (RecalculerSelection, via l'abonnement posé au
-    /// chargement).</summary>
     [RelayCommand]
     private void AnnulerSelection()
     {
@@ -182,4 +249,45 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
 
     [RelayCommand]
     private void NaviguerVersNouvelleMatiere() => NavigationDemandee?.Invoke(this, "matieres-nouveau");
+
+    /// <summary>"Voir la fiche" (menu "…" de chaque ligne, et bouton "Ouvrir
+    /// la fiche complète" de la modale d'aperçu) : navigation réelle vers la
+    /// fiche complète de la matière.</summary>
+    [RelayCommand]
+    private void VoirFiche(MatiereLigne ligne)
+    {
+        ContexteFicheMatiere.Prochain = ligne;
+        NavigationDemandee?.Invoke(this, "matieres-fiche");
+    }
+
+    /// <summary>"Modifier" (menu "…" de chaque ligne) : ouvre la modale
+    /// "Modifier la matière" et recharge la liste si elle a été enregistrée.</summary>
+    [RelayCommand]
+    private async Task ModifierMatiereAsync(MatiereLigne ligne)
+    {
+        var vm = new ModifierMatiereViewModel(ligne, _serviceMatieres);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerMatieresAsync();
+        }
+    }
+
+    /// <summary>"Archiver" (menu "…" de chaque ligne) : supprime logiquement
+    /// la matière (DELETE /api/matieres/{id}), avec confirmation.</summary>
+    [RelayCommand]
+    private async Task ArchiverAsync(MatiereLigne ligne)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver cette matière ?",
+            $"{ligne.Nom} sera archivée et ne sera plus visible dans la liste des matières.",
+            ct => _serviceMatieres.ArchiverMatiereAsync(ligne.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            await ChargerMatieresAsync();
+        }
+    }
 }

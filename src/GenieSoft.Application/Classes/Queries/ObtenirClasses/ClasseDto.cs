@@ -10,4 +10,5 @@ public sealed record ClasseDto(
     Guid AnneeScolaireId,
     int? Capacite,
     Cycle Cycle,
-    TypeEnseignement TypeEnseignement);
+    TypeEnseignement TypeEnseignement,
+    string? Salle);

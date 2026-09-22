@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.Services;
 
@@ -36,5 +37,44 @@ public sealed class ServiceEvaluationsLocal : IEvaluationRepository
         await contexte.SaveChangesAsync(ct);
 
         return evaluation.Id;
+    }
+
+    public async Task ModifierEvaluationAsync(Guid evaluationId, ModifierEvaluationApiRequest requete, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalEvaluationRepository(contexte);
+        var evaluation = await repository.ObtenirParIdAsync(evaluationId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Évaluation introuvable.");
+
+        evaluation.Modifier(requete.Nom, requete.DateEvaluation, requete.NoteMaximale, requete.Coefficient, DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
+    }
+
+    public async Task SoumettreEvaluationAsync(Guid evaluationId, CancellationToken ct)
+    {
+        var soumisPar = SessionUtilisateur.UtilisateurId
+            ?? throw new DomainException("Aucun utilisateur connecté — impossible de soumettre l'évaluation.");
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalEvaluationRepository(contexte);
+        var evaluation = await repository.ObtenirParIdAsync(evaluationId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Évaluation introuvable.");
+
+        evaluation.Soumettre(soumisPar, DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
+    }
+
+    public async Task ValiderEvaluationAsync(Guid evaluationId, CancellationToken ct)
+    {
+        var validePar = SessionUtilisateur.UtilisateurId
+            ?? throw new DomainException("Aucun utilisateur connecté — impossible de valider l'évaluation.");
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalEvaluationRepository(contexte);
+        var evaluation = await repository.ObtenirParIdAsync(evaluationId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Évaluation introuvable.");
+
+        evaluation.Valider(validePar, DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
     }
 }

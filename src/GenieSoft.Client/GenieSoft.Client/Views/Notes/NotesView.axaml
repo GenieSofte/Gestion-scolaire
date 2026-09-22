@@ -2,35 +2,21 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Notes"
-             xmlns:services="using:GenieSoft.Client.Services"
              x:Class="GenieSoft.Client.Views.Notes.NotesView"
              x:DataType="vm:NotesViewModel">
-  <!-- Transcrit notes.html (547 lignes, main.main-content) : en-tête de page
-       (eyebrow "Trimestre 1 · 2026-2027", pas d'action), 2 onglets — "Saisie
-       des notes" (:90-296, patron QUASI IDENTIQUE à l'onglet "Faire l'appel"
-       de PresencesView, Phase F2 : entry-toolbar+simple-table en ListBox+
-       pagination-info+entry-actions) et "Bulletins" (:298-354, Banner + 3
-       StatCard + tableau "Génération par classe" en ItemsControl, patron
-       ClassesListeView). La sidebar (lignes 16-69) est hors périmètre : cette
-       vue est faite pour être enveloppée dans un AppShell NavActif="notes"
-       (voir MainViewModel.Ecrans), jamais affichée seule — même convention
-       que tous les modules précédents. Tâche F3 (Phase F, écrans
-       opérationnels).
-
-       Différence de fond avec F2 : le contenu de la colonne "Moyenne /20" ET
-       le grade-summary sont RÉELLEMENT recalculés (voir NotesViewModel/
-       NoteEleveLigne), pas un texte littéral — d'où le choix de
-       NumericUpDown (pas TextBox) pour la saisie des 3 notes de chaque
-       ligne. -->
+  <!-- Réécrite intégralement le 2026-09-20 (recommandation UX/UI validée) :
+       voir le commentaire de tête de NotesViewModel. Le tableau de saisie
+       n'a plus de colonnes fixes : chaque évaluation réelle (Colonnes) est
+       rendue par un ItemsControl horizontal, à largeur de cellule fixe
+       (110), répété IDENTIQUEMENT dans l'en-tête et dans chaque ligne —
+       c'est cette largeur partagée qui aligne les colonnes, un Grid à
+       colonnes dynamiques n'étant pas praticable en Avalonia sans contrôle
+       DataGrid (absent de ce projet). -->
   <UserControl.DataContext>
     <vm:NotesViewModel />
   </UserControl.DataContext>
 
   <UserControl.Resources>
-    <!-- ItemContainerTheme du ListBox de saisie (LignesNotes) : gabarit
-         indépendant du type de donnée, tout le rendu vit dans le
-         DataTemplate — même patron que ConteneurLignePresence
-         (PresencesView.axaml), verrou D2. -->
     <ControlTheme x:Key="ConteneurLigneNote" TargetType="ListBoxItem">
       <Setter Property="Padding" Value="0" />
       <Setter Property="Background" Value="Transparent" />
@@ -47,8 +33,6 @@
   </UserControl.Resources>
 
   <ScrollViewer>
-    <!-- .page (design-system.css:190-194), même gabarit que les modules
-         précédents. -->
     <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
       <Border.Padding>
         <Binding RelativeSource="{RelativeSource Self}"
@@ -57,323 +41,61 @@
       </Border.Padding>
       <StackPanel>
 
-        <!-- .page-header (notes.html:78-83). Eyebrow IconEdit +
-             "Trimestre 1 · 2026-2027" ; aucune action ici (comme
-             Présences). -->
         <controls:PageHeader Title="Notes &amp; bulletins">
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <controls:Icon Data="{DynamicResource IconEdit}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="Trimestre 1 · 2026-2027" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding PeriodeSelectionnee.Nom}" VerticalAlignment="Center" />
             </StackPanel>
           </controls:PageHeader.Eyebrow>
         </controls:PageHeader>
 
-        <!-- .tabs (notes.html:85-88) : ControlTheme x:Type TabControl déjà
-             construit (Resources/Controls/Onglets.axaml), même patron que
-             Présences (2 onglets là-bas aussi). -->
-        <TabControl>
+        <controls:EmptyState IsVisible="{Binding ErreurReferentiels, Converter={x:Static ObjectConverters.IsNotNull}}"
+                              Icon="{DynamicResource IconAlertCircle}"
+                              Title="Impossible de charger les référentiels"
+                              Text="{Binding ErreurReferentiels}" />
 
-          <!-- data-tab-panel="saisie" (notes.html:90-296). Reconstruit sur le
-               local (Tâche 5, lot 3c) : 3 blocs visuels séquentiels
-               contrôlés par l'état de NotesViewModel plutôt qu'un tableau
-               figé — (1) sélection Classe/Matière/Période + liste des
-               évaluations + bouton "Nouvelle évaluation" (visible seulement
-               hors mode saisie, EvaluationSelectionnee == null), (2)
-               formulaire de création (IsVisible=EstFormulaireOuvert, imbriqué
-               dans le bloc 1), (3) mode saisie (IsVisible seulement si
-               EvaluationSelectionnee != null). Voir la spec
-               2026-09-20-lot-3c-notes-evaluations-design.md. -->
+        <TabControl IsVisible="{Binding ErreurReferentiels, Converter={x:Static ObjectConverters.IsNull}}">
+
           <TabItem Header="Saisie des notes">
             <StackPanel>
 
-              <!-- Chargement/erreur de l'onglet "Saisie des notes"
-                   (chargement initial de Classes/Matières/Périodes/
-                   Évaluations) : même patron que PresencesView.axaml
-                   (EstChargementAppel/AErreurAppel/EstPretAppel), sinon un
-                   utilisateur déconnecté ou une erreur de chargement se
-                   retrouvait devant trois ComboBox vides et aucun signal. -->
-              <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
-                          Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
-                <StackPanel.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
-                </StackPanel.Margin>
-                <controls:Spinner />
-                <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
-              </StackPanel>
+              <Border Classes="card card-pad">
+                <Border.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeBasse}"
+                           ConverterParameter="Space6" />
+                </Border.Margin>
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+                  <controls:Field Grid.Column="0" Label="Classe">
+                    <ComboBox ItemsSource="{Binding ClassesDisponibles}" SelectedItem="{Binding ClasseSelectionnee}"
+                              PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate><TextBlock Text="{Binding Nom}" /></DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </controls:Field>
 
-              <controls:EmptyState IsVisible="{Binding AErreur}"
-                                    Icon="{DynamicResource IconAlertCircle}"
-                                    Title="Impossible de charger les notes"
-                                    Text="{Binding ErreurChargement}" />
+                  <controls:Field Grid.Column="1" Label="Matière">
+                    <ComboBox ItemsSource="{Binding MatieresDisponibles}" SelectedItem="{Binding MatiereSelectionnee}"
+                              PlaceholderText="Sélectionner une classe d'abord…" HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate><TextBlock Text="{Binding Nom}" /></DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </controls:Field>
 
-              <StackPanel IsVisible="{Binding EstPret}">
-
-              <!-- Bloc 1 : sélection + liste des évaluations. Visible
-                   seulement hors mode saisie. -->
-              <StackPanel IsVisible="{Binding EvaluationSelectionnee, Converter={x:Static ObjectConverters.IsNull}}">
-
-                <!-- .entry-toolbar (design-system.css:381-383) : Card+
-                     card-pad, comme F2. 3 champs (Classe/Matière/Période) —
-                     Classes="form-grid" est ICI IMPOSSIBLE, voir l'écart déjà
-                     documenté par la Phase F3 (GrilleFormulaire.EstActif
-                     fige les colonnes à 1 ou 2, jamais 3, et réécrit
-                     ColumnDefinitions au premier changement de largeur
-                     mesurée) : Grid ordinaire à 3 colonnes explicites, sans
-                     la classe "form-grid", reproduit le même espacement
-                     (Space4) sans ce conflit. -->
-                <Border Classes="card card-pad">
-                  <Border.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space6" />
-                  </Border.Margin>
-                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}">
-                    <controls:Field Grid.Column="0" Label="Classe">
-                      <ComboBox ItemsSource="{Binding ClassesDisponibles}" SelectedItem="{Binding ClasseSelectionnee}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
-                        <ComboBox.ItemTemplate>
-                          <DataTemplate><TextBlock Text="{Binding Nom}" /></DataTemplate>
-                        </ComboBox.ItemTemplate>
-                      </ComboBox>
-                    </controls:Field>
-                    <controls:Field Grid.Column="1" Label="Matière">
-                      <ComboBox ItemsSource="{Binding MatieresDisponibles}" SelectedItem="{Binding MatiereSelectionnee}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
-                        <ComboBox.ItemTemplate>
-                          <DataTemplate><TextBlock Text="{Binding Nom}" /></DataTemplate>
-                        </ComboBox.ItemTemplate>
-                      </ComboBox>
-                    </controls:Field>
-                    <controls:Field Grid.Column="2" Label="Période">
-                      <ComboBox ItemsSource="{Binding PeriodesDisponibles}" SelectedItem="{Binding PeriodeSelectionnee}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
-                        <ComboBox.ItemTemplate>
-                          <DataTemplate><TextBlock Text="{Binding Nom}" /></DataTemplate>
-                        </ComboBox.ItemTemplate>
-                      </ComboBox>
-                    </controls:Field>
-                  </Grid>
-                </Border>
-
-                <Border Classes="card card-pad">
-                  <Border.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
-                  </Border.Margin>
-                  <StackPanel>
-                    <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Grid.Column="0" Classes="card-title" Text="{Binding TexteEvaluations}" VerticalAlignment="Center" />
-                      <Button Grid.Column="1" Classes="ghost sm" Command="{Binding OuvrirFormulaireNouvelleEvaluationCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                          <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
-                          <TextBlock Text="Nouvelle évaluation" />
-                        </StackPanel>
-                      </Button>
-                    </Grid>
-
-                    <!-- Formulaire de création, visible seulement si
-                         EstFormulaireOuvert. -->
-                    <Border Classes="card card-pad" IsVisible="{Binding EstFormulaireOuvert}" Background="{DynamicResource SurfaceSunkenBrush}">
-                      <Border.Margin>
-                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
-                      </Border.Margin>
-                      <StackPanel Spacing="{DynamicResource Space3}">
-                        <controls:Field Label="Nom" Error="{Binding NouveauNomErreur}" IsRequired="True">
-                          <TextBox Text="{Binding NouveauNom}" />
-                        </controls:Field>
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space4}">
-                          <controls:Field Grid.Column="0" Label="Type" Error="{Binding NouveauTypeErreur}" IsRequired="True">
-                            <ComboBox ItemsSource="{Binding TypesEvaluationDisponibles}" SelectedItem="{Binding NouveauTypeSelectionne}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
-                              <ComboBox.ItemTemplate>
-                                <DataTemplate><TextBlock Text="{Binding Libelle}" /></DataTemplate>
-                              </ComboBox.ItemTemplate>
-                            </ComboBox>
-                          </controls:Field>
-                          <controls:Field Grid.Column="1" Label="Enseignant" Error="{Binding NouvelEnseignantErreur}" IsRequired="True">
-                            <ComboBox ItemsSource="{Binding EnseignantsDisponibles}" SelectedItem="{Binding NouvelEnseignantSelectionne}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
-                              <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                                    <TextBlock Text="{Binding Prenom}" />
-                                    <TextBlock Text="{Binding Nom}" />
-                                  </StackPanel>
-                                </DataTemplate>
-                              </ComboBox.ItemTemplate>
-                            </ComboBox>
-                          </controls:Field>
-                        </Grid>
-                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}">
-                          <controls:Field Grid.Column="0" Label="Coefficient">
-                            <NumericUpDown Value="{Binding NouveauCoefficient}" Minimum="0" Maximum="999.99" Increment="1" FormatString="0.#" />
-                          </controls:Field>
-                          <controls:Field Grid.Column="1" Label="Note maximale">
-                            <NumericUpDown Value="{Binding NouvelleNoteMaximale}" Minimum="0" Maximum="999.99" Increment="1" FormatString="0.#" />
-                          </controls:Field>
-                          <controls:Field Grid.Column="2" Label="Date" Error="{Binding NouvelleDateErreur}" IsRequired="True">
-                            <DatePicker SelectedDate="{Binding NouvelleDateEvaluation}" HorizontalAlignment="Stretch" />
-                          </controls:Field>
-                        </Grid>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space2}">
-                          <TextBlock Text="{Binding StatutFormulaireEvaluation}" VerticalAlignment="Center" Classes="xs" />
-                          <Button Classes="ghost sm" Content="Annuler" Command="{Binding FermerFormulaireNouvelleEvaluationCommand}" />
-                          <Button Classes="primary sm" Content="Créer" Command="{Binding CreerEvaluationCommand}" IsEnabled="{Binding !EstCreationEnCours}" />
-                        </StackPanel>
-                      </StackPanel>
-                    </Border>
-
-                    <!-- Liste des évaluations existantes pour la sélection
-                         courante. x:Name="ListeEvaluations" + ElementName
-                         ci-dessous : même patron déjà établi
-                         (ElevesListeView.axaml:418, PresencesView.axaml:620,
-                         ParametresView.axaml:597) pour qu'un bouton dans un
-                         DataTemplate atteigne une commande du ViewModel
-                         parent, pas de la ligne elle-même — DataContext est
-                         typé object pour les compiled bindings, d'où le
-                         cast explicite. -->
-                    <ListBox x:Name="ListeEvaluations" ItemsSource="{Binding EvaluationsDisponibles}" Background="Transparent" BorderThickness="0">
-                      <ListBox.Margin>
-                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
-                      </ListBox.Margin>
-                      <ListBox.ItemTemplate>
-                        <DataTemplate DataType="services:EvaluationApiDto">
-                          <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                            <Grid ColumnDefinitions="2*,1*,1*,Auto">
-                              <TextBlock Grid.Column="0" Text="{Binding Nom}" VerticalAlignment="Center">
-                                <TextBlock.Padding>
-                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                </TextBlock.Padding>
-                              </TextBlock>
-                              <TextBlock Grid.Column="1" Text="{Binding DateEvaluation, StringFormat='d MMM yyyy'}" VerticalAlignment="Center">
-                                <TextBlock.Padding>
-                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                </TextBlock.Padding>
-                              </TextBlock>
-                              <TextBlock Grid.Column="2" Text="{Binding Coefficient, StringFormat='coeff. {0}'}" VerticalAlignment="Center">
-                                <TextBlock.Padding>
-                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                </TextBlock.Padding>
-                              </TextBlock>
-                              <Button Grid.Column="3" Classes="secondary sm" Content="Saisir les notes"
-                                      Command="{Binding ((vm:NotesViewModel)DataContext).OuvrirSaisieCommand, ElementName=ListeEvaluations}"
-                                      CommandParameter="{Binding}" VerticalAlignment="Center">
-                                <Button.Margin>
-                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                                </Button.Margin>
-                              </Button>
-                            </Grid>
-                          </Border>
-                        </DataTemplate>
-                      </ListBox.ItemTemplate>
-                    </ListBox>
-                  </StackPanel>
-                </Border>
-              </StackPanel>
-
-              <!-- Bloc 2 : mode saisie. Visible seulement si une évaluation
-                   est choisie. -->
-              <Border Classes="card card-pad" IsVisible="{Binding EvaluationSelectionnee, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <StackPanel>
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Grid.Column="0" Classes="card-title" Text="{Binding EvaluationSelectionnee.Nom}" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Classes="ghost sm" Content="Retour à la liste" Command="{Binding RetournerALaListeCommand}" />
-                  </Grid>
-
-                  <ListBox ItemsSource="{Binding LignesSaisie}" Background="Transparent" BorderThickness="0">
-                    <ListBox.Margin>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
-                    </ListBox.Margin>
-                    <ListBox.ItemTemplate>
-                      <DataTemplate DataType="vm:NoteSaisieLigne">
-                        <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                          <Grid ColumnDefinitions="3*,1*">
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
-                              <StackPanel.Margin>
-                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                              </StackPanel.Margin>
-                              <Border Classes="avatar avatar-sm"><TextBlock Text="{Binding Initiales}" /></Border>
-                              <StackPanel Spacing="0">
-                                <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
-                                <TextBlock Classes="xs" Text="{Binding Matricule}" />
-                              </StackPanel>
-                            </StackPanel>
-                            <Border Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                              <Border.Padding>
-                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                              </Border.Padding>
-                              <NumericUpDown Value="{Binding Valeur}" Minimum="0" Maximum="20" Increment="0.5" Width="76" FormatString="0.#" />
-                            </Border>
-                          </Grid>
-                        </Border>
-                      </DataTemplate>
-                    </ListBox.ItemTemplate>
-                  </ListBox>
-
-                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space2}">
-                    <StackPanel.Margin>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
-                    </StackPanel.Margin>
-                    <TextBlock Text="{Binding StatutSaisie}" VerticalAlignment="Center" Classes="xs" />
-                    <Button Classes="primary" Command="{Binding EnregistrerNotesCommand}" IsEnabled="{Binding !EstEnregistrementSaisieEnCours}">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconSm}" />
-                        <TextBlock Text="Enregistrer les notes" />
-                      </StackPanel>
-                    </Button>
-                  </StackPanel>
-                </StackPanel>
+                  <controls:Field Grid.Column="2" Label="Période">
+                    <ComboBox ItemsSource="{Binding PeriodesDisponibles}" SelectedItem="{Binding PeriodeSelectionnee}"
+                              PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate><TextBlock Text="{Binding Nom}" /></DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </controls:Field>
+                </Grid>
               </Border>
 
-              </StackPanel>
-
-            </StackPanel>
-          </TabItem>
-
-          <!-- data-tab-panel="bulletins" (notes.html:298-354). -->
-          <TabItem Header="Bulletins">
-            <StackPanel>
-
-              <!-- .banner.banner (deux tirets)info (:299-304). Contrôle
-                   Banner (Phase E1) réutilisé tel quel, même patron que
-                   PremiereConnexionView.axaml:87. -->
-              <controls:Banner Classes="info"
-                                Icon="{DynamicResource IconLock}"
-                                Title="Blocage du bulletin activé"
-                                Text="Les élèves en impayé ne recevront pas leur bulletin tant que le paiement n'est pas régularisé (réglable dans Paramètres → Académique)." />
-
-              <!-- .stat-grid (:307-323) : 3 StatCard (Phase E1), même patron
-                   que TableauDeBordView (Grid à colonnes explicites plutôt
-                   qu'un UniformGrid). -->
-              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}">
-                <Grid.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}"
-                           Converter="{StaticResource RessourceEnMargeHaute}"
-                           ConverterParameter="Space4" />
-                </Grid.Margin>
-                <controls:StatCard Grid.Column="0"
-                                    Label="Bulletins générés"
-                                    Icon="{DynamicResource IconFileText}"
-                                    Valeur="1 / 1 284"
-                                    Delta="Trimestre 1 en cours" />
-                <controls:StatCard Grid.Column="1"
-                                    Label="Classes prêtes"
-                                    Icon="{DynamicResource IconCheck}"
-                                    Valeur="0 / 11"
-                                    Delta="Toutes les notes doivent être saisies" />
-                <!-- "Bulletins bloqués (impayés)" (:318-322) : PAS
-                     Classes="attention" (fond/bordure normaux dans le HTML
-                     source, contrairement à la carte honey équivalente de
-                     TableauDeBordView) — seuls l'icône et le delta sont
-                     honey, exactement comme le style inline de la maquette
-                     (:319/321). DeltaVariante="honey" déjà pris en charge
-                     depuis le correctif de TableauDeBordView : PAS un nouvel
-                     écart à documenter ici. -->
-                <controls:StatCard Grid.Column="2"
-                                    Foreground="{DynamicResource HoneyInkBrush}"
-                                    Label="Bulletins bloqués (impayés)"
-                                    Icon="{DynamicResource IconWallet}"
-                                    Valeur="47"
-                                    Delta="Voir Finances"
-                                    DeltaVariante="honey" />
-              </Grid>
-
-              <!-- Carte "Génération par classe" (:325-353). ItemsControl (PAS
-                   ListBox, voir ClassesListeView) : 11 lignes FIXES, pas le
-                   cas d'usage du verrou D2. -->
               <Border Classes="card card-pad">
                 <Border.Margin>
                   <Binding RelativeSource="{RelativeSource Self}"
@@ -381,25 +103,255 @@
                            ConverterParameter="Space4" />
                 </Border.Margin>
                 <StackPanel>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" Spacing="0">
+                      <TextBlock Classes="card-title" Text="{Binding TitreCarte}" />
+                      <TextBlock Classes="xs" TextWrapping="Wrap"
+                                 Text="Une colonne par évaluation notée. La moyenne se recalcule automatiquement selon le coefficient de chaque évaluation."
+                                 Margin="0,2,0,0" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="ghost sm" VerticalAlignment="Top"
+                            IsEnabled="{Binding PeutAjouterEvaluation}"
+                            Command="{Binding AjouterEvaluationCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                        <TextBlock Text="Ajouter une évaluation" />
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+
+                  <StackPanel IsVisible="{Binding EstChargementGrille}" Orientation="Horizontal"
+                              Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+                    <StackPanel.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space6" />
+                    </StackPanel.Margin>
+                    <controls:Spinner />
+                    <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+                  </StackPanel>
+
+                  <controls:EmptyState IsVisible="{Binding ErreurGrille, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                        Icon="{DynamicResource IconAlertCircle}"
+                                        Text="{Binding ErreurGrille}">
+                    <controls:EmptyState.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+                    </controls:EmptyState.Margin>
+                  </controls:EmptyState>
+
+                  <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                IsVisible="{Binding !EstChargementGrille}">
+                    <Border Background="{DynamicResource SurfaceBrush}"
+                            BorderBrush="{DynamicResource LineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource RadiusCard}"
+                            ClipToBounds="True">
+                      <Border.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+                      </Border.Margin>
+                      <StackPanel MinWidth="{DynamicResource TableMinW}">
+
+                        <!-- En-tête : cellule "Élève" fixe + une cellule par
+                             évaluation réelle (largeur 110, partagée avec les
+                             lignes ci-dessous) + cellule "Moyenne" fixe. -->
+                        <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                                BorderBrush="{DynamicResource LineBrush}"
+                                BorderThickness="0,0,0,1">
+                          <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Élève" Width="260" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}"
+                                       Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center">
+                              <TextBlock.Padding>
+                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                              </TextBlock.Padding>
+                            </TextBlock>
+                            <ItemsControl ItemsSource="{Binding Colonnes}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:EvaluationColonneLigne">
+                                  <StackPanel Width="110" Spacing="2" HorizontalAlignment="Center">
+                                    <StackPanel.Margin>
+                                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space3" />
+                                    </StackPanel.Margin>
+                                    <TextBlock Text="{Binding Nom}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                               FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}" HorizontalAlignment="Center">
+                                      <TextBlock Classes="xs" Text="{Binding CoefficientAffiche}" Foreground="{DynamicResource InkMutedBrush}" />
+                                      <Button Classes="ghost icon sm" IsVisible="{Binding !EstVerrouillee}" ToolTip.Tip="Verrouiller cette évaluation"
+                                              Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).VerrouillerEvaluationCommand}"
+                                              CommandParameter="{Binding}">
+                                        <controls:Icon Data="{DynamicResource IconLock}" Size="{DynamicResource IconXs}" />
+                                      </Button>
+                                      <controls:Icon IsVisible="{Binding EstVerrouillee}" Data="{DynamicResource IconLock}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
+                                    </StackPanel>
+                                  </StackPanel>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Moyenne /20" Width="90" HorizontalAlignment="Right" TextAlignment="Right" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}"
+                                       Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center">
+                              <TextBlock.Padding>
+                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                              </TextBlock.Padding>
+                            </TextBlock>
+                          </StackPanel>
+                        </Border>
+
+                        <ListBox ItemsSource="{Binding Lignes}"
+                                 ItemContainerTheme="{StaticResource ConteneurLigneNote}"
+                                 Background="Transparent"
+                                 BorderThickness="0">
+                          <ListBox.ItemTemplate>
+                            <DataTemplate DataType="vm:NoteEleveLigne">
+                              <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                                <StackPanel Orientation="Horizontal">
+                                  <StackPanel Width="260" Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+                                    <StackPanel.Margin>
+                                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                                    </StackPanel.Margin>
+                                    <Border Classes="avatar avatar-sm">
+                                      <TextBlock Text="{Binding Initiales}" />
+                                    </Border>
+                                    <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
+                                      <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
+                                      <TextBlock Classes="truncate xs" Text="{Binding Matricule}" />
+                                    </StackPanel>
+                                  </StackPanel>
+
+                                  <ItemsControl ItemsSource="{Binding Cellules}">
+                                    <ItemsControl.ItemsPanel>
+                                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                      <DataTemplate DataType="vm:NoteCelluleLigne">
+                                        <StackPanel Width="110" Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                          <StackPanel.Margin>
+                                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space3" />
+                                          </StackPanel.Margin>
+                                          <NumericUpDown Value="{Binding Valeur}" Minimum="0" Maximum="{Binding NoteMaximaleEvaluation}"
+                                                         Increment="0.5" FormatString="0.#" Width="90"
+                                                         IsEnabled="{Binding !EstVerrouillee}" />
+                                          <CheckBox IsChecked="{Binding EstAbsent}" IsEnabled="{Binding !EstVerrouillee}" HorizontalAlignment="Center">
+                                            <TextBlock Classes="xs" Text="Absent" />
+                                          </CheckBox>
+                                        </StackPanel>
+                                      </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                  </ItemsControl>
+
+                                  <Border Width="90" VerticalAlignment="Center">
+                                    <Border.Padding>
+                                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                                    </Border.Padding>
+                                    <TextBlock Text="{Binding Moyenne}" HorizontalAlignment="Right" FontWeight="{DynamicResource WeightSemibold}" />
+                                  </Border>
+                                </StackPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ListBox.ItemTemplate>
+                        </ListBox>
+                      </StackPanel>
+                    </Border>
+                  </ScrollViewer>
+
+                  <TextBlock Classes="small" Text="{Binding TexteAffichageGrille}" IsVisible="{Binding !EstChargementGrille}">
+                    <TextBlock.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+                    </TextBlock.Margin>
+                  </TextBlock>
+
+                  <Border Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusCard}">
+                    <Border.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+                    </Border.Margin>
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                    </Border.Padding>
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space6}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                        <TextBlock Text="Moyenne affichée" FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}" />
+                        <TextBlock Text="{Binding MoyenneAffichee}" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                        <TextBlock Text="Note la plus haute" FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}" />
+                        <TextBlock Text="{Binding NoteMaxAffichee}" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                        <TextBlock Text="Note la plus basse" FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}" />
+                        <TextBlock Text="{Binding NoteMinAffichee}" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+
+                  <Grid ColumnDefinitions="*,Auto">
+                    <Grid.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+                    </Grid.Margin>
+                    <TextBlock Grid.Column="0" Classes="small" Text="{Binding StatutEnregistrement}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="primary"
+                            Classes.loading="{Binding EstEnCoursEnregistrement}"
+                            IsEnabled="{Binding !EstEnCoursEnregistrement}"
+                            Command="{Binding EnregistrerNotesCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconSm}" />
+                        <TextBlock Text="Enregistrer les notes" />
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </TabItem>
+
+          <TabItem Header="Bulletins">
+            <StackPanel>
+
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space4}">
+                <Grid.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+                </Grid.Margin>
+                <controls:StatCard Grid.Column="0"
+                                    Label="Bulletins générés"
+                                    Icon="{DynamicResource IconFileText}"
+                                    Valeur="{Binding StatBulletinsGeneres}"
+                                    Delta="{Binding PeriodeSelectionnee.Nom}" />
+                <controls:StatCard Grid.Column="1"
+                                    Label="Classes entièrement publiées"
+                                    Icon="{DynamicResource IconCheck}"
+                                    Valeur="{Binding StatClassesPubliees}" />
+              </Grid>
+
+              <controls:EmptyState IsVisible="{Binding ErreurBulletins, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                    Icon="{DynamicResource IconAlertCircle}"
+                                    Text="{Binding ErreurBulletins}">
+                <controls:EmptyState.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+                </controls:EmptyState.Margin>
+              </controls:EmptyState>
+
+              <Border Classes="card card-pad">
+                <Border.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+                </Border.Margin>
+                <StackPanel>
                   <TextBlock Classes="card-title" Text="Génération par classe" />
 
-                  <!-- .data-table (:328-350). En-têtes identiques au patron
-                       data-table déjà connu (SurfaceSunkenBrush,
-                       RowHeightHeader, TextXs/WeightSemibold — ex.
-                       MatieresListeView), même si le corps est un
-                       ItemsControl ici plutôt qu'un ListBox. 5 colonnes :
-                       Classe, Effectif (is-numeric), Moyenne de classe
-                       (is-numeric), Statut (Badge), action (Button
-                       secondary sm, inerte). -->
+                  <StackPanel IsVisible="{Binding EstChargementBulletins}" Orientation="Horizontal"
+                              Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+                    <StackPanel.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+                    </StackPanel.Margin>
+                    <controls:Spinner />
+                    <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+                  </StackPanel>
+
                   <Border Background="{DynamicResource SurfaceBrush}"
                           BorderBrush="{DynamicResource LineBrush}"
                           BorderThickness="1"
                           CornerRadius="{DynamicResource RadiusCard}"
-                          ClipToBounds="True">
+                          ClipToBounds="True"
+                          IsVisible="{Binding !EstChargementBulletins}">
                     <Border.Margin>
-                      <Binding RelativeSource="{RelativeSource Self}"
-                               Converter="{StaticResource RessourceEnMargeHaute}"
-                               ConverterParameter="Space3" />
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
                     </Border.Margin>
                     <StackPanel>
                       <Border Background="{DynamicResource SurfaceSunkenBrush}"
@@ -408,26 +360,17 @@
                               Height="{DynamicResource RowHeightHeader}">
                         <Grid ColumnDefinitions="2.2*,1*,1.4*,1.3*,1.2*">
                           <TextBlock Grid.Column="0" Text="Classe" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" VerticalAlignment="Center">
-                            <TextBlock.Padding>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                            </TextBlock.Padding>
+                            <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" /></TextBlock.Padding>
                           </TextBlock>
                           <TextBlock Grid.Column="1" Text="Effectif" HorizontalAlignment="Right" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" VerticalAlignment="Center">
-                            <TextBlock.Padding>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                            </TextBlock.Padding>
+                            <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" /></TextBlock.Padding>
                           </TextBlock>
                           <TextBlock Grid.Column="2" Text="Moyenne de classe" HorizontalAlignment="Right" TextWrapping="Wrap" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" VerticalAlignment="Center">
-                            <TextBlock.Padding>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                            </TextBlock.Padding>
+                            <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" /></TextBlock.Padding>
                           </TextBlock>
                           <TextBlock Grid.Column="3" Text="Statut" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" VerticalAlignment="Center">
-                            <TextBlock.Padding>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                            </TextBlock.Padding>
+                            <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" /></TextBlock.Padding>
                           </TextBlock>
-                          <!-- Colonne 5 (:335, col-tap) : aucun texte. -->
                         </Grid>
                       </Border>
 
@@ -437,34 +380,29 @@
                             <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
                               <Grid ColumnDefinitions="2.2*,1*,1.4*,1.3*,1.2*">
                                 <TextBlock Grid.Column="0" Text="{Binding Classe}" VerticalAlignment="Center">
-                                  <TextBlock.Padding>
-                                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                  </TextBlock.Padding>
+                                  <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
                                 </TextBlock>
                                 <TextBlock Grid.Column="1" Text="{Binding Effectif}" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                  <TextBlock.Padding>
-                                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                  </TextBlock.Padding>
+                                  <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
                                 </TextBlock>
                                 <TextBlock Grid.Column="2" Text="{Binding MoyenneAffichee}" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                  <TextBlock.Padding>
-                                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                  </TextBlock.Padding>
+                                  <TextBlock.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></TextBlock.Padding>
                                 </TextBlock>
                                 <Border Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Left">
-                                  <Border.Padding>
-                                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                  </Border.Padding>
-                                  <controls:Badge Classes.info="{Binding EstEnCours}" Classes.neutral="{Binding EstNonCommence}" Content="{Binding StatutLibelle}" />
+                                  <Border.Padding><Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" /></Border.Padding>
+                                  <controls:Badge Classes="neutral" Content="{Binding StatutLibelle}" />
                                 </Border>
-                                <Border Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                  <Border.Padding>
-                                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                  </Border.Padding>
-                                  <!-- bulletin-generate (:339-349) : inerte,
-                                       le toast de :539-547 est hors périmètre. -->
-                                  <Button Classes="secondary sm" Content="{Binding LibelleBouton}" />
-                                </Border>
+                                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                  <StackPanel.Margin>
+                                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                                  </StackPanel.Margin>
+                                  <Button Classes="ghost sm" Content="Voir" IsVisible="{Binding AAuMoinsUnBulletin}"
+                                          Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).VoirBulletinsClasseCommand}"
+                                          CommandParameter="{Binding}" />
+                                  <Button Classes="secondary sm" Content="{Binding LibelleBouton}"
+                                          Command="{Binding $parent[UserControl].((vm:NotesViewModel)DataContext).GenererPourClasseCommand}"
+                                          CommandParameter="{Binding}" />
+                                </StackPanel>
                               </Grid>
                             </Border>
                           </DataTemplate>

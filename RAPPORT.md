@@ -1,0 +1,703 @@
+# Rapport de session — GénieSoft
+
+**Date :** 21–22 septembre 2026
+**Périmètre :** Module Emploi du temps, module Gestion des stages, résolution de plusieurs blocages de démarrage/connexion, mise à niveau du script de données de démonstration.
+
+---
+
+## 0. Ce document — mode d'emploi (à lire en premier, à chaque session)
+
+> **`RAPPORT.md` est le document central et le point focal de tout le travail
+> de l'utilisateur sur GenieSoft — son bras droit.** Il existe précisément
+> pour qu'aucune information ne se perde d'une session à l'autre, même quand
+> le contexte de la conversation est remis à zéro. **Avant toute nouvelle
+> tâche, ce fichier doit être relu en entier** — au même titre que
+> `COLLABORATEUR-DEMARRAGE.md` pour le travail de Sidikou (voir section 9).
+
+**Ce qui doit systématiquement être documenté ici, au fil de l'eau, de façon
+structurée, organisée, claire et précise :**
+
+1. **Toute fonctionnalité développée** — quoi, pourquoi, décisions de
+   conception prises, fichiers créés/modifiés (voir modèle des sections 2 et
+   3 : Cadrage → Décisions de conception → Fichiers concernés).
+2. **Tout ce qui reste à développer ou à modifier** — l'état réel du code
+   (jamais une supposition), avec ce qui est fait, ce qui est en cours, ce
+   qui est bloqué et pourquoi (voir modèle des sections 8 et 9).
+3. **Toute erreur rencontrée, sans exception** — le symptôme exact, le
+   diagnostic (ce qui a été vérifié dans le code, pas deviné), le correctif
+   appliqué, et si elle n'est pas encore résolue, son statut actuel (voir
+   modèle de la section 4 : « Bugs trouvés et corrigés en cours de route »,
+   un sous-titre à reproduire dans chaque nouvelle section de travail).
+
+**Règles de forme, non négociables :**
+
+- Chaque nouvelle session de travail ajoute une **nouvelle section
+  numérotée** à la suite (jamais de réécriture de l'historique déjà écrit,
+  sauf correction d'une erreur factuelle constatée).
+- Chaque section suit la même charpente que les précédentes : contexte →
+  décisions → détail technique → bugs rencontrés → état/statut final.
+- Toute recommandation ou feuille de route non encore implémentée porte
+  explicitement la mention **« Statut : en attente de validation, rien
+  implémenté »** tant qu'elle ne l'est pas — pour ne jamais confondre un plan
+  et un fait acquis.
+- Ce fichier fait partie du dépôt Git (jamais dans `.gitignore`) : c'est ce
+  qui lui permet de survivre à un changement de session, de machine, ou de
+  perte du contexte de conversation.
+
+---
+
+## 1. Résumé exécutif
+
+Cette session a couvert, dans l'ordre :
+
+1. La conception puis l'implémentation **côté client uniquement** d'un module unifié **Emploi du temps** (grille horaire classe/enseignant).
+2. La conception puis l'implémentation **complète (Domain → Application → Infrastructure → Api → Client)** d'un nouveau module **Gestion des stages**, réservé aux classes de filière professionnelle (Bac Pro).
+3. Le diagnostic et la correction de **quatre blocages successifs** empêchant l'application de démarrer et de se connecter correctement sur le poste de développement.
+4. La refonte du script `scripts/seed-demo-data.sh` pour couvrir **l'intégralité des écrans** de l'application avec un volume de données réaliste, et la découverte/correction d'un vrai bug d'infrastructure (base de données 9 migrations en retard) pendant son premier essai.
+
+Rien de tout cela n'est encore commité (voir section 7).
+
+---
+
+## 2. Module Emploi du temps (EDT)
+
+### 2.1 Cadrage
+
+Demande initiale : permettre à un établissement de gérer les emplois du temps de classe et d'enseignant, à l'année ou à la semaine, avec CRUD complet, sans ressaisie manuelle pour les enseignants (leur planning doit se déduire automatiquement de leurs affectations). Un onglet sidebar dédié était demandé, avec une interface « extrêmement avancée, moderne, minimaliste ».
+
+Après présentation d'une recommandation UX/UI, l'utilisateur a validé en précisant explicitement une portée **« client uniquement, pour voir »** — c'est-à-dire une implémentation visuelle sans toucher au backend (celui-ci exposait déjà les endpoints nécessaires).
+
+### 2.2 Décisions de conception
+
+- **Un seul écran unifié** pour la classe et l'enseignant (sélecteur de mode), remplaçant les deux écrans distincts d'origine (`EmploiDuTempsClasseView` / `EmploiDuTempsEnseignantView`), simplifiant la navigation et la sidebar (un seul item `emploi-du-temps`).
+- Grille à positionnement pixel (Canvas) plutôt que tableau ligne/colonne classique, pour un rendu proche d'un vrai agenda (blocs de créneaux positionnés selon l'heure réelle).
+- **Aucune modification serveur** : les endpoints Créer/Modifier créneaux existaient déjà côté Api ; seul le câblage client (`ICreneauEdtRepository`, `ServiceCreneauxEdt`) a été complété.
+
+### 2.3 Fichiers concernés (tous côté client)
+
+| Fichier | Nature |
+|---|---|
+| `Controls/AppShell.cs` | Ajout de l'item de sidebar unique `emploi-du-temps` |
+| `Services/ICreneauEdtRepository.cs`, `Services/ServiceCreneauxEdt.cs` | Ajout `CreerCreneauAsync` / `ModifierCreneauAsync` |
+| `ViewModels/EmploiDuTemps/ModeleGrilleEdt.cs` *(nouveau)* | Modèles de grille (`SujetEdtOption`, `RepereHeureEdt`, `BlocCreneauEdt`, `JourColonneEdt`, `CreneauHoraireOption`) |
+| `ViewModels/EmploiDuTemps/EmploiDuTempsViewModel.cs` *(réécrit)* | ViewModel unifié classe/enseignant, logique `ReprojeterGrille()` |
+| `Views/EmploiDuTemps/EmploiDuTempsView.axaml` *(réécrit)* | Grille Canvas avec `ItemContainerTheme` |
+| `Converters/IntEgalConverter.cs` *(nouveau)* | Filtre segmenté par `RadioButton` |
+| `ViewModels/Modals/CreneauEdtViewModel.cs` *(nouveau)* | Modale de création/édition d'un créneau (double constructeur DI/convenance) |
+| `Views/Modals/CreneauEdtView.axaml(.cs)` *(nouveau)* | Vue de la modale |
+| `ViewModels/MainViewModel.cs` | Fusion des deux anciennes entrées écran en une seule |
+| **Supprimés** : `ViewModels/EmploiDuTemps/CreneauLigne.cs`, `EmploiDuTempsEnseignantViewModel.cs`, `Views/EmploiDuTemps/EmploiDuTempsEnseignantView.axaml(.cs)` | Anciens écrans remplacés |
+
+### 2.4 Bugs trouvés et corrigés en cours de route
+
+- **`Canvas.Top`/`Height`/`Width` sans effet** : Avalonia enveloppe le contenu d'un `DataTemplate` dans un `ContentPresenter` généré automatiquement ; les propriétés attachées Canvas doivent être posées via `ItemsControl.ItemContainerTheme` (ciblant `ContentPresenter`), pas sur l'élément du template. Repéré grâce à une capture d'écran headless montrant des blocs superposés.
+- **Largeur de colonne incorrecte** (`$parent[Canvas].Bounds.Width` peu fiable) : corrigé via un `x:Name` de référence sur la première colonne et un binding `ElementName` réutilisé sur les 6 colonnes.
+- **XAML invalide résiduel** (`IsVisible="{Binding ...}, IsVisible2=false"`, artefact de copier-coller) : supprimé.
+- **`TextBox.Watermark` obsolète** : remplacé par `PlaceholderText`.
+- **Signature erronée de `ServiceModal.Instance.ConfirmerAsync`** supposée à tort : corrigée après relecture du vrai contrat (l'action de confirmation s'exécute *dans* la modale, qui gère elle-même les erreurs).
+
+---
+
+## 3. Module Gestion des stages
+
+### 3.1 Cadrage
+
+Demande : pour les établissements Bac Pro, suivre les stages en entreprise des élèves de filière professionnelle : nom de l'élève, sa classe, l'entreprise, un tuteur pédagogique (un enseignant), un tuteur professionnel (le maître de stage, une personne externe), le thème du stage, et une note finale. CRUD complet, onglet sidebar dédié.
+
+Après validation de la recommandation, l'utilisateur a autorisé une implémentation **de bout en bout** (contrairement au module EDT), confirmée par l'invocation de `/frontend-design`.
+
+### 3.2 Décisions de conception
+
+- **Entité `Stage` autonome**, plutôt que de réutiliser le système `Evaluation`/`Note` existant : la sémantique est individuelle (un stage par élève, pas une évaluation de classe), la réutilisation aurait été un mauvais ajustement.
+- **Rattachée à `EntitesArchivablesSansSynchronisation`** (suppression logique simple `EstSupprime`) plutôt qu'au moteur de synchronisation complet `EntitesSynchronisables` — même convention que `PeriodeNotation`, `TypeEvaluation`, `GrilleTarifaire`.
+- **Restriction métier** : la création d'un stage vérifie que `Classe.TypeEnseignement == Professionnel` (sinon `DomainException`), imposée dans le handler applicatif.
+- **Immutabilité structurelle** : `ÉlèveId`/`ClasseId`/`AnnéeScolaireId` ne sont jamais modifiables après création (`Stage.Modifier()` ne les prend pas en paramètre) — même convention que `Classe`/`CreneauEdt`.
+- Côté client, l'élève n'est sélectionnable qu'à la création, parmi les élèves actuellement inscrits dans une classe de filière professionnelle ; la classe s'en déduit automatiquement (une seule source de vérité).
+- 4 permissions RBAC ajoutées : `stage.consulter/creer/modifier/archiver` (indices d'append 148–151, convention de numérotation stricte respectée).
+
+### 3.3 Fichiers créés — pile complète
+
+**Domain**
+- `src/GenieSoft.Domain/Entities/Stage.cs`
+- `src/GenieSoft.Domain/Interfaces/IStageRepository.cs`
+
+**Application** (CQRS/MediatR)
+- `Stages/Commands/CreerStage/{CreerStageCommand,CreerStageHandler,CreerStageValidator}.cs`
+- `Stages/Commands/ModifierStage/*.cs`
+- `Stages/Commands/ArchiverStage/*.cs`
+- `Stages/Queries/ObtenirStages/{StageDto,ObtenirStagesQuery,ObtenirStagesHandler}.cs`
+
+**Infrastructure**
+- `Persistence/Configurations/StageConfiguration.cs` (table `stage`, FK en `DeleteBehavior.Restrict`)
+- `Persistence/Repositories/EfStageRepository.cs`
+- `Persistence/Migrations/20260921205528_AjoutStages.cs` (+ `.Designer.cs`)
+- `GenieSoftDbContext.cs` : `DbSet<Stage> Stages` + ajout au tableau `EntitesArchivablesSansSynchronisation`
+- `DependencyInjection.cs` : enregistrement `IStageRepository → EfStageRepository`
+
+**Referentiel permissions**
+- `GenieSoft.Persistence.Commun/Configurations/PermissionConfiguration.cs` (4 permissions)
+- `GenieSoft.Persistence.Commun/Configurations/RolePermissionConfiguration.cs` (attribution au rôle Administrateur)
+
+**Api**
+- `Controllers/StagesController.cs` (GET/POST/PUT/DELETE `api/stages`)
+
+**Client**
+- `Services/IStageRepository.cs`, `Services/ServiceStages.cs`
+- `ViewModels/Stages/StageLigne.cs` (`StatutStage`, `OptionNommee`)
+- `ViewModels/Stages/StagesListeViewModel.cs` (liste + volet, filtre par statut dérivé)
+- `ViewModels/Modals/StageViewModel.cs` (création/édition)
+- `Views/Stages/StagesListeView.axaml(.cs)`, `Views/Modals/StageView.axaml(.cs)`
+- `Controls/AppShell.cs` + `ViewModels/MainViewModel.cs` : item de sidebar `stages`
+
+**Tests** (permanents)
+- `tests/GenieSoft.Domain.Tests/Entities/StageTests.cs` (7 tests)
+- `tests/GenieSoft.Application.Tests/Stages/*` (13 tests : Créer/Modifier/Archiver/Obtenir)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/StagesListeViewModelTests.cs` (4 tests)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/StageViewModelTests.cs` (6 tests)
+
+### 3.4 Statuts dérivés (« collapse honnête »)
+
+Le statut d'un stage (`À venir` / `En cours` / `Terminé sans note` / `Évalué`) n'est **jamais stocké** : il est recalculé à l'affichage à partir des dates et de la présence d'une note finale — pas de redondance d'état.
+
+### 3.5 Bugs trouvés et corrigés en cours de route
+
+- **Bug de culture numérique réel, capturé par un test qui échouait** : `decimal.TryParse(NoteFinale, out ...)` sans culture explicite échouait sur `"16.5"` selon la culture du poste. Corrigé en tentant `CultureInfo.CurrentCulture` puis `CultureInfo.InvariantCulture` en repli.
+- **`DatePicker` tronqué** dans une mise en page 2 colonnes (480px / 2 ≈ 205px, année affichée « 20 » au lieu de « 2026 ») — repéré au contrôle visuel headless, corrigé en empilant les champs Date de début/fin en pleine largeur.
+- **`CreneauEdtViewModel` incohérent avec le reste du code** : construisait toujours ses propres services (`new ServiceX()`), bloquant les tests. Corrigé par un couple de constructeurs (un « convenance » chaînant vers les vrais services, un DI-testable).
+- **Filtre segmenté avec une commande inventée** : XAML liait `RadioButton.Command` à une commande inexistante. Corrigé en reprenant le vrai motif déjà utilisé par `EnseignantsListeView` (binding `IsChecked` TwoWay + `EnumEgalConverter`, sans commande).
+
+---
+
+## 4. Diagnostic et résolution des blocages de démarrage
+
+Quatre problèmes distincts, découverts en cascade au fil des essais de l'utilisateur.
+
+### 4.1 Erreur de build fantôme (`EmploiDuTempsEnseignantView` introuvable)
+
+**Symptôme :** `dotnet run` échouait avec `CS0246` sur un type déjà supprimé.
+**Diagnostic :** le code source était propre (vérifié par `grep` et un `dotnet build` indépendant à 0 erreur) — cache incrémental MSBuild périmé.
+**Correctif :** suppression de `obj`/`bin` de `GenieSoft.Client` et `GenieSoft.Client.Desktop`, reconstruction complète confirmée (0 erreur).
+
+### 4.2 Page de connexion invisible
+
+**Symptôme :** l'application démarrait toujours sur l'écran « Galerie de tokens » quel que soit le choix dans le sélecteur.
+**Diagnostic :** `MainViewModel` est un harnais de développement : un `ComboBox` en haut de fenêtre sélectionne parmi ~34 écrans de démonstration, la sélection par défaut étant `Ecrans[0]` (« Galerie de tokens »), pas un vrai flux de démarrage production. Choisir « Connexion » aurait dû fonctionner, mais échouait silencieusement (voir 4.3).
+
+### 4.3 `client.settings.json` introuvable (œuf-et-poule)
+
+**Symptôme :** sélectionner n'importe quel écran (y compris « Connexion » et « Provisionner un établissement ») échouait silencieusement.
+**Diagnostic :** `ServiceApiBase` lit `ConfigurationClient.Actuelle.ApiBaseUrl` dès sa construction ; ce fichier n'existait pas du tout sur le poste — même l'écran censé le créer (Amorçage) en avait besoin pour joindre l'Api.
+**Correctif :** création manuelle de `client.settings.json` dans `bin/Debug/net10.0/` du Desktop, avec `ApiBaseUrl = http://localhost:5139` (profil `http` par défaut de `GenieSoft.Api`).
+
+### 4.4 Conteneur PostgreSQL de dev arrêté + mauvais `EtablissementId`
+
+**Symptôme :** connexion `admin`/`MotDePasseSolide123!` refusée par l'Api.
+**Diagnostic en deux temps :**
+1. `docker ps` a révélé que `geniesoft-postgres-dev` était arrêté depuis 7h alors que l'Api tournait — toute requête base échouait en 500 générique. Redémarré (`docker start geniesoft-postgres-dev`).
+2. Une fois la base de retour, l'`EtablissementId` placeholder du fichier de configuration (créé en 4.3) ne correspondait à aucun établissement réel. Interrogation directe de la base : un établissement « École de test » avec un utilisateur `admin` existait déjà (créé lors d'un essai antérieur). `client.settings.json` corrigé avec le vrai id (`23b1a2e9-f845-4b19-b685-805914962d52`), connexion vérifiée par un appel direct à `POST /api/auth/login` (200, jeton JWT valide).
+
+---
+
+## 5. Script de données de démonstration (`scripts/seed-demo-data.sh`)
+
+### 5.1 Avant / après
+
+Le script existant ne couvrait que Élèves, Classes, Enseignants, Matières et Présences (aucune inscription, aucune classe de filière professionnelle — donc le module Stages n'était pas testable).
+
+### 5.2 Sections ajoutées
+
+- **Classes de filière professionnelle** (CAP Électricité, CAP Mécanique Auto, Bac Pro Commerce, Bac Pro Industriel — 8 classes) pour rendre le module Stages testable.
+- **Inscriptions** (élève → classe, condition préalable manquante pour tout le reste : affectations, notes, stages).
+- **Affectations enseignants** (classe × matière × enseignant, ~5 par classe, un professeur principal par classe).
+- **Créneaux d'emploi du temps** (2 par affectation), avec suivi local en Bash des créneaux déjà occupés par classe ET par enseignant pour éviter tout conflit (l'Api rejette les chevauchements et aurait fait échouer le script).
+- **Périodes de notation, types d'évaluation, barème**, puis **évaluations + notes saisies en lot** (`/api/notes/lot`) suivies de soumission et validation — respecte la machine à états réelle de `Evaluation` (Brouillon → Soumise → Validée), vérifiée dans le code avant écriture.
+- **Finances** : types de frais, périodes de frais, modes de paiement, grille tarifaire, échéanciers et paiements.
+- **Sessions d'examen** (BEPC sur les classes de 3ème, Baccalauréat sur les classes de Terminale), export, convocation et résultats des candidats.
+- **Utilisateurs additionnels** (secrétaire, censeur, comptable, surveillants).
+- **Stages** pour ~80 % des élèves de filière professionnelle inscrits, avec une répartition volontaire sur les 4 statuts (à venir / en cours / terminé sans note / évalué).
+- Types de filières + filières (volume léger, pour l'écran Paramètres).
+
+### 5.3 Validation réelle (pas seulement de lecture de code)
+
+Le script a été **exécuté deux fois de bout en bout** contre l'Api et la base réelles de l'établissement de développement pour vérifier chaque section, pas seulement relu :
+
+- **1er essai** : échec à la section « Périodes de notation » (`La requête viole une contrainte de la base de données`).
+- **Diagnostic** : en interrogeant Postgres directement (`information_schema.columns`), la colonne `est_supprime` manquait sur `periode_notation`. Comparaison de `__EFMigrationsHistory` avec les fichiers de migration sur disque : **la base avait 9 migrations de retard**, dont `AjoutStages`, `AjoutSessionsExamen`, `AjoutTypeEnseignementActifEtGrilleTarifaire`. L'Api n'applique jamais les migrations automatiquement au démarrage.
+- **Correctif** : `dotnet ef database update` exécuté manuellement — corrige un vrai bug d'environnement qui aurait aussi cassé Stages, Sessions d'examen et Grilles tarifaires dans l'application elle-même, indépendamment du script.
+- **2e essai** : succès complet, compteurs finaux vérifiés via l'Api (800 élèves, 72 classes, 100 enseignants, 800 inscriptions, 1000 présences, 360 affectations, 720 créneaux EDT, 540 évaluations, 6000 notes, 250 échéanciers, 177 paiements, 2 sessions d'examen, 71 stages, 7 utilisateurs — total cumulé des deux passages, le script étant volontairement additif).
+
+---
+
+## 6. Récapitulatif des fichiers touchés
+
+### 6.1 Modifiés
+
+```
+scripts/seed-demo-data.sh
+src/GenieSoft.Client/GenieSoft.Client/Controls/AppShell.cs
+src/GenieSoft.Client/GenieSoft.Client/Services/ICreneauEdtRepository.cs
+src/GenieSoft.Client/GenieSoft.Client/Services/ServiceCreneauxEdt.cs
+src/GenieSoft.Client/GenieSoft.Client/ViewModels/EmploiDuTemps/EmploiDuTempsViewModel.cs
+src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs
+src/GenieSoft.Client/GenieSoft.Client/Views/EmploiDuTemps/EmploiDuTempsView.axaml
+src/GenieSoft.Infrastructure/DependencyInjection.cs
+src/GenieSoft.Infrastructure/Persistence/GenieSoftDbContext.cs
+src/GenieSoft.Infrastructure/Persistence/Migrations/GenieSoftDbContextModelSnapshot.cs
+src/GenieSoft.Persistence.Commun/Configurations/PermissionConfiguration.cs
+src/GenieSoft.Persistence.Commun/Configurations/RolePermissionConfiguration.cs
+```
+
+### 6.2 Supprimés
+
+```
+src/GenieSoft.Client/GenieSoft.Client/ViewModels/EmploiDuTemps/CreneauLigne.cs
+src/GenieSoft.Client/GenieSoft.Client/ViewModels/EmploiDuTemps/EmploiDuTempsEnseignantViewModel.cs
+src/GenieSoft.Client/GenieSoft.Client/Views/EmploiDuTemps/EmploiDuTempsEnseignantView.axaml(.cs)
+```
+
+### 6.3 Créés
+
+```
+src/GenieSoft.Api/Controllers/StagesController.cs
+src/GenieSoft.Application/Stages/**
+src/GenieSoft.Domain/Entities/Stage.cs
+src/GenieSoft.Domain/Interfaces/IStageRepository.cs
+src/GenieSoft.Infrastructure/Persistence/Configurations/StageConfiguration.cs
+src/GenieSoft.Infrastructure/Persistence/Migrations/20260921205528_AjoutStages.cs(.Designer.cs)
+src/GenieSoft.Infrastructure/Persistence/Repositories/EfStageRepository.cs
+src/GenieSoft.Client/GenieSoft.Client/Converters/IntEgalConverter.cs
+src/GenieSoft.Client/GenieSoft.Client/Services/IStageRepository.cs
+src/GenieSoft.Client/GenieSoft.Client/Services/ServiceStages.cs
+src/GenieSoft.Client/GenieSoft.Client/ViewModels/EmploiDuTemps/ModeleGrilleEdt.cs
+src/GenieSoft.Client/GenieSoft.Client/ViewModels/Modals/CreneauEdtViewModel.cs
+src/GenieSoft.Client/GenieSoft.Client/ViewModels/Modals/StageViewModel.cs
+src/GenieSoft.Client/GenieSoft.Client/ViewModels/Stages/**
+src/GenieSoft.Client/GenieSoft.Client/Views/Modals/CreneauEdtView.axaml(.cs)
+src/GenieSoft.Client/GenieSoft.Client/Views/Modals/StageView.axaml(.cs)
+src/GenieSoft.Client/GenieSoft.Client/Views/Stages/**
+src/GenieSoft.Client/GenieSoft.Client.Tests/StageViewModelTests.cs
+src/GenieSoft.Client/GenieSoft.Client.Tests/StagesListeViewModelTests.cs
+tests/GenieSoft.Application.Tests/Stages/**
+tests/GenieSoft.Domain.Tests/Entities/StageTests.cs
+```
+
+*(Liste exhaustive consultable à tout moment via `git status`.)*
+
+---
+
+## 7. État actuel et suite
+
+- **Rien n'est commité.** Tous les changements ci-dessus sont dans l'arbre de travail.
+- La **base de données de développement** est désormais à jour (26 migrations appliquées) et contient un volume de données de démonstration conséquent sur l'établissement `23b1a2e9-f845-4b19-b685-805914962d52` (deux passages du script de seed cumulés).
+- Le **conteneur Docker `geniesoft-postgres-dev`** doit être surveillé : il s'était arrêté silencieusement pendant la session (cause non identifiée — à surveiller si le problème se reproduit).
+- **Point ouvert non tranché :** faut-il commiter l'ensemble du travail (Emploi du temps + Gestion des stages + script de seed) maintenant, ou y a-t-il un ajustement à faire avant ? Décision à prendre par l'utilisateur.
+- **Point de vigilance process :** l'Api n'applique pas les migrations EF automatiquement — après tout `git pull` ramenant de nouvelles migrations, il faut penser à relancer manuellement `dotnet ef database update --project src/GenieSoft.Infrastructure --startup-project src/GenieSoft.Api`.
+
+---
+
+## 8. Cartographie du dynamisme hors-ligne et feuille de route (2026-09-22)
+
+Analyse demandée par l'utilisateur : quelles fonctionnalités ne sont pas encore
+« dynamiques » sur l'architecture mode hors-ligne (SQLite local + synchronisation
+en arrière-plan), et quelle feuille de route pour les rendre dynamiques.
+**Recommandation uniquement — rien n'a été implémenté à partir de cette section**,
+en attente de validation par l'utilisateur.
+
+Méthode : vérifié dans le code (pas dans la doc) — lecture de
+`COLLABORATEUR-DEMARRAGE.md`, du présent rapport, de `EntitesSynchronisables.cs`,
+et grep systématique des constructeurs de chaque ViewModel pour voir précisément
+quel service (HTTP direct ou `*Local`) chaque écran instancie réellement.
+
+### 8.1 État réel, écran par écran
+
+| Statut | Écrans | Réalité technique |
+|---|---|---|
+| ✅ **Dynamique hors-ligne** (Local + sync) | Connexion (avec repli local), Élèves (Liste/Nouveau), Classes (Liste/Nouveau), Enseignants (Liste/Nouveau), Matières (Liste/Nouveau), Présences, Tableau de bord, Utilisateurs (Liste/Nouveau), Inscriptions (Nouveau), **Notes**, **Finances**, **Statistiques** | 12 domaines vraiment câblés sur `Service*Local` → `Local*Repository` → SQLite → moteur de synchro. C'est le socle qui marche. |
+| 🟡 **Dynamique mais 100 % en ligne** (cassé hors réseau) | **Emploi du temps**, **Gestion des stages**, **Examens**, **Paramètres** | Écrans réels, données réelles, mais tous les services instanciés sont les versions HTTP (`ServiceCreneauxEdt`, `ServiceStages`, `ServiceSessionsExamen`, les 13 services de `ParametresViewModel`…). Aucune trace SQLite. Coupure réseau = écran mort. |
+| 🟡 **Données prêtes, écran manquant** | **Documents** | `LocalDocumentGenereRepository` existe déjà, testé, avec preuve de synchro bout-en-bout. Il manque seulement `IDocumentGenereRepository`/DTO, `ServiceDocumentsGeneresLocal`, et la reconstruction de `DocumentsViewModel`/`DocumentsView.axaml` (actuellement 7 lignes inventées en dur). |
+| ⚫ **Statique, bloqué par un problème d'architecture** | Fiches Élèves/Classes/Enseignants/Matières/Utilisateurs, Portails Élève/Parent | Pas un problème de câblage : ces ViewModels n'ont **aucun constructeur paramétré**, donc aucun moyen de savoir *quel* enregistrement afficher. Le vrai blocage est l'absence de navigation avec transmission de paramètre dans tout le client. |
+| ⚫ **Statique, pas encore commencé** | Auth restant (Mot de passe oublié, Première connexion) | Bloqué en amont : le serveur n'a aujourd'hui aucun mécanisme de changement/réinitialisation de mot de passe. |
+| ⚪ **Coquille vide** | Etats, Tableau de bord Enseignant | 21 et 23 lignes de code. Rien à câbler : rien n'a encore été conçu. |
+| 🔴 **Lecture absente côté serveur** | Journal d'audit | Le service HTTP existe côté client mais aucune méthode de lecture n'existe côté serveur — le blocage est en amont du client. |
+
+**Découverte utile pour la suite** : sur les écrans 🟡, la plupart des dépendances
+ont *déjà* un équivalent Local tout prêt (Élèves, Classes, Enseignants,
+Inscriptions, Années scolaires, Matières, Utilisateurs, Périodes de notation,
+Niveaux de classe, Types d'évaluation). Seules quelques entités neuves manquent
+vraiment (`Stage`, `CreneauEdt`, `SessionExamen`/`CandidatExamen`,
+`Filiere`/`TypeFiliere`, `TypeFrais`/`PeriodeFrais`/`GrilleTarifaire`,
+`Appareil`, `Etablissement`). C'est ce qui rend certains lots beaucoup moins
+chers que d'autres.
+
+### 8.2 Le risque transverse qu'on ne peut pas ignorer
+
+Sidikou a une spec en cours
+(`docs/superpowers/specs/2026-09-22-robustesse-synchro-serveur-design.md`,
+**statut : à valider, pas encore implémentée**) qui documente, vérifié dans le
+code, que **les 12 écrans déjà « dynamiques » reposent eux-mêmes sur un moteur
+de synchro fragile** :
+
+- un seul enregistrement rejeté (doublon, champ trop long) bloque tout
+  l'appareil pour toujours, silencieusement ;
+- la base SQLite locale n'a **aucune migration versionnée** (`EnsureCreated`
+  seulement) — la prochaine colonne ajoutée à une entité synchronisée cassera
+  silencieusement tous les postes déjà installés ;
+- le curseur de synchro n'existe qu'en mémoire (tout est retiré à chaque
+  lancement) ;
+- ~47 entités n'ont pas les contrôles de longueur/précision que Postgres
+  impose mais que SQLite laisse passer.
+
+**Position retenue** : ne pas câbler d'écrans supplémentaires sur un moteur
+qu'on sait déjà fragile. Ce chantier n'est pas optionnel ni parallèle — c'est
+un préalable, à fusionner avant ou strictement en parallèle du lot suivant de
+câblage, jamais après.
+
+### 8.3 Feuille de route recommandée
+
+**Phase 0 — Robustesse du moteur de synchro (bloquant).** Faire fusionner la
+spec de Sidikou du 22/09 (quarantaine, versionnage du schéma local, curseur
+persistant, garde-fous de longueur, mot de passe). Fondation sur laquelle tout
+le reste s'appuie.
+
+**Phase 1 — Les 3 « quick wins » : recâbler ce qui est déjà réel, juste
+transporté en HTTP.** Même patron 6 fois éprouvé (`Service*Local` +
+`Local*Repository`), risque de conception quasi nul.
+1. *Emploi du temps* — le plus rapide de toute la liste : `CreneauEdt` est
+   déjà dans `EntitesSynchronisables` depuis le lot 6 (aucune migration EF à
+   écrire). Il manque juste `LocalCreneauEdtRepository` +
+   `ServiceCreneauxEdtLocal`.
+2. *Gestion des stages* — 5 des 6 dépendances ont déjà leur Local. Seul
+   `Stage` est neuf. **Décision recommandée** : faire rejoindre `Stage` à
+   `EntitesSynchronisables` (sync complète) plutôt que de garder la
+   convention actuelle « EstSupprime seul » — un stage saisi hors ligne doit
+   arriver sur les autres postes, comme une note ou un paiement.
+3. *Paramètres* — 5 des 13 services déjà Local. Restent à créer :
+   Établissement, Types d'enseignement, Filières/Types de filière, Frais
+   (Type/Période/Grille tarifaire), Appareils.
+
+**Phase 2 — Documents.** Le lot le moins cher après les quick wins : la
+couche données est terminée et testée. Une seule tâche restante —
+`Client.Services` + `ServiceDocumentsGeneresLocal` + reconstruction de
+`DocumentsViewModel`/`DocumentsView.axaml`. **Point de vigilance à trancher en
+le faisant** (identifié depuis la spec du 19/09, jamais résolu depuis) :
+`DocumentGenere.CheminFichier` est synchronisé comme un chemin de fichier,
+sans mécanisme de transfert du fichier lui-même — à trancher (stockage du
+contenu en base, ou hors périmètre volontaire).
+
+**Phase 3 — Examens.** Contrairement à EDT, `SessionExamen`/`CandidatExamen`
+ne sont *pas* dans le registre de synchro — il faut d'abord un mini-lot au
+patron des sous-projets 1/2 (ajout au registre, migration EF, vérification
+`HasData`) avant de parler de repository local. Patron entièrement connu.
+
+**Phase 4 — Navigation paramétrée entre écrans.** Le nœud qui débloque
+**7 écrans d'un coup** (5 Fiches + 2 Portails). Pas un lot comme les autres :
+une décision d'architecture transverse (comment un écran Liste communique
+« quel enregistrement » à un écran Fiche, dans un client sans conteneur DI ni
+routeur). Recommandation : son propre sous-projet, sa propre session de
+conception dédiée, pas de rustine lot par lot.
+
+**Phase 5 — Authentification restante.** Câbler « Première connexion » dès la
+Phase 0 fusionnée (elle pose déjà `DoitChangerMotDePasse`) — effort faible.
+Pour « Mot de passe oublié » : **ne pas construire de self-service
+email/SMS pour cette V1** — dans un contexte offline-first à connectivité
+intermittente, un flux où l'administrateur réinitialise localement est plus
+fiable. Ce circuit est déjà posé par la Phase 0.
+
+**Phase 6 — Etats & Tableau de bord Enseignant.** Pas un lot de câblage :
+pages sans contenu défini. Nécessite un brainstorming produit avant toute
+ligne de repository.
+
+**Phase 7 — Journal d'audit (lecture).** Bloqué en amont par l'absence de
+Query/endpoint de lecture côté serveur. Priorité basse.
+
+**Recommandation produit transverse** : la spec de robustesse documente qu'un
+rejet définitif finit « en quarantaine », visible seulement dans la table
+SQLite `changement_sortant` — aucune interface ne l'affiche. La feuille de
+route a par ailleurs une étape 7 déjà nommée « écran Conflits à résoudre »
+pour `JournalConflit`. Même besoin utilisateur vu sous deux angles : fusionner
+en **un seul écran « Anomalies de synchronisation »** (conflits + quarantaine)
+plutôt que deux écrans développés séparément.
+
+### 8.4 Résumé — ordre d'exécution recommandé
+
+| Ordre | Phase | Effort relatif | Bloquant pour |
+|---|---|---|---|
+| 1 | Robustesse synchro (Phase 0) | Déjà conçu, à fusionner | Tout ce qui suit |
+| 2 | Emploi du temps | Très faible | — |
+| 3 | Documents | Faible (+ décision fichiers) | — |
+| 4 | Gestion des stages | Faible-moyen (+ décision sync) | — |
+| 5 | Paramètres | Moyen | — |
+| 6 | Examens | Moyen (nouveau lot registre) | — |
+| 7 | Navigation paramétrée | Élevé, ponctuel | 7 écrans Fiche/Portails |
+| 8 | Auth restant (Première connexion) | Faible | — |
+| 9 | Etats / Tableau de bord Enseignant | À définir (conception d'abord) | — |
+| 10 | Journal d'audit | Moyen (endpoint serveur d'abord) | — |
+
+**Statut** : recommandation en attente de validation par l'utilisateur, aucune
+implémentation commencée à partir de cette section.
+
+---
+
+## 9. Répartition du travail — toi / Sidikou (2026-09-22)
+
+Analyse demandée par l'utilisateur : comment répartir tout le travail restant
+(sections 8 et 10) entre lui et Sidikou sans conflit Git ni travail en double.
+**Recommandation uniquement — rien n'a été implémenté à partir de cette
+section**, en attente de validation par l'utilisateur.
+
+### 9.1 Principe directeur
+
+**On ne découpe jamais un même fichier entre deux personnes.** On découpe par
+**couche architecturale**, reconduisant et étendant le principe déjà en place
+dans `COLLABORATEUR-DEMARRAGE.md` (section 3/4) :
+
+- **Sidikou** : `Domain`, `Application`, `Infrastructure` (dont migrations EF
+  serveur), `Persistence.Commun`, `Client.Data` (moteur de synchro + tous les
+  `Local*Repository`) — le moteur, jamais l'écran.
+- **Utilisateur** : `Client/ViewModels`, `Client/Views`,
+  `Client/Services/*Local.cs` de câblage d'écran, `Client/Controls` (sidebar,
+  shell) — l'écran, jamais le moteur.
+
+Chaque lot qui touche les deux couches (ex. « câbler Stages en local ») se
+découpe automatiquement en deux tâches séparées, dans deux projets
+différents, livrées l'une après l'autre — jamais en même temps sur le même
+fichier.
+
+### 9.2 Répartition concrète, lot par lot
+
+| Lot | Qui | Quoi précisément | Dépend de |
+|---|---|---|---|
+| Phase 0 — Robustesse synchro | **Sidikou** (déjà en cours, spec du 22/09) | Quarantaine, versionnage SQLite, curseur persistant, gardes de longueur, mot de passe serveur | — (démarre en premier) |
+| ↳ inclus dans son lot | Sidikou | Mode WAL SQLite (`GenieSoftLocalDbContext`) + test structurel des gardes de longueur (section 10.2/10.3) | Bundlé avec Phase 0 |
+| Emploi du temps — Local | **Sidikou** | `LocalCreneauEdtRepository` (`CreneauEdt` déjà dans le registre de synchro, aucune migration à écrire) | Après Phase 0 |
+| Emploi du temps — Écran | **Utilisateur** | `ServiceCreneauxEdtLocal`, recâblage `EmploiDuTempsViewModel`/`CreneauEdtViewModel` | Attend le repo Sidikou |
+| Stages — décision + Local | **Sidikou** | `Stage` rejoint `EntitesSynchronisables` (migration EF), `LocalStageRepository` | Après Phase 0 |
+| Stages — Écran | **Utilisateur** | `ServiceStagesLocal`, recâblage `StagesListeViewModel`/`StageViewModel` | Attend le repo Sidikou |
+| Documents — Écran | **Utilisateur**, seul, dès maintenant | `IDocumentGenereRepository`/DTO, `ServiceDocumentsGeneresLocal`, reconstruction `DocumentsViewModel`/`DocumentsView.axaml` (couche données déjà faite par Sidikou) | Rien à attendre |
+| Examens — registre + Local | **Sidikou** | `SessionExamen`/`CandidatExamen` rejoignent `EntitesSynchronisables` (nouveau mini-lot), `LocalSessionExamenRepository` | Après Phase 0 |
+| Examens — Écran | **Utilisateur** | `ServiceSessionsExamenLocal`, recâblage `ExamensViewModel` | Attend le repo Sidikou |
+| Paramètres — Local (8 entités neuves) | **Sidikou** | `LocalFiliereRepository`, `LocalTypeFiliereRepository`, `LocalTypeFraisRepository`, `LocalPeriodeFraisRepository`, `LocalGrilleTarifaireRepository`, `LocalAppareilRepository`, `LocalEtablissementRepository`, etc. | Après Phase 0 |
+| Paramètres — Écran + découpage | **Utilisateur** | Recâblage des 5 onglets + découpage de `ParametresViewModel` (1248 lignes) en 5 ViewModels par onglet | Attend les repos Sidikou |
+| Chiffrement SQLite (SQLCipher) | **Sidikou** | `GenieSoftLocalDbContext` + clé via stockage OS natif | Indépendant, priorité haute (section 10.1) |
+| Réactivation des clés étrangères SQLite | **Sidikou** | `Foreign Keys=True` une fois l'ordre de synchro fiabilisé | Après Phase 0 |
+| Pagination `/api/sync/pull` | **Sidikou** | `Application`/`Api` | Indépendant |
+| Auth restant (Première connexion) | **Utilisateur** | Câblage écran une fois `DoitChangerMotDePasse` livré | Attend Phase 0 |
+| Indicateur hors-ligne + catalogue d'erreurs | **Utilisateur** | Transverse à tous ses écrans | Indépendant, à poser tôt |
+| Journal d'audit — lecture serveur | **Sidikou** | Query/endpoint de lecture (n'existe pas encore) | Indépendant, priorité basse |
+| Journal d'audit — écran | **Utilisateur** | Une fois l'endpoint livré | Attend Sidikou |
+| Etats / Tableau de bord Enseignant | **Utilisateur**, conception d'abord | Coquilles vides — brainstorming produit avant tout code | Indépendant, priorité basse |
+| Conteneur d'injection de dépendances | **Les deux — voir 9.3** | | |
+| Navigation paramétrée | **Les deux — voir 9.3, point tranché** | | |
+
+### 9.3 Les deux chantiers partagés — répartition tranchée
+
+**Navigation paramétrée (le nœud qui débloque les 5 Fiches + 2 Portails).**
+Vérifié dans le code : `IDemandeNavigation` existe déjà
+(`event EventHandler<string>? NavigationDemandee`), mais c'est une **clé
+texte sans paramètre** — d'où le blocage des écrans Fiche. Ce mécanisme vit
+dans `MainViewModel.cs` et `IDemandeNavigation.cs`, deux fichiers déjà dans
+la zone protégée de Sidikou (section 3 de `COLLABORATEUR-DEMARRAGE.md`).
+
+**Décision tranchée** : **Sidikou conçoit et implémente le mécanisme
+technique** (extension de `NavigationDemandee` pour transporter un paramètre,
+mise à jour du routage dans `MainViewModel`) — un lot contenu, dans ses
+fichiers, pas un big-bang. **Mais le cahier des charges du contrat est écrit
+par l'utilisateur avant que Sidikou ne code** : lui seul sait précisément ce
+dont les écrans Fiche ont besoin (un simple `Guid` d'identifiant suffit-il,
+ou faut-il transporter un objet déjà chargé pour éviter un aller-retour
+réseau ?). Séquence : (1) l'utilisateur écrit en une page ce que le
+paramètre doit permettre, avec `ElevesFicheViewModel` comme cas d'école ; (2)
+Sidikou implémente le mécanisme et fournit la preuve sur ce premier écran ;
+(3) l'utilisateur câble les 6 écrans restants (Classes/Enseignants/Matières/
+Utilisateurs Fiche + 2 Portails) seul, sans plus dépendre de Sidikou. Ce
+découpage évite qu'aucun des deux ne travaille dans le flou, et évite que
+l'utilisateur ait à toucher un fichier qui n'est pas le sien.
+
+**Conteneur d'injection de dépendances.** Touche le point d'entrée
+`Client.Desktop` (zone neutre) puis, à terme, la construction de tous les
+écrans. **Décision tranchée** : Sidikou pose le squelette du conteneur
+(bootstrap + enregistrement des services déjà Local qu'il possède) ;
+l'utilisateur migre chaque écran vers ce conteneur **au moment où il le
+retouche de toute façon** (jamais un big-bang sur tout le client en une
+fois — garantirait un conflit géant).
+
+### 9.4 Protocole de coordination au quotidien
+
+1. **Une seule règle de collision** : avant de démarrer un domaine du
+   tableau 9.2, on se le dit. Le premier qui l'annonce le garde.
+2. **`git pull` avant chaque session** — fichiers partagés à vraie
+   prudence : `GenieSoftDbContext.cs`, `Directory.Packages.props`,
+   `MainViewModel.cs` (le jour du chantier navigation) — jamais touchés sans
+   prévenir l'autre, même hors de la liste protégée.
+3. **`COLLABORATEUR-DEMARRAGE.md` reste la source de vérité** — chacun y
+   ajoute une entrée à chaque lot terminé.
+4. **Une branche/worktree par lot**, jamais directement sur `main`.
+5. **Ordre de démarrage recommandé** :
+   - **Sidikou** : Phase 0 (déjà en cours) — priorité absolue, tout en
+     dépend.
+   - **Utilisateur** : Documents (aucune dépendance, démarrage immédiat),
+     puis rédaction du cahier des charges de la navigation paramétrée
+     (9.3) et préparation de l'indicateur hors-ligne + catalogue de
+     messages d'erreur (transverse, aucune collision possible), pendant
+     que Sidikou termine la Phase 0.
+
+**Statut** : recommandation en attente de validation par l'utilisateur,
+aucune implémentation commencée à partir de cette section.
+
+---
+
+## 10. Recommandation transverse — sécurité, architecture, performance, UX (2026-09-22)
+
+Analyse demandée par l'utilisateur, en complément de la section 8 : au-delà du
+câblage hors-ligne des écrans restants, quelles sont les meilleures pratiques à
+appliquer concrètement à GenieSoft (Avalonia/C#, SQLite local, PostgreSQL
+serveur) en matière de sécurité, d'architecture de code, de performance et
+d'UX/UI. **Recommandation uniquement — rien n'a été implémenté à partir de
+cette section**, en attente de validation par l'utilisateur.
+
+Méthode : vérifié dans le code réel (pas des généralités) — hachage des mots
+de passe, chaîne de connexion SQLite locale, secrets dans `appsettings*.json`,
+verrouillage anti-force-brute local, mode journal SQLite, taille des
+ViewModels, présence d'un conteneur d'injection de dépendances côté client.
+
+### 10.1 Sécurité — le point qui compte le plus, et il est réel
+
+**Problème n°1, sans ambiguïté : la base SQLite locale n'est pas chiffrée.**
+
+```csharp
+.UseSqlite($"Data Source={cheminFichier};Foreign Keys=False")
+```
+
+Aucun mot de passe, aucun chiffrement. Un poste volé, un ordinateur oublié,
+une clé USB de sauvegarde qui traîne — n'importe qui avec ce fichier `.db` en
+lecture accède en clair à tous les élèves (notes, absences, sanctions,
+adresses), tous les paiements/échéanciers, et le jeton de session en cache
+(`SessionAuthentificationLocale`). Le hachage des mots de passe est en
+revanche déjà correct (`Microsoft.AspNetCore.Identity.PasswordHasher`, PBKDF2
+adaptatif — rien à changer) et le verrouillage anti-force-brute existe déjà
+en local (`ServiceAuthLocale` : 5 tentatives, 15 min, miroir du serveur) — à
+conserver tel quel.
+
+**Recommandation ferme** : chiffrer le fichier SQLite au repos avec SQLCipher
+(`SQLitePCLRaw.bundle_e_sqlcipher`), clé dérivée du stockage sécurisé natif de
+l'OS (Windows DPAPI / Keychain macOS / Secret Service Linux) — jamais une clé
+stockée à côté du fichier qu'elle protège. Données de mineurs sur des
+machines hors du périmètre serveur par nature (mode hors-ligne) : ce n'est
+pas optionnel.
+
+**Deuxième point** : `Foreign Keys=False` sur la connexion locale — désactive
+la seule protection d'intégrité référentielle native de SQLite, probablement
+pour tolérer l'ordre d'application de la synchro (un enfant qui arrive avant
+son parent). Choix défendable aujourd'hui, mais renoncement à la défense en
+profondeur. **Recommandation** : réactiver les clés étrangères une fois le
+mécanisme de quarantaine/ordre de synchro de la section 8.2 posé — sinon un
+bug silencieux de mapping peut insérer des lignes orphelines sans aucune
+erreur.
+
+**Troisième point** : `CleSecrete` vide dans `appsettings.json`, correctement
+non commitée en clair pour la prod, avec une valeur de dev explicitement
+labellisée "jamais en production" dans `appsettings.Development.json` — bon
+réflexe déjà en place. **Recommandation complémentaire** : ajouter une
+vérification de démarrage côté Api qui refuse de démarrer en environnement
+Production si `CleSecrete` est vide ou égale à la valeur de dev — un
+garde-fou à une ligne qui évite une erreur de configuration au déploiement.
+
+### 10.2 Architecture — le levier le plus rentable
+
+**Aucun conteneur d'injection de dépendances côté client.** Chaque écran fait
+`new ServiceXxx()` en dur dans son constructeur. Conséquence directe, déjà
+visible dans l'historique du projet (section 8.1) : Emploi du temps, Stages
+et Examens ont été câblés en HTTP direct alors que la version Local de la
+plupart de leurs dépendances existait déjà — pas un oubli individuel, un
+symptôme d'architecture : le choix Local-vs-HTTP se décide fichier par
+fichier, silencieusement, sans point de vérité central.
+
+**Recommandation** : introduire `Microsoft.Extensions.DependencyInjection`
+côté `GenieSoft.Client.Desktop` (déjà utilisé côté Api — cohérence gratuite),
+avec un registre central unique qui décide, une fois pour toutes, quelle
+implémentation chaque interface résout. Supprime structurellement toute une
+classe de bugs futurs et élimine le patron « double constructeur
+DI/convenance » repéré sur `CreneauEdtViewModel`.
+
+**`ParametresViewModel` fait 1248 lignes** — violation nette de
+responsabilité unique (5 domaines métier mélangés : établissement,
+académique, frais, sécurité, apparence). **Recommandation** : un ViewModel
+par onglet, composés par une coquille légère. Remarque similaire, à un degré
+moindre, sur `NotesViewModel` (572 lignes) et `FinancesViewModel` (431
+lignes) — acceptable pour l'instant, à surveiller.
+
+**Le pattern `Garde.Longueur` que Sidikou introduit dans sa spec du 22/09**
+(section 8.2) est la bonne réponse DRY à un bug répété 5 fois d'affilée dans
+le journal du projet. **Recommandation complémentaire** : au-delà du helper,
+ajouter un test structurel unique qui parcourt par réflexion toutes les
+entités `EntiteBase` et vérifie automatiquement que chaque contrainte de
+longueur du constructeur correspond à la configuration EF correspondante —
+transforme « la revue humaine l'attrape peut-être la 6e fois » en
+« impossible de merger sans que ce soit vérifié ».
+
+### 10.3 Performance — spécifique aux volumes déjà produits
+
+Le script de seed a déjà produit 800 élèves, 6000 notes, 1000 présences, 250
+échéanciers — plus des risques théoriques.
+
+- **Pagination absente sur `/api/sync/pull`** (déjà identifiée section 8.2) :
+  un nouveau poste qui tire tout d'un coup sur ces volumes est un vrai risque
+  de timeout/mémoire.
+- **Mode SQLite : WAL non activé** (mode journal par défaut). Avec deux
+  `DbContext` distincts sur le même fichier (UI + moteur de synchro en tâche
+  de fond, décision de la spec du 19/09), le mode `Write-Ahead Logging`
+  permet des lectures concurrentes sans blocage mutuel. **Recommandation** :
+  l'activer explicitement (`PRAGMA journal_mode=WAL`) à l'ouverture de la
+  base locale — un changement d'une ligne, bénéfice réel.
+- **Indexation locale** : rien ne garantit que les tables SQLite créées via
+  `EnsureCreated`/les étapes de migration maison portent les mêmes index
+  uniques que les migrations serveur Postgres (`Recu.NumeroRecu`, matricule
+  élève...) — à vérifier explicitement lot par lot, pas supposé.
+
+### 10.4 UX/UI — l'angle le plus négligé jusqu'ici
+
+Public cible (personnel scolaire, pas nécessairement technophile,
+connectivité intermittente au Niger) :
+
+- **Feedback système constant sur l'état hors-ligne.** Rien à l'écran ne dit
+  aujourd'hui à l'utilisateur « vos données sont en sécurité localement,
+  elles partiront au retour du réseau ». Sans ce signal permanent et
+  discret, l'utilisateur ne peut pas faire confiance au système — problème
+  de psychologie cognitive avant d'être technique.
+- **Messages d'erreur en langage humain, jamais techniques.** Des erreurs
+  Postgres brutes (`42701`, stack traces Npgsql) remontent déjà, dans
+  certains chemins non gérés, jusqu'aux tests. **Recommandation** : catalogue
+  central de messages d'erreur en français clair et orienté action, avec une
+  règle de code : aucune exception technique brute n'atteint l'UI sans être
+  traduite.
+- **Un seul écran « Anomalies de synchronisation »** (déjà recommandé section
+  8.3) est l'application directe de ce principe de feedback système : sans
+  lui, un rejet de synchro reste aujourd'hui invisible pour l'utilisateur.
+
+### 10.5 Ce qui est déjà à niveau — ne pas retoucher
+
+Discipline TDD réellement pratiquée, documentation vivante à jour à chaque
+commit (`COLLABORATEUR-DEMARRAGE.md`), hachage de mot de passe correct,
+verrouillage anti-force-brute déjà en place en local, séparation
+Domain/Application/Infrastructure/Api propre, pattern `Service*Local`
+cohérent et répété 6 fois sans dérive. Aucun changement recommandé ici,
+seulement le maintien de cette rigueur.
+
+### 10.6 Priorisation finale
+
+| Ordre | Action | Pourquoi en premier |
+|---|---|---|
+| 1 | Chiffrement SQLite au repos (SQLCipher) | Données de mineurs exposées en clair sur des postes hors du périmètre serveur |
+| 2 | Conteneur d'injection de dépendances côté client | Corrige la cause racine des oublis Stages/Examens/EDT, évite la récidive |
+| 3 | Mode WAL SQLite | Une ligne, corrige un vrai risque de contention déjà identifié |
+| 4 | Test structurel des gardes de longueur | Empêche une 6e récurrence du même bug |
+| 5 | Indicateur d'état hors-ligne + catalogue de messages d'erreur | Condition de confiance pour l'adoption réelle par des utilisateurs non-techniques |
+| 6 | Pagination `/api/sync/pull` | Devient un risque réel, pas théorique, aux volumes actuels |
+| 7 | Réactivation des clés étrangères SQLite | Une fois la quarantaine/ordre de synchro posés (dépend de la Phase 0, section 8.3) |
+| 8 | Découpage de `ParametresViewModel` | Dette de lisibilité, pas urgente mais qui grossit à chaque ajout |
+
+**Statut** : recommandation en attente de validation par l'utilisateur, aucune
+implémentation commencée à partir de cette section.
+
+
+

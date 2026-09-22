@@ -123,6 +123,38 @@ public class EvaluationTests
     }
 
     [Fact]
+    public void Modifier_met_a_jour_les_champs_tant_que_brouillon()
+    {
+        var evaluation = CreerEvaluation();
+        var nouvelleDate = new DateTime(2026, 9, 15, 0, 0, 0, DateTimeKind.Utc);
+
+        evaluation.Modifier("Devoir n°1 bis", nouvelleDate, 10, 2, Maintenant);
+
+        Assert.Equal("Devoir n°1 bis", evaluation.Nom);
+        Assert.Equal(nouvelleDate, evaluation.DateEvaluation);
+        Assert.Equal(10, evaluation.NoteMaximale);
+        Assert.Equal(2, evaluation.Coefficient);
+        Assert.Equal(Maintenant, evaluation.DateModification);
+    }
+
+    [Fact]
+    public void Modifier_refuse_un_nom_vide()
+    {
+        var evaluation = CreerEvaluation();
+
+        Assert.Throws<DomainException>(() => evaluation.Modifier("", Maintenant, null, null, Maintenant));
+    }
+
+    [Fact]
+    public void Modifier_refuse_si_letat_nest_plus_brouillon()
+    {
+        var evaluation = CreerEvaluation();
+        evaluation.Soumettre(Guid.NewGuid(), Maintenant);
+
+        Assert.Throws<DomainException>(() => evaluation.Modifier("Devoir n°1 bis", Maintenant, null, null, Maintenant));
+    }
+
+    [Fact]
     public void Soumettre_passe_de_brouillon_a_soumise()
     {
         var evaluation = CreerEvaluation();

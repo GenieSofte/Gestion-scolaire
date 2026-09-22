@@ -64,16 +64,11 @@
               <TextBlock Text="Document administratif" VerticalAlignment="Center" />
             </StackPanel>
           </controls:PageHeader.Eyebrow>
+          <!-- "Imprimer" retiré le 2026-09-21 (refonte Élèves validée) :
+               aucune capacité PDF/impression réelle n'existe dans ce projet.
+               "Retour à la fiche" câblé pour de vrai. -->
           <controls:PageHeader.Actions>
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-              <Button Classes="ghost" Content="Retour à la fiche" />
-              <Button Classes="primary">
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                  <controls:Icon Data="{DynamicResource IconPrinter}" Size="{DynamicResource IconSm}" />
-                  <TextBlock Text="Imprimer" />
-                </StackPanel>
-              </Button>
-            </StackPanel>
+            <Button Classes="ghost" Content="Retour à la fiche" Command="{Binding RetourFicheCommand}" />
           </controls:PageHeader.Actions>
         </controls:PageHeader>
 
@@ -149,19 +144,31 @@
                 <Run Text=", certifie que :" />
               </TextBlock>
 
-              <!-- :110. -->
+              <!-- :110. Rebranché le 2026-09-21 sur le vrai élève consulté
+                   (voir le commentaire de tête du ViewModel) — "à Niamey"
+                   (lieu de naissance) retiré, aucun champ équivalent côté
+                   backend. Le second Run n'apparaît que si la date de
+                   naissance est connue (élève de secours). -->
               <TextBlock Classes="body" TextWrapping="Wrap" LineHeight="{DynamicResource LeadingLg}">
-                <Run Text="Aminata Souleymane" FontWeight="{DynamicResource WeightBold}" />
-                <Run Text=", née le 12 mars 2012 à Niamey, matricule " />
-                <Run Text="NE-LSA-2026-0107" FontWeight="{DynamicResource WeightBold}" />
+                <Run Text="{Binding NomAffiche}" FontWeight="{DynamicResource WeightBold}" />
+                <Run Text=", matricule " />
+                <Run Text="{Binding MatriculeAffiche}" FontWeight="{DynamicResource WeightBold}" />
+                <Run Text="," />
+              </TextBlock>
+              <TextBlock Classes="body" TextWrapping="Wrap" LineHeight="{DynamicResource LeadingLg}"
+                         IsVisible="{Binding DateNaissanceAffichee, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <Run Text="née le " />
+                <Run Text="{Binding DateNaissanceAffichee}" FontWeight="{DynamicResource WeightBold}" />
                 <Run Text="," />
               </TextBlock>
 
-              <!-- :111. -->
+              <!-- :111. "en classe de 3ème A" retiré : résoudre la classe
+                   exigerait de dupliquer une 3e fois la résolution par
+                   inscription (voir le commentaire de tête du ViewModel) —
+                   la phrase reste correcte et légalement significative sans
+                   ce détail. -->
               <TextBlock Classes="body" TextWrapping="Wrap" LineHeight="{DynamicResource LeadingLg}">
-                <Run Text="est régulièrement inscrite dans notre établissement en classe de " />
-                <Run Text="3ème A" FontWeight="{DynamicResource WeightBold}" />
-                <Run Text=", au titre de l'année scolaire " />
+                <Run Text="est régulièrement inscrite dans notre établissement au titre de l'année scolaire " />
                 <Run Text="2026-2027" FontWeight="{DynamicResource WeightBold}" />
                 <Run Text="." />
               </TextBlock>

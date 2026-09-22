@@ -54,7 +54,7 @@ public class BulletinsControllerTests
         var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>();
 
         var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi(
-            $"6e A {suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null));
+            $"6e A {suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null));
         reponseClasse.EnsureSuccessStatusCode();
         var classeId = await reponseClasse.Content.ReadFromJsonAsync<Guid>();
 
@@ -146,7 +146,7 @@ public class BulletinsControllerTests
             "2025-2026-sans-synthese", new DateTime(2025, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 7, 1, 0, 0, 0, DateTimeKind.Utc)));
         var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>();
         var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi(
-            "6e Z", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null));
+            "6e Z", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null));
         var classeId = await reponseClasse.Content.ReadFromJsonAsync<Guid>();
         var reponsePeriode = await client.PostAsJsonAsync("/api/periodes-notation", new CreerPeriodeNotationRequeteApi(
             anneeScolaireId, "Trimestre 1 sans synthese", new DateTime(2025, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc)));

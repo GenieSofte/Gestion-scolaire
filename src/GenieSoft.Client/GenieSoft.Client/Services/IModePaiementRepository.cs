@@ -5,10 +5,12 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>Abstraction des modes de paiement (ex. "Espèces", "Mobile Money"), lecture seule — aucun écran ne crée de mode de paiement dans ce lot.</summary>
+/// <summary>Abstraction des opérations sur les modes de paiement (Espèces,
+/// Chèque, Virement…), portée soit par <see cref="ServiceModesPaiement"/>
+/// (appel HTTP réel) soit par <see cref="ServiceModesPaiementLocal"/>
+/// (SQLite local, source de vérité hors-ligne).</summary>
 public interface IModePaiementRepository
 {
     Task<IReadOnlyList<ModePaiementApiDto>> ObtenirModesPaiementAsync(CancellationToken ct);
+    Task<Guid> CreerModePaiementAsync(CreerModePaiementApiRequest requete, CancellationToken ct);
 }
-
-public sealed record ModePaiementApiDto(Guid Id, string Code, string Libelle, bool Systeme);

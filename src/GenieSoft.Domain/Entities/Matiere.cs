@@ -27,4 +27,14 @@ public sealed class Matiere : EntiteEtablissement
         Code = code;
         DateCreation = DateTime.UtcNow;
     }
+
+    public void Modifier(string nom, string? code, DateTime maintenant)
+    {
+        if (string.IsNullOrWhiteSpace(nom))
+            throw new DomainException("Le nom de la matière est obligatoire.");
+
+        Nom = nom;
+        Code = code;
+        MarquerModifie(maintenant);
+    }
 }

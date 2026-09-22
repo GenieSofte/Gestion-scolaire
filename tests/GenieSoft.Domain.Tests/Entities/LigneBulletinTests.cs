@@ -26,6 +26,14 @@ public class LigneBulletinTests
     }
 
     [Fact]
+    public void Constructeur_accepte_une_appreciation()
+    {
+        var ligne = new LigneBulletin(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Mathématiques", 2m, "Amadou Ibrahim", 15.50m, 12.75m, 1, "Encouragements");
+
+        Assert.Equal("Encouragements", ligne.Appreciation);
+    }
+
+    [Fact]
     public void Constructeur_accepte_matiere_id_et_enseignant_nuls()
     {
         var ligne = new LigneBulletin(Guid.NewGuid(), Guid.NewGuid(), null, "Matière archivée", null, null, null, null, null);

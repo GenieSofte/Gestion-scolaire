@@ -41,7 +41,7 @@ public class ElevesListeViewFlyoutTests
         public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<EleveApiDto>>(
             [
-                new EleveApiDto(Guid.NewGuid(), "M-0001", "Awa", "Kader", Guid.NewGuid(), true, new DateTime(2012, 3, 15), "Féminin"),
+                new EleveApiDto(Guid.NewGuid(), "M-0001", "Awa", "Kader", Guid.NewGuid(), true, "Féminin", new DateTime(2012, 3, 15)),
             ]);
 
         public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct)
@@ -49,6 +49,7 @@ public class ElevesListeViewFlyoutTests
 
         public Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct)
             => Task.CompletedTask;
+        public Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeStatutEleveRepository : IStatutEleveRepository
@@ -58,6 +59,15 @@ public class ElevesListeViewFlyoutTests
             [
                 new StatutEleveApiDto(Guid.NewGuid(), "INACTIF", "Inactif", true),
             ]);
+    }
+
+    private sealed class FakeInscriptionRepository : IInscriptionRepository
+    {
+        public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<InscriptionApiDto>>([]);
+
+        public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
     [AvaloniaFact]
@@ -97,7 +107,7 @@ public class ElevesListeViewFlyoutTests
             // terminée continue de façon synchrone, donc Lignes est déjà
             // peuplé au retour du constructeur).
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test Fix 7", []);
-            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository());
+            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository());
             Assert.Single(vm.Lignes);
 
             vue.DataContext = vm;

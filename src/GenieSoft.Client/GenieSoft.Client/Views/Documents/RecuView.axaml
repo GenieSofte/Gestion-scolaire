@@ -4,17 +4,17 @@
              xmlns:vm="using:GenieSoft.Client.ViewModels.Documents"
              x:Class="GenieSoft.Client.Views.Documents.RecuView"
              x:DataType="vm:RecuViewModel">
-  <!-- Transcrit recu.html (214 lignes, main.main-content) : fil d'Ariane,
-       en-tête de page, DocSheet (en-tête d'établissement + tableau de
-       paiement + solde restant + signatures). La sidebar (lignes 16—69) est
-       hors périmètre : cette vue est faite pour être enveloppée dans un
-       AppShell NavActif="eleves" (voir MainViewModel.Ecrans), jamais
-       affichée seule.
-
-       Document imprimable le plus simple de toute la Phase G (recu.css, 5
-       lignes) — réutilise INTÉGRALEMENT doc-sheet/doc-letterhead/
-       doc-info-grid (Phase F1) ET doc-signatures (Phase G2). Aucune
-       extension de patron partagé nécessaire. -->
+  <!-- Réécriture complète du 2026-09-20 (recommandation UX/UI validée) :
+       toutes les données du reçu (élève, matricule, classe, mode de
+       paiement, motif, montant, solde restant) viennent désormais de
+       ContexteRecu.Prochain + GET /api/recus, croisés avec Élèves/Classes/
+       Inscriptions/Paiements/Modes de paiement/Échéanciers (voir le
+       commentaire de tête de RecuViewModel) — la maquette d'origine
+       affichait "Aminata Souleymane" figée quel que soit le contexte.
+       "Imprimer" est retiré (aucune capacité PDF dans ce projet). La
+       sidebar est hors périmètre : cette vue est faite pour être enveloppée
+       dans un AppShell NavActif="eleves" (voir MainViewModel.Ecrans),
+       jamais affichée seule. -->
   <UserControl.DataContext>
     <vm:RecuViewModel />
   </UserControl.DataContext>
@@ -40,31 +40,40 @@
           </controls:Breadcrumb.Margin>
         </controls:Breadcrumb>
 
-        <!-- .page-header (:86—94) : eyebrow icône+texte "Versement 2 sur 3",
-             titre "Reçu de paiement", 2 actions (ghost "Retour à la fiche"
-             inerte, primary "Imprimer" inerte). -->
+        <!-- .page-header (:86—94), réécrit le 2026-09-20 : eyebrow réel
+             ("Reçu émis le …"), "Imprimer" retiré (aucune capacité PDF dans
+             ce projet), "Retour à la fiche" devient "Retour" vers la liste
+             des élèves (même limite assumée que BulletinViewModel.Retour :
+             ContexteFicheEleve attend un EleveLigne complet que cet écran
+             n'a aucune raison de reconstruire). -->
         <controls:PageHeader Title="Reçu de paiement">
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <controls:Icon Data="{DynamicResource IconWallet}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="Versement 2 sur 3" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding EyebrowAffiche}" VerticalAlignment="Center" />
             </StackPanel>
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-              <Button Classes="ghost" Content="Retour à la fiche" />
-              <Button Classes="primary">
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                  <controls:Icon Data="{DynamicResource IconPrinter}" Size="{DynamicResource IconSm}" />
-                  <TextBlock Text="Imprimer" />
-                </StackPanel>
-              </Button>
-            </StackPanel>
+            <Button Classes="ghost" Content="Retour" Command="{Binding RetourCommand}" />
           </controls:PageHeader.Actions>
         </controls:PageHeader>
 
+        <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                    Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+          </StackPanel.Margin>
+          <controls:Spinner />
+          <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <controls:EmptyState IsVisible="{Binding ErreurChargement, Converter={x:Static ObjectConverters.IsNotNull}}"
+                              Icon="{DynamicResource IconAlertCircle}"
+                              Title="Impossible de charger le reçu"
+                              Text="{Binding ErreurChargement}" />
+
         <!-- article.doc-sheet (:97—145). -->
-        <Border Classes="doc-sheet">
+        <Border Classes="doc-sheet" IsVisible="{Binding !EstChargement}">
           <StackPanel>
 
             <!-- header.doc-letterhead (:98—106) : patron F1 réutilisé tel
@@ -76,7 +85,12 @@
                 <StackPanel Classes="doc-title-row">
                   <!-- Majuscules écrites en dur, même raison qu'EmploiDuTempsView. -->
                   <TextBlock Classes="doc-title" Text="REÇU DE PAIEMENT" TextAlignment="Center" />
-                  <TextBlock Classes="doc-period" Text="N° REC-2026-000118 · 2 septembre 2026" TextAlignment="Center" />
+                  <TextBlock Classes="doc-period" TextAlignment="Center">
+                    <Run Text="N° " />
+                    <Run Text="{Binding NumeroRecuAffiche}" />
+                    <Run Text=" · " />
+                    <Run Text="{Binding DateEmissionAffichee}" />
+                  </TextBlock>
                 </StackPanel>
               </StackPanel>
             </Border>
@@ -92,19 +106,19 @@
               </Grid.Margin>
               <StackPanel Grid.Row="0" Grid.Column="0" Spacing="0">
                 <TextBlock Classes="xs" Text="Élève" />
-                <TextBlock Classes="body" Text="Aminata Souleymane" />
+                <TextBlock Classes="body" Text="{Binding NomEleveAffiche}" />
               </StackPanel>
               <StackPanel Grid.Row="0" Grid.Column="1" Spacing="0">
                 <TextBlock Classes="xs" Text="Matricule" />
-                <TextBlock Classes="body" Text="NE-LSA-2026-0107" />
+                <TextBlock Classes="body" Text="{Binding MatriculeAffiche}" />
               </StackPanel>
               <StackPanel Grid.Row="1" Grid.Column="0" Spacing="0">
                 <TextBlock Classes="xs" Text="Classe" />
-                <TextBlock Classes="body" Text="3ème A" />
+                <TextBlock Classes="body" Text="{Binding ClasseAffichee}" />
               </StackPanel>
               <StackPanel Grid.Row="1" Grid.Column="1" Spacing="0">
                 <TextBlock Classes="xs" Text="Mode de paiement" />
-                <TextBlock Classes="body" Text="Airtel Money" />
+                <TextBlock Classes="body" Text="{Binding ModePaiementAffiche}" />
               </StackPanel>
             </Grid>
 
@@ -138,12 +152,12 @@
                 <!-- tbody (:124—127). UNE seule ligne fixe. -->
                 <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
                   <Grid ColumnDefinitions="*,1*">
-                    <TextBlock Grid.Column="0" Text="Frais de scolarité 2026-2027 — Versement 2 sur 3" VerticalAlignment="Center">
+                    <TextBlock Grid.Column="0" Text="{Binding MotifAffiche}" VerticalAlignment="Center">
                       <TextBlock.Padding>
                         <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
                       </TextBlock.Padding>
                     </TextBlock>
-                    <TextBlock Grid.Column="1" Text="60 000 FCFA" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Grid.Column="1" Text="{Binding MontantAffiche}" HorizontalAlignment="Right" VerticalAlignment="Center">
                       <TextBlock.Padding>
                         <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
                       </TextBlock.Padding>
@@ -165,7 +179,7 @@
                       <TextBlock.Padding>
                         <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
                       </TextBlock.Padding>
-                      <Run Text="60 000 FCFA" />
+                      <Run Text="{Binding MontantAffiche}" />
                     </TextBlock>
                   </Grid>
                 </Border>
@@ -202,8 +216,7 @@
                          ConverterParameter="Space4" />
               </TextBlock.Margin>
               <Run Text="Solde restant sur l'année scolaire : " />
-              <Run Text="60 000 FCFA" Foreground="{DynamicResource InkBrush}" FontWeight="{DynamicResource WeightBold}" />
-              <Run Text=" — versement 3 sur 3, échéance 15 décembre 2026." />
+              <Run Text="{Binding SoldeRestantAffiche}" Foreground="{DynamicResource InkBrush}" FontWeight="{DynamicResource WeightBold}" />
             </TextBlock>
 
             <!-- .doc-signatures (:140—144, patron construit en G2, réutilisé

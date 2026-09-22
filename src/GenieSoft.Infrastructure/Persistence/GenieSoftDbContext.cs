@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,11 +24,13 @@ public sealed class GenieSoftDbContext : DbContext
     public DbSet<Filiere> Filieres => Set<Filiere>();
     public DbSet<StatutEnseignant> StatutsEnseignants => Set<StatutEnseignant>();
     public DbSet<Enseignant> Enseignants => Set<Enseignant>();
+    public DbSet<DocumentEnseignant> DocumentsEnseignant => Set<DocumentEnseignant>();
     public DbSet<Matiere> Matieres => Set<Matiere>();
     public DbSet<NiveauClasse> NiveauxClasses => Set<NiveauClasse>();
     public DbSet<Classe> Classes => Set<Classe>();
     public DbSet<AffectationEnseignant> AffectationsEnseignants => Set<AffectationEnseignant>();
     public DbSet<EtablissementCycleActif> EtablissementsCyclesActifs => Set<EtablissementCycleActif>();
+    public DbSet<EtablissementTypeEnseignementActif> EtablissementsTypesEnseignementActifs => Set<EtablissementTypeEnseignementActif>();
     public DbSet<StatutEleve> StatutsEleves => Set<StatutEleve>();
     public DbSet<Eleve> Eleves => Set<Eleve>();
     public DbSet<Inscription> Inscriptions => Set<Inscription>();
@@ -56,6 +60,7 @@ public sealed class GenieSoftDbContext : DbContext
     public DbSet<PeriodeFrais> PeriodesFrais => Set<PeriodeFrais>();
     public DbSet<ModePaiement> ModesPaiement => Set<ModePaiement>();
     public DbSet<Echeancier> Echeanciers => Set<Echeancier>();
+    public DbSet<GrilleTarifaire> GrillesTarifaires => Set<GrilleTarifaire>();
     public DbSet<Recu> Recus => Set<Recu>();
     public DbSet<Paiement> Paiements => Set<Paiement>();
     public DbSet<GabaritBulletin> GabaritsBulletin => Set<GabaritBulletin>();
@@ -63,10 +68,13 @@ public sealed class GenieSoftDbContext : DbContext
     public DbSet<LigneBulletin> LignesBulletin => Set<LigneBulletin>();
     public DbSet<SyntheseBulletin> SynthesesBulletin => Set<SyntheseBulletin>();
     public DbSet<SyntheseFinanciereEleve> SynthesesFinancieresEleve => Set<SyntheseFinanciereEleve>();
+    public DbSet<SessionExamen> SessionsExamen => Set<SessionExamen>();
+    public DbSet<CandidatExamen> CandidatsExamen => Set<CandidatExamen>();
     public DbSet<Appareil> Appareils => Set<Appareil>();
     public DbSet<JournalSynchronisation> JournauxSynchronisation => Set<JournalSynchronisation>();
     public DbSet<JournalConflit> JournauxConflit => Set<JournalConflit>();
     public DbSet<CreneauEdt> CreneauxEdt => Set<CreneauEdt>();
+    public DbSet<Stage> Stages => Set<Stage>();
     public DbSet<DocumentGenere> DocumentsGeneres => Set<DocumentGenere>();
     public DbSet<ChangementServeur> ChangementsServeur => Set<ChangementServeur>();
 
@@ -78,6 +86,30 @@ public sealed class GenieSoftDbContext : DbContext
         nameof(GenieSoft.Domain.Common.EntiteBase.SupprimeLe),
         nameof(GenieSoft.Domain.Common.EntiteBase.SupprimeParId),
         nameof(GenieSoft.Domain.Common.EntiteBase.HorodatagesChamps),
+    ];
+
+    /// <summary>Entités avec un archivage (EstSupprime) réel mais SANS rejoindre le moteur de
+    /// synchronisation offline-first — contrairement à EntitesSynchronisables, cette liste n'a
+    /// aucun effet sur PousserChangements/TirerChangements/MoteurSynchronisation. Ajoutée le
+    /// 2026-09-21 (refonte Paramètres) pour des listes de référence légères : seul EstSupprime
+    /// est mappé, pas SupprimeLe/SupprimeParId/HorodatagesChamps (pas besoin de cette traçabilité
+    /// fine pour de simples données de référence) — rejoindre EntitesSynchronisables aurait engagé
+    /// bien plus que l'archivage. PeriodeNotation et TypeEvaluation, qui figuraient initialement
+    /// ici, ont rejoint EntitesSynchronisables lors de la fusion avec le chantier de généralisation
+    /// de la synchronisation (2026-09-22) — cette classe de leur boucle de configuration
+    /// (OnModelCreating) les court-circuite déjà avant d'atteindre ce tableau, mais les laisser
+    /// listés ici en plus aurait été trompeur.</summary>
+    private static readonly Type[] EntitesArchivablesSansSynchronisation =
+    [
+        typeof(GenieSoft.Domain.Entities.GrilleTarifaire),
+        // Module Gestion des stages (2026-09-21) : CreneauEdt (même famille
+        // d'entité — relationnelle, pas roster/identité) n'a même pas encore
+        // d'archivage du tout (aucun DELETE côté Api) ; Stage en a un (créer/
+        // modifier/SUPPRIMER explicitement demandé), donc rejoint cette liste
+        // plutôt que EntitesSynchronisables — même raisonnement que la liste
+        // de référence ci-dessus : la traçabilité fine du moteur de
+        // synchronisation offline-first ne lui est pas nécessaire.
+        typeof(GenieSoft.Domain.Entities.Stage),
     ];
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -103,7 +135,14 @@ public sealed class GenieSoftDbContext : DbContext
                 continue;
             }
 
-            foreach (var propriete in ProprietesSynchronisation)
+            // Ignore les 4 propriétés partout, SAUF EstSupprime pour les entités
+            // archivables-sans-synchronisation (mappée directement par leur propre
+            // IEntityTypeConfiguration, voir PeriodeNotationConfiguration et consorts).
+            var proprietesAIgnorer = EntitesArchivablesSansSynchronisation.Contains(entityType.ClrType)
+                ? ProprietesSynchronisation.Where(p => p != nameof(GenieSoft.Domain.Common.EntiteBase.EstSupprime))
+                : ProprietesSynchronisation;
+
+            foreach (var propriete in proprietesAIgnorer)
             {
                 modelBuilder.Entity(entityType.ClrType).Ignore(propriete);
             }

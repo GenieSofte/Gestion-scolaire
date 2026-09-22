@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.Services;
 
@@ -18,7 +19,9 @@ public sealed class ServiceEnseignantsLocal : IEnseignantRepository
         var repository = new LocalEnseignantRepository(contexte);
         var enseignants = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
-        return enseignants.Select(e => new EnseignantApiDto(e.Id, e.Prenom, e.Nom, e.StatutEnseignantId, e.Actif)).ToList();
+        return enseignants.Select(e => new EnseignantApiDto(
+            e.Id, e.Prenom, e.Nom, e.StatutEnseignantId, e.Actif,
+            e.CodeEnseignant, e.Sexe, e.Telephone, e.Qualification, e.Specialite)).ToList();
     }
 
     public async Task<Guid> CreerEnseignantAsync(CreerEnseignantApiRequest requete, CancellationToken ct)
@@ -34,5 +37,30 @@ public sealed class ServiceEnseignantsLocal : IEnseignantRepository
         await contexte.SaveChangesAsync(ct);
 
         return enseignant.Id;
+    }
+
+    public async Task ModifierEnseignantAsync(Guid enseignantId, ModifierEnseignantApiRequest requete, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalEnseignantRepository(contexte);
+        var enseignant = await repository.ObtenirParIdAsync(enseignantId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Enseignant introuvable.");
+
+        enseignant.Modifier(
+            requete.Prenom, requete.Nom, requete.StatutEnseignantId, requete.Sexe,
+            requete.Telephone, requete.Qualification, requete.Specialite, DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
+    }
+
+    public async Task ChangerStatutActifEnseignantAsync(Guid enseignantId, bool actif, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalEnseignantRepository(contexte);
+        var enseignant = await repository.ObtenirParIdAsync(enseignantId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Enseignant introuvable.");
+
+        if (actif) enseignant.Activer(DateTime.UtcNow);
+        else enseignant.Desactiver(DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
     }
 }

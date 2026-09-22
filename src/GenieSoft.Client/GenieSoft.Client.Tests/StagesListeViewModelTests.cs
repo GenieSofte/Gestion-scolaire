@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Stages;
+using Xunit;
+
+namespace GenieSoft.Client.Tests;
+
+public class StagesListeViewModelTests
+{
+    private sealed class FakeStages : IStageRepository
+    {
+        public List<StageApiDto> Items = [];
+        public Task<IReadOnlyList<StageApiDto>> ObtenirStagesAsync(Guid? eleveId, Guid? classeId, Guid? anneeScolaireId, CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<StageApiDto>>(Items);
+        public Task<Guid> CreerStageAsync(CreerStageApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierStageAsync(Guid stageId, ModifierStageApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverStageAsync(Guid stageId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeEleves : IEleveRepository
+    {
+        public List<EleveApiDto> Items = [];
+        public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EleveApiDto>>(Items);
+        public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeClasses : IClasseRepository
+    {
+        public List<ClasseApiDto> Items = [];
+        public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ClasseApiDto>>(Items);
+        public Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeEnseignants : IEnseignantRepository
+    {
+        public List<EnseignantApiDto> Items = [];
+        public Task<IReadOnlyList<EnseignantApiDto>> ObtenirEnseignantsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EnseignantApiDto>>(Items);
+        public Task<Guid> CreerEnseignantAsync(CreerEnseignantApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierEnseignantAsync(Guid enseignantId, ModifierEnseignantApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ChangerStatutActifEnseignantAsync(Guid enseignantId, bool actif, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeInscriptions : IInscriptionRepository
+    {
+        public List<InscriptionApiDto> Items = [];
+        public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<InscriptionApiDto>>(Items);
+        public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeAnnees : IAnneeScolaireRepository
+    {
+        public List<AnneeScolaireApiDto> Items = [];
+        public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>(Items);
+        public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private static StagesListeViewModel CreerViewModelConnecte(FakeStages stages, FakeEleves eleves, FakeClasses classes, FakeEnseignants enseignants)
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        return new StagesListeViewModel(stages, eleves, classes, enseignants, new FakeInscriptions(), new FakeAnnees());
+    }
+
+    private static (FakeStages stages, FakeEleves eleves, FakeClasses classes, FakeEnseignants enseignants) JeuDeDonnees()
+    {
+        var eleveAVenir = Guid.NewGuid();
+        var eleveTermineSansNote = Guid.NewGuid();
+        var eleveEvalue = Guid.NewGuid();
+        var classeId = Guid.NewGuid();
+        var profId = Guid.NewGuid();
+        var anneeId = Guid.NewGuid();
+
+        var stages = new FakeStages
+        {
+            Items =
+            [
+                new(Guid.NewGuid(), eleveAVenir, classeId, anneeId, "Entreprise A", null, "Thème A", profId, "Maître A", null, null,
+                    DateTime.Today.AddDays(10), DateTime.Today.AddDays(30), null, 20, null),
+                new(Guid.NewGuid(), eleveTermineSansNote, classeId, anneeId, "Entreprise B", null, "Thème B", profId, "Maître B", null, null,
+                    DateTime.Today.AddDays(-30), DateTime.Today.AddDays(-10), null, 20, null),
+                new(Guid.NewGuid(), eleveEvalue, classeId, anneeId, "Entreprise C", null, "Thème C", profId, "Maître C", null, null,
+                    DateTime.Today.AddDays(-60), DateTime.Today.AddDays(-40), 15m, 20, null),
+            ],
+        };
+        var eleves = new FakeEleves
+        {
+            Items =
+            [
+                new(eleveAVenir, "M-01", "Awa", "Kader", Guid.NewGuid(), true),
+                new(eleveTermineSansNote, "M-02", "Boubacar", "Garba", Guid.NewGuid(), true),
+                new(eleveEvalue, "M-03", "Zeinabou", "Moussa", Guid.NewGuid(), true),
+            ],
+        };
+        var classes = new FakeClasses { Items = [new(classeId, "TCO 3", Guid.NewGuid(), null, anneeId, 30, CycleApi.Lycee, TypeEnseignementApi.Professionnel, null)] };
+        var enseignants = new FakeEnseignants { Items = [new(profId, "Amadou", "Ibrahim", Guid.NewGuid(), true, null, null, null, null, null)] };
+
+        return (stages, eleves, classes, enseignants);
+    }
+
+    [Fact]
+    public void ChargerAsync_projette_les_lignes_avec_les_noms_resolus()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (stages, eleves, classes, enseignants) = JeuDeDonnees();
+            var vm = CreerViewModelConnecte(stages, eleves, classes, enseignants);
+
+            Assert.Equal(3, vm.LignesAffichees.Count);
+            Assert.Contains(vm.LignesAffichees, l => l.EleveNom == "Awa Kader" && l.ClasseNom == "TCO 3" && l.TuteurPedagogiqueNom == "Amadou Ibrahim");
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public void FiltreTerminesSansNote_ne_montre_que_les_stages_termines_sans_note()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (stages, eleves, classes, enseignants) = JeuDeDonnees();
+            var vm = CreerViewModelConnecte(stages, eleves, classes, enseignants);
+
+            vm.FiltreStatut = FiltreStatutStage.TerminesSansNote;
+
+            Assert.Single(vm.LignesAffichees);
+            Assert.Equal("Boubacar Garba", vm.LignesAffichees[0].EleveNom);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public void FiltreEvalues_ne_montre_que_les_stages_notes()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (stages, eleves, classes, enseignants) = JeuDeDonnees();
+            var vm = CreerViewModelConnecte(stages, eleves, classes, enseignants);
+
+            vm.FiltreStatut = FiltreStatutStage.Evalues;
+
+            Assert.Single(vm.LignesAffichees);
+            Assert.Equal("Zeinabou Moussa", vm.LignesAffichees[0].EleveNom);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public void FermerConsultation_vide_LigneConsultee()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (stages, eleves, classes, enseignants) = JeuDeDonnees();
+            var vm = CreerViewModelConnecte(stages, eleves, classes, enseignants);
+            vm.LigneConsultee = vm.LignesAffichees.First();
+
+            vm.FermerConsultationCommand.Execute(null);
+
+            Assert.Null(vm.LigneConsultee);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+}

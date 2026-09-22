@@ -121,6 +121,42 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     public static readonly Guid IdDocumentGenereCreer = Guid.Parse("00000000-0000-0000-0003-000000000113");
     public static readonly Guid IdSynchronisationPousser = Guid.Parse("00000000-0000-0000-0003-000000000114");
     public static readonly Guid IdSynchronisationTirer = Guid.Parse("00000000-0000-0000-0003-000000000115");
+    public static readonly Guid IdClasseModifier = Guid.Parse("00000000-0000-0000-0003-000000000116");
+    public static readonly Guid IdEnseignantModifier = Guid.Parse("00000000-0000-0000-0003-000000000117");
+    public static readonly Guid IdEnseignantDesactiver = Guid.Parse("00000000-0000-0000-0003-000000000118");
+    public static readonly Guid IdDocumentEnseignantConsulter = Guid.Parse("00000000-0000-0000-0003-000000000119");
+    public static readonly Guid IdDocumentEnseignantCreer = Guid.Parse("00000000-0000-0000-0003-000000000120");
+    public static readonly Guid IdMatiereModifier = Guid.Parse("00000000-0000-0000-0003-000000000121");
+    public static readonly Guid IdMatiereArchiver = Guid.Parse("00000000-0000-0000-0003-000000000122");
+    public static readonly Guid IdEvaluationModifier = Guid.Parse("00000000-0000-0000-0003-000000000123");
+    public static readonly Guid IdPresenceModifier = Guid.Parse("00000000-0000-0000-0003-000000000124");
+    public static readonly Guid IdSessionExamenConsulter = Guid.Parse("00000000-0000-0000-0003-000000000125");
+    public static readonly Guid IdSessionExamenCreer = Guid.Parse("00000000-0000-0000-0003-000000000126");
+    public static readonly Guid IdSessionExamenTransmettre = Guid.Parse("00000000-0000-0000-0003-000000000127");
+    public static readonly Guid IdSessionExamenConvoquer = Guid.Parse("00000000-0000-0000-0003-000000000128");
+    public static readonly Guid IdCandidatExamenEnregistrerResultat = Guid.Parse("00000000-0000-0000-0003-000000000129");
+    public static readonly Guid IdEtablissementTypeEnseignementConsulter = Guid.Parse("00000000-0000-0000-0003-000000000130");
+    public static readonly Guid IdEtablissementTypeEnseignementCreer = Guid.Parse("00000000-0000-0000-0003-000000000131");
+    public static readonly Guid IdGrilleTarifaireConsulter = Guid.Parse("00000000-0000-0000-0003-000000000132");
+    public static readonly Guid IdGrilleTarifaireCreer = Guid.Parse("00000000-0000-0000-0003-000000000133");
+    public static readonly Guid IdJournalAuditConsulter = Guid.Parse("00000000-0000-0000-0003-000000000134");
+    public static readonly Guid IdEleveModifier = Guid.Parse("00000000-0000-0000-0003-000000000135");
+    public static readonly Guid IdAnneeScolaireModifier = Guid.Parse("00000000-0000-0000-0003-000000000136");
+    public static readonly Guid IdAnneeScolaireArchiver = Guid.Parse("00000000-0000-0000-0003-000000000137");
+    public static readonly Guid IdPeriodeNotationModifier = Guid.Parse("00000000-0000-0000-0003-000000000138");
+    public static readonly Guid IdPeriodeNotationArchiver = Guid.Parse("00000000-0000-0000-0003-000000000139");
+    public static readonly Guid IdNiveauClasseModifier = Guid.Parse("00000000-0000-0000-0003-000000000140");
+    public static readonly Guid IdNiveauClasseArchiver = Guid.Parse("00000000-0000-0000-0003-000000000141");
+    public static readonly Guid IdTypeEvaluationModifier = Guid.Parse("00000000-0000-0000-0003-000000000142");
+    public static readonly Guid IdTypeEvaluationArchiver = Guid.Parse("00000000-0000-0000-0003-000000000143");
+    public static readonly Guid IdFiliereModifier = Guid.Parse("00000000-0000-0000-0003-000000000144");
+    public static readonly Guid IdFiliereArchiver = Guid.Parse("00000000-0000-0000-0003-000000000145");
+    public static readonly Guid IdGrilleTarifaireModifier = Guid.Parse("00000000-0000-0000-0003-000000000146");
+    public static readonly Guid IdGrilleTarifaireArchiver = Guid.Parse("00000000-0000-0000-0003-000000000147");
+    public static readonly Guid IdStageConsulter = Guid.Parse("00000000-0000-0000-0003-000000000148");
+    public static readonly Guid IdStageCreer = Guid.Parse("00000000-0000-0000-0003-000000000149");
+    public static readonly Guid IdStageModifier = Guid.Parse("00000000-0000-0000-0003-000000000150");
+    public static readonly Guid IdStageArchiver = Guid.Parse("00000000-0000-0000-0003-000000000151");
     private static readonly DateTime DateSeed = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public void Configure(EntityTypeBuilder<Permission> builder)
@@ -252,7 +288,43 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
             Seed(IdDocumentGenereConsulter, "document_genere", "consulter"),
             Seed(IdDocumentGenereCreer, "document_genere", "creer"),
             Seed(IdSynchronisationPousser, "synchronisation", "pousser"),
-            Seed(IdSynchronisationTirer, "synchronisation", "tirer"));
+            Seed(IdSynchronisationTirer, "synchronisation", "tirer"),
+            Seed(IdClasseModifier, "classe", "modifier"),
+            Seed(IdEnseignantModifier, "enseignant", "modifier"),
+            Seed(IdEnseignantDesactiver, "enseignant", "desactiver"),
+            Seed(IdDocumentEnseignantConsulter, "document_enseignant", "consulter"),
+            Seed(IdDocumentEnseignantCreer, "document_enseignant", "creer"),
+            Seed(IdMatiereModifier, "matiere", "modifier"),
+            Seed(IdMatiereArchiver, "matiere", "archiver"),
+            Seed(IdEvaluationModifier, "evaluation", "modifier"),
+            Seed(IdPresenceModifier, "presence", "modifier"),
+            Seed(IdSessionExamenConsulter, "session_examen", "consulter"),
+            Seed(IdSessionExamenCreer, "session_examen", "creer"),
+            Seed(IdSessionExamenTransmettre, "session_examen", "transmettre"),
+            Seed(IdSessionExamenConvoquer, "session_examen", "convoquer"),
+            Seed(IdCandidatExamenEnregistrerResultat, "candidat_examen", "enregistrer_resultat"),
+            Seed(IdEtablissementTypeEnseignementConsulter, "etablissement_type_enseignement", "consulter"),
+            Seed(IdEtablissementTypeEnseignementCreer, "etablissement_type_enseignement", "creer"),
+            Seed(IdGrilleTarifaireConsulter, "grille_tarifaire", "consulter"),
+            Seed(IdGrilleTarifaireCreer, "grille_tarifaire", "creer"),
+            Seed(IdJournalAuditConsulter, "journal_audit", "consulter"),
+            Seed(IdEleveModifier, "eleve", "modifier"),
+            Seed(IdAnneeScolaireModifier, "annee_scolaire", "modifier"),
+            Seed(IdAnneeScolaireArchiver, "annee_scolaire", "archiver"),
+            Seed(IdPeriodeNotationModifier, "periode_notation", "modifier"),
+            Seed(IdPeriodeNotationArchiver, "periode_notation", "archiver"),
+            Seed(IdNiveauClasseModifier, "niveau_classe", "modifier"),
+            Seed(IdNiveauClasseArchiver, "niveau_classe", "archiver"),
+            Seed(IdTypeEvaluationModifier, "type_evaluation", "modifier"),
+            Seed(IdTypeEvaluationArchiver, "type_evaluation", "archiver"),
+            Seed(IdFiliereModifier, "filiere", "modifier"),
+            Seed(IdFiliereArchiver, "filiere", "archiver"),
+            Seed(IdGrilleTarifaireModifier, "grille_tarifaire", "modifier"),
+            Seed(IdGrilleTarifaireArchiver, "grille_tarifaire", "archiver"),
+            Seed(IdStageConsulter, "stage", "consulter"),
+            Seed(IdStageCreer, "stage", "creer"),
+            Seed(IdStageModifier, "stage", "modifier"),
+            Seed(IdStageArchiver, "stage", "archiver"));
     }
 
     private static object Seed(Guid id, string module, string action) => new

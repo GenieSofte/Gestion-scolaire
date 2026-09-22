@@ -1,0 +1,183 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Auth"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.Auth.AmorcageView"
+             x:DataType="vm:AmorcageViewModel">
+  <!-- Outil de provisionnement interne GénieSoft (pas une auto-inscription
+       publique, voir AmorcageViewModel) : même gabarit auth-shell 2 colonnes
+       que ConnexionView, pour une cohérence visuelle immédiate plutôt qu'un
+       nouveau style d'écran. -->
+  <UserControl.DataContext>
+    <vm:AmorcageViewModel />
+  </UserControl.DataContext>
+
+  <Grid ColumnDefinitions="5*,7*" TextElement.FontFamily="{DynamicResource FontUi}">
+
+    <Border Grid.Column="0"
+            Background="{DynamicResource AuthBrandBgBrush}"
+            TextElement.Foreground="{DynamicResource AuthBrandFgBrush}">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <Grid.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                   ConverterParameter="Space8,Space8" />
+        </Grid.Margin>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+          <Border Width="{DynamicResource BrandMark}" Height="{DynamicResource BrandMark}"
+                  CornerRadius="{DynamicResource RadiusControl}"
+                  Background="{DynamicResource AuthBrandFgBrush}">
+            <TextBlock Text="G" FontWeight="{DynamicResource WeightBold}" FontSize="{DynamicResource TextMd}"
+                       Foreground="{DynamicResource AuthBrandBgBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Text="GénieSoft" FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightSemibold}" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="1"
+                   Text="Provisionnement d'établissement —&#x0a;outil interne, réservé à l'équipe GénieSoft."
+                   FontSize="{DynamicResource Text2Xl}" LineHeight="{DynamicResource Leading2Xl}"
+                   FontWeight="{DynamicResource WeightMedium}"
+                   TextWrapping="Wrap" VerticalAlignment="Center" />
+
+        <StackPanel Grid.Row="2" Spacing="{DynamicResource Space4}">
+          <Border Background="#14FBFAF7" BorderBrush="#29FBFAF7" BorderThickness="1"
+                  CornerRadius="{DynamicResource RadiusCard}">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                       ConverterParameter="Space4,Space3" />
+            </Border.Padding>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+              <Border Width="{DynamicResource AvatarSm}" Height="{DynamicResource AvatarSm}"
+                      CornerRadius="{DynamicResource RadiusPill}" Background="#24FBFAF7">
+                <controls:Icon Data="{DynamicResource IconShield}" Size="{DynamicResource IconSm}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Clé d'amorçage requise" FontSize="{DynamicResource TextSm}"
+                           FontWeight="{DynamicResource WeightMedium}" />
+                <TextBlock Text="Sans elle, aucun établissement ne peut être créé."
+                           FontSize="{DynamicResource TextXs}" Foreground="#B3FBFAF7" TextWrapping="Wrap" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border Grid.Column="1" Background="{DynamicResource PaperBrush}">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space8,Space8" />
+      </Border.Padding>
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="{DynamicResource FormW}" Spacing="{DynamicResource Space6}"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <TextBlock Classes="page-title" Text="Provisionner un établissement" />
+            <TextBlock Classes="small" TextWrapping="Wrap" Text="Crée le compte d'un nouvel établissement et son premier administrateur." />
+          </StackPanel>
+
+          <controls:Banner Classes="success"
+                            IsVisible="{Binding MessageSucces, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                            Icon="{DynamicResource IconCheckCircle}"
+                            Title="Établissement créé"
+                            Text="{Binding MessageSucces}" />
+
+          <controls:Banner Classes="danger"
+                            IsVisible="{Binding ErreurVisible}"
+                            Icon="{DynamicResource IconAlertCircle}"
+                            Title="Amorçage refusé"
+                            Text="{Binding ErreurMessage}" />
+
+          <StackPanel Spacing="{DynamicResource Space4}">
+            <controls:Field Label="Clé d'amorçage" IsRequired="True" Error="{Binding CleAmorcageErreur}">
+              <TextBox Text="{Binding CleAmorcage}" PasswordChar="•" PlaceholderText="Fournie par GénieSoft" />
+            </controls:Field>
+
+            <TextBlock Classes="xs muted" Text="ÉTABLISSEMENT" FontWeight="{DynamicResource WeightMedium}" />
+
+            <controls:Field Label="Pays">
+              <ComboBox SelectedIndex="0" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="Niger" />
+              </ComboBox>
+            </controls:Field>
+
+            <controls:Field Label="Nom de l'établissement" IsRequired="True" Error="{Binding NomEtablissementErreur}">
+              <TextBox Text="{Binding NomEtablissement}" PlaceholderText="ex. Complexe Scolaire Le Sahel" />
+            </controls:Field>
+
+            <controls:Field Label="Secteur" IsRequired="True"
+                            Help="Définitif — ne pourra plus être modifié après la création.">
+              <StackPanel Orientation="Horizontal" Spacing="0" HorizontalAlignment="Left">
+                <Button Classes="secondary sm" Content="Public" CornerRadius="6,0,0,6"
+                        Classes.pressed="{Binding SecteurEstPublic}"
+                        Command="{Binding DefinirSecteurPublicCommand}" />
+                <Button Classes="secondary sm" Content="Privé" CornerRadius="0,6,6,0" Margin="-1,0,0,0"
+                        Classes.pressed="{Binding SecteurEstPublic, Converter={x:Static convBase:BoolConverters.Not}}"
+                        Command="{Binding DefinirSecteurPriveCommand}" />
+              </StackPanel>
+            </controls:Field>
+
+            <TextBlock Classes="xs muted" Text="COMPTE ADMINISTRATEUR" FontWeight="{DynamicResource WeightMedium}" />
+
+            <controls:Field Label="Nom complet" IsRequired="True" Error="{Binding NomCompletAdminErreur}">
+              <TextBox Text="{Binding NomCompletAdmin}" PlaceholderText="ex. Amadou Souley" />
+            </controls:Field>
+
+            <controls:Field Label="Nom d'utilisateur" IsRequired="True" Error="{Binding NomUtilisateurAdminErreur}">
+              <TextBox Text="{Binding NomUtilisateurAdmin}" PlaceholderText="ex. amadou.souley" />
+            </controls:Field>
+
+            <controls:Field Label="Mot de passe" IsRequired="True" Error="{Binding MotDePasseAdminErreur}"
+                            Help="12 caractères minimum.">
+              <Grid>
+                <TextBox Text="{Binding MotDePasseAdmin}" PlaceholderText="••••••••••••"
+                         PasswordChar="•" RevealPassword="{Binding MotDePasseVisible}">
+                  <TextBox.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                             ConverterParameter="Space3,Space8" />
+                  </TextBox.Padding>
+                </TextBox>
+                <Button Classes="icon ghost sm" Command="{Binding BasculerVisibiliteMotDePasseCommand}"
+                        HorizontalAlignment="Right" VerticalAlignment="Center">
+                  <Button.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                             ConverterParameter="Space1" />
+                  </Button.Margin>
+                  <Panel>
+                    <controls:Icon Data="{DynamicResource IconEye}" Size="{DynamicResource IconSm}"
+                                   IsVisible="{Binding MotDePasseVisible, Converter={x:Static convBase:BoolConverters.Not}}" />
+                    <controls:Icon Data="{DynamicResource IconEyeOff}" Size="{DynamicResource IconSm}"
+                                   IsVisible="{Binding MotDePasseVisible}" />
+                  </Panel>
+                </Button>
+              </Grid>
+            </controls:Field>
+
+            <controls:Field Label="Confirmer le mot de passe" IsRequired="True" Error="{Binding ConfirmationMotDePasseAdminErreur}">
+              <TextBox Text="{Binding ConfirmationMotDePasseAdmin}" PlaceholderText="••••••••••••"
+                       PasswordChar="•" RevealPassword="{Binding MotDePasseVisible}" />
+            </controls:Field>
+
+            <Button Classes="primary" Content="Créer l'établissement" Command="{Binding AmorcerCommand}"
+                    IsEnabled="{Binding !EnCours}" IsDefault="True">
+              <Button.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeHaute}"
+                         ConverterParameter="Space1" />
+              </Button.Margin>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>

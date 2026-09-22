@@ -5,90 +5,98 @@ using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Finances;
 
+/// <summary>Statut de paiement affiché (badge), calculé EN DIRECT côté
+/// client — jamais lu depuis StatutPaiementEleveApi (voir sa remarque de
+/// tête : la valeur EnRetard qu'il porte n'est en réalité jamais produite
+/// par le serveur, exactement le même défaut que StatutJustification.
+/// NonJustifiee corrigé pour Présences le 2026-09-20). "À jour" couvre à la
+/// fois "rien dû"/"tout payé" ET "solde restant mais échéance pas encore
+/// dépassée" ; "En retard" = échéance dépassée avec un paiement partiel ;
+/// "Impayé" = échéance dépassée sans aucun paiement.</summary>
+public enum StatutPaiementCalcule
+{
+    AJour,
+    EnRetard,
+    Impaye,
+}
+
 /// <summary>
-/// Une ligne du tableau Finances — une par élève ayant une synthèse
-/// financière (SyntheseFinanciereEleve, calculée côté serveur). Reconstruite
-/// dans ce lot pour porter de vraies valeurs (plus de chaînes déjà
-/// formatées) : voir la spec 2026-09-20-lot-3d-finances-design.md.
-///
-/// Statut : StatutPaiementEleveApi (domaine), pas un enum propre à l'écran
-/// comme avant ce lot — 4 valeurs réelles (AJour/Partiel/EnRetard/Solde),
-/// pas 3 inventées. Note assumée sur AJour : le calcul serveur
-/// (SyntheseFinanciereCalculateur) classe aussi "AJour" un élève qui doit de
-/// l'argent mais n'a encore rien payé (TotalPaye == 0) — pas seulement un
-/// élève sans dette. Ce n'est pas un bug de cet écran, c'est le sens réel du
-/// statut tel que le serveur le calcule aujourd'hui (aucune comparaison à
-/// une date d'échéance n'existe encore).
+/// Une ligne du tableau Finances, construite à partir d'une vraie synthèse
+/// financière d'élève (GET /api/syntheses-financieres), croisée avec les
+/// échéanciers réels (GET /api/echeanciers, pour l'échéance la plus proche
+/// parmi ceux non soldés) et les élèves/classes déjà chargés.
 /// </summary>
 public partial class PaiementLigne : ObservableObject
 {
-    private static readonly CultureInfo CultureFcfa = CultureInfo.GetCultureInfo("fr-FR");
-
     public Guid EleveId { get; }
     public string Nom { get; }
     public string Initiales { get; }
     public string Matricule { get; }
     public string Classe { get; }
-    public decimal TotalPaye { get; }
     public decimal TotalDu { get; }
-    public decimal SoldeRestant { get; }
-    public DateTime? Echeance { get; }
-    public StatutPaiementEleveApi Statut { get; }
+    public decimal TotalPaye { get; }
+    public decimal Solde { get; }
 
-    /// <summary>Colonne "Payé / Dû", ex. "60 000 / 60 000 FCFA".</summary>
-    public string PayeDuLibelle => $"{Formater(TotalPaye)} / {Formater(TotalDu)} FCFA";
+    /// <summary>Échéance la plus proche parmi les échéanciers non soldés de
+    /// cet élève, ou null s'il n'en a aucune (ou aucun échéancier).</summary>
+    public DateTime? EcheanceProchaine { get; }
 
-    /// <summary>Colonne "Solde", ex. "0 FCFA".</summary>
-    public string SoldeLibelle => $"{Formater(SoldeRestant)} FCFA";
+    /// <summary>Identifiant du dernier reçu (non annulé) émis pour cet
+    /// élève, ou null s'il n'en a aucun — pilote <see cref="EstPaye"/> et
+    /// "Voir le reçu".</summary>
+    public Guid? DernierRecuId { get; }
 
-    /// <summary>Colonne "Échéance" : "Réglée" si plus aucun solde, sinon la
-    /// date de l'échéance non soldée la plus proche (ou "—" si aucune date
-    /// connue).</summary>
-    public string EcheanceLibelle => SoldeRestant <= 0m
+    public string PayeDuLibelle => $"{FormaterFcfa(TotalPaye)} / {FormaterFcfa(TotalDu)} FCFA";
+    public string SoldeLibelle => $"{FormaterFcfa(Solde)} FCFA";
+
+    public string EcheanceAffichee => Solde <= 0
         ? "Réglée"
-        : Echeance?.ToString("d MMM yyyy", CultureFcfa) ?? "—";
+        : EcheanceProchaine is { } date ? date.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("fr-FR")) : "—";
+
+    private bool EstEcheanceDepassee => Solde > 0 && EcheanceProchaine is { } date && date.Date < DateTime.Today;
+
+    public StatutPaiementCalcule Statut => Solde <= 0 || !EstEcheanceDepassee
+        ? StatutPaiementCalcule.AJour
+        : TotalPaye > 0 ? StatutPaiementCalcule.EnRetard : StatutPaiementCalcule.Impaye;
 
     public string StatutLibelle => Statut switch
     {
-        StatutPaiementEleveApi.AJour => "À jour",
-        StatutPaiementEleveApi.Partiel => "Partiel",
-        StatutPaiementEleveApi.EnRetard => "En retard",
-        StatutPaiementEleveApi.Solde => "Soldé",
+        StatutPaiementCalcule.AJour => "À jour",
+        StatutPaiementCalcule.EnRetard => "En retard",
+        StatutPaiementCalcule.Impaye => "Impayé",
         _ => string.Empty,
     };
 
-    /// <summary>AJour et Solde sont tous deux un "bon état" (rien à
-    /// signaler) — voir la décision 2 du brief de cette tâche.</summary>
-    public bool EstBonEtat => Statut is StatutPaiementEleveApi.AJour or StatutPaiementEleveApi.Solde;
+    public bool EstAJour => Statut == StatutPaiementCalcule.AJour;
+    public bool EstEnRetard => Statut == StatutPaiementCalcule.EnRetard;
+    public bool EstImpaye => Statut == StatutPaiementCalcule.Impaye;
 
-    public bool EstPartiel => Statut == StatutPaiementEleveApi.Partiel;
-
-    public bool EstEnRetard => Statut == StatutPaiementEleveApi.EnRetard;
-
-    /// <summary>Condition de visibilité de l'item "Voir le reçu" du dropdown : visible seulement si au moins un paiement a été enregistré.</summary>
-    public bool EstPaye => TotalPaye > 0m;
-
-    /// <summary>Condition de visibilité de l'item "Envoyer un rappel" du dropdown : visible seulement si le paiement n'est pas à jour.</summary>
-    public bool EstNonAJour => Statut != StatutPaiementEleveApi.AJour;
+    /// <summary>Condition de visibilité de l'item "Voir le reçu" du
+    /// dropdown : visible seulement si au moins un paiement a été
+    /// enregistré.</summary>
+    public bool EstPaye => TotalPaye > 0;
 
     [ObservableProperty]
     public partial bool EstSelectionne { get; set; }
 
     public PaiementLigne(
         Guid eleveId, string nom, string initiales, string matricule, string classe,
-        decimal totalPaye, decimal totalDu, decimal soldeRestant, DateTime? echeance, StatutPaiementEleveApi statut)
+        decimal totalDu, decimal totalPaye, decimal solde, DateTime? echeanceProchaine, Guid? dernierRecuId)
     {
         EleveId = eleveId;
         Nom = nom;
         Initiales = initiales;
         Matricule = matricule;
         Classe = classe;
-        TotalPaye = totalPaye;
         TotalDu = totalDu;
-        SoldeRestant = soldeRestant;
-        Echeance = echeance;
-        Statut = statut;
+        TotalPaye = totalPaye;
+        Solde = solde;
+        EcheanceProchaine = echeanceProchaine;
+        DernierRecuId = dernierRecuId;
     }
 
-    private static string Formater(decimal montant) => montant.ToString("N0", CultureFcfa).Replace(' ', ' ');
+    /// <summary>Espace normal (U+0020) comme séparateur de milliers, pas
+    /// l'espace insécable de la culture fr-FR de .NET — même convention que
+    /// partout ailleurs dans ce projet (voir ElevesFicheViewModel).</summary>
+    private static string FormaterFcfa(decimal montant) => montant.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ");
 }

@@ -1,9 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Configuration;
+using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 
 namespace GenieSoft.Client.ViewModels.Parametres;
 
@@ -24,31 +31,32 @@ namespace GenieSoft.Client.ViewModels.Parametres;
 /// et toute navigation réelle : HORS PÉRIMÈTRE de toute la Phase H, comme sur
 /// tous les écrans précédents — décision du contrôleur, brief H1.
 /// </summary>
-public partial class ParametresViewModel : ViewModelBase
+public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
 {
-    // ---------- Navigation verticale des paramètres (parametres.css:12-24) ----------
+    // ---------- Navigation verticale des paramètres ----------
     //
-    // SettingsNav (voir ParametresView.axaml) est un ListBox à sélection
-    // unique, page-scoped : OngletActif est l'index sélectionné (0=Général,
-    // 1=Académique, 2=Frais de scolarité, 3=Sécurité, 4=Apparence, même
-    // ordre que les 5 boutons de parametres.html:87-91). Les 5 propriétés
-    // OngletEst* ci-dessous sont recalculées à chaque changement — elles
-    // pilotent l'IsVisible de chacun des 5 panneaux de contenu
-    // (parametres.html:96/156/284/351/395, attribut "hidden" HTML), sans
-    // qu'aucun converter int->bool générique ne soit nécessaire. H2-H4
-    // n'ont qu'à lier leur contenu à la propriété OngletEst* déjà posée ici,
-    // jamais à réinventer la mécanique de sélection.
+    // Réorganisée le 2026-09-21 (recommandation UX/UI validée) : les 5
+    // onglets se répartissent en 2 groupes visuellement séparés — les
+    // réglages d'ÉTABLISSEMENT (Identité, Académique, Frais de scolarité,
+    // partagés par tout le monde) et ceux de CE POSTE (Compte et sécurité,
+    // Apparence, propres à cette machine/cet utilisateur). OngletCle
+    // (string) remplace l'ancien index entier : chaque item de nav est
+    // désormais un bouton (SelectionnerOngletCommand) plutôt qu'un
+    // ListBoxItem, ce qui permet d'intercaler librement des en-têtes de
+    // groupe sans décaler d'index. Les 5 propriétés OngletEst* ci-dessous
+    // gardent leur nom (pilotent déjà l'IsVisible des 5 panneaux) pour ne
+    // rien casser côté vue.
 
     [ObservableProperty]
-    public partial int OngletActif { get; set; }
+    public partial string OngletCle { get; set; } = "general";
 
-    public bool OngletEstGeneral => OngletActif == 0;
-    public bool OngletEstAcademique => OngletActif == 1;
-    public bool OngletEstFrais => OngletActif == 2;
-    public bool OngletEstSecurite => OngletActif == 3;
-    public bool OngletEstApparence => OngletActif == 4;
+    public bool OngletEstGeneral => OngletCle == "general";
+    public bool OngletEstAcademique => OngletCle == "academique";
+    public bool OngletEstFrais => OngletCle == "frais";
+    public bool OngletEstSecurite => OngletCle == "securite";
+    public bool OngletEstApparence => OngletCle == "apparence";
 
-    partial void OnOngletActifChanged(int value)
+    partial void OnOngletCleChanged(string value)
     {
         OnPropertyChanged(nameof(OngletEstGeneral));
         OnPropertyChanged(nameof(OngletEstAcademique));
@@ -56,6 +64,9 @@ public partial class ParametresViewModel : ViewModelBase
         OnPropertyChanged(nameof(OngletEstSecurite));
         OnPropertyChanged(nameof(OngletEstApparence));
     }
+
+    [RelayCommand]
+    private void SelectionnerOnglet(string cle) => OngletCle = cle;
 
     // ---------- Identité de l'établissement (parametres.html:96-153) ----------
     //
@@ -74,48 +85,108 @@ public partial class ParametresViewModel : ViewModelBase
     public partial string NumeroAgrement { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string NomEtablissement { get; set; } = "Complexe Scolaire Le Sahel";
+    public partial string NomEtablissement { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string Ville { get; set; } = "Niamey";
+    public partial string Ville { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string Telephone { get; set; } = "+227 20 73 XX XX";
+    public partial string Telephone { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string Email { get; set; } = "contact@lesahel-niamey.ne";
+    public partial string Email { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string Signataire { get; set; } = "Amadou Souley";
+    public partial string Signataire { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string FonctionSignataire { get; set; } = "Directeur";
+    public partial string FonctionSignataire { get; set; } = string.Empty;
 
-    // ---------- Secteur (parametres.html:127-134, JS :594-599) ----------
+    [ObservableProperty]
+    public partial bool EstEnCoursChargementIdentite { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursEnregistrementIdentite { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageIdentite { get; set; }
+
+    /// <summary>Charge l'identité réelle de l'établissement (GET /api/etablissement) au démarrage.</summary>
+    private async Task ChargerEtablissementAsync()
+    {
+        EstEnCoursChargementIdentite = true;
+        try
+        {
+            var etablissement = await _serviceEtablissement.ObtenirEtablissementAsync(CancellationToken.None);
+            NumeroAgrement = etablissement.NumeroAgrement ?? string.Empty;
+            NomEtablissement = etablissement.Nom;
+            Ville = etablissement.Ville ?? string.Empty;
+            Telephone = etablissement.Telephone ?? string.Empty;
+            Email = etablissement.Email ?? string.Empty;
+            Signataire = etablissement.NomSignataire ?? string.Empty;
+            FonctionSignataire = etablissement.FonctionSignataire ?? string.Empty;
+            _logoUrlCharge = etablissement.LogoUrl;
+
+            _secteur = etablissement.Secteur;
+            OnPropertyChanged(nameof(SecteurEstPublic));
+            OnPropertyChanged(nameof(SecteurLibelle));
+
+            SeuilMoyennePassage = etablissement.SeuilMoyennePassage;
+            DelaiJustificationAbsenceJours = etablissement.DelaiJustificationAbsenceJours;
+            CapaciteMaxClasse = etablissement.CapaciteMaxClasse;
+            BlocageBulletinImpaye = etablissement.BlocageBulletinSiImpaye;
+            MatriculeAutomatique = etablissement.GenerationMatriculeAutomatique;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            MessageIdentite = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursChargementIdentite = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task EnregistrerIdentiteAsync()
+    {
+        EstEnCoursEnregistrementIdentite = true;
+        MessageIdentite = null;
+        try
+        {
+            await _serviceEtablissement.ModifierIdentiteAsync(
+                new ModifierIdentiteEtablissementApiRequest(
+                    NomEtablissement, Ville, null, Telephone, Email, _logoUrlCharge, Signataire, FonctionSignataire, NumeroAgrement),
+                CancellationToken.None);
+            MessageIdentite = "Identité enregistrée.";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            MessageIdentite = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursEnregistrementIdentite = false;
+        }
+    }
+
+    // ---------- Secteur ----------
     //
-    // Segmented control à 2 boutons ("SegmentedControl", voir le commentaire
-    // de ParametresView.axaml) : un seul actif à la fois, exactement le
-    // patron déjà posé par AppelLigne.DefinirPresenceCommand (PresencesView,
-    // Phase F2) mais réduit à 2 états au lieu de 3 — deux commandes sans
-    // paramètre plutôt qu'une seule à paramètre string, plus simples à lire
-    // pour un choix binaire. RÉELLEMENT interactif (brief H1, décision 4) :
-    // alimente les futures grilles tarifaires de l'onglet Frais (H3).
-    [ObservableProperty]
-    public partial bool SecteurEstPublic { get; set; } = true;
+    // Fixé une seule fois, à la création de l'établissement (Amorçage) :
+    // jamais modifiable depuis Paramètres, affiché en lecture seule.
 
-    [RelayCommand]
-    private void DefinirSecteurPublic() => SecteurEstPublic = true;
+    private SecteurApi _secteur;
+    private string? _logoUrlCharge;
 
-    [RelayCommand]
-    private void DefinirSecteurPrive() => SecteurEstPublic = false;
+    public bool SecteurEstPublic => _secteur == SecteurApi.Public;
+    public string SecteurLibelle => _secteur == SecteurApi.Public ? "Public" : "Privé";
 
     // ---------- Cycles proposés (parametres.html:143-151, JS :737-753) ----------
     //
-    // RÉELLEMENT interactif (brief H1, décision 4) : Collège et Lycée cochés
-    // par défaut, Primaire décoché (:147-149) — pilote directement l'état
-    // activé/désactivé des 3 groupes de niveaux de l'onglet Académique (H2,
-    // UC-017). Interface exposée pour H2 : NE PAS renommer ces 3 propriétés
-    // une fois posées (brief H1).
+    // Interaction locale uniquement (aucun endpoint de désactivation
+    // n'existe côté serveur) : pilote l'état activé/désactivé des 3 groupes
+    // de niveaux de l'onglet Académique (H2, UC-017). Interface exposée
+    // pour H2 : NE PAS renommer ces 3 propriétés une fois posées (brief H1).
     [ObservableProperty]
     public partial bool CyclePrimaireActif { get; set; }
 
@@ -125,150 +196,329 @@ public partial class ParametresViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool CycleLyceeActif { get; set; } = true;
 
+    // ---------- Types d'enseignement actifs ----------
+    //
+    // Activation réelle et définitive par établissement (GET/POST
+    // /api/etablissement-types-enseignement, même patron que
+    // EtablissementCycleActif) : une fois activé, un type ne peut plus être
+    // désactivé — l'action "Activer" devient un badge une fois faite,
+    // jamais une case à décocher.
+
+    [ObservableProperty]
+    public partial bool TypeGeneralActif { get; set; }
+
+    [ObservableProperty]
+    public partial bool TypeProfessionnelActif { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursActivationTypeEnseignement { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErreurTypeEnseignement { get; set; }
+
+    private async Task ChargerTypesEnseignementAsync()
+    {
+        try
+        {
+            var actifs = await _serviceTypesEnseignement.ObtenirTypesEnseignementActifsAsync(CancellationToken.None);
+            foreach (var actif in actifs)
+            {
+                if (actif.TypeEnseignement == TypeEnseignementApi.General) TypeGeneralActif = true;
+                else TypeProfessionnelActif = true;
+            }
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurTypeEnseignement = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private Task ActiverTypeGeneralAsync() => ActiverTypeEnseignementAsync(TypeEnseignementApi.General);
+
+    [RelayCommand]
+    private Task ActiverTypeProfessionnelAsync() => ActiverTypeEnseignementAsync(TypeEnseignementApi.Professionnel);
+
+    private async Task ActiverTypeEnseignementAsync(TypeEnseignementApi type)
+    {
+        if (type == TypeEnseignementApi.General && TypeGeneralActif) return;
+        if (type == TypeEnseignementApi.Professionnel && TypeProfessionnelActif) return;
+
+        EstEnCoursActivationTypeEnseignement = true;
+        ErreurTypeEnseignement = null;
+        try
+        {
+            await _serviceTypesEnseignement.ActiverTypeEnseignementAsync(new ActiverTypeEnseignementApiRequest(type), CancellationToken.None);
+            if (type == TypeEnseignementApi.General) TypeGeneralActif = true;
+            else TypeProfessionnelActif = true;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurTypeEnseignement = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursActivationTypeEnseignement = false;
+        }
+    }
+
     // =====================================================================
     // Onglet « Académique » (parametres.html:156-282) — Phase H2.
     // =====================================================================
 
-    // ---------- 1. Année scolaire (:158-165) ----------
-
-    [ObservableProperty]
-    public partial DateTimeOffset? DebutAnneeScolaire { get; set; } = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero);
-
-    [ObservableProperty]
-    public partial DateTimeOffset? FinAnneeScolaire { get; set; } = new DateTimeOffset(2027, 6, 30, 0, 0, 0, TimeSpan.Zero);
-
-    // ---------- Trimestres (:165-191, JS :755-798) ----------
+    // ---------- 1. Année scolaire — réel (2026-09-21) ----------
     //
-    // Les 3 lignes initiales EXACTES du HTML source (:169-184). L'abonnement
-    // PropertyChanged par ligne (constructeur + Ajouter/RetirerTrimestre
-    // ci-dessous) est le premier cas du projet où une collection observable
-    // grandit/rétrécit réellement (contrairement à ElevesListeViewModel et
-    // consorts, qui s'abonnent une fois pour toutes à une liste FIXE de
-    // lignes construites au démarrage) : chaque ajout DOIT s'abonner, chaque
-    // retrait DOIT se désabonner, sous peine de fuite mémoire (la ligne
-    // retirée resterait référencée par le handler tant que le ViewModel vit).
-    public ObservableCollection<TrimestreLigne> Trimestres { get; } =
-    [
-        new("Trimestre 1", new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero)),
-        new("Trimestre 2", new DateTimeOffset(2027, 1, 5, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 3, 28, 0, 0, 0, TimeSpan.Zero)),
-        new("Trimestre 3", new DateTimeOffset(2027, 4, 6, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 6, 30, 0, 0, 0, TimeSpan.Zero)),
-    ];
+    // Le backend ne permet QUE de créer une année scolaire ou une période de
+    // notation (aucun endpoint de modification/suppression n'existe,
+    // vérifié) : plutôt que de faire semblant d'éditer les dates de l'année
+    // "courante", cette carte liste les années déjà créées et propose d'en
+    // créer une nouvelle — honnête vis-à-vis de ce que le serveur sait
+    // vraiment faire.
 
-    /// <summary>field-error (:187) — Deux trimestres ne peuvent pas se
-    /// chevaucher. Recalculée par <see cref="RecalculerChevauchementTrimestres"/>,
-    /// traduction fidèle de checkTrimestresOverlap (JS :764-775) : SEULES les
-    /// lignes dont Debut ET Fin sont renseignés entrent dans le calcul (une
-    /// ligne partiellement vide, ex. tout juste ajoutée, est ignorée — elle
-    /// ne peut donc jamais, à elle seule, déclencher un chevauchement).</summary>
+    public ObservableCollection<AnneeScolaireApiDto> AnneesScolaires { get; } = [];
+
     [ObservableProperty]
-    public partial bool ChevauchementTrimestres { get; set; }
+    public partial AnneeScolaireApiDto? AnneeScolaireSelectionnee { get; set; }
 
-    private void AbonnerTrimestre(TrimestreLigne ligne) => ligne.PropertyChanged += SurChangementTrimestre;
+    [ObservableProperty]
+    public partial string NouvelleAnneeLibelle { get; set; } = string.Empty;
 
-    private void DesabonnerTrimestre(TrimestreLigne ligne) => ligne.PropertyChanged -= SurChangementTrimestre;
+    [ObservableProperty]
+    public partial DateTimeOffset? NouvelleAnneeDebut { get; set; }
 
-    private void SurChangementTrimestre(object? sender, PropertyChangedEventArgs e)
+    [ObservableProperty]
+    public partial DateTimeOffset? NouvelleAnneeFin { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErreurAnneeScolaire { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursAjoutAnneeScolaire { get; set; }
+
+    partial void OnAnneeScolaireSelectionneeChanged(AnneeScolaireApiDto? value) => _ = ChargerPeriodesNotationAsync();
+
+    private async Task ChargerAnneesScolairesAsync()
     {
-        // JS :777-779 : seul un changement de date déclenche le recalcul
-        // (trimestreList.addEventListener('change', ... input[type="date"])),
-        // pas un changement de Nom.
-        if (e.PropertyName == nameof(TrimestreLigne.Debut) || e.PropertyName == nameof(TrimestreLigne.Fin))
+        try
         {
-            RecalculerChevauchementTrimestres();
+            var annees = await _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None);
+            AnneesScolaires.Clear();
+            foreach (var annee in annees.OrderByDescending(a => a.DateDebut)) AnneesScolaires.Add(annee);
+            AnneeScolaireSelectionnee = AnneesScolaires.FirstOrDefault();
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurAnneeScolaire = ex.Message;
         }
     }
 
-    /// <summary>Traduction ligne à ligne de checkTrimestresOverlap (JS :764-775) :
-    /// ranges = lignes complètes uniquement, puis comparaison de chaque paire
-    /// (i, j) avec i &lt; j, arrêt dès le premier chevauchement trouvé.</summary>
-    private void RecalculerChevauchementTrimestres()
+    [RelayCommand]
+    private async Task AjouterAnneeScolaireAsync()
     {
-        var ranges = Trimestres
-            .Where(t => t.Debut is not null && t.Fin is not null)
-            .Select(t => (Debut: t.Debut!.Value, Fin: t.Fin!.Value))
-            .ToList();
+        ErreurAnneeScolaire = string.IsNullOrWhiteSpace(NouvelleAnneeLibelle) ? "Le libellé est obligatoire (ex. « 2027-2028 »)."
+            : NouvelleAnneeDebut is null || NouvelleAnneeFin is null ? "Les deux dates sont obligatoires."
+            : NouvelleAnneeFin <= NouvelleAnneeDebut ? "La date de fin doit être postérieure à la date de début."
+            : null;
+        if (ErreurAnneeScolaire is not null) return;
 
-        var overlap = false;
-        for (var i = 0; i < ranges.Count && !overlap; i++)
+        EstEnCoursAjoutAnneeScolaire = true;
+        try
         {
-            for (var j = i + 1; j < ranges.Count; j++)
-            {
-                if (ranges[i].Debut <= ranges[j].Fin && ranges[j].Debut <= ranges[i].Fin)
-                {
-                    overlap = true;
-                    break;
-                }
-            }
+            var libelle = NouvelleAnneeLibelle.Trim();
+            var debut = NouvelleAnneeDebut!.Value.UtcDateTime;
+            var fin = NouvelleAnneeFin!.Value.UtcDateTime;
+            var id = await _serviceAnneesScolaires.CreerAnneeScolaireAsync(new CreerAnneeScolaireApiRequest(libelle, debut, fin), CancellationToken.None);
+
+            var nouvelle = new AnneeScolaireApiDto(id, libelle, debut, fin);
+            AnneesScolaires.Insert(0, nouvelle);
+            AnneeScolaireSelectionnee = nouvelle;
+            NouvelleAnneeLibelle = string.Empty;
+            NouvelleAnneeDebut = null;
+            NouvelleAnneeFin = null;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurAnneeScolaire = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursAjoutAnneeScolaire = false;
+        }
+    }
+
+    /// <summary>"Modifier" (menu "…" de chaque année scolaire) : ouvre la modale
+    /// et remplace la ligne en mémoire si elle a été enregistrée.</summary>
+    [RelayCommand]
+    private async Task ModifierAnneeScolaireAsync(AnneeScolaireApiDto annee)
+    {
+        var vm = new ModifierAnneeScolaireViewModel(annee, _serviceAnneesScolaires);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerAnneesScolairesAsync();
+        }
+    }
+
+    /// <summary>"Archiver" (menu "…" de chaque année scolaire) : supprime
+    /// logiquement l'année (DELETE /api/annees-scolaires/{id}), avec confirmation.</summary>
+    [RelayCommand]
+    private async Task ArchiverAnneeScolaireAsync(AnneeScolaireApiDto annee)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver cette année scolaire ?",
+            $"{annee.Libelle} sera archivée et ne sera plus visible dans la liste.",
+            ct => _serviceAnneesScolaires.ArchiverAnneeScolaireAsync(annee.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            await ChargerAnneesScolairesAsync();
+        }
+    }
+
+    // ---------- Trimestres (périodes de notation) — réel (2026-09-21) ----------
+    //
+    // Même constat que l'année scolaire : créer une période fonctionne
+    // (POST /api/periodes-notation), la modifier/la retirer n'existe pas.
+    // Les périodes déjà créées s'affichent donc en lecture seule, seul
+    // l'ajout est un vrai formulaire. Le contrôle de chevauchement reste une
+    // aide cliente (le serveur ne le vérifie pas) : mieux vaut prévenir
+    // l'utilisateur avant l'envoi qu'échouer silencieusement après.
+
+    public ObservableCollection<PeriodeNotationApiDto> PeriodesNotation { get; } = [];
+
+    [ObservableProperty]
+    public partial string NouveauTrimestreNom { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial DateTimeOffset? NouveauTrimestreDebut { get; set; }
+
+    [ObservableProperty]
+    public partial DateTimeOffset? NouveauTrimestreFin { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErreurTrimestre { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursAjoutTrimestre { get; set; }
+
+    private async Task ChargerPeriodesNotationAsync()
+    {
+        PeriodesNotation.Clear();
+        if (AnneeScolaireSelectionnee is null) return;
+
+        try
+        {
+            var periodes = await _servicePeriodesNotation.ObtenirPeriodesNotationAsync(CancellationToken.None);
+            foreach (var periode in periodes.Where(p => p.AnneeScolaireId == AnneeScolaireSelectionnee.Id).OrderBy(p => p.DateDebut))
+                PeriodesNotation.Add(periode);
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurTrimestre = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task AjouterTrimestreAsync()
+    {
+        if (AnneeScolaireSelectionnee is null)
+        {
+            ErreurTrimestre = "Créez d'abord une année scolaire.";
+            return;
         }
 
-        ChevauchementTrimestres = overlap;
+        ErreurTrimestre = string.IsNullOrWhiteSpace(NouveauTrimestreNom) ? "Le nom est obligatoire (ex. « Trimestre 1 »)."
+            : NouveauTrimestreDebut is null || NouveauTrimestreFin is null ? "Les deux dates sont obligatoires."
+            : NouveauTrimestreFin <= NouveauTrimestreDebut ? "La date de fin doit être postérieure à la date de début."
+            : PeriodesNotation.Any(p => NouveauTrimestreDebut!.Value.UtcDateTime <= p.DateFin && p.DateDebut <= NouveauTrimestreFin!.Value.UtcDateTime)
+                ? "Cette période chevauche un trimestre déjà créé pour cette année scolaire."
+            : null;
+        if (ErreurTrimestre is not null) return;
+
+        EstEnCoursAjoutTrimestre = true;
+        try
+        {
+            var nom = NouveauTrimestreNom.Trim();
+            var debut = NouveauTrimestreDebut!.Value.UtcDateTime;
+            var fin = NouveauTrimestreFin!.Value.UtcDateTime;
+            var id = await _servicePeriodesNotation.CreerPeriodeNotationAsync(
+                new CreerPeriodeNotationApiRequest(AnneeScolaireSelectionnee.Id, nom, debut, fin), CancellationToken.None);
+
+            PeriodesNotation.Add(new PeriodeNotationApiDto(id, AnneeScolaireSelectionnee.Id, nom, debut, fin, Cloturee: false, EnCours: false));
+            NouveauTrimestreNom = string.Empty;
+            NouveauTrimestreDebut = null;
+            NouveauTrimestreFin = null;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurTrimestre = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursAjoutTrimestre = false;
+        }
     }
 
-    /// <summary>"Ajouter un trimestre" (:188-190, JS :781-791) : nom
-    /// "Trimestre N" auto-numéroté, dates VIDES (le JS ne préremplit rien sur
-    /// une ligne ajoutée, :787-788 — seuls les aria-label portent un numéro,
-    /// jamais une valeur "value"). Pas de recalcul de chevauchement ici : le
-    /// JS source n'en déclenche aucun à l'ajout (seul le "change" d'un champ
-    /// date ou un retrait le fait, voir SurChangementTrimestre/
-    /// RetirerTrimestre) — une ligne neuve à dates vides ne peut de toute
-    /// façon jamais chevaucher quoi que ce soit.</summary>
+    /// <summary>"Modifier" (menu "…" de chaque trimestre) : ouvre la modale
+    /// et recharge la liste si elle a été enregistrée.</summary>
     [RelayCommand]
-    private void AjouterTrimestre()
+    private async Task ModifierTrimestreAsync(PeriodeNotationApiDto periode)
     {
-        var ligne = new TrimestreLigne($"Trimestre {Trimestres.Count + 1}", null, null);
-        AbonnerTrimestre(ligne);
-        Trimestres.Add(ligne);
+        var vm = new ModifierPeriodeNotationViewModel(periode, _servicePeriodesNotation);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerPeriodesNotationAsync();
+        }
     }
 
-    /// <summary>Croix de retrait (:167-186, JS :792-798) : garde "au moins 1
-    /// ligne" reproduite comme no-op DANS la commande (brief H2, option
-    /// retenue) — pas d'IsEnabled/IsVisible sur le bouton, exactement comme
-    /// le JS source ne désactive jamais le bouton lui-même, il ignore juste
-    /// le clic (:794, "if (btn &amp;&amp; trimestreList.children.length > 1)").
-    /// Recalcule le chevauchement APRÈS le retrait (JS :796) : une ligne
-    /// retirée ne doit plus jamais compter.</summary>
+    /// <summary>"Archiver" (menu "…" de chaque trimestre) : supprime
+    /// logiquement la période (DELETE /api/periodes-notation/{id}), avec confirmation.</summary>
     [RelayCommand]
-    private void RetirerTrimestre(TrimestreLigne ligne)
+    private async Task ArchiverTrimestreAsync(PeriodeNotationApiDto periode)
     {
-        if (Trimestres.Count <= 1) return;
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver ce trimestre ?",
+            $"{periode.Nom} sera archivé et ne sera plus visible dans la liste.",
+            ct => _servicePeriodesNotation.ArchiverPeriodeNotationAsync(periode.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
 
-        DesabonnerTrimestre(ligne);
-        Trimestres.Remove(ligne);
-        RecalculerChevauchementTrimestres();
+        if (confirme)
+        {
+            await ChargerPeriodesNotationAsync();
+        }
     }
 
-    // ---------- 2. Paramètres académiques (:194-222) ----------
+    // ---------- 2. Paramètres académiques — réel (2026-09-21) ----------
     //
-    // Les 3 champs texte scalaires (1-3 ci-dessous) n'ont aucune validation
-    // ni interaction future connue, mais restent liés à des propriétés
-    // string simples (brief H2) — même raisonnement qu'en H1 : conserver la
-    // valeur tapée est le comportement attendu d'un formulaire de réglages,
-    // même en l'absence de tout bouton de soumission sur cet écran.
+    // Regroupés sur Etablissement (nouveaux champs, un seul PUT) plutôt qu'en
+    // 5 réglages épars : ce sont conceptuellement les mêmes "paramètres
+    // d'établissement" que l'identité juste au-dessus, seulement enregistrés
+    // séparément (formulaire distinct, pas de bouton "Enregistrer" commun).
 
     [ObservableProperty]
-    public partial string SeuilMoyennePassage { get; set; } = "10 / 20";
+    public partial decimal SeuilMoyennePassage { get; set; } = 10m;
 
     [ObservableProperty]
-    public partial string DelaiJustificationAbsence { get; set; } = "5 jours";
+    public partial int DelaiJustificationAbsenceJours { get; set; } = 5;
 
     [ObservableProperty]
-    public partial string CapaciteMaxClasse { get; set; } = "60 élèves";
+    public partial int CapaciteMaxClasse { get; set; } = 60;
 
-    /// <summary>ToggleSwitch "Blocage du bulletin si impayé" (:211,
-    /// "checked" par défaut dans le HTML) — PREMIÈRE utilisation réelle du
-    /// ControlTheme ToggleSwitch (Resources/Controls/Selection.axaml, Phase
-    /// A lot 1) dans tout le projet, IsChecked bindé en TwoWay implicite
-    /// comme n'importe quel CheckBox.</summary>
     [ObservableProperty]
     public partial bool BlocageBulletinImpaye { get; set; } = true;
 
-    /// <summary>SegmentedControl "Génération du matricule élève" (:213-219) :
-    /// EXACTEMENT le même patron que Secteur ci-dessus (2 Button "secondary
-    /// sm", Classes.pressed réutilisant "^.secondary.pressed", commandes sans
-    /// paramètre) — Automatique pressé par défaut (:217,
-    /// aria-pressed="true").</summary>
     [ObservableProperty]
     public partial bool MatriculeAutomatique { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool EstEnCoursEnregistrementParametresAcademiques { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageParametresAcademiques { get; set; }
 
     [RelayCommand]
     private void DefinirMatriculeAutomatique() => MatriculeAutomatique = true;
@@ -276,241 +526,662 @@ public partial class ParametresViewModel : ViewModelBase
     [RelayCommand]
     private void DefinirMatriculeManuel() => MatriculeAutomatique = false;
 
-    // ---------- 3. Niveaux scolaires (:224-260, JS :737-753, UC-017) ----------
-    //
-    // 13 propriétés bool (6 Primaire + 4 Collège + 3 Lycée), une par case à
-    // cocher, plutôt que l'option (b) du brief (cases littérales non liées) :
-    // le volume reste raisonnable une fois groupé par cycle, et c'est la
-    // SEULE façon de reproduire réellement le décochage forcé du JS source
-    // (sync(), :744-750 : "if (!toggle.checked) cb.checked = false") plutôt
-    // que de se contenter du grisage visuel qu'IsEnabled=False donne déjà
-    // gratuitement. Primaire décoché par défaut (cohérent avec
-    // CyclePrimaireActif=false, H1) ; Collège et Lycée cochés (cohérent avec
-    // CycleCollegeActif/CycleLyceeActif=true, H1).
-
-    [ObservableProperty]
-    public partial bool NiveauCiCoche { get; set; }
-
-    [ObservableProperty]
-    public partial bool NiveauCpCoche { get; set; }
-
-    [ObservableProperty]
-    public partial bool NiveauCe1Coche { get; set; }
-
-    [ObservableProperty]
-    public partial bool NiveauCe2Coche { get; set; }
-
-    [ObservableProperty]
-    public partial bool NiveauCm1Coche { get; set; }
-
-    [ObservableProperty]
-    public partial bool NiveauCm2Coche { get; set; }
-
-    [ObservableProperty]
-    public partial bool Niveau6emeCoche { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool Niveau5emeCoche { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool Niveau4emeCoche { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool Niveau3emeCoche { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool NiveauSecondeCoche { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool NiveauPremiereCoche { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool NiveauTerminaleCoche { get; set; } = true;
-
-    /// <summary>Sync cycles→niveaux (JS :737-753) : ce hook complète la
-    /// propriété CyclePrimaireActif déjà posée en H1 ci-dessus (le générateur
-    /// CommunityToolkit cherche "On&lt;Nom&gt;Changed" n'importe où dans la
-    /// classe partielle, même patron qu'OnOngletActifChanged en tête de
-    /// fichier) — H1 n'a jamais eu besoin de ce hook, H2 est le premier lot à
-    /// en dépendre. Ne décoche QUE quand le cycle se désactive (value ==
-    /// false) : le JS source ne fait jamais l'inverse (recocher au
-    /// réactivation, sync() ne s'exécute que sur l'évènement "change" du
-    /// toggle lui-même, jamais pour re-cocher les niveaux).</summary>
-    partial void OnCyclePrimaireActifChanged(bool value)
-    {
-        if (value) return;
-        NiveauCiCoche = false;
-        NiveauCpCoche = false;
-        NiveauCe1Coche = false;
-        NiveauCe2Coche = false;
-        NiveauCm1Coche = false;
-        NiveauCm2Coche = false;
-    }
-
-    partial void OnCycleCollegeActifChanged(bool value)
-    {
-        if (value) return;
-        Niveau6emeCoche = false;
-        Niveau5emeCoche = false;
-        Niveau4emeCoche = false;
-        Niveau3emeCoche = false;
-    }
-
-    partial void OnCycleLyceeActifChanged(bool value)
-    {
-        if (value) return;
-        NiveauSecondeCoche = false;
-        NiveauPremiereCoche = false;
-        NiveauTerminaleCoche = false;
-    }
-
-    // ---------- 4. Types d'évaluation (:262-281) ----------
-
-    public ObservableCollection<TypeEvaluationLigne> TypesEvaluation { get; } =
-    [
-        new("Interrogation", EstStandard: true),
-        new("Devoir", EstStandard: true),
-        new("Devoir commun", EstStandard: true),
-        new("Devoir de maison", EstStandard: true),
-        new("Composition", EstStandard: true),
-        new("Examen", EstStandard: true),
-    ];
-
-    [ObservableProperty]
-    public partial string NouveauTypeEvaluation { get; set; } = string.Empty;
-
-    /// <summary>"Ajouter" (:277-279, JS :669-676) : Trim() puis no-op si vide
-    /// (JS :671, "if (!label) { ...focus...; return; }" — le refocus n'a
-    /// rien à reproduire côté Avalonia, seule l'absence d'ajout compte). Le
-    /// toast de confirmation (JS :675, geniesoftToast) est HORS PÉRIMÈTRE
-    /// (brief H2 : aucun système de toast n'existe encore dans le projet).</summary>
     [RelayCommand]
-    private void AjouterTypeEvaluation()
+    private async Task EnregistrerParametresAcademiquesAsync()
     {
-        var nom = NouveauTypeEvaluation.Trim();
-        if (string.IsNullOrEmpty(nom)) return;
-
-        TypesEvaluation.Add(new TypeEvaluationLigne(nom, EstStandard: false));
-        NouveauTypeEvaluation = string.Empty;
+        EstEnCoursEnregistrementParametresAcademiques = true;
+        MessageParametresAcademiques = null;
+        try
+        {
+            await _serviceEtablissement.ModifierParametresAcademiquesAsync(
+                new ModifierParametresAcademiquesEtablissementApiRequest(
+                    SeuilMoyennePassage, DelaiJustificationAbsenceJours, CapaciteMaxClasse, BlocageBulletinImpaye, MatriculeAutomatique),
+                CancellationToken.None);
+            MessageParametresAcademiques = "Paramètres enregistrés.";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            MessageParametresAcademiques = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursEnregistrementParametresAcademiques = false;
+        }
     }
 
-    /// <summary>Appelée par ParametresView.axaml.cs (SurRetraitTypeEvaluation)
-    /// en réponse à Chip.Retire. PRÉCÉDENT du projet à noter pour les écrans
-    /// futurs : c'est le premier Chip.Retire de tout GenieSoft qui retire un
-    /// élément d'une VRAIE collection dynamique (ObservableCollection qui
-    /// grandit/rétrécit), plutôt que de simplement masquer un filtre fixe via
-    /// IsVisible=False (le patron de TOUS les Chip.Retire précédents du
-    /// projet — MatieresListeView, ElevesListeView, PresencesView, etc. — un
-    /// seul chip toujours présent dans l'arbre visuel, jamais retiré d'une
-    /// liste).</summary>
-    public void RetirerTypeEvaluation(TypeEvaluationLigne ligne) => TypesEvaluation.Remove(ligne);
-
-    // =====================================================================
-    // Onglet « Frais de scolarité » (parametres.html:284-349) — Phase H3.
-    // =====================================================================
+    // ---------- 3. Niveaux scolaires — réel (2026-09-21) ----------
     //
-    // Les 3 grilles EXACTES du HTML source (:294-342, #tariff-list). Collection
-    // simple (pas d'abonnement PropertyChanged comme Trimestres) : aucune
-    // commande d'ajout/retrait/édition réelle n'existe dans ce lot — le bouton
-    // "Nouvelle grille tarifaire" et le menu "..." de chaque ligne sont tous
-    // deux INERTES (décision H1 déjà actée, modale #modal-tariff hors
-    // périmètre) — cette collection ne grandit/rétrécit donc jamais après
-    // construction, contrairement à Trimestres/TypesEvaluation ci-dessus.
-    public ObservableCollection<GrilleTarifaireLigne> GrillesTarifaires { get; } =
-    [
-        new("Cotisation COGES — tout cycle", "Public", ["Général", "Professionnel"], "Montant unique · 2 000 FCFA / an"),
-        new("Scolarité — Collège Général", "Privé", ["Général"], "3 tranches (30 000 / 30 000 / 25 000 FCFA) · + Frais d'inscription 10 000 FCFA"),
-        new("Scolarité — Lycée Professionnel", "Privé", ["Professionnel"], "4 tranches (20 000 FCFA chacune) · + Frais d'inscription 15 000 FCFA · + Assurance scolaire 2 500 FCFA"),
-    ];
+    // Remplace les 13 cases à cocher d'un référentiel figé (jamais relié à
+    // rien côté serveur) par la vraie ressource NiveauClasse (GET/POST
+    // /api/niveaux-classes, déjà là mais jamais consommée) : liste réelle
+    // groupée par cycle + formulaire d'ajout, même patron que Filières
+    // professionnelles juste en dessous.
 
-    // =====================================================================
-    // Onglet « Sécurité » (parametres.html:351-393) — Phase H4 (DERNIER lot).
-    // =====================================================================
-    //
-    // Mot de passe (:353-361) : 3 TextBox PasswordChar="•" INERTES côté vue
-    // (ParametresView.axaml) — brief H4, décision 1 : AUCUNE propriété
-    // ViewModel n'est posée ici, contrairement à la règle habituelle de tout
-    // binder un champ de formulaire de réglages (ex. NomEtablissement
-    // ci-dessus). Écart assumé et documenté volontairement : un mot de passe
-    // ne doit jamais être conservé en clair, même à l'état "réglages". Le
-    // bouton "Mettre à jour le mot de passe" (:360) est également INERTE :
-    // pas de commande. Même traitement pour "Révoquer" (Appareils connectés,
-    // :379) et "Consulter" (Journal d'audit, :390) : ni propriété ni
-    // commande n'existent pour ces 2 boutons non plus, tout leur texte est
-    // un littéral direct dans ParametresView.axaml.
+    public ObservableCollection<NiveauClasseApiDto> NiveauxClasses { get; } = [];
 
-    /// <summary>ToggleSwitch "Double authentification" (:365) — DÉCOCHÉ par
-    /// défaut (pas d'attribut "checked" dans le HTML source, contrairement à
-    /// "Blocage du bulletin" de H2 qui, lui, est coché par défaut). Aucun
-    /// effet réel (aucun flux 2FA dans ce portage) : 3e usage réel du
-    /// ControlTheme ToggleSwitch du projet (après BlocageBulletinImpaye,
-    /// H2, et la coquille Selection.axaml elle-même, Phase A).</summary>
+    public IReadOnlyList<NiveauClasseApiDto> NiveauxPrimaire => NiveauxClasses.Where(n => n.Cycle == CycleApi.Primaire).ToList();
+    public IReadOnlyList<NiveauClasseApiDto> NiveauxCollege => NiveauxClasses.Where(n => n.Cycle == CycleApi.College).ToList();
+    public IReadOnlyList<NiveauClasseApiDto> NiveauxLycee => NiveauxClasses.Where(n => n.Cycle == CycleApi.Lycee).ToList();
+
     [ObservableProperty]
-    public partial bool DoubleAuthentificationActive { get; set; }
+    public partial string NouveauNiveauNom { get; set; } = string.Empty;
 
-    // ---------- Appareils connectés (:368-382) ----------
-    //
-    // 2 lignes à structure DIFFÉRENTE (badge "Actif" à droite pour la 1ère,
-    // bouton "Révoquer" pour la 2e) : écrites directement en XAML dans
-    // ParametresView.axaml (2 Border Classes="device-row" à la main), PAS de
-    // collection/modèle "AppareilConnecteLigne" — brief H4 : un
-    // ItemsControl/DataTemplate unique n'apporterait rien pour seulement 2
-    // lignes hétérogènes (même raisonnement que param-list en H2, ou que
-    // GrillesTarifaires en H3 apportait au contraire pour 3 lignes
-    // HOMOGÈNES) ; un modèle dédié pour 2 lignes jamais réutilisées ailleurs
-    // dans le projet serait plus de code que le XAML littéral qu'il
-    // remplacerait. Aucune propriété ViewModel ici : tout le texte de ces
-    // 2 lignes (noms d'appareil, horodatages) est un littéral direct dans
-    // la vue.
-
-    // =====================================================================
-    // Onglet « Apparence » (parametres.html:395-419) — Phase H4, DERNIER
-    // onglet du DERNIER écran du portage complet du prototype (37 écrans).
-    // =====================================================================
-
-    /// <summary>Sélecteur de thème (:399-408, parametres.css:54-76).
-    /// RÉELLEMENT interactif (brief H4, décision 2) : un theme-option actif
-    /// à la fois, exactement comme le JS source pilote son propre état
-    /// visuel is-selected — mais NE touche JAMAIS
-    /// Application.Current.RequestedThemeVariant (décision déjà actée en H1,
-    /// brief H1 décision 1 : un vrai changement de thème app-wide n'a jamais
-    /// été vérifié visuellement sur les 40+ écrans déjà construits, hors
-    /// périmètre d'une transcription d'écran). Défaut "system" (brief H4
-    /// décision 3, JS :577-578 : "var saved = localStorage.getItem(...);
-    /// var initial = saved || 'system';" — en l'absence de toute persistance
-    /// réelle dans ce portage, "Système" est TOUJOURS l'état initial, jamais
-    /// "Clair"/"Sombre").</summary>
     [ObservableProperty]
-    public partial string ThemeSelectionne { get; set; } = "system";
+    public partial CycleApi NouveauNiveauCycle { get; set; } = CycleApi.College;
+
+    [ObservableProperty]
+    public partial string? ErreurNiveauClasse { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursAjoutNiveauClasse { get; set; }
+
+    [RelayCommand]
+    private void DefinirNouveauNiveauCyclePrimaire() => NouveauNiveauCycle = CycleApi.Primaire;
+
+    [RelayCommand]
+    private void DefinirNouveauNiveauCycleCollege() => NouveauNiveauCycle = CycleApi.College;
+
+    [RelayCommand]
+    private void DefinirNouveauNiveauCycleLycee() => NouveauNiveauCycle = CycleApi.Lycee;
+
+    private async Task ChargerNiveauxClassesAsync()
+    {
+        try
+        {
+            var niveaux = await _serviceNiveauxClasses.ObtenirNiveauxClassesAsync(CancellationToken.None);
+            NiveauxClasses.Clear();
+            foreach (var niveau in niveaux) NiveauxClasses.Add(niveau);
+            NotifierNiveauxParCycle();
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurNiveauClasse = ex.Message;
+        }
+    }
+
+    private void NotifierNiveauxParCycle()
+    {
+        OnPropertyChanged(nameof(NiveauxPrimaire));
+        OnPropertyChanged(nameof(NiveauxCollege));
+        OnPropertyChanged(nameof(NiveauxLycee));
+    }
+
+    [RelayCommand]
+    private async Task AjouterNiveauClasseAsync()
+    {
+        ErreurNiveauClasse = string.IsNullOrWhiteSpace(NouveauNiveauNom) ? "Le nom est obligatoire (ex. « 6ème »)." : null;
+        if (ErreurNiveauClasse is not null) return;
+
+        EstEnCoursAjoutNiveauClasse = true;
+        try
+        {
+            var nom = NouveauNiveauNom.Trim();
+            var id = await _serviceNiveauxClasses.CreerNiveauClasseAsync(new CreerNiveauClasseApiRequest(nom, NouveauNiveauCycle), CancellationToken.None);
+            NiveauxClasses.Add(new NiveauClasseApiDto(id, nom, NouveauNiveauCycle));
+            NotifierNiveauxParCycle();
+            NouveauNiveauNom = string.Empty;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurNiveauClasse = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursAjoutNiveauClasse = false;
+        }
+    }
+
+    /// <summary>"Modifier" (menu "…" de chaque niveau) : ouvre la modale de
+    /// renommage et recharge la liste si elle a été enregistrée.</summary>
+    [RelayCommand]
+    private async Task ModifierNiveauClasseAsync(NiveauClasseApiDto niveau)
+    {
+        var vm = new ModifierNiveauClasseViewModel(niveau, _serviceNiveauxClasses);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerNiveauxClassesAsync();
+        }
+    }
+
+    /// <summary>"Archiver" (menu "…" de chaque niveau) : supprime
+    /// logiquement le niveau (DELETE /api/niveaux-classes/{id}), avec confirmation.</summary>
+    [RelayCommand]
+    private async Task ArchiverNiveauClasseAsync(NiveauClasseApiDto niveau)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver ce niveau ?",
+            $"{niveau.Nom} sera archivé et ne sera plus visible dans la liste.",
+            ct => _serviceNiveauxClasses.ArchiverNiveauClasseAsync(niveau.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            await ChargerNiveauxClassesAsync();
+        }
+    }
+
+    // ---------- 4. Types d'évaluation — réel (2026-09-21) ----------
+    //
+    // Brancher sur l'API existante (GET/POST /api/types-evaluation, jamais
+    // appelée jusqu'ici malgré son existence) : les 6 types "Systeme" sont
+    // désormais ceux réellement seedés côté serveur, plus ceux ajoutés par
+    // l'établissement. Aucune suppression : pas d'endpoint DELETE, donc pas
+    // de bouton retirer (contrairement à la maquette d'origine).
+
+    public ObservableCollection<TypeEvaluationApiDto> TypesEvaluation { get; } = [];
+
+    [ObservableProperty]
+    public partial string NouveauTypeEvaluationCode { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string NouveauTypeEvaluationLibelle { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? ErreurTypeEvaluation { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursAjoutTypeEvaluation { get; set; }
+
+    private async Task ChargerTypesEvaluationAsync()
+    {
+        try
+        {
+            var types = await _serviceTypesEvaluation.ObtenirTypesEvaluationAsync(CancellationToken.None);
+            TypesEvaluation.Clear();
+            foreach (var type in types) TypesEvaluation.Add(type);
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurTypeEvaluation = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task AjouterTypeEvaluationAsync()
+    {
+        ErreurTypeEvaluation = string.IsNullOrWhiteSpace(NouveauTypeEvaluationCode) ? "Le code est obligatoire (ex. « TP »)."
+            : string.IsNullOrWhiteSpace(NouveauTypeEvaluationLibelle) ? "Le libellé est obligatoire (ex. « Travaux pratiques »)."
+            : null;
+        if (ErreurTypeEvaluation is not null) return;
+
+        EstEnCoursAjoutTypeEvaluation = true;
+        try
+        {
+            var code = NouveauTypeEvaluationCode.Trim();
+            var libelle = NouveauTypeEvaluationLibelle.Trim();
+            var id = await _serviceTypesEvaluation.CreerTypeEvaluationAsync(new CreerTypeEvaluationApiRequest(code, libelle), CancellationToken.None);
+            TypesEvaluation.Add(new TypeEvaluationApiDto(id, code, libelle, Systeme: false));
+            NouveauTypeEvaluationCode = string.Empty;
+            NouveauTypeEvaluationLibelle = string.Empty;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurTypeEvaluation = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursAjoutTypeEvaluation = false;
+        }
+    }
+
+    /// <summary>"Modifier" (menu "…" de chaque type propre à l'établissement —
+    /// jamais un type système, voir TypeEvaluationApiDto.Systeme) : ouvre la
+    /// modale et recharge la liste si elle a été enregistrée.</summary>
+    [RelayCommand]
+    private async Task ModifierTypeEvaluationAsync(TypeEvaluationApiDto type)
+    {
+        var vm = new ModifierTypeEvaluationViewModel(type, _serviceTypesEvaluation);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerTypesEvaluationAsync();
+        }
+    }
+
+    /// <summary>"Archiver" (menu "…" de chaque type propre à l'établissement) :
+    /// supprime logiquement le type (DELETE /api/types-evaluation/{id}), avec confirmation.</summary>
+    [RelayCommand]
+    private async Task ArchiverTypeEvaluationAsync(TypeEvaluationApiDto type)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver ce type d'évaluation ?",
+            $"{type.Libelle} sera archivé et ne sera plus visible dans la liste.",
+            ct => _serviceTypesEvaluation.ArchiverTypeEvaluationAsync(type.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            await ChargerTypesEvaluationAsync();
+        }
+    }
+
+    // ---------- 5. Filières professionnelles ----------
+    //
+    // Visible seulement si TypeProfessionnelActif : les filières (CAP, BEP,
+    // BTS…) et leurs types se créent librement par établissement, la liste
+    // exacte n'étant standardisée nulle part (Étude des besoins, partie 11).
+
+    public ObservableCollection<TypeFiliereApiDto> TypesFilieres { get; } = [];
+
+    public ObservableCollection<FiliereApiDto> Filieres { get; } = [];
+
+    [ObservableProperty]
+    public partial TypeFiliereApiDto? TypeFiliereSelectionne { get; set; }
+
+    [ObservableProperty]
+    public partial string NouvelleFiliereNom { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? ErreurFiliere { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursAjoutFiliere { get; set; }
+
+    [ObservableProperty]
+    public partial string NouveauTypeFiliereCode { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string NouveauTypeFiliereNom { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? ErreurTypeFiliere { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursAjoutTypeFiliere { get; set; }
+
+    private async Task ChargerFilieresAsync()
+    {
+        try
+        {
+            var types = await _serviceTypesFilieres.ObtenirTypesFilieresAsync(CancellationToken.None);
+            TypesFilieres.Clear();
+            foreach (var type in types) TypesFilieres.Add(type);
+            TypeFiliereSelectionne = TypesFilieres.FirstOrDefault();
+
+            var filieres = await _serviceFilieres.ObtenirFilieresAsync(CancellationToken.None);
+            Filieres.Clear();
+            foreach (var filiere in filieres) Filieres.Add(filiere);
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurFiliere = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task AjouterTypeFiliereAsync()
+    {
+        if (string.IsNullOrWhiteSpace(NouveauTypeFiliereCode) || string.IsNullOrWhiteSpace(NouveauTypeFiliereNom))
+        {
+            ErreurTypeFiliere = "Entrez un code et un nom avant d'ajouter.";
+            return;
+        }
+
+        ErreurTypeFiliere = null;
+        EstEnCoursAjoutTypeFiliere = true;
+        try
+        {
+            var code = NouveauTypeFiliereCode.Trim();
+            var nom = NouveauTypeFiliereNom.Trim();
+            var id = await _serviceTypesFilieres.CreerTypeFiliereAsync(new CreerTypeFiliereApiRequest(code, nom), CancellationToken.None);
+
+            var nouveau = new TypeFiliereApiDto(id, code, nom, Systeme: false);
+            TypesFilieres.Add(nouveau);
+            TypeFiliereSelectionne = nouveau;
+            NouveauTypeFiliereCode = string.Empty;
+            NouveauTypeFiliereNom = string.Empty;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurTypeFiliere = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursAjoutTypeFiliere = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task AjouterFiliereAsync()
+    {
+        ErreurFiliere = TypeFiliereSelectionne is null ? "Ajoutez d'abord un type de filière."
+            : string.IsNullOrWhiteSpace(NouvelleFiliereNom) ? "Entrez un nom avant d'ajouter."
+            : null;
+        if (ErreurFiliere is not null) return;
+
+        EstEnCoursAjoutFiliere = true;
+        try
+        {
+            var nom = NouvelleFiliereNom.Trim();
+            var id = await _serviceFilieres.CreerFiliereAsync(new CreerFiliereApiRequest(nom, TypeFiliereSelectionne!.Id), CancellationToken.None);
+            Filieres.Add(new FiliereApiDto(id, nom, TypeFiliereSelectionne.Id));
+            NouvelleFiliereNom = string.Empty;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurFiliere = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursAjoutFiliere = false;
+        }
+    }
+
+    /// <summary>"Modifier" (menu "…" de chaque filière) : ouvre la modale de
+    /// renommage et recharge la liste si elle a été enregistrée.</summary>
+    [RelayCommand]
+    private async Task ModifierFiliereAsync(FiliereApiDto filiere)
+    {
+        var vm = new ModifierFiliereViewModel(filiere, _serviceFilieres);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerFilieresAsync();
+        }
+    }
+
+    /// <summary>"Archiver" (menu "…" de chaque filière) : supprime
+    /// logiquement la filière (DELETE /api/filieres/{id}), avec confirmation.</summary>
+    [RelayCommand]
+    private async Task ArchiverFiliereAsync(FiliereApiDto filiere)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver cette filière ?",
+            $"{filiere.Nom} sera archivée et ne sera plus visible dans la liste.",
+            ct => _serviceFilieres.ArchiverFiliereAsync(filiere.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            await ChargerFilieresAsync();
+        }
+    }
+
+    // =====================================================================
+    // Onglet « Frais de scolarité » (parametres.html:284-349).
+    // =====================================================================
+    //
+    // Grille réelle (GET/POST /api/grilles-tarifaires) : montant par défaut
+    // pour une combinaison type de frais × période × secteur × type
+    // d'enseignement. GrillesTarifaires reste une collection de projections
+    // d'affichage (GrilleTarifaireLigne) pour ne pas modifier le DataTemplate
+    // existant ; AjouterGrilleTarifaireAsync reconstruit la ligne après coup.
+    public ObservableCollection<GrilleTarifaireLigne> GrillesTarifaires { get; } = [];
+
+    public ObservableCollection<TypeFraisApiDto> TypesFraisDisponibles { get; } = [];
+    public ObservableCollection<PeriodeFraisApiDto> PeriodesFraisDisponibles { get; } = [];
+
+    [ObservableProperty]
+    public partial TypeFraisApiDto? TypeFraisSelectionne { get; set; }
+
+    [ObservableProperty]
+    public partial PeriodeFraisApiDto? PeriodeFraisSelectionnee { get; set; }
+
+    [ObservableProperty]
+    public partial bool NouvelleGrilleSecteurEstPublic { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool NouvelleGrilleTypeEstGeneral { get; set; } = true;
+
+    [ObservableProperty]
+    public partial decimal? NouvelleGrilleMontant { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErreurGrilleTarifaire { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursAjoutGrilleTarifaire { get; set; }
+
+    [RelayCommand]
+    private void DefinirNouvelleGrilleSecteurPublic() => NouvelleGrilleSecteurEstPublic = true;
+
+    [RelayCommand]
+    private void DefinirNouvelleGrilleSecteurPrive() => NouvelleGrilleSecteurEstPublic = false;
+
+    [RelayCommand]
+    private void DefinirNouvelleGrilleTypeGeneral() => NouvelleGrilleTypeEstGeneral = true;
+
+    [RelayCommand]
+    private void DefinirNouvelleGrilleTypeProfessionnel() => NouvelleGrilleTypeEstGeneral = false;
+
+    private async Task ChargerGrillesTarifairesAsync()
+    {
+        try
+        {
+            TypesFraisDisponibles.Clear();
+            foreach (var type in await _serviceTypesFrais.ObtenirTypesFraisAsync(CancellationToken.None)) TypesFraisDisponibles.Add(type);
+            TypeFraisSelectionne = TypesFraisDisponibles.FirstOrDefault();
+
+            PeriodesFraisDisponibles.Clear();
+            foreach (var periode in await _servicePeriodesFrais.ObtenirPeriodesFraisAsync(CancellationToken.None)) PeriodesFraisDisponibles.Add(periode);
+            PeriodeFraisSelectionnee = PeriodesFraisDisponibles.FirstOrDefault();
+
+            GrillesTarifaires.Clear();
+            foreach (var grille in await _serviceGrillesTarifaires.ObtenirGrillesTarifairesAsync(CancellationToken.None))
+                GrillesTarifaires.Add(ProjeterGrilleTarifaire(grille));
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurGrilleTarifaire = ex.Message;
+        }
+    }
+
+    private static GrilleTarifaireLigne ProjeterGrilleTarifaire(GrilleTarifaireApiDto grille) => new(
+        grille.Id,
+        $"{grille.TypeFraisNom} — {grille.PeriodeFraisLibelle}",
+        grille.Secteur == SecteurApi.Public ? "Public" : "Privé",
+        [grille.TypeEnseignement == TypeEnseignementApi.General ? "Général" : "Professionnel"],
+        $"{grille.Montant:N0} FCFA".Replace(",", " "),
+        grille.Montant);
+
+    [RelayCommand]
+    private async Task AjouterGrilleTarifaireAsync()
+    {
+        ErreurGrilleTarifaire = TypeFraisSelectionne is null ? "Sélectionnez un type de frais."
+            : PeriodeFraisSelectionnee is null ? "Sélectionnez une période."
+            : NouvelleGrilleMontant is null or <= 0 ? "Le montant doit être strictement positif."
+            : null;
+        if (ErreurGrilleTarifaire is not null) return;
+
+        EstEnCoursAjoutGrilleTarifaire = true;
+        try
+        {
+            var secteur = NouvelleGrilleSecteurEstPublic ? SecteurApi.Public : SecteurApi.Prive;
+            var type = NouvelleGrilleTypeEstGeneral ? TypeEnseignementApi.General : TypeEnseignementApi.Professionnel;
+            var montant = NouvelleGrilleMontant!.Value;
+
+            var id = await _serviceGrillesTarifaires.CreerGrilleTarifaireAsync(
+                new CreerGrilleTarifaireApiRequest(TypeFraisSelectionne!.Id, PeriodeFraisSelectionnee!.Id, secteur, type, montant),
+                CancellationToken.None);
+
+            GrillesTarifaires.Add(ProjeterGrilleTarifaire(new GrilleTarifaireApiDto(
+                id, TypeFraisSelectionne.Id, TypeFraisSelectionne.Nom, PeriodeFraisSelectionnee!.Id, PeriodeFraisSelectionnee.Libelle,
+                secteur, type, montant)));
+            NouvelleGrilleMontant = null;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurGrilleTarifaire = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursAjoutGrilleTarifaire = false;
+        }
+    }
+
+    /// <summary>"Modifier" (menu "…" de chaque grille) : ouvre la modale de
+    /// changement de montant et recharge la liste si elle a été enregistrée.</summary>
+    [RelayCommand]
+    private async Task ModifierGrilleTarifaireAsync(GrilleTarifaireLigne grille)
+    {
+        var vm = new ModifierGrilleTarifaireViewModel(grille, _serviceGrillesTarifaires);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            await ChargerGrillesTarifairesAsync();
+        }
+    }
+
+    /// <summary>"Archiver" (menu "…" de chaque grille) : supprime
+    /// logiquement la grille (DELETE /api/grilles-tarifaires/{id}), avec confirmation.</summary>
+    [RelayCommand]
+    private async Task ArchiverGrilleTarifaireAsync(GrilleTarifaireLigne grille)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver cette grille tarifaire ?",
+            $"{grille.Nom} sera archivée et ne sera plus visible dans la liste.",
+            ct => _serviceGrillesTarifaires.ArchiverGrilleTarifaireAsync(grille.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            await ChargerGrillesTarifairesAsync();
+        }
+    }
+
+    // =====================================================================
+    // Onglet « Compte et sécurité » (renommé le 2026-09-21, ex-« Sécurité »).
+    // =====================================================================
+
+    // ---------- Mot de passe — réel (2026-09-21) ----------
+    //
+    // POST /api/utilisateurs/moi/mot-de-passe (self-service, cible toujours
+    // l'utilisateur connecté). Les 3 champs sont bindés comme n'importe quel
+    // formulaire de ce projet (même patron que AmorcageViewModel.MotDePasseAdmin) :
+    // gardés en mémoire le temps de la requête HTTPS, jamais journalisés.
+
+    [ObservableProperty]
+    public partial string MotDePasseActuel { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? MotDePasseActuelErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string NouveauMotDePasse { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? NouveauMotDePasseErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string ConfirmationNouveauMotDePasse { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? ConfirmationNouveauMotDePasseErreur { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursChangementMotDePasse { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageMotDePasse { get; set; }
+
+    [RelayCommand]
+    private async Task ChangerMotDePasseAsync()
+    {
+        MotDePasseActuelErreur = string.IsNullOrEmpty(MotDePasseActuel) ? "Saisissez votre mot de passe actuel." : null;
+        NouveauMotDePasseErreur = NouveauMotDePasse.Length < 12 ? "Le nouveau mot de passe doit contenir au moins 12 caractères." : null;
+        ConfirmationNouveauMotDePasseErreur = ConfirmationNouveauMotDePasse != NouveauMotDePasse ? "Les mots de passe ne correspondent pas." : null;
+        if (MotDePasseActuelErreur is not null || NouveauMotDePasseErreur is not null || ConfirmationNouveauMotDePasseErreur is not null) return;
+
+        EstEnCoursChangementMotDePasse = true;
+        MessageMotDePasse = null;
+        try
+        {
+            await _serviceUtilisateurs.ChangerMonMotDePasseAsync(
+                new ChangerMotDePasseApiRequest(MotDePasseActuel, NouveauMotDePasse), CancellationToken.None);
+            MessageMotDePasse = "Mot de passe mis à jour.";
+            MotDePasseActuel = string.Empty;
+            NouveauMotDePasse = string.Empty;
+            ConfirmationNouveauMotDePasse = string.Empty;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            MessageMotDePasse = ex.Message;
+        }
+        finally
+        {
+            EstEnCoursChangementMotDePasse = false;
+        }
+    }
+
+    // ---------- Postes synchronisés — réel (2026-09-21) ----------
+    //
+    // Remplace "Appareils connectés" (2 lignes littérales, un bouton
+    // "Révoquer" sans commande) : ce concept de session de connexion révocable
+    // n'existe pas côté serveur. L'entité réelle la plus proche est Appareil
+    // (GET/POST /api/appareils), utilisée pour la synchronisation hors-ligne
+    // — moins spectaculaire qu'une "session active", mais réel : dernière
+    // synchronisation de chaque poste, sans action de révocation inventée.
+
+    public ObservableCollection<AppareilApiDto> PostesSynchronises { get; } = [];
+
+    [ObservableProperty]
+    public partial string? ErreurPostesSynchronises { get; set; }
+
+    private async Task ChargerPostesSynchronisesAsync()
+    {
+        try
+        {
+            var appareils = await _serviceAppareils.ObtenirAppareilsAsync(CancellationToken.None);
+            PostesSynchronises.Clear();
+            foreach (var appareil in appareils) PostesSynchronises.Add(appareil);
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurPostesSynchronises = ex.Message;
+        }
+    }
+
+    // ---------- Journal d'audit — navigation réelle (2026-09-21) ----------
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
+
+    [RelayCommand]
+    private void VoirJournalAudit() => NavigationDemandee?.Invoke(this, "journal-audit");
+
+    // =====================================================================
+    // Onglet « Apparence ».
+    // =====================================================================
+
+    /// <summary>Sélecteur de thème — réellement fonctionnel depuis le
+    /// 2026-09-21 (recommandation UX/UI validée) : applique
+    /// Application.Current.RequestedThemeVariant ET persiste le choix dans
+    /// "preferences.json" (voir PreferencesLocales/App.axaml.cs), pour que le
+    /// thème choisi survive au redémarrage — contrairement à
+    /// client.settings.json (ConfigurationClient), qui porte des réglages
+    /// "fixés une fois à l'installation", pas une préférence modifiable
+    /// librement comme celle-ci.</summary>
+    [ObservableProperty]
+    public partial string ThemeSelectionne { get; set; } = PreferencesLocales.Charger().Theme;
 
     public bool ThemeEstClair => ThemeSelectionne == "light";
     public bool ThemeEstSombre => ThemeSelectionne == "dark";
     public bool ThemeEstSysteme => ThemeSelectionne == "system";
 
-    /// <summary>Même patron EXACT qu'OnOngletActifChanged en tête de
-    /// fichier : complète les 3 propriétés dérivées ci-dessus à chaque
-    /// changement, pilotant Classes.selected="{Binding ThemeEst*}" sur
-    /// chacun des 3 boutons de ParametresView.axaml.</summary>
     partial void OnThemeSelectionneChanged(string value)
     {
         OnPropertyChanged(nameof(ThemeEstClair));
         OnPropertyChanged(nameof(ThemeEstSombre));
         OnPropertyChanged(nameof(ThemeEstSysteme));
+
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeVariant = value switch
+            {
+                "light" => ThemeVariant.Light,
+                "dark" => ThemeVariant.Dark,
+                _ => ThemeVariant.Default,
+            };
+        }
+
+        new PreferencesLocales(value).Enregistrer();
     }
 
-    /// <summary>3 commandes sans paramètre plutôt qu'une seule commande
-    /// paramétrée par string (brief H4, choix libre à documenter). Retenu :
-    /// Secteur (H1, SecteurEstPublic) et Génération du matricule (H2,
-    /// MatriculeAutomatique), les 2 seuls autres "groupes de boutons à état
-    /// exclusif" du projet, sont TOUJOURS restés à des commandes sans
-    /// paramètre malgré eux-mêmes réduits à 2 états — étendre EXACTEMENT ce
-    /// même patron à 3 états garde un seul style d'écriture pour tout groupe
-    /// de boutons à état exclusif de cette classe, plutôt que d'introduire,
-    /// pour la toute dernière pièce du dernier écran du projet, un mécanisme
-    /// de CommandParameter que ce patron précis n'a jamais utilisé jusqu'ici
-    /// (CommandParameter existe bien ailleurs dans le projet — ex.
-    /// RetirerTrimestre/RetirerTypeEvaluation ci-dessus — mais jamais pour un
-    /// groupe de boutons à état exclusif comme celui-ci).</summary>
     [RelayCommand]
     private void SelectionnerThemeClair() => ThemeSelectionne = "light";
 
@@ -520,22 +1191,58 @@ public partial class ParametresViewModel : ViewModelBase
     [RelayCommand]
     private void SelectionnerThemeSysteme() => ThemeSelectionne = "system";
 
-    /// <summary>Densité des tableaux (:411-418) : ComboBox 2 options, propriété
-    /// int (0=Confortable, 1=Compacte) plutôt qu'une propriété string — le
-    /// HTML ne porte aucune valeur "value" nommée sur les &lt;option&gt;,
-    /// seul leur ORDRE compte (brief H4, décision 4, même raisonnement que
-    /// "Pays" de H1 et "Mode de paiement"). Aucun effet réel : rien dans ce
-    /// lot n'agit sur la densité effective d'un quelconque tableau du
-    /// projet ; conserver la sélection tapée reste le comportement attendu
-    /// d'un formulaire de réglages.</summary>
-    [ObservableProperty]
-    public partial int DensiteTableauIndex { get; set; }
+    private readonly IEtablissementRepository _serviceEtablissement;
+    private readonly IEtablissementTypeEnseignementRepository _serviceTypesEnseignement;
+    private readonly ITypeFiliereRepository _serviceTypesFilieres;
+    private readonly IFiliereRepository _serviceFilieres;
+    private readonly ITypeFraisRepository _serviceTypesFrais;
+    private readonly IPeriodeFraisRepository _servicePeriodesFrais;
+    private readonly IGrilleTarifaireRepository _serviceGrillesTarifaires;
+    private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
+    private readonly IPeriodeNotationRepository _servicePeriodesNotation;
+    private readonly INiveauClasseRepository _serviceNiveauxClasses;
+    private readonly ITypeEvaluationRepository _serviceTypesEvaluation;
+    private readonly IUtilisateurRepository _serviceUtilisateurs;
+    private readonly IAppareilRepository _serviceAppareils;
 
     public ParametresViewModel()
+        : this(
+            new ServiceEtablissement(), new ServiceEtablissementTypesEnseignement(), new ServiceTypesFilieres(), new ServiceFilieres(),
+            new ServiceTypesFrais(), new ServicePeriodesFrais(), new ServiceGrillesTarifaires(), new ServiceAnneesScolaires(),
+            new ServicePeriodesNotation(), new ServiceNiveauxClasses(), new ServiceTypesEvaluation(), new ServiceUtilisateurs(),
+            new ServiceAppareils())
     {
-        foreach (var ligne in Trimestres)
-        {
-            AbonnerTrimestre(ligne);
-        }
+    }
+
+    public ParametresViewModel(
+        IEtablissementRepository serviceEtablissement, IEtablissementTypeEnseignementRepository serviceTypesEnseignement,
+        ITypeFiliereRepository serviceTypesFilieres, IFiliereRepository serviceFilieres,
+        ITypeFraisRepository serviceTypesFrais, IPeriodeFraisRepository servicePeriodesFrais, IGrilleTarifaireRepository serviceGrillesTarifaires,
+        IAnneeScolaireRepository serviceAnneesScolaires, IPeriodeNotationRepository servicePeriodesNotation,
+        INiveauClasseRepository serviceNiveauxClasses, ITypeEvaluationRepository serviceTypesEvaluation,
+        IUtilisateurRepository serviceUtilisateurs, IAppareilRepository serviceAppareils)
+    {
+        _serviceEtablissement = serviceEtablissement;
+        _serviceTypesEnseignement = serviceTypesEnseignement;
+        _serviceTypesFilieres = serviceTypesFilieres;
+        _serviceFilieres = serviceFilieres;
+        _serviceTypesFrais = serviceTypesFrais;
+        _servicePeriodesFrais = servicePeriodesFrais;
+        _serviceGrillesTarifaires = serviceGrillesTarifaires;
+        _serviceAnneesScolaires = serviceAnneesScolaires;
+        _servicePeriodesNotation = servicePeriodesNotation;
+        _serviceNiveauxClasses = serviceNiveauxClasses;
+        _serviceTypesEvaluation = serviceTypesEvaluation;
+        _serviceUtilisateurs = serviceUtilisateurs;
+        _serviceAppareils = serviceAppareils;
+
+        _ = ChargerEtablissementAsync();
+        _ = ChargerTypesEnseignementAsync();
+        _ = ChargerFilieresAsync();
+        _ = ChargerAnneesScolairesAsync();
+        _ = ChargerNiveauxClassesAsync();
+        _ = ChargerTypesEvaluationAsync();
+        _ = ChargerPostesSynchronisesAsync();
+        _ = ChargerGrillesTarifairesAsync();
     }
 }

@@ -17,6 +17,7 @@ public sealed class ClasseConfiguration : IEntityTypeConfiguration<Classe>
         builder.Property(c => c.FiliereId).HasColumnName("filiere_id");
         builder.Property(c => c.AnneeScolaireId).HasColumnName("annee_scolaire_id").IsRequired();
         builder.Property(c => c.Capacite).HasColumnName("capacite");
+        builder.Property(c => c.Salle).HasColumnName("salle").HasMaxLength(100);
         builder.Property(c => c.Cycle).HasColumnName("cycle").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(c => c.TypeEnseignement).HasColumnName("type_enseignement").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(c => c.DateCreation).HasColumnName("date_creation").IsRequired();

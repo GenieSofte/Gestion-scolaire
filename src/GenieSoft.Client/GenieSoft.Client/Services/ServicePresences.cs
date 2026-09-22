@@ -33,6 +33,9 @@ public sealed record PresenceApiDto(
 /// <summary>Corps de la requête POST /api/presences (voir backend/README.md, section Présences).</summary>
 public sealed record CreerPresenceApiRequest(Guid EleveId, Guid ClasseId, DateTime Date, StatutPresenceApi Statut, Guid? MotifAbsenceId);
 
+/// <summary>Corps de la requête PUT /api/presences/{id}.</summary>
+public sealed record ModifierPresenceApiRequest(StatutPresenceApi Statut, Guid? MotifAbsenceId);
+
 /// <summary>Corps de la requête POST /api/presences/{id}/justifier.</summary>
 public sealed record JustifierPresenceApiRequest(StatutJustificationApi NouveauStatut);
 
@@ -68,6 +71,21 @@ public sealed class ServicePresences : ServiceApiBase, IPresenceRepository
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+
+    /// <summary>Modifie le statut de présence (et le motif d'absence) d'une présence déjà enregistrée.</summary>
+    /// <param name="id">Identifiant de la présence à modifier.</param>
+    /// <param name="requete">Le nouveau statut de présence et le motif d'absence associé.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task ModifierPresenceAsync(Guid id, ModifierPresenceApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Put, $"api/presences/{id}");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
 
     /// <summary>Justifie ou modifie le statut de justification d'une absence.</summary>

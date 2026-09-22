@@ -30,7 +30,7 @@ public sealed class ServicePaiementsLocal : IPaiementRepository
         var paiements = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
         return paiements.Select(p => new PaiementApiDto(
-            p.Id, p.EleveId, p.EcheancierId, p.Montant, p.DatePaiement, p.ModePaiementId, p.ReferenceTransaction, p.RecuId)).ToList();
+            p.Id, p.EleveId, p.EcheancierId, p.Montant, p.DatePaiement, p.ModePaiementId, p.ReferenceTransaction, p.RecuId, p.EnregistrePar)).ToList();
     }
 
     public async Task<Guid> CreerPaiementAsync(CreerPaiementApiRequest requete, CancellationToken ct)

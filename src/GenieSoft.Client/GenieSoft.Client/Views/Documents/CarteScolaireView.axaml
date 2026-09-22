@@ -175,33 +175,21 @@
 
         <!-- .page-header (:87-96) : PAS d'eyebrow ici (contrairement à
              Bulletin/Reçu/Certificat) — titre "Carte scolaire" + sous-titre
-             text-small "3ème A · Année scolaire 2026-2027" (:90). PageHeader
-             n'expose ni sous-titre natif ni surtitre à 2 lignes
-             (Controls/PageHeader.cs : Title/Eyebrow/Actions seulement) : le
-             sous-titre est donc posé en TextBlock ordinaire juste après,
-             même solution qu'EtatsView/StatistiquesView (Phase F6/F7). -->
-        <StackPanel>
-          <StackPanel.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space6" />
-          </StackPanel.Margin>
-          <controls:PageHeader Title="Carte scolaire">
-            <controls:PageHeader.Actions>
-              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-                <Button Classes="ghost" Content="Retour à la fiche" />
-                <Button Classes="primary">
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                    <controls:Icon Data="{DynamicResource IconPrinter}" Size="{DynamicResource IconSm}" />
-                    <TextBlock Text="Imprimer" />
-                  </StackPanel>
-                </Button>
-              </StackPanel>
-            </controls:PageHeader.Actions>
-          </controls:PageHeader>
-
-          <TextBlock Classes="small" Text="3ème A · Année scolaire 2026-2027" />
-        </StackPanel>
+             text-small "3ème A · Année scolaire 2026-2027" (:90), porté par
+             le slot PageHeader.Subtitle (refonte Paramètres, 2026-09-21) au
+             lieu du TextBlock séparé d'origine. -->
+        <!-- "Imprimer" retiré le 2026-09-21 (refonte Élèves validée) :
+             aucune capacité PDF/impression réelle n'existe dans ce projet
+             (même raisonnement que Bulletin/Reçu). "Retour à la fiche"
+             câblé pour de vrai. -->
+        <controls:PageHeader Title="Carte scolaire">
+          <controls:PageHeader.Subtitle>
+            <TextBlock Classes="small" Text="Année scolaire 2026-2027" />
+          </controls:PageHeader.Subtitle>
+          <controls:PageHeader.Actions>
+            <Button Classes="ghost" Content="Retour à la fiche" Command="{Binding RetourFicheCommand}" />
+          </controls:PageHeader.Actions>
+        </controls:PageHeader>
 
         <!-- .tabs (:98-101), même patron TabControl que PresencesView/
              ElevesFicheView (ControlTheme x:Type TabControl déjà construit,
@@ -215,7 +203,7 @@
               <StackPanel>
 
                 <!-- :105. -->
-                <TextBlock Classes="card-title" Text="Aminata Souleymane" />
+                <TextBlock Classes="card-title" Text="{Binding NomAffiche}" />
 
                 <!-- :106, text-xs settings-hint — settings-hint (parametres.
                      css:29) ne pose que des marges, ici court-circuitées par
@@ -285,7 +273,7 @@
                                        Converter="{StaticResource RessourceEnMargeHaute}"
                                        ConverterParameter="Space2" />
                             </Grid.Margin>
-                            <TextBlock Grid.Column="0" Text="N° NE-LSA-2026-0107"
+                            <TextBlock Grid.Column="0" Text="{Binding MatriculeAffiche, StringFormat='N° {0}'}"
                                        FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkFaintBrush}" />
                             <TextBlock Grid.Column="1" Text="2026-2027"
                                        FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkFaintBrush}" />
@@ -299,18 +287,24 @@
                             <Border Grid.Column="0" Width="68" Height="84"
                                     CornerRadius="{DynamicResource RadiusControl}"
                                     Background="{DynamicResource SageTintBrush}">
-                              <TextBlock Text="AS" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              <TextBlock Text="{Binding InitialesAffichees}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                          FontSize="{DynamicResource TextMd}" FontWeight="{DynamicResource WeightSemibold}"
                                          Foreground="{DynamicResource Sage700Brush}" />
                             </Border>
-                            <!-- .id-card-info (:121-125) : gap:3px littéral,
-                                 2 lignes de méta (contrairement à la planche
-                                 de classe, qui n'en a qu'une). -->
+                            <!-- .id-card-info (:121-125) : gap:3px littéral.
+                                 "3ème A" (classe) retiré le 2026-09-21 :
+                                 résoudre la classe demanderait de dupliquer
+                                 la résolution par inscription
+                                 d'ElevesFicheViewModel pour un document qui
+                                 ne la montre qu'à titre décoratif (voir le
+                                 commentaire de tête du ViewModel) — "Née
+                                 le…" masqué si la date de naissance n'est
+                                 pas connue (élève de secours). -->
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" MinWidth="0">
-                              <TextBlock Classes="truncate" Text="Aminata Souleymane"
+                              <TextBlock Classes="truncate" Text="{Binding NomAffiche}"
                                          FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}" />
-                              <TextBlock Text="3ème A" FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkMutedBrush}" />
-                              <TextBlock Text="Née le 12 mars 2012" FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkMutedBrush}" />
+                              <TextBlock Text="{Binding DateNaissanceAffichee}" FontSize="{DynamicResource TextXs}" Foreground="{DynamicResource InkMutedBrush}"
+                                         IsVisible="{Binding DateNaissanceAffichee, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             </StackPanel>
                           </Grid>
                         </DockPanel>

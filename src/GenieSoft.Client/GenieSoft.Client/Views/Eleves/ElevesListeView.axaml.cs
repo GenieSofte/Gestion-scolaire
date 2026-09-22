@@ -11,15 +11,12 @@ public partial class ElevesListeView : UserControl
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
-    /// <summary>Chip "Cycle : Secondaire" (eleves.html:104). Chip.Retire est
-    /// un évènement .NET ordinaire (Controls/Chip.cs), pas un ICommand : le
-    /// relais vers ElevesListeViewModel.RetirerFiltreCycleCommand se fait
-    /// donc ici, exactement comme AppShell relaie ses propres évènements de
-    /// navigation à qui s'y abonne.</summary>
-    private void SurRetraitFiltreCycle(object? sender, RoutedEventArgs e)
-        => (DataContext as ElevesListeViewModel)?.RetirerFiltreCycleCommand.Execute(null);
-
-    /// <summary>Chip "Statut : Actif" (eleves.html:105), même relais.</summary>
-    private void SurRetraitFiltreStatut(object? sender, RoutedEventArgs e)
-        => (DataContext as ElevesListeViewModel)?.RetirerFiltreStatutCommand.Execute(null);
+    /// <summary>Chip "Filtré par classe : X" (2026-09-20, bandeau de
+    /// ContexteFiltreClasseEleves). Chip.Retire est un évènement .NET
+    /// ordinaire (Controls/Chip.cs), pas un ICommand : le relais vers
+    /// ElevesListeViewModel.RetirerFiltreClasseCommand se fait donc ici,
+    /// même patron qu'EnseignantsListeView.axaml.cs pour sa chip de statut
+    /// (aujourd'hui retirée, remplacée par le filtre segmenté réel).</summary>
+    private void SurRetraitFiltreClasse(object? sender, RoutedEventArgs e)
+        => (DataContext as ElevesListeViewModel)?.RetirerFiltreClasseCommand.Execute(null);
 }

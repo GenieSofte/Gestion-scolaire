@@ -1,0 +1,44 @@
+<!-- Segmented control de statut (Task 3, eleves.html:103-106 revu) : classe
+     "segment" posée sur des RadioButton ordinaires (Selection.axaml fournit
+     déjà leur ControlTheme{x:Type RadioButton} par défaut — case ronde +
+     pastille). Racine <Styles>, PAS <ResourceDictionary> : un <Style> posé
+     comme enfant direct d'un <ResourceDictionary> fusionné via ResourceInclude
+     (Application.Resources.MergedDictionaries) n'est qu'une ressource inerte,
+     jamais appliqué à l'arbre visuel — seule une collection Styles (via
+     StyleInclude dans Application.Styles) active des Style à sélecteur de
+     classe. Même distinction déjà en place dans ce dossier : Avatar.axaml,
+     ChampsStyles.axaml, DropdownStyles.axaml et AppShellStyles.axaml sont
+     tous des <Styles> ajoutés par StyleInclude, alors que Button.axaml/
+     Selection.axaml/Badge.axaml (des ControlTheme keyés par {x:Type ...})
+     sont des <ResourceDictionary> ajoutés par ResourceInclude. Le Style
+     Selector="RadioButton.segment" ci-dessous pose son propre Template, qui
+     l'emporte sur celui du ControlTheme{x:Type RadioButton} : un Setter de
+     Style prime toujours sur un Setter de ControlTheme, quel que soit l'ordre
+     de déclaration des fichiers (même remarque déjà faite en tête de
+     App.axaml pour :is(TopLevel)). -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="RadioButton.segment">
+    <Setter Property="Padding">
+      <Setter.Value>
+        <Thickness>0</Thickness>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource RadiusControl}"
+                Padding="10,6">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.segment:checked /template/ Border">
+    <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource Sage700Brush}" />
+  </Style>
+</Styles>

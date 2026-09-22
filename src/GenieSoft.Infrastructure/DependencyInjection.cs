@@ -35,11 +35,13 @@ public static class DependencyInjection
         services.AddScoped<IFiliereRepository, EfFiliereRepository>();
         services.AddScoped<IStatutEnseignantRepository, EfStatutEnseignantRepository>();
         services.AddScoped<IEnseignantRepository, EfEnseignantRepository>();
+        services.AddScoped<IDocumentEnseignantRepository, EfDocumentEnseignantRepository>();
         services.AddScoped<IMatiereRepository, EfMatiereRepository>();
         services.AddScoped<INiveauClasseRepository, EfNiveauClasseRepository>();
         services.AddScoped<IClasseRepository, EfClasseRepository>();
         services.AddScoped<IAffectationEnseignantRepository, EfAffectationEnseignantRepository>();
         services.AddScoped<IEtablissementCycleActifRepository, EfEtablissementCycleActifRepository>();
+        services.AddScoped<IEtablissementTypeEnseignementActifRepository, EfEtablissementTypeEnseignementActifRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IStatutEleveRepository, EfStatutEleveRepository>();
         services.AddScoped<IEleveRepository, EfEleveRepository>();
@@ -70,9 +72,12 @@ public static class DependencyInjection
         services.AddScoped<IPeriodeFraisRepository, EfPeriodeFraisRepository>();
         services.AddScoped<IModePaiementRepository, EfModePaiementRepository>();
         services.AddScoped<IEcheancierRepository, EfEcheancierRepository>();
+        services.AddScoped<IGrilleTarifaireRepository, EfGrilleTarifaireRepository>();
         services.AddScoped<IRecuRepository, EfRecuRepository>();
         services.AddScoped<IPaiementRepository, EfPaiementRepository>();
         services.AddScoped<ISyntheseFinanciereEleveRepository, EfSyntheseFinanciereEleveRepository>();
+        services.AddScoped<ISessionExamenRepository, EfSessionExamenRepository>();
+        services.AddScoped<ICandidatExamenRepository, EfCandidatExamenRepository>();
         services.AddScoped<IGabaritBulletinRepository, EfGabaritBulletinRepository>();
         services.AddScoped<IBulletinRepository, EfBulletinRepository>();
         services.AddScoped<ILigneBulletinRepository, EfLigneBulletinRepository>();
@@ -81,6 +86,7 @@ public static class DependencyInjection
         services.AddScoped<IJournalSynchronisationRepository, EfJournalSynchronisationRepository>();
         services.AddScoped<IJournalConflitRepository, EfJournalConflitRepository>();
         services.AddScoped<ICreneauEdtRepository, EfCreneauEdtRepository>();
+        services.AddScoped<IStageRepository, EfStageRepository>();
         services.AddScoped<IDocumentGenereRepository, EfDocumentGenereRepository>();
         services.AddScoped<IChangementServeurRepository, EfChangementServeurRepository>();
         services.AddScoped<IRegistreEntitesSynchronisables>(sp => new RegistreEntitesSynchronisablesEf(sp.GetRequiredService<GenieSoftDbContext>()));

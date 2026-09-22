@@ -52,7 +52,8 @@ public sealed class CreerClasseHandler : IRequestHandler<CreerClasseCommand, Gui
             request.Cycle,
             request.TypeEnseignement,
             request.FiliereId,
-            request.Capacite);
+            request.Capacite,
+            request.Salle);
 
         _classes.Ajouter(classe);
         await _uow.EnregistrerAsync(ct);

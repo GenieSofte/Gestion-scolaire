@@ -90,4 +90,20 @@ public class BulletinCalculateurTests
 
         Assert.Null(resultat);
     }
+
+    [Theory]
+    [InlineData(18, "Félicitations")]
+    [InlineData(16, "Félicitations")]
+    [InlineData(15, "Encouragements")]
+    [InlineData(14, "Encouragements")]
+    [InlineData(13, "Satisfaisant")]
+    [InlineData(12, "Satisfaisant")]
+    [InlineData(11, "Passable")]
+    [InlineData(10, "Passable")]
+    [InlineData(9, "Insuffisant")]
+    [InlineData(0, "Insuffisant")]
+    public void CalculerAppreciation_applique_les_seuils_standard(decimal moyenne, string attendu)
+    {
+        Assert.Equal(attendu, BulletinCalculateur.CalculerAppreciation(moyenne));
+    }
 }

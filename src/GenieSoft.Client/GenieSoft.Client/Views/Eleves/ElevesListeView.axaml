@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Eleves"
+             xmlns:local="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Eleves.ElevesListeView"
              x:DataType="vm:ElevesListeViewModel">
   <!-- Transcrit eleves.html (lignes 76-401, main.main-content) : en-tête de
@@ -92,21 +93,43 @@
     </Style>
   </UserControl.Styles>
 
-  <!-- .main-content (eleves.html:76) : la page entière défile, le tableau
-       n'a pas son propre défilement interne — 15 lignes de démonstration
-       tiennent de toute façon sans qu'un ScrollViewer dédié à la ListBox soit
-       nécessaire (voir le commentaire sur .table-scroll plus bas). -->
-  <ScrollViewer>
-    <!-- .page (design-system.css:190-194) : largeur maximale ContentMax,
-         centrée, padding 3 valeurs (horizontale=Space8, haute=Space6,
-         basse=Space24). -->
-    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
-      <Border.Padding>
-        <Binding RelativeSource="{RelativeSource Self}"
-                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
-                 ConverterParameter="Space8,Space6,Space24" />
-      </Border.Padding>
-      <StackPanel>
+  <!-- Grid racine à 1 seule cellule implicite, enfants empilés par calque
+       (ordre de déclaration = ordre d'empilement en Avalonia, dernier
+       déclaré = au-dessus, aucun Panel.ZIndex nécessaire) : 1) le
+       ScrollViewer de la page, 2) le voile de fond (scrim), 3) le volet
+       flottant. Restructuré le 2026-09-21 (bug remonté par l'utilisateur) :
+       le voile et le volet vivaient auparavant DANS le Grid situé à
+       l'intérieur du ScrollViewer (donc dans son contenu scrollable) — ils
+       défilaient avec le tableau malgré le commentaire d'origine prétendant
+       les avoir déjà sortis du flux ("restructuré en overlay flottant"), ce
+       qui les faisait disparaître hors-écran dès qu'on scrollait vers le
+       bas d'une longue liste. Ici, le ScrollViewer ne contient plus QUE le
+       contenu de page ; le voile et le volet sont des frères du
+       ScrollViewer dans ce Grid racine, donc positionnés relativement au
+       VIEWPORT de l'écran entier, jamais affectés par son défilement
+       interne — sans devenir une vraie modale bloquante pour autant (le
+       voile n'est toujours qu'un Button transparent, pas un ModalHost) :
+       les flèches ↑/↓ continuent de faire défiler la sélection de la
+       ListeEleves pendant que le volet reste ouvert, exactement comme
+       avant. -->
+  <Grid>
+    <!-- .main-content (eleves.html:76) : la page entière défile, le tableau
+         n'a pas son propre défilement interne — 15 lignes de démonstration
+         tiennent de toute façon sans qu'un ScrollViewer dédié à la ListBox
+         soit nécessaire (voir le commentaire sur .table-scroll plus bas). -->
+    <ScrollViewer>
+      <!-- Contrairement à .page d'origine (largeur maximale ContentMax,
+           centrée), le tableau occupe toute la largeur disponible en
+           permanence — décision produit du 2026-09-19, même raisonnement que
+           ElevesNouveauView : un tableau de données profite de tout l'écran,
+           et ne doit surtout pas rétrécir quand une ligne est consultée. -->
+      <Border>
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                   ConverterParameter="Space8,Space6,Space24" />
+        </Border.Padding>
+        <StackPanel>
 
         <!-- .page-header (eleves.html:78-87) -->
         <controls:PageHeader Title="Élèves">
@@ -118,21 +141,26 @@
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-              <Button Classes="secondary">
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                  <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
-                  <TextBlock Text="Importer" />
-                </StackPanel>
-              </Button>
-              <!-- "Inscrire un élève" : absent de la maquette d'origine
-                   (aucun écran d'inscription n'y existait), AJOUTÉ à la
-                   demande de l'utilisateur — voir le commentaire de tête
-                   d'InscriptionsNouveauViewModel. -->
-              <Button Classes="secondary" Command="{Binding NaviguerVersNouvelleInscriptionCommand}">
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                  <controls:Icon Data="{DynamicResource IconLayers}" Size="{DynamicResource IconSm}" />
-                  <TextBlock Text="Inscrire un élève" />
-                </StackPanel>
+              <Button Classes="ghost icon" ToolTip.Tip="Plus d'actions">
+                <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel>
+                      <Button Classes="dropdown-item">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconUpload}" />
+                          <TextBlock Text="Importer" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Command="{Binding NaviguerVersNouvelleInscriptionCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconLayers}" />
+                          <TextBlock Text="Inscrire un élève" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
               </Button>
               <Button Classes="primary" Command="{Binding NaviguerVersNouvelEleveCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -145,7 +173,7 @@
         </controls:PageHeader>
 
         <!-- .table-toolbar (eleves.html:90-101) -->
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"
@@ -174,45 +202,40 @@
             </controls:Icon>
           </Grid>
 
-          <Button Grid.Column="1" Classes="secondary sm">
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <controls:Icon Data="{DynamicResource IconFilter}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="Filtrer" />
-            </StackPanel>
-          </Button>
+          <!-- Segmented control de statut (Task 3, remplace les 2 chips
+               décoratives "Cycle : Secondaire" / "Statut : Actif" ainsi que
+               les boutons "Filtrer" et de densité, tous purement inertes :
+               voir Resources/Controls/Segmented.axaml pour le style
+               "segment" et Converters/EnumEgalConverter.cs pour le pilotage
+               d'un seul FiltreStatut par 3 RadioButton du même GroupName. -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="1">
+            <RadioButton GroupName="FiltreStatut" Classes="segment" Content="Tous"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutEleve.Tous}}" />
+            <RadioButton GroupName="FiltreStatut" Classes="segment" Content="Actifs"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutEleve.Actifs}}" />
+            <RadioButton GroupName="FiltreStatut" Classes="segment" Content="Inactifs"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutEleve.Inactifs}}" />
+          </StackPanel>
 
           <!-- .table-toolbar-spacer (eleves.html:96) : la colonne étoile du
                Grid ci-dessus en tient déjà lieu, rien à poser dedans. -->
 
           <TextBlock Grid.Column="3" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
-
-          <!-- Bouton de densité (eleves.html:99, aria-pressed="true") :
-               "visuellement actif" au sens de la tâche -> fond
-               SurfaceSunkenBrush posé par-dessus la variante "secondary"
-               (dont le fond par défaut est SurfaceBrush), sans aucune
-               bascule de densité réelle derrière (inerte, comme le permet
-               explicitement l'énoncé). -->
-          <Button Grid.Column="4" Classes="secondary sm icon"
-                  Background="{DynamicResource SurfaceSunkenBrush}"
-                  ToolTip.Tip="Densité confortable">
-            <controls:Icon Data="{DynamicResource IconAttendance}" Size="{DynamicResource IconSm}" />
-          </Button>
         </Grid>
 
-        <!-- .table-filters (eleves.html:103-106) : purement local, aucun
-             rapport avec le chargement Api ci-dessous — fusion du câblage
-             réel de l'ami avec ces 2 chips déjà construites. -->
-        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+        <!-- Bandeau "Filtré par classe : X" (2026-09-20), quand la
+             navigation vient du bouton "Voir les élèves" d'une classe (voir
+             ContexteFiltreClasseEleves) — Chip.Retire relayé en code-behind
+             vers RetirerFiltreClasseCommand (ElevesListeView.axaml.cs), même
+             patron que l'ancienne chip de statut d'EnseignantsListeView. -->
+        <StackPanel Orientation="Horizontal" IsVisible="{Binding FiltreClasseActif}">
           <StackPanel.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"
                      ConverterParameter="Space3" />
           </StackPanel.Margin>
-          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreCycleVisible}" Retire="SurRetraitFiltreCycle">
-            <TextBlock Text="Cycle : Secondaire" />
-          </controls:Chip>
-          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreStatutVisible}" Retire="SurRetraitFiltreStatut">
-            <TextBlock Text="Statut : Actif" />
+          <controls:Chip IsRemovable="True" Retire="SurRetraitFiltreClasse">
+            <TextBlock Text="{Binding FiltreClasseNom, StringFormat='Filtré par classe : {0}'}" />
           </controls:Chip>
         </StackPanel>
 
@@ -231,6 +254,56 @@
                               Icon="{DynamicResource IconAlertCircle}"
                               Title="Impossible de charger les élèves"
                               Text="{Binding ErreurChargement}" />
+
+        <!-- Bloc "Élèves archivés récemment" (Task 5) : indépendant du
+             segmented control de statut (visible même en "Actifs", voir
+             ElevesListeViewModel.AppliquerFiltre) — permet de réactiver un
+             élève en un clic sans changer de filtre. WarnTintBrush/WarnBrush
+             ici à dessein (contrairement à Task 2 sur la teinte d'avatar,
+             purement décorative) : ce bloc EST une vraie alerte d'attention. -->
+        <Border IsVisible="{Binding ElevesArchivesRecemment.Count}"
+                Classes="card"
+                Background="{DynamicResource WarnTintBrush}"
+                BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource RadiusCard}">
+          <Border.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </Border.Margin>
+          <Border.Padding>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+          </Border.Padding>
+          <StackPanel Spacing="{DynamicResource Space2}">
+            <Button Classes="ghost" Command="{Binding BasculerBlocAttentionCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconAlertCircle}" Foreground="{DynamicResource WarnBrush}" />
+                <TextBlock Text="{Binding ElevesArchivesRecemment.Count, StringFormat='{}{0} élève(s) archivé(s) récemment'}" FontWeight="{DynamicResource WeightSemibold}" />
+                <controls:Icon Data="{DynamicResource IconChevronDown}" />
+              </StackPanel>
+            </Button>
+            <ItemsControl x:Name="ListeAttention" IsVisible="{Binding BlocAttentionDeplie}"
+                          ItemsSource="{Binding ElevesArchivesRecemment}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:EleveLigne">
+                  <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,4">
+                    <Border Grid.Column="0" Classes="avatar avatar-sm"
+                            Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
+                            Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
+                      <TextBlock Text="{Binding Initiales}" />
+                    </Border>
+                    <TextBlock Grid.Column="1" Text="{Binding Nom}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <controls:Spinner Grid.Column="2" IsVisible="{Binding EstEnCoursDeReactivation}" />
+                    <Button Grid.Column="2" Classes="ghost sm"
+                            IsVisible="{Binding !EstEnCoursDeReactivation}"
+                            Command="{Binding ((vm:ElevesListeViewModel)DataContext).ReactiverCommand, ElementName=ListeAttention}"
+                            CommandParameter="{Binding}"
+                            Content="Réactiver" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
 
         <!-- .table-scroll (eleves.html:108, design-system.css:451) -->
         <Border IsVisible="{Binding EstPret}"
@@ -304,7 +377,8 @@
                  commentaire de tête de PerformanceListeTests.cs, la garde
                  anti-régression permanente de cette décision. -->
             <ListBox x:Name="ListeEleves"
-                     ItemsSource="{Binding Lignes}"
+                     ItemsSource="{Binding LignesAffichees}"
+                     SelectedItem="{Binding LigneConsultee, Mode=TwoWay}"
                      ItemContainerTheme="{StaticResource ConteneurLigneEleve}"
                      Background="Transparent"
                      BorderThickness="0"
@@ -348,7 +422,11 @@
                           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
                         </Border.Padding>
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-                          <Border Classes="avatar avatar-sm">
+                          <Border Classes="avatar avatar-sm"
+                                  Classes.teinte-0="{Binding EstTeinte0}"
+                                  Classes.teinte-1="{Binding EstTeinte1}"
+                                  Classes.teinte-2="{Binding EstTeinte2}"
+                                  Classes.teinte-3="{Binding EstTeinte3}">
                             <TextBlock Text="{Binding Initiales}" />
                           </Border>
                           <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
@@ -376,19 +454,28 @@
                           <Button.Flyout>
                             <Flyout>
                               <StackPanel>
-                                <Button Classes="dropdown-item">
+                                <!-- Voir la fiche/Modifier/Carte scolaire : même patron
+                                     qu'Archiver ci-dessous (ElementName + cast du
+                                     DataContext, requis dans un Popup de Flyout). -->
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:ElevesListeViewModel)DataContext).VoirLaFicheCommand, ElementName=ListeEleves}"
+                                        CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconUsers}" />
                                     <TextBlock Text="Voir la fiche" />
                                   </StackPanel>
                                 </Button>
-                                <Button Classes="dropdown-item">
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:ElevesListeViewModel)DataContext).ModifierEleveCommand, ElementName=ListeEleves}"
+                                        CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconEdit}" />
                                     <TextBlock Text="Modifier" />
                                   </StackPanel>
                                 </Button>
-                                <Button Classes="dropdown-item">
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:ElevesListeViewModel)DataContext).VoirCarteScolaireCommand, ElementName=ListeEleves}"
+                                        CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconIdCard}" />
                                     <TextBlock Text="Carte scolaire" />
@@ -517,7 +604,101 @@
           </Grid>
         </Border>
 
-      </StackPanel>
-    </Border>
-  </ScrollViewer>
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+
+    <!-- Voile de fond (scrim) : assombrit le tableau pendant la
+           consultation, comme n'importe quel overlay/modal — mais SANS
+           bloquer le clavier ni voler le focus de la ListBox (contrairement
+           à une vraie boîte de dialogue modale ouverte via ServiceModal/
+           ModalHost) : les flèches ↑/↓ continuent de faire défiler le volet
+           d'une ligne à l'autre pendant que le voile reste affiché, ce
+           qu'une modale centrée bloquante interdirait. Un Button plutôt
+           qu'un Border : seul un ICommandSource capte un clic sans
+           code-behind, et un Border seul n'est cliquable en MVVM pur qu'au
+           prix d'un comportement attaché dédié — inutile ici.
+
+           Height="NaN" indispensable : le ControlTheme implicite de Button
+           (Resources/Controls/Button.axaml) impose Height=ControlH (38px) à
+           TOUT Button sans classe — une valeur explicite l'emporte toujours
+           sur VerticalAlignment="Stretch", qui ne s'applique que si Height
+           reste Auto/NaN. Sans ce reset, le voile ne couvrait qu'une bande
+           de 38px au lieu de tout le tableau (trouvé au contrôle visuel). -->
+      <Button IsVisible="{Binding LigneConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Command="{Binding FermerConsultationCommand}"
+              Background="{DynamicResource OverlayScrimBrush}"
+              BorderThickness="0" CornerRadius="0" Padding="0"
+              Height="NaN"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <Button.Transitions>
+          <Transitions>
+            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
+          </Transitions>
+        </Button.Transitions>
+      </Button>
+
+      <!-- Volet de consultation (Task 6, restructuré en overlay flottant le
+           2026-09-19 : ancré à droite par-dessus le tableau plutôt que dans
+           une 2e colonne de Grid qui le rétrécissait). S'ouvre en cliquant
+           une ligne de ListeEleves (ou en naviguant au clavier ↑/↓ une fois
+           le focus sur la liste — ListBox.SelectedItem lié en TwoWay à
+           LigneConsultee), montre l'identité réelle de la ligne consultée,
+           et permet d'archiver/réactiver (mêmes commandes que le menu "…"
+           de la ligne et le bloc "Élèves archivés récemment") ou d'ouvrir la
+           fiche complète (ElevesFicheView, via ContexteFicheEleve + la route
+           "eleves-fiche" déjà enregistrée dans MainViewModel). Échap referme
+           (même commande que le voile et le bouton "X"), sans quitter
+           l'écran — see KeyBindings ci-dessous. -->
+      <Border Width="{DynamicResource FicheVoletW}"
+              HorizontalAlignment="Right"
+              IsVisible="{Binding LigneConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Background="{DynamicResource SurfaceBrush}"
+              BorderBrush="{DynamicResource LineBrush}"
+              BorderThickness="1,0,0,0"
+              BoxShadow="{DynamicResource ShadowFloat}">
+        <Border.KeyBindings>
+          <KeyBinding Gesture="Escape" Command="{Binding FermerConsultationCommand}" />
+        </Border.KeyBindings>
+        <Border.Transitions>
+          <Transitions>
+            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
+          </Transitions>
+        </Border.Transitions>
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space5,Space4" />
+        </Border.Padding>
+        <!-- DataContext="{Binding LigneConsultee}" : tous les bindings
+             simples ci-dessous (Nom, Matricule, Initiales, EstActif...)
+             visent directement l'EleveLigne consultée. Les Command
+             remontent explicitement au DataContext du UserControl
+             (ElevesListeViewModel) via $parent[UserControl] — ce volet
+             n'est pas dans un Popup/NameScope séparé (contrairement au
+             Flyout des lignes ou du bloc attention), donc un simple $parent
+             suffit, pas besoin d'ElementName. -->
+        <StackPanel Spacing="{DynamicResource Space4}" DataContext="{Binding LigneConsultee}">
+          <Button Classes="ghost icon sm" HorizontalAlignment="Right"
+                  Command="{Binding $parent[UserControl].((vm:ElevesListeViewModel)DataContext).FermerConsultationCommand}">
+            <controls:Icon Data="{DynamicResource IconX}" />
+          </Button>
+          <Border Classes="avatar avatar-lg" HorizontalAlignment="Center"
+                  Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
+                  Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
+            <TextBlock Text="{Binding Initiales}" />
+          </Border>
+          <TextBlock Text="{Binding Nom}" Classes="text-card-title" HorizontalAlignment="Center" />
+          <TextBlock Text="{Binding Matricule}" Classes="small muted" HorizontalAlignment="Center" />
+          <controls:Badge HorizontalAlignment="Center" Classes.success="{Binding EstActif}" Classes.danger="{Binding EstInactif}" Content="{Binding StatutLibelle}" />
+          <Button Classes="primary" HorizontalAlignment="Stretch" Content="Ouvrir la fiche complète"
+                  Command="{Binding $parent[UserControl].((vm:ElevesListeViewModel)DataContext).OuvrirFicheCompleteCommand}" />
+          <Button Classes="ghost destructive" HorizontalAlignment="Stretch" IsVisible="{Binding EstActif}" Content="Archiver"
+                  Command="{Binding $parent[UserControl].((vm:ElevesListeViewModel)DataContext).ArchiverCommand}"
+                  CommandParameter="{Binding}" />
+          <Button Classes="ghost" HorizontalAlignment="Stretch" IsVisible="{Binding EstInactif}" Content="Réactiver"
+                  Command="{Binding $parent[UserControl].((vm:ElevesListeViewModel)DataContext).ReactiverCommand}"
+                  CommandParameter="{Binding}" />
+        </StackPanel>
+      </Border>
+  </Grid>
 </UserControl>

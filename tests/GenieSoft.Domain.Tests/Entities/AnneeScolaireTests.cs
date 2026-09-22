@@ -53,4 +53,54 @@ public class AnneeScolaireTests
         Assert.Equal(debut.Ticks, annee.DateDebut.Ticks);
         Assert.Equal(fin.Ticks, annee.DateFin.Ticks);
     }
+
+    [Fact]
+    public void Modifier_met_a_jour_le_libelle_et_les_dates()
+    {
+        var annee = new AnneeScolaire(Guid.NewGuid(), "2026-2027",
+            new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2027, 6, 30, 0, 0, 0, DateTimeKind.Utc));
+        var nouveauDebut = new DateTime(2026, 9, 15, 0, 0, 0, DateTimeKind.Utc);
+        var nouveauFin = new DateTime(2027, 7, 15, 0, 0, 0, DateTimeKind.Utc);
+        var maintenant = DateTime.UtcNow;
+
+        annee.Modifier("2026-2027 (révisée)", nouveauDebut, nouveauFin, maintenant);
+
+        Assert.Equal("2026-2027 (révisée)", annee.Libelle);
+        Assert.Equal(nouveauDebut, annee.DateDebut);
+        Assert.Equal(nouveauFin, annee.DateFin);
+        Assert.Equal(maintenant, annee.DateModification);
+    }
+
+    [Fact]
+    public void Modifier_refuse_un_libelle_vide()
+    {
+        var annee = new AnneeScolaire(Guid.NewGuid(), "2026-2027",
+            new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2027, 6, 30, 0, 0, 0, DateTimeKind.Utc));
+
+        Assert.Throws<DomainException>(() => annee.Modifier("", annee.DateDebut, annee.DateFin, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Modifier_refuse_une_date_de_fin_anterieure_ou_egale_a_la_date_de_debut()
+    {
+        var debut = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+        var annee = new AnneeScolaire(Guid.NewGuid(), "2026-2027", debut, new DateTime(2027, 6, 30, 0, 0, 0, DateTimeKind.Utc));
+
+        Assert.Throws<DomainException>(() => annee.Modifier("2026-2027", debut, debut, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void MarquerSupprime_archive_l_annee_scolaire()
+    {
+        var annee = new AnneeScolaire(Guid.NewGuid(), "2026-2027",
+            new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2027, 6, 30, 0, 0, 0, DateTimeKind.Utc));
+        var utilisateurId = Guid.NewGuid();
+        var maintenant = DateTime.UtcNow;
+
+        annee.MarquerSupprime(utilisateurId, maintenant);
+
+        Assert.True(annee.EstSupprime);
+        Assert.Equal(maintenant, annee.SupprimeLe);
+        Assert.Equal(utilisateurId, annee.SupprimeParId);
+    }
 }

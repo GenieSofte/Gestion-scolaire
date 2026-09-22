@@ -55,8 +55,11 @@
 
     <!-- Reste de la page : défile, sauf la barre d'action ci-dessus. -->
     <ScrollViewer>
-      <!-- .page (design-system.css:190-194), même gabarit qu'ElevesNouveauView. -->
-      <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <!-- Contrairement à .page d'origine (largeur maximale ContentMax,
+           centrée), la page occupe toute la largeur disponible en
+           permanence — même décision produit qu'ElevesNouveauView/
+           ClassesNouveauView (2026-09-20). -->
+      <Border>
         <Border.Padding>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
@@ -80,10 +83,13 @@
               <TextBlock Classes="card-title" Text="Identité et affectation" />
 
               <!-- Grid.form-grid (Resources/Utilitaires.axaml:158, comportement
-                   attaché GrilleFormulaire) : 6 champs, 2 colonnes × 3 rangées.
-                   Margin haut Space4, même raisonnement qu'ElevesNouveauView
-                   (h2 a margin:0, seule source d'espacement disponible). -->
-              <Grid Classes="form-grid">
+                   attaché GrilleFormulaire) : 6 champs, auto-flow jusqu'à 4
+                   colonnes (ColonnesMax, même incantation que
+                   ClassesNouveauView, 2026-09-20) au lieu des 2 colonnes
+                   fixes d'origine. Margin haut Space4, même raisonnement
+                   qu'ElevesNouveauView (h2 a margin:0, seule source
+                   d'espacement disponible). -->
+              <Grid Classes="form-grid" controls:GrilleFormulaire.ColonnesMax="4">
                 <Grid.Margin>
                   <Binding RelativeSource="{RelativeSource Self}"
                            Converter="{StaticResource RessourceEnMargeHaute}"

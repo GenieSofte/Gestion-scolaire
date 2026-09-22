@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using GenieSoft.Api.Controllers;
 using GenieSoft.Application.Amorcage.Commands.AmorcerEtablissement;
 using GenieSoft.Application.Utilisateurs.Commands.AuthentifierUtilisateur;
 using GenieSoft.Application.Utilisateurs.Queries.ObtenirUtilisateurs;
@@ -90,6 +91,61 @@ public class UtilisateursControllerTests
 
         Assert.Single(utilisateurs!);
         Assert.Equal("admin.isolationA", utilisateurs![0].NomUtilisateur);
+    }
+
+    [Fact]
+    public async Task ChangerMonMotDePasse_reussit_avec_le_bon_mot_de_passe_actuel()
+    {
+        var client = _fabrique.CreateClient();
+        var requeteAmorcage = new HttpRequestMessage(HttpMethod.Post, "/api/amorcage/etablissement")
+        {
+            Content = JsonContent.Create(new AmorcerEtablissementCommand(
+                "NE", "École mdpok", GenieSoft.Domain.Enums.Secteur.Public, "admin.mdpok", "MotDePasseSolide123!", "Administrateur de Test"))
+        };
+        requeteAmorcage.Headers.Add("X-Cle-Amorcage", GenieSoftApiFactory.CleAmorcageDeTest);
+        var reponseAmorcage = await client.SendAsync(requeteAmorcage);
+        reponseAmorcage.EnsureSuccessStatusCode();
+        var etablissement = await reponseAmorcage.Content.ReadFromJsonAsync<AmorcerEtablissementResult>();
+
+        var reponseLoginInitial = await client.PostAsJsonAsync("/api/auth/login",
+            new AuthentifierUtilisateurCommand("admin.mdpok", "MotDePasseSolide123!", etablissement!.EtablissementId));
+        reponseLoginInitial.EnsureSuccessStatusCode();
+        var resultatLoginInitial = await reponseLoginInitial.Content.ReadFromJsonAsync<AuthentifierUtilisateurResult>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", resultatLoginInitial!.Token);
+
+        var reponse = await client.PostAsJsonAsync("/api/utilisateurs/moi/mot-de-passe",
+            new ChangerMotDePasseRequeteApi("MotDePasseSolide123!", "NouveauMotDePasseSolide456!"));
+        Assert.Equal(HttpStatusCode.NoContent, reponse.StatusCode);
+
+        // Le nouveau mot de passe permet une vraie connexion.
+        var clientNouvelleConnexion = _fabrique.CreateClient();
+        var reponseLogin = await clientNouvelleConnexion.PostAsJsonAsync("/api/auth/login",
+            new AuthentifierUtilisateurCommand("admin.mdpok", "NouveauMotDePasseSolide456!", etablissement.EtablissementId));
+        Assert.Equal(HttpStatusCode.OK, reponseLogin.StatusCode);
+    }
+
+    [Fact]
+    public async Task ChangerMonMotDePasse_refuse_un_mauvais_mot_de_passe_actuel()
+    {
+        var client = _fabrique.CreateClient();
+        var jeton = await ObtenirJetonAdministrateurAsync(client, "mdperreur");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jeton);
+
+        var reponse = await client.PostAsJsonAsync("/api/utilisateurs/moi/mot-de-passe",
+            new ChangerMotDePasseRequeteApi("MauvaisMotDePasse123!", "NouveauMotDePasseSolide456!"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, reponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task ChangerMonMotDePasse_retourne_401_sans_jeton()
+    {
+        var client = _fabrique.CreateClient();
+
+        var reponse = await client.PostAsJsonAsync("/api/utilisateurs/moi/mot-de-passe",
+            new ChangerMotDePasseRequeteApi("Actuel123456789!", "Nouveau123456789!"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, reponse.StatusCode);
     }
 
     private static string FabriquerJetonSansPermission()

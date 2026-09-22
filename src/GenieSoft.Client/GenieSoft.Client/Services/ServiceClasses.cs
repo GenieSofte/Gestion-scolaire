@@ -28,12 +28,17 @@ public enum TypeEnseignementApi
 /// <summary>Une classe telle que renvoyée par GET /api/classes (voir backend/README.md, section Classes).</summary>
 public sealed record ClasseApiDto(
     Guid Id, string Nom, Guid NiveauClasseId, Guid? FiliereId, Guid AnneeScolaireId,
-    int? Capacite, CycleApi Cycle, TypeEnseignementApi TypeEnseignement);
+    int? Capacite, CycleApi Cycle, TypeEnseignementApi TypeEnseignement, string? Salle);
 
 /// <summary>Corps de la requête POST /api/classes (voir backend/README.md, section Classes).</summary>
 public sealed record CreerClasseApiRequest(
     string Nom, Guid NiveauClasseId, Guid AnneeScolaireId,
-    CycleApi Cycle, TypeEnseignementApi TypeEnseignement, Guid? FiliereId, int? Capacite);
+    CycleApi Cycle, TypeEnseignementApi TypeEnseignement, Guid? FiliereId, int? Capacite, string? Salle);
+
+/// <summary>Corps de la requête PUT /api/classes/{id}. Niveau, année scolaire,
+/// filière et type d'enseignement n'en font pas partie : attributs
+/// structurels, pas descriptifs (voir Classe.Modifier côté domaine).</summary>
+public sealed record ModifierClasseApiRequest(string Nom, CycleApi Cycle, int? Capacite, string? Salle);
 
 /// <summary>Appelle les endpoints de gestion des classes de l'Api GénieSoft.</summary>
 public sealed class ServiceClasses : ServiceApiBase, IClasseRepository
@@ -67,5 +72,20 @@ public sealed class ServiceClasses : ServiceApiBase, IClasseRepository
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+
+    /// <summary>Modifie une classe existante (nom, cycle, effectif maximum, salle habituelle).</summary>
+    /// <param name="classeId">Identifiant de la classe à modifier.</param>
+    /// <param name="requete">Les données mises à jour de la classe.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Put, $"api/classes/{classeId}");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
 }

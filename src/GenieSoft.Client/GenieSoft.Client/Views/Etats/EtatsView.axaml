@@ -38,18 +38,13 @@
              pas posé (StackPanel.Spacing du gabarit ignore un enfant
              IsVisible=False, voir EnTetePage.axaml) — omettre le bloc
              Eyebrow suffit, aucun contournement nécessaire. Sous-titre
-             text-small (:81) en TextBlock séparé, même solution que
-             Statistiques/F6 (PageHeader n'expose pas de sous-titre natif,
-             Controls/PageHeader.cs : Title/Eyebrow/Actions seulement). -->
-        <StackPanel>
-          <StackPanel.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space6" />
-          </StackPanel.Margin>
-          <controls:PageHeader Title="États limites" />
-          <TextBlock Classes="small" Text="Ce que voit l'utilisateur quand une page ne peut pas afficher son contenu normal." />
-        </StackPanel>
+             text-small (:81) porté par le slot PageHeader.Subtitle (refonte
+             Paramètres, 2026-09-21). -->
+        <controls:PageHeader Title="États limites">
+          <controls:PageHeader.Subtitle>
+            <TextBlock Classes="small" Text="Ce que voit l'utilisateur quand une page ne peut pas afficher son contenu normal." />
+          </controls:PageHeader.Subtitle>
+        </controls:PageHeader>
 
         <!-- .tabs (:85-91), 5 onglets — même ControlTheme x:Type TabControl
              qu'ElevesFicheView (5 onglets)/PresencesView (2 onglets). -->

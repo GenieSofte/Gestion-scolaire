@@ -7,20 +7,23 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>DateNaissance/Sexe : ajoutés au lot 3e (Statistiques) pour les
-/// calculs de tranches d'âge et de répartition par sexe. Le serveur
-/// (GET /api/eleves) ne renvoie pas encore ces deux champs — sans
-/// conséquence, ServiceEleves (HTTP) n'est appelé par aucun écran câblé
-/// depuis la fin du lot 3b (voir le plan du lot 3e, Task 1).</summary>
+/// <summary>Un élève tel que renvoyé par GET /api/eleves (voir backend/README.md, section Élèves).
+/// Sexe/DateNaissance sont optionnels en fin de liste (défaut null) pour ne
+/// pas casser les nombreux sites d'appel positionnels existants — restitués
+/// depuis le 2026-09-20 (débloque Statistiques : Sexe/DateNaissance étaient
+/// déjà capturés à la création mais jamais relus).</summary>
 public sealed record EleveApiDto(
     Guid Id, string NumeroMatricule, string Prenom, string Nom, Guid StatutEleveId, bool Actif,
-    DateTime DateNaissance, string? Sexe);
+    string? Sexe = null, DateTime? DateNaissance = null);
 
 /// <summary>Corps de la requête POST /api/eleves (voir backend/README.md, section Élèves).</summary>
 public sealed record CreerEleveApiRequest(string NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe);
 
 /// <summary>Corps de la requête POST /api/eleves/{id}/changer-statut.</summary>
 public sealed record ChangerStatutEleveApiRequest(Guid NouveauStatutId);
+
+/// <summary>Corps de la requête PUT /api/eleves/{id}.</summary>
+public sealed record ModifierEleveApiRequest(string Prenom, string Nom, DateTime DateNaissance, string? Sexe);
 
 /// <summary>Appelle les endpoints de gestion des élèves de l'Api GénieSoft.</summary>
 public sealed class ServiceEleves : ServiceApiBase, IEleveRepository
@@ -65,6 +68,21 @@ public sealed class ServiceEleves : ServiceApiBase, IEleveRepository
     {
         using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, $"api/eleves/{eleveId}/changer-statut");
         httpRequete.Content = JsonContent.Create(new ChangerStatutEleveApiRequest(nouveauStatutId));
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    /// <summary>Modifie l'identité (Prénom/Nom/Date de naissance/Sexe) d'un élève de l'établissement du poste courant.</summary>
+    /// <param name="eleveId">Identifiant de l'élève.</param>
+    /// <param name="requete">Les nouvelles données de l'élève.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Put, $"api/eleves/{eleveId}");
+        httpRequete.Content = JsonContent.Create(requete);
         using var reponse = await Http.SendAsync(httpRequete, ct);
 
         if (!reponse.IsSuccessStatusCode)

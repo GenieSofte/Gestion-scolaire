@@ -1,6 +1,8 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.Enseignants.Commands.ChangerStatutActifEnseignant;
 using GenieSoft.Application.Enseignants.Commands.CreerEnseignant;
+using GenieSoft.Application.Enseignants.Commands.ModifierEnseignant;
 using GenieSoft.Application.Enseignants.Queries.ObtenirEnseignants;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -47,6 +49,38 @@ public sealed class EnseignantsController : ControllerBase
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
+
+    /// <summary>Modifie le profil d'un enseignant existant (identité, contact, qualification, statut).
+    /// Retourne 404 si l'enseignant n'existe pas dans l'établissement courant. Requiert la permission "enseignant.modifier".</summary>
+    /// <param name="id">Identifiant de l'enseignant à modifier.</param>
+    /// <param name="requete">Les données mises à jour de l'enseignant.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>Pas de contenu en cas de succès.</returns>
+    [HttpPut("{id:guid}")]
+    [RequierPermission("enseignant.modifier")]
+    public async Task<IActionResult> Modifier(Guid id, ModifierEnseignantRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new ModifierEnseignantCommand(
+            _utilisateurCourant.EtablissementId!.Value, id, requete.Prenom, requete.Nom, requete.StatutEnseignantId,
+            requete.Sexe, requete.Telephone, requete.Qualification, requete.Specialite);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
+
+    /// <summary>Active ou désactive un enseignant. Retourne 404 si l'enseignant n'existe pas dans
+    /// l'établissement courant. Requiert la permission "enseignant.desactiver".</summary>
+    /// <param name="id">Identifiant de l'enseignant.</param>
+    /// <param name="requete">Le nouveau statut actif/inactif.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>Pas de contenu en cas de succès.</returns>
+    [HttpPut("{id:guid}/statut")]
+    [RequierPermission("enseignant.desactiver")]
+    public async Task<IActionResult> ChangerStatut(Guid id, ChangerStatutActifEnseignantRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new ChangerStatutActifEnseignantCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Actif);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
 }
 
 /// <summary>Corps de la requête pour créer un enseignant.</summary>
@@ -61,3 +95,10 @@ public sealed class EnseignantsController : ControllerBase
 public sealed record CreerEnseignantRequeteApi(
     string Prenom, string Nom, Guid StatutEnseignantId,
     string? CodeEnseignant, string? Sexe, string? Telephone, string? Qualification, string? Specialite);
+
+/// <summary>Corps de la requête pour modifier un enseignant.</summary>
+public sealed record ModifierEnseignantRequeteApi(
+    string Prenom, string Nom, Guid StatutEnseignantId, string? Sexe, string? Telephone, string? Qualification, string? Specialite);
+
+/// <summary>Corps de la requête pour activer/désactiver un enseignant.</summary>
+public sealed record ChangerStatutActifEnseignantRequeteApi(bool Actif);

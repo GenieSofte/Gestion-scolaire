@@ -61,6 +61,12 @@
   <x:Double x:Key="FormW">360</x:Double>
   <x:Double x:Key="ModalW">480</x:Double>
   <x:Double x:Key="ModalWLg">640</x:Double>
+  <!-- Largeur du volet de consultation d'ElevesListeView.axaml (Task 6) —
+       colonne "Auto" du Grid 2 colonnes de la page, visible seulement quand
+       ElevesListeViewModel.LigneConsultee n'est pas null. Vit ici, et non
+       dans Theme.Light/Dark.axaml ou Utilitaires.axaml, comme ModalW/ModalWLg
+       ci-dessus : c'est une dimension pure, identique dans les deux thèmes. -->
+  <x:Double x:Key="FicheVoletW">360</x:Double>
   <x:Double x:Key="DropdownWMin">200</x:Double>
   <x:Double x:Key="PaletteW">560</x:Double>
   <x:Double x:Key="PaletteListMaxH">360</x:Double>

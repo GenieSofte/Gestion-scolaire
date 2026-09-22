@@ -41,6 +41,15 @@
                  (Resources/Text.axaml) plutôt que TextXl/WeightSemibold
                  reposés à la main. -->
             <TextBlock Classes="page-title" Text="{TemplateBinding Title}" />
+            <!-- Sous-titre (ajouté lors de la refonte Paramètres,
+                 2026-09-21) : ContentPresenter plutôt que TextBlock, pour
+                 accepter aussi bien une chaîne simple qu'un TextBlock
+                 pré-stylé (l'appelant garde le contrôle des Classes/wrap).
+                 Invisible et sans marge quand nul, comme Eyebrow. -->
+            <ContentPresenter Content="{TemplateBinding Subtitle}"
+                               TextElement.FontSize="{DynamicResource TextSm}"
+                               TextElement.Foreground="{DynamicResource InkMutedBrush}"
+                               IsVisible="{TemplateBinding Subtitle, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
           <ContentPresenter Grid.Column="1"
                              Content="{TemplateBinding Actions}"

@@ -13,4 +13,6 @@ public interface IMatiereRepository
 {
     Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct);
     Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct);
+    Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct);
+    Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct);
 }

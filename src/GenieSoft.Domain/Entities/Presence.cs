@@ -50,4 +50,11 @@ public sealed class Presence : EntiteEtablissement
         JustificationStatut = nouveauStatut;
         MarquerModifie(maintenant);
     }
+
+    public void Modifier(StatutPresence nouveauStatut, Guid? motifAbsenceId, DateTime maintenant)
+    {
+        Statut = nouveauStatut;
+        MotifAbsenceId = motifAbsenceId;
+        MarquerModifie(maintenant);
+    }
 }
