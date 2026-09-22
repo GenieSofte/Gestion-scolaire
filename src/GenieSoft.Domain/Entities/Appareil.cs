@@ -19,6 +19,8 @@ public sealed class Appareil : EntiteEtablissement
             throw new DomainException("Le nom de l'appareil est obligatoire.");
         if (string.IsNullOrWhiteSpace(typeAppareil))
             throw new DomainException("Le type d'appareil est obligatoire.");
+        Garde.Longueur(nomAppareil, 150, "Le nom de l'appareil");
+        Garde.Longueur(typeAppareil, 50, "Le type d'appareil");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

@@ -31,4 +31,19 @@ public class FiliereTests
     {
         Assert.Throws<DomainException>(() => new Filiere(Guid.NewGuid(), "Série C", Guid.Empty));
     }
+
+    [Fact]
+    public void Constructeur_accepte_un_nom_de_exactement_150_caracteres()
+    {
+        var nom = new string('a', 150);
+        var filiere = new Filiere(Guid.NewGuid(), nom, Guid.NewGuid());
+        Assert.Equal(nom, filiere.Nom);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_de_151_caracteres()
+    {
+        var nom = new string('a', 151);
+        Assert.Throws<DomainException>(() => new Filiere(Guid.NewGuid(), nom, Guid.NewGuid()));
+    }
 }

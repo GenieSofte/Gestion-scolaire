@@ -17,6 +17,7 @@ public sealed class AnneeScolaire : EntiteEtablissement
     {
         if (string.IsNullOrWhiteSpace(libelle))
             throw new DomainException("Le libellé de l'année scolaire est obligatoire.");
+        Garde.Longueur(libelle, 50, "Le libellé de l'année scolaire");
         if (dateFin <= dateDebut)
             throw new DomainException("La date de fin doit être postérieure à la date de début.");
 

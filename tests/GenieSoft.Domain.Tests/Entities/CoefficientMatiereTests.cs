@@ -41,4 +41,19 @@ public class CoefficientMatiereTests
         Assert.Throws<DomainException>(() => new CoefficientMatiere(Guid.NewGuid(), valide, valide, valide, 0));
         Assert.Throws<DomainException>(() => new CoefficientMatiere(Guid.NewGuid(), valide, valide, valide, -1));
     }
+
+    [Fact]
+    public void Constructeur_accepte_un_coefficient_de_exactement_999_99()
+    {
+        var valide = Guid.NewGuid();
+        var coefficient = new CoefficientMatiere(Guid.NewGuid(), valide, valide, valide, 999.99m);
+        Assert.Equal(999.99m, coefficient.Coefficient);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_coefficient_de_1000()
+    {
+        var valide = Guid.NewGuid();
+        Assert.Throws<DomainException>(() => new CoefficientMatiere(Guid.NewGuid(), valide, valide, valide, 1000m));
+    }
 }

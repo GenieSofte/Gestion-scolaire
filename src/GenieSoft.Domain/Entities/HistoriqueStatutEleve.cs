@@ -28,6 +28,8 @@ public sealed class HistoriqueStatutEleve : EntiteEtablissement
             throw new DomainException("L'ancien statut est obligatoire.");
         if (string.IsNullOrWhiteSpace(nouveauStatut))
             throw new DomainException("Le nouveau statut est obligatoire.");
+        Garde.Longueur(ancienStatut, 50, "L'ancien statut");
+        Garde.Longueur(nouveauStatut, 50, "Le nouveau statut");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

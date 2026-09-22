@@ -47,4 +47,19 @@ public class GabaritBulletinTests
     {
         Assert.Throws<DomainException>(() => new GabaritBulletin("Test", null, null, null, false, systeme: false, etablissementId: null, false));
     }
+
+    [Fact]
+    public void Constructeur_accepte_un_nom_de_exactement_150_caracteres()
+    {
+        var nom = new string('a', 150);
+        var gabarit = new GabaritBulletin(nom, null, null, null, false, true, null, false);
+        Assert.Equal(nom, gabarit.Nom);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_de_151_caracteres()
+    {
+        var nom = new string('a', 151);
+        Assert.Throws<DomainException>(() => new GabaritBulletin(nom, null, null, null, false, true, null, false));
+    }
 }

@@ -50,4 +50,77 @@ public class HistoriqueScolaireTests
     {
         Assert.Throws<DomainException>(() => new HistoriqueScolaire(Guid.NewGuid(), Guid.Empty, "2024-2025", "École X", "CM2"));
     }
+
+    [Fact]
+    public void Constructeur_accepte_une_annee_scolaire_de_exactement_20_caracteres()
+    {
+        var valeur = new string('a', 20);
+        var historique = new HistoriqueScolaire(Guid.NewGuid(), Guid.NewGuid(), valeur, "École X", "CM2");
+        Assert.Equal(valeur, historique.AnneeScolaire);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_annee_scolaire_de_21_caracteres()
+    {
+        var valeur = new string('a', 21);
+        Assert.Throws<DomainException>(() => new HistoriqueScolaire(Guid.NewGuid(), Guid.NewGuid(), valeur, "École X", "CM2"));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_nom_etablissement_de_exactement_200_caracteres()
+    {
+        var valeur = new string('a', 200);
+        var historique = new HistoriqueScolaire(Guid.NewGuid(), Guid.NewGuid(), "2024-2025", valeur, "CM2");
+        Assert.Equal(valeur, historique.NomEtablissement);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_etablissement_de_201_caracteres()
+    {
+        var valeur = new string('a', 201);
+        Assert.Throws<DomainException>(() => new HistoriqueScolaire(Guid.NewGuid(), Guid.NewGuid(), "2024-2025", valeur, "CM2"));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_niveau_classe_de_exactement_50_caracteres()
+    {
+        var valeur = new string('a', 50);
+        var historique = new HistoriqueScolaire(Guid.NewGuid(), Guid.NewGuid(), "2024-2025", "École X", valeur);
+        Assert.Equal(valeur, historique.NiveauClasse);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_niveau_classe_de_51_caracteres()
+    {
+        var valeur = new string('a', 51);
+        Assert.Throws<DomainException>(() => new HistoriqueScolaire(Guid.NewGuid(), Guid.NewGuid(), "2024-2025", "École X", valeur));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_une_moyenne_generale_de_exactement_999_99()
+    {
+        var historique = new HistoriqueScolaire(Guid.NewGuid(), Guid.NewGuid(), "2024-2025", "École X", "CM2", moyenneGenerale: 999.99m);
+        Assert.Equal(999.99m, historique.MoyenneGenerale);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_moyenne_generale_de_1000()
+    {
+        Assert.Throws<DomainException>(() => new HistoriqueScolaire(Guid.NewGuid(), Guid.NewGuid(), "2024-2025", "École X", "CM2", moyenneGenerale: 1000m));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_une_decision_de_exactement_200_caracteres()
+    {
+        var valeur = new string('a', 200);
+        var historique = new HistoriqueScolaire(Guid.NewGuid(), Guid.NewGuid(), "2024-2025", "École X", "CM2", decision: valeur);
+        Assert.Equal(valeur, historique.Decision);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_decision_de_201_caracteres()
+    {
+        var valeur = new string('a', 201);
+        Assert.Throws<DomainException>(() => new HistoriqueScolaire(Guid.NewGuid(), Guid.NewGuid(), "2024-2025", "École X", "CM2", decision: valeur));
+    }
 }

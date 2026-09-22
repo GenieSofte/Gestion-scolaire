@@ -20,6 +20,7 @@ public sealed class AlerteAbsence : EntiteEtablissement
     {
         if (eleveId == Guid.Empty)
             throw new DomainException("L'élève est obligatoire.");
+        Garde.Longueur(message, 500, "Le message");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

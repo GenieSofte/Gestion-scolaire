@@ -34,6 +34,22 @@ public class AlerteAbsenceTests
     }
 
     [Fact]
+    public void Constructeur_accepte_un_message_de_exactement_500_caracteres()
+    {
+        var message = new string('a', 500);
+        var alerte = new AlerteAbsence(Guid.NewGuid(), Guid.NewGuid(), TypeAlerte.AbsencesRepetees, message: message);
+
+        Assert.Equal(message, alerte.Message);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_message_de_501_caracteres()
+    {
+        var message = new string('a', 501);
+        Assert.Throws<DomainException>(() => new AlerteAbsence(Guid.NewGuid(), Guid.NewGuid(), TypeAlerte.AbsencesRepetees, message: message));
+    }
+
+    [Fact]
     public void ChangerStatut_met_a_jour_le_statut()
     {
         var alerte = new AlerteAbsence(Guid.NewGuid(), Guid.NewGuid(), TypeAlerte.AbsencesRepetees);

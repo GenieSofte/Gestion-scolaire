@@ -37,6 +37,9 @@ public sealed class AutorisationSortie : EntiteEtablissement
             throw new DomainException("L'élève est obligatoire.");
         if (string.IsNullOrWhiteSpace(nomPersonneAutorisee))
             throw new DomainException("Le nom de la personne autorisée est obligatoire.");
+        Garde.Longueur(motif, 500, "Le motif");
+        Garde.Longueur(nomPersonneAutorisee, 150, "Le nom de la personne autorisée");
+        Garde.Longueur(telephonePersonneAutorisee, 30, "Le téléphone de la personne autorisée");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;
