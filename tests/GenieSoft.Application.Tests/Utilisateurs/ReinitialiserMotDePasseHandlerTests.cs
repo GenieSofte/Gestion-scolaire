@@ -1,6 +1,7 @@
 using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Utilisateurs.Commands.ReinitialiserMotDePasse;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using Moq;
@@ -13,7 +14,7 @@ public class ReinitialiserMotDePasseHandlerTests
     private static readonly DateTime Maintenant = new(2026, 9, 5, 10, 0, 0, DateTimeKind.Utc);
     private const string Temporaire = "MotDePasseTemporaire12!";
 
-    private static (ReinitialiserMotDePasseHandler handler, Utilisateur cible, Mock<IUnitOfWork> uow) Creer()
+    private static (ReinitialiserMotDePasseHandler handler, Utilisateur cible, Mock<IUnitOfWork> uow, Mock<IJournalAuditRepository> journalAudit) Creer()
     {
         var etab = Guid.NewGuid();
         var cible = new Utilisateur(etab, "b.cible", "hash-ancien", "Cible");
@@ -25,30 +26,41 @@ public class ReinitialiserMotDePasseHandlerTests
         hasher.Setup(h => h.Hacher(Temporaire)).Returns("hash-temporaire");
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(Maintenant);
+        var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
 
-        return (new ReinitialiserMotDePasseHandler(repo.Object, hasher.Object, horloge.Object, uow.Object), cible, uow);
+        return (new ReinitialiserMotDePasseHandler(repo.Object, hasher.Object, horloge.Object, journalAudit.Object, uow.Object), cible, uow, journalAudit);
     }
 
     [Fact]
     public async Task Handle_pose_le_hash_temporaire_exige_un_changement_et_leve_le_verrou()
     {
-        var (handler, cible, uow) = Creer();
+        var (handler, cible, uow, journalAudit) = Creer();
+        var administrateurId = Guid.NewGuid();
         for (var i = 0; i < 5; i++) cible.EnregistrerEchecConnexion(Maintenant, 5, TimeSpan.FromMinutes(15));
 
-        await handler.Handle(new ReinitialiserMotDePasseCommand(cible.EtablissementId, cible.Id, Temporaire, Guid.NewGuid()), CancellationToken.None);
+        await handler.Handle(new ReinitialiserMotDePasseCommand(cible.EtablissementId, cible.Id, Temporaire, administrateurId), CancellationToken.None);
 
         Assert.Equal("hash-temporaire", cible.MotDePasseHash);
         Assert.True(cible.DoitChangerMotDePasse);
         Assert.False(cible.EstVerrouille(Maintenant));
         Assert.Equal(0, cible.TentativesEchec);
         uow.Verify(x => x.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+
+        journalAudit.Verify(j => j.Ajouter(It.Is<JournalAudit>(a =>
+            a.UtilisateurId == administrateurId
+            && a.Module == ModulesAudit.Utilisateur
+            && a.Action == ActionsAudit.ReinitialisationMotDePasse
+            && a.TypeEntite == nameof(Utilisateur)
+            && a.EntiteId == cible.Id
+            && !a.NouvellesValeurs!.Contains("hash-temporaire")
+            && !a.NouvellesValeurs!.Contains(Temporaire))), Times.Once);
     }
 
     [Fact]
     public async Task Handle_cible_dun_autre_etablissement_ou_inconnue_leve_RessourceIntrouvable()
     {
-        var (handler, cible, uow) = Creer();
+        var (handler, cible, uow, _) = Creer();
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() =>
             handler.Handle(new ReinitialiserMotDePasseCommand(Guid.NewGuid(), cible.Id, Temporaire, Guid.NewGuid()), CancellationToken.None));
@@ -61,7 +73,7 @@ public class ReinitialiserMotDePasseHandlerTests
     [Fact]
     public async Task Handle_ladministrateur_peut_reinitialiser_son_propre_compte()
     {
-        var (handler, cible, _) = Creer();
+        var (handler, cible, _, _) = Creer();
 
         await handler.Handle(new ReinitialiserMotDePasseCommand(cible.EtablissementId, cible.Id, Temporaire, cible.Id), CancellationToken.None);
 

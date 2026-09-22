@@ -1,5 +1,7 @@
 using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
 
@@ -14,13 +16,17 @@ public sealed class ChangerMonMotDePasseHandler : IRequestHandler<ChangerMonMotD
     private readonly IUtilisateurRepository _utilisateurs;
     private readonly IPasswordHasher _hasher;
     private readonly IDateTimeProvider _horloge;
+    private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
 
-    public ChangerMonMotDePasseHandler(IUtilisateurRepository utilisateurs, IPasswordHasher hasher, IDateTimeProvider horloge, IUnitOfWork uow)
+    public ChangerMonMotDePasseHandler(
+        IUtilisateurRepository utilisateurs, IPasswordHasher hasher, IDateTimeProvider horloge,
+        IJournalAuditRepository journalAudit, IUnitOfWork uow)
     {
         _utilisateurs = utilisateurs;
         _hasher = hasher;
         _horloge = horloge;
+        _journalAudit = journalAudit;
         _uow = uow;
     }
 
@@ -48,6 +54,14 @@ public sealed class ChangerMonMotDePasseHandler : IRequestHandler<ChangerMonMotD
             throw new ErreurValidationException(new[] { "Le nouveau mot de passe doit être différent de l'actuel." });
 
         utilisateur.ChangerMotDePasse(_hasher.Hacher(request.NouveauMotDePasse), maintenant);
+
+        if (request.UtilisateurId != Guid.Empty)
+        {
+            _journalAudit.Ajouter(new JournalAudit(
+                request.EtablissementId, request.UtilisateurId, ActionsAudit.ChangementMotDePasse, maintenant,
+                ModulesAudit.Utilisateur, nameof(Utilisateur), utilisateur.Id));
+        }
+
         await _uow.EnregistrerAsync(ct);
 
         return Unit.Value;

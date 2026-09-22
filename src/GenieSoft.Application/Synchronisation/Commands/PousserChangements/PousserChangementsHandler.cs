@@ -21,6 +21,7 @@ public sealed class PousserChangementsHandler
     private readonly IRegistreEntitesSynchronisables _registre;
     private readonly IChangementServeurRepository _changementsServeur;
     private readonly IJournalConflitRepository _journauxConflit;
+    private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _horloge;
     private readonly ILogger<PousserChangementsHandler>? _logger;
@@ -29,6 +30,7 @@ public sealed class PousserChangementsHandler
         IRegistreEntitesSynchronisables registre,
         IChangementServeurRepository changementsServeur,
         IJournalConflitRepository journauxConflit,
+        IJournalAuditRepository journalAudit,
         IUnitOfWork uow,
         IDateTimeProvider horloge,
         ILogger<PousserChangementsHandler>? logger = null)
@@ -36,6 +38,7 @@ public sealed class PousserChangementsHandler
         _registre = registre;
         _changementsServeur = changementsServeur;
         _journauxConflit = journauxConflit;
+        _journalAudit = journalAudit;
         _uow = uow;
         _horloge = horloge;
         _logger = logger;
@@ -115,6 +118,8 @@ public sealed class PousserChangementsHandler
                 var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
                     typeEntite, changement.EnregistrementId, champs, horodatages);
                 _registre.Ajouter(nouvelleEntite);
+
+                AjouterAuditPaiementOuRecuPousse(request, changement, champs, maintenant);
             }
 
             statut = "Applique";
@@ -177,7 +182,80 @@ public sealed class PousserChangementsHandler
             changement.IdChangementClient, maintenant));
 
         return new ResultatChangementDto(changement.IdChangementClient, statut, journalConflitId);
-    
+
+    }
+
+    /// <summary>
+    /// Angle mort de la synchro : un paiement/reçu saisi hors ligne contourne
+    /// CreerPaiementHandler (seul endroit qui journalise habituellement une
+    /// création de paiement) et arrive ici comme n'importe quelle création
+    /// générique. Sans cet ajout, le journal d'audit donnerait l'impression de
+    /// couvrir tous les paiements alors qu'il ignorerait ceux saisis hors
+    /// ligne. Utilisateur : EnregistrePar/EmisPar de la ligne poussée s'il est
+    /// un Guid valide non vide, sinon l'utilisateur qui pousse
+    /// (request.UtilisateurId), sinon aucune entrée (jamais d'échec de la
+    /// création pour autant).
+    /// </summary>
+    private void AjouterAuditPaiementOuRecuPousse(
+        PousserChangementsCommand request,
+        ChangementEntrantDto changement,
+        IReadOnlyDictionary<string, JsonElement> champs,
+        DateTime maintenant)
+    {
+        string module;
+        string typeEntite;
+        string champUtilisateur;
+
+        switch (changement.NomTable)
+        {
+            case "paiement":
+                module = ModulesAudit.Paiement;
+                typeEntite = nameof(Paiement);
+                champUtilisateur = nameof(Paiement.EnregistrePar);
+                break;
+            case "recu":
+                module = ModulesAudit.Recu;
+                typeEntite = nameof(Recu);
+                champUtilisateur = nameof(Recu.EmisPar);
+                break;
+            default:
+                return;
+        }
+
+        Guid? utilisateurAudit = null;
+        if (champs.TryGetValue(champUtilisateur, out var elementUtilisateur)
+            && elementUtilisateur.ValueKind == JsonValueKind.String
+            && elementUtilisateur.TryGetGuid(out var utilisateurLigne)
+            && utilisateurLigne != Guid.Empty)
+        {
+            utilisateurAudit = utilisateurLigne;
+        }
+        else if (request.UtilisateurId is { } utilisateurRequete && utilisateurRequete != Guid.Empty)
+        {
+            utilisateurAudit = utilisateurRequete;
+        }
+
+        if (utilisateurAudit is null)
+        {
+            return;
+        }
+
+        Guid? eleveId = champs.TryGetValue(nameof(Paiement.EleveId), out var elementEleveId)
+            && elementEleveId.ValueKind == JsonValueKind.String
+            && elementEleveId.TryGetGuid(out var idEleve)
+                ? idEleve
+                : null;
+        decimal? montant = champs.TryGetValue(nameof(Paiement.Montant), out var elementMontant)
+            && elementMontant.ValueKind == JsonValueKind.Number
+            && elementMontant.TryGetDecimal(out var valeurMontant)
+                ? valeurMontant
+                : null;
+
+        var nouvellesValeurs = JsonSerializer.Serialize(new { Montant = montant, EleveId = eleveId });
+
+        _journalAudit.Ajouter(new JournalAudit(
+            request.EtablissementId, utilisateurAudit.Value, ActionsAudit.Creation, maintenant,
+            module, typeEntite, changement.EnregistrementId, null, nouvellesValeurs));
     }
 
     /// <summary>

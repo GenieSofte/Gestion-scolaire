@@ -44,7 +44,7 @@ public sealed class UtilisateursController : ControllerBase
     [RequierPermission("utilisateur.creer")]
     public async Task<ActionResult<Guid>> Creer(CreerUtilisateurRequeteApi requete, CancellationToken ct)
     {
-        var commande = new CreerUtilisateurCommand(_utilisateurCourant.EtablissementId!.Value, requete.NomUtilisateur, requete.MotDePasse, requete.NomComplet);
+        var commande = new CreerUtilisateurCommand(_utilisateurCourant.EtablissementId!.Value, requete.NomUtilisateur, requete.MotDePasse, requete.NomComplet, _utilisateurCourant.UtilisateurId);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }

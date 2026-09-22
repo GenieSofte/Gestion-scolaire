@@ -1,6 +1,7 @@
 using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Utilisateurs.Commands.ChangerMonMotDePasse;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using Moq;
@@ -14,7 +15,7 @@ public class ChangerMonMotDePasseHandlerTests
     private const string Ancien = "AncienMotDePasse123!";
     private const string Nouveau = "NouveauMotDePasse456!";
 
-    private static (ChangerMonMotDePasseHandler handler, Utilisateur? utilisateur, Mock<IUnitOfWork> uow, Mock<IPasswordHasher> hasher) Creer(
+    private static (ChangerMonMotDePasseHandler handler, Utilisateur? utilisateur, Mock<IUnitOfWork> uow, Mock<IPasswordHasher> hasher, Mock<IJournalAuditRepository> journalAudit) Creer(
         bool ancienValide = true, bool actif = true, Guid? etablissementDeLutilisateur = null)
     {
         var etab = etablissementDeLutilisateur ?? Guid.NewGuid();
@@ -30,15 +31,16 @@ public class ChangerMonMotDePasseHandlerTests
 
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(Maintenant);
+        var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
 
-        return (new ChangerMonMotDePasseHandler(repo.Object, hasher.Object, horloge.Object, uow.Object), utilisateur, uow, hasher);
+        return (new ChangerMonMotDePasseHandler(repo.Object, hasher.Object, horloge.Object, journalAudit.Object, uow.Object), utilisateur, uow, hasher, journalAudit);
     }
 
     [Fact]
     public async Task Handle_remplace_le_hash_et_efface_lexigence_de_changement()
     {
-        var (handler, u, uow, _) = Creer();
+        var (handler, u, uow, _, journalAudit) = Creer();
         u!.ReinitialiserMotDePasse("hash-ancien", Maintenant);
         Assert.True(u.DoitChangerMotDePasse);
 
@@ -47,12 +49,21 @@ public class ChangerMonMotDePasseHandlerTests
         Assert.Equal("hash-nouveau", u.MotDePasseHash);
         Assert.False(u.DoitChangerMotDePasse);
         uow.Verify(x => x.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+
+        journalAudit.Verify(j => j.Ajouter(It.Is<JournalAudit>(a =>
+            a.UtilisateurId == u.Id
+            && a.Module == ModulesAudit.Utilisateur
+            && a.Action == ActionsAudit.ChangementMotDePasse
+            && a.TypeEntite == nameof(Utilisateur)
+            && a.EntiteId == u.Id
+            && (a.NouvellesValeurs == null || (!a.NouvellesValeurs.Contains("hash-nouveau") && !a.NouvellesValeurs.Contains(Nouveau) && !a.NouvellesValeurs.Contains(Ancien)))
+            && (a.AnciennesValeurs == null || (!a.AnciennesValeurs.Contains("hash-ancien") && !a.AnciennesValeurs.Contains(Ancien))))), Times.Once);
     }
 
     [Fact]
     public async Task Handle_reussite_remet_a_zero_les_echecs_precedents()
     {
-        var (handler, u, _, _) = Creer();
+        var (handler, u, _, _, _) = Creer();
         for (var i = 0; i < 4; i++) u!.EnregistrerEchecConnexion(Maintenant, 5, TimeSpan.FromMinutes(15));
 
         await handler.Handle(new ChangerMonMotDePasseCommand(u!.EtablissementId, u.Id, Ancien, Nouveau), CancellationToken.None);
@@ -64,7 +75,7 @@ public class ChangerMonMotDePasseHandlerTests
     [Fact]
     public async Task Handle_ancien_incorrect_compte_un_echec_sauvegarde_puis_leve_IdentifiantsInvalides()
     {
-        var (handler, u, uow, _) = Creer(ancienValide: false);
+        var (handler, u, uow, _, _) = Creer(ancienValide: false);
 
         await Assert.ThrowsAsync<IdentifiantsInvalidesException>(() =>
             handler.Handle(new ChangerMonMotDePasseCommand(u!.EtablissementId, u.Id, Ancien, Nouveau), CancellationToken.None));
@@ -77,7 +88,7 @@ public class ChangerMonMotDePasseHandlerTests
     [Fact]
     public async Task Handle_cinq_echecs_verrouillent_le_compte_pour_15_minutes()
     {
-        var (handler, u, _, _) = Creer(ancienValide: false);
+        var (handler, u, _, _, _) = Creer(ancienValide: false);
 
         for (var i = 0; i < 5; i++)
             await Assert.ThrowsAsync<IdentifiantsInvalidesException>(() =>
@@ -89,7 +100,7 @@ public class ChangerMonMotDePasseHandlerTests
     [Fact]
     public async Task Handle_compte_verrouille_leve_CompteVerrouille_sans_verifier_le_mot_de_passe()
     {
-        var (handler, u, _, hasher) = Creer();
+        var (handler, u, _, hasher, _) = Creer();
         for (var i = 0; i < 5; i++) u!.EnregistrerEchecConnexion(Maintenant, 5, TimeSpan.FromMinutes(15));
 
         await Assert.ThrowsAsync<CompteVerrouilleException>(() =>
@@ -101,7 +112,7 @@ public class ChangerMonMotDePasseHandlerTests
     [Fact]
     public async Task Handle_compte_desactive_leve_CompteDesactive()
     {
-        var (handler, u, _, _) = Creer(actif: false);
+        var (handler, u, _, _, _) = Creer(actif: false);
 
         await Assert.ThrowsAsync<CompteDesactiveException>(() =>
             handler.Handle(new ChangerMonMotDePasseCommand(u!.EtablissementId, u.Id, Ancien, Nouveau), CancellationToken.None));
@@ -110,7 +121,7 @@ public class ChangerMonMotDePasseHandlerTests
     [Fact]
     public async Task Handle_nouveau_identique_a_lancien_leve_ErreurValidation()
     {
-        var (handler, u, uow, _) = Creer();
+        var (handler, u, uow, _, _) = Creer();
 
         await Assert.ThrowsAsync<ErreurValidationException>(() =>
             handler.Handle(new ChangerMonMotDePasseCommand(u!.EtablissementId, u.Id, Ancien, Ancien), CancellationToken.None));
@@ -121,7 +132,7 @@ public class ChangerMonMotDePasseHandlerTests
     [Fact]
     public async Task Handle_autre_etablissement_ou_inconnu_leve_RessourceIntrouvable()
     {
-        var (handler, u, _, _) = Creer();
+        var (handler, u, _, _, _) = Creer();
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() =>
             handler.Handle(new ChangerMonMotDePasseCommand(Guid.NewGuid(), u!.Id, Ancien, Nouveau), CancellationToken.None));

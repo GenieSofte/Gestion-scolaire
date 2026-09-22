@@ -43,6 +43,7 @@ public class PousserChangementsHandlerJournalisationTests
             new RegistreEntitesSynchronisablesEf(contexte),
             new EfChangementServeurRepository(contexte),
             new EfJournalConflitRepository(contexte),
+            new EfJournalAuditRepository(contexte),
             new EfUnitOfWork(contexte),
             new SystemDateTimeProvider());
 
