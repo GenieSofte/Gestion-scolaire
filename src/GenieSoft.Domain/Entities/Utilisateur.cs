@@ -79,6 +79,8 @@ public sealed class Utilisateur : EntiteEtablissement
 
         MotDePasseHash = nouveauHash;
         DoitChangerMotDePasse = false;
+        TentativesEchec = 0;
+        VerrouilleJusquA = null;
         Version++;
         MarquerModifie(maintenant);
     }

@@ -126,6 +126,19 @@ public class UtilisateurTests
     }
 
     [Fact]
+    public void ChangerMotDePasse_remet_a_zero_les_echecs_et_le_verrou()
+    {
+        var utilisateur = CreerUtilisateur();
+        for (var i = 0; i < 4; i++)
+            utilisateur.EnregistrerEchecConnexion(Maintenant, seuilTentatives: 5, dureeVerrouillage: TimeSpan.FromMinutes(15));
+
+        utilisateur.ChangerMotDePasse("nouveau-hash", Maintenant);
+
+        Assert.Equal(0, utilisateur.TentativesEchec);
+        Assert.Null(utilisateur.VerrouilleJusquA);
+    }
+
+    [Fact]
     public void ChangerMotDePasse_remplace_le_hash_et_leve_l_obligation()
     {
         var utilisateur = CreerUtilisateur();

@@ -50,6 +50,18 @@ public class ChangerMonMotDePasseHandlerTests
     }
 
     [Fact]
+    public async Task Handle_reussite_remet_a_zero_les_echecs_precedents()
+    {
+        var (handler, u, _, _) = Creer();
+        for (var i = 0; i < 4; i++) u!.EnregistrerEchecConnexion(Maintenant, 5, TimeSpan.FromMinutes(15));
+
+        await handler.Handle(new ChangerMonMotDePasseCommand(u!.EtablissementId, u.Id, Ancien, Nouveau), CancellationToken.None);
+
+        Assert.Equal(0, u.TentativesEchec);
+        Assert.Null(u.VerrouilleJusquA);
+    }
+
+    [Fact]
     public async Task Handle_ancien_incorrect_compte_un_echec_sauvegarde_puis_leve_IdentifiantsInvalides()
     {
         var (handler, u, uow, _) = Creer(ancienValide: false);
