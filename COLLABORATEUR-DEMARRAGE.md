@@ -215,10 +215,50 @@ sur le modèle des autres `Service*Local`, la réécriture de
 CarteScolaire, Certificat, Reçu) restent hors périmètre (pas de navigation
 avec paramètre).
 
+**Lot indépendant "robustesse synchro/base locale/serveur" (prêt à
+fusionner, en attente de la commande de fusion par Sidikou).** Rien à voir
+avec le sous-projet 3 ci-dessus — c'est un lot séparé sur les couches
+données/moteur de synchro (mêmes dossiers que la liste plus bas), pas sur
+les écrans. Il corrige 3 lacunes connues depuis le lot 3a et complète 2
+fonctionnalités qui manquaient côté serveur :
+- **Isolation par élément au push + quarantaine côté client** : un seul
+  changement défectueux (doublon, contrainte violée) ne bloque plus tout le
+  lot d'un appareil ; après 3 rejets, la ligne est mise en quarantaine
+  plutôt que réessayée indéfiniment. Réception résiliente aux mêmes
+  problèmes côté pull.
+- **Versions de schéma SQLite** : la base locale sait maintenant évoluer
+  (`MigrationsLocales`, `PRAGMA user_version`) au lieu de rester figée après
+  sa création initiale ; curseur de synchro et identifiant d'appareil
+  désormais protégés contre la perte/corruption.
+- **Mot de passe** : un utilisateur peut changer le sien, un administrateur
+  peut réinitialiser celui d'un autre (même établissement). Nouveaux points
+  d'accès `POST api/utilisateurs/moi/mot-de-passe` et
+  `POST api/utilisateurs/{id}/reinitialiser-mot-de-passe`. **Aucun écran
+  client n'existe encore pour ça** — candidat pour un futur lot si tu veux
+  le prendre.
+- **`JournalAudit` écrit enfin** : paiements, annulations de reçu, actions
+  sur les comptes/mots de passe, y compris les paiements créés hors ligne
+  poussés par la synchro. **Aucun écran pour le consulter** — même remarque
+  que ci-dessus, et c'était le "stretch goal étape 7" de la section 4
+  ci-dessous, qui reste donc toujours d'actualité.
+- **Bornes de longueur/montant sur ~44 entités du domaine** (assistant
+  `Garde` partagé) — un champ trop long saisi hors ligne échoue maintenant
+  immédiatement côté domaine au lieu d'échouer confusément à la synchro
+  contre PostgreSQL.
+
+Fichiers touchés dans ta zone d'attention : uniquement les 2 fichiers
+`Services/ServiceSynchronisationArrierePlan.cs` et
+`Services/ServiceElevesLocal.cs`, déjà couverts par le motif générique
+`Service*Local.cs` de la liste ci-dessous — rien de nouveau à ajouter à la
+liste. **Ce lot doit encore être fusionné** ; une fois fait, cette entrée
+sera retirée et un journal détaillé ajouté en section 7 plus bas.
+Migration EF `AjouterDoitChangerMotDePasse` générée mais **pas encore
+appliquée** à la base Postgres — à faire après la fusion (`dotnet ef
+database update ...`, voir section 2).
+
 **Autres lots possibles, pas démarrés** : Parametres (2 onglets sur 5),
-Examens (aucun domaine côté serveur), JournalAudit (jamais écrit côté
-serveur), Auth restant (pas de réinitialisation de mot de passe côté
-serveur). Tout lot qui touche l'interface t'est annoncé avant démarrage.
+Examens (aucun domaine côté serveur). Tout lot qui touche l'interface t'est
+annoncé avant démarrage.
 
 **`ElevesFicheViewModel.cs` (et tous les écrans "Fiche" en général, plus
 Emploi du temps depuis le brainstorming du lot 3c) sont hors périmètre
@@ -346,6 +386,81 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-22** (`b01dc34`..`437d014`, 17 commits, branche
+  `worktree-robustesse-synchro-serveur`, **prête à fusionner, pas encore
+  fusionnée**) — Lot "robustesse synchro/base locale/serveur", résumé en
+  section 3 ci-dessus. Exécuté via `subagent-driven-development`, 10 tâches
+  du plan `docs/superpowers/plans/2026-09-22-robustesse-synchro-serveur.md`
+  + 1 vague de correction issue de la revue finale, chaque tâche revue
+  indépendamment (parfois avec sa propre vague de correction) :
+  - T1 (`79a2866`) — isolation par élément au push serveur pour les clients
+    à jour (`VersionProtocole >= 2`, statut `"Rejete"` + motif) ; un ancien
+    client garde le comportement historique (tout ou rien).
+  - T2 (`7799ca2`) — `MigrationsLocales` (versions de schéma SQLite via
+    `PRAGMA user_version`, verrouillage `BEGIN IMMEDIATE`), colonnes de
+    quarantaine sur `ChangementSortant`, table `parametre_local`, dossier de
+    données et identifiant d'appareil protégés contre l'écriture concurrente.
+  - T3 (`ea07436` + correctif `e395c86`) — quarantaine client après 3 rejets,
+    réception résiliente à un élément défectueux isolé (le lot n'est plus
+    perdu en bloc). Correctif : un résultat "Rejete" fait maintenant
+    toujours foi sur un doublon de résultat pour le même id (protection
+    contre un ancien serveur non isolé par élément), et le curseur
+    n'avance plus si tout un lot reçu a échoué.
+  - T4 (`ab9e6b1`) — curseur de synchro persisté (`StockageCurseur`, table
+    `parametre_local`) au lieu de rester en mémoire (perdu à chaque
+    redémarrage) ; câblage dans les 2 seuls fichiers client autorisés
+    (`ServiceSynchronisationArrierePlan.cs`, `ServiceElevesLocal.cs` —
+    celui-ci gagne aussi l'écriture de `HistoriqueStatutEleve` en local,
+    absente depuis le lot 3a).
+  - T5 (`60b9a98`) — `Utilisateur.DoitChangerMotDePasse` + méthodes
+    domaine `ChangerMotDePasse`/`ReinitialiserMotDePasse`, migration EF
+    `AjouterDoitChangerMotDePasse` (1 colonne additive, **pas encore
+    appliquée à Postgres**), étape 2 de `MigrationsLocales` en miroir.
+  - T6 (`25006b7` + correctif `1864020`) — commandes et points d'accès
+    `POST api/utilisateurs/moi/mot-de-passe` (utilisateur) et
+    `POST api/utilisateurs/{id}/reinitialiser-mot-de-passe` (admin, même
+    établissement, permission `utilisateur.modifier` existante). Correctif :
+    un changement réussi remet maintenant à zéro le compteur d'échecs de
+    connexion (sinon une faute de frappe sur l'ancien mot de passe pouvait
+    verrouiller le compte 15 min juste après un changement réussi).
+  - T7 (`6dd23cd` + renfort de tests `960a70a`) — `JournalAudit` écrit pour
+    la première fois : paiements, annulations de reçu, comptes/mots de
+    passe, y compris les paiements créés hors ligne et poussés par la
+    synchro (jamais de secret dans les valeurs stockées, même transaction
+    que l'action métier, aucune trace si l'élément est rejeté).
+  - T8/T9/T10 (`223b870`, `3a58597`, `ec2174d`) — assistant `Garde` partagé
+    (longueur de chaîne, précision `decimal`) posé et appliqué à ~44
+    entités du domaine en 3 lots alphabétiques (A-H, I-P, R-Z) : la base
+    locale SQLite n'imposant aucune borne (contrairement à Postgres), une
+    saisie hors ligne trop longue échoue maintenant immédiatement côté
+    domaine au lieu d'échouer confusément à la synchro. **T9 a été stoppée
+    par Sidikou juste avant sa propre régression finale** ("arrête ici") ;
+    j'ai vérifié indépendamment (build propre, 469/469 `Domain.Tests`) puis
+    committé sur son accord explicit ("oui, commit-les"), et fait rattraper
+    la revue de tâche manquante après coup — approuvée, 1 point mineur
+    documenté (`LigneBulletin.Appreciation` borné côté config mais sans
+    aucun mutateur aujourd'hui, donc rien à garder).
+  - Revue finale de branche (14 commits, 134 fichiers, modèle le plus
+    capable) : prête à fusionner, 2 nouveaux écarts trouvés et corrigés
+    dans `437d014` (l'entité `Etablissement` avait été oubliée des 3 lots
+    de bornes ; `MigrationsLocales` prenait un verrou d'écriture à chaque
+    ouverture de base même quand le schéma était déjà à jour — correctif
+    mesuré, 28s→19s sur la suite locale). Revue ciblée du correctif :
+    approuvée sans réserve.
+  Points de vigilance sciemment parqués (aucun n'est bloquant) : pas
+  d'écran client pour changer son mot de passe ni pour consulter le
+  journal d'audit (voir section 3) ; un item de pull définitivement mauvais
+  et seul dans son lot peut geler la réception jusqu'à ce qu'un autre
+  changement arrive (auto-guérison sous activité normale) ; la fusion de
+  synchro contourne `Garde` par réflexion — connu et documenté dès la spec,
+  compensé par la quarantaine ; `Utilisateur.Telephone`/`Email` et
+  `Etablissement.NomSignataire`/`FonctionSignataire`/`NumeroAgrement` sont
+  bornés côté config mais n'ont aucun mutateur aujourd'hui (même situation
+  que `LigneBulletin.Appreciation`) ; `ServiceElevesLocal.ChangerStatutAsync`
+  n'a pas de test automatisé (chemin de base locale fixe, coût jugé trop
+  élevé pour ce lot). **Reste à faire par Sidikou après la fusion** :
+  `dotnet ef database update ...` pour appliquer la migration du mot de
+  passe, puis le push vers GitHub.
 - **2026-09-21** (`f73624d` + ce commit de documentation) — Documents,
   **couche données uniquement** (aucun fichier du projet
   `GenieSoft.Client`) : `LocalDocumentGenereRepository`, ses 2 tests
