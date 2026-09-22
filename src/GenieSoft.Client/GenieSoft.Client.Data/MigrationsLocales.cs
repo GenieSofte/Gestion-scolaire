@@ -32,6 +32,20 @@ public static class MigrationsLocales
 
         try
         {
+            // Pré-contrôle hors verrou : OuvrirBaseParDefaut est appelé à
+            // chaque action de l'interface et à chaque cycle de synchro, alors
+            // que le schéma est déjà à jour dans l'immense majorité des cas.
+            // Une simple lecture de PRAGMA user_version (aucun verrou
+            // d'écriture) évite alors de disputer le verrou RESERVED à la
+            // boucle de synchro. Ce n'est qu'un raccourci : dès qu'une étape
+            // peut rester à appliquer, on repasse par le verrou ci-dessous et
+            // par la relecture de la version DANS le verrou, qui reste seule
+            // garante qu'une étape n'est jamais appliquée deux fois.
+            if (Convert.ToInt32(Scalaire(connexion, "PRAGMA user_version")) >= DerniereVersion)
+            {
+                return;
+            }
+
             // Verrou d'écriture AVANT de lire la version : l'interface et la
             // boucle de synchro peuvent ouvrir la base en même temps ; le
             // second attend puis relit une version déjà à jour.

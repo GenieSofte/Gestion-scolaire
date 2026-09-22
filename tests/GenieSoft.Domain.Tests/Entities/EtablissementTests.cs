@@ -52,4 +52,112 @@ public class EtablissementTests
         Assert.Equal("Niamey", etablissement.Ville);
         Assert.Equal(maintenant, etablissement.DateModification);
     }
+
+    private static Etablissement Etablissement() =>
+        new(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);
+
+    [Fact]
+    public void Constructeur_accepte_un_nom_de_exactement_200_caracteres()
+    {
+        var nom = new string('a', 200);
+        var etablissement = new Etablissement(Guid.NewGuid(), nom, Secteur.Prive);
+        Assert.Equal(nom, etablissement.Nom);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_de_201_caracteres()
+    {
+        var nom = new string('a', 201);
+        Assert.Throws<DomainException>(() => new Etablissement(Guid.NewGuid(), nom, Secteur.Prive));
+    }
+
+    [Fact]
+    public void ModifierIdentite_accepte_un_nom_de_exactement_200_caracteres()
+    {
+        var etablissement = Etablissement();
+        var nom = new string('a', 200);
+        etablissement.ModifierIdentite(nom, null, null, null, null, DateTime.UtcNow);
+        Assert.Equal(nom, etablissement.Nom);
+    }
+
+    [Fact]
+    public void ModifierIdentite_refuse_un_nom_de_201_caracteres()
+    {
+        var etablissement = Etablissement();
+        var nom = new string('a', 201);
+        Assert.Throws<DomainException>(() =>
+            etablissement.ModifierIdentite(nom, null, null, null, null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void ModifierIdentite_accepte_une_ville_de_exactement_100_caracteres()
+    {
+        var etablissement = Etablissement();
+        var ville = new string('a', 100);
+        etablissement.ModifierIdentite("CS Le Sahel", ville, null, null, null, DateTime.UtcNow);
+        Assert.Equal(ville, etablissement.Ville);
+    }
+
+    [Fact]
+    public void ModifierIdentite_refuse_une_ville_de_101_caracteres()
+    {
+        var etablissement = Etablissement();
+        var ville = new string('a', 101);
+        Assert.Throws<DomainException>(() =>
+            etablissement.ModifierIdentite("CS Le Sahel", ville, null, null, null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void ModifierIdentite_accepte_une_region_de_exactement_100_caracteres()
+    {
+        var etablissement = Etablissement();
+        var region = new string('a', 100);
+        etablissement.ModifierIdentite("CS Le Sahel", null, region, null, null, DateTime.UtcNow);
+        Assert.Equal(region, etablissement.Region);
+    }
+
+    [Fact]
+    public void ModifierIdentite_refuse_une_region_de_101_caracteres()
+    {
+        var etablissement = Etablissement();
+        var region = new string('a', 101);
+        Assert.Throws<DomainException>(() =>
+            etablissement.ModifierIdentite("CS Le Sahel", null, region, null, null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void ModifierIdentite_accepte_un_telephone_de_exactement_30_caracteres()
+    {
+        var etablissement = Etablissement();
+        var telephone = new string('9', 30);
+        etablissement.ModifierIdentite("CS Le Sahel", null, null, telephone, null, DateTime.UtcNow);
+        Assert.Equal(telephone, etablissement.Telephone);
+    }
+
+    [Fact]
+    public void ModifierIdentite_refuse_un_telephone_de_31_caracteres()
+    {
+        var etablissement = Etablissement();
+        var telephone = new string('9', 31);
+        Assert.Throws<DomainException>(() =>
+            etablissement.ModifierIdentite("CS Le Sahel", null, null, telephone, null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void ModifierIdentite_accepte_un_email_de_exactement_200_caracteres()
+    {
+        var etablissement = Etablissement();
+        var email = new string('a', 200);
+        etablissement.ModifierIdentite("CS Le Sahel", null, null, null, email, DateTime.UtcNow);
+        Assert.Equal(email, etablissement.Email);
+    }
+
+    [Fact]
+    public void ModifierIdentite_refuse_un_email_de_201_caracteres()
+    {
+        var etablissement = Etablissement();
+        var email = new string('a', 201);
+        Assert.Throws<DomainException>(() =>
+            etablissement.ModifierIdentite("CS Le Sahel", null, null, null, email, DateTime.UtcNow));
+    }
 }

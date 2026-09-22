@@ -30,6 +30,7 @@ public sealed class Etablissement : EntiteBase
             throw new DomainException("Le pays est obligatoire.");
         if (string.IsNullOrWhiteSpace(nom))
             throw new DomainException("Le nom de l'établissement est obligatoire.");
+        Garde.Longueur(nom, 200, "Le nom de l'établissement");
 
         Id = Guid.NewGuid();
         PaysId = paysId;
@@ -44,6 +45,11 @@ public sealed class Etablissement : EntiteBase
     {
         if (string.IsNullOrWhiteSpace(nom))
             throw new DomainException("Le nom de l'établissement est obligatoire.");
+        Garde.Longueur(nom, 200, "Le nom de l'établissement");
+        Garde.Longueur(ville, 100, "La ville");
+        Garde.Longueur(region, 100, "La région");
+        Garde.Longueur(telephone, 30, "Le téléphone");
+        Garde.Longueur(email, 200, "L'e-mail");
 
         Nom = nom;
         Ville = ville;

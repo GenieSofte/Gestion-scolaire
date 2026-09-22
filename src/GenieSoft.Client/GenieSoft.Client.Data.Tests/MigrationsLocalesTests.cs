@@ -224,4 +224,74 @@ public class MigrationsLocalesTests
         }
         finally { Nettoyer(chemin); }
     }
+
+    /// <summary>
+    /// Base déjà à jour : Appliquer ne doit prendre AUCUN verrou d'écriture.
+    /// Un autre lien détient ici un verrou RESERVED (BEGIN IMMEDIATE) — il
+    /// laisse passer les lecteurs mais bloque tout second BEGIN IMMEDIATE.
+    /// Sans le pré-contrôle hors verrou, l'appel attendrait le délai
+    /// d'attente puis lèverait « database is locked ».
+    /// </summary>
+    [Fact]
+    public void Base_deja_a_jour_n_attend_aucun_verrou_d_ecriture()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            CreerBaseAncienne(chemin);
+            ExecuterBrut(chemin, TableUtilisateurAncienne);
+            AppliquerSurFichier(chemin);
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+
+            using var bloqueur = new SqliteConnection($"Data Source={chemin}");
+            bloqueur.Open();
+            using (var debut = bloqueur.CreateCommand())
+            {
+                debut.CommandText = "BEGIN IMMEDIATE";
+                debut.ExecuteNonQuery();
+            }
+
+            try
+            {
+                // Délai d'attente court : si un BEGIN IMMEDIATE était tenté, l'échec serait rapide et net.
+                var options = new DbContextOptionsBuilder<GenieSoftLocalDbContext>()
+                    .UseSqlite($"Data Source={chemin};Foreign Keys=False;Default Timeout=1")
+                    .Options;
+                using var contexte = new GenieSoftLocalDbContext(options);
+
+                MigrationsLocales.Appliquer(contexte);
+
+                Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+            }
+            finally
+            {
+                using var fin = bloqueur.CreateCommand();
+                fin.CommandText = "ROLLBACK";
+                fin.ExecuteNonQuery();
+            }
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>
+    /// Le pré-contrôle ne doit pas court-circuiter une base en retard : une
+    /// version antérieure passe toujours par le verrou et applique ses étapes.
+    /// </summary>
+    [Fact]
+    public void Base_en_retard_applique_toujours_ses_etapes_malgre_le_pre_controle()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            CreerBaseAncienne(chemin);
+            ExecuterBrut(chemin, TableUtilisateurAncienne);
+            ExecuterBrut(chemin, $"PRAGMA user_version = {MigrationsLocales.DerniereVersion - 1}");
+
+            AppliquerSurFichier(chemin);
+
+            Assert.Equal(1, CompterColonne(chemin, "utilisateur", "doit_changer_mot_de_passe"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
 }
