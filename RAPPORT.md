@@ -699,5 +699,99 @@ seulement le maintien de cette rigueur.
 **Statut** : recommandation en attente de validation par l'utilisateur, aucune
 implémentation commencée à partir de cette section.
 
+---
+
+## 11. Fusion d'essai avec le lot robustesse synchro de Sidikou (2026-09-23)
+
+Session distincte, côté Sidikou (avec Claude), dans un worktree isolé
+(`worktree-integration-fusion-2026-09-22-essai`), **jamais exécutée sur le
+`main` réel de l'utilisateur** — un essai de fusion pour vérifier les
+conflits avant de toucher quoi que ce soit.
+
+### 11.1 Contexte
+
+Pendant que le lot robustesse synchro (Phase 0, section 8.2/8.3 plus haut)
+était fusionné dans `main` puis poussé sur `hacbot-backend`, une branche
+distante `origin/integration/fusion-2026-09-22` existait déjà en parallèle,
+contenant tout le travail de la session courante (sections 1 à 10 de ce
+rapport : EDT, Stages, corrections de démarrage, script de seed) **plus**,
+au-delà de ce que documentait ce rapport au moment de sa lecture, l'écran
+Paramètres (dont le changement de mot de passe) et la lecture du journal
+d'audit côté Api (`GenieSoft.Application.JournalAudit`). Les deux branches
+partaient du même point (`b01dc34`) et n'avaient jamais été réconciliées.
+
+### 11.2 Décisions de conception
+
+- **Mot de passe — collision réelle entre les deux lots**, tranchée en
+  faveur de la version robustesse (compteur d'échecs remis à zéro,
+  `DoitChangerMotDePasse`, réinitialisation par un administrateur) **mais
+  en reprenant le nom de champ `MotDePasseActuel`** utilisé par l'écran
+  Paramètres déjà construit et testé côté client — pour que cet écran
+  n'ait besoin d'aucune modification. Le doublon `ChangerMotDePasseCommand`/
+  `ChangerMotDePasseHandler`/`ChangerMotDePasseValidator` (Application) et
+  son test ont été supprimés au profit de `ChangerMonMotDePasseCommand`.
+  **Point à confirmer avec l'utilisateur avant la vraie fusion** : ce
+  renommage de champ est un changement de contrat, même s'il ne casse rien
+  côté client puisqu'il s'aligne exactement sur ce que l'écran envoie déjà.
+- **`Etablissement.cs`** : fusion automatique de Git propre entre les bornes
+  `Garde` du lot robustesse et l'extension `ModifierIdentite`/nouvelle
+  méthode `ModifierParametresAcademiques` de cette session — mais les 3
+  nouveaux champs rendus éditables (`NomSignataire`, `FonctionSignataire`,
+  `NumeroAgrement`) n'avaient aucune borne alors que la configuration EF en
+  déclare une : ajoutées (même mécanisme que celui documenté section 8.2).
+- **Namespace `GenieSoft.Application.JournalAudit`** (ajouté par cette
+  session pour la lecture du journal) masquait le type
+  `GenieSoft.Domain.Entities.JournalAudit` (l'entité, utilisée par le lot
+  robustesse pour l'écriture) dans 6 handlers + leurs tests qui la
+  construisent avec `new JournalAudit(...)` sans qualification complète —
+  erreur de compilation `CS0118` (12 sites). Corrigé en qualifiant
+  pleinement le type de l'entité à chaque site, sans toucher au code de
+  lecture de cette session.
+- **6 fichiers de tests** (`EtablissementTests`, `FiliereTests`,
+  `NiveauClasseTests`, `PeriodeNotationTests`, `TypeEvaluationTests`,
+  `UtilisateurTests`) : conflits purement positionnels (les deux lots
+  ajoutaient des tests différents au même endroit du fichier) — tests des
+  deux côtés conservés, sauf 2 tests de mot de passe de cette session
+  devenus redondants avec la couverture plus complète du lot robustesse,
+  retirés.
+
+### 11.3 Bugs trouvés et corrigés en cours de route
+
+- **4 fichiers de tests avaient perdu une accolade fermante** lors de la
+  résolution mécanique des marqueurs de conflit Git (`FiliereTests`,
+  `NiveauClasseTests`, `PeriodeNotationTests`, `TypeEvaluationTests`) —
+  détecté par un simple comptage `{`/`}` par fichier après résolution,
+  corrigé un par un puis revérifié.
+- **Ambiguïté de type `JournalAudit`** (voir 11.2) — détecté par la
+  compilation, pas par une supposition.
+- **Test `Un_paiement_et_son_echeancier_crees_via_le_repository_local_...`
+  (lot robustesse, pas de cette session) devient flaky en suite complète**
+  (passe seul, échoue systématiquement dans `dotnet test` sur l'ensemble
+  de `Client.Data.Tests`, 3 essais consécutifs) : violation de contrainte
+  de clé étrangère `paiement → echeancier`, le paiement étant poussé au
+  serveur avant son échéancier. Diagnostiqué avec une instrumentation
+  temporaire (retirée ensuite) : la lecture de l'outbox local
+  (`MoteurSynchronisation`, `OrderBy(DateEnregistrement)`) n'a aucun
+  départage stable pour des lignes créées dans la même transaction — déjà
+  documenté comme point de vigilance à la revue finale du lot robustesse
+  ("une séquence monotone réglerait ça"), ici simplement observé en
+  pratique pour la première fois. **Non introduit par cette fusion** :
+  aucun fichier touché par la résolution des conflits n'est en cause.
+  Correctif propre (séquence monotone sur `ChangementSortant`) laissé pour
+  plus tard, pas bloquant (l'élément concerné se rattrape au cycle suivant).
+
+### 11.4 État et statut final
+
+Commit de fusion `794d000` (+ ce commit de documentation), dans le worktree
+d'essai uniquement. Vérifié avant de le proposer :
+- `dotnet build` propre sur Domain, Application, Infrastructure, Api,
+  Client.Data, **et le client Avalonia (net10)** — aucune erreur.
+- `Domain.Tests` 609/609, `Application.Tests` 345/345,
+  `Client.Data.Tests` 102/103 (le seul échec est celui décrit en 11.3).
+
+**Statut : essai concluant, proposé à l'utilisateur pour fusion réelle dans
+son `main`.** Pas encore fusionné au moment de l'écriture de cette section
+— voir la mise à jour de `COLLABORATEUR-DEMARRAGE.md` une fois la fusion
+réelle faite.
 
 
