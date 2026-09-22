@@ -137,6 +137,42 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
     }
 
     [Fact]
+    public async Task Un_rejet_l_emporte_sur_un_resultat_Applique_du_meme_id_et_la_ligne_est_comptee_une_fois()
+    {
+        var contexte = CreerBase();
+        var ligne = Ligne();
+        contexte.ChangementsSortants.Add(ligne);
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice { RepondrePush = _ => Reponse((ligne.Id, "Applique", null), (ligne.Id, "Rejete", "doublon")) };
+
+        var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        var relue = await contexte.ChangementsSortants.AsNoTracking().SingleAsync(c => c.Id == ligne.Id, TestContext.Current.CancellationToken);
+        Assert.False(relue.EstEnvoye);
+        Assert.Equal(1, relue.NbTentatives);
+        Assert.Equal(1, resultat.Rejetes);
+        Assert.Equal(0, resultat.EnvoyesAvecSucces);
+        Assert.Equal(0, resultat.Conflits);
+    }
+
+    [Fact]
+    public async Task Le_curseur_n_avance_pas_quand_tous_les_elements_recus_echouent()
+    {
+        var etablissementId = Guid.NewGuid();
+        var contexte = CreerBase();
+        contexte.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "hash", "Local"));
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var d1 = DtoDepuis(c => c.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "h1", "D1")));
+        var d2 = DtoDepuis(c => c.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "h2", "D2")));
+        var serveur = new ServeurFactice { ReponsePull = new TirerChangementsReponseDto(new[] { d1, d2 }, 42) };
+
+        var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 7, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, resultat.Ignores);
+        Assert.Equal(7, resultat.NouveauCurseur);
+    }
+
+    [Fact]
     public async Task Les_changements_sont_envoyes_tries_par_date_d_enregistrement()
     {
         var contexte = CreerBase();

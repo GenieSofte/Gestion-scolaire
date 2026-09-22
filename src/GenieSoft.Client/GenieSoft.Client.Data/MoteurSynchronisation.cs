@@ -59,8 +59,12 @@ public sealed class MoteurSynchronisation
             ExceptionDispatchInfo.Capture(erreurEnvoi).Throw();
         }
 
+        // Si tout un lot non vide a échoué, le curseur n'avance pas : le lot sera retenté au prochain cycle.
+        var toutIgnore = reponsePull.Changements.Count > 0 && ignores == reponsePull.Changements.Count;
+        var curseur = toutIgnore ? curseurActuel : reponsePull.NouveauCurseur;
+
         return new ResultatSynchronisation(
-            envoyesAvecSucces, reponsePull.Changements.Count, conflits, reponsePull.NouveauCurseur, rejetes, ignores);
+            envoyesAvecSucces, reponsePull.Changements.Count, conflits, curseur, rejetes, ignores);
     }
 
     private async Task<(int EnvoyesAvecSucces, int Conflits, int Rejetes)> PousserAsync(Guid appareilId, HttpClient client, CancellationToken ct)
@@ -88,12 +92,16 @@ public sealed class MoteurSynchronisation
         var resultatPush = await reponsePush.Content.ReadFromJsonAsync<PousserChangementsReponseDto>(cancellationToken: ct)
             ?? throw new InvalidOperationException("Réponse de /api/sync/push vide.");
 
-        foreach (var resultat in resultatPush.Resultats)
+        // Chaque ligne est traitée une seule fois ; si le serveur renvoie deux résultats pour un même id, "Rejete" fait foi.
+        foreach (var groupe in resultatPush.Resultats.GroupBy(r => r.IdChangementClient))
         {
-            var ligne = enAttente.FirstOrDefault(c => c.Id == resultat.IdChangementClient);
+            var ligne = enAttente.FirstOrDefault(c => c.Id == groupe.Key);
             if (ligne is null) continue;   // id inattendu : ignoré, jamais une exception
 
-            if (resultat.Statut == "Rejete")
+            var rejet = groupe.FirstOrDefault(r => r.Statut == "Rejete");
+            var resultat = rejet ?? groupe.First();
+
+            if (rejet is not null)
             {
                 ligne.EnregistrerRejet(resultat.Motif ?? "Rejeté par le serveur.", MaxTentatives);
                 rejetes++;

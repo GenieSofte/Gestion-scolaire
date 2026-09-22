@@ -476,6 +476,23 @@ public class PousserChangementsHandlerTests
     }
 
     [Fact]
+    public async Task Handle_mode2_un_echec_d_enregistrement_donne_un_seul_resultat_Rejete_pour_cet_element()
+    {
+        var c = new Contexte();
+        var changements = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() }.Select(CreationEleve).ToList();
+        var appels = 0;
+        c.Uow.Setup(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()))
+            .Returns(() => ++appels == 2 ? throw new InvalidOperationException("doublon") : Task.FromResult(0));
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), changements, VersionProtocole: 2);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal(3, resultats.Count);
+        Assert.Equal(new[] { "Applique", "Rejete", "Applique" }, resultats.Select(r => r.Statut));
+        Assert.Equal(changements.Select(x => x.IdChangementClient), resultats.Select(r => r.IdChangementClient));
+    }
+
+    [Fact]
     public async Task Handle_mode2_tous_reussis_enregistre_chaque_changement()
     {
         var c = new Contexte();
