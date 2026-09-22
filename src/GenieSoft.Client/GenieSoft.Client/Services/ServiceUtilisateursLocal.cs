@@ -50,4 +50,24 @@ public sealed class ServiceUtilisateursLocal : IUtilisateurRepository
 
         return utilisateur.Id;
     }
+
+    /// <summary>Miroir local de ChangerMotDePasseHandler (Application) : vérifie
+    /// le mot de passe actuel via LocalPasswordHasher avant de le remplacer.</summary>
+    public async Task ChangerMonMotDePasseAsync(ChangerMotDePasseApiRequest requete, CancellationToken ct)
+    {
+        var utilisateurId = SessionUtilisateur.UtilisateurId
+            ?? throw new DomainException("Aucun utilisateur connecté — impossible de changer le mot de passe.");
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalUtilisateurRepository(contexte);
+        var utilisateur = await repository.ObtenirParIdAsync(utilisateurId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Utilisateur introuvable.");
+
+        var hasher = new LocalPasswordHasher();
+        if (!hasher.Verifier(requete.MotDePasseActuel, utilisateur.MotDePasseHash))
+            throw new DomainException("Le mot de passe actuel est incorrect.");
+
+        utilisateur.ChangerMotDePasse(hasher.Hacher(requete.NouveauMotDePasse), DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
+    }
 }

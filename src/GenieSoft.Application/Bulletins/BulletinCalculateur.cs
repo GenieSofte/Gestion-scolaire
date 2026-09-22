@@ -40,4 +40,17 @@ public static class BulletinCalculateur
         var valeurs = moyennesGenerales.Where(m => m.HasValue).Select(m => m!.Value).ToList();
         return valeurs.Count > 0 ? Math.Round(valeurs.Average(), 2, MidpointRounding.AwayFromZero) : null;
     }
+
+    /// <summary>Appréciation dérivée d'une moyenne sur 20 — aucune règle officielle
+    /// n'existe dans le projet (ni côté Domain, ni dans la maquette d'origine,
+    /// qui affiche l'appréciation en texte libre par matière) : seuils standard
+    /// francophones posés comme défaut d'équipe, ajustables plus tard.</summary>
+    public static string CalculerAppreciation(decimal moyenne) => moyenne switch
+    {
+        >= 16m => "Félicitations",
+        >= 14m => "Encouragements",
+        >= 12m => "Satisfaisant",
+        >= 10m => "Passable",
+        _ => "Insuffisant",
+    };
 }

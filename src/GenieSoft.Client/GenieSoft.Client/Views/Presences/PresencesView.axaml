@@ -239,16 +239,35 @@
                               <Border.Padding>
                                 <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
                               </Border.Padding>
-                              <StackPanel Orientation="Horizontal" Spacing="0">
-                                <Button Classes="secondary sm" Classes.pressed="{Binding EstPresent}"
-                                        Content="Présent" MinWidth="64" CornerRadius="6,0,0,6"
-                                        Command="{Binding DefinirPresenceCommand}" CommandParameter="present" />
-                                <Button Classes="secondary sm" Classes.pressed="{Binding EstAbsent}"
-                                        Content="Absent" MinWidth="64" CornerRadius="0" Margin="-1,0,0,0"
-                                        Command="{Binding DefinirPresenceCommand}" CommandParameter="absent" />
-                                <Button Classes="secondary sm" Classes.pressed="{Binding EstRetard}"
-                                        Content="Retard" MinWidth="64" CornerRadius="0,6,6,0" Margin="-1,0,0,0"
-                                        Command="{Binding DefinirPresenceCommand}" CommandParameter="retard" />
+                              <StackPanel Spacing="{DynamicResource Space2}">
+                                <StackPanel Orientation="Horizontal" Spacing="0">
+                                  <Button Classes="secondary sm" Classes.pressed="{Binding EstPresent}"
+                                          Content="Présent" MinWidth="64" CornerRadius="6,0,0,6"
+                                          Command="{Binding DefinirPresenceCommand}" CommandParameter="present" />
+                                  <Button Classes="secondary sm" Classes.pressed="{Binding EstAbsent}"
+                                          Content="Absent" MinWidth="64" CornerRadius="0" Margin="-1,0,0,0"
+                                          Command="{Binding DefinirPresenceCommand}" CommandParameter="absent" />
+                                  <Button Classes="secondary sm" Classes.pressed="{Binding EstRetard}"
+                                          Content="Retard" MinWidth="64" CornerRadius="0,6,6,0" Margin="-1,0,0,0"
+                                          Command="{Binding DefinirPresenceCommand}" CommandParameter="retard" />
+                                </StackPanel>
+
+                                <!-- Motif d'absence (câblé le 2026-09-20) : le
+                                     CRUD "motifs d'absence" existe déjà côté Api
+                                     mais n'était référencé nulle part côté
+                                     client — visible seulement quand la ligne
+                                     est basculée sur "Absent". -->
+                                <ComboBox IsVisible="{Binding EstAbsent}"
+                                          ItemsSource="{Binding MotifsDisponibles}"
+                                          SelectedItem="{Binding MotifSelectionne}"
+                                          PlaceholderText="Motif (optionnel)"
+                                          HorizontalAlignment="Stretch">
+                                  <ComboBox.ItemTemplate>
+                                    <DataTemplate DataType="services:MotifAbsenceApiDto">
+                                      <TextBlock Text="{Binding Libelle}" />
+                                    </DataTemplate>
+                                  </ComboBox.ItemTemplate>
+                                </ComboBox>
                               </StackPanel>
                             </Border>
                           </Grid>
@@ -332,7 +351,7 @@
             <StackPanel>
 
               <!-- .table-toolbar (presences.html:292-300). -->
-              <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
                 <Grid.Margin>
                   <Binding RelativeSource="{RelativeSource Self}"
                            Converter="{StaticResource RessourceEnMargeBasse}"
@@ -358,20 +377,14 @@
                   </controls:Icon>
                 </Grid>
 
-                <Button Grid.Column="1" Classes="secondary sm">
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                    <controls:Icon Data="{DynamicResource IconFilter}" Size="{DynamicResource IconSm}" />
-                    <TextBlock Text="Filtrer" />
-                  </StackPanel>
-                </Button>
-
-                <!-- .table-toolbar-spacer (presences.html:298) : la colonne
-                     étoile ci-dessus en tient déjà lieu. -->
+                <!-- Le bouton "Filtrer" de la maquette (presences.html:297) ne
+                     recouvrait aucun filtre réel au-delà du chip déjà présent
+                     ci-dessous : retiré le 2026-09-20 (collapse honnête, même
+                     politique que partout ailleurs dans ce chantier). -->
 
                 <!-- .table-result-count (:299) : désormais le vrai nombre de
-                     lignes du registre (pas de vrai tri/filtre câblé derrière,
-                     même simplification que les listes précédentes). -->
-                <TextBlock Grid.Column="3" Classes="small" Text="{Binding NombreLignesRegistre}" VerticalAlignment="Center" />
+                     lignes affichées après recherche (AppliquerFiltreRegistre). -->
+                <TextBlock Grid.Column="2" Classes="small" Text="{Binding NombreLignesRegistre}" VerticalAlignment="Center" />
               </Grid>
 
               <!-- Chargement/erreur de l'onglet "Registre des absences". -->
@@ -448,16 +461,25 @@
                       <CheckBox Grid.Column="0" MinHeight="0" HorizontalAlignment="Center" VerticalAlignment="Center"
                                 IsChecked="{Binding ToutSelectionneRegistre}" />
 
-                      <!-- Élève (:311) : tri visuel actif, chevron-up sage. -->
-                      <Border Grid.Column="1" VerticalAlignment="Center">
-                        <Border.Padding>
-                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                        </Border.Padding>
-                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                          <TextBlock Text="Élève" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                          <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
-                        </StackPanel>
-                      </Border>
+                      <!-- Élève (:311) : tri réellement câblé le 2026-09-20
+                           (PresencesViewModel.TrierParRegistreCommand) —
+                           l'icône reste celle de la maquette (chevron-up sage),
+                           purement décorative, même politique que le reste de
+                           ce projet pour les en-têtes de tri (aucun autre
+                           écran ne fait varier son icône selon le sens de tri
+                           courant). -->
+                      <Button Grid.Column="1" Classes="ghost" Padding="0" HorizontalContentAlignment="Left" VerticalAlignment="Stretch"
+                              Command="{Binding TrierParRegistreCommand}" CommandParameter="nom">
+                        <Border VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                            <TextBlock Text="Élève" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                            <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
+                          </StackPanel>
+                        </Border>
+                      </Button>
 
                       <Border Grid.Column="2" VerticalAlignment="Center">
                         <Border.Padding>
@@ -466,16 +488,20 @@
                         <TextBlock Text="Classe" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
                       </Border>
 
-                      <!-- Date (:313) : bouton de tri inactif. -->
-                      <Border Grid.Column="3" VerticalAlignment="Center">
-                        <Border.Padding>
-                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                        </Border.Padding>
-                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                          <TextBlock Text="Date" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                          <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
-                        </StackPanel>
-                      </Border>
+                      <!-- Date (:313) : tri réellement câblé (voir la
+                           remarque de la colonne Élève ci-dessus). -->
+                      <Button Grid.Column="3" Classes="ghost" Padding="0" HorizontalContentAlignment="Left" VerticalAlignment="Stretch"
+                              Command="{Binding TrierParRegistreCommand}" CommandParameter="date">
+                        <Border VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                            <TextBlock Text="Date" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                            <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
+                          </StackPanel>
+                        </Border>
+                      </Button>
 
                       <Border Grid.Column="4" VerticalAlignment="Center">
                         <Border.Padding>
@@ -484,16 +510,20 @@
                         <TextBlock Text="Type" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
                       </Border>
 
-                      <!-- Justification (:315) : bouton de tri inactif. -->
-                      <Border Grid.Column="5" VerticalAlignment="Center">
-                        <Border.Padding>
-                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                        </Border.Padding>
-                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                          <TextBlock Text="Justification" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                          <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
-                        </StackPanel>
-                      </Border>
+                      <!-- Justification (:315) : tri réellement câblé (voir
+                           la remarque de la colonne Élève ci-dessus). -->
+                      <Button Grid.Column="5" Classes="ghost" Padding="0" HorizontalContentAlignment="Left" VerticalAlignment="Stretch"
+                              Command="{Binding TrierParRegistreCommand}" CommandParameter="justification">
+                        <Border VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                            <TextBlock Text="Justification" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                            <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
+                          </StackPanel>
+                        </Border>
+                      </Button>
 
                       <!-- Colonne 6 (:316, col-tap) : aucun texte. -->
                     </Grid>
@@ -570,13 +600,22 @@
                             </Border>
 
                             <!-- Type (:330/346/etc.) : badge warn "Absence" /
-                                 badge info "Retard". -->
+                                 badge info "Retard", complété le 2026-09-20
+                                 par le motif d'absence choisi lors de l'appel
+                                 quand il est renseigné (texte secondaire, sous
+                                 le badge — CreerPresenceHandler/ModifierPresenceHandler
+                                 l'acceptaient déjà côté serveur, jamais affiché
+                                 jusqu'ici). -->
                             <Border Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Left">
                               <Border.Padding>
                                 <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
                               </Border.Padding>
-                              <controls:Badge Classes.warn="{Binding TypeEstAbsence}" Classes.info="{Binding TypeEstRetard}"
-                                              Content="{Binding TypeLibelle}" />
+                              <StackPanel Spacing="0">
+                                <controls:Badge Classes.warn="{Binding TypeEstAbsence}" Classes.info="{Binding TypeEstRetard}"
+                                                Content="{Binding TypeLibelle}" />
+                                <TextBlock Classes="xs truncate" Text="{Binding MotifLibelle}" Foreground="{DynamicResource InkMutedBrush}"
+                                           IsVisible="{Binding MotifLibelle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                              </StackPanel>
                             </Border>
 
                             <!-- Justification (:331/395/427) : badge neutral
@@ -624,11 +663,13 @@
                                             <TextBlock Text="Marquer comme justifiée" />
                                           </StackPanel>
                                         </Button>
-                                        <!-- "Voir la fiche élève" cible eleves.html,
-                                             hors périmètre (navigation réelle
-                                             différée) — inerte, présent dans
-                                             les 3 états. -->
-                                        <Button Classes="dropdown-item">
+                                        <!-- "Voir la fiche élève" (presences.html
+                                             ciblait eleves.html) : navigue
+                                             réellement depuis le 2026-09-20,
+                                             présent dans les 3 états. -->
+                                        <Button Classes="dropdown-item"
+                                                Command="{Binding ((vm:PresencesViewModel)DataContext).VoirFicheEleveCommand, ElementName=ListeRegistre}"
+                                                CommandParameter="{Binding}">
                                           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                             <controls:Icon Data="{DynamicResource IconUsers}" />
                                             <TextBlock Text="Voir la fiche élève" />

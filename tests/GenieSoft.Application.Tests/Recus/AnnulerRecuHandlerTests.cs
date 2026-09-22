@@ -60,7 +60,7 @@ public class AnnulerRecuHandlerTests
         Assert.Equal(StatutPaiementEleve.AJour, synthese.StatutPaiement);
         uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
 
-        journalAudit.Verify(j => j.Ajouter(It.Is<JournalAudit>(a =>
+        journalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a =>
             a.UtilisateurId == utilisateurId
             && a.Module == ModulesAudit.Recu
             && a.Action == ActionsAudit.Annulation
@@ -77,7 +77,7 @@ public class AnnulerRecuHandlerTests
         await handler.Handle(new AnnulerRecuCommand(_etablissementId, recu.Id, "Erreur de saisie"), CancellationToken.None);
 
         Assert.True(recu.Annule);
-        journalAudit.Verify(j => j.Ajouter(It.IsAny<JournalAudit>()), Times.Never);
+        journalAudit.Verify(j => j.Ajouter(It.IsAny<GenieSoft.Domain.Entities.JournalAudit>()), Times.Never);
     }
 
     [Fact]

@@ -20,6 +20,13 @@ public sealed class Etablissement : EntiteBase
     public string? NumeroAgrement { get; private set; }
     public int Version { get; private set; }
 
+    // ---------- Paramètres académiques (2026-09-21, refonte Paramètres) ----------
+    public decimal SeuilMoyennePassage { get; private set; } = 10m;
+    public int DelaiJustificationAbsenceJours { get; private set; } = 5;
+    public int CapaciteMaxClasse { get; private set; } = 60;
+    public bool BlocageBulletinSiImpaye { get; private set; } = true;
+    public bool GenerationMatriculeAutomatique { get; private set; } = true;
+
     private Etablissement()
     {
     }
@@ -41,7 +48,8 @@ public sealed class Etablissement : EntiteBase
         DateCreation = DateTime.UtcNow;
     }
 
-    public void ModifierIdentite(string nom, string? ville, string? region, string? telephone, string? email, DateTime maintenant)
+    public void ModifierIdentite(string nom, string? ville, string? region, string? telephone, string? email,
+        string? logoUrl, string? nomSignataire, string? fonctionSignataire, string? numeroAgrement, DateTime maintenant)
     {
         if (string.IsNullOrWhiteSpace(nom))
             throw new DomainException("Le nom de l'établissement est obligatoire.");
@@ -50,12 +58,39 @@ public sealed class Etablissement : EntiteBase
         Garde.Longueur(region, 100, "La région");
         Garde.Longueur(telephone, 30, "Le téléphone");
         Garde.Longueur(email, 200, "L'e-mail");
+        Garde.Longueur(nomSignataire, 200, "Le nom du signataire");
+        Garde.Longueur(fonctionSignataire, 200, "La fonction du signataire");
+        Garde.Longueur(numeroAgrement, 100, "Le numéro d'agrément");
 
         Nom = nom;
         Ville = ville;
         Region = region;
         Telephone = telephone;
         Email = email;
+        LogoUrl = logoUrl;
+        NomSignataire = nomSignataire;
+        FonctionSignataire = fonctionSignataire;
+        NumeroAgrement = numeroAgrement;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    public void ModifierParametresAcademiques(
+        decimal seuilMoyennePassage, int delaiJustificationAbsenceJours, int capaciteMaxClasse,
+        bool blocageBulletinSiImpaye, bool generationMatriculeAutomatique, DateTime maintenant)
+    {
+        if (seuilMoyennePassage is < 0 or > 20)
+            throw new DomainException("Le seuil de moyenne pour le passage doit être compris entre 0 et 20.");
+        if (delaiJustificationAbsenceJours < 0)
+            throw new DomainException("Le délai de justification d'une absence ne peut pas être négatif.");
+        if (capaciteMaxClasse <= 0)
+            throw new DomainException("La capacité maximale d'une classe doit être strictement positive.");
+
+        SeuilMoyennePassage = seuilMoyennePassage;
+        DelaiJustificationAbsenceJours = delaiJustificationAbsenceJours;
+        CapaciteMaxClasse = capaciteMaxClasse;
+        BlocageBulletinSiImpaye = blocageBulletinSiImpaye;
+        GenerationMatriculeAutomatique = generationMatriculeAutomatique;
         Version++;
         MarquerModifie(maintenant);
     }

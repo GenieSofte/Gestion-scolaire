@@ -26,9 +26,14 @@
        fusionné avec la fidélité de la transcription d'origine : Niveau de
        classe/Année scolaire/Type d'enseignement AJOUTÉS (exigés par l'Api,
        absents de la maquette) ; Professeur principal/Salle habituelle
-       RESTAURÉS (retirés à tort par le premier câblage, voir le commentaire
-       de tête du ViewModel et celui du champ Professeur principal
-       ci-dessous). -->
+       RESTAURÉS (retirés à tort par le premier câblage), Salle habituelle
+       DEVENUE réelle le 2026-09-20 (voir le commentaire de tête du
+       ViewModel et celui du champ Professeur principal ci-dessous).
+
+       Retravaillée le 2026-09-20 pour aligner cet écran sur le patron déjà
+       validé d'ElevesNouveauView : page pleine largeur, grille jusqu'à 4
+       colonnes (controls:GrilleFormulaire.ColonnesMax ci-dessous) au lieu
+       de rester plafonnée à ContentMax/2 colonnes fixes. -->
   <UserControl.DataContext>
     <vm:ClassesNouveauViewModel />
   </UserControl.DataContext>
@@ -61,8 +66,10 @@
     </Border>
 
     <ScrollViewer>
-      <!-- .page (design-system.css:190-194), même gabarit qu'ElevesNouveauView. -->
-      <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <!-- Contrairement à .page d'origine (largeur maximale ContentMax,
+           centrée), la page occupe toute la largeur disponible en
+           permanence — même décision produit qu'ElevesNouveauView. -->
+      <Border>
         <Border.Padding>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
@@ -90,16 +97,18 @@
             <StackPanel>
               <TextBlock Classes="card-title" Text="Identité de la classe" />
 
-              <!-- Grid.form-grid (Resources/Utilitaires.axaml:158). 8 champs
-                   sur 4 rangées de 2 colonnes : Nom/Cycle, Niveau de
-                   classe/Année scolaire (ajoutés, exigés par l'Api), Type
-                   d'enseignement/Effectif maximum, Professeur principal/
-                   Salle habituelle (restaurés, fidélité de la maquette).
-                   Grid.Column/Grid.Row posés explicitement sur chacun (même
-                   raison qu'ElevesNouveauView : le comportement attaché
-                   GrilleFormulaire les relit pour restaurer la disposition
-                   dépliée après un repli). -->
-              <Grid Classes="form-grid">
+              <!-- Grid.form-grid (Resources/Utilitaires.axaml:158). 8 champs,
+                   auto-flow jusqu'à 4 colonnes (ColonnesMax, même incantation
+                   qu'ElevesNouveauView) au lieu des 2 colonnes fixes
+                   d'origine : Nom/Cycle, Niveau de classe/Année scolaire
+                   (ajoutés, exigés par l'Api), Type d'enseignement/Effectif
+                   maximum, Professeur principal/Salle habituelle (restaurés,
+                   fidélité de la maquette). Grid.Column/Grid.Row posés
+                   explicitement sur chacun restent sans effet une fois
+                   EstActif=True (auto-flow par ordre de déclaration, voir
+                   GrilleFormulaire.cs) — conservés pour la lisibilité du
+                   gabarit source. -->
+              <Grid Classes="form-grid" controls:GrilleFormulaire.ColonnesMax="4">
                 <Grid.Margin>
                   <Binding RelativeSource="{RelativeSource Self}"
                            Converter="{StaticResource RessourceEnMargeHaute}"
@@ -171,14 +180,16 @@
                 <!-- Professeur principal (:114-135). Facultatif : Help
                      signale explicitement que la sélection, bien que chargée
                      depuis l'Api réelle (GET /api/enseignants), n'est PAS
-                     envoyée à la création — l'affectation d'un enseignant à
-                     une classe est un appel Api distinct, pas encore
-                     orchestré depuis cet écran (voir le commentaire de tête
-                     du ViewModel). "Aucun" (option value="" du HTML) ->
+                     envoyée à la création — assigner un titulaire suppose
+                     aussi une matière (AffectationEnseignant l'exige), que
+                     ce simple ComboBox ne capture pas ; ça se fait désormais
+                     depuis la modale "Modifier une classe", une fois la
+                     classe créée (voir le commentaire de tête du
+                     ViewModel). "Aucun" (option value="" du HTML) ->
                      PlaceholderText natif du ComboBox déjà thémé, aucune
                      validation n'est jamais calculée sur ce champ. -->
                 <controls:Field Grid.Column="0" Grid.Row="3" Label="Professeur principal"
-                                 Help="Sélection chargée depuis les enseignants réels ; l'affectation n'est pas encore envoyée à la création (à venir).">
+                                 Help="Sélection chargée depuis les enseignants réels ; à assigner après la création, depuis « Modifier »">
                   <ComboBox ItemsSource="{Binding EnseignantsDisponibles}"
                             SelectedItem="{Binding ProfPrincipalSelectionne}"
                             PlaceholderText="Aucun"
@@ -194,11 +205,10 @@
                   </ComboBox>
                 </controls:Field>
 
-                <!-- Salle habituelle (:146-148). Purement locale : aucun
-                     endpoint n'en a besoin (la salle n'est stockée nulle
-                     part côté Api), donc restaurée telle quelle plutôt que
-                     retirée — même statut que LieuNaissance/
-                     EtablissementPrecedent dans ElevesNouveauView. -->
+                <!-- Salle habituelle (:146-148). Facultative, DEVENUE réelle
+                     le 2026-09-20 : Classe porte désormais un champ Salle
+                     (voir le commentaire de tête de ClasseCarte), donc
+                     réellement envoyée dans CreerClasseApiRequest. -->
                 <controls:Field Grid.Column="1" Grid.Row="3" Label="Salle habituelle">
                   <TextBox Text="{Binding SalleHabituelle}" PlaceholderText="ex. Salle 4" />
                 </controls:Field>

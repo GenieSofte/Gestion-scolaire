@@ -62,7 +62,7 @@ public sealed class UtilisateursController : ControllerBase
         if (utilisateurId is null || etablissementId is null)
             return Unauthorized();
 
-        await _mediateur.Send(new ChangerMonMotDePasseCommand(etablissementId.Value, utilisateurId.Value, requete.AncienMotDePasse, requete.NouveauMotDePasse), ct);
+        await _mediateur.Send(new ChangerMonMotDePasseCommand(etablissementId.Value, utilisateurId.Value, requete.MotDePasseActuel, requete.NouveauMotDePasse), ct);
         return NoContent();
     }
 
@@ -88,9 +88,9 @@ public sealed class UtilisateursController : ControllerBase
 public sealed record CreerUtilisateurRequeteApi(string NomUtilisateur, string MotDePasse, string NomComplet);
 
 /// <summary>Corps de la requête pour changer son propre mot de passe.</summary>
-/// <param name="AncienMotDePasse">Mot de passe actuel.</param>
+/// <param name="MotDePasseActuel">Mot de passe actuel.</param>
 /// <param name="NouveauMotDePasse">Nouveau mot de passe (12 caractères minimum, différent de l'actuel).</param>
-public sealed record ChangerMonMotDePasseRequeteApi(string AncienMotDePasse, string NouveauMotDePasse);
+public sealed record ChangerMonMotDePasseRequeteApi(string MotDePasseActuel, string NouveauMotDePasse);
 
 /// <summary>Corps de la requête pour réinitialiser le mot de passe d'un utilisateur.</summary>
 /// <param name="MotDePasseTemporaire">Mot de passe temporaire (12 caractères minimum) à communiquer à l'utilisateur.</param>

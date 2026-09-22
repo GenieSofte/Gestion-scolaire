@@ -1,55 +1,245 @@
+using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Controls;
+using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Documents;
 
 /// <summary>
-/// Alimente BulletinView : le bulletin de notes d'Aminata Souleymane
-/// (bulletin.html, 294 lignes, tâche G2 — PREMIER vrai document imprimable
-/// de la Phase G, documents.html/G1 n'étant que le répertoire). Même élève
-/// de démonstration que ElevesFicheViewModel/NoteLigne (Aminata Souleymane,
-/// NE-LSA-2026-0107, 3ème A) et mêmes 9 lignes de notes — le bulletin est le
-/// document imprimable correspondant à l'onglet "Notes" de la fiche élève,
-/// enrichi de la colonne Points et du pied de page à signatures.
+/// Alimente BulletinView : le bulletin de notes réel d'un élève.
 ///
-/// Comme EmploiDuTempsViewModel (tâche F1, 1er consommateur de DocSheet),
-/// tout le contenu de l'en-tête (doc-info-grid) et du résultat chiffré
-/// (bulletin-result) est démonstratif et statique, écrit directement dans
-/// BulletinView.axaml : seules 2 collections nécessitent une propriété
-/// liée ici — le fil d'Ariane (patron déjà établi par ElevesFicheViewModel/
-/// EmploiDuTempsViewModel) et les 9 lignes du tableau de notes (le brief G2
-/// demande explicitement un ItemsControl, pas un Grid fixe, pour ce
-/// tableau — contrairement à la grille horaire de F1).
+/// Réécrit intégralement le 2026-09-20 (recommandation UX/UI validée) — la
+/// première transcription affichait "Aminata Souleymane" figée, mêmes 9
+/// notes quel que soit l'élève. L'identité vient de ContexteBulletin.Prochain
+/// (posé par NotesViewModel.VoirBulletinsClasseAsync, "Voir" du tableau
+/// "Génération par classe") ; toutes les données affichées viennent de
+/// GET /api/bulletins?eleveId=.
+///
+/// "Imprimer" est retiré : aucune capacité PDF/impression réelle n'existe
+/// dans ce projet (même raisonnement déjà appliqué à Emploi du temps/
+/// Enseignants/Matières). "Retour à la fiche" navigue vers la liste des
+/// élèves (pas la fiche précise : ContexteFicheEleve attend un EleveLigne
+/// complet que cet écran n'a aucune raison de reconstruire).
+///
+/// "Date de naissance" de la maquette d'origine est retirée : EleveApiDto
+/// ne l'expose pas (même collapse honnête que la Fiche élève). La ligne de
+/// remarque et son auteur ("Professeure principale") ne sont affichés que
+/// si SyntheseBulletin.CommentaireDirection est réellement renseigné (donc
+/// après publication) — inventer un texte ou un nom serait mentir à
+/// l'écran, même politique que partout ailleurs dans ce chantier.
 /// </summary>
-public sealed class BulletinViewModel : ViewModelBase
+public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigation
 {
-    /// <summary>Fil d'Ariane (bulletin.html:78-83). "Élèves" navigue vers
-    /// eleves.html et "Aminata Souleymane" vers eleves-fiche.html dans la
-    /// maquette ; la vraie navigation entre écrans est hors périmètre de
-    /// cette phase, donc EstCourant=false sur les 2 premiers maillons
-    /// suffit à leur donner le style "lien" sans jamais rien déclencher au
-    /// clic — voir Controls/Breadcrumb.cs.</summary>
+    private readonly IBulletinRepository _serviceBulletins;
+    private readonly IEleveRepository _serviceEleves;
+    private readonly IClasseRepository _serviceClasses;
+    private readonly IPeriodeNotationRepository _servicePeriodes;
+    private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
+    private readonly (Guid BulletinId, Guid EleveId)? _cible;
+
+    [ObservableProperty]
+    public partial bool EstChargement { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string? ErreurChargement { get; set; }
+
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
     [
         new("Élèves", false),
-        new("Aminata Souleymane", false),
         new("Bulletin", true),
     ];
 
-    /// <summary>Les 9 lignes de démonstration du tableau de notes
-    /// (bulletin.html:127-189), dans le même ordre. Aucune donnée
-    /// inventée — identiques à ElevesFicheViewModel.Notes, plus la colonne
-    /// Points (Note × Coefficient).</summary>
-    public IReadOnlyList<MatiereNoteLigne> Lignes { get; } =
-    [
-        new("Mathématiques", "4", "14", "56", "Bon trimestre"),
-        new("Français", "4", "13", "52", "Ensemble satisfaisant"),
-        new("Sciences (SVT)", "2", "15", "30", "Très bon niveau"),
-        new("Physique-Chimie", "3", "12", "36", "Peut mieux faire"),
-        new("Histoire-Géographie", "2", "11", "22", "Manque de régularité"),
-        new("Informatique", "1", "16", "16", "Excellent travail"),
-        new("Anglais", "2", "14", "28", "Bonne participation"),
-        new("Éducation physique et sportive", "1", "15", "15", "Très bon esprit"),
-        new("Éducation islamique", "1", "17", "17", "Excellents résultats"),
-    ];
+    [ObservableProperty]
+    public partial string EyebrowAffiche { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string NomEleveAffiche { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string MatriculeAffiche { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string ClasseAffichee { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string TitrePeriodeAffiche { get; set; } = string.Empty;
+
+    public ObservableCollection<MatiereNoteLigne> Lignes { get; } = [];
+
+    [ObservableProperty]
+    public partial string TotalCoefficientAffiche { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string TotalPointsAffiche { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string MoyenneGeneraleAffichee { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string RangAffiche { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string? MentionAffichee { get; set; }
+
+    [ObservableProperty]
+    public partial string? RemarqueAffichee { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstPublie { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursPublication { get; set; }
+
+    public BulletinViewModel()
+        : this(new ServiceBulletins(), new ServiceEleves(), new ServiceClasses(), new ServicePeriodesNotation(), new ServiceAnneesScolaires())
+    {
+    }
+
+    public BulletinViewModel(
+        IBulletinRepository serviceBulletins, IEleveRepository serviceEleves, IClasseRepository serviceClasses,
+        IPeriodeNotationRepository servicePeriodes, IAnneeScolaireRepository serviceAnneesScolaires)
+    {
+        _serviceBulletins = serviceBulletins;
+        _serviceEleves = serviceEleves;
+        _serviceClasses = serviceClasses;
+        _servicePeriodes = servicePeriodes;
+        _serviceAnneesScolaires = serviceAnneesScolaires;
+
+        _cible = ContexteBulletin.Prochain;
+        ContexteBulletin.Prochain = null;
+
+        _ = ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        EstChargement = true;
+        ErreurChargement = null;
+
+        if (_cible is null || !SessionUtilisateur.EstConnecte)
+        {
+            ErreurChargement = "Aucun bulletin sélectionné — ouvrez cet écran depuis « Voir » sur une classe de l'onglet Bulletins.";
+            EstChargement = false;
+            return;
+        }
+
+        try
+        {
+            var ct = CancellationToken.None;
+            var tacheBulletins = _serviceBulletins.ObtenirBulletinsAsync(null, null, _cible.Value.EleveId, ct);
+            var tacheEleves = _serviceEleves.ObtenirElevesAsync(ct);
+            var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
+            var tachePeriodes = _servicePeriodes.ObtenirPeriodesNotationAsync(ct);
+            var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
+            await Task.WhenAll(tacheBulletins, tacheEleves, tacheClasses, tachePeriodes, tacheAnnees);
+
+            var bulletin = tacheBulletins.Result.FirstOrDefault(b => b.Id == _cible.Value.BulletinId);
+            if (bulletin is null)
+            {
+                ErreurChargement = "Ce bulletin est introuvable.";
+                return;
+            }
+
+            var eleve = tacheEleves.Result.FirstOrDefault(e => e.Id == bulletin.EleveId);
+            var classe = tacheClasses.Result.FirstOrDefault(c => c.Id == bulletin.ClasseId);
+            var periode = tachePeriodes.Result.FirstOrDefault(p => p.Id == bulletin.PeriodeId);
+            var annee = periode is not null ? tacheAnnees.Result.FirstOrDefault(a => a.Id == periode.AnneeScolaireId) : null;
+
+            NomEleveAffiche = eleve is not null ? $"{eleve.Prenom} {eleve.Nom}" : "—";
+            MatriculeAffiche = eleve?.NumeroMatricule ?? "—";
+            ClasseAffichee = classe?.Nom ?? "—";
+            TitrePeriodeAffiche = annee is not null ? $"{periode!.Nom} · Année scolaire {annee.Libelle}" : periode?.Nom ?? "—";
+            EyebrowAffiche = $"{ClasseAffichee} · {periode?.Nom ?? "—"}";
+
+            Lignes.Clear();
+            decimal sommeCoefficients = 0;
+            decimal sommePoints = 0;
+            var auMoinsUnCoefficient = false;
+
+            foreach (var ligne in bulletin.Lignes)
+            {
+                var coefficientAffiche = ligne.Coefficient is { } c ? c.ToString("0.##", CultureInfo.InvariantCulture) : "—";
+                var noteAffichee = ligne.MoyenneEleve is { } m ? FormaterUneDecimale(m) : "—";
+                string pointsAffiches = "—";
+
+                if (ligne.Coefficient is { } coef && ligne.MoyenneEleve is { } moyenne)
+                {
+                    var points = moyenne * coef;
+                    pointsAffiches = FormaterUneDecimale(points);
+                    sommeCoefficients += coef;
+                    sommePoints += points;
+                    auMoinsUnCoefficient = true;
+                }
+
+                Lignes.Add(new MatiereNoteLigne(ligne.NomMatiere, coefficientAffiche, noteAffichee, pointsAffiches, ligne.Appreciation ?? "—"));
+            }
+
+            TotalCoefficientAffiche = auMoinsUnCoefficient ? FormaterUneDecimale(sommeCoefficients) : "—";
+            TotalPointsAffiche = auMoinsUnCoefficient ? FormaterUneDecimale(sommePoints) : "—";
+
+            var synthese = bulletin.Synthese;
+            MoyenneGeneraleAffichee = synthese?.MoyenneGenerale is { } mg ? $"{FormaterUneDecimale(mg)} / 20" : "—";
+            RangAffiche = synthese?.Rang is { } rang && synthese.EffectifClasse is { } effectif ? $"{rang}e / {effectif}" : "—";
+            MentionAffichee = synthese?.MoyenneGenerale is { } moyenneGenerale ? CalculerMention(moyenneGenerale) : null;
+            RemarqueAffichee = string.IsNullOrWhiteSpace(synthese?.CommentaireDirection) ? null : synthese.CommentaireDirection;
+            EstPublie = bulletin.Statut == StatutBulletinApi.Publie;
+
+            _bulletinCourant = bulletin.Id;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurChargement = ex.Message;
+        }
+        finally
+        {
+            EstChargement = false;
+        }
+    }
+
+    private Guid? _bulletinCourant;
+
+    private static string FormaterUneDecimale(decimal valeur) => valeur.ToString("F2", CultureInfo.InvariantCulture).Replace('.', ',');
+
+    /// <summary>Mêmes seuils que BulletinCalculateur.CalculerAppreciation
+    /// côté serveur (Application, non référencé par le Client) — voir son
+    /// commentaire : aucune règle officielle n'existe, seuils standard
+    /// francophones posés comme défaut d'équipe.</summary>
+    private static string CalculerMention(decimal moyenne) => moyenne switch
+    {
+        >= 16m => "Félicitations",
+        >= 14m => "Encouragements",
+        >= 12m => "Satisfaisant",
+        >= 10m => "Passable",
+        _ => "Insuffisant",
+    };
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
+
+    [RelayCommand]
+    private void Retour() => NavigationDemandee?.Invoke(this, "eleves");
+
+    [RelayCommand]
+    private async Task PublierAsync()
+    {
+        if (_bulletinCourant is null) return;
+
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Publier ce bulletin ?",
+            "Une fois publié, ce bulletin sera visible par la famille. Cette action reste possible à refaire (le bulletin repassera en « Corrigé » lors d'une régénération).",
+            ct => _serviceBulletins.PublierBulletinAsync(_bulletinCourant.Value, null, null, ct),
+            texteConfirmer: "Publier");
+
+        if (confirme)
+        {
+            await ChargerAsync();
+        }
+    }
 }

@@ -39,7 +39,7 @@ public sealed class ReinitialiserMotDePasseHandler : IRequestHandler<Reinitialis
         if (request.AdministrateurId != Guid.Empty)
         {
             var nouvellesValeurs = JsonSerializer.Serialize(new { reinitialisation = true });
-            _journalAudit.Ajouter(new JournalAudit(
+            _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
                 request.EtablissementId, request.AdministrateurId, ActionsAudit.ReinitialisationMotDePasse, maintenant,
                 ModulesAudit.Utilisateur, nameof(Utilisateur), cible.Id, null, nouvellesValeurs));
         }

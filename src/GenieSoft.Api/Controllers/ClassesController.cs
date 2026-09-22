@@ -1,5 +1,6 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Classes.Commands.CreerClasse;
+using GenieSoft.Application.Classes.Commands.ModifierClasse;
 using GenieSoft.Application.Classes.Queries.ObtenirClasses;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Domain.Enums;
@@ -44,9 +45,27 @@ public sealed class ClassesController : ControllerBase
     {
         var commande = new CreerClasseCommand(
             _utilisateurCourant.EtablissementId!.Value, requete.Nom, requete.NiveauClasseId, requete.AnneeScolaireId,
-            requete.Cycle, requete.TypeEnseignement, requete.FiliereId, requete.Capacite);
+            requete.Cycle, requete.TypeEnseignement, requete.FiliereId, requete.Capacite, requete.Salle);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
+    }
+
+    /// <summary>Modifie une classe existante (nom, cycle, effectif maximum, salle habituelle).
+    /// Niveau, année scolaire, filière et type d'enseignement ne changent pas ici — attributs
+    /// structurels, pas descriptifs (voir Classe.Modifier). Retourne 404 si la classe n'existe
+    /// pas dans l'établissement courant. Requiert la permission "classe.modifier".</summary>
+    /// <param name="id">Identifiant de la classe à modifier.</param>
+    /// <param name="requete">Les données mises à jour de la classe.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>Pas de contenu en cas de succès.</returns>
+    [HttpPut("{id:guid}")]
+    [RequierPermission("classe.modifier")]
+    public async Task<IActionResult> Modifier(Guid id, ModifierClasseRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new ModifierClasseCommand(
+            _utilisateurCourant.EtablissementId!.Value, id, requete.Nom, requete.Cycle, requete.Capacite, requete.Salle);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
     }
 }
 
@@ -58,6 +77,14 @@ public sealed class ClassesController : ControllerBase
 /// <param name="TypeEnseignement">Type d'enseignement de la classe (ex. général, technique, professionnel).</param>
 /// <param name="FiliereId">Identifiant de la filière optionnelle (ex. sciences, lettres, technologie).</param>
 /// <param name="Capacite">Capacité maximale d'élèves de la classe (optionnelle).</param>
+/// <param name="Salle">Salle habituelle de la classe (optionnelle).</param>
 public sealed record CreerClasseRequeteApi(
     string Nom, Guid NiveauClasseId, Guid AnneeScolaireId, Cycle Cycle, TypeEnseignement TypeEnseignement,
-    Guid? FiliereId, int? Capacite);
+    Guid? FiliereId, int? Capacite, string? Salle);
+
+/// <summary>Corps de la requête pour modifier une classe.</summary>
+/// <param name="Nom">Nom de la classe.</param>
+/// <param name="Cycle">Cycle pédagogique de la classe.</param>
+/// <param name="Capacite">Capacité maximale d'élèves de la classe (optionnelle).</param>
+/// <param name="Salle">Salle habituelle de la classe (optionnelle).</param>
+public sealed record ModifierClasseRequeteApi(string Nom, Cycle Cycle, int? Capacite, string? Salle);

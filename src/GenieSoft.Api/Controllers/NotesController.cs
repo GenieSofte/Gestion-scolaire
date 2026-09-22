@@ -1,6 +1,7 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Notes.Commands.CreerNote;
+using GenieSoft.Application.Notes.Commands.EnregistrerNotesLot;
 using GenieSoft.Application.Notes.Commands.ModifierNote;
 using GenieSoft.Application.Notes.Queries.ObtenirNotes;
 using MediatR;
@@ -48,6 +49,21 @@ public sealed class NotesController : ControllerBase
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
 
+    /// <summary>Enregistre plusieurs notes en une seule opération (grille de saisie). Requiert la permission "note.creer".</summary>
+    /// <param name="requete">La liste des notes à créer ou mettre à jour.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPost("lot")]
+    [RequierPermission("note.creer")]
+    public async Task<IActionResult> EnregistrerLot(EnregistrerNotesLotRequeteApi requete, CancellationToken ct)
+    {
+        var items = requete.Notes
+            .Select(n => new NoteLotItem(n.EvaluationId, n.EleveId, n.Valeur, n.Absent))
+            .ToList();
+        var commande = new EnregistrerNotesLotCommand(_utilisateurCourant.EtablissementId!.Value, items, _utilisateurCourant.UtilisateurId!.Value);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
+
     /// <summary>Modifie une note existante. Retourne 404 si la note n'existe pas dans l'établissement courant. Requiert la permission de modification.</summary>
     /// <param name="id">Identifiant de la note à modifier.</param>
     /// <param name="requete">Les données actualisées de la note.</param>
@@ -69,6 +85,13 @@ public sealed class NotesController : ControllerBase
 /// <param name="Valeur">Valeur numérique de la note (optionnel si absent).</param>
 /// <param name="Absent">Indique si l'élève était absent.</param>
 public sealed record CreerNoteRequeteApi(Guid EvaluationId, Guid EleveId, decimal? Valeur, bool Absent);
+
+/// <summary>Une note du lot à enregistrer (voir <see cref="NotesController.EnregistrerLot"/>).</summary>
+public sealed record NoteLotItemApi(Guid EvaluationId, Guid EleveId, decimal? Valeur, bool Absent);
+
+/// <summary>Corps de la requête pour enregistrer plusieurs notes en une seule opération.</summary>
+/// <param name="Notes">La liste des notes à créer ou mettre à jour.</param>
+public sealed record EnregistrerNotesLotRequeteApi(IReadOnlyList<NoteLotItemApi> Notes);
 
 /// <summary>Corps de la requête pour modifier une note existante.</summary>
 /// <param name="NouvelleValeur">Nouvelle valeur numérique de la note.</param>

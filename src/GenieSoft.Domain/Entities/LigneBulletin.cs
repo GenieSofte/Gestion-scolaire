@@ -21,7 +21,7 @@ public sealed class LigneBulletin : EntiteEtablissement
 
     public LigneBulletin(
         Guid etablissementId, Guid bulletinId, Guid? matiereId, string nomMatiere, decimal? coefficient,
-        string? nomEnseignant, decimal? moyenneEleve, decimal? moyenneClasse, int? rangMatiere)
+        string? nomEnseignant, decimal? moyenneEleve, decimal? moyenneClasse, int? rangMatiere, string? appreciation = null)
     {
         if (bulletinId == Guid.Empty)
             throw new DomainException("Le bulletin est obligatoire.");
@@ -46,6 +46,7 @@ public sealed class LigneBulletin : EntiteEtablissement
         MoyenneEleve = moyenneEleve;
         MoyenneClasse = moyenneClasse;
         RangMatiere = rangMatiere;
+        Appreciation = appreciation;
         DateCreation = DateTime.UtcNow;
     }
 }

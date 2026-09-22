@@ -25,7 +25,7 @@ public sealed class ServiceElevesLocal : IEleveRepository
         var eleves = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
         return eleves
-            .Select(e => new EleveApiDto(e.Id, e.NumeroMatricule, e.Prenom, e.Nom, e.StatutEleveId, e.Actif, e.DateNaissance, e.Sexe))
+            .Select(e => new EleveApiDto(e.Id, e.NumeroMatricule, e.Prenom, e.Nom, e.StatutEleveId, e.Actif, e.Sexe, e.DateNaissance))
             .ToList();
     }
 
@@ -67,6 +67,17 @@ public sealed class ServiceElevesLocal : IEleveRepository
         eleve.ChangerStatut(nouveauStatutId, maintenant);
         contexte.HistoriquesStatutsEleves.Add(new HistoriqueStatutEleve(
             etablissementId, eleveId, ancien.Code, nouveau.Code, maintenant, SessionUtilisateur.UtilisateurId));
+        await contexte.SaveChangesAsync(ct);
+    }
+
+    public async Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalEleveRepository(contexte);
+        var eleve = await repository.ObtenirParIdAsync(eleveId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Élève introuvable.");
+
+        eleve.Modifier(requete.Prenom, requete.Nom, requete.DateNaissance, requete.Sexe, DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);
     }
 }

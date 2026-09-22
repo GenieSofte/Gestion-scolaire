@@ -40,4 +40,39 @@ public class NiveauClasseTests
         var nom = new string('a', 51);
         Assert.Throws<DomainException>(() => new NiveauClasse(Guid.NewGuid(), nom, Cycle.Primaire));
     }
+
+    [Fact]
+    public void Modifier_met_a_jour_le_nom_sans_toucher_le_cycle()
+    {
+        var niveau = new NiveauClasse(Guid.NewGuid(), "6ème", Cycle.College);
+        var maintenant = DateTime.UtcNow;
+
+        niveau.Modifier("Sixième", maintenant);
+
+        Assert.Equal("Sixième", niveau.Nom);
+        Assert.Equal(Cycle.College, niveau.Cycle);
+        Assert.Equal(maintenant, niveau.DateModification);
+    }
+
+    [Fact]
+    public void Modifier_refuse_un_nom_vide()
+    {
+        var niveau = new NiveauClasse(Guid.NewGuid(), "6ème", Cycle.College);
+
+        Assert.Throws<DomainException>(() => niveau.Modifier("", DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void MarquerSupprime_archive_le_niveau()
+    {
+        var niveau = new NiveauClasse(Guid.NewGuid(), "6ème", Cycle.College);
+        var utilisateurId = Guid.NewGuid();
+        var maintenant = DateTime.UtcNow;
+
+        niveau.MarquerSupprime(utilisateurId, maintenant);
+
+        Assert.True(niveau.EstSupprime);
+        Assert.Equal(maintenant, niveau.SupprimeLe);
+        Assert.Equal(utilisateurId, niveau.SupprimeParId);
+    }
 }

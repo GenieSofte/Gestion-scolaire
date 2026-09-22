@@ -24,22 +24,19 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// GET /api/annees-scolaires), le troisième reste un simple choix
 /// Général/Professionnel (2 valeurs fixes, aucun endpoint nécessaire).
 ///
-/// Ce qui a été RESTAURÉ après le premier câblage de l'ami (qui les avait
-/// retirés en même temps que la liste statique de démonstration) :
-/// - SalleHabituelle : aucun endpoint n'en a besoin, aucune raison de la
-///   retirer — même statut que LieuNaissance/EtablissementPrecedent dans
-///   ElevesNouveauViewModel, jamais envoyée ni validée.
-/// - ProfPrincipal (professeur principal) : contrairement à
-///   SalleHabituelle, ce champ EST bien lié à une opération Api réelle mais
-///   distincte (affectation d'un enseignant à une classe), pas encore
-///   orchestrée depuis cet écran — conservé visible et sélectionnable
-///   (fidélité de l'écran), avec un texte d'aide qui le dit explicitement.
-///   Plutôt que de restaurer les 12 options en dur de la maquette, la liste
-///   est chargée depuis GET /api/enseignants (ServiceEnseignants, déjà
-///   disponible) : c'est un pur ajout de fidélité au réel, comme les
-///   ComboBox Niveau/Année juste au-dessus, sans changer le fait que la
-///   sélection n'est pas envoyée au submit (CreerClasseApiRequest n'a pas de
-///   champ pour ça).
+/// - SalleHabituelle (2026-09-20) : DEVENUE réelle — Classe porte désormais
+///   un champ Salle (voir le commentaire de tête de ClasseCarte, qui
+///   documentait son absence avant ce jour), donc envoyée pour de vrai dans
+///   CreerClasseApiRequest.
+/// - ProfPrincipal (professeur principal) : reste NON envoyé à la création,
+///   à dessein — assigner un titulaire suppose aussi une matière (
+///   AffectationEnseignant l'exige), qu'un simple ComboBox "Professeur
+///   principal" seul ne capture pas ; plutôt que d'ajouter un second champ
+///   Matière ici pour une simple nouvelle classe (qui n'a évidemment encore
+///   aucun cours), cette affectation se fait désormais depuis la modale
+///   "Modifier une classe" (Modals/ModifierClasseViewModel), qui demande
+///   les deux. Conservé visible et sélectionnable ici (fidélité de l'écran),
+///   avec un texte d'aide qui le dit explicitement.
 /// </summary>
 public partial class ClassesNouveauViewModel : ViewModelBase
 {
@@ -109,9 +106,8 @@ public partial class ClassesNouveauViewModel : ViewModelBase
     [ObservableProperty]
     public partial EnseignantApiDto? ProfPrincipalSelectionne { get; set; }
 
-    /// <summary>Salle habituelle (classes-nouveau.html:146-148). Purement
-    /// locale : aucun endpoint n'en a besoin, jamais envoyée ni validée —
-    /// voir le commentaire de tête.</summary>
+    /// <summary>Salle habituelle (classes-nouveau.html:146-148). Facultative,
+    /// envoyée pour de vrai depuis le 2026-09-20 — voir le commentaire de tête.</summary>
     [ObservableProperty]
     public partial string SalleHabituelle { get; set; } = string.Empty;
 
@@ -197,10 +193,10 @@ public partial class ClassesNouveauViewModel : ViewModelBase
     /// <summary>
     /// classes-nouveau.html:226-244 (submit du formulaire) : vide toutes les
     /// erreurs, les recalcule champ par champ, puis appelle réellement
-    /// POST /api/classes si tout est valide. ProfPrincipalSelectionne et
-    /// SalleHabituelle restent saisissables pour la fidélité de l'écran mais
-    /// ne bloquent jamais la soumission et ne partent jamais dans la requête
-    /// (voir le commentaire de tête).
+    /// POST /api/classes si tout est valide. SalleHabituelle part réellement
+    /// dans la requête ; ProfPrincipalSelectionne reste saisissable pour la
+    /// fidélité de l'écran mais n'est jamais envoyé (voir le commentaire de
+    /// tête). Aucun des deux ne bloque jamais la soumission.
     /// </summary>
     [RelayCommand]
     private async Task Creer()
@@ -229,7 +225,8 @@ public partial class ClassesNouveauViewModel : ViewModelBase
                 (CycleApi)CycleIndex,
                 (TypeEnseignementApi)TypeEnseignementIndex,
                 FiliereId: null,
-                Capacite: (int)EffectifMaximum!.Value);
+                Capacite: (int)EffectifMaximum!.Value,
+                Salle: string.IsNullOrWhiteSpace(SalleHabituelle) ? null : SalleHabituelle);
             await _serviceClasses.CreerClasseAsync(requete, CancellationToken.None);
 
             Nom = string.Empty;

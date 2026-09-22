@@ -1,64 +1,139 @@
+using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 
 namespace GenieSoft.Client.ViewModels.Documents;
 
-/// <summary>
-/// Alimente DocumentsView : le contenu de &lt;main class="main-content"&gt; de
-/// documents.html (lignes 76-239). La sidebar (lignes 16-69) est hors
-/// périmètre — portée par AppShell, qui enveloppe cette vue dans
-/// MainViewModel, même convention que MatieresListeViewModel/FinancesViewModel.
-///
-/// documents.css (3 lignes, brief G1) le dit explicitement : cet écran
-/// réutilise TEL QUEL le moteur de liste d'Élèves (recherche, tri, sélection)
-/// — donc les mêmes limites s'appliquent ici. Recherche, filtre et tri de
-/// colonne sont VISUELS SEULEMENT (app.js, hors périmètre de la
-/// transcription Avalonia). Comme MatieresListeViewModel (et contrairement à
-/// Finances/Élèves), documents.html n'a PAS de pagination à boutons
-/// (:226-228, un seul pagination-info, pas de pagination-controls) : aucune
-/// propriété de page n'existe ici, le texte de DocumentsView est statique.
-/// Le seul comportement réellement câblé de bout en bout reste la sélection
-/// multiple -> barre de sélection groupée (documents.html:230-236).
-/// </summary>
-public partial class DocumentsViewModel : ViewModelBase
-{
-    public ObservableCollection<DocumentLigne> Lignes { get; } = ConstruireLignes();
+/// <summary>Option du filtre de type (ComboBox de la barre d'outils) — "Tous
+/// les types" (Valeur nulle) ou l'un des cinq <see cref="TypeDocument"/>.</summary>
+public sealed record OptionFiltreType(string Libelle, TypeDocument? Valeur);
 
-    /// <summary>Champ de recherche de la barre d'outils (documents.html:89,
-    /// data-table-search) : lié pour que la saisie fonctionne comme un champ
-    /// de texte ordinaire, mais ne filtre aucune ligne.</summary>
+/// <summary>
+/// Alimente DocumentsView : le répertoire réel de tout ce que l'établissement
+/// a généré — réécriture complète du 2026-09-20 (recommandation UX/UI
+/// validée), remplaçant les 7 lignes figées et la recherche/le tri purement
+/// visuels de la première transcription.
+///
+/// Agrège trois sources déjà réelles/à brancher : Reçus (GET /api/recus),
+/// Bulletins publiés (GET /api/bulletins, filtrés sur Statut == Publie — un
+/// brouillon n'est pas encore un document), et Documents générés
+/// (GET /api/documents-generes, nouveau ServiceDocumentsGeneres) pour les
+/// attestations/certificats/cartes scolaires. "Générer un document" ouvre une
+/// modale qui enregistre réellement l'évènement (POST /api/documents-generes)
+/// puis, comme l'endpoint ne produit aucun fichier (CheminFichier n'est
+/// jamais renseigné côté serveur), "Télécharger" reconstruit un vrai fichier
+/// texte à la demande à partir des données réelles de l'élève — même
+/// séparation StorageProvider que FinancesView (voir le code-behind).
+///
+/// "Voir" (Bulletin/Reçu) navigue vers les écrans de consultation réels déjà
+/// branchés ; aucun bouton "Imprimer" nulle part (aucune capacité PDF/
+/// impression réelle n'existe dans ce projet, même politique que partout
+/// ailleurs dans ce chantier).
+/// </summary>
+public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
+{
+    private readonly IEleveRepository _serviceEleves;
+    private readonly IClasseRepository _serviceClasses;
+    private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly IRecuRepository _serviceRecus;
+    private readonly IBulletinRepository _serviceBulletins;
+    private readonly IPeriodeNotationRepository _servicePeriodes;
+    private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
+    private readonly IDocumentGenereRepository _serviceDocumentsGeneres;
+
+    private static readonly Dictionary<string, TypeDocument> _typesGeneresConnus = new()
+    {
+        ["attestation_scolarite"] = TypeDocument.Attestation,
+        ["certificat_scolarite"] = TypeDocument.Certificat,
+        ["carte_scolaire"] = TypeDocument.CarteScolaire,
+    };
+
+    private IReadOnlyList<EleveApiDto> _eleves = [];
+    private Dictionary<Guid, ClasseApiDto> _classesParId = [];
+    private IReadOnlyList<InscriptionApiDto> _inscriptions = [];
+    private IReadOnlyList<RecuApiDto> _recus = [];
+    private IReadOnlyList<BulletinApiDto> _bulletins = [];
+    private Dictionary<Guid, PeriodeNotationApiDto> _periodesParId = [];
+    private Dictionary<Guid, AnneeScolaireApiDto> _anneesParId = [];
+    private IReadOnlyList<DocumentGenereApiDto> _documentsGeneres = [];
+    private List<DocumentLigne> _lignesCompletes = [];
+
+    private string _colonneTri = "date";
+    private bool _triDescendant = true;
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstPret))]
+    [NotifyPropertyChangedFor(nameof(EstVide))]
+    [NotifyPropertyChangedFor(nameof(TableauVisible))]
+    public partial bool EstChargement { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstPret))]
+    [NotifyPropertyChangedFor(nameof(AErreur))]
+    [NotifyPropertyChangedFor(nameof(EstVide))]
+    [NotifyPropertyChangedFor(nameof(TableauVisible))]
+    public partial string? ErreurChargement { get; set; }
+
+    public bool EstPret => !EstChargement && ErreurChargement is null;
+    public bool AErreur => ErreurChargement is not null;
+
+    public ObservableCollection<DocumentLigne> Lignes { get; } = [];
+
+    public string TexteEyebrow => $"{_lignesCompletes.Count} document(s) généré(s)";
+
+    public string TexteTotal => $"{_lignesCompletes.Count} document(s) au total";
+
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
 
-    /// <summary>Chip UNIQUE "Type : Reçu" (documents.html:97). Son retrait
-    /// est purement visuel : aucune ligne de démonstration ne porte de type
-    /// à refiltrer réellement, même simplification que
-    /// FinancesViewModel.FiltreStatutVisible/MatieresListeViewModel.FiltreCycleVisible.</summary>
-    [ObservableProperty]
-    public partial bool FiltreTypeVisible { get; set; } = true;
+    public IReadOnlyList<OptionFiltreType> OptionsFiltreType { get; } =
+    [
+        new("Tous les types", null),
+        new("Bulletins", TypeDocument.Bulletin),
+        new("Reçus", TypeDocument.Recu),
+        new("Attestations", TypeDocument.Attestation),
+        new("Certificats", TypeDocument.Certificat),
+        new("Cartes scolaires", TypeDocument.CarteScolaire),
+    ];
 
-    /// <summary>Nombre de lignes actuellement cochées. Recalculé par
-    /// <see cref="RecalculerSelection"/> à chaque changement de
-    /// <see cref="DocumentLigne.EstSelectionne"/> sur n'importe quelle
-    /// ligne.</summary>
+    [ObservableProperty]
+    public partial OptionFiltreType OptionFiltreTypeSelectionnee { get; set; } = new("Tous les types", null);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstVide))]
+    [NotifyPropertyChangedFor(nameof(TableauVisible))]
+    [NotifyPropertyChangedFor(nameof(TexteCompteur))]
+    public partial int NombreLignes { get; set; }
+
+    public string TexteCompteur => $"{NombreLignes} sur {_lignesCompletes.Count}";
+
+    /// <summary>Aucune ligne à afficher alors que le chargement a réussi —
+    /// soit rien n'a encore été généré (installation neuve), soit la
+    /// recherche/le filtre en cours ne retient rien.</summary>
+    public bool EstVide => EstPret && NombreLignes == 0;
+
+    public bool TableauVisible => EstPret && NombreLignes > 0;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BarreSelectionVisible))]
     [NotifyPropertyChangedFor(nameof(TexteSelection))]
     public partial int NombreSelectionnes { get; set; }
 
-    /// <summary>Visibilité de la barre de sélection groupée (documents.html:230,
-    /// data-bulk-bar hidden au départ) : apparaît dès qu'au moins une ligne
-    /// est cochée.</summary>
     public bool BarreSelectionVisible => NombreSelectionnes > 0;
-
-    /// <summary>Texte de la barre (documents.html:231, bulk-bar-count).</summary>
     public string TexteSelection => $"{NombreSelectionnes} document(s) sélectionné(s)";
 
-    /// <summary>Case "tout sélectionner" de l'en-tête (documents.html:104,
-    /// data-select-all). Même simplification que les autres listes déjà
-    /// transcrites (pas d'état indéterminé).</summary>
     public bool ToutSelectionne
     {
         get => Lignes.Count > 0 && Lignes.All(l => l.EstSelectionne);
@@ -69,14 +144,174 @@ public partial class DocumentsViewModel : ViewModelBase
     }
 
     public DocumentsViewModel()
+        : this(
+            new ServiceEleves(), new ServiceClasses(), new ServiceInscriptions(), new ServiceRecus(),
+            new ServiceBulletins(), new ServicePeriodesNotation(), new ServiceAnneesScolaires(), new ServiceDocumentsGeneres())
     {
-        foreach (var ligne in Lignes)
+    }
+
+    public DocumentsViewModel(
+        IEleveRepository serviceEleves, IClasseRepository serviceClasses, IInscriptionRepository serviceInscriptions,
+        IRecuRepository serviceRecus, IBulletinRepository serviceBulletins, IPeriodeNotationRepository servicePeriodes,
+        IAnneeScolaireRepository serviceAnneesScolaires, IDocumentGenereRepository serviceDocumentsGeneres)
+    {
+        _serviceEleves = serviceEleves;
+        _serviceClasses = serviceClasses;
+        _serviceInscriptions = serviceInscriptions;
+        _serviceRecus = serviceRecus;
+        _serviceBulletins = serviceBulletins;
+        _servicePeriodes = servicePeriodes;
+        _serviceAnneesScolaires = serviceAnneesScolaires;
+        _serviceDocumentsGeneres = serviceDocumentsGeneres;
+
+        _ = ChargerDonneesInitialesAsync();
+    }
+
+    private async Task ChargerDonneesInitialesAsync()
+    {
+        EstChargement = true;
+        ErreurChargement = null;
+
+        if (!SessionUtilisateur.EstConnecte)
+        {
+            ErreurChargement = "Vous devez être connecté pour consulter les documents.";
+            EstChargement = false;
+            return;
+        }
+
+        try
+        {
+            var ct = CancellationToken.None;
+            var tacheEleves = _serviceEleves.ObtenirElevesAsync(ct);
+            var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
+            var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
+            var tacheRecus = _serviceRecus.ObtenirRecusAsync(ct);
+            var tacheBulletins = _serviceBulletins.ObtenirBulletinsAsync(null, null, null, ct);
+            var tachePeriodes = _servicePeriodes.ObtenirPeriodesNotationAsync(ct);
+            var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
+            var tacheDocumentsGeneres = _serviceDocumentsGeneres.ObtenirDocumentsGeneresAsync(ct);
+            await Task.WhenAll(
+                tacheEleves, tacheClasses, tacheInscriptions, tacheRecus, tacheBulletins,
+                tachePeriodes, tacheAnnees, tacheDocumentsGeneres);
+
+            _eleves = tacheEleves.Result;
+            _classesParId = tacheClasses.Result.ToDictionary(c => c.Id);
+            _inscriptions = tacheInscriptions.Result;
+            _recus = tacheRecus.Result;
+            _bulletins = tacheBulletins.Result;
+            _periodesParId = tachePeriodes.Result.ToDictionary(p => p.Id);
+            _anneesParId = tacheAnnees.Result.ToDictionary(a => a.Id);
+            _documentsGeneres = tacheDocumentsGeneres.Result;
+
+            RafraichirLignes();
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurChargement = ex.Message;
+        }
+        finally
+        {
+            EstChargement = false;
+        }
+    }
+
+    private (string NomEleve, string Matricule, string Classe) ResoudreEleve(Guid eleveId)
+    {
+        var eleve = _eleves.FirstOrDefault(e => e.Id == eleveId);
+        var inscription = _inscriptions.FirstOrDefault(i => i.EleveId == eleveId);
+        var classe = inscription is not null ? _classesParId.GetValueOrDefault(inscription.ClasseId) : null;
+        return (eleve is not null ? $"{eleve.Prenom} {eleve.Nom}" : "—", eleve?.NumeroMatricule ?? "—", classe?.Nom ?? "—");
+    }
+
+    /// <summary>Reconstruit _lignesCompletes en agrégeant les trois sources
+    /// réelles — voir la remarque de tête sur le choix de filtrer les
+    /// bulletins sur Statut == Publie.</summary>
+    private void RafraichirLignes()
+    {
+        var lignes = new List<DocumentLigne>();
+
+        foreach (var recu in _recus)
+        {
+            var (nomEleve, matricule, classe) = ResoudreEleve(recu.EleveId);
+            lignes.Add(new DocumentLigne(
+                recu.Id, recu.EleveId, null, recu.Id, $"Reçu N° {recu.NumeroRecu}", "RE", TypeDocument.Recu,
+                nomEleve, matricule, classe, recu.DateEmission, FormaterDate(recu.DateEmission)));
+        }
+
+        foreach (var bulletin in _bulletins.Where(b => b.Statut == StatutBulletinApi.Publie))
+        {
+            if (!_periodesParId.TryGetValue(bulletin.PeriodeId, out var periode)) continue;
+            var annee = _anneesParId.GetValueOrDefault(periode.AnneeScolaireId);
+            var titre = annee is not null ? $"Bulletin {periode.Nom} {annee.Libelle}" : $"Bulletin {periode.Nom}";
+            var (nomEleve, matricule, classe) = ResoudreEleve(bulletin.EleveId);
+            lignes.Add(new DocumentLigne(
+                bulletin.Id, bulletin.EleveId, bulletin.Id, null, titre, "BU", TypeDocument.Bulletin,
+                nomEleve, matricule, classe, periode.DateFin, FormaterDate(periode.DateFin)));
+        }
+
+        foreach (var document in _documentsGeneres)
+        {
+            if (!_typesGeneresConnus.TryGetValue(document.TypeDocument, out var type)) continue;
+            var (titre, initiales) = LibelleEtInitiales(type);
+            var (nomEleve, matricule, classe) = ResoudreEleve(document.EleveId);
+            lignes.Add(new DocumentLigne(
+                document.Id, document.EleveId, null, null, titre, initiales, type,
+                nomEleve, matricule, classe, document.GenereLe, FormaterDate(document.GenereLe)));
+        }
+
+        foreach (var ligne in lignes)
         {
             ligne.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(DocumentLigne.EstSelectionne)) RecalculerSelection();
             };
         }
+
+        _lignesCompletes = lignes;
+        OnPropertyChanged(nameof(TexteEyebrow));
+        OnPropertyChanged(nameof(TexteTotal));
+        AppliquerFiltreEtTri();
+    }
+
+    private void AppliquerFiltreEtTri()
+    {
+        IEnumerable<DocumentLigne> requete = _lignesCompletes;
+
+        if (OptionFiltreTypeSelectionnee.Valeur is { } typeFiltre)
+            requete = requete.Where(l => l.Type == typeFiltre);
+
+        if (!string.IsNullOrWhiteSpace(TermeRecherche))
+        {
+            var terme = TermeRecherche.Trim();
+            requete = requete.Where(l =>
+                l.Nom.Contains(terme, StringComparison.OrdinalIgnoreCase) ||
+                l.NomEleve.Contains(terme, StringComparison.OrdinalIgnoreCase) ||
+                l.Matricule.Contains(terme, StringComparison.OrdinalIgnoreCase) ||
+                l.TypeLibelle.Contains(terme, StringComparison.OrdinalIgnoreCase));
+        }
+
+        requete = _colonneTri switch
+        {
+            "eleve" => _triDescendant ? requete.OrderByDescending(l => l.NomEleve) : requete.OrderBy(l => l.NomEleve),
+            _ => _triDescendant ? requete.OrderByDescending(l => l.DateValeur) : requete.OrderBy(l => l.DateValeur),
+        };
+
+        Lignes.Clear();
+        foreach (var ligne in requete) Lignes.Add(ligne);
+
+        NombreLignes = Lignes.Count;
+        OnPropertyChanged(nameof(ToutSelectionne));
+    }
+
+    partial void OnTermeRechercheChanged(string value) => AppliquerFiltreEtTri();
+    partial void OnOptionFiltreTypeSelectionneeChanged(OptionFiltreType value) => AppliquerFiltreEtTri();
+
+    [RelayCommand]
+    private void TrierPar(string colonne)
+    {
+        if (_colonneTri == colonne) _triDescendant = !_triDescendant;
+        else { _colonneTri = colonne; _triDescendant = colonne is "date"; }
+        AppliquerFiltreEtTri();
     }
 
     private void RecalculerSelection()
@@ -86,28 +321,112 @@ public partial class DocumentsViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void RetirerFiltreType() => FiltreTypeVisible = false;
-
-    /// <summary>documents.html:234, data-bulk-clear : décoche toutes les
-    /// lignes, ce qui referme la barre par le même chemin que n'importe quel
-    /// décochage individuel (RecalculerSelection, via l'abonnement du
-    /// constructeur).</summary>
-    [RelayCommand]
     private void AnnulerSelection()
     {
         foreach (var ligne in Lignes) ligne.EstSelectionne = false;
     }
 
-    /// <summary>Les 7 lignes de démonstration de documents.html:114-210, dans
-    /// le même ordre. Aucune donnée inventée.</summary>
-    private static ObservableCollection<DocumentLigne> ConstruireLignes() =>
-    [
-        new("Bulletin T1 2026–2027", "BU", TypeDocument.Bulletin, "Aminata Souleymane · 3ème A", "5 sept. 2026"),
-        new("Reçu N° REC-2026-000118", "RE", TypeDocument.Recu, "Aminata Souleymane · 3ème A", "2 sept. 2026"),
-        new("Carte scolaire 2026–2027", "CA", TypeDocument.CarteScolaire, "Aminata Souleymane · 3ème A", "1 sept. 2026"),
-        new("Reçu N° REC-2026-000117", "RE", TypeDocument.Recu, "Hadiza Rabo · 6ème A", "28 août 2026"),
-        new("Carte scolaire 2026–2027", "CA", TypeDocument.CarteScolaire, "Rakia Halidou · 3ème A", "20 août 2026"),
-        new("Reçu N° REC-2026-000095", "RE", TypeDocument.Recu, "Oumarou Sani · 6ème A", "15 août 2026"),
-        new("Certificat de scolarité", "CE", TypeDocument.Certificat, "Boubacar Tondi · 5ème B", "5 août 2026"),
-    ];
+    /// <summary>Bouton d'en-tête "Générer un document" : ouvre la modale qui
+    /// enregistre réellement l'évènement (POST /api/documents-generes) puis
+    /// recharge la liste.</summary>
+    [RelayCommand]
+    private async Task GenererDocumentAsync()
+    {
+        var vm = new GenererDocumentViewModel(_eleves, _serviceDocumentsGeneres);
+        var cree = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (cree == true)
+        {
+            _documentsGeneres = await _serviceDocumentsGeneres.ObtenirDocumentsGeneresAsync(CancellationToken.None);
+            RafraichirLignes();
+        }
+    }
+
+    /// <summary>"Voir" (Bulletin/Reçu uniquement, voir DocumentLigne.EstConsultable) :
+    /// pose le contexte de navigation attendu par RecuViewModel/BulletinViewModel
+    /// puis navigue.</summary>
+    [RelayCommand]
+    private void Voir(DocumentLigne ligne)
+    {
+        switch (ligne.Type)
+        {
+            case TypeDocument.Recu when ligne.RecuId is { } recuId:
+                ContexteRecu.Prochain = recuId;
+                NavigationDemandee?.Invoke(this, "recu");
+                break;
+            case TypeDocument.Bulletin when ligne.BulletinId is { } bulletinId:
+                ContexteBulletin.Prochain = (bulletinId, ligne.EleveId);
+                NavigationDemandee?.Invoke(this, "bulletin");
+                break;
+        }
+    }
+
+    /// <summary>"Télécharger" d'une ligne Attestation/Certificat/CarteScolaire :
+    /// reconstruit un vrai fichier texte à partir des données réelles de
+    /// l'élève — aucun fichier n'est stocké côté serveur (CheminFichier n'est
+    /// jamais renseigné), donc rien à récupérer, tout à reconstruire ici. Le
+    /// code-behind se charge du sélecteur de fichiers du système (même
+    /// séparation que FinancesViewModel.ConstruireExportCsv).</summary>
+    public (string NomFichier, byte[] Contenu) ConstruireDocumentTexte(DocumentLigne ligne)
+    {
+        var corps = ligne.Type switch
+        {
+            TypeDocument.Attestation =>
+                $"Nous soussignés certifions que :\n\n  {ligne.NomEleve}\n  Matricule : {ligne.Matricule}\n  Classe : {ligne.Classe}\n\nest régulièrement inscrit(e) et scolarisé(e) dans notre établissement.",
+            TypeDocument.Certificat =>
+                $"Nous soussignés certifions que :\n\n  {ligne.NomEleve}\n  Matricule : {ligne.Matricule}\n  Classe : {ligne.Classe}\n\na été régulièrement scolarisé(e) dans notre établissement.",
+            _ =>
+                $"Carte scolaire délivrée à :\n\n  {ligne.NomEleve}\n  Matricule : {ligne.Matricule}\n  Classe : {ligne.Classe}",
+        };
+
+        var builder = new StringBuilder();
+        builder.AppendLine(ligne.TypeLibelle.ToUpperInvariant());
+        builder.AppendLine(new string('-', ligne.TypeLibelle.Length));
+        builder.AppendLine();
+        builder.AppendLine(corps);
+        builder.AppendLine();
+        builder.AppendLine($"Document généré le {ligne.Date}.");
+
+        var nomFichier = $"{Slugifier(ligne.TypeLibelle)}-{Slugifier(ligne.NomEleve)}.txt";
+        return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+    }
+
+    /// <summary>Barre de sélection groupée, "Télécharger" : construit un vrai
+    /// CSV des lignes cochées — mêmes principes que
+    /// FinancesViewModel.ConstruireExportCsv.</summary>
+    public (string NomFichier, byte[] Contenu) ConstruireExportCsv()
+    {
+        var selection = Lignes.Where(l => l.EstSelectionne).ToList();
+        var builder = new StringBuilder();
+        builder.AppendLine("Document;Type;Eleve;Matricule;Classe;Date");
+        foreach (var ligne in selection)
+        {
+            builder.AppendLine($"{ligne.Nom};{ligne.TypeLibelle};{ligne.NomEleve};{ligne.Matricule};{ligne.Classe};{ligne.Date}");
+        }
+
+        var nomFichier = $"documents-{DateTime.Today:yyyy-MM-dd}.csv";
+        return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+    }
+
+    private static (string Titre, string Initiales) LibelleEtInitiales(TypeDocument type) => type switch
+    {
+        TypeDocument.Attestation => ("Attestation de scolarité", "AT"),
+        TypeDocument.Certificat => ("Certificat de scolarité", "CE"),
+        TypeDocument.CarteScolaire => ("Carte scolaire", "CA"),
+        _ => ("Document", "DO"),
+    };
+
+    private static string FormaterDate(DateTime date) => date.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("fr-FR"));
+
+    private static string Slugifier(string texte)
+    {
+        var builder = new StringBuilder();
+        foreach (var caractere in texte.ToLowerInvariant())
+        {
+            if (char.IsLetterOrDigit(caractere)) builder.Append(caractere);
+            else if (builder.Length > 0 && builder[^1] != '-') builder.Append('-');
+        }
+
+        var resultat = builder.ToString().Trim('-');
+        return resultat.Length > 0 ? resultat : "document";
+    }
 }

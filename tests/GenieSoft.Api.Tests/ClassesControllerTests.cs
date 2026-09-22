@@ -55,7 +55,7 @@ public class ClassesControllerTests
         var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>();
 
         var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi(
-            "6ème A", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null));
+            "6ème A", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null));
         Assert.Equal(HttpStatusCode.Created, reponseClasse.StatusCode);
 
         var reponseListe = await client.GetAsync("/api/classes");

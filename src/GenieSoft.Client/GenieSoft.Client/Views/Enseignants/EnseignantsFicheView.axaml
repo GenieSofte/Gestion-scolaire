@@ -4,28 +4,32 @@
              xmlns:vm="using:GenieSoft.Client.ViewModels.Enseignants"
              x:Class="GenieSoft.Client.Views.Enseignants.EnseignantsFicheView"
              x:DataType="vm:EnseignantsFicheViewModel">
-  <!-- Transcrit enseignants-fiche.html (348 lignes, main.main-content) : fil
-       d'Ariane, en-tête de fiche (bouton retour, avatar, nom+badge, actions),
-       2 onglets (contre 5 pour ElevesFicheView — Notes/Présences/Finances ne
-       s'appliquent pas à un enseignant, brief D1). La sidebar (lignes 16-69)
-       est hors périmètre : cette vue est faite pour être enveloppée dans un
-       AppShell NavActif="enseignants" (voir MainViewModel.Ecrans), jamais
-       affichée seule — même convention qu'ElevesFicheView. -->
+  <!-- Retravaillée en profondeur le 2026-09-20 (recommandation UX/UI
+       validée), même chantier que ClassesFicheView (Matières/Documents
+       réels) PLUS une correction structurelle propre à cet écran : l'ancien
+       gabarit (un seul ScrollViewer englobant tout, du fil d'Ariane au bas
+       des onglets) obligeait à remonter tout en haut pour revoir le nom de
+       l'enseignant ou cliquer "Modifier"/"Désactiver" une fois descendu dans
+       le contenu. Le fil d'Ariane et l'en-tête de fiche sont désormais
+       épinglés (DockPanel.Dock="Top", hors du ScrollViewer) : seul le
+       contenu des onglets défile. La sidebar est hors périmètre : cette vue
+       est faite pour être enveloppée dans un AppShell NavActif="enseignants"
+       (voir MainViewModel.Ecrans), jamais affichée seule. -->
   <UserControl.DataContext>
     <vm:EnseignantsFicheViewModel />
   </UserControl.DataContext>
 
-  <ScrollViewer>
-    <!-- .page (design-system.css:190-194), même gabarit qu'ElevesFicheView. -->
-    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
-      <Border.Padding>
-        <Binding RelativeSource="{RelativeSource Self}"
-                 Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
-                 ConverterParameter="Space8,Space6,Space24" />
-      </Border.Padding>
-      <StackPanel>
+  <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+               ConverterParameter="Space8,Space6,Space24" />
+    </Border.Padding>
+    <DockPanel>
 
-        <!-- .breadcrumb (enseignants-fiche.html:78-82). -->
+      <!-- Zone épinglée : fil d'Ariane + en-tête de fiche. Jamais dans le
+           ScrollViewer ci-dessous — voir le commentaire de tête. -->
+      <StackPanel DockPanel.Dock="Top">
         <controls:Breadcrumb Items="{Binding FilAriane}">
           <controls:Breadcrumb.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
@@ -42,66 +46,59 @@
                      ConverterParameter="Space6" />
           </Grid.Margin>
 
-          <!-- Bouton retour (:85) : cible enseignants.html, hors périmètre
-               (navigation réelle différée) — inerte, même patron qu'ElevesFicheView. -->
           <Button Grid.Column="0" Classes="ghost icon" ToolTip.Tip="Retour à la liste">
             <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
           </Button>
 
           <Border Grid.Column="1" Classes="avatar avatar-lg">
-            <TextBlock Text="ZM" />
+            <TextBlock Text="{Binding InitialesAffichees}" />
           </Border>
 
-          <!-- .fiche-header-text (:87-93). Sous-titre "Français ·
-               Professeure principale de 3ème A" (au lieu de matricule/classe/
-               âge pour un élève). -->
           <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center" MinWidth="0">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
-              <TextBlock Classes="page-title" Text="Zeinabou Moussa" VerticalAlignment="Center" />
-              <controls:Badge Classes="success" Content="Titulaire" VerticalAlignment="Center" />
+              <TextBlock Classes="page-title" Text="{Binding NomAffiche}" VerticalAlignment="Center" />
+              <controls:Badge Classes.success="{Binding ActifAffiche}" Classes.neutral="{Binding !ActifAffiche}"
+                              Content="{Binding StatutAffiche}" VerticalAlignment="Center" />
             </StackPanel>
-            <TextBlock Classes="small" Text="Français · Professeure principale de 3ème A" />
+            <TextBlock Classes="small" Text="{Binding SpecialiteAffichee}"
+                       IsVisible="{Binding SpecialiteAffichee, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
 
-          <!-- .page-actions (:94-103). "Modifier" en btn-secondary visible
-               DIRECTEMENT ici (pas seulement dans le dropdown, contrairement
-               à ElevesFicheView) — ouvre modal-enseignant, hors périmètre
-               comme tous les overlays modaux déjà différés : inerte. -->
+          <!-- .page-actions (:94-103). "Modifier" ouvre la modale réelle
+               (2026-09-20, même gabarit que ClassesFicheView). "Imprimer la
+               fiche" retiré : aucune capacité PDF/impression réelle
+               n'existe dans ce projet (voir le commentaire de tête du
+               ViewModel). -->
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-            <Button Classes="secondary">
+            <Button Classes="secondary" Command="{Binding ModifierCommand}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconEdit}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Modifier" />
               </StackPanel>
             </Button>
 
-            <!-- "…" (:96-102, dropdown "fiche-menu") : 2 groupes seulement
-                 (pas de sous-menu portails élève/parent ici, contrairement à
-                 ElevesFicheView) — "Emploi du temps" et "Imprimer la fiche"
-                 inertes (écrans hors périmètre), séparateur, "Désactiver
-                 l'enseignant" en danger, inerte. -->
             <Button Classes="ghost icon" ToolTip.Tip="Plus d'actions">
               <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
                   <StackPanel>
-                    <Button Classes="dropdown-item">
+                    <Button Classes="dropdown-item" Command="{Binding VoirEmploiDuTempsCommand}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconAttendance}" />
                         <TextBlock Text="Emploi du temps" />
                       </StackPanel>
                     </Button>
-                    <Button Classes="dropdown-item">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconFileText}" />
-                        <TextBlock Text="Imprimer la fiche" />
-                      </StackPanel>
-                    </Button>
                     <Border Classes="dropdown-sep" />
-                    <Button Classes="dropdown-item danger">
+                    <Button Classes="dropdown-item danger" IsVisible="{Binding ActifAffiche}" Command="{Binding BasculerActifCommand}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconTrash}" />
                         <TextBlock Text="Désactiver l'enseignant" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="dropdown-item" IsVisible="{Binding !ActifAffiche}" Command="{Binding BasculerActifCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconCheck}" />
+                        <TextBlock Text="Réactiver l'enseignant" />
                       </StackPanel>
                     </Button>
                   </StackPanel>
@@ -110,25 +107,21 @@
             </Button>
           </StackPanel>
         </Grid>
+      </StackPanel>
 
-        <!-- .tabs (enseignants-fiche.html:106-109) : SEULEMENT 2 onglets
-             (Vue d'ensemble, Documents), contre 5 pour ElevesFicheView —
-             Notes/Présences/Finances ne s'appliquent pas à un enseignant. -->
+      <!-- Seule cette zone défile : les onglets et leur contenu. -->
+      <ScrollViewer>
         <TabControl>
 
-          <!-- data-tab-panel="apercu" (:111-198). -->
           <TabItem Header="Vue d'ensemble">
-            <!-- .fiche-columns (design-system.css:644 : 2fr 1fr, gap:space-4). -->
             <Grid ColumnDefinitions="2*,1*" ColumnSpacing="{DynamicResource Space4}">
 
-              <!-- .fiche-main (:645). 4 cartes (contre 3 pour ElevesFicheView :
-                   une "Classes et matière" en plus, remplaçant Notes/Présences/
-                   Finances qui n'existent pas ici). -->
               <StackPanel Grid.Column="0" Spacing="{DynamicResource Space4}">
 
-                <!-- "Informations personnelles" (:114-121). info-grid avec
-                     Diplôme au lieu de Régime (dernière différence par
-                     rapport à ElevesFicheView, même disposition 2×2). -->
+                <!-- "Informations personnelles" : Sexe et Qualification
+                     (remplace "Diplôme") sont désormais réels ; Date de
+                     naissance et Adresse restent démonstratifs (Enseignant
+                     ne porte aucun de ces champs côté backend). -->
                 <Border Classes="card card-pad">
                   <StackPanel>
                     <TextBlock Classes="card-title" Text="Informations personnelles" />
@@ -144,97 +137,91 @@
                         <TextBlock Classes="body" Text="14 juin 1989 · Niamey" />
                       </StackPanel>
                       <StackPanel Grid.Column="1" Grid.Row="0" Spacing="0">
-                        <TextBlock Classes="xs" Text="Sexe" />
-                        <TextBlock Classes="body" Text="Féminin" />
+                        <TextBlock Classes="xs" Text="Téléphone" />
+                        <TextBlock Classes="body" Text="{Binding TelephoneAffiche}" />
                       </StackPanel>
                       <StackPanel Grid.Column="0" Grid.Row="1" Spacing="0">
                         <TextBlock Classes="xs" Text="Adresse" />
                         <TextBlock Classes="body" Text="Quartier Kalley, Niamey" />
                       </StackPanel>
                       <StackPanel Grid.Column="1" Grid.Row="1" Spacing="0">
-                        <TextBlock Classes="xs" Text="Diplôme" />
-                        <TextBlock Classes="body" Text="Licence de Lettres Modernes — Université Abdou Moumouni" />
+                        <TextBlock Classes="xs" Text="Qualification" />
+                        <TextBlock Classes="body" Text="{Binding QualificationAffichee}" />
                       </StackPanel>
                     </Grid>
                   </StackPanel>
                 </Border>
 
-                <!-- "Contact" (:124-135). contact-list à UN SEUL contact,
-                     pas deux comme "Tuteurs et contacts" d'ElevesFicheView —
-                     et pas de bouton "Ajouter" (absent du HTML source ici). -->
-                <Border Classes="card card-pad">
-                  <StackPanel>
-                    <TextBlock Classes="card-title" Text="Contact" />
-                    <StackPanel Spacing="{DynamicResource Space4}">
-                      <StackPanel.Margin>
-                        <Binding RelativeSource="{RelativeSource Self}"
-                                 Converter="{StaticResource RessourceEnMargeHaute}"
-                                 ConverterParameter="Space3" />
-                      </StackPanel.Margin>
-
-                      <!-- .contact-row (:127-133). -->
-                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
-                        <Border Grid.Column="0" Classes="avatar avatar-sm" VerticalAlignment="Top">
-                          <TextBlock Text="ZM" />
-                        </Border>
-                        <StackPanel Grid.Column="1" Spacing="0" MinWidth="0">
-                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                            <TextBlock Classes="body" Text="Zeinabou Moussa" FontWeight="{DynamicResource WeightSemibold}" />
-                            <controls:Badge Classes="neutral" Content="Contact principal" VerticalAlignment="Center" />
-                          </StackPanel>
-                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}" Margin="0,2,0,0">
-                            <controls:Icon Data="{DynamicResource IconPhone}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkMutedBrush}" />
-                            <TextBlock Classes="small" Text="+227 90 27 55 13 ·" />
-                            <controls:Icon Data="{DynamicResource IconMail}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkMutedBrush}" />
-                            <TextBlock Classes="small" Text="z.moussa@gmail.com" />
-                          </StackPanel>
-                        </StackPanel>
-                      </Grid>
-                    </StackPanel>
-                  </StackPanel>
-                </Border>
-
-                <!-- "Classes et matière" (:137-145) : NOUVEAU par rapport à
-                     ElevesFicheView, un info-grid 2×2 propre aux enseignants
-                     (matière, classes assignées, volume horaire, professorat
-                     principal). -->
+                <!-- "Classes et matière" : désormais réel (2026-09-20),
+                     résolu depuis les affectations de l'enseignant — même
+                     patron que "Matières et enseignants" de ClassesFicheView. -->
                 <Border Classes="card card-pad">
                   <StackPanel>
                     <TextBlock Classes="card-title" Text="Classes et matière" />
-                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
-                          ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
-                      <Grid.Margin>
+                    <Border Background="{DynamicResource SurfaceBrush}"
+                            BorderBrush="{DynamicResource LineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource RadiusCard}"
+                            ClipToBounds="True">
+                      <Border.Margin>
                         <Binding RelativeSource="{RelativeSource Self}"
                                  Converter="{StaticResource RessourceEnMargeHaute}"
                                  ConverterParameter="Space3" />
-                      </Grid.Margin>
-                      <StackPanel Grid.Column="0" Grid.Row="0" Spacing="0">
-                        <TextBlock Classes="xs" Text="Matière enseignée" />
-                        <TextBlock Classes="body" Text="Français" />
+                      </Border.Margin>
+                      <StackPanel>
+                        <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                          <Grid ColumnDefinitions="2*,2*,Auto">
+                            <TextBlock Grid.Column="0" Text="Classe" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                              <TextBlock.Padding>
+                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                              </TextBlock.Padding>
+                            </TextBlock>
+                            <TextBlock Grid.Column="1" Text="Matière" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
+                              <TextBlock.Padding>
+                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                              </TextBlock.Padding>
+                            </TextBlock>
+                          </Grid>
+                        </Border>
+
+                        <ItemsControl ItemsSource="{Binding ClassesAssignees}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:ClasseAssigneeLigne">
+                              <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                                <Grid ColumnDefinitions="2*,2*,Auto">
+                                  <TextBlock Grid.Column="0" Text="{Binding Classe}" VerticalAlignment="Center">
+                                    <TextBlock.Padding>
+                                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                                    </TextBlock.Padding>
+                                  </TextBlock>
+                                  <TextBlock Grid.Column="1" Text="{Binding Matiere}" VerticalAlignment="Center">
+                                    <TextBlock.Padding>
+                                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+                                    </TextBlock.Padding>
+                                  </TextBlock>
+                                  <controls:Badge Grid.Column="2" Classes="neutral" Content="Titulaire" VerticalAlignment="Center"
+                                                  Margin="12,0,16,0"
+                                                  IsVisible="{Binding ProfesseurPrincipal}" />
+                                </Grid>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <controls:EmptyState IsVisible="{Binding !ClassesAssignees.Count}"
+                                              Icon="{DynamicResource IconLayers}"
+                                              Text="Aucune classe assignée pour le moment.">
+                          <controls:EmptyState.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space6" />
+                          </controls:EmptyState.Padding>
+                        </controls:EmptyState>
                       </StackPanel>
-                      <StackPanel Grid.Column="1" Grid.Row="0" Spacing="0">
-                        <TextBlock Classes="xs" Text="Classes assignées" />
-                        <TextBlock Classes="body" Text="3ème A, 2nde A" />
-                      </StackPanel>
-                      <StackPanel Grid.Column="0" Grid.Row="1" Spacing="0">
-                        <TextBlock Classes="xs" Text="Volume horaire" />
-                        <TextBlock Classes="body" Text="8 h / semaine" />
-                      </StackPanel>
-                      <StackPanel Grid.Column="1" Grid.Row="1" Spacing="0">
-                        <TextBlock Classes="xs" Text="Professeure principale" />
-                        <TextBlock Classes="body" Text="3ème A" />
-                      </StackPanel>
-                    </Grid>
+                    </Border>
                   </StackPanel>
                 </Border>
 
-                <!-- "Historique au sein de l'établissement" (:147-163).
-                     Timeline à 3 entrées (pas 4, contrairement à
-                     "Historique de scolarité" d'ElevesFicheView) : même choix
-                     d'implémentation écrite à la main (voir le commentaire
-                     détaillé posé sur la première instance dans
-                     ElevesFicheView.axaml — inchangé ici, seul le nombre
-                     d'items diffère). -->
+                <!-- "Historique au sein de l'établissement" : reste
+                     démonstratif, aucune source d'historique réelle. -->
                 <Border Classes="card card-pad">
                   <StackPanel>
                     <TextBlock Classes="card-title" Text="Historique au sein de l'établissement" />
@@ -245,7 +232,6 @@
                                  ConverterParameter="Space3" />
                       </StackPanel.Margin>
 
-                      <!-- Item 1/3, is-current (:150-153). -->
                       <Grid ColumnDefinitions="11,*" ColumnSpacing="{DynamicResource Space3}">
                         <Grid Grid.Column="0" RowDefinitions="Auto,*">
                           <Ellipse Grid.Row="0" Width="11" Height="11" Margin="0,3,0,0"
@@ -254,33 +240,17 @@
                                      Fill="{DynamicResource LineBrush}" />
                         </Grid>
                         <StackPanel Grid.Column="1" Spacing="0">
-                          <TextBlock Classes="body" Text="2026–2027 · 3ème A, 2nde A" FontWeight="{DynamicResource WeightSemibold}" />
-                          <TextBlock Classes="xs" Text="Professeure principale de 3ème A · Complexe Scolaire Le Sahel" />
+                          <TextBlock Classes="body" Text="2026–2027" FontWeight="{DynamicResource WeightSemibold}" />
+                          <TextBlock Classes="xs" Text="Année scolaire en cours" />
                         </StackPanel>
                       </Grid>
 
-                      <!-- Item 2/3 (:154-157). -->
-                      <Grid ColumnDefinitions="11,*" ColumnSpacing="{DynamicResource Space3}">
-                        <Grid Grid.Column="0" RowDefinitions="Auto,*">
-                          <Ellipse Grid.Row="0" Width="11" Height="11" Margin="0,3,0,0"
-                                   Fill="{DynamicResource SurfaceSunkenBrush}" Stroke="{DynamicResource LineStrongBrush}" StrokeThickness="2" />
-                          <Rectangle Grid.Row="1" Width="1" HorizontalAlignment="Center" VerticalAlignment="Stretch"
-                                     Fill="{DynamicResource LineBrush}" />
-                        </Grid>
-                        <StackPanel Grid.Column="1" Spacing="0">
-                          <TextBlock Classes="body" Text="2025–2026 · 3ème B, 2nde A" />
-                          <TextBlock Classes="xs" Text="Année précédente" />
-                        </StackPanel>
-                      </Grid>
-
-                      <!-- Item 3/3, DERNIER : pas de Rectangle de connexion
-                           (:158-161, :654 ":not(:last-child)"). -->
                       <Grid ColumnDefinitions="11,*" ColumnSpacing="{DynamicResource Space3}">
                         <Ellipse Grid.Column="0" Width="11" Height="11" Margin="0,3,0,0" VerticalAlignment="Top"
                                  Fill="{DynamicResource SurfaceSunkenBrush}" Stroke="{DynamicResource LineStrongBrush}" StrokeThickness="2" />
                         <StackPanel Grid.Column="1" Spacing="0">
-                          <TextBlock Classes="body" Text="2019 · Recrutement" />
-                          <TextBlock Classes="xs" Text="Titulaire Français, Complexe Scolaire Le Sahel" />
+                          <TextBlock Classes="body" Text="Recrutement" />
+                          <TextBlock Classes="xs" Text="Date exacte non suivie par ce module." />
                         </StackPanel>
                       </Grid>
                     </StackPanel>
@@ -288,25 +258,20 @@
                 </Border>
               </StackPanel>
 
-              <!-- .fiche-side (:645). 3 cartes : Emploi du temps (nouveau
-                   contenu simple), Documents (doc-list 2 entrées), Alertes
-                   (identique au patron Élèves) — pas de "Situation
-                   financière" (hors périmètre d'un enseignant). -->
               <StackPanel Grid.Column="1" Spacing="{DynamicResource Space4}">
 
-                <!-- "Emploi du temps" (:167-171) : texte + bouton secondary sm,
-                     inerte (écran cible hors périmètre). -->
                 <Border Classes="card card-pad">
                   <StackPanel>
                     <TextBlock Classes="card-title" Text="Emploi du temps" />
-                    <TextBlock Classes="small" Text="8 h / semaine réparties sur 3ème A et 2nde A.">
+                    <TextBlock Classes="small" Text="Voir le détail des créneaux réels de cet enseignant.">
                       <TextBlock.Margin>
                         <Binding RelativeSource="{RelativeSource Self}"
                                  Converter="{StaticResource RessourceEnMargeHaute}"
                                  ConverterParameter="Space3" />
                       </TextBlock.Margin>
                     </TextBlock>
-                    <Button Classes="secondary sm" HorizontalAlignment="Left" Content="Voir l'emploi du temps complet">
+                    <Button Classes="secondary sm" HorizontalAlignment="Left" Content="Voir l'emploi du temps complet"
+                            Command="{Binding VoirEmploiDuTempsCommand}">
                       <Button.Margin>
                         <Binding RelativeSource="{RelativeSource Self}"
                                  Converter="{StaticResource RessourceEnMargeHaute}"
@@ -316,7 +281,9 @@
                   </StackPanel>
                 </Border>
 
-                <!-- "Documents" (:173-187), doc-list 2 entrées. -->
+                <!-- "Documents" : désormais réel (liste + téléchargement).
+                     Le dépôt de documents vit dans l'onglet "Documents"
+                     (plus de place pour les deux boutons d'action). -->
                 <Border Classes="card card-pad">
                   <StackPanel>
                     <TextBlock Classes="card-title" Text="Documents" />
@@ -327,26 +294,26 @@
                                  ConverterParameter="Space3" />
                       </StackPanel.Margin>
 
-                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
-                        <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Classes="body" Text="Diplôme — Licence de Lettres" VerticalAlignment="Center" />
-                        <Button Grid.Column="2" Classes="ghost icon sm" ToolTip.Tip="Télécharger">
-                          <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
-                        </Button>
-                      </Grid>
+                      <ItemsControl ItemsSource="{Binding Documents}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="vm:DocumentEnseignantLigne">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                              <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="1" Classes="body" Text="{Binding Libelle}" VerticalAlignment="Center" />
+                              <Button Grid.Column="2" Classes="ghost icon sm" ToolTip.Tip="Télécharger" Click="SurClicTelecharger">
+                                <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                              </Button>
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
 
-                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
-                        <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Classes="body" Text="Contrat de travail" VerticalAlignment="Center" />
-                        <Button Grid.Column="2" Classes="ghost icon sm" ToolTip.Tip="Télécharger">
-                          <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
-                        </Button>
-                      </Grid>
+                      <TextBlock Classes="xs muted" Text="Aucun document déposé."
+                                 IsVisible="{Binding !Documents.Count}" />
                     </StackPanel>
                   </StackPanel>
                 </Border>
 
-                <!-- "Alertes" (:189-195), identique au patron Élèves. -->
                 <Border Classes="card card-pad">
                   <StackPanel>
                     <TextBlock Classes="card-title" Text="Alertes" />
@@ -364,49 +331,71 @@
             </Grid>
           </TabItem>
 
-          <!-- data-tab-panel="documents" (:200-221). doc-list à 3 entrées :
-               2 normales + 1 is-muted avec badge "Non générée". -->
+          <!-- Onglet Documents : liste complète + dépôt réel (diplôme /
+               contrat de travail), POST /api/enseignants/{id}/documents via
+               le sélecteur de fichiers du système (code-behind, voir
+               EnseignantsFicheView.axaml.cs — un ViewModel ne doit pas
+               dépendre directement d'Avalonia.Platform.Storage). -->
           <TabItem Header="Documents">
             <Border Classes="card card-pad">
               <StackPanel>
-                <TextBlock Classes="card-title" Text="Tous les documents" />
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                  <Grid.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+                  </Grid.Margin>
+                  <TextBlock Grid.Column="0" Classes="card-title" Text="Tous les documents" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="secondary sm" Click="SurClicDeposerDiplome" IsEnabled="{Binding !EstEnCoursDepot}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
+                      <TextBlock Text="Déposer un diplôme" />
+                    </StackPanel>
+                  </Button>
+                  <Button Grid.Column="2" Classes="secondary sm" Click="SurClicDeposerContrat" IsEnabled="{Binding !EstEnCoursDepot}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
+                      <TextBlock Text="Déposer un contrat" />
+                    </StackPanel>
+                  </Button>
+                </Grid>
+
+                <controls:Banner Classes="danger"
+                                  IsVisible="{Binding ErreurDocument, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                  Icon="{DynamicResource IconAlertCircle}"
+                                  Text="{Binding ErreurDocument}">
+                  <controls:Banner.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+                  </controls:Banner.Margin>
+                </controls:Banner>
+
                 <StackPanel Spacing="{DynamicResource Space3}">
-                  <StackPanel.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeHaute}"
-                             ConverterParameter="Space3" />
-                  </StackPanel.Margin>
+                  <ItemsControl ItemsSource="{Binding Documents}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:DocumentEnseignantLigne">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+                          <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center">
+                            <TextBlock Classes="body" Text="{Binding Libelle}" />
+                            <TextBlock Classes="xs muted" Text="{Binding NomFichier}" />
+                          </StackPanel>
+                          <TextBlock Grid.Column="2" Classes="xs muted" Text="{Binding TailleAffichee}" VerticalAlignment="Center" />
+                          <Button Grid.Column="3" Classes="ghost icon sm" ToolTip.Tip="Télécharger" Click="SurClicTelecharger">
+                            <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                          </Button>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
 
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
-                    <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Classes="body" Text="Diplôme — Licence de Lettres" VerticalAlignment="Center" />
-                    <Button Grid.Column="2" Classes="ghost icon sm" ToolTip.Tip="Télécharger">
-                      <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
-                    </Button>
-                  </Grid>
-
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
-                    <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Classes="body" Text="Contrat de travail" VerticalAlignment="Center" />
-                    <Button Grid.Column="2" Classes="ghost icon sm" ToolTip.Tip="Télécharger">
-                      <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
-                    </Button>
-                  </Grid>
-
-                  <!-- .doc-row.is-muted (:214-218) : texte en muted, un badge
-                       remplace le bouton d'action. -->
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
-                    <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Classes="body muted" Text="Attestation de service" VerticalAlignment="Center" />
-                    <controls:Badge Grid.Column="2" Classes="neutral" Content="Non générée" VerticalAlignment="Center" />
-                  </Grid>
+                  <controls:EmptyState IsVisible="{Binding !Documents.Count}"
+                                        Icon="{DynamicResource IconFileText}"
+                                        Title="Aucun document"
+                                        Text="Déposez le diplôme ou le contrat de travail de cet enseignant avec les boutons ci-dessus." />
                 </StackPanel>
               </StackPanel>
             </Border>
           </TabItem>
         </TabControl>
-
-      </StackPanel>
-    </Border>
-  </ScrollViewer>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
 </UserControl>

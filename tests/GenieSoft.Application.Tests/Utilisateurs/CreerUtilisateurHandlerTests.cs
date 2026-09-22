@@ -32,7 +32,7 @@ public class CreerUtilisateurHandlerTests
         Assert.NotEqual(Guid.Empty, id);
         utilisateurs.Verify(r => r.Ajouter(It.IsAny<Utilisateur>()), Times.Once);
         uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
-        journalAudit.Verify(j => j.Ajouter(It.IsAny<JournalAudit>()), Times.Never);
+        journalAudit.Verify(j => j.Ajouter(It.IsAny<GenieSoft.Domain.Entities.JournalAudit>()), Times.Never);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class CreerUtilisateurHandlerTests
             new CreerUtilisateurCommand(etablissementId, "m.issoufou", "MotDePasseSolide123!", "Moussa Issoufou", creePar),
             CancellationToken.None);
 
-        journalAudit.Verify(j => j.Ajouter(It.Is<JournalAudit>(a =>
+        journalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a =>
             a.UtilisateurId == creePar
             && a.Module == ModulesAudit.Utilisateur
             && a.Action == ActionsAudit.Creation

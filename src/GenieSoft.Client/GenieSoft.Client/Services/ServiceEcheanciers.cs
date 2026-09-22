@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace GenieSoft.Client.Services;
+
+/// <summary>Statut d'un échéancier tel que le stocke le serveur. L'ordre DOIT
+/// rester identique à GenieSoft.Domain.Enums.StatutEcheancier — NOTE :
+/// EnRetard n'est actuellement jamais positionné par le serveur (Echeancier.
+/// AppliquerPaiement/RetirerPaiement ne produisent que Actif/Solde) ; le
+/// caractère "en retard" d'un échéancier est donc calculé en direct côté
+/// client depuis <see cref="EcheancierApiDto.Echeance"/>, jamais lu ici (même
+/// politique que le badge "Délai dépassé" de Présences).</summary>
+public enum StatutEcheancierApi
+{
+    Actif,
+    Solde,
+    EnRetard,
+}
+
+/// <summary>Un échéancier tel que renvoyé par GET /api/echeanciers.</summary>
+public sealed record EcheancierApiDto(
+    Guid Id, Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance,
+    decimal MontantPaye, decimal Solde, StatutEcheancierApi Statut);
+
+/// <summary>Corps de la requête POST /api/echeanciers.</summary>
+public sealed record CreerEcheancierApiRequest(Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance);
+
+/// <summary>Appelle les endpoints de gestion des échéanciers de l'Api GénieSoft.</summary>
+public sealed class ServiceEcheanciers : ServiceApiBase, IEcheancierRepository
+{
+    /// <summary>Liste les échéanciers de l'établissement du poste courant.</summary>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<IReadOnlyList<EcheancierApiDto>> ObtenirEcheanciersAsync(CancellationToken ct)
+    {
+        using var requete = CreerRequeteAuthentifiee(HttpMethod.Get, "api/echeanciers");
+        using var reponse = await Http.SendAsync(requete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<EcheancierApiDto>>(cancellationToken: ct) ?? [];
+    }
+
+    /// <summary>Enregistre un nouvel échéancier pour un élève.</summary>
+    /// <param name="requete">Les données de l'échéancier à créer.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, "api/echeanciers");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+}

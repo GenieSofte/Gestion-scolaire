@@ -8,40 +8,51 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
-using GenieSoft.Domain.Exceptions;
+using GenieSoft.Client.ViewModels.Eleves;
 
 namespace GenieSoft.Client.ViewModels.Presences;
 
 /// <summary>
 /// Alimente PresencesView, à 2 onglets — "Faire l'appel" et "Registre des
-/// absences" — tous deux réellement branchés sur l'Api, contrairement à la
-/// maquette d'origine où AUCUNE donnée ne s'appuyait sur un vrai
-/// enregistrement (brief F2 : bascule purement locale, "Enregistrer l'appel"
-/// inerte).
+/// absences" — tous deux réellement branchés sur l'Api.
 ///
 /// PresenceDto (GET /api/presences) ne porte que des identifiants bruts
-/// (EleveId, ClasseId) : les deux onglets croisent donc les élèves/classes
-/// déjà chargés pour résoudre les noms affichés — Classes, Élèves et
-/// Inscriptions sont chargés UNE SEULE FOIS à la construction, "Faire
-/// l'appel" ne refait aucun appel réseau quand on change de classe/date,
-/// juste un recalcul local (RafraichirLignesAppel).
+/// (EleveId, ClasseId, MotifAbsenceId) : les deux onglets croisent donc les
+/// élèves/classes/motifs déjà chargés pour résoudre les noms affichés —
+/// Classes, Élèves, Inscriptions, Motifs d'absence et Présences sont
+/// chargés UNE SEULE FOIS à la construction, "Faire l'appel" ne refait
+/// aucun appel réseau quand on change de classe/date, juste un recalcul
+/// local (RafraichirLignesAppel).
 ///
-/// L'Api n'empêchant pas les doublons (aucune contrainte d'unicité
-/// élève+classe+date côté serveur), chaque ligne de l'appel précharge la
-/// présence déjà enregistrée pour cet élève à cette date si elle existe
-/// (AppelLigne.ExisteDejaEnBase) : "Enregistrer l'appel" n'envoie alors une
-/// requête QUE pour les élèves qui n'en ont pas encore une ce jour-là.
+/// Correction du 2026-09-20 (recommandation UX/UI validée) — trois défauts
+/// corrigés d'un même mouvement :
+///   1. Bug de confiance : reboucler Présent/Absent/Retard sur une ligne déjà
+///      enregistrée (AppelLigne.ExisteDejaEnBase) changeait l'affichage sans
+///      jamais rien envoyer au clic sur "Enregistrer l'appel" — cette
+///      dernière modifie désormais réellement ces lignes (PUT
+///      /api/presences/{id}, ModifierPresenceCommand côté serveur) au lieu
+///      de les ignorer.
+///   2. Motif d'absence : le CRUD "motifs d'absence" existait déjà côté Api
+///      mais n'était référencé nulle part côté client — "Absent" n'envoyait
+///      jamais de motif. Câblé pour de vrai (IMotifAbsenceRepository).
+///   3. Recherche et tri du registre, réels ; bouton "Filtrer" (qui ne
+///      recouvrait aucun filtre réel au-delà du chip déjà présent) retiré.
 /// </summary>
-public partial class PresencesViewModel : ViewModelBase
+public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
 {
     private readonly IClasseRepository _serviceClasses;
     private readonly IEleveRepository _serviceEleves;
     private readonly IInscriptionRepository _serviceInscriptions;
     private readonly IPresenceRepository _servicePresences;
+    private readonly IMotifAbsenceRepository _serviceMotifs;
 
     private IReadOnlyList<EleveApiDto> _eleves = [];
     private IReadOnlyList<InscriptionApiDto> _inscriptions = [];
     private IReadOnlyList<PresenceApiDto> _presences = [];
+    private IReadOnlyList<MotifAbsenceApiDto> _motifs = [];
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
 
     // ---------- Onglet "Faire l'appel" ----------
 
@@ -91,10 +102,8 @@ public partial class PresencesViewModel : ViewModelBase
     // ---------- Onglet "Registre des absences" ----------
 
     /// <summary>Champ de recherche du table-toolbar (presences.html:295,
-    /// data-table-search) : lié pour que la saisie fonctionne comme un champ
-    /// de texte ordinaire, mais ne filtre aucune ligne — purement visuel,
-    /// aucune limite Api en jeu (voir 6a78c5f pour le même raisonnement sur
-    /// ElevesListeView).</summary>
+    /// data-table-search) : filtre réellement LignesRegistre (nom, matricule,
+    /// classe) — voir AppliquerFiltreRegistre.</summary>
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
 
@@ -114,6 +123,15 @@ public partial class PresencesViewModel : ViewModelBase
 
     public bool EstPretRegistre => !EstChargementRegistre && ErreurChargementRegistre is null;
     public bool AErreurRegistre => ErreurChargementRegistre is not null;
+
+    /// <summary>Toutes les lignes du registre (Absent/Retard), non filtrées —
+    /// source de vérité de <see cref="LignesRegistre"/>, reconstruite par
+    /// RafraichirLignesRegistre puis rejouée à travers AppliquerFiltreRegistre
+    /// à chaque changement de recherche/tri.</summary>
+    private List<AbsenceLigne> _lignesRegistreCompletes = [];
+
+    private string _colonneTriRegistre = "date";
+    private bool _triRegistreDescendant = true;
 
     public ObservableCollection<AbsenceLigne> LignesRegistre { get; } = [];
 
@@ -145,7 +163,8 @@ public partial class PresencesViewModel : ViewModelBase
 
     /// <summary>Case "tout sélectionner" de l'en-tête (presences.html:310,
     /// data-select-all), même simplification que les listes précédentes (pas
-    /// d'état indéterminé).</summary>
+    /// d'état indéterminé). Porte sur les lignes actuellement affichées
+    /// (après recherche/tri), pas sur tout le registre.</summary>
     public bool ToutSelectionneRegistre
     {
         get => LignesRegistre.Count > 0 && LignesRegistre.All(l => l.EstSelectionne);
@@ -155,18 +174,24 @@ public partial class PresencesViewModel : ViewModelBase
         }
     }
 
-    public PresencesViewModel() : this(new ServiceClassesLocal(), new ServiceElevesLocal(), new ServiceInscriptionsLocal(), new ServicePresencesLocal())
+    /// <summary>ServiceMotifsAbsence reste en ligne (HTTP) : pas encore d'équivalent
+    /// SQLite local pour ce domaine — écart connu (voir la même remarque sur
+    /// FinancesViewModel).</summary>
+    public PresencesViewModel()
+        : this(new ServiceClassesLocal(), new ServiceElevesLocal(), new ServiceInscriptionsLocal(), new ServicePresencesLocal(), new ServiceMotifsAbsence())
     {
     }
 
     public PresencesViewModel(
         IClasseRepository serviceClasses, IEleveRepository serviceEleves,
-        IInscriptionRepository serviceInscriptions, IPresenceRepository servicePresences)
+        IInscriptionRepository serviceInscriptions, IPresenceRepository servicePresences,
+        IMotifAbsenceRepository serviceMotifs)
     {
         _serviceClasses = serviceClasses;
         _serviceEleves = serviceEleves;
         _serviceInscriptions = serviceInscriptions;
         _servicePresences = servicePresences;
+        _serviceMotifs = serviceMotifs;
         _ = ChargerDonneesInitialesAsync();
     }
 
@@ -191,6 +216,7 @@ public partial class PresencesViewModel : ViewModelBase
             var classes = await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
             _eleves = await _serviceEleves.ObtenirElevesAsync(CancellationToken.None);
             _inscriptions = await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None);
+            _motifs = await _serviceMotifs.ObtenirMotifsAbsenceAsync(CancellationToken.None);
             _presences = await _servicePresences.ObtenirPresencesAsync(CancellationToken.None);
 
             ClassesDisponibles.Clear();
@@ -200,7 +226,7 @@ public partial class PresencesViewModel : ViewModelBase
             EstChargementRegistre = false;
 
             // ClasseSelectionnee déclenche RafraichirLignesAppel (OnClasseSelectionneeChanged) ;
-            // affecté seulement maintenant que _eleves/_inscriptions/_presences sont prêts.
+            // affecté seulement maintenant que _eleves/_inscriptions/_presences/_motifs sont prêts.
             EstChargementAppel = false;
             ClasseSelectionnee = ClassesDisponibles.FirstOrDefault();
             if (ClasseSelectionnee is null) RafraichirLignesAppel();
@@ -212,19 +238,12 @@ public partial class PresencesViewModel : ViewModelBase
             EstChargementAppel = false;
             EstChargementRegistre = false;
         }
-        catch (DomainException ex)
-        {
-            ErreurChargementAppel = ex.Message;
-            ErreurChargementRegistre = ex.Message;
-            EstChargementAppel = false;
-            EstChargementRegistre = false;
-        }
     }
 
     /// <summary>Reconstruit LignesAppel à partir des caches déjà chargés :
     /// aucun appel réseau, juste un filtrage local des élèves inscrits dans
-    /// la classe choisie, préchargés avec leur présence existante à la date
-    /// choisie s'il y en a une.</summary>
+    /// la classe choisie, préchargés avec leur présence et leur motif
+    /// d'absence existants à la date choisie s'il y en a un.</summary>
     private void RafraichirLignesAppel()
     {
         LignesAppel.Clear();
@@ -259,9 +278,14 @@ public partial class PresencesViewModel : ViewModelBase
                 _ => "present",
             };
 
+            var motifSelectionne = presenceExistante?.MotifAbsenceId is { } motifId
+                ? _motifs.FirstOrDefault(m => m.Id == motifId)
+                : null;
+
             var ligne = new AppelLigne(
                 eleve.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom),
-                eleve.NumeroMatricule, statut, existeDejaEnBase: presenceExistante is not null);
+                eleve.NumeroMatricule, statut, existeDejaEnBase: presenceExistante is not null,
+                presenceId: presenceExistante?.Id, motifsDisponibles: _motifs, motifSelectionne: motifSelectionne);
             ligne.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(AppelLigne.Statut)) RecalculerResumeAppel();
@@ -291,44 +315,96 @@ public partial class PresencesViewModel : ViewModelBase
         TexteResumeRetards = $"{nombreRetards} retard(s)";
     }
 
-    /// <summary>Reconstruit LignesRegistre à partir du cache de présences déjà
-    /// chargé, filtré aux Absent/Retard (le "registre des ABSENCES" n'affiche
-    /// jamais les présences, brief F2), résolu en noms d'élève/classe.</summary>
+    /// <summary>Reconstruit _lignesRegistreCompletes à partir du cache de
+    /// présences déjà chargé, filtré aux Absent/Retard (le "registre des
+    /// ABSENCES" n'affiche jamais les présences, brief F2), résolu en noms
+    /// d'élève/classe/motif — puis rejoue la recherche et le tri en cours
+    /// (AppliquerFiltreRegistre) pour peupler LignesRegistre.</summary>
     private void RafraichirLignesRegistre()
     {
-        LignesRegistre.Clear();
+        var absencesEtRetards = _presences.Where(p => p.Statut is StatutPresenceApi.Absent or StatutPresenceApi.Retard).ToList();
 
-        var absencesEtRetards = _presences
-            .Where(p => p.Statut is StatutPresenceApi.Absent or StatutPresenceApi.Retard)
-            .OrderByDescending(p => p.Date)
-            .ToList();
-
+        var lignes = new List<AbsenceLigne>();
         foreach (var presence in absencesEtRetards)
         {
             var eleve = _eleves.FirstOrDefault(e => e.Id == presence.EleveId);
             if (eleve is null) continue;
 
             var classe = ClassesDisponibles.FirstOrDefault(c => c.Id == presence.ClasseId);
+            var motif = presence.MotifAbsenceId is { } motifId ? _motifs.FirstOrDefault(m => m.Id == motifId) : null;
 
             var ligne = new AbsenceLigne(
-                presence.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom),
-                eleve.NumeroMatricule, classe?.Nom ?? "—",
+                presence.Id, eleve, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom),
+                eleve.NumeroMatricule, classe?.Nom ?? "—", presence.Date,
                 presence.Date.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("fr-FR")),
-                presence.Statut, presence.JustificationStatut ?? StatutJustificationApi.EnAttente);
+                presence.Statut, presence.JustificationStatut ?? StatutJustificationApi.EnAttente, motif?.Libelle);
             ligne.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(AbsenceLigne.EstSelectionne)) RecalculerSelectionRegistre();
             };
-            LignesRegistre.Add(ligne);
+            lignes.Add(ligne);
         }
 
-        NombreLignesRegistre = absencesEtRetards.Count;
-        TexteEnTeteRegistre = absencesEtRetards.Count switch
+        _lignesRegistreCompletes = lignes;
+        AppliquerFiltreRegistre();
+    }
+
+    /// <summary>Applique TermeRecherche (nom, matricule, classe) puis le tri
+    /// en cours (_colonneTriRegistre/_triRegistreDescendant) sur
+    /// _lignesRegistreCompletes, et republie le résultat dans LignesRegistre
+    /// — jamais d'appel réseau, purement local.</summary>
+    private void AppliquerFiltreRegistre()
+    {
+        IEnumerable<AbsenceLigne> requete = _lignesRegistreCompletes;
+
+        if (!string.IsNullOrWhiteSpace(TermeRecherche))
         {
-            0 => "Aucune absence ni retard enregistré",
-            1 => "1 absence ou retard enregistré",
-            _ => $"{absencesEtRetards.Count} absences et retards enregistrés",
+            var terme = TermeRecherche.Trim();
+            requete = requete.Where(l =>
+                l.Nom.Contains(terme, StringComparison.OrdinalIgnoreCase) ||
+                l.Matricule.Contains(terme, StringComparison.OrdinalIgnoreCase) ||
+                l.Classe.Contains(terme, StringComparison.OrdinalIgnoreCase));
+        }
+
+        requete = _colonneTriRegistre switch
+        {
+            "nom" => _triRegistreDescendant ? requete.OrderByDescending(l => l.Nom) : requete.OrderBy(l => l.Nom),
+            "justification" => _triRegistreDescendant ? requete.OrderByDescending(l => l.JustificationLibelle) : requete.OrderBy(l => l.JustificationLibelle),
+            _ => _triRegistreDescendant ? requete.OrderByDescending(l => l.DateAbsence) : requete.OrderBy(l => l.DateAbsence),
         };
+
+        LignesRegistre.Clear();
+        foreach (var ligne in requete) LignesRegistre.Add(ligne);
+
+        NombreLignesRegistre = LignesRegistre.Count;
+        TexteEnTeteRegistre = LignesRegistre.Count switch
+        {
+            0 => "Aucune absence ne correspond",
+            1 => "1 absence ou retard",
+            _ => $"{LignesRegistre.Count} absences et retards",
+        };
+        OnPropertyChanged(nameof(ToutSelectionneRegistre));
+    }
+
+    partial void OnTermeRechercheChanged(string value) => AppliquerFiltreRegistre();
+
+    /// <summary>Boutons de tri de l'en-tête du registre (Élève/Date/
+    /// Justification, presences.html:311/313/315) : un second clic sur la
+    /// même colonne inverse le sens.</summary>
+    [RelayCommand]
+    private void TrierParRegistre(string colonne)
+    {
+        if (_colonneTriRegistre == colonne)
+        {
+            _triRegistreDescendant = !_triRegistreDescendant;
+        }
+        else
+        {
+            _colonneTriRegistre = colonne;
+            _triRegistreDescendant = colonne == "date";
+        }
+
+        AppliquerFiltreRegistre();
     }
 
     private static string CalculerInitiales(string prenom, string nom)
@@ -357,10 +433,12 @@ public partial class PresencesViewModel : ViewModelBase
         foreach (var ligne in LignesRegistre) ligne.EstSelectionne = false;
     }
 
-    /// <summary>Envoie POST /api/presences pour chaque ligne de l'appel qui
-    /// n'a pas déjà de présence enregistrée pour cette classe/date
-    /// (AppelLigne.ExisteDejaEnBase) — jamais pour celles préchargées depuis
-    /// une présence existante, pour éviter les doublons.</summary>
+    /// <summary>Envoie un appel Api pour chaque ligne de l'appel : une
+    /// création (POST /api/presences) pour un élève sans présence
+    /// existante ce jour-là, une modification (PUT /api/presences/{id}) pour
+    /// un élève déjà enregistré (AppelLigne.ExisteDejaEnBase) — correction du
+    /// 2026-09-20 : auparavant, ces dernières lignes étaient silencieusement
+    /// ignorées, même après un changement réel de statut.</summary>
     [RelayCommand]
     private async Task EnregistrerAppel()
     {
@@ -372,10 +450,9 @@ public partial class PresencesViewModel : ViewModelBase
             return;
         }
 
-        var aEnregistrer = LignesAppel.Where(l => !l.ExisteDejaEnBase).ToList();
-        if (aEnregistrer.Count == 0)
+        if (LignesAppel.Count == 0)
         {
-            StatutEnregistrementAppel = "Tous les élèves ont déjà une présence enregistrée pour cette date.";
+            StatutEnregistrementAppel = "Aucun élève à enregistrer pour cette classe.";
             return;
         }
 
@@ -383,7 +460,10 @@ public partial class PresencesViewModel : ViewModelBase
         StatutEnregistrementAppel = "Enregistrement…";
         try
         {
-            foreach (var ligne in aEnregistrer)
+            var nombreCrees = 0;
+            var nombreModifies = 0;
+
+            foreach (var ligne in LignesAppel)
             {
                 var statut = ligne.Statut switch
                 {
@@ -391,20 +471,27 @@ public partial class PresencesViewModel : ViewModelBase
                     "retard" => StatutPresenceApi.Retard,
                     _ => StatutPresenceApi.Present,
                 };
-                var requete = new CreerPresenceApiRequest(ligne.EleveId, classe.Id, date.Value, statut, MotifAbsenceId: null);
-                await _servicePresences.CreerPresenceAsync(requete, CancellationToken.None);
+                var motifId = ligne.MotifSelectionne?.Id;
+
+                if (ligne.ExisteDejaEnBase && ligne.PresenceId is { } presenceId)
+                {
+                    await _servicePresences.ModifierPresenceAsync(presenceId, new ModifierPresenceApiRequest(statut, motifId), CancellationToken.None);
+                    nombreModifies++;
+                }
+                else
+                {
+                    var requete = new CreerPresenceApiRequest(ligne.EleveId, classe.Id, date.Value, statut, motifId);
+                    await _servicePresences.CreerPresenceAsync(requete, CancellationToken.None);
+                    nombreCrees++;
+                }
             }
 
             _presences = await _servicePresences.ObtenirPresencesAsync(CancellationToken.None);
             RafraichirLignesAppel();
             RafraichirLignesRegistre();
-            StatutEnregistrementAppel = $"Appel enregistré : {aEnregistrer.Count} présence(s) créée(s).";
+            StatutEnregistrementAppel = $"Appel enregistré : {nombreCrees} présence(s) créée(s), {nombreModifies} modifiée(s).";
         }
         catch (AppelApiEchoueException ex)
-        {
-            StatutEnregistrementAppel = ex.Message;
-        }
-        catch (DomainException ex)
         {
             StatutEnregistrementAppel = ex.Message;
         }
@@ -427,10 +514,6 @@ public partial class PresencesViewModel : ViewModelBase
             StatutActionRegistre = string.Empty;
         }
         catch (AppelApiEchoueException ex)
-        {
-            StatutActionRegistre = ex.Message;
-        }
-        catch (DomainException ex)
         {
             StatutActionRegistre = ex.Message;
         }
@@ -458,9 +541,17 @@ public partial class PresencesViewModel : ViewModelBase
         {
             StatutActionRegistre = ex.Message;
         }
-        catch (DomainException ex)
-        {
-            StatutActionRegistre = ex.Message;
-        }
+    }
+
+    /// <summary>"Voir la fiche élève" du menu de ligne (presences.html:333,
+    /// eleves.html) : navigue réellement vers la fiche élève, en reconstruisant
+    /// un EleveLigne minimal depuis AbsenceLigne.Eleve — ContexteFicheEleve
+    /// attend cette forme (voir ElevesListeViewModel.OuvrirFicheAsync).</summary>
+    [RelayCommand]
+    private void VoirFicheEleve(AbsenceLigne ligne)
+    {
+        ContexteFicheEleve.Prochain = new EleveLigne(
+            ligne.Eleve.Id, ligne.Eleve.Prenom, ligne.Eleve.Nom, ligne.Eleve.NumeroMatricule, ligne.Eleve.Actif);
+        NavigationDemandee?.Invoke(this, "eleves-fiche");
     }
 }

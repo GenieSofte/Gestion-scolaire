@@ -253,7 +253,7 @@ public sealed class PousserChangementsHandler
 
         var nouvellesValeurs = JsonSerializer.Serialize(new { Montant = montant, EleveId = eleveId });
 
-        _journalAudit.Ajouter(new JournalAudit(
+        _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
             request.EtablissementId, utilisateurAudit.Value, ActionsAudit.Creation, maintenant,
             module, typeEntite, changement.EnregistrementId, null, nouvellesValeurs));
     }

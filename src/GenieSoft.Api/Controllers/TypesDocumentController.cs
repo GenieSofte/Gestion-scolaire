@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GenieSoft.Api.Controllers;
 
-/// <summary>Gère les types de documents (certificats, attestations, rapports, etc.) utilisables dans l'établissement.</summary>
+/// <summary>Gère les types de document utilisables pour les documents élève/enseignant (Carte scolaire, Diplôme, Contrat de travail…).</summary>
 [ApiController]
 [Route("api/types-document")]
 public sealed class TypesDocumentController : ControllerBase
@@ -22,9 +22,9 @@ public sealed class TypesDocumentController : ControllerBase
         _utilisateurCourant = utilisateurCourant;
     }
 
-    /// <summary>Liste tous les types de documents de l'établissement courant. Nécessite la permission 'type_document.consulter'.</summary>
+    /// <summary>Liste les types de document système et propres à l'établissement courant. Requiert la permission "type_document.consulter".</summary>
     /// <param name="ct">Jeton d'annulation.</param>
-    /// <returns>La liste des types de documents.</returns>
+    /// <returns>La liste des types de document.</returns>
     [HttpGet]
     [RequierPermission("type_document.consulter")]
     public async Task<ActionResult<IReadOnlyList<TypeDocumentDto>>> ObtenirListe(CancellationToken ct)
@@ -33,7 +33,7 @@ public sealed class TypesDocumentController : ControllerBase
         return Ok(resultat);
     }
 
-    /// <summary>Crée un nouveau type de document. Nécessite la permission 'type_document.creer'.</summary>
+    /// <summary>Crée un nouveau type de document propre à l'établissement courant. Requiert la permission "type_document.creer".</summary>
     /// <param name="requete">Les données du type de document à créer.</param>
     /// <param name="ct">Jeton d'annulation.</param>
     /// <returns>L'identifiant du type de document créé.</returns>
@@ -48,6 +48,6 @@ public sealed class TypesDocumentController : ControllerBase
 }
 
 /// <summary>Corps de la requête pour créer un type de document.</summary>
-/// <param name="Nom">Nom du type de document (ex. "Certificat de scolarité", "Attestation de réussite").</param>
-/// <param name="Obligatoire">Indique si ce type de document est obligatoire pour tous les élèves.</param>
+/// <param name="Nom">Nom du type de document (ex. "Acte de naissance").</param>
+/// <param name="Obligatoire">Indique si ce type de document est obligatoire.</param>
 public sealed record CreerTypeDocumentRequeteApi(string Nom, bool Obligatoire);

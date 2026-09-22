@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.JournalAudit"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              x:Class="GenieSoft.Client.Views.JournalAudit.JournalAuditView"
              x:DataType="vm:JournalAuditViewModel">
   <!-- Transcrit journal-audit.html (291 lignes, main.main-content) : fil
@@ -135,7 +136,13 @@
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <controls:Icon Data="{DynamicResource IconLock}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="9 entrées" VerticalAlignment="Center" />
+              <TextBlock VerticalAlignment="Center">
+                <TextBlock.Text>
+                  <MultiBinding StringFormat="{}{0} entrée(s)">
+                    <Binding Path="Entrees.Count" />
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
             </StackPanel>
           </controls:PageHeader.Eyebrow>
         </controls:PageHeader>
@@ -145,6 +152,19 @@
                           Icon="{DynamicResource IconLock}"
                           Title="Lecture seule, sans exception"
                           Text="Ce journal n'est jamais modifiable, par aucun rôle — y compris les administrateurs (UC-016).">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space6" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
+        <!-- Rebranché sur du réel le 2026-09-21 (GET /api/journal-audit,
+             jusque-là inexistant côté serveur malgré l'entité/repository). -->
+        <controls:Banner Classes="danger"
+                          IsVisible="{Binding ErreurChargement, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconAlertCircle}"
+                          Text="{Binding ErreurChargement}">
           <controls:Banner.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"

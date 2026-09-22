@@ -2,45 +2,22 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Finances"
-             xmlns:services="using:GenieSoft.Client.Services"
              x:Class="GenieSoft.Client.Views.Finances.FinancesView"
              x:DataType="vm:FinancesViewModel">
-  <!-- Transcrit finances.html (lignes 76-343, main.main-content) : en-tête de
-       page, cartes de stats, barre d'outils du tableau, filtre actif, le
-       tableau, pagination, barre de sélection groupée. La sidebar (lignes
-       16-69) est hors périmètre : cette vue est faite pour être enveloppée
-       dans un AppShell NavActif="finances" (voir MainViewModel.Ecrans),
-       jamais affichée seule.
-
-       Reconstruit dans le lot 3d (Task 4/5) pour fonctionner réellement, voir
-       la spec 2026-09-20-lot-3d-finances-design.md : le tableau
-       (Lignes/PaiementLigne) est construit depuis les synthèses financières
-       chargées par FinancesViewModel (plus 10 lignes de démonstration), avec
-       chargement/erreur câblés (EstChargement/AErreur/EstPret, même patron
-       que NotesView.axaml/PresencesView.axaml). Le badge de statut a 4
-       classes réelles (PaiementLigne.EstBonEtat/EstPartiel/EstEnRetard,
-       Soldé retombant sur EstBonEtat — StatutPaiementEleveApi côté domaine).
-       Le bouton d'en-tête "Enregistrer un paiement" et l'action de menu par
-       ligne (dropdown à contenu conditionnel par ligne, patron
-       PresencesView.axaml/AbsenceLigne.EstEnAttente, ici PaiementLigne.
-       EstPaye/EstNonAJour) ouvrent tous deux le même formulaire inline
-       (EstFormulaireOuvert) : le premier avec le champ Élève visible
-       (AffichageChampEleve=true, OuvrirFormulaireGlobalCommand), le second
-       avec l'élève déjà déterminé (OuvrirFormulairePourEleveCommand, patron
-       ElementName déjà posé au lot 3c pour MarquerJustifieeCommand). "Voir le
-       reçu" et "Envoyer un rappel" (par ligne et en masse) restent inertes,
-       hors périmètre de ce lot. -->
+  <!-- Réécriture complète du 2026-09-20 (recommandation UX/UI validée) :
+       tableau réel (Payé/Dû/Solde/Échéance/Statut calculés en direct depuis
+       les échéanciers réels, voir FinancesViewModel), cartes de stats
+       réelles, modale "Enregistrer un paiement" fonctionnelle, "Assigner des
+       frais" pour amorcer un élève sans échéancier, recherche/tri/export
+       réels. "Envoyer un rappel" (ligne et barre groupée) et le bouton
+       "Filtrer" isolé sont retirés (voir le commentaire de tête de
+       FinancesViewModel). La sidebar est hors périmètre : cette vue est
+       faite pour être enveloppée dans un AppShell NavActif="finances". -->
   <UserControl.DataContext>
     <vm:FinancesViewModel />
   </UserControl.DataContext>
 
   <UserControl.Resources>
-    <!-- ItemContainerTheme propre à CETTE instance de ListBox — même
-         raisonnement que ConteneurLigneEleve (ElevesListeView.axaml) : le
-         gabarit FluentTheme par défaut de ListBoxItem (fond bleu de
-         sélection, marges internes) est remplacé par un ContentPresenter nu,
-         tout le rendu visuel de la ligne vivant dans le Border "data-row" du
-         DataTemplate plus bas. -->
     <ControlTheme x:Key="ConteneurLignePaiement" TargetType="ListBoxItem">
       <Setter Property="Padding" Value="0" />
       <Setter Property="Background" Value="Transparent" />
@@ -57,18 +34,12 @@
   </UserControl.Resources>
 
   <UserControl.Styles>
-    <!-- Survol de ligne (design-system.css:477, tbody tr:hover td) — recopié
-         d'ElevesListeView.axaml. -->
     <Style Selector="ListBoxItem:pointerover Border.data-row">
       <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
     </Style>
-
-    <!-- Ligne cochée (design-system.css:478, tr.is-selected td). -->
     <Style Selector="Border.data-row.selectionnee">
       <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
     </Style>
-
-    <!-- Actions de ligne visibles seulement au survol (design-system.css:486-488). -->
     <Style Selector="Border.row-actions">
       <Setter Property="Opacity" Value="0" />
       <Setter Property="Transitions">
@@ -80,19 +51,12 @@
     <Style Selector="ListBoxItem:pointerover Border.row-actions">
       <Setter Property="Opacity" Value="1" />
     </Style>
-
-    <!-- Boutons de la barre de sélection groupée (design-system.css:499-500) —
-         recopié d'ElevesListeView.axaml, même raisonnement (le texte doit
-         rester PaperBrush hérité, pas la classe "ghost" du design system). -->
     <Style Selector="Border.bulk-bar Button:pointerover">
       <Setter Property="Background" Value="#1FFBFAF7" />
     </Style>
   </UserControl.Styles>
 
-  <!-- .main-content (finances.html:76) : la page entière défile, le tableau
-       n'a pas son propre défilement interne (10 lignes de démonstration). -->
   <ScrollViewer>
-    <!-- .page (design-system.css:190-194). -->
     <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
       <Border.Padding>
         <Binding RelativeSource="{RelativeSource Self}"
@@ -100,6 +64,88 @@
                  ConverterParameter="Space8,Space6,Space24" />
       </Border.Padding>
       <StackPanel>
+
+        <controls:PageHeader Title="Finances">
+          <controls:PageHeader.Eyebrow>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconWallet}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="{Binding TexteEnRetardEyebrow}" VerticalAlignment="Center" />
+            </StackPanel>
+          </controls:PageHeader.Eyebrow>
+          <controls:PageHeader.Actions>
+            <Button Classes="primary" Command="{Binding EnregistrerPaiementCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="Enregistrer un paiement" />
+              </StackPanel>
+            </Button>
+          </controls:PageHeader.Actions>
+        </controls:PageHeader>
+
+        <!-- .stat-grid : 3 cartes, valeurs réelles (FinancesViewModel.
+             RecalculerStats). "Ce trimestre" retiré du libellé des cartes 2
+             et 3 : aucune notion de trimestre calendaire n'existe pour les
+             frais scolaires (PeriodeFrais est un simple libellé, pas une
+             plage de dates), contrairement aux périodes de notation. -->
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space6" />
+          </Grid.Margin>
+
+          <controls:StatCard Grid.Column="0"
+                              Classes="attention"
+                              Foreground="{DynamicResource HoneyInkBrush}"
+                              Label="Paiements en retard"
+                              Icon="{DynamicResource IconWallet}"
+                              Valeur="{Binding TexteEnRetardStat}"
+                              Delta="{Binding TexteEnRetardDelta}"
+                              DeltaVariante="honey" />
+
+          <controls:StatCard Grid.Column="1"
+                              Label="Encaissé"
+                              Icon="{DynamicResource IconCloudCheck}"
+                              Valeur="{Binding TexteEncaisseStat}"
+                              Delta="{Binding TexteEncaisseDelta}" />
+
+          <controls:StatCard Grid.Column="2"
+                              Label="Reçus émis"
+                              Icon="{DynamicResource IconFileText}"
+                              Valeur="{Binding TexteRecusStat}" />
+        </Grid>
+
+        <!-- .table-toolbar : bouton "Filtrer" retiré (collapse honnête, ne
+             recouvrait aucun filtre réel au-delà du chip ci-dessous). -->
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+          </Grid.Margin>
+
+          <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
+            <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher un élève, une classe…">
+              <TextBox.Padding>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingGaucheDroite}" ConverterParameter="Space8,Space3" />
+              </TextBox.Padding>
+            </TextBox>
+            <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
+                           Foreground="{DynamicResource InkFaintBrush}"
+                           IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+              <controls:Icon.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space3" />
+              </controls:Icon.Margin>
+            </controls:Icon>
+          </Grid>
+
+          <TextBlock Grid.Column="2" Classes="small" Text="{Binding NombreLignes}" VerticalAlignment="Center" />
+        </Grid>
+
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+          </StackPanel.Margin>
+          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreStatutVisible}" Retire="SurRetraitFiltreStatut">
+            <TextBlock Text="Statut : En retard ou impayé" />
+          </controls:Chip>
+        </StackPanel>
 
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                     Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
@@ -115,232 +161,12 @@
                               Title="Impossible de charger les finances"
                               Text="{Binding ErreurChargement}" />
 
-        <StackPanel IsVisible="{Binding EstPret}">
+        <controls:EmptyState IsVisible="{Binding EstVide}" Icon="{DynamicResource IconWallet}"
+                              Title="Aucun frais assigné pour le moment"
+                              Text="Utilisez « Enregistrer un paiement » puis « Assigner des frais » pour donner à un élève son premier échéancier." />
 
-        <!-- Formulaire "Enregistrer un paiement" (EstFormulaireOuvert) : deux
-             points d'entrée -> OuvrirFormulaireGlobalCommand (bouton
-             d'en-tête ci-dessous, champ Élève visible, AffichageChampEleve
-             =true) ou OuvrirFormulairePourEleveCommand (action de menu par
-             ligne du tableau, élève déjà déterminé, champ Élève masqué). -->
-        <Border IsVisible="{Binding EstFormulaireOuvert}"
-                Background="{DynamicResource SurfaceBrush}"
-                BorderBrush="{DynamicResource LineBrush}"
-                BorderThickness="1"
-                CornerRadius="{DynamicResource RadiusCard}">
-          <Border.Padding>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space6,Space6" />
-          </Border.Padding>
-          <Border.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
-          </Border.Margin>
-          <StackPanel Spacing="{DynamicResource Space4}">
-            <TextBlock Text="Enregistrer un paiement" FontWeight="{DynamicResource WeightSemibold}" />
-
-            <controls:Field Label="Élève" Error="{Binding EleveErreur}" IsRequired="True" IsVisible="{Binding AffichageChampEleve}">
-              <ComboBox ItemsSource="{Binding ElevesDisponibles}"
-                        SelectedItem="{Binding EleveSelectionne}"
-                        PlaceholderText="Sélectionner…"
-                        HorizontalAlignment="Stretch">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate DataType="services:EleveApiDto">
-                    <TextBlock>
-                      <TextBlock.Text>
-                        <MultiBinding StringFormat="{}{0} {1} ({2})">
-                          <Binding Path="Prenom" />
-                          <Binding Path="Nom" />
-                          <Binding Path="NumeroMatricule" />
-                        </MultiBinding>
-                      </TextBlock.Text>
-                    </TextBlock>
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-            </controls:Field>
-
-            <controls:Field Label="Échéancier à payer" Error="{Binding EcheancierErreur}" IsRequired="True">
-              <ComboBox ItemsSource="{Binding EcheanciersDisponibles}"
-                        SelectedItem="{Binding EcheancierSelectionne}"
-                        PlaceholderText="Sélectionner…"
-                        HorizontalAlignment="Stretch">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate DataType="services:EcheancierApiDto">
-                    <TextBlock>
-                      <TextBlock.Text>
-                        <MultiBinding StringFormat="{}{0:N0} FCFA restants — échéance {1:d}">
-                          <Binding Path="Solde" />
-                          <Binding Path="Echeance" />
-                        </MultiBinding>
-                      </TextBlock.Text>
-                    </TextBlock>
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-            </controls:Field>
-
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space4}">
-              <controls:Field Grid.Column="0" Label="Mode de paiement" Error="{Binding ModePaiementErreur}" IsRequired="True">
-                <ComboBox ItemsSource="{Binding ModesPaiementDisponibles}"
-                          SelectedItem="{Binding ModePaiementSelectionne}"
-                          PlaceholderText="Sélectionner…"
-                          HorizontalAlignment="Stretch">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate DataType="services:ModePaiementApiDto">
-                      <TextBlock Text="{Binding Libelle}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-              </controls:Field>
-              <controls:Field Grid.Column="1" Label="Montant (FCFA)" Error="{Binding MontantErreur}" IsRequired="True">
-                <NumericUpDown Value="{Binding NouveauMontant}" Minimum="0" Maximum="9999999999.99" Increment="1000" FormatString="0" />
-              </controls:Field>
-            </Grid>
-
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space4}">
-              <controls:Field Grid.Column="0" Label="Date" Error="{Binding DateErreur}" IsRequired="True">
-                <DatePicker SelectedDate="{Binding NouvelleDatePaiement}" HorizontalAlignment="Stretch" />
-              </controls:Field>
-              <controls:Field Grid.Column="1" Label="Référence de transaction">
-                <TextBox Text="{Binding NouvelleReferenceTransaction}" />
-              </controls:Field>
-            </Grid>
-
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space2}">
-              <TextBlock Text="{Binding StatutFormulaire}" VerticalAlignment="Center" Classes="xs" />
-              <Button Classes="ghost sm" Content="Annuler" Command="{Binding FermerFormulaireCommand}" />
-              <Button Classes="primary sm" Content="Enregistrer" Command="{Binding EnregistrerPaiementCommand}" IsEnabled="{Binding !EstEnregistrementEnCours}" />
-            </StackPanel>
-          </StackPanel>
-        </Border>
-
-        <!-- .page-header (finances.html:78-86). Bouton "Enregistrer un
-             paiement" câblé sur OuvrirFormulaireGlobalCommand : ouvre le
-             formulaire inline ci-dessus avec le champ Élève visible
-             (AffichageChampEleve=true). -->
-        <controls:PageHeader Title="Finances">
-          <controls:PageHeader.Eyebrow>
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <controls:Icon Data="{DynamicResource IconWallet}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="{Binding EyebrowLibelle}" VerticalAlignment="Center" />
-            </StackPanel>
-          </controls:PageHeader.Eyebrow>
-          <controls:PageHeader.Actions>
-            <Button Classes="primary" Command="{Binding OuvrirFormulaireGlobalCommand}">
-              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
-                <TextBlock Text="Enregistrer un paiement" />
-              </StackPanel>
-            </Button>
-          </controls:PageHeader.Actions>
-        </controls:PageHeader>
-
-        <!-- .stat-grid (design-system.css:355, finances.html:88-104) : 2
-             StatCard réelles (Phase E1, réutilisation directe). La 3e carte
-             du gabarit ("Reçus émis") a été retirée dans le fix-wave 1 (lot
-             3d) : aucune façade Recu publique n'existe dans ce lot pour la
-             remplir avec une vraie valeur, et fabriquer un chiffre était
-             exclu — voir le rapport de la revue finale. Grid à 2 colonnes
-             égales en conséquence. -->
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space4}">
-          <Grid.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeHaute}"
-                     ConverterParameter="Space6" />
-          </Grid.Margin>
-
-          <!-- Carte 1 (:89-93, stat-card suivi de deux tirets puis
-               attention) : câblée dans le fix-wave 1 (lot 3d) sur les
-               vraies Lignes (FinancesViewModel.NombreElevesEnSoldeLibelle/
-               SoldeEnAttenteLibelle). Libellé "Soldes restants" plutôt que
-               "Paiements en retard" : le calcul de statut réel
-               (StatutPaiementEleveApi) ne produit jamais EnRetard côté
-               synthèse financière actuelle (voir PaiementLigne.cs), donc ce
-               chiffre ne porte aucun signal de retard — juste un solde non
-               nul. -->
-          <controls:StatCard Grid.Column="0"
-                              Classes="attention"
-                              Foreground="{DynamicResource HoneyInkBrush}"
-                              Label="Soldes restants"
-                              Icon="{DynamicResource IconWallet}"
-                              Valeur="{Binding NombreElevesEnSoldeLibelle}"
-                              Delta="{Binding SoldeEnAttenteLibelle}"
-                              DeltaVariante="honey" />
-
-          <!-- Carte 2 (:94-98). Delta neutre (:97, text-muted) -> aucun
-               DeltaVariante posé, StatCard retombe sur InkMutedBrush par
-               défaut (voir StatCard.cs). Câblée dans le fix-wave 1 (lot 3d)
-               sur MontantEncaisseLibelle/TauxEncaissementLibelle. Libellé
-               "Total encaissé" plutôt que "Encaissé ce trimestre" : aucun
-               filtre de période n'existe sur ces données, donc rien n'est
-               réellement scopé "ce trimestre". -->
-          <controls:StatCard Grid.Column="1"
-                              Label="Total encaissé"
-                              Icon="{DynamicResource IconCloudCheck}"
-                              Valeur="{Binding MontantEncaisseLibelle}"
-                              Delta="{Binding TauxEncaissementLibelle}" />
-        </Grid>
-
-        <!-- .table-toolbar (finances.html:107-115). Pas de bouton de densité
-             ici (contrairement à eleves.html:99) : la maquette source de cet
-             écran n'en pose pas — 4 colonnes, pas 5. -->
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
-          <Grid.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space3" />
-          </Grid.Margin>
-
-          <!-- .input-wrap (design-system.css:282-285). -->
-          <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
-            <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher un élève, une classe…">
-              <TextBox.Padding>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
-                         ConverterParameter="Space8,Space3" />
-              </TextBox.Padding>
-            </TextBox>
-            <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
-                           Foreground="{DynamicResource InkFaintBrush}"
-                           IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
-              <controls:Icon.Margin>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourceEnPaddingHorizontal}"
-                         ConverterParameter="Space3" />
-              </controls:Icon.Margin>
-            </controls:Icon>
-          </Grid>
-
-          <Button Grid.Column="1" Classes="secondary sm">
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <controls:Icon Data="{DynamicResource IconFilter}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="Filtrer" />
-            </StackPanel>
-          </Button>
-
-          <!-- .table-toolbar-spacer (finances.html:113) : la colonne étoile
-               du Grid ci-dessus en tient déjà lieu. -->
-
-          <!-- .table-result-count (finances.html:114, data-table-count) :
-               vide dans la maquette (rempli par app.js, hors périmètre) —
-               même choix littéral qu'ElevesListeView.axaml (10 lignes de
-               démonstration sur 1 284 au total). -->
-          <TextBlock Grid.Column="3" Classes="small" Text="10 sur 1 284" VerticalAlignment="Center" />
-        </Grid>
-
-        <!-- .table-filters (finances.html:117-119). Chip UNIQUE, contrairement
-             à eleves.html qui en a deux. -->
-        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-          <StackPanel.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space3" />
-          </StackPanel.Margin>
-          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreStatutVisible}" Retire="SurRetraitFiltreStatut">
-            <TextBlock Text="Statut : En retard" />
-          </controls:Chip>
-        </StackPanel>
-
-        <!-- .table-scroll (finances.html:121, design-system.css:451). -->
-        <Border MinWidth="{DynamicResource TableMinW}"
+        <Border IsVisible="{Binding TableauVisible}"
+                MinWidth="{DynamicResource TableMinW}"
                 Background="{DynamicResource SurfaceBrush}"
                 BorderBrush="{DynamicResource LineBrush}"
                 BorderThickness="1"
@@ -348,11 +174,6 @@
                 ClipToBounds="True">
           <StackPanel>
 
-            <!-- thead (finances.html:123-133). 8 colonnes : case à cocher,
-                 Élève, Classe, Payé / Dû, Solde, Échéance, Statut, actions —
-                 dupliquées ci-dessous dans le DataTemplate, même raisonnement
-                 qu'ElevesListeView.axaml (ColumnDefinitions n'est pas une
-                 ressource partageable entre deux Grid). -->
             <Border Background="{DynamicResource SurfaceSunkenBrush}"
                     BorderBrush="{DynamicResource LineBrush}"
                     BorderThickness="0,0,0,1"
@@ -380,18 +201,20 @@
                 <CheckBox Grid.Column="0" MinHeight="0" HorizontalAlignment="Center" VerticalAlignment="Center"
                           IsChecked="{Binding ToutSelectionne}" />
 
-                <!-- Élève (finances.html:126) : tri visuel actif, chevron-up
-                     en Sage600Brush — même colonne active que dans
-                     eleves.html:113 (aucun vrai tri derrière). -->
-                <Border Grid.Column="1" VerticalAlignment="Center">
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                    <TextBlock Text="Élève" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                    <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
-                  </StackPanel>
-                </Border>
+                <!-- Élève : tri réellement câblé (même politique que
+                     Présences — voir sa remarque, icône décorative). -->
+                <Button Grid.Column="1" Classes="ghost" Padding="0" HorizontalContentAlignment="Left" VerticalAlignment="Stretch"
+                        Command="{Binding TrierParCommand}" CommandParameter="nom">
+                  <Border VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                      <TextBlock Text="Élève" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                      <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
+                    </StackPanel>
+                  </Border>
+                </Button>
 
                 <Border Grid.Column="2" VerticalAlignment="Center">
                   <Border.Padding>
@@ -407,19 +230,18 @@
                   <TextBlock Text="Payé / Dû" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
                 </Border>
 
-                <!-- Solde (finances.html:129, data-sort-key="solde") : icône
-                     de tri présente mais PAS active (contrairement à
-                     "Élève") — même traitement que "Classe"/"Paiement" dans
-                     ElevesListeView.axaml. -->
-                <Border Grid.Column="4" VerticalAlignment="Center">
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                    <TextBlock Text="Solde" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                    <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
-                  </StackPanel>
-                </Border>
+                <Button Grid.Column="4" Classes="ghost" Padding="0" HorizontalContentAlignment="Left" VerticalAlignment="Stretch"
+                        Command="{Binding TrierParCommand}" CommandParameter="solde">
+                  <Border VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                      <TextBlock Text="Solde" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                      <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
+                    </StackPanel>
+                  </Border>
+                </Button>
 
                 <Border Grid.Column="5" VerticalAlignment="Center">
                   <Border.Padding>
@@ -428,25 +250,21 @@
                   <TextBlock Text="Échéance" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
                 </Border>
 
-                <!-- Statut (finances.html:131, data-sort-key="statut") :
-                     même traitement que Solde ci-dessus (icône de tri non
-                     active). -->
-                <Border Grid.Column="6" VerticalAlignment="Center">
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                    <TextBlock Text="Statut" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                    <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
-                  </StackPanel>
-                </Border>
-
-                <!-- Colonne 7 (finances.html:132, col-tap) : aucun texte. -->
+                <Button Grid.Column="6" Classes="ghost" Padding="0" HorizontalContentAlignment="Left" VerticalAlignment="Stretch"
+                        Command="{Binding TrierParCommand}" CommandParameter="statut">
+                  <Border VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                      <TextBlock Text="Statut" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                      <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
+                    </StackPanel>
+                  </Border>
+                </Button>
               </Grid>
             </Border>
 
-            <!-- tbody (finances.html:136-306). Verrou D2 : ListBox
-                 (VirtualizingStackPanel), jamais un ItemsControl nu. -->
             <ListBox x:Name="ListePaiements"
                      ItemsSource="{Binding Lignes}"
                      ItemContainerTheme="{StaticResource ConteneurLignePaiement}"
@@ -455,7 +273,6 @@
                      SelectionMode="Multiple">
               <ListBox.ItemTemplate>
                 <DataTemplate DataType="vm:PaiementLigne">
-                  <!-- .data-table tbody tr (design-system.css:469-479). -->
                   <Border Classes="data-row" Classes.selectionnee="{Binding EstSelectionne}"
                           Height="{DynamicResource RowHeightComfortable}"
                           BorderBrush="{DynamicResource LineBrush}"
@@ -483,7 +300,6 @@
                       <CheckBox Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center"
                                 IsChecked="{Binding EstSelectionne}" />
 
-                      <!-- .cell-primary (finances.html:140-142). -->
                       <Border Grid.Column="1" VerticalAlignment="Center">
                         <Border.Padding>
                           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
@@ -506,13 +322,6 @@
                         <TextBlock Classes="truncate" Text="{Binding Classe}" />
                       </Border>
 
-                      <!-- Payé / Dû (finances.html:145) : texte simple, pas de
-                           tri, pas d'alignement particulier dans la maquette
-                           source (aucune classe "is-numeric" sur ce <td> ni
-                           sur celui de Solde — vérifié dans finances.html,
-                           contrairement à ce que d'autres écrans du projet
-                           font ailleurs, ex. eleves-fiche.html — voir le
-                           rapport de tâche). -->
                       <Border Grid.Column="3" VerticalAlignment="Center">
                         <Border.Padding>
                           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
@@ -527,77 +336,54 @@
                         <TextBlock Classes="truncate" Text="{Binding SoldeLibelle}" />
                       </Border>
 
-                      <!-- Échéance (finances.html:147, class="text-muted"). -->
                       <Border Grid.Column="5" VerticalAlignment="Center">
                         <Border.Padding>
                           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
                         </Border.Padding>
-                        <TextBlock Classes="truncate" Text="{Binding EcheanceLibelle}" Foreground="{DynamicResource InkMutedBrush}" />
+                        <TextBlock Classes="truncate" Text="{Binding EcheanceAffichee}" Foreground="{DynamicResource InkMutedBrush}" />
                       </Border>
 
                       <Border Grid.Column="6" VerticalAlignment="Center" HorizontalAlignment="Left">
                         <Border.Padding>
                           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
                         </Border.Padding>
-                        <controls:Badge Classes.success="{Binding EstBonEtat}"
-                                        Classes.warn="{Binding EstPartiel}"
-                                        Classes.danger="{Binding EstEnRetard}"
+                        <controls:Badge Classes.success="{Binding EstAJour}"
+                                        Classes.warn="{Binding EstEnRetard}"
+                                        Classes.danger="{Binding EstImpaye}"
                                         Content="{Binding StatutLibelle}" />
                       </Border>
 
-                      <!-- .row-actions (finances.html:149-151/166-168/etc.) :
-                           dropdown à contenu CONDITIONNEL par ligne, 2
-                           booléens indépendants (pas 3 états mutuellement
-                           exclusifs comme le registre des absences de F2) —
-                           un seul Flyout, IsVisible sur les items, même
-                           technique que PresencesView.axaml (AbsenceLigne.
-                           EstEnAttente/EstDelaiDepasse). Ordre des items fixé
-                           une fois pour toutes (reçu, paiement, rappel) —
-                           contrairement au HTML source où l'ordre varie d'une
-                           ligne à l'autre selon que "Voir le reçu" ou
-                           "Enregistrer un paiement" apparaît en premier (un
-                           artefact de app.js, qui insère "Voir le reçu" en
-                           tête via insertAdjacentHTML('afterbegin', …) quand
-                           un paiement solde le compte) : un seul DataTemplate
-                           à ordre fixe est la simplification demandée par le
-                           brief, voir le rapport de tâche. -->
+                      <!-- .row-actions : "Voir le reçu" (EstPaye), "Assigner
+                           des frais", "Enregistrer un paiement" — "Envoyer un
+                           rappel" retiré (voir le commentaire de tête). -->
                       <Border Grid.Column="7" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button Classes="ghost icon sm">
                           <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
                           <Button.Flyout>
                             <Flyout>
                               <StackPanel>
-                                <!-- "Voir le reçu" (finances.html:150 etc.,
-                                     cible recu.html) : visible seulement si
-                                     EstPaye. Hors périmètre (navigation
-                                     réelle différée) — inerte. -->
-                                <Button Classes="dropdown-item" IsVisible="{Binding EstPaye}">
+                                <Button Classes="dropdown-item" IsVisible="{Binding EstPaye}"
+                                        Command="{Binding ((vm:FinancesViewModel)DataContext).VoirRecuCommand, ElementName=ListePaiements}"
+                                        CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconFileText}" />
                                     <TextBlock Text="Voir le reçu" />
                                   </StackPanel>
                                 </Button>
-                                <!-- "Enregistrer un paiement" : toujours
-                                     présent, câblé sur
-                                     OuvrirFormulairePourEleveCommand (élève de
-                                     cette ligne déjà déterminé, champ Élève
-                                     masqué dans le formulaire) — même patron
-                                     ElementName que PresencesView.axaml
-                                     (MarquerJustifieeCommand). -->
                                 <Button Classes="dropdown-item"
-                                        Command="{Binding ((vm:FinancesViewModel)DataContext).OuvrirFormulairePourEleveCommand, ElementName=ListePaiements}"
+                                        Command="{Binding ((vm:FinancesViewModel)DataContext).AssignerFraisPourLigneCommand, ElementName=ListePaiements}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconPlus}" />
+                                    <TextBlock Text="Assigner des frais" />
+                                  </StackPanel>
+                                </Button>
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:FinancesViewModel)DataContext).EnregistrerPaiementPourLigneCommand, ElementName=ListePaiements}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconWallet}" />
                                     <TextBlock Text="Enregistrer un paiement" />
-                                  </StackPanel>
-                                </Button>
-                                <!-- "Envoyer un rappel" : visible seulement si
-                                     EstNonAJour. Inerte (aucun rappel réel). -->
-                                <Button Classes="dropdown-item" IsVisible="{Binding EstNonAJour}">
-                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                                    <controls:Icon Data="{DynamicResource IconBell}" />
-                                    <TextBlock Text="Envoyer un rappel" />
                                   </StackPanel>
                                 </Button>
                               </StackPanel>
@@ -613,49 +399,14 @@
           </StackPanel>
         </Border>
 
-        <!-- .pagination (finances.html:321-332). Statique : aucune page
-             réelle derrière (même simplification qu'ElevesListeView.axaml,
-             page 1 active). "…" puis "129" au lieu de "86" : même effectif
-             total (1 284 élèves), mais 10 lignes par page ici contre 15 chez
-             Élèves -> ⌈1284/10⌉ = 129 pages, exactement le nombre que
-             finances.html:329 affiche déjà en dur. -->
-        <Grid ColumnDefinitions="*,Auto">
-          <Grid.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeHaute}"
-                     ConverterParameter="Space4" />
-          </Grid.Margin>
-          <TextBlock Grid.Column="0" Classes="small" VerticalAlignment="Center"
-                     Text="Affichage de 1 à 10 sur 1 284 élèves" />
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-            <Button Classes="ghost icon sm" IsEnabled="False" ToolTip.Tip="Page précédente">
-              <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
-            </Button>
-            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}"
-                    Background="{DynamicResource SageTintBrush}"
-                    Foreground="{DynamicResource Sage700Brush}"
-                    FontWeight="{DynamicResource WeightSemibold}"
-                    Content="1" />
-            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}" Content="2" />
-            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}" Content="3" />
-            <TextBlock Classes="muted" Text="…" VerticalAlignment="Center">
-              <TextBlock.Margin>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourceEnPaddingHorizontal}"
-                         ConverterParameter="Space1" />
-              </TextBlock.Margin>
-            </TextBlock>
-            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}" Content="129" />
-            <Button Classes="ghost icon sm" ToolTip.Tip="Page suivante">
-              <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
-            </Button>
-          </StackPanel>
-        </Grid>
+        <TextBlock Classes="small" Text="{Binding StatutAction}" IsVisible="{Binding StatutAction, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
+          </TextBlock.Margin>
+        </TextBlock>
 
-        <!-- .bulk-bar (finances.html:334-341). 3 actions ici (pas 2 comme
-             ElevesListeView) : "Exporter"/"Envoyer un rappel" inertes,
-             "Annuler" câblé (AnnulerSelectionCommand). Seule visibilité
-             réellement câblée à l'état des cases à cocher. -->
+        <!-- .bulk-bar : "Envoyer un rappel" retiré ; "Exporter" devient réel
+             (CSV téléchargeable, code-behind FinancesView.axaml.cs). -->
         <Border Classes="bulk-bar"
                 IsVisible="{Binding BarreSelectionVisible}"
                 Background="{DynamicResource Sage700Brush}"
@@ -663,44 +414,26 @@
                 CornerRadius="{DynamicResource RadiusCard}"
                 BoxShadow="{DynamicResource ShadowFloat}">
           <Border.Padding>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
-                     ConverterParameter="Space4,Space3" />
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
           </Border.Padding>
           <Border.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeHaute}"
-                     ConverterParameter="Space4" />
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
           </Border.Margin>
           <Grid ColumnDefinitions="Auto,*,Auto">
             <TextBlock Grid.Column="0" Text="{Binding TexteSelection}"
                        FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
                        VerticalAlignment="Center" />
-            <!-- .bulk-bar-actions (finances.html:336) : margin-left:auto en
-                 CSS -> la colonne étoile ci-dessus en tient déjà lieu. -->
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <!-- Exporter : inerte, comme le permet explicitement l'énoncé
-                   (aucun écran d'export n'existe encore côté Avalonia). -->
-              <Button Classes="sm">
+              <Button Classes="sm" Click="SurClicExporter">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Exporter" />
-                </StackPanel>
-              </Button>
-              <!-- Envoyer un rappel (en masse) : inerte, même remarque que
-                   l'item de dropdown par ligne ci-dessus. -->
-              <Button Classes="sm">
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                  <controls:Icon Data="{DynamicResource IconBell}" Size="{DynamicResource IconSm}" />
-                  <TextBlock Text="Envoyer un rappel" />
                 </StackPanel>
               </Button>
               <Button Classes="sm" Content="Annuler" Command="{Binding AnnulerSelectionCommand}" />
             </StackPanel>
           </Grid>
         </Border>
-
-        </StackPanel>
 
       </StackPanel>
     </Border>

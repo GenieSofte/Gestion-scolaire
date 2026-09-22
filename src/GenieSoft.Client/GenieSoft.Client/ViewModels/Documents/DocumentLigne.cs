@@ -1,111 +1,119 @@
+using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace GenieSoft.Client.ViewModels.Documents;
 
-/// <summary>Type de document généré (documents.html, badge--info/success/neutral
-/// sur la colonne Type). Quatre valeurs, contrairement aux trois de
-/// StatutPaiement (Finances)/EleveLigne.StatutPaiement : même convention que
-/// ces écrans (chaque écran porte son propre type de ligne, pas de partage
-/// d'enum entre modules de fonctionnalité), mais un badge de plus ici
-/// (Certificat) et deux valeurs qui partagent la même variante neutre (voir
-/// <see cref="EstBadgeNeutral"/>).</summary>
+/// <summary>Type de document agrégé dans l'écran Documents — réécriture du
+/// 2026-09-20 (recommandation UX/UI validée). Bulletin/Reçu viennent de leurs
+/// modules respectifs (Notes/Finances) ; Attestation/Certificat/CarteScolaire
+/// viennent de GET /api/documents-generes (aucun autre enum serveur
+/// n'existe : TypeDocument y est une simple string libre, voir
+/// DocumentsViewModel).</summary>
 public enum TypeDocument
 {
     Bulletin,
     Recu,
-    CarteScolaire,
+    Attestation,
     Certificat,
+    CarteScolaire,
 }
 
 /// <summary>
-/// Une ligne du tableau Documents (documents.html:114-210, une par &lt;tr&gt;).
-/// Les 7 instances construites par DocumentsViewModel reprennent telles
-/// quelles les données de démonstration de la maquette (noms, types, élèves
-/// concernés, dates) : aucune donnée inventée.
-///
-/// Partial + ObservableObject, même raisonnement qu'EleveLigne/MatiereLigne/
-/// PaiementLigne : EstSelectionne doit rester mutable et notifier son
-/// changement, c'est la case à cocher de la colonne 0 qui pilote la barre de
-/// sélection groupée (DocumentsViewModel.NombreSelectionnes).
-///
-/// Contrairement à MatiereLigne/PaiementLigne, la colonne "Document"
-/// (cell-primary, documents.html:116-120 etc.) n'a PAS de sous-titre sous le
-/// nom (pas de matricule ni de code) — brief G1 : un seul TextBlock dans le
-/// DataTemplate, pas de StackPanel à deux lignes.
+/// Une ligne du tableau Documents — réécriture complète du 2026-09-20
+/// (recommandation UX/UI validée), remplaçant les 7 lignes figées de la
+/// première transcription. Porte désormais assez de données réelles
+/// (élève/matricule/classe) pour que <see cref="DocumentsViewModel"/> puisse
+/// reconstruire un contenu téléchargeable honnête pour les types non
+/// consultables (Attestation/Certificat/CarteScolaire).
 /// </summary>
 public partial class DocumentLigne : ObservableObject
 {
-    /// <summary>Nom affiché dans cell-primary-name (documents.html:118 etc.,
-    /// ex. "Bulletin T1 2026–2027").</summary>
+    /// <summary>Identifiant de la ligne source (RecuId, BulletinId ou
+    /// DocumentGenereId selon <see cref="Type"/>) — utile comme clé stable
+    /// pour le tri/la sélection, pas pour la navigation (voir
+    /// <see cref="BulletinId"/>/<see cref="RecuId"/>).</summary>
+    public Guid Id { get; }
+
+    public Guid EleveId { get; }
+
+    /// <summary>Non nul seulement pour <see cref="TypeDocument.Bulletin"/> —
+    /// couple attendu par ContexteBulletin.Prochain.</summary>
+    public Guid? BulletinId { get; }
+
+    /// <summary>Non nul seulement pour <see cref="TypeDocument.Recu"/> —
+    /// attendu par ContexteRecu.Prochain.</summary>
+    public Guid? RecuId { get; }
+
+    /// <summary>Nom affiché dans cell-primary (ex. "Bulletin Trimestre 1
+    /// 2026–2027", "Reçu N° REC-2026-000118", "Attestation de scolarité").</summary>
     public string Nom { get; }
 
-    /// <summary>Initiales affichées dans l'avatar (cell-primary,
-    /// documents.html:117 etc.) — reprises telles quelles de la maquette
-    /// (ex. "BU", "RE", "CA", "CE").</summary>
+    /// <summary>Initiales affichées dans l'avatar (ex. "BU", "RE", "AT", "CE", "CA").</summary>
     public string Initiales { get; }
 
     public TypeDocument Type { get; }
 
-    /// <summary>Libellé du badge Type (documents.html:121/135/149/etc.).</summary>
     public string TypeLibelle => Type switch
     {
         TypeDocument.Bulletin => "Bulletin",
         TypeDocument.Recu => "Reçu",
-        TypeDocument.CarteScolaire => "Carte scolaire",
+        TypeDocument.Attestation => "Attestation",
         TypeDocument.Certificat => "Certificat",
+        TypeDocument.CarteScolaire => "Carte scolaire",
         _ => string.Empty,
     };
 
-    /// <summary>Trois booléens plutôt qu'une chaîne de classe de style — même
-    /// idiome qu'EleveLigne.EstAJour/EstEnRetard/EstImpaye : Classes.info/
-    /// success/neutral sont posées d'avance dans le DataTemplate, seule leur
-    /// bascule est liée. Bulletin -> badge--info (:121), Reçu -> badge--success
-    /// (:135), Carte scolaire ET Certificat -> badge--neutral (:149/:205,
-    /// même variante pour les deux types non consultables).</summary>
     public bool EstBadgeInfo => Type == TypeDocument.Bulletin;
 
     public bool EstBadgeSuccess => Type == TypeDocument.Recu;
 
-    public bool EstBadgeNeutral => Type is TypeDocument.CarteScolaire or TypeDocument.Certificat;
+    public bool EstBadgeNeutral => Type is TypeDocument.Attestation or TypeDocument.Certificat or TypeDocument.CarteScolaire;
 
-    /// <summary>Colonne "Élève concerné" (documents.html:122 etc.), texte
-    /// simple (PAS cell-primary) — ex. "Aminata Souleymane · 3ème A".</summary>
-    public string Eleve { get; }
+    /// <summary>Nom complet de l'élève concerné (ex. "Aminata Souleymane") —
+    /// séparé de <see cref="Eleve"/> (qui ajoute la classe) pour servir tel
+    /// quel au contenu du document téléchargeable.</summary>
+    public string NomEleve { get; }
 
-    /// <summary>Colonne "Date" (documents.html:123 etc., class="text-muted"),
-    /// déjà formatée telle que la maquette l'affiche (ex. "5 sept. 2026").</summary>
+    public string Matricule { get; }
+
+    public string Classe { get; }
+
+    /// <summary>Colonne "Élève concerné" (ex. "Aminata Souleymane · 3ème A").</summary>
+    public string Eleve => $"{NomEleve} · {Classe}";
+
+    /// <summary>Date réelle du document (émission du reçu, fin de la période
+    /// notée pour un bulletin, ou génération pour un document généré) — sert
+    /// au tri de colonne, voir <see cref="Date"/> pour l'affichage formaté.</summary>
+    public DateTime DateValeur { get; }
+
     public string Date { get; }
 
-    /// <summary>Pilote laquelle des deux actions de ligne est visible (brief
-    /// G1) : Bulletin/Reçu sont "consultables" -> bouton IconChevronRight
-    /// "Voir" (documents.html:124/138/166/194, cible bulletin.html/recu.html,
-    /// hors périmètre — inerte). Carte scolaire/Certificat n'ont pas
-    /// d'écran de consultation dans la maquette : bouton IconDownload
-    /// "Télécharger" à la place (:152/180/208), voir
-    /// <see cref="EstTelechargeable"/>.</summary>
+    /// <summary>Bulletin/Reçu ont un écran de consultation réel dans ce
+    /// projet -> "Voir" navigue vers lui. Attestation/Certificat/CarteScolaire
+    /// n'en ont pas (aucune capacité PDF/impression n'existe dans ce projet) ->
+    /// "Télécharger" reconstruit un document texte réel à la place.</summary>
     public bool EstConsultable => Type is TypeDocument.Bulletin or TypeDocument.Recu;
 
-    /// <summary>Inverse exact d'<see cref="EstConsultable"/> : les deux
-    /// booléens pilotent chacun un Button à IsVisible opposé dans le
-    /// DataTemplate (pas un Flyout, brief G1) plutôt qu'un seul booléen
-    /// negation-bindé (Avalonia n'a pas d'opérateur "!" dans les bindings
-    /// simples sans convertisseur dédié).</summary>
     public bool EstTelechargeable => !EstConsultable;
 
     [ObservableProperty]
     public partial bool EstSelectionne { get; set; }
 
     public DocumentLigne(
-        string nom,
-        string initiales,
-        TypeDocument type,
-        string eleve,
-        string date)
+        Guid id, Guid eleveId, Guid? bulletinId, Guid? recuId, string nom, string initiales, TypeDocument type,
+        string nomEleve, string matricule, string classe, DateTime dateValeur, string date)
     {
+        Id = id;
+        EleveId = eleveId;
+        BulletinId = bulletinId;
+        RecuId = recuId;
         Nom = nom;
         Initiales = initiales;
         Type = type;
-        Eleve = eleve;
+        NomEleve = nomEleve;
+        Matricule = matricule;
+        Classe = classe;
+        DateValeur = dateValeur;
         Date = date;
     }
 }

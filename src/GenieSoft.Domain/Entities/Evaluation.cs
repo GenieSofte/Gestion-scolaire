@@ -69,6 +69,20 @@ public sealed class Evaluation : EntiteEtablissement
         DateCreation = DateTime.UtcNow;
     }
 
+    public void Modifier(string nom, DateTime dateEvaluation, decimal? noteMaximale, decimal? coefficient, DateTime maintenant)
+    {
+        if (Statut != StatutEvaluation.Brouillon)
+            throw new DomainException("Seule une évaluation en brouillon peut être modifiée.");
+        if (string.IsNullOrWhiteSpace(nom))
+            throw new DomainException("Le nom de l'évaluation est obligatoire.");
+
+        Nom = nom;
+        DateEvaluation = DateTime.SpecifyKind(dateEvaluation, DateTimeKind.Utc);
+        NoteMaximale = noteMaximale;
+        Coefficient = coefficient;
+        MarquerModifie(maintenant);
+    }
+
     public void Soumettre(Guid soumisPar, DateTime maintenant)
     {
         if (Statut != StatutEvaluation.Brouillon)

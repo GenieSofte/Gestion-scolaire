@@ -1,0 +1,164 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:vmStages="using:GenieSoft.Client.ViewModels.Stages"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.StageView"
+             x:DataType="vm:StageViewModel">
+  <!-- Modale de création/modification d'un stage (module Gestion des
+       stages, 2026-09-21, recommandation UX/UI validée) — même agencement
+       que CreneauEdtView (Border/Field/Grid 2 colonnes/Banner/boutons).
+       L'élève n'est éditable qu'à la création (voir le commentaire de tête
+       du ViewModel) ; la classe est TOUJOURS en lecture seule, déduite de
+       l'élève. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel>
+      <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                  Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+        <StackPanel.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </StackPanel.Margin>
+        <controls:Spinner />
+        <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+      </StackPanel>
+
+      <ScrollViewer MaxHeight="560" IsVisible="{Binding !EstChargement}">
+        <StackPanel>
+
+          <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space3}">
+            <Grid.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            </Grid.Margin>
+
+            <controls:Field Grid.Column="0" Grid.Row="0" Label="Élève" IsRequired="True" IsVisible="{Binding EstCreation}">
+              <ComboBox ItemsSource="{Binding ElevesDisponibles}" SelectedItem="{Binding EleveSelectionne}"
+                        PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate DataType="vmStages:OptionNommee">
+                    <TextBlock Text="{Binding Nom}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </controls:Field>
+            <controls:Field Grid.Column="0" Grid.Row="0" Label="Élève" IsVisible="{Binding !EstCreation}">
+              <TextBlock Text="{Binding EleveNomAffiche}" VerticalAlignment="Center" Classes="body" />
+            </controls:Field>
+
+            <controls:Field Grid.Column="1" Grid.Row="0" Label="Classe">
+              <TextBlock Text="{Binding ClasseNomAffiche}" VerticalAlignment="Center" Classes="body" />
+            </controls:Field>
+
+            <controls:Field Grid.Column="0" Grid.Row="1" Label="Entreprise" IsRequired="True">
+              <TextBox Text="{Binding NomEntreprise}" />
+            </controls:Field>
+            <controls:Field Grid.Column="1" Grid.Row="1" Label="Adresse de l'entreprise">
+              <TextBox Text="{Binding AdresseEntreprise}" />
+            </controls:Field>
+          </Grid>
+
+          <controls:Field Label="Thème du stage" IsRequired="True">
+            <controls:Field.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            </controls:Field.Margin>
+            <TextBox Text="{Binding ThemeStage}" />
+          </controls:Field>
+
+          <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space3}">
+            <Grid.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            </Grid.Margin>
+
+            <controls:Field Grid.Column="0" Grid.Row="0" Label="Tuteur pédagogique" IsRequired="True">
+              <ComboBox ItemsSource="{Binding EnseignantsDisponibles}" SelectedItem="{Binding EnseignantTuteurSelectionne}"
+                        PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate DataType="vmStages:OptionNommee">
+                    <TextBlock Text="{Binding Nom}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </controls:Field>
+            <controls:Field Grid.Column="1" Grid.Row="0" Label="Maître de stage" IsRequired="True">
+              <TextBox Text="{Binding NomMaitreStage}" />
+            </controls:Field>
+
+            <controls:Field Grid.Column="0" Grid.Row="1" Label="Téléphone du maître de stage">
+              <TextBox Text="{Binding TelephoneMaitreStage}" />
+            </controls:Field>
+            <controls:Field Grid.Column="1" Grid.Row="1" Label="E-mail du maître de stage">
+              <TextBox Text="{Binding EmailMaitreStage}" />
+            </controls:Field>
+          </Grid>
+
+          <!-- Empilées plutôt que sur 2 colonnes (contrairement à
+               ModifierPeriodeNotationView) : DatePicker impose ~270px pour
+               ses 3 roues jour/mois/année, bien plus que la moitié de
+               ModalW (480px) une fois le gouttière soustraite — écrasées
+               côte à côte, l'année se retrouvait tronquée (trouvé au
+               contrôle visuel). -->
+          <controls:Field Label="Date de début" IsRequired="True">
+            <controls:Field.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            </controls:Field.Margin>
+            <DatePicker SelectedDate="{Binding DateDebut}" HorizontalAlignment="Stretch" />
+          </controls:Field>
+          <controls:Field Label="Date de fin" IsRequired="True">
+            <controls:Field.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            </controls:Field.Margin>
+            <DatePicker SelectedDate="{Binding DateFin}" HorizontalAlignment="Stretch" />
+          </controls:Field>
+
+          <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto" ColumnSpacing="{DynamicResource Space4}">
+            <Grid.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            </Grid.Margin>
+            <controls:Field Grid.Column="0" Grid.Row="0" Label="Note finale">
+              <TextBox Text="{Binding NoteFinale}" PlaceholderText="{Binding NoteSur, StringFormat='Sur {0}'}" />
+            </controls:Field>
+          </Grid>
+
+          <controls:Field Label="Appréciation">
+            <controls:Field.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            </controls:Field.Margin>
+            <TextBox Text="{Binding Appreciation}" AcceptsReturn="True" TextWrapping="Wrap" Height="80" />
+          </controls:Field>
+
+          <controls:Banner Classes="danger"
+                            IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Icon="{DynamicResource IconAlertCircle}"
+                            Text="{Binding MessageErreur}">
+            <controls:Banner.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+            </controls:Banner.Margin>
+          </controls:Banner>
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+            <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+            <Button Content="Enregistrer" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                    Command="{Binding EnregistrerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </StackPanel>
+  </Border>
+</UserControl>

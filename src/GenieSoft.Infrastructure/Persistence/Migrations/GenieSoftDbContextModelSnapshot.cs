@@ -124,22 +124,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("eleve_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("Message")
                         .HasMaxLength(500)
@@ -155,14 +142,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("statut");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<string>("TypeAlerte")
                         .IsRequired()
@@ -259,36 +238,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("derniere_sync");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("NomAppareil")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("nom_appareil");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<string>("TypeAppareil")
                         .IsRequired()
@@ -334,12 +292,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("enregistre_par");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
@@ -351,13 +303,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<TimeSpan?>("HeureFin")
                         .HasColumnType("time")
                         .HasColumnName("heure_fin");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("Motif")
                         .HasMaxLength(500)
@@ -375,14 +320,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("statut");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<string>("TelephonePersonneAutorisee")
                         .HasMaxLength(30)
@@ -415,22 +352,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid?>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<decimal>("NoteMaximale")
                         .HasColumnType("decimal(5,2)")
@@ -440,14 +364,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("regle_arrondi");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<bool>("Systeme")
                         .HasColumnType("boolean")
@@ -487,12 +403,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("eleve_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
@@ -500,13 +410,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("GenerePar")
                         .HasColumnType("uuid")
                         .HasColumnName("genere_par");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<Guid>("InscriptionId")
                         .HasColumnType("uuid")
@@ -521,14 +424,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("statut");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<int>("Version")
                         .HasColumnType("integer")
@@ -550,6 +445,59 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("bulletin", (string)null);
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.CandidatExamen", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidat_examen_id");
+
+                    b.Property<Guid>("ClasseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("classe_id");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_modification");
+
+                    b.Property<Guid>("EleveId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("eleve_id");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<string>("Resultat")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("resultat");
+
+                    b.Property<Guid>("SessionExamenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_examen_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClasseId");
+
+                    b.HasIndex("EleveId");
+
+                    b.HasIndex("EtablissementId");
+
+                    b.HasIndex("SessionExamenId");
+
+                    b.HasIndex("SessionExamenId", "EleveId")
+                        .IsUnique();
+
+                    b.ToTable("candidat_examen", (string)null);
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.ChangementServeur", b =>
@@ -664,6 +612,11 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nom");
 
+                    b.Property<string>("Salle")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("salle");
+
                     b.Property<DateTime?>("SupprimeLe")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("supprime_le");
@@ -716,22 +669,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<Guid>("MatiereId")
                         .HasColumnType("uuid")
@@ -740,14 +680,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("NiveauClasseId")
                         .HasColumnType("uuid")
                         .HasColumnName("niveau_classe_id");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -790,12 +722,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("enseignant_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
@@ -807,13 +733,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<TimeSpan>("HeureFin")
                         .HasColumnType("time")
                         .HasColumnName("heure_fin");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<int>("JourSemaine")
                         .HasColumnType("integer")
@@ -827,14 +746,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("salle");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -875,12 +786,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("eleve_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
@@ -888,21 +793,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Fourni")
                         .HasColumnType("boolean")
                         .HasColumnName("fourni");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<Guid>("TypeDocumentId")
                         .HasColumnType("uuid")
@@ -917,6 +807,62 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasIndex("EtablissementId", "EleveId");
 
                     b.ToTable("document_eleve", (string)null);
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.DocumentEnseignant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_enseignant_id");
+
+                    b.Property<byte[]>("Contenu")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("contenu");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_modification");
+
+                    b.Property<Guid>("EnseignantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enseignant_id");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<string>("NomFichier")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("nom_fichier");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("type");
+
+                    b.Property<string>("TypeContenu")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("type_contenu");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EtablissementId");
+
+                    b.HasIndex("EnseignantId", "Type")
+                        .IsUnique();
+
+                    b.ToTable("document_enseignant", (string)null);
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.DocumentGenere", b =>
@@ -943,12 +889,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("eleve_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
@@ -960,21 +900,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("GenerePar")
                         .HasColumnType("uuid")
                         .HasColumnName("genere_par");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<string>("TypeDocument")
                         .IsRequired()
@@ -1016,22 +941,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("eleve_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<decimal>("MontantPaye")
                         .HasColumnType("decimal(12,2)")
@@ -1054,14 +966,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("statut");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<Guid>("TypeFraisId")
                         .HasColumnType("uuid")
@@ -1194,34 +1098,13 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("eleve_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
 
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
-
                     b.Property<int?>("OrdrePriorite")
                         .HasColumnType("integer")
                         .HasColumnName("ordre_priorite");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<Guid>("TuteurId")
                         .HasColumnType("uuid")
@@ -1344,6 +1227,14 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("actif");
 
+                    b.Property<bool>("BlocageBulletinSiImpaye")
+                        .HasColumnType("boolean")
+                        .HasColumnName("blocage_bulletin_si_impaye");
+
+                    b.Property<int>("CapaciteMaxClasse")
+                        .HasColumnType("integer")
+                        .HasColumnName("capacite_max_classe");
+
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_creation");
@@ -1351,6 +1242,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("DateModification")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
+
+                    b.Property<int>("DelaiJustificationAbsenceJours")
+                        .HasColumnType("integer")
+                        .HasColumnName("delai_justification_absence_jours");
 
                     b.Property<string>("Email")
                         .HasMaxLength(200)
@@ -1361,6 +1256,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("fonction_signataire");
+
+                    b.Property<bool>("GenerationMatriculeAutomatique")
+                        .HasColumnType("boolean")
+                        .HasColumnName("generation_matricule_automatique");
 
                     b.Property<string>("LogoUrl")
                         .HasColumnType("text")
@@ -1396,6 +1295,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("secteur");
+
+                    b.Property<decimal>("SeuilMoyennePassage")
+                        .HasColumnType("decimal(4,2)")
+                        .HasColumnName("seuil_moyenne_passage");
 
                     b.Property<string>("Telephone")
                         .HasMaxLength(30)
@@ -1477,6 +1380,43 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.ToTable("etablissement_cycle_actif", (string)null);
                 });
 
+            modelBuilder.Entity("GenieSoft.Domain.Entities.EtablissementTypeEnseignementActif", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_type_enseignement_actif_id");
+
+                    b.Property<DateTime?>("DateActivation")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_activation");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_modification");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<string>("TypeEnseignement")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type_enseignement");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EtablissementId", "TypeEnseignement")
+                        .IsUnique();
+
+                    b.ToTable("etablissement_type_enseignement_actif", (string)null);
+                });
+
             modelBuilder.Entity("GenieSoft.Domain.Entities.Evaluation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1508,22 +1448,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("enseignant_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<Guid>("MatiereId")
                         .HasColumnType("uuid")
@@ -1552,14 +1479,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("statut");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<Guid>("TypeEvaluationId")
                         .HasColumnType("uuid")
@@ -1674,22 +1593,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("entete_html");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid?>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("Nom")
                         .IsRequired()
@@ -1704,14 +1610,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<string>("PiedPageHtml")
                         .HasColumnType("text")
                         .HasColumnName("pied_page_html");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<bool>("Systeme")
                         .HasColumnType("boolean")
@@ -1734,13 +1632,73 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0005-000000000001"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EstSupprime = false,
-                            HorodatagesChamps = "{}",
                             Nom = "Gabarit standard",
                             ParDefaut = true,
                             Systeme = true,
                             ValidationAvantPublication = false
                         });
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.GrilleTarifaire", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("grille_tarifaire_id");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_modification");
+
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<decimal>("Montant")
+                        .HasColumnType("decimal(12,2)")
+                        .HasColumnName("montant");
+
+                    b.Property<Guid>("PeriodeFraisId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("periode_frais_id");
+
+                    b.Property<string>("Secteur")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("secteur");
+
+                    b.Property<string>("TypeEnseignement")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type_enseignement");
+
+                    b.Property<Guid>("TypeFraisId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("type_frais_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PeriodeFraisId");
+
+                    b.HasIndex("TypeFraisId");
+
+                    b.HasIndex("EtablissementId", "TypeFraisId", "PeriodeFraisId", "Secteur", "TypeEnseignement")
+                        .IsUnique()
+                        .HasFilter("est_supprime = false");
+
+                    b.ToTable("grille_tarifaire", (string)null);
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.HistoriqueScolaire", b =>
@@ -1769,22 +1727,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("eleve_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<decimal?>("MoyenneGenerale")
                         .HasColumnType("decimal(5,2)")
@@ -1805,14 +1750,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<int?>("Rang")
                         .HasColumnType("integer")
                         .HasColumnName("rang");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -1848,36 +1785,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("eleve_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("NouveauStatut")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("nouveau_statut");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -1921,12 +1837,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("eleve_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
@@ -1935,13 +1845,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("gravite");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("Lieu")
                         .HasMaxLength(200)
@@ -1953,14 +1856,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("statut");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<Guid>("TypeIncidentId")
                         .HasColumnType("uuid")
@@ -2012,36 +1907,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("eleve_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("StatutInscription")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("statut_inscription");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<string>("TypeInscription")
                         .IsRequired()
@@ -2093,12 +1967,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("entite_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
@@ -2106,13 +1974,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("Horodatage")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("horodatage");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("Module")
                         .HasMaxLength(50)
@@ -2122,14 +1983,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<string>("NouvellesValeurs")
                         .HasColumnType("jsonb")
                         .HasColumnName("nouvelles_valeurs");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<string>("TypeEntite")
                         .HasMaxLength(50)
@@ -2176,22 +2029,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("effectue_par");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("Motif")
                         .HasMaxLength(500)
@@ -2205,14 +2045,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("NouvelleValeur")
                         .HasColumnType("decimal(5,2)")
                         .HasColumnName("nouvelle_valeur");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -2256,22 +2088,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("enregistrement_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<Guid?>("JournalAuditId")
                         .HasColumnType("uuid")
@@ -2296,14 +2115,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("statut");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -2345,12 +2156,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("enregistrements_tires");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
@@ -2359,26 +2164,11 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("fin_sync");
 
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
-
                     b.Property<string>("Statut")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("statut");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -2417,22 +2207,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<Guid?>("MatiereId")
                         .HasColumnType("uuid")
@@ -2460,14 +2237,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<int?>("RangMatiere")
                         .HasColumnType("integer")
                         .HasColumnName("rang_matiere");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -2559,36 +2328,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid?>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("Libelle")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("libelle");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<bool>("Systeme")
                         .HasColumnType("boolean")
@@ -2622,36 +2370,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid?>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("Libelle")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("libelle");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<bool>("Systeme")
                         .HasColumnType("boolean")
@@ -2750,12 +2477,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("eleve_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
@@ -2764,24 +2485,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("evaluation_id");
 
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
-
                     b.Property<Guid?>("ModifiePar")
                         .HasColumnType("uuid")
                         .HasColumnName("modifie_par");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<decimal?>("Valeur")
                         .HasColumnType("decimal(5,2)")
@@ -2834,22 +2540,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("enregistre_par");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<Guid>("ModePaiementId")
                         .HasColumnType("uuid")
@@ -2867,14 +2560,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("reference_transaction");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -2991,36 +2676,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid?>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("Libelle")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("libelle");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<bool>("Systeme")
                         .HasColumnType("boolean")
@@ -3078,26 +2742,11 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
 
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
-
                     b.Property<string>("Nom")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("nom");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -4203,6 +3852,330 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             Module = "synchronisation"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000116"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "classe"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000117"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "enseignant"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000118"),
+                            Action = "desactiver",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "enseignant"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000119"),
+                            Action = "consulter",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "document_enseignant"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000120"),
+                            Action = "creer",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "document_enseignant"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000121"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "matiere"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000122"),
+                            Action = "archiver",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "matiere"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000123"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "evaluation"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000124"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "presence"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000125"),
+                            Action = "consulter",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "session_examen"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000126"),
+                            Action = "creer",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "session_examen"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000127"),
+                            Action = "transmettre",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "session_examen"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000128"),
+                            Action = "convoquer",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "session_examen"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000129"),
+                            Action = "enregistrer_resultat",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "candidat_examen"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000130"),
+                            Action = "consulter",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "etablissement_type_enseignement"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000131"),
+                            Action = "creer",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "etablissement_type_enseignement"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000132"),
+                            Action = "consulter",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "grille_tarifaire"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000133"),
+                            Action = "creer",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "grille_tarifaire"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000134"),
+                            Action = "consulter",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "journal_audit"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000135"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "eleve"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000136"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "annee_scolaire"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000137"),
+                            Action = "archiver",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "annee_scolaire"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000138"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "periode_notation"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000139"),
+                            Action = "archiver",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "periode_notation"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000140"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "niveau_classe"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000141"),
+                            Action = "archiver",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "niveau_classe"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000142"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "type_evaluation"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000143"),
+                            Action = "archiver",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "type_evaluation"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000144"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "filiere"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000145"),
+                            Action = "archiver",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "filiere"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000146"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "grille_tarifaire"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000147"),
+                            Action = "archiver",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "grille_tarifaire"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000148"),
+                            Action = "consulter",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "stage"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000149"),
+                            Action = "creer",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "stage"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000150"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "stage"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000151"),
+                            Action = "archiver",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "stage"
                         });
                 });
 
@@ -4237,22 +4210,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("enregistre_par");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("JustificationStatut")
                         .HasMaxLength(20)
@@ -4268,14 +4228,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("statut");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -4323,22 +4275,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("emis_par");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<decimal>("Montant")
                         .HasColumnType("decimal(12,2)")
@@ -4363,14 +4302,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("PaiementId")
                         .HasColumnType("uuid")
                         .HasColumnName("paiement_id");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -5558,6 +5489,330 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000115"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000116"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000116"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000117"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000117"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000118"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000118"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000119"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000119"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000120"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000120"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000121"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000121"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000122"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000122"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000123"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000123"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000124"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000124"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000125"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000125"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000126"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000126"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000127"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000127"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000128"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000128"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000129"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000129"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000130"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000130"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000131"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000131"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000132"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000132"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000133"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000133"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000134"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000134"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000135"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000135"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000136"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000136"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000137"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000137"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000138"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000138"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000139"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000139"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000140"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000140"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000141"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000141"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000142"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000142"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000143"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000143"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000144"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000144"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000145"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000145"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000146"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000146"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000147"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000147"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000148"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000148"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000149"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000149"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000150"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000150"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000151"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000151"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         });
                 });
 
@@ -5592,22 +5847,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("eleve_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<Guid>("IncidentId")
                         .HasColumnType("uuid")
@@ -5623,14 +5865,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("statut");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<Guid>("TypeSanctionId")
                         .HasColumnType("uuid")
@@ -5655,6 +5889,162 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasIndex("EtablissementId", "EleveId");
 
                     b.ToTable("sanction", (string)null);
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.SessionExamen", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_examen_id");
+
+                    b.Property<Guid>("AnneeScolaireId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("annee_scolaire_id");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_modification");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<string>("Etape")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("etape");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnneeScolaireId");
+
+                    b.HasIndex("EtablissementId", "Type", "AnneeScolaireId");
+
+                    b.ToTable("session_examen", (string)null);
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.Stage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("stage_id");
+
+                    b.Property<string>("AdresseEntreprise")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("adresse_entreprise");
+
+                    b.Property<Guid>("AnneeScolaireId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("annee_scolaire_id");
+
+                    b.Property<string>("Appreciation")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("appreciation");
+
+                    b.Property<Guid>("ClasseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("classe_id");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime>("DateDebut")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_debut");
+
+                    b.Property<DateTime>("DateFin")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_fin");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_modification");
+
+                    b.Property<Guid>("EleveId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("eleve_id");
+
+                    b.Property<string>("EmailMaitreStage")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("email_maitre_stage");
+
+                    b.Property<Guid>("EnseignantTuteurId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enseignant_tuteur_id");
+
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<string>("NomEntreprise")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nom_entreprise");
+
+                    b.Property<string>("NomMaitreStage")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nom_maitre_stage");
+
+                    b.Property<decimal?>("NoteFinale")
+                        .HasColumnType("decimal(6,2)")
+                        .HasColumnName("note_finale");
+
+                    b.Property<decimal>("NoteSur")
+                        .HasColumnType("decimal(6,2)")
+                        .HasColumnName("note_sur");
+
+                    b.Property<string>("TelephoneMaitreStage")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("telephone_maitre_stage");
+
+                    b.Property<string>("ThemeStage")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("theme_stage");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnneeScolaireId");
+
+                    b.HasIndex("ClasseId");
+
+                    b.HasIndex("EleveId");
+
+                    b.HasIndex("EnseignantTuteurId");
+
+                    b.HasIndex("EtablissementId", "ClasseId");
+
+                    b.HasIndex("EtablissementId", "EleveId");
+
+                    b.ToTable("stage", (string)null);
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.StatutEleve", b =>
@@ -5816,22 +6206,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("effectif_classe");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<decimal?>("MoyenneClasse")
                         .HasColumnType("decimal(5,2)")
@@ -5844,14 +6221,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<int?>("Rang")
                         .HasColumnType("integer")
                         .HasColumnName("rang");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.HasKey("Id");
 
@@ -5882,22 +6251,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("eleve_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<decimal>("SoldeRestant")
                         .HasColumnType("decimal(12,2)")
@@ -5908,14 +6264,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("statut_paiement");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<decimal>("TotalDu")
                         .HasColumnType("decimal(12,2)")
@@ -5964,22 +6312,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("eleve_id");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<decimal?>("MoyenneGenerale")
                         .HasColumnType("decimal(5,2)")
@@ -5996,14 +6331,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<int?>("Rang")
                         .HasColumnType("integer")
                         .HasColumnName("rang");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<bool>("Validee")
                         .HasColumnType("boolean")
@@ -6041,22 +6368,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("est_payeur");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("LienParente")
                         .HasMaxLength(50)
@@ -6074,14 +6388,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("prenom");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<string>("TelephonePrincipal")
                         .IsRequired()
@@ -6116,22 +6422,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid?>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("Nom")
                         .IsRequired()
@@ -6142,14 +6435,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Obligatoire")
                         .HasColumnType("boolean")
                         .HasColumnName("obligatoire");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<bool>("Systeme")
                         .HasColumnType("boolean")
@@ -6193,26 +6478,11 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
 
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
-
                     b.Property<string>("Libelle")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("libelle");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<bool>("Systeme")
                         .HasColumnType("boolean")
@@ -6308,22 +6578,9 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid?>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<decimal?>("MontantDefaut")
                         .HasColumnType("decimal(12,2)")
@@ -6342,14 +6599,6 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Recurrent")
                         .HasColumnType("boolean")
                         .HasColumnName("recurrent");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<bool>("Systeme")
                         .HasColumnType("boolean")
@@ -6383,36 +6632,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid?>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("Libelle")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("libelle");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<bool>("Systeme")
                         .HasColumnType("boolean")
@@ -6446,36 +6674,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
-                    b.Property<bool>("EstSupprime")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("est_supprime");
-
                     b.Property<Guid?>("EtablissementId")
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
-
-                    b.Property<string>("HorodatagesChamps")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("{}")
-                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("Libelle")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("libelle");
-
-                    b.Property<DateTime?>("SupprimeLe")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("supprime_le");
-
-                    b.Property<Guid?>("SupprimeParId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("supprime_par_id");
 
                     b.Property<bool>("Systeme")
                         .HasColumnType("boolean")
@@ -6794,6 +7001,33 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GenieSoft.Domain.Entities.CandidatExamen", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.Classe", null)
+                        .WithMany()
+                        .HasForeignKey("ClasseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Eleve", null)
+                        .WithMany()
+                        .HasForeignKey("EleveId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.SessionExamen", null)
+                        .WithMany()
+                        .HasForeignKey("SessionExamenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GenieSoft.Domain.Entities.ChangementServeur", b =>
                 {
                     b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
@@ -6906,6 +7140,21 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasOne("GenieSoft.Domain.Entities.TypeDocument", null)
                         .WithMany()
                         .HasForeignKey("TypeDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.DocumentEnseignant", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.Enseignant", null)
+                        .WithMany()
+                        .HasForeignKey("EnseignantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -7026,6 +7275,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GenieSoft.Domain.Entities.EtablissementTypeEnseignementActif", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GenieSoft.Domain.Entities.Evaluation", b =>
                 {
                     b.HasOne("GenieSoft.Domain.Entities.Classe", null)
@@ -7096,6 +7354,27 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("EtablissementId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.GrilleTarifaire", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.PeriodeFrais", null)
+                        .WithMany()
+                        .HasForeignKey("PeriodeFraisId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.TypeFrais", null)
+                        .WithMany()
+                        .HasForeignKey("TypeFraisId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.HistoriqueScolaire", b =>
@@ -7525,6 +7804,54 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ValidePar")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.SessionExamen", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.AnneeScolaire", null)
+                        .WithMany()
+                        .HasForeignKey("AnneeScolaireId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.Stage", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.AnneeScolaire", null)
+                        .WithMany()
+                        .HasForeignKey("AnneeScolaireId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Classe", null)
+                        .WithMany()
+                        .HasForeignKey("ClasseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Eleve", null)
+                        .WithMany()
+                        .HasForeignKey("EleveId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Enseignant", null)
+                        .WithMany()
+                        .HasForeignKey("EnseignantTuteurId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.StatutEleve", b =>

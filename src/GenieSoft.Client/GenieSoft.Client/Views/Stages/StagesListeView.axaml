@@ -1,0 +1,252 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Stages"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             x:Class="GenieSoft.Client.Views.Stages.StagesListeView"
+             x:DataType="vm:StagesListeViewModel"
+             x:Name="RacineStages">
+  <!-- Module Gestion des stages (2026-09-21, recommandation UX/UI validée) :
+       réservé aux élèves de filière professionnelle (Classe.TypeEnseignement
+       == Professionnel, filtré côté modale de création — voir
+       StageViewModel). Même patron liste + volet de consultation flottant
+       que ElevesListeView (LigneConsultee lié en TwoWay à
+       ListBox.SelectedItem). Occupe toute la largeur disponible, même
+       décision produit que les autres écrans refondus récemment. -->
+  <UserControl.DataContext>
+    <vm:StagesListeViewModel />
+  </UserControl.DataContext>
+
+  <UserControl.Resources>
+    <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+    <conv:RessourceEnMargeBasse x:Key="RessourceEnMargeBasse" />
+    <conv:RessourcesEnPaddingHorizontalHautBas x:Key="RessourcesEnPaddingHorizontalHautBas" />
+    <conv:RessourceEnMargeVerticale x:Key="RessourceEnMargeVerticale" />
+
+    <!-- Même détour que ConteneurLigneEleve (ElevesListeView.axaml) : un
+         ContentPresenter nu plutôt que le gabarit FluentTheme par défaut de
+         ListBoxItem (fond bleu de sélection) — tout le rendu de la ligne vit
+         dans le Border "data-row" du DataTemplate, pas ici. -->
+    <ControlTheme x:Key="ConteneurLigneStage" TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter Content="{TemplateBinding Content}"
+                             ContentTemplate="{TemplateBinding ContentTemplate}"
+                             HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="ListBoxItem:pointerover Border.data-row">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid>
+    <ScrollViewer>
+      <Border>
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+                   ConverterParameter="Space8,Space6,Space24" />
+        </Border.Padding>
+        <StackPanel>
+
+          <controls:PageHeader Title="Stages">
+            <controls:PageHeader.Eyebrow>
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconWallet}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="{Binding TexteEnTete}" VerticalAlignment="Center" />
+              </StackPanel>
+            </controls:PageHeader.Eyebrow>
+            <controls:PageHeader.Subtitle>
+              <TextBlock Classes="small" Text="Stages en entreprise des élèves de filière professionnelle (Bac Pro)." />
+            </controls:PageHeader.Subtitle>
+            <controls:PageHeader.Actions>
+              <Button Classes="primary" Command="{Binding NouveauStageCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Nouveau stage" />
+                </StackPanel>
+              </Button>
+            </controls:PageHeader.Actions>
+          </controls:PageHeader>
+
+          <StackPanel Orientation="Horizontal" Spacing="1">
+            <StackPanel.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space5" />
+            </StackPanel.Margin>
+            <RadioButton GroupName="FiltreStatutStage" Classes="segment" Content="Tous"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutStage.Tous}}" />
+            <RadioButton GroupName="FiltreStatutStage" Classes="segment" Content="À venir"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutStage.AVenir}}" />
+            <RadioButton GroupName="FiltreStatutStage" Classes="segment" Content="En cours"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutStage.EnCours}}" />
+            <RadioButton GroupName="FiltreStatutStage" Classes="segment" Content="Terminés sans note"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutStage.TerminesSansNote}}" />
+            <RadioButton GroupName="FiltreStatutStage" Classes="segment" Content="Évalués"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutStage.Evalues}}" />
+          </StackPanel>
+
+          <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                      Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+            <StackPanel.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeVerticale}" ConverterParameter="Space8" />
+            </StackPanel.Margin>
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="Chargement des stages…" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <controls:EmptyState IsVisible="{Binding AErreur}"
+                                Icon="{DynamicResource IconAlertCircle}"
+                                Title="Impossible d'afficher les stages"
+                                Text="{Binding ErreurChargement}" />
+
+          <StackPanel IsVisible="{Binding EstPret}">
+          <controls:EmptyState IsVisible="{Binding !LignesAffichees.Count}"
+                                Icon="{DynamicResource IconWallet}"
+                                Title="Aucun stage à afficher"
+                                Text="Utilisez « Nouveau stage » pour enregistrer le premier stage d'un élève de filière professionnelle." />
+
+          <ListBox x:Name="ListeStages" IsVisible="{Binding !!LignesAffichees.Count}"
+                   ItemsSource="{Binding LignesAffichees}"
+                   SelectedItem="{Binding LigneConsultee}"
+                   ItemContainerTheme="{StaticResource ConteneurLigneStage}"
+                   Background="Transparent" BorderThickness="0">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="vm:StageLigne">
+                <Border Classes="data-row" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                  <Grid ColumnDefinitions="2*,1.6*,1.6*,1.2*,Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+                    <Grid.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space3" />
+                    </Grid.Margin>
+                    <StackPanel Grid.Column="0" Spacing="0" VerticalAlignment="Center" MinWidth="0">
+                      <TextBlock Text="{Binding EleveNom}" Classes="body" FontWeight="{DynamicResource WeightMedium}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding ClasseNom}" Classes="xs muted" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center" MinWidth="0">
+                      <TextBlock Text="{Binding NomEntreprise}" Classes="body" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding ThemeStage}" Classes="xs muted" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding TuteurPedagogiqueNom}" Classes="small" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="3" Text="{Binding Periode}" Classes="small muted" VerticalAlignment="Center" />
+                    <controls:Badge Grid.Column="4" VerticalAlignment="Center" Content="{Binding StatutLibelle}"
+                                     Classes.info="{Binding EstAVenir}" Classes.success="{Binding EstEnCours}"
+                                     Classes.warn="{Binding EstTermineSansNote}" Classes.neutral="{Binding EstEvalue}" />
+                    <TextBlock Grid.Column="5" Text="{Binding NoteAffichee}" Classes="body" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="56" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          </StackPanel>
+
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+
+    <!-- Voile de fond + volet de consultation : mêmes patron et raisons
+         qu'ElevesListeView.axaml (voir son commentaire de tête). -->
+    <Button IsVisible="{Binding LigneConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
+            Command="{Binding FermerConsultationCommand}"
+            Background="{DynamicResource OverlayScrimBrush}"
+            BorderThickness="0" CornerRadius="0" Padding="0" Height="NaN"
+            HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+
+    <Border Width="{DynamicResource FicheVoletW}"
+            HorizontalAlignment="Right"
+            IsVisible="{Binding LigneConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
+            Background="{DynamicResource SurfaceBrush}"
+            BorderBrush="{DynamicResource LineBrush}"
+            BorderThickness="1,0,0,0"
+            BoxShadow="{DynamicResource ShadowFloat}">
+      <Border.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding FermerConsultationCommand}" />
+      </Border.KeyBindings>
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space5,Space4" />
+      </Border.Padding>
+      <ScrollViewer>
+        <StackPanel Spacing="{DynamicResource Space4}" DataContext="{Binding LigneConsultee}">
+          <Button Classes="ghost icon sm" HorizontalAlignment="Right"
+                  Command="{Binding $parent[UserControl].((vm:StagesListeViewModel)DataContext).FermerConsultationCommand}">
+            <controls:Icon Data="{DynamicResource IconX}" />
+          </Button>
+
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <TextBlock Text="{Binding EleveNom}" Classes="text-card-title" />
+            <TextBlock Text="{Binding ClasseNom}" Classes="small muted" />
+          </StackPanel>
+
+          <controls:Badge HorizontalAlignment="Left" Content="{Binding StatutLibelle}"
+                           Classes.info="{Binding EstAVenir}" Classes.success="{Binding EstEnCours}"
+                           Classes.warn="{Binding EstTermineSansNote}" Classes.neutral="{Binding EstEvalue}" />
+
+          <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+            <StackPanel Spacing="{DynamicResource Space3}">
+              <StackPanel.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeVerticale}" ConverterParameter="Space3" />
+              </StackPanel.Margin>
+
+              <StackPanel Spacing="0">
+                <TextBlock Text="Entreprise" Classes="xs muted" />
+                <TextBlock Text="{Binding NomEntreprise}" Classes="body" />
+                <TextBlock Text="{Binding AdresseEntreprise}" Classes="small muted" IsVisible="{Binding AdresseEntreprise, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+
+              <StackPanel Spacing="0">
+                <TextBlock Text="Thème du stage" Classes="xs muted" />
+                <TextBlock Text="{Binding ThemeStage}" Classes="body" TextWrapping="Wrap" />
+              </StackPanel>
+
+              <StackPanel Spacing="0">
+                <TextBlock Text="Période" Classes="xs muted" />
+                <TextBlock Text="{Binding Periode}" Classes="body" />
+              </StackPanel>
+
+              <StackPanel Spacing="0">
+                <TextBlock Text="Tuteur pédagogique" Classes="xs muted" />
+                <TextBlock Text="{Binding TuteurPedagogiqueNom}" Classes="body" />
+              </StackPanel>
+
+              <StackPanel Spacing="0">
+                <TextBlock Text="Maître de stage" Classes="xs muted" />
+                <TextBlock Text="{Binding NomMaitreStage}" Classes="body" />
+                <TextBlock Text="{Binding TelephoneMaitreStage}" Classes="small muted" IsVisible="{Binding TelephoneMaitreStage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Text="{Binding EmailMaitreStage}" Classes="small muted" IsVisible="{Binding EmailMaitreStage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+
+              <StackPanel Spacing="0">
+                <TextBlock Text="Note finale" Classes="xs muted" />
+                <TextBlock Text="{Binding NoteAffichee}" Classes="body" FontWeight="{DynamicResource WeightMedium}" />
+              </StackPanel>
+
+              <StackPanel Spacing="0" IsVisible="{Binding Appreciation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Text="Appréciation" Classes="xs muted" />
+                <TextBlock Text="{Binding Appreciation}" Classes="body" TextWrapping="Wrap" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Button Classes="secondary" HorizontalAlignment="Stretch" Content="Modifier"
+                  Command="{Binding $parent[UserControl].((vm:StagesListeViewModel)DataContext).ModifierCommand}"
+                  CommandParameter="{Binding}" />
+          <Button Classes="ghost destructive" HorizontalAlignment="Stretch" Content="Archiver"
+                  Command="{Binding $parent[UserControl].((vm:StagesListeViewModel)DataContext).ArchiverCommand}"
+                  CommandParameter="{Binding}" />
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>

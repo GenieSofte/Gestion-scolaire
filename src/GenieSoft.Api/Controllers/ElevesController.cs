@@ -2,6 +2,7 @@ using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Eleves.Commands.ChangerStatutEleve;
 using GenieSoft.Application.Eleves.Commands.CreerEleve;
+using GenieSoft.Application.Eleves.Commands.ModifierEleve;
 using GenieSoft.Application.Eleves.Queries.ObtenirEleves;
 using GenieSoft.Application.Eleves.Queries.ObtenirHistoriqueStatutEleve;
 using MediatR;
@@ -49,6 +50,21 @@ public sealed class ElevesController : ControllerBase
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
 
+    /// <summary>Modifie l'identité d'un élève (Prénom/Nom/Date de naissance/Sexe). Matricule et statut ne changent pas ici. Retourne 404 si l'élève n'existe pas dans l'établissement courant. Requiert la permission "eleve.modifier".</summary>
+    /// <param name="id">Identifiant de l'élève à modifier.</param>
+    /// <param name="requete">Les nouvelles données de l'élève.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>Pas de contenu en cas de succès.</returns>
+    [HttpPut("{id:guid}")]
+    [RequierPermission("eleve.modifier")]
+    public async Task<IActionResult> Modifier(Guid id, ModifierEleveRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new ModifierEleveCommand(
+            _utilisateurCourant.EtablissementId!.Value, id, requete.Prenom, requete.Nom, requete.DateNaissance, requete.Sexe);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
+
     /// <summary>Modifie le statut d'un élève. Retourne 404 si l'élève n'existe pas dans l'établissement courant. Requiert la permission "eleve.changer_statut".</summary>
     /// <param name="id">Identifiant de l'élève dont le statut doit être modifié.</param>
     /// <param name="requete">Les données du nouveau statut.</param>
@@ -84,6 +100,13 @@ public sealed class ElevesController : ControllerBase
 /// <param name="StatutEleveId">Identifiant du statut initial de l'élève.</param>
 /// <param name="Sexe">Sexe de l'élève (optionnel).</param>
 public sealed record CreerEleveRequeteApi(string NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe);
+
+/// <summary>Corps de la requête pour modifier l'identité d'un élève.</summary>
+/// <param name="Prenom">Prénom de l'élève.</param>
+/// <param name="Nom">Nom de famille de l'élève.</param>
+/// <param name="DateNaissance">Date de naissance de l'élève.</param>
+/// <param name="Sexe">Sexe de l'élève (optionnel).</param>
+public sealed record ModifierEleveRequeteApi(string Prenom, string Nom, DateTime DateNaissance, string? Sexe);
 
 /// <summary>Corps de la requête pour changer le statut d'un élève.</summary>
 /// <param name="NouveauStatutId">Identifiant du nouveau statut de l'élève.</param>

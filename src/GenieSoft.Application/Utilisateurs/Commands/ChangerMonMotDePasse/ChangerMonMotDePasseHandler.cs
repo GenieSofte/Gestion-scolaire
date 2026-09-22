@@ -57,7 +57,7 @@ public sealed class ChangerMonMotDePasseHandler : IRequestHandler<ChangerMonMotD
 
         if (request.UtilisateurId != Guid.Empty)
         {
-            _journalAudit.Ajouter(new JournalAudit(
+            _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
                 request.EtablissementId, request.UtilisateurId, ActionsAudit.ChangementMotDePasse, maintenant,
                 ModulesAudit.Utilisateur, nameof(Utilisateur), utilisateur.Id));
         }

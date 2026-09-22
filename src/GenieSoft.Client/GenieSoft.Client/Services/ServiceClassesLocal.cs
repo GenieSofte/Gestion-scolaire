@@ -7,6 +7,7 @@ using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.Services;
 
@@ -21,7 +22,7 @@ public sealed class ServiceClassesLocal : IClasseRepository
 
         return classes.Select(c => new ClasseApiDto(
             c.Id, c.Nom, c.NiveauClasseId, c.FiliereId, c.AnneeScolaireId, c.Capacite,
-            (CycleApi)c.Cycle, (TypeEnseignementApi)c.TypeEnseignement)).ToList();
+            (CycleApi)c.Cycle, (TypeEnseignementApi)c.TypeEnseignement, c.Salle)).ToList();
     }
 
     public async Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct)
@@ -37,5 +38,16 @@ public sealed class ServiceClassesLocal : IClasseRepository
         await contexte.SaveChangesAsync(ct);
 
         return classe.Id;
+    }
+
+    public async Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalClasseRepository(contexte);
+        var classe = await repository.ObtenirParIdAsync(classeId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Classe introuvable.");
+
+        classe.Modifier(requete.Nom, (Cycle)requete.Cycle, requete.Capacite, requete.Salle, DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
     }
 }

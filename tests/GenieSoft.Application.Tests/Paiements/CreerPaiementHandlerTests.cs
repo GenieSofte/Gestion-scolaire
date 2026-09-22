@@ -60,7 +60,7 @@ public class CreerPaiementHandlerTests
         syntheses.Verify(s => s.Ajouter(It.Is<SyntheseFinanciereEleve>(sy => sy.TotalPaye == 20000m && sy.StatutPaiement == StatutPaiementEleve.Partiel)), Times.Once);
         uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
 
-        journalAudit.Verify(j => j.Ajouter(It.Is<JournalAudit>(a =>
+        journalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a =>
             a.UtilisateurId == enregistrePar
             && a.Module == GenieSoft.Domain.Common.ModulesAudit.Paiement
             && a.Action == GenieSoft.Domain.Common.ActionsAudit.Creation
@@ -96,7 +96,7 @@ public class CreerPaiementHandlerTests
 
         Assert.NotEqual(Guid.Empty, id);
         paiements.Verify(p => p.Ajouter(It.IsAny<Paiement>()), Times.Once);
-        journalAudit.Verify(j => j.Ajouter(It.IsAny<JournalAudit>()), Times.Never);
+        journalAudit.Verify(j => j.Ajouter(It.IsAny<GenieSoft.Domain.Entities.JournalAudit>()), Times.Never);
     }
 
     [Fact]

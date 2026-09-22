@@ -50,4 +50,34 @@ public sealed class ServiceNotesLocal : INoteRepository
         note.Modifier(requete.NouvelleValeur, requete.Absent, modifiePar, DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);
     }
+
+    /// <summary>Enregistre plusieurs notes en une seule opération (grille de saisie) — crée
+    /// celles qui n'existent pas encore, modifie celles qui existent déjà. Même politique que
+    /// EnregistrerNotesLotHandler côté serveur (find-or-create par couple évaluation/élève).</summary>
+    public async Task EnregistrerNotesLotAsync(IReadOnlyList<NoteLotItemApiRequest> notes, CancellationToken ct)
+    {
+        var enregistrePar = SessionUtilisateur.UtilisateurId
+            ?? throw new DomainException("Aucun utilisateur connecté — impossible d'enregistrer les notes.");
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalNoteRepository(contexte);
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+        var notesExistantes = (await repository.ObtenirToutesAsync(etablissementId, ct))
+            .ToDictionary(n => (n.EvaluationId, n.EleveId));
+
+        var maintenant = DateTime.UtcNow;
+        foreach (var item in notes)
+        {
+            if (notesExistantes.TryGetValue((item.EvaluationId, item.EleveId), out var note))
+            {
+                note.Modifier(item.Valeur, item.Absent, enregistrePar, maintenant);
+            }
+            else
+            {
+                repository.Ajouter(new Note(etablissementId, item.EvaluationId, item.EleveId, item.Valeur, item.Absent, enregistrePar));
+            }
+        }
+
+        await contexte.SaveChangesAsync(ct);
+    }
 }

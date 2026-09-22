@@ -81,4 +81,54 @@ public class PeriodeNotationTests
         var nom = new string('a', 51);
         Assert.Throws<DomainException>(() => new PeriodeNotation(Guid.NewGuid(), Guid.NewGuid(), nom, debut, fin));
     }
+
+    [Fact]
+    public void Modifier_met_a_jour_le_nom_et_les_dates()
+    {
+        var periode = new PeriodeNotation(Guid.NewGuid(), Guid.NewGuid(), "1er trimestre",
+            new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc));
+        var nouveauDebut = new DateTime(2026, 9, 5, 0, 0, 0, DateTimeKind.Utc);
+        var nouveauFin = new DateTime(2026, 12, 22, 0, 0, 0, DateTimeKind.Utc);
+        var maintenant = DateTime.UtcNow;
+
+        periode.Modifier("Trimestre 1", nouveauDebut, nouveauFin, maintenant);
+
+        Assert.Equal("Trimestre 1", periode.Nom);
+        Assert.Equal(nouveauDebut, periode.DateDebut);
+        Assert.Equal(nouveauFin, periode.DateFin);
+        Assert.Equal(maintenant, periode.DateModification);
+    }
+
+    [Fact]
+    public void Modifier_refuse_un_nom_vide()
+    {
+        var periode = new PeriodeNotation(Guid.NewGuid(), Guid.NewGuid(), "1er trimestre",
+            new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc));
+
+        Assert.Throws<DomainException>(() => periode.Modifier("", periode.DateDebut, periode.DateFin, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Modifier_refuse_une_date_de_fin_anterieure_ou_egale_a_la_date_de_debut()
+    {
+        var debut = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+        var periode = new PeriodeNotation(Guid.NewGuid(), Guid.NewGuid(), "1er trimestre", debut, new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc));
+
+        Assert.Throws<DomainException>(() => periode.Modifier("1er trimestre", debut, debut, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void MarquerSupprime_archive_la_periode()
+    {
+        var periode = new PeriodeNotation(Guid.NewGuid(), Guid.NewGuid(), "1er trimestre",
+            new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc));
+        var utilisateurId = Guid.NewGuid();
+        var maintenant = DateTime.UtcNow;
+
+        periode.MarquerSupprime(utilisateurId, maintenant);
+
+        Assert.True(periode.EstSupprime);
+        Assert.Equal(maintenant, periode.SupprimeLe);
+        Assert.Equal(utilisateurId, periode.SupprimeParId);
+    }
 }

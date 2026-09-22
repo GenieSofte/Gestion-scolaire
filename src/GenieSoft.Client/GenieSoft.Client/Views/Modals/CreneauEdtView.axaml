@@ -1,0 +1,166 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:vmEdt="using:GenieSoft.Client.ViewModels.EmploiDuTemps"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.CreneauEdtView"
+             x:DataType="vm:CreneauEdtViewModel">
+  <!-- Modale de création/modification d'un créneau (module Emploi du temps,
+       2026-09-21, recommandation UX/UI validée) — même agencement que
+       ModifierPeriodeNotationView (Border/Field/Grid 2 colonnes/Banner/
+       boutons). La classe n'est éditable qu'à la création (voir le
+       commentaire de tête du ViewModel) : les deux Field "Classe" occupent
+       la même cellule, IsVisible mutuellement exclusifs sur EstCreation. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel>
+      <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                  Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+        <StackPanel.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </StackPanel.Margin>
+        <controls:Spinner />
+        <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding !EstChargement}">
+
+        <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space3}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space3" />
+          </Grid.Margin>
+
+          <controls:Field Grid.Column="0" Grid.Row="0" Label="Classe" IsRequired="True" IsVisible="{Binding EstCreation}">
+            <ComboBox ItemsSource="{Binding ClassesDisponibles}" SelectedItem="{Binding ClasseSelectionnee}"
+                      PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate DataType="vmEdt:SujetEdtOption">
+                  <TextBlock Text="{Binding Nom}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </controls:Field>
+          <controls:Field Grid.Column="0" Grid.Row="0" Label="Classe" IsVisible="{Binding !EstCreation}">
+            <TextBlock Text="{Binding ClasseNomAffiche}" VerticalAlignment="Center" Classes="body" />
+          </controls:Field>
+
+          <controls:Field Grid.Column="1" Grid.Row="0" Label="Matière" IsRequired="True">
+            <ComboBox ItemsSource="{Binding MatieresDisponibles}" SelectedItem="{Binding MatiereSelectionnee}"
+                      PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate DataType="vmEdt:SujetEdtOption">
+                  <TextBlock Text="{Binding Nom}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </controls:Field>
+
+          <controls:Field Grid.Column="0" Grid.Row="1" Label="Enseignant" IsRequired="True">
+            <ComboBox ItemsSource="{Binding EnseignantsDisponibles}" SelectedItem="{Binding EnseignantSelectionne}"
+                      PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate DataType="vmEdt:SujetEdtOption">
+                  <TextBlock Text="{Binding Nom}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </controls:Field>
+
+          <controls:Field Grid.Column="1" Grid.Row="1" Label="Jour" IsRequired="True">
+            <ComboBox SelectedIndex="{Binding JourIndex}" HorizontalAlignment="Stretch">
+              <ComboBoxItem Content="Lundi" />
+              <ComboBoxItem Content="Mardi" />
+              <ComboBoxItem Content="Mercredi" />
+              <ComboBoxItem Content="Jeudi" />
+              <ComboBoxItem Content="Vendredi" />
+              <ComboBoxItem Content="Samedi" />
+            </ComboBox>
+          </controls:Field>
+        </Grid>
+
+        <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto" ColumnSpacing="{DynamicResource Space4}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space3" />
+          </Grid.Margin>
+          <controls:Field Grid.Column="0" Grid.Row="0" Label="Heure de début" IsRequired="True">
+            <ComboBox ItemsSource="{Binding Horaires}" SelectedItem="{Binding HeureDebutSelectionnee}" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate DataType="vmEdt:CreneauHoraireOption">
+                  <TextBlock Text="{Binding Libelle}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </controls:Field>
+          <controls:Field Grid.Column="1" Grid.Row="0" Label="Heure de fin" IsRequired="True">
+            <ComboBox ItemsSource="{Binding Horaires}" SelectedItem="{Binding HeureFinSelectionnee}" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate DataType="vmEdt:CreneauHoraireOption">
+                  <TextBlock Text="{Binding Libelle}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </controls:Field>
+        </Grid>
+
+        <controls:Field Label="Salle">
+          <controls:Field.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space3" />
+          </controls:Field.Margin>
+          <TextBox Text="{Binding Salle}" PlaceholderText="Ex. Salle 12" />
+        </controls:Field>
+
+        <controls:Banner Classes="warn"
+                          IsVisible="{Binding MessageConflit, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconAlertCircle}"
+                          Title="Conflit d'horaire"
+                          Text="{Binding MessageConflit}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
+        <controls:Banner Classes="danger"
+                          IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconAlertCircle}"
+                          Text="{Binding MessageErreur}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+          <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+          <Button Content="Enregistrer" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                  Command="{Binding EnregistrerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+        </StackPanel>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

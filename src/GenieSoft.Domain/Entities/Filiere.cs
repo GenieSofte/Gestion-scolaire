@@ -26,4 +26,15 @@ public sealed class Filiere : EntiteEtablissement
         TypeFiliereId = typeFiliereId;
         DateCreation = DateTime.UtcNow;
     }
+
+    /// <summary>Renomme la filière. Le type de filière n'est volontairement pas
+    /// modifiable ici, même raison que NiveauClasse.Modifier.</summary>
+    public void Modifier(string nom, DateTime maintenant)
+    {
+        if (string.IsNullOrWhiteSpace(nom))
+            throw new DomainException("Le nom de la filière est obligatoire.");
+
+        Nom = nom;
+        MarquerModifie(maintenant);
+    }
 }

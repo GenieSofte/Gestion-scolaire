@@ -96,6 +96,20 @@ public class AppShell : TemplatedControl
             new("eleves", "Élèves", "IconUsers"),
             new("enseignants", "Enseignants", "IconUserCheck"),
             new("classes", "Classes", "IconLayers"),
+            // Module Emploi du temps (2026-09-21, recommandation UX/UI
+            // validée) : jusqu'ici accessible seulement depuis le menu "…"
+            // d'une fiche Classe/Enseignant (voir ClassesFicheViewModel/
+            // EnseignantsFicheViewModel), sans point d'entrée direct — un
+            // vrai item de sidebar était l'un des manques explicitement
+            // demandés.
+            new("emploi-du-temps", "Emploi du temps", "IconCalendar"),
+            // Module Gestion des stages (2026-09-21, recommandation UX/UI
+            // validée) : réservé aux élèves de filière professionnelle (Bac
+            // Pro), filtré côté écran/modale (voir StagesListeViewModel/
+            // StageViewModel), jamais côté sidebar — l'onglet reste visible
+            // pour tout établissement, avec un état vide explicite s'il n'a
+            // aucune classe professionnelle.
+            new("stages", "Stages", "IconBuilding"),
             new("matieres", "Matières", "IconBook"),
         ]),
         new("Suivi",

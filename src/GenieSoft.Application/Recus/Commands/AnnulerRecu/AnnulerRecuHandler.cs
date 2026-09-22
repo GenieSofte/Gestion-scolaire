@@ -64,7 +64,7 @@ public sealed class AnnulerRecuHandler : IRequestHandler<AnnulerRecuCommand, Uni
         if (request.UtilisateurId is { } utilisateurId && utilisateurId != Guid.Empty)
         {
             var nouvellesValeurs = JsonSerializer.Serialize(new { request.MotifAnnulation });
-            _journalAudit.Ajouter(new JournalAudit(
+            _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
                 request.EtablissementId, utilisateurId, ActionsAudit.Annulation, maintenant,
                 ModulesAudit.Recu, nameof(Recu), recu.Id, null, nouvellesValeurs));
         }

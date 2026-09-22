@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.EnseignantApercuView"
+             x:DataType="vm:EnseignantApercuViewModel">
+  <!-- Modale autonome de consultation rapide (2026-09-20), voir le commentaire
+       de tête d'EnseignantApercuViewModel — remplace le volet latéral flottant
+       d'EnseignantsListeView. Même coquille que ConfirmationView (Border
+       SurfaceRaisedBrush/RadiusFloat/ShadowModal), ModalW (480) : un résumé
+       compact, pas un formulaire, n'a pas besoin de ModalWLg. Contenu
+       volontairement court (pas de ScrollViewer) : nom et action restent
+       visibles par construction, jamais au prix d'un défilement interne. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel Spacing="{DynamicResource Space4}" DataContext="{Binding Enseignant}">
+      <Button Classes="ghost icon sm" HorizontalAlignment="Right"
+              Command="{Binding $parent[UserControl].((vm:EnseignantApercuViewModel)DataContext).AnnulerCommand}">
+        <controls:Icon Data="{DynamicResource IconX}" />
+      </Button>
+
+      <Border Classes="avatar avatar-lg" HorizontalAlignment="Center"
+              Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
+              Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
+        <TextBlock Text="{Binding Initiales}" />
+      </Border>
+      <TextBlock Text="{Binding Nom}" Classes="text-card-title" HorizontalAlignment="Center" />
+      <controls:Badge HorizontalAlignment="Center" Classes.success="{Binding EstActif}" Classes.neutral="{Binding EstInactif}" Content="{Binding StatutLibelle}" />
+
+      <!-- Qualification/Spécialité si renseignées (profil complet, voir le
+           commentaire de tête d'EnseignantLigne) — omis quand absents plutôt
+           qu'affichés vides. -->
+      <StackPanel HorizontalAlignment="Center" Spacing="0"
+                  IsVisible="{Binding Specialite, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Classes="small" Text="{Binding Specialite}" HorizontalAlignment="Center" />
+        <TextBlock Classes="xs muted" Text="{Binding Qualification}" HorizontalAlignment="Center"
+                   IsVisible="{Binding Qualification, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+
+      <Button Classes="primary" HorizontalAlignment="Stretch" Content="Ouvrir la fiche complète"
+              Command="{Binding $parent[UserControl].((vm:EnseignantApercuViewModel)DataContext).OuvrirFicheCompleteCommand}" />
+    </StackPanel>
+  </Border>
+</UserControl>

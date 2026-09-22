@@ -11,4 +11,5 @@ public sealed record CreerClasseCommand(
     Cycle Cycle,
     TypeEnseignement TypeEnseignement,
     Guid? FiliereId,
-    int? Capacite) : IRequest<Guid>;
+    int? Capacite,
+    string? Salle) : IRequest<Guid>;

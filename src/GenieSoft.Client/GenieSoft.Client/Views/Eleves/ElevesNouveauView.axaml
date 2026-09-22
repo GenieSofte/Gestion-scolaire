@@ -60,9 +60,14 @@
 
     <!-- Reste de la page : défile, sauf la barre d'action ci-dessus. -->
     <ScrollViewer>
-      <!-- .page (design-system.css:190-194), même gabarit que
-           ElevesListeView/ElevesFicheView. -->
-      <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+      <!-- Contrairement à .page (ElevesListeView/ElevesFicheView), cet
+           écran de saisie occupe toute la largeur disponible plutôt que de
+           se plafonner à ContentMax et se centrer : une grille de champs
+           profite d'un écran large (jusqu'à 4 colonnes, voir
+           GrilleFormulaire.ColonnesMax ci-dessous) au lieu de rester figée à
+           2 colonnes entourées de vide. Aucun MaxWidth ici est un choix
+           délibéré, pas un oubli. -->
+      <Border>
         <Border.Padding>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
@@ -84,21 +89,31 @@
             <TextBlock Classes="small" Text="Les champs marqués d'un astérisque sont obligatoires." />
           </StackPanel>
 
-          <!-- #new-student-form (:90, eleves-nouveau.css:7 : grid, gap:space-4) :
-               3 <section class="card card-pad"> empilées -> StackPanel. -->
+          <!-- #new-student-form (:90) : à l'origine 3 <section class="card
+               card-pad"> empilées. Aplati (pas de Border.card) sur décision
+               produit du 2026-09-19 : un écran de SAISIE profite d'un
+               enchaînement continu de sections plutôt que de "boîtes dans
+               des boîtes" — chaque section n'est plus qu'un titre
+               (Classes="section-title", plus grand que l'ancien
+               "card-title" pour rester lisible sans le cadre) suivi d'un
+               filet bas LineBrush, comme la séparation identity-header déjà
+               présente ci-dessous. -->
 
-          <!-- Carte "Identité" (:91-154). -->
-          <Border Classes="card card-pad">
-            <StackPanel>
-              <TextBlock Classes="card-title" Text="Identité" />
+          <!-- Section "Identité" (:91-154). Pas de Spacing ici : le
+               StackPanel de page (Space4) espace déjà les sections entre
+               elles, et le titre garde AUCUN espace avec la rangée
+               identity-header qui suit (fidèle à la maquette, voir
+               commentaire d'origine ci-dessous). -->
+          <StackPanel>
+            <TextBlock Classes="section-title" Text="Identité" />
 
-              <!-- .identity-header (eleves-nouveau.css:11-16 : flex, gap:
-                   space-6, padding-bottom+margin-bottom:space-4, filet bas
-                   LineBrush). h2 a margin:0 (design-system.css:22) et
-                   .identity-header ne déclare aucun margin-top : AUCUN espace
-                   entre le titre et cette rangée dans la source — fidèle à
-                   la maquette, pas de marge haute posée ici. -->
-              <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+            <!-- .identity-header (eleves-nouveau.css:11-16 : flex, gap:
+                 space-6, padding-bottom+margin-bottom:space-4, filet bas
+                 LineBrush). h2 a margin:0 (design-system.css:22) et
+                 .identity-header ne déclare aucun margin-top : AUCUN espace
+                 entre le titre et cette rangée dans la source — fidèle à
+                 la maquette, pas de marge haute posée ici. -->
+            <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
                 <Border.Padding>
                   <Binding RelativeSource="{RelativeSource Self}"
                            Converter="{StaticResource RessourceEnMargeBasse}"
@@ -153,11 +168,18 @@
               </Border>
 
               <!-- Grid.form-grid (Resources/Utilitaires.axaml:158, comportement
-                   attaché GrilleFormulaire pour le repli 1 colonne <640px —
-                   déjà entièrement automatique). Margin haut Space4
-                   (eleves-nouveau.css:9). 8 champs, 2 colonnes × 4 rangées,
-                   Grid.Column/Grid.Row posés explicitement sur chacun. -->
-              <Grid Classes="form-grid">
+                   attaché GrilleFormulaire). ColonnesMax="4" (au lieu du
+                   plafond par défaut 2, inchangé sur les 9 autres écrans qui
+                   posent cette classe) : sur un écran large, ces 8 champs se
+                   répartissent jusqu'à 4 par ligne plutôt que de rester
+                   plafonnés à 2 avec le reste de la largeur inutilisé —
+                   c'est le cœur de la demande d'origine ("occuper tout
+                   l'espace disponible"). Grid.Column/Grid.Row posés
+                   ci-dessous n'ont plus d'effet (le comportement les
+                   recalcule en auto-flow par ordre de déclaration) : laissés
+                   pour la lisibilité de la paire prénom/nom, date/lieu, etc.
+                   dans ce fichier source. -->
+              <Grid Classes="form-grid" controls:GrilleFormulaire.ColonnesMax="4">
                 <Grid.Margin>
                   <Binding RelativeSource="{RelativeSource Self}"
                            Converter="{StaticResource RessourceEnMargeHaute}"
@@ -224,52 +246,51 @@
                   <TextBox Text="{Binding EtablissementPrecedent}" PlaceholderText="Facultatif" />
                 </controls:Field>
               </Grid>
-            </StackPanel>
-          </Border>
+          </StackPanel>
 
-          <!-- Carte "Tuteur principal" (:181-209). Conservée visible et
+          <!-- Section "Tuteur principal" (:181-209). Conservée visible et
                saisissable pour la fidélité de l'écran (voir le commentaire de
                tête du ViewModel) — mais la création/liaison d'un tuteur est
                un appel Api distinct, pas encore orchestré : le texte d'aide
                ci-dessous le signale, ces champs ne sont ni validés ni envoyés
                au submit. -->
-          <Border Classes="card card-pad">
-            <StackPanel>
-              <!-- .panel-title-row (design-system.css:365, margin-bottom:
-                   space-4). -->
-              <Grid ColumnDefinitions="*,Auto">
-                <Grid.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}"
-                           Converter="{StaticResource RessourceEnMargeBasse}"
-                           ConverterParameter="Space4" />
-                </Grid.Margin>
-                <TextBlock Grid.Column="0" Classes="card-title" Text="Tuteur principal" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Classes="xs" Text="Sera enregistré séparément (à venir)" VerticalAlignment="Center" />
-              </Grid>
-              <Grid Classes="form-grid">
-                <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom complet">
-                  <TextBox Text="{Binding TuteurNom}" PlaceholderText="ex. Abdou Rabiou" />
-                </controls:Field>
-                <!-- Lien avec l'élève (:189-197) : pas d'option vide, "Père"
-                     déjà sélectionné par défaut -> SelectedIndex initial 0,
-                     même raisonnement que Régime ci-dessus. -->
-                <controls:Field Grid.Column="1" Grid.Row="0" Label="Lien avec l'élève">
-                  <ComboBox SelectedIndex="{Binding TuteurRelationIndex}" HorizontalAlignment="Stretch">
-                    <ComboBoxItem Content="Père" />
-                    <ComboBoxItem Content="Mère" />
-                    <ComboBoxItem Content="Tuteur légal" />
-                    <ComboBoxItem Content="Autre" />
-                  </ComboBox>
-                </controls:Field>
-                <controls:Field Grid.Column="0" Grid.Row="1" Label="Téléphone">
-                  <TextBox Text="{Binding TuteurTel}" PlaceholderText="+227 90 00 00 00" />
-                </controls:Field>
-                <controls:Field Grid.Column="1" Grid.Row="1" Label="Email">
-                  <TextBox Text="{Binding TuteurEmail}" PlaceholderText="Facultatif" />
-                </controls:Field>
-              </Grid>
-            </StackPanel>
-          </Border>
+          <StackPanel>
+            <!-- .panel-title-row (design-system.css:365, margin-bottom:
+                 space-4). Classes="section-title" (au lieu de "card-title")
+                 pour rester cohérent avec la section "Identité" ci-dessus,
+                 maintenant que les deux sont à plat. -->
+            <Grid ColumnDefinitions="*,Auto">
+              <Grid.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeBasse}"
+                         ConverterParameter="Space4" />
+              </Grid.Margin>
+              <TextBlock Grid.Column="0" Classes="section-title" Text="Tuteur principal" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Classes="xs" Text="Sera enregistré séparément (à venir)" VerticalAlignment="Center" />
+            </Grid>
+            <Grid Classes="form-grid" controls:GrilleFormulaire.ColonnesMax="4">
+              <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom complet">
+                <TextBox Text="{Binding TuteurNom}" PlaceholderText="ex. Abdou Rabiou" />
+              </controls:Field>
+              <!-- Lien avec l'élève (:189-197) : pas d'option vide, "Père"
+                   déjà sélectionné par défaut -> SelectedIndex initial 0,
+                   même raisonnement que Régime ci-dessus. -->
+              <controls:Field Grid.Column="1" Grid.Row="0" Label="Lien avec l'élève">
+                <ComboBox SelectedIndex="{Binding TuteurRelationIndex}" HorizontalAlignment="Stretch">
+                  <ComboBoxItem Content="Père" />
+                  <ComboBoxItem Content="Mère" />
+                  <ComboBoxItem Content="Tuteur légal" />
+                  <ComboBoxItem Content="Autre" />
+                </ComboBox>
+              </controls:Field>
+              <controls:Field Grid.Column="0" Grid.Row="1" Label="Téléphone">
+                <TextBox Text="{Binding TuteurTel}" PlaceholderText="+227 90 00 00 00" />
+              </controls:Field>
+              <controls:Field Grid.Column="1" Grid.Row="1" Label="Email">
+                <TextBox Text="{Binding TuteurEmail}" PlaceholderText="Facultatif" />
+              </controls:Field>
+            </Grid>
+          </StackPanel>
 
         </StackPanel>
       </Border>

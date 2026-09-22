@@ -1,0 +1,48 @@
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace GenieSoft.Client.Services;
+
+/// <summary>Un type de frais tel que renvoyé par GET /api/types-frais.</summary>
+public sealed record TypeFraisApiDto(Guid Id, string Nom, string? Code, bool Obligatoire, bool Recurrent, decimal? MontantDefaut, bool Systeme, Guid? EtablissementId);
+
+/// <summary>Corps de la requête POST /api/types-frais.</summary>
+public sealed record CreerTypeFraisApiRequest(string Nom, string? Code, bool Obligatoire, bool Recurrent, decimal? MontantDefaut);
+
+/// <summary>Appelle les endpoints de gestion des types de frais de l'Api GénieSoft.</summary>
+public sealed class ServiceTypesFrais : ServiceApiBase, ITypeFraisRepository
+{
+    /// <summary>Liste les types de frais disponibles (système + propres à l'établissement du poste courant).</summary>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<IReadOnlyList<TypeFraisApiDto>> ObtenirTypesFraisAsync(CancellationToken ct)
+    {
+        using var requete = CreerRequeteAuthentifiee(HttpMethod.Get, "api/types-frais");
+        using var reponse = await Http.SendAsync(requete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<TypeFraisApiDto>>(cancellationToken: ct) ?? [];
+    }
+
+    /// <summary>Crée un nouveau type de frais pour l'établissement du poste courant.</summary>
+    /// <param name="requete">Les données du type de frais à créer.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<Guid> CreerTypeFraisAsync(CreerTypeFraisApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, "api/types-frais");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+}

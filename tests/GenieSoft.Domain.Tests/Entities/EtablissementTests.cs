@@ -37,7 +37,7 @@ public class EtablissementTests
         var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);
 
         Assert.Throws<DomainException>(() =>
-            etablissement.ModifierIdentite("", null, null, null, null, DateTime.UtcNow));
+            etablissement.ModifierIdentite("", null, null, null, null, null, null, null, null, DateTime.UtcNow));
     }
 
     [Fact]
@@ -46,10 +46,16 @@ public class EtablissementTests
         var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);
         var maintenant = new DateTime(2026, 9, 5, 10, 0, 0, DateTimeKind.Utc);
 
-        etablissement.ModifierIdentite("CS Le Sahel — Site Niamey", "Niamey", "Niamey", "+22790000000", "contact@sahel.ne", maintenant);
+        etablissement.ModifierIdentite(
+            "CS Le Sahel — Site Niamey", "Niamey", "Niamey", "+22790000000", "contact@sahel.ne",
+            "https://cdn.example/logo.png", "Amadou Sahel", "Directeur", "AG-2026-001", maintenant);
 
         Assert.Equal("CS Le Sahel — Site Niamey", etablissement.Nom);
         Assert.Equal("Niamey", etablissement.Ville);
+        Assert.Equal("https://cdn.example/logo.png", etablissement.LogoUrl);
+        Assert.Equal("Amadou Sahel", etablissement.NomSignataire);
+        Assert.Equal("Directeur", etablissement.FonctionSignataire);
+        Assert.Equal("AG-2026-001", etablissement.NumeroAgrement);
         Assert.Equal(maintenant, etablissement.DateModification);
     }
 
@@ -76,7 +82,7 @@ public class EtablissementTests
     {
         var etablissement = Etablissement();
         var nom = new string('a', 200);
-        etablissement.ModifierIdentite(nom, null, null, null, null, DateTime.UtcNow);
+        etablissement.ModifierIdentite(nom, null, null, null, null, null, null, null, null, DateTime.UtcNow);
         Assert.Equal(nom, etablissement.Nom);
     }
 
@@ -86,7 +92,7 @@ public class EtablissementTests
         var etablissement = Etablissement();
         var nom = new string('a', 201);
         Assert.Throws<DomainException>(() =>
-            etablissement.ModifierIdentite(nom, null, null, null, null, DateTime.UtcNow));
+            etablissement.ModifierIdentite(nom, null, null, null, null, null, null, null, null, DateTime.UtcNow));
     }
 
     [Fact]
@@ -94,7 +100,7 @@ public class EtablissementTests
     {
         var etablissement = Etablissement();
         var ville = new string('a', 100);
-        etablissement.ModifierIdentite("CS Le Sahel", ville, null, null, null, DateTime.UtcNow);
+        etablissement.ModifierIdentite("CS Le Sahel", ville, null, null, null, null, null, null, null, DateTime.UtcNow);
         Assert.Equal(ville, etablissement.Ville);
     }
 
@@ -104,7 +110,7 @@ public class EtablissementTests
         var etablissement = Etablissement();
         var ville = new string('a', 101);
         Assert.Throws<DomainException>(() =>
-            etablissement.ModifierIdentite("CS Le Sahel", ville, null, null, null, DateTime.UtcNow));
+            etablissement.ModifierIdentite("CS Le Sahel", ville, null, null, null, null, null, null, null, DateTime.UtcNow));
     }
 
     [Fact]
@@ -112,7 +118,7 @@ public class EtablissementTests
     {
         var etablissement = Etablissement();
         var region = new string('a', 100);
-        etablissement.ModifierIdentite("CS Le Sahel", null, region, null, null, DateTime.UtcNow);
+        etablissement.ModifierIdentite("CS Le Sahel", null, region, null, null, null, null, null, null, DateTime.UtcNow);
         Assert.Equal(region, etablissement.Region);
     }
 
@@ -122,7 +128,7 @@ public class EtablissementTests
         var etablissement = Etablissement();
         var region = new string('a', 101);
         Assert.Throws<DomainException>(() =>
-            etablissement.ModifierIdentite("CS Le Sahel", null, region, null, null, DateTime.UtcNow));
+            etablissement.ModifierIdentite("CS Le Sahel", null, region, null, null, null, null, null, null, DateTime.UtcNow));
     }
 
     [Fact]
@@ -130,7 +136,7 @@ public class EtablissementTests
     {
         var etablissement = Etablissement();
         var telephone = new string('9', 30);
-        etablissement.ModifierIdentite("CS Le Sahel", null, null, telephone, null, DateTime.UtcNow);
+        etablissement.ModifierIdentite("CS Le Sahel", null, null, telephone, null, null, null, null, null, DateTime.UtcNow);
         Assert.Equal(telephone, etablissement.Telephone);
     }
 
@@ -140,7 +146,7 @@ public class EtablissementTests
         var etablissement = Etablissement();
         var telephone = new string('9', 31);
         Assert.Throws<DomainException>(() =>
-            etablissement.ModifierIdentite("CS Le Sahel", null, null, telephone, null, DateTime.UtcNow));
+            etablissement.ModifierIdentite("CS Le Sahel", null, null, telephone, null, null, null, null, null, DateTime.UtcNow));
     }
 
     [Fact]
@@ -148,7 +154,7 @@ public class EtablissementTests
     {
         var etablissement = Etablissement();
         var email = new string('a', 200);
-        etablissement.ModifierIdentite("CS Le Sahel", null, null, null, email, DateTime.UtcNow);
+        etablissement.ModifierIdentite("CS Le Sahel", null, null, null, email, null, null, null, null, DateTime.UtcNow);
         Assert.Equal(email, etablissement.Email);
     }
 
@@ -158,6 +164,52 @@ public class EtablissementTests
         var etablissement = Etablissement();
         var email = new string('a', 201);
         Assert.Throws<DomainException>(() =>
-            etablissement.ModifierIdentite("CS Le Sahel", null, null, null, email, DateTime.UtcNow));
+            etablissement.ModifierIdentite("CS Le Sahel", null, null, null, email, null, null, null, null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void ModifierIdentite_ne_change_jamais_le_secteur()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Public);
+
+        etablissement.ModifierIdentite("Nouveau nom", null, null, null, null, null, null, null, null, DateTime.UtcNow);
+
+        Assert.Equal(Secteur.Public, etablissement.Secteur);
+    }
+
+    [Fact]
+    public void ModifierParametresAcademiques_met_a_jour_les_champs()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);
+        var maintenant = new DateTime(2026, 9, 21, 10, 0, 0, DateTimeKind.Utc);
+
+        etablissement.ModifierParametresAcademiques(12m, 7, 45, false, false, maintenant);
+
+        Assert.Equal(12m, etablissement.SeuilMoyennePassage);
+        Assert.Equal(7, etablissement.DelaiJustificationAbsenceJours);
+        Assert.Equal(45, etablissement.CapaciteMaxClasse);
+        Assert.False(etablissement.BlocageBulletinSiImpaye);
+        Assert.False(etablissement.GenerationMatriculeAutomatique);
+        Assert.Equal(maintenant, etablissement.DateModification);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(21)]
+    public void ModifierParametresAcademiques_refuse_un_seuil_hors_de_0_a_20(decimal seuilInvalide)
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);
+
+        Assert.Throws<DomainException>(() =>
+            etablissement.ModifierParametresAcademiques(seuilInvalide, 5, 60, true, true, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void ModifierParametresAcademiques_refuse_une_capacite_de_classe_nulle_ou_negative()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);
+
+        Assert.Throws<DomainException>(() =>
+            etablissement.ModifierParametresAcademiques(10m, 5, 0, true, true, DateTime.UtcNow));
     }
 }

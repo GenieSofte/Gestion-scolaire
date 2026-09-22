@@ -25,4 +25,16 @@ public sealed class NiveauClasse : EntiteEtablissement
         Cycle = cycle;
         DateCreation = DateTime.UtcNow;
     }
+
+    /// <summary>Renomme le niveau. Le cycle n'est volontairement pas modifiable ici :
+    /// le déplacer d'un cycle à l'autre après coup changerait le sens des classes qui
+    /// le référencent déjà — créer un nouveau niveau est le chemin prévu pour ce cas.</summary>
+    public void Modifier(string nom, DateTime maintenant)
+    {
+        if (string.IsNullOrWhiteSpace(nom))
+            throw new DomainException("Le nom du niveau de classe est obligatoire.");
+
+        Nom = nom;
+        MarquerModifie(maintenant);
+    }
 }

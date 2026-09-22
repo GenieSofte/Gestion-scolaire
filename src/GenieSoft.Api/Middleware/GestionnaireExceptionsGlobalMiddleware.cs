@@ -32,10 +32,13 @@ public sealed class GestionnaireExceptionsGlobalMiddleware
             {
                 ErreurValidationException v => (StatusCodes.Status400BadRequest, string.Join(" ", v.Erreurs), false),
                 IdentifiantsInvalidesException => (StatusCodes.Status401Unauthorized, "Identifiants invalides.", false),
+                MotDePasseActuelIncorrectException => (StatusCodes.Status401Unauthorized, "Le mot de passe actuel est incorrect.", false),
                 CompteVerrouilleException => (StatusCodes.Status423Locked, "Compte temporairement verrouillé.", false),
                 CompteDesactiveException => (StatusCodes.Status403Forbidden, "Compte désactivé.", false),
                 NomUtilisateurDejaPrisException nd => (StatusCodes.Status409Conflict, nd.Message, false),
                 CycleDejaActifException cd => (StatusCodes.Status409Conflict, cd.Message, false),
+                TypeEnseignementDejaActifException td => (StatusCodes.Status409Conflict, td.Message, false),
+                GrilleTarifaireDejaExistanteException gt => (StatusCodes.Status409Conflict, gt.Message, false),
                 RessourceReferenceeIntrouvableException rr => (StatusCodes.Status404NotFound, rr.Message, false),
                 DomainException => (StatusCodes.Status400BadRequest, "La requête ne respecte pas une règle métier.", false),
                 DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } }

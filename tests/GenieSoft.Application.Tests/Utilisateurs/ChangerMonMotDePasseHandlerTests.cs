@@ -50,7 +50,7 @@ public class ChangerMonMotDePasseHandlerTests
         Assert.False(u.DoitChangerMotDePasse);
         uow.Verify(x => x.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
 
-        journalAudit.Verify(j => j.Ajouter(It.Is<JournalAudit>(a =>
+        journalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a =>
             a.UtilisateurId == u.Id
             && a.Module == ModulesAudit.Utilisateur
             && a.Action == ActionsAudit.ChangementMotDePasse

@@ -130,7 +130,8 @@ public sealed class GenererBulletinsHandler : IRequestHandler<GenererBulletinsCo
 
                     var ligneBulletin = new LigneBulletin(
                         request.EtablissementId, bulletin.Id, ligneCalculee.MatiereId, nomMatiere, coefficient, nomEnseignant,
-                        ligneCalculee.MoyenneEleve, ligneCalculee.MoyenneClasse, ligneCalculee.RangMatiere);
+                        ligneCalculee.MoyenneEleve, ligneCalculee.MoyenneClasse, ligneCalculee.RangMatiere,
+                        BulletinCalculateur.CalculerAppreciation(ligneCalculee.MoyenneEleve));
                     _lignesBulletin.Ajouter(ligneBulletin);
                 }
             }

@@ -11,10 +11,10 @@ public sealed class EfFiliereRepository : IFiliereRepository
     public EfFiliereRepository(GenieSoftDbContext contexte) => _contexte = contexte;
 
     public Task<Filiere?> ObtenirParIdAsync(Guid id, Guid etablissementId, CancellationToken ct) =>
-        _contexte.Filieres.SingleOrDefaultAsync(f => f.Id == id && f.EtablissementId == etablissementId, ct);
+        _contexte.Filieres.SingleOrDefaultAsync(f => f.Id == id && f.EtablissementId == etablissementId && !f.EstSupprime, ct);
 
     public async Task<IReadOnlyList<Filiere>> ObtenirToutesAsync(Guid etablissementId, CancellationToken ct) =>
-        await _contexte.Filieres.Where(f => f.EtablissementId == etablissementId).ToListAsync(ct);
+        await _contexte.Filieres.Where(f => f.EtablissementId == etablissementId && !f.EstSupprime).ToListAsync(ct);
 
     public void Ajouter(Filiere filiere) => _contexte.Filieres.Add(filiere);
 }

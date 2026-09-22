@@ -71,7 +71,7 @@ public sealed class CreerPaiementHandler : IRequestHandler<CreerPaiementCommand,
                 paiement.EleveId,
                 paiement.EcheancierId,
             });
-            _journalAudit.Ajouter(new JournalAudit(
+            _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
                 request.EtablissementId, enregistrePar, ActionsAudit.Creation, maintenant,
                 ModulesAudit.Paiement, nameof(Paiement), paiement.Id, null, nouvellesValeurs));
         }

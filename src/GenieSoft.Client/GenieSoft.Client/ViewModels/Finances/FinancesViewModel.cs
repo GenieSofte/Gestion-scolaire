@@ -1,65 +1,129 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
-using GenieSoft.Domain.Exceptions;
+using GenieSoft.Client.ViewModels.Modals;
 
 namespace GenieSoft.Client.ViewModels.Finances;
 
 /// <summary>
-/// Alimente FinancesView : le tableau des soldes par élève (reconstruit dans
-/// ce lot pour fonctionner réellement, voir la spec
-/// 2026-09-20-lot-3d-finances-design.md) et le formulaire "Enregistrer un
-/// paiement" (deux points d'entrée : bouton d'en-tête avec sélection
-/// d'élève, action de menu par ligne avec élève déjà déterminé).
+/// Alimente FinancesView : le tableau réel des élèves ayant des frais
+/// assignés (échéanciers réels), les cartes de stats et la modale
+/// "Enregistrer un paiement" — réécriture complète du 2026-09-20
+/// (recommandation UX/UI validée), remplaçant les 10 lignes figées et
+/// aucun bouton fonctionnel de la version d'origine.
+///
+/// Payé/Dû/Solde/Statut sont calculés EN DIRECT depuis les échéanciers
+/// réels (GET /api/echeanciers), jamais lus depuis GET /api/syntheses-financieres
+/// : cette synthèse n'est mise à jour que par CreerPaiementHandler (au
+/// premier paiement), donc un élève tout juste assigné à des frais mais
+/// n'ayant encore rien payé n'y apparaîtrait pas encore — même raisonnement
+/// que le badge "Délai dépassé" de Présences, calculé depuis une date
+/// réelle plutôt que depuis un état potentiellement absent/périmé.
+///
+/// "Envoyer un rappel" (ligne et barre groupée) est retiré : aucun canal
+/// d'envoi (SMS/e-mail) n'existe dans ce projet — l'inventer mentirait à
+/// l'écran, même politique que "Imprimer" ailleurs. La gestion complète des
+/// types de frais/périodes/modes de paiement (écrans CRUD dédiés) reste en
+/// Phase 2 — Paramètres financiers ; cet écran offre juste assez de création
+/// à la volée (modales AssignerFraisView/EnregistrerPaiementView) pour ne
+/// pas être une impasse sur une installation neuve.
 /// </summary>
-public partial class FinancesViewModel : ViewModelBase
+public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
 {
-    private readonly ISyntheseFinanciereRepository _serviceSyntheses;
     private readonly IEleveRepository _serviceEleves;
-    private readonly IInscriptionRepository _serviceInscriptions;
     private readonly IClasseRepository _serviceClasses;
-    private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
-    private readonly IEcheancierRepository _serviceEcheanciers;
+    private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly ITypeFraisRepository _serviceTypesFrais;
+    private readonly IPeriodeFraisRepository _servicePeriodesFrais;
     private readonly IModePaiementRepository _serviceModesPaiement;
+    private readonly IEcheancierRepository _serviceEcheanciers;
     private readonly IPaiementRepository _servicePaiements;
+    private readonly IRecuRepository _serviceRecus;
 
     private IReadOnlyList<EleveApiDto> _eleves = [];
     private IReadOnlyList<InscriptionApiDto> _inscriptions = [];
-    private IReadOnlyList<ClasseApiDto> _classes = [];
-    private IReadOnlyList<AnneeScolaireApiDto> _anneesScolaires = [];
+    private IReadOnlyList<TypeFraisApiDto> _typesFrais = [];
+    private IReadOnlyList<PeriodeFraisApiDto> _periodesFrais = [];
+    private IReadOnlyList<ModePaiementApiDto> _modesPaiement = [];
     private IReadOnlyList<EcheancierApiDto> _echeanciers = [];
-    private Guid? _eleveCiblePourFormulaire;
+    private IReadOnlyList<RecuApiDto> _recus = [];
+    private List<PaiementLigne> _lignesCompletes = [];
 
-    // ---------- Chargement initial ----------
+    private string _colonneTri = "nom";
+    private bool _triDescendant;
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
+    [NotifyPropertyChangedFor(nameof(EstVide))]
+    [NotifyPropertyChangedFor(nameof(TableauVisible))]
     public partial bool EstChargement { get; set; } = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
     [NotifyPropertyChangedFor(nameof(AErreur))]
+    [NotifyPropertyChangedFor(nameof(EstVide))]
+    [NotifyPropertyChangedFor(nameof(TableauVisible))]
     public partial string? ErreurChargement { get; set; }
 
     public bool EstPret => !EstChargement && ErreurChargement is null;
     public bool AErreur => ErreurChargement is not null;
 
-    // ---------- Tableau principal ----------
-
     public ObservableCollection<PaiementLigne> Lignes { get; } = [];
 
-    /// <summary>Champ de recherche de la barre d'outils : lié pour que la saisie fonctionne, mais ne filtre aucune ligne (aucun filtrage réel demandé dans ce lot, même limite assumée que sur d'autres écrans liste).</summary>
+    // ---------- Cartes de stats ----------
+
+    [ObservableProperty]
+    public partial string TexteEnRetardEyebrow { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string TexteEnRetardStat { get; set; } = "0 élève";
+
+    [ObservableProperty]
+    public partial string TexteEnRetardDelta { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string TexteEncaisseStat { get; set; } = "0 FCFA";
+
+    [ObservableProperty]
+    public partial string TexteEncaisseDelta { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string TexteRecusStat { get; set; } = "0";
+
+    // ---------- Tableau ----------
+
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
 
+    /// <summary>Chip "Statut : En retard" — contrairement à la maquette
+    /// d'origine (purement visuelle), filtre réellement le tableau aux
+    /// lignes non "À jour" quand il est visible : le statut est désormais
+    /// une vraie donnée calculée, autant s'en servir.</summary>
     [ObservableProperty]
     public partial bool FiltreStatutVisible { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstVide))]
+    [NotifyPropertyChangedFor(nameof(TableauVisible))]
+    public partial int NombreLignes { get; set; }
+
+    /// <summary>Aucune ligne à afficher alors que le chargement a réussi —
+    /// soit personne n'a encore de frais assignés (installation neuve), soit
+    /// la recherche/le filtre en cours ne retient rien.</summary>
+    public bool EstVide => EstPret && NombreLignes == 0;
+
+    public bool TableauVisible => EstPret && NombreLignes > 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BarreSelectionVisible))]
@@ -67,7 +131,6 @@ public partial class FinancesViewModel : ViewModelBase
     public partial int NombreSelectionnes { get; set; }
 
     public bool BarreSelectionVisible => NombreSelectionnes > 0;
-
     public string TexteSelection => $"{NombreSelectionnes} élève(s) sélectionné(s)";
 
     public bool ToutSelectionne
@@ -79,133 +142,42 @@ public partial class FinancesViewModel : ViewModelBase
         }
     }
 
-    // ---------- En-tête : eyebrow + StatCard 1/2 (dérivés de Lignes) ----------
-    // Card 3 ("Reçus émis") retirée : aucune façade Recu publique dans ce
-    // lot (voir FinancesView.axaml). Voir la revue finale du lot 3d — ces
-    // valeurs étaient jusqu'ici 100% figées dans le XAML.
-
-    private static readonly System.Globalization.CultureInfo CultureFcfa = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
-
-    private static string FormaterFcfa(decimal montant) => $"{montant.ToString("N0", CultureFcfa)} FCFA";
-
-    public string EyebrowLibelle
-    {
-        get
-        {
-            var nombre = Lignes.Count(l => l.SoldeRestant > 0m);
-            return nombre switch
-            {
-                0 => "Aucun solde restant",
-                1 => "1 élève avec un solde restant",
-                _ => $"{nombre} élèves avec un solde restant",
-            };
-        }
-    }
-
-    public string NombreElevesEnSoldeLibelle
-    {
-        get
-        {
-            var nombre = Lignes.Count(l => l.SoldeRestant > 0m);
-            return nombre == 1 ? "1 élève" : $"{nombre} élèves";
-        }
-    }
-
-    public string SoldeEnAttenteLibelle => $"{FormaterFcfa(Lignes.Sum(l => l.SoldeRestant))} en attente";
-
-    public string MontantEncaisseLibelle => FormaterFcfa(Lignes.Sum(l => l.TotalPaye));
-
-    public string TauxEncaissementLibelle
-    {
-        get
-        {
-            var totalDu = Lignes.Sum(l => l.TotalDu);
-            if (totalDu <= 0m) return "Aucun montant dû";
-            var totalPaye = Lignes.Sum(l => l.TotalPaye);
-            var pourcentage = Math.Round(totalPaye / totalDu * 100m, 0);
-            return $"{pourcentage:0} % sur {FormaterFcfa(totalDu)} attendus";
-        }
-    }
-
-    // ---------- Formulaire "Enregistrer un paiement" ----------
-
     [ObservableProperty]
-    public partial bool EstFormulaireOuvert { get; set; }
+    public partial string StatutAction { get; set; } = string.Empty;
 
-    /// <summary>true si ouvert via le bouton d'en-tête (le champ Élève est visible et à remplir) ; false si ouvert depuis l'action de menu d'une ligne (l'élève est déjà déterminé).</summary>
-    [ObservableProperty]
-    public partial bool AffichageChampEleve { get; set; }
-
-    public ObservableCollection<EleveApiDto> ElevesDisponibles { get; } = [];
-
-    [ObservableProperty]
-    public partial EleveApiDto? EleveSelectionne { get; set; }
-
-    [ObservableProperty]
-    public partial string? EleveErreur { get; set; }
-
-    public ObservableCollection<EcheancierApiDto> EcheanciersDisponibles { get; } = [];
-
-    [ObservableProperty]
-    public partial EcheancierApiDto? EcheancierSelectionne { get; set; }
-
-    [ObservableProperty]
-    public partial string? EcheancierErreur { get; set; }
-
-    public ObservableCollection<ModePaiementApiDto> ModesPaiementDisponibles { get; } = [];
-
-    [ObservableProperty]
-    public partial ModePaiementApiDto? ModePaiementSelectionne { get; set; }
-
-    [ObservableProperty]
-    public partial string? ModePaiementErreur { get; set; }
-
-    [ObservableProperty]
-    public partial decimal? NouveauMontant { get; set; }
-
-    [ObservableProperty]
-    public partial string? MontantErreur { get; set; }
-
-    [ObservableProperty]
-    public partial DateTimeOffset? NouvelleDatePaiement { get; set; } = DateTimeOffset.Now.Date;
-
-    [ObservableProperty]
-    public partial string? DateErreur { get; set; }
-
-    [ObservableProperty]
-    public partial string NouvelleReferenceTransaction { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial bool EstEnregistrementEnCours { get; set; }
-
-    [ObservableProperty]
-    public partial string StatutFormulaire { get; set; } = string.Empty;
-
-    partial void OnEleveSelectionneChanged(EleveApiDto? value) => RafraichirEcheanciersDisponibles(value?.Id);
-
+    /// <summary>TypesFrais/PeriodesFrais/Recus restent en ligne (HTTP) : pas encore
+    /// d'équivalent SQLite local pour ces trois domaines (voir ServiceXLocal
+    /// existants) — écart connu à combler lors d'un prochain chantier de
+    /// synchronisation, pas un oubli. Le reste (Élèves/Classes/Inscriptions/
+    /// ModesPaiement/Échéanciers/Paiements) passe par le hors-ligne, conformément
+    /// à la direction retenue (fusion du 2026-09-22).</summary>
     public FinancesViewModel()
         : this(
-            new ServiceSynthesesFinancieresLocal(), new ServiceElevesLocal(), new ServiceInscriptionsLocal(),
-            new ServiceClassesLocal(), new ServiceAnneesScolairesLocal(), new ServiceEcheanciersLocal(),
-            new ServiceModesPaiementLocal(), new ServicePaiementsLocal())
+            new ServiceElevesLocal(), new ServiceClassesLocal(), new ServiceInscriptionsLocal(), new ServiceTypesFrais(), new ServicePeriodesFrais(),
+            new ServiceModesPaiementLocal(), new ServiceEcheanciersLocal(), new ServicePaiementsLocal(), new ServiceRecus())
     {
     }
 
     public FinancesViewModel(
-        ISyntheseFinanciereRepository serviceSyntheses, IEleveRepository serviceEleves, IInscriptionRepository serviceInscriptions,
-        IClasseRepository serviceClasses, IAnneeScolaireRepository serviceAnneesScolaires, IEcheancierRepository serviceEcheanciers,
-        IModePaiementRepository serviceModesPaiement, IPaiementRepository servicePaiements)
+        IEleveRepository serviceEleves, IClasseRepository serviceClasses, IInscriptionRepository serviceInscriptions,
+        ITypeFraisRepository serviceTypesFrais, IPeriodeFraisRepository servicePeriodesFrais, IModePaiementRepository serviceModesPaiement,
+        IEcheancierRepository serviceEcheanciers, IPaiementRepository servicePaiements, IRecuRepository serviceRecus)
     {
-        _serviceSyntheses = serviceSyntheses;
         _serviceEleves = serviceEleves;
-        _serviceInscriptions = serviceInscriptions;
         _serviceClasses = serviceClasses;
-        _serviceAnneesScolaires = serviceAnneesScolaires;
-        _serviceEcheanciers = serviceEcheanciers;
+        _serviceInscriptions = serviceInscriptions;
+        _serviceTypesFrais = serviceTypesFrais;
+        _servicePeriodesFrais = servicePeriodesFrais;
         _serviceModesPaiement = serviceModesPaiement;
+        _serviceEcheanciers = serviceEcheanciers;
         _servicePaiements = servicePaiements;
+        _serviceRecus = serviceRecus;
+
+        _classesParId = [];
         _ = ChargerDonneesInitialesAsync();
     }
+
+    private Dictionary<Guid, ClasseApiDto> _classesParId;
 
     private async Task ChargerDonneesInitialesAsync()
     {
@@ -221,84 +193,143 @@ public partial class FinancesViewModel : ViewModelBase
 
         try
         {
-            var syntheses = await _serviceSyntheses.ObtenirSynthesesFinancieresAsync(CancellationToken.None);
-            _eleves = await _serviceEleves.ObtenirElevesAsync(CancellationToken.None);
-            _inscriptions = await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None);
-            _classes = await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
-            _anneesScolaires = await _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None);
-            _echeanciers = await _serviceEcheanciers.ObtenirEcheanciersAsync(CancellationToken.None);
-            var modesPaiement = await _serviceModesPaiement.ObtenirModesPaiementAsync(CancellationToken.None);
+            var ct = CancellationToken.None;
+            var tacheEleves = _serviceEleves.ObtenirElevesAsync(ct);
+            var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
+            var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
+            var tacheTypesFrais = _serviceTypesFrais.ObtenirTypesFraisAsync(ct);
+            var tachePeriodesFrais = _servicePeriodesFrais.ObtenirPeriodesFraisAsync(ct);
+            var tacheModesPaiement = _serviceModesPaiement.ObtenirModesPaiementAsync(ct);
+            var tacheEcheanciers = _serviceEcheanciers.ObtenirEcheanciersAsync(ct);
+            var tacheRecus = _serviceRecus.ObtenirRecusAsync(ct);
+            await Task.WhenAll(
+                tacheEleves, tacheClasses, tacheInscriptions, tacheTypesFrais, tachePeriodesFrais,
+                tacheModesPaiement, tacheEcheanciers, tacheRecus);
 
-            ModesPaiementDisponibles.Clear();
-            foreach (var mode in modesPaiement) ModesPaiementDisponibles.Add(mode);
+            _eleves = tacheEleves.Result;
+            _classesParId = tacheClasses.Result.ToDictionary(c => c.Id);
+            _inscriptions = tacheInscriptions.Result;
+            _typesFrais = tacheTypesFrais.Result;
+            _periodesFrais = tachePeriodesFrais.Result;
+            _modesPaiement = tacheModesPaiement.Result;
+            _echeanciers = tacheEcheanciers.Result;
+            _recus = tacheRecus.Result;
 
-            ElevesDisponibles.Clear();
-            foreach (var eleve in _eleves.Where(e => e.Actif)) ElevesDisponibles.Add(eleve);
-
-            ReconstruireLignes(syntheses);
-
-            EstChargement = false;
+            RafraichirLignes();
+            RecalculerStats();
         }
         catch (AppelApiEchoueException ex)
         {
             ErreurChargement = ex.Message;
-            EstChargement = false;
         }
-        catch (DomainException ex)
+        finally
         {
-            ErreurChargement = ex.Message;
             EstChargement = false;
         }
     }
 
-    private void ReconstruireLignes(IReadOnlyList<SyntheseFinanciereApiDto> syntheses)
+    /// <summary>Reconstruit _lignesCompletes à partir des échéanciers réels,
+    /// groupés par élève — voir la remarque de tête sur le choix de ne
+    /// jamais dépendre de GET /api/syntheses-financieres pour cet
+    /// écran.</summary>
+    private void RafraichirLignes()
     {
-        foreach (var ancienneLigne in Lignes) ancienneLigne.PropertyChanged -= SurChangementLigne;
-        Lignes.Clear();
+        var lignes = new List<PaiementLigne>();
 
-        foreach (var synthese in syntheses)
+        foreach (var groupe in _echeanciers.GroupBy(e => e.EleveId))
         {
-            var eleve = _eleves.FirstOrDefault(e => e.Id == synthese.EleveId);
+            var eleve = _eleves.FirstOrDefault(e => e.Id == groupe.Key);
             if (eleve is null) continue;
 
-            var classe = ResoudreClasseCourante(eleve.Id);
-            var echeanceProche = _echeanciers
-                .Where(e => e.EleveId == eleve.Id && e.Statut != StatutEcheancierApi.Solde && e.Echeance.HasValue)
-                .OrderBy(e => e.Echeance)
-                .Select(e => e.Echeance)
+            var totalDu = groupe.Sum(e => e.MontantTotal);
+            var totalPaye = groupe.Sum(e => e.MontantPaye);
+            var solde = Math.Max(0m, totalDu - totalPaye);
+            var echeanceProchaine = groupe.Where(e => e.Solde > 0 && e.Echeance.HasValue).OrderBy(e => e.Echeance).FirstOrDefault()?.Echeance;
+
+            var inscription = _inscriptions.FirstOrDefault(i => i.EleveId == groupe.Key);
+            var classe = inscription is not null ? _classesParId.GetValueOrDefault(inscription.ClasseId) : null;
+
+            var dernierRecu = _recus
+                .Where(r => r.EleveId == groupe.Key && !r.Annule)
+                .OrderByDescending(r => r.DateEmission)
                 .FirstOrDefault();
 
-            var ligne = new PaiementLigne(
+            lignes.Add(new PaiementLigne(
                 eleve.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom), eleve.NumeroMatricule,
-                classe?.Nom ?? "—", synthese.TotalPaye, synthese.TotalDu, synthese.SoldeRestant, echeanceProche, synthese.StatutPaiement);
-            ligne.PropertyChanged += SurChangementLigne;
-            Lignes.Add(ligne);
+                classe?.Nom ?? "—", totalDu, totalPaye, solde, echeanceProchaine, dernierRecu?.Id));
         }
 
-        RecalculerSelection();
-        RecalculerAgregats();
+        foreach (var ligne in lignes)
+        {
+            ligne.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(PaiementLigne.EstSelectionne)) RecalculerSelection();
+            };
+        }
+
+        _lignesCompletes = lignes;
+        AppliquerFiltreEtTri();
     }
 
-    private void SurChangementLigne(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void AppliquerFiltreEtTri()
     {
-        if (e.PropertyName == nameof(PaiementLigne.EstSelectionne)) RecalculerSelection();
+        IEnumerable<PaiementLigne> requete = _lignesCompletes;
+
+        if (FiltreStatutVisible)
+            requete = requete.Where(l => l.Statut != StatutPaiementCalcule.AJour);
+
+        if (!string.IsNullOrWhiteSpace(TermeRecherche))
+        {
+            var terme = TermeRecherche.Trim();
+            requete = requete.Where(l =>
+                l.Nom.Contains(terme, StringComparison.OrdinalIgnoreCase) ||
+                l.Matricule.Contains(terme, StringComparison.OrdinalIgnoreCase) ||
+                l.Classe.Contains(terme, StringComparison.OrdinalIgnoreCase));
+        }
+
+        requete = _colonneTri switch
+        {
+            "solde" => _triDescendant ? requete.OrderByDescending(l => l.Solde) : requete.OrderBy(l => l.Solde),
+            "statut" => _triDescendant ? requete.OrderByDescending(l => l.Statut) : requete.OrderBy(l => l.Statut),
+            _ => _triDescendant ? requete.OrderByDescending(l => l.Nom) : requete.OrderBy(l => l.Nom),
+        };
+
+        Lignes.Clear();
+        foreach (var ligne in requete) Lignes.Add(ligne);
+
+        NombreLignes = Lignes.Count;
+        OnPropertyChanged(nameof(ToutSelectionne));
     }
 
-    /// <summary>Prend l'inscription dont l'année scolaire a la date de début
-    /// la plus récente parmi toutes les inscriptions de l'élève — aucun
-    /// signal "année en cours" n'existe sur AnneeScolaireApiDto/
-    /// InscriptionApiDto (décision 1 du brief de cette tâche).</summary>
-    private ClasseApiDto? ResoudreClasseCourante(Guid eleveId)
-    {
-        var inscriptionRecente = _inscriptions
-            .Where(i => i.EleveId == eleveId)
-            .Select(i => (Inscription: i, Annee: _anneesScolaires.FirstOrDefault(a => a.Id == i.AnneeScolaireId)))
-            .Where(x => x.Annee is not null)
-            .OrderByDescending(x => x.Annee!.DateDebut)
-            .Select(x => x.Inscription)
-            .FirstOrDefault();
+    partial void OnTermeRechercheChanged(string value) => AppliquerFiltreEtTri();
+    partial void OnFiltreStatutVisibleChanged(bool value) => AppliquerFiltreEtTri();
 
-        return inscriptionRecente is null ? null : _classes.FirstOrDefault(c => c.Id == inscriptionRecente.ClasseId);
+    [RelayCommand]
+    private void RetirerFiltreStatut() => FiltreStatutVisible = false;
+
+    [RelayCommand]
+    private void TrierPar(string colonne)
+    {
+        if (_colonneTri == colonne) _triDescendant = !_triDescendant;
+        else { _colonneTri = colonne; _triDescendant = colonne is "solde"; }
+        AppliquerFiltreEtTri();
+    }
+
+    private void RecalculerStats()
+    {
+        var enRetardOuImpaye = _lignesCompletes.Where(l => l.Statut != StatutPaiementCalcule.AJour).ToList();
+        TexteEnRetardEyebrow = $"{enRetardOuImpaye.Count} élève(s) en retard";
+        TexteEnRetardStat = enRetardOuImpaye.Count switch { 0 => "0 élève", 1 => "1 élève", _ => $"{enRetardOuImpaye.Count} élèves" };
+        TexteEnRetardDelta = $"{FormaterFcfa(enRetardOuImpaye.Sum(l => l.Solde))} FCFA en attente";
+
+        var totalDu = _lignesCompletes.Sum(l => l.TotalDu);
+        var totalPaye = _lignesCompletes.Sum(l => l.TotalPaye);
+        TexteEncaisseStat = $"{FormaterFcfa(totalPaye)} FCFA";
+        var pourcentage = totalDu > 0 ? (int)Math.Round(totalPaye / totalDu * 100m) : 0;
+        TexteEncaisseDelta = totalDu > 0 ? $"{pourcentage} % sur {FormaterFcfa(totalDu)} FCFA attendus" : "Aucun frais assigné pour le moment";
+
+        var recusValides = _recus.Count(r => !r.Annule);
+        TexteRecusStat = recusValides.ToString(CultureInfo.InvariantCulture);
     }
 
     private void RecalculerSelection()
@@ -307,141 +338,10 @@ public partial class FinancesViewModel : ViewModelBase
         OnPropertyChanged(nameof(ToutSelectionne));
     }
 
-    /// <summary>Recalcule l'eyebrow et les StatCard 1/2 de l'en-tête après
-    /// toute reconstruction de Lignes (chargement initial ou paiement
-    /// enregistré) — même idiome que RecalculerSelection/ToutSelectionne :
-    /// ces libellés dérivent du CONTENU de Lignes, pas d'une seule propriété
-    /// observable, donc notifiés manuellement plutôt que via
-    /// [NotifyPropertyChangedFor].</summary>
-    private void RecalculerAgregats()
-    {
-        OnPropertyChanged(nameof(EyebrowLibelle));
-        OnPropertyChanged(nameof(NombreElevesEnSoldeLibelle));
-        OnPropertyChanged(nameof(SoldeEnAttenteLibelle));
-        OnPropertyChanged(nameof(MontantEncaisseLibelle));
-        OnPropertyChanged(nameof(TauxEncaissementLibelle));
-    }
-
-    [RelayCommand]
-    private void RetirerFiltreStatut() => FiltreStatutVisible = false;
-
     [RelayCommand]
     private void AnnulerSelection()
     {
         foreach (var ligne in Lignes) ligne.EstSelectionne = false;
-    }
-
-    [RelayCommand]
-    private void OuvrirFormulaireGlobal()
-    {
-        ReinitialiserChampsFormulaire();
-        AffichageChampEleve = true;
-        _eleveCiblePourFormulaire = null;
-        EstFormulaireOuvert = true;
-    }
-
-    [RelayCommand]
-    private void OuvrirFormulairePourEleve(PaiementLigne ligne)
-    {
-        ReinitialiserChampsFormulaire();
-        AffichageChampEleve = false;
-        _eleveCiblePourFormulaire = ligne.EleveId;
-        RafraichirEcheanciersDisponibles(ligne.EleveId);
-        EstFormulaireOuvert = true;
-    }
-
-    private void RafraichirEcheanciersDisponibles(Guid? eleveId)
-    {
-        EcheancierSelectionne = null;
-        EcheanciersDisponibles.Clear();
-        if (eleveId is null) return;
-
-        var echeanciers = _echeanciers
-            .Where(e => e.EleveId == eleveId && e.Statut != StatutEcheancierApi.Solde)
-            .OrderBy(e => e.Echeance);
-        foreach (var echeancier in echeanciers) EcheanciersDisponibles.Add(echeancier);
-    }
-
-    [RelayCommand]
-    private void FermerFormulaire()
-    {
-        EstFormulaireOuvert = false;
-        ReinitialiserChampsFormulaire();
-        _eleveCiblePourFormulaire = null;
-    }
-
-    /// <summary>Remet à zéro tous les champs du formulaire "Enregistrer un
-    /// paiement" — appelée à CHAQUE ouverture (pas seulement à la fermeture)
-    /// pour empêcher qu'une session de formulaire précédente (élève et/ou
-    /// échéancier d'une autre ligne) ne survive à la réouverture par l'autre
-    /// point d'entrée. Voir le rapport de la revue finale du lot 3d (défaut
-    /// critique de machine à états).</summary>
-    private void ReinitialiserChampsFormulaire()
-    {
-        EleveSelectionne = null;
-        EcheancierSelectionne = null;
-        EcheanciersDisponibles.Clear();
-        ModePaiementSelectionne = null;
-        NouveauMontant = null;
-        NouvelleDatePaiement = DateTimeOffset.Now.Date;
-        NouvelleReferenceTransaction = string.Empty;
-        EleveErreur = null;
-        EcheancierErreur = null;
-        ModePaiementErreur = null;
-        MontantErreur = null;
-        DateErreur = null;
-        StatutFormulaire = string.Empty;
-    }
-
-    [RelayCommand]
-    private async Task EnregistrerPaiement()
-    {
-        EleveErreur = AffichageChampEleve && EleveSelectionne is null ? "L'élève est obligatoire." : null;
-        EcheancierErreur = EcheancierSelectionne is null ? "L'échéancier est obligatoire." : null;
-        ModePaiementErreur = ModePaiementSelectionne is null ? "Le mode de paiement est obligatoire." : null;
-        MontantErreur = NouveauMontant is null || NouveauMontant <= 0
-            ? "Le montant doit être strictement positif."
-            : EcheancierSelectionne is not null && NouveauMontant > EcheancierSelectionne.Solde
-                ? $"Le montant dépasse le solde restant ({EcheancierSelectionne.Solde:N0} FCFA)."
-                : null;
-        DateErreur = NouvelleDatePaiement is null ? "La date est obligatoire." : null;
-
-        if (EleveErreur is not null || EcheancierErreur is not null || ModePaiementErreur is not null || MontantErreur is not null || DateErreur is not null)
-        {
-            StatutFormulaire = "Corrigez les champs en rouge avant d’enregistrer";
-            return;
-        }
-
-        var eleveId = AffichageChampEleve ? EleveSelectionne!.Id : _eleveCiblePourFormulaire!.Value;
-
-        EstEnregistrementEnCours = true;
-        StatutFormulaire = "Enregistrement…";
-        try
-        {
-            var requete = new CreerPaiementApiRequest(
-                eleveId, EcheancierSelectionne!.Id, NouveauMontant!.Value, NouvelleDatePaiement!.Value.Date,
-                ModePaiementSelectionne!.Id,
-                string.IsNullOrWhiteSpace(NouvelleReferenceTransaction) ? null : NouvelleReferenceTransaction,
-                MotifRecu: null);
-            await _servicePaiements.CreerPaiementAsync(requete, CancellationToken.None);
-
-            var syntheses = await _serviceSyntheses.ObtenirSynthesesFinancieresAsync(CancellationToken.None);
-            _echeanciers = await _serviceEcheanciers.ObtenirEcheanciersAsync(CancellationToken.None);
-            ReconstruireLignes(syntheses);
-            FermerFormulaire();
-        }
-        catch (AppelApiEchoueException ex)
-        {
-            StatutFormulaire = ex.Message;
-        }
-        catch (DomainException ex)
-        {
-            StatutFormulaire = ex.Message;
-        }
-        finally
-        {
-            EstEnregistrementEnCours = false;
-        }
     }
 
     private static string CalculerInitiales(string prenom, string nom)
@@ -449,5 +349,83 @@ public partial class FinancesViewModel : ViewModelBase
         var premiere = prenom.Length > 0 ? char.ToUpperInvariant(prenom[0]) : '?';
         var seconde = nom.Length > 0 ? char.ToUpperInvariant(nom[0]) : '?';
         return $"{premiere}{seconde}";
+    }
+
+    private static string FormaterFcfa(decimal montant) => montant.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ");
+
+    private async Task RechargerDonneesAsync()
+    {
+        var ct = CancellationToken.None;
+        _echeanciers = await _serviceEcheanciers.ObtenirEcheanciersAsync(ct);
+        _recus = await _serviceRecus.ObtenirRecusAsync(ct);
+        RafraichirLignes();
+        RecalculerStats();
+    }
+
+    /// <summary>Bouton d'en-tête "Enregistrer un paiement" : aucun élève
+    /// pré-sélectionné, à choisir dans la modale.</summary>
+    [RelayCommand]
+    private async Task EnregistrerPaiementAsync() => await OuvrirModalePaiementAsync(null);
+
+    /// <summary>"Enregistrer un paiement" du menu d'une ligne : élève déjà
+    /// connu, verrouillé dans la modale.</summary>
+    [RelayCommand]
+    private async Task EnregistrerPaiementPourLigneAsync(PaiementLigne ligne) =>
+        await OuvrirModalePaiementAsync(_eleves.FirstOrDefault(e => e.Id == ligne.EleveId));
+
+    private async Task OuvrirModalePaiementAsync(EleveApiDto? eleveInitial)
+    {
+        var nomsTypeFrais = _typesFrais.ToDictionary(t => t.Id, t => t.Nom);
+        var libellesPeriodeFrais = _periodesFrais.ToDictionary(p => p.Id, p => p.Libelle);
+        var nombreRecusExistants = _recus.Count;
+
+        var vm = new EnregistrerPaiementViewModel(
+            eleveInitial, _eleves, _echeanciers, nomsTypeFrais, libellesPeriodeFrais, _modesPaiement, nombreRecusExistants,
+            _serviceModesPaiement, _servicePaiements);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        _modesPaiement = vm.ModesDisponibles;
+        if (enregistre == true) await RechargerDonneesAsync();
+    }
+
+    /// <summary>"Assigner des frais" du menu d'une ligne.</summary>
+    [RelayCommand]
+    private async Task AssignerFraisPourLigneAsync(PaiementLigne ligne)
+    {
+        var eleveInitial = _eleves.FirstOrDefault(e => e.Id == ligne.EleveId);
+        var vm = new AssignerFraisViewModel(
+            eleveInitial, _eleves, _typesFrais, _periodesFrais, _serviceTypesFrais, _servicePeriodesFrais, _serviceEcheanciers);
+        var assigne = await ServiceModal.Instance.OuvrirAsync(vm);
+        _typesFrais = vm.TypesDisponibles;
+        _periodesFrais = vm.PeriodesDisponibles;
+        if (assigne == true) await RechargerDonneesAsync();
+    }
+
+    /// <summary>"Voir le reçu" du menu d'une ligne : navigue vers le
+    /// document Reçu du dernier paiement de cet élève.</summary>
+    [RelayCommand]
+    private void VoirRecu(PaiementLigne ligne)
+    {
+        if (ligne.DernierRecuId is not { } recuId) return;
+        ContexteRecu.Prochain = recuId;
+        NavigationDemandee?.Invoke(this, "recu");
+    }
+
+    /// <summary>Barre de sélection groupée, "Exporter" : construit un vrai
+    /// CSV des lignes cochées — le code-behind se charge du sélecteur de
+    /// fichiers du système (Avalonia.Platform.Storage), qui n'a rien à
+    /// faire ici (même séparation que EnseignantsFicheViewModel/
+    /// TelechargerDocumentAsync).</summary>
+    public (string NomFichier, byte[] Contenu) ConstruireExportCsv()
+    {
+        var selection = Lignes.Where(l => l.EstSelectionne).ToList();
+        var builder = new StringBuilder();
+        builder.AppendLine("Nom;Matricule;Classe;Paye;Du;Solde;Statut");
+        foreach (var ligne in selection)
+        {
+            builder.AppendLine($"{ligne.Nom};{ligne.Matricule};{ligne.Classe};{ligne.TotalPaye};{ligne.TotalDu};{ligne.Solde};{ligne.StatutLibelle}");
+        }
+
+        var nomFichier = $"finances-{DateTime.Today:yyyy-MM-dd}.csv";
+        return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
     }
 }

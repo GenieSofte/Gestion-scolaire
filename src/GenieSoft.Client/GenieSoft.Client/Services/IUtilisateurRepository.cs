@@ -13,4 +13,7 @@ public interface IUtilisateurRepository
 {
     Task<IReadOnlyList<UtilisateurApiDto>> ObtenirUtilisateursAsync(CancellationToken ct);
     Task<Guid> CreerUtilisateurAsync(CreerUtilisateurApiRequest requete, CancellationToken ct);
+
+    /// <summary>Change le mot de passe du compte actuellement connecté (2026-09-21, refonte Paramètres).</summary>
+    Task ChangerMonMotDePasseAsync(ChangerMotDePasseApiRequest requete, CancellationToken ct);
 }

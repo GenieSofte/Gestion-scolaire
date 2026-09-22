@@ -40,7 +40,7 @@ public sealed class CreerUtilisateurHandler : IRequestHandler<CreerUtilisateurCo
         {
             var maintenant = DateTime.UtcNow;
             var nouvellesValeurs = JsonSerializer.Serialize(new { request.NomUtilisateur, request.NomComplet });
-            _journalAudit.Ajouter(new JournalAudit(
+            _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
                 request.EtablissementId, creePar, ActionsAudit.Creation, maintenant,
                 ModulesAudit.Utilisateur, nameof(Utilisateur), utilisateur.Id, null, nouvellesValeurs));
         }
