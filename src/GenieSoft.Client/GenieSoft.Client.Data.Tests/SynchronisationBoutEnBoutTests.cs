@@ -1016,4 +1016,72 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    [Fact]
+    public async Task Un_creneau_edt_cree_hors_ligne_sur_un_appareil_arrive_sur_un_2e_appareil_apres_synchro()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseNiveau = await client.PostAsJsonAsync("/api/niveaux-classes", new CreerNiveauClasseRequeteApi($"Niveau-{suffixe}", Cycle.College), TestContext.Current.CancellationToken);
+        reponseNiveau.EnsureSuccessStatusCode();
+        var niveauClasseId = await reponseNiveau.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseAnnee = await client.PostAsJsonAsync("/api/annees-scolaires", new CreerAnneeScolaireRequeteApi($"Annee-{suffixe}", new DateTime(2025, 9, 1), new DateTime(2026, 6, 30)), TestContext.Current.CancellationToken);
+        reponseAnnee.EnsureSuccessStatusCode();
+        var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi($"6A-{suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null), TestContext.Current.CancellationToken);
+        reponseClasse.EnsureSuccessStatusCode();
+        var classeId = await reponseClasse.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseMatiere = await client.PostAsJsonAsync("/api/matieres", new CreerMatiereRequeteApi($"Matiere-{suffixe}", null), TestContext.Current.CancellationToken);
+        reponseMatiere.EnsureSuccessStatusCode();
+        var matiereId = await reponseMatiere.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseStatutEnseignant = await client.PostAsJsonAsync("/api/statuts-enseignants", new CreerStatutEnseignantRequeteApi($"TITULAIRE-{suffixe}", "Titulaire"), TestContext.Current.CancellationToken);
+        reponseStatutEnseignant.EnsureSuccessStatusCode();
+        var statutEnseignantId = await reponseStatutEnseignant.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseEnseignant = await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi("Test", $"Enseignant-{suffixe}", statutEnseignantId, null, null, null, null, null), TestContext.Current.CancellationToken);
+        reponseEnseignant.EnsureSuccessStatusCode();
+        var enseignantId = await reponseEnseignant.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var repositoryA = new LocalCreneauEdtRepository(contexteA);
+        var creneau = new GenieSoft.Domain.Entities.CreneauEdt(
+            etablissementId, classeId, matiereId, enseignantId, anneeScolaireId,
+            jourSemaine: 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), $"Salle-{suffixe}");
+        var creneauIdCreeParA = creneau.Id;
+        repositoryA.Ajouter(creneau);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryB = new LocalCreneauEdtRepository(contexteB);
+        var creneauxRecusParB = await repositoryB.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+        var creneauRecu = Assert.Single(creneauxRecusParB);
+        Assert.Equal(creneauIdCreeParA, creneauRecu.Id);
+        Assert.Equal(classeId, creneauRecu.ClasseId);
+        Assert.Equal(matiereId, creneauRecu.MatiereId);
+        Assert.Equal(enseignantId, creneauRecu.EnseignantId);
+        Assert.Equal(1, creneauRecu.JourSemaine);
+        Assert.Equal(TimeSpan.FromHours(8), creneauRecu.HeureDebut);
+        Assert.Equal(TimeSpan.FromHours(9), creneauRecu.HeureFin);
+        Assert.Equal($"Salle-{suffixe}", creneauRecu.Salle);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
 }
