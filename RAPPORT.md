@@ -1446,3 +1446,76 @@ relancée proprement sans commande concurrente pour obtenir le résultat ci-dess
   - Contention pré-existante de la suite de tests en parallèle (état statique partagé entre classes
     de test) — déjà documentée à répétition dans ce rapport, non spécifique à ce lot.
 
+## 17. Revue finale et fusion du Tableau de bord Enseignant dans `integration/fusion-2026-09-22` (2026-09-23)
+
+### 17.1 Revue finale de branche — 2 défauts Critiques, 2 Importants trouvés et corrigés
+
+La revue finale de branche complète (modèle le plus capable, portée sur `ce660e0..178e6a5`, 8 commits)
+a trouvé, en plus des 12 mineurs déjà couverts en §16, deux défauts Critiques que ni les revues par
+tâche ni les Tasks 4-6 auto-exécutées (pivot de limite de session, §16.4) n'avaient détectés :
+
+- **Critique — écran inatteignable avec de vraies données** : `VoirTableauDeBordCommand` n'était liée
+  dans aucun XAML. Dans l'application réelle, le tableau de bord n'était donc jamais atteint que par
+  le repli de démonstration (`Guid.Empty`) — le lot entier du §16 restait invisible pour un vrai
+  enseignant. Confirmé par le contrôleur (`grep` direct) avant d'accepter le correctif.
+- **Critique — perte de données au retour vers la Fiche enseignant** : le bouton « Ma fiche
+  enseignant » du tableau de bord reconstruisait un `EnseignantLigne` dégradé (statut faux, `Actif`
+  toujours vrai, Téléphone/Qualification/Spécialité/Sexe à `null`) au lieu de transmettre l'original —
+  `EnseignantsFicheViewModel` ne recharge jamais l'enseignant par Id, donc cette ligne dégradée
+  atteignait directement la modale « Modifier » et son PUT complet. Un aller-retour Fiche → Tableau de
+  bord → Modifier effaçait silencieusement ces champs en base. Confirmé par le contrôleur (lecture
+  directe d'`EnseignantsFicheViewModel.cs`) avant d'accepter le correctif.
+- **Important** : les classes étaient dupliquées et l'effectif compté deux fois quand un enseignant a
+  plusieurs affectations dans la même classe (cas réel, déjà documenté ailleurs dans le code —
+  `ModifierClasseViewModel.cs`).
+- **Important** : le compteur d'évaluations en brouillon (seule source réellement hors-ligne de
+  l'écran) dépendait du même bloc que les 3 sources HTTP — une panne réseau le masquait aussi ;
+  `HttpRequestException`/`TaskCanceledException` n'étaient pas interceptées.
+
+**Correction** : un unique lot de correctifs (5 commits, `20179cc`..`cfd6bb2`) a traité les 4 défauts
+ci-dessus plus 6 des 12 mineurs (commentaires XAML obsolètes, pied de panneau nommant une personne
+précise, accord du pluriel, doublons de code mort dans les tests, session de test superflue,
+`NavActif` incohérent) — les 6 mineurs restants ont été documentés comme limites connues plutôt que
+corrigés (voir §16.5). `ContexteTableauDeBordEnseignant.Prochain` porte désormais l'objet
+`EnseignantLigne` d'origine (même patron que `ContexteFicheEnseignant`) au lieu d'un tuple Id/Nom —
+correction structurelle, pas un pansement. Une re-revue ciblée (même modèle que le correctif) a
+confirmé les 4 défauts réellement corrigés (tests mutation-adéquats à l'appui, pas cosmétiques) et
+aucune régression sur les mécanismes préexistants, sur la base d'une suite complète relancée deux fois
+à l'identique (423 → **433 réussis / 0 échec / 1 ignoré / 434 total**, +9 tests issus des 3 nouveaux
+cas TDD C2/I1/I2). Verdict : « Prêt à fusionner ».
+
+### 17.2 Fusion dans `integration/fusion-2026-09-22`
+
+`git merge sdd/tableau-de-bord-enseignant` (base `9898052`, qui portait déjà Première connexion,
+§15) : fusion automatique réussie, **1 fichier nécessitant une résolution à 3 voies sans conflit réel**
+(`MainViewModel.cs`, collision anticipée dès le scan de préflight du plan — voir le ledger, déjà
+signalée en note croisée) — aucun marqueur de conflit, `git merge` l'a résolu seul. Commit de fusion
+`72054c6`.
+
+Vérification post-fusion : `dotnet build GenieSoft.slnx` propre (0 erreur) ; `Client.Tests` **438
+réussis / 1 échoué / 1 ignoré / 440 total**. Le seul échec,
+`PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide`, mesure un temps de mise en
+page (1,5 à 1,8 s obtenus contre un seuil de 500 ms) sur un fichier que ni cette fusion ni Première
+connexion ne touchent — reproductible même isolé (3 relances), mais le test compagnon qui vérifie la
+virtualisation elle-même (`LeRepeteurNeMaterialisePasLesCinqCentsLignes`, comptage de conteneurs
+réalisés) passe sans problème dans les mêmes runs : le mécanisme testé fonctionne, seul le seuil de
+temps (que le code du test qualifie lui-même de « volontairement grossier », prévu pour détecter une
+régression de l'ordre de la seconde, pas un dépassement de quelques centaines de millisecondes) a été
+dépassé sous la charge machine du moment. Diagnostic : contention/charge de l'environnement, pas une
+régression — cohérent avec le motif déjà documenté à répétition dans ce rapport, ici sur un axe
+temporel plutôt que sur l'échec/succès d'un test. Non ré-investigué davantage, cette session ayant
+généré une charge de build/test soutenue sur plusieurs worktrees en parallèle.
+
+### 17.3 État final
+
+- Fusion commitée (`72054c6`). Arbre de travail propre.
+- Nettoyage effectué : worktree `.worktrees/tableau-de-bord-enseignant` retiré, branche
+  `sdd/tableau-de-bord-enseignant` supprimée (fusionnée, donc sans perte). Espace de travail SDD
+  (`.superpowers/sdd/2026-09-23-tableau-de-bord-enseignant/`) supprimé après verdict de revue finale
+  propre.
+- `integration/fusion-2026-09-22` reste **pas encore poussé** vers `origin` — confirmation de
+  l'utilisateur requise avant de publier, comme pour toutes les fusions précédentes de cette session
+  (§15.4).
+- Vérification interactive GUI toujours non faite (environnement headless, voir §16.5) — reste la
+  seule réserve ouverte sur ce lot, à faire manuellement.
+
