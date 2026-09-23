@@ -257,4 +257,74 @@ public class TableauDeBordEnseignantViewModelTests
         }
     }
 
+    [Fact]
+    public async Task RegroupeLesAffectationsDupliqueesPourLaMemeClasse()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var affectations = new[]
+            {
+                // Deux affectations pour LA MÊME classe (ex. professeur
+                // principal + 2e matière) — la fausse ProfesseurPrincipal en
+                // premier prouve que le résultat vient bien d'un OU logique
+                // sur le groupe, pas juste du premier élément rencontré.
+                new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, MatiereId, AnneeScolaireId, null, null, false),
+                new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, Guid.NewGuid(), AnneeScolaireId, null, null, true),
+            };
+            var classes = new[]
+            {
+                new ClasseApiDto(ClasseAId, "3ème A", Guid.NewGuid(), null, AnneeScolaireId, 40, CycleApi.College, TypeEnseignementApi.General, "Salle 7"),
+            };
+            var inscriptions = new List<InscriptionApiDto>();
+            for (var i = 0; i < 40; i++) inscriptions.Add(new InscriptionApiDto(Guid.NewGuid(), Guid.NewGuid(), AnneeScolaireId, ClasseAId, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive));
+
+            var vm = CreerViewModel(affectations, classes, inscriptions);
+            await AttendreChargementAsync(vm);
+
+            var classe = Assert.Single(vm.MesClasses);
+            Assert.Equal(40, vm.ElevesSuivisTotal);
+            Assert.True(classe.ProfesseurPrincipal);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteTableauDeBordEnseignant.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task NeCompteQueLesInscriptionsDeLAnneeScolaireDeLAffectation()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var autreAnneeScolaireId = Guid.NewGuid();
+            var affectations = new[]
+            {
+                new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, MatiereId, AnneeScolaireId, null, null, true),
+            };
+            var classes = new[]
+            {
+                new ClasseApiDto(ClasseAId, "3ème A", Guid.NewGuid(), null, AnneeScolaireId, 40, CycleApi.College, TypeEnseignementApi.General, "Salle 7"),
+            };
+            var inscriptions = new List<InscriptionApiDto>();
+            for (var i = 0; i < 40; i++) inscriptions.Add(new InscriptionApiDto(Guid.NewGuid(), Guid.NewGuid(), AnneeScolaireId, ClasseAId, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive));
+            // Même classe, mais une AUTRE année scolaire : ne doit PAS être
+            // compté dans l'effectif de l'affectation courante (mutation-style
+            // : retirer le filtre AnneeScolaireId ferait passer ce test à 65).
+            for (var i = 0; i < 25; i++) inscriptions.Add(new InscriptionApiDto(Guid.NewGuid(), Guid.NewGuid(), autreAnneeScolaireId, ClasseAId, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive));
+
+            var vm = CreerViewModel(affectations, classes, inscriptions);
+            await AttendreChargementAsync(vm);
+
+            var classe = Assert.Single(vm.MesClasses);
+            Assert.Equal(40, classe.EffectifEleves);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteTableauDeBordEnseignant.Prochain = null;
+        }
+    }
 }

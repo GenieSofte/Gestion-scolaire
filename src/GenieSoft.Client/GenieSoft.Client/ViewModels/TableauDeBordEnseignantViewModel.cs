@@ -116,15 +116,23 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
             var classesParId = tacheClasses.Result.ToDictionary(c => c.Id);
             var mesAffectations = tacheAffectations.Result.Where(a => a.EnseignantId == _enseignantId).ToList();
 
+            // Regroupement par ClasseId (pas par affectation) : un enseignant
+            // peut avoir plusieurs affectations pour la même classe (ex.
+            // professeur principal + 2e matière, ou changement de titulaire —
+            // voir ModifierClasseViewModel) sans quoi la classe serait
+            // dupliquée dans ClassesResumeAffiche et son effectif compté deux
+            // fois dans ElevesSuivisTotal.
             MesClasses.Clear();
-            foreach (var affectation in mesAffectations)
+            foreach (var groupe in mesAffectations.GroupBy(a => a.ClasseId))
             {
-                if (!classesParId.TryGetValue(affectation.ClasseId, out var classe)) continue;
+                if (!classesParId.TryGetValue(groupe.Key, out var classe)) continue;
 
+                var anneeScolaireId = groupe.First().AnneeScolaireId;
                 var effectif = tacheInscriptions.Result.Count(i =>
-                    i.ClasseId == affectation.ClasseId && i.AnneeScolaireId == affectation.AnneeScolaireId);
+                    i.ClasseId == groupe.Key && i.AnneeScolaireId == anneeScolaireId);
+                var estProfesseurPrincipal = groupe.Any(a => a.ProfesseurPrincipal);
 
-                MesClasses.Add(new ClasseEnseignantLigne(classe.Id, classe.Nom, classe.Salle, effectif, affectation.ProfesseurPrincipal));
+                MesClasses.Add(new ClasseEnseignantLigne(classe.Id, classe.Nom, classe.Salle, effectif, estProfesseurPrincipal));
             }
 
             OnPropertyChanged(nameof(ClassesResumeAffiche));
