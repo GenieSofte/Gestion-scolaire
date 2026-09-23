@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels;
+using GenieSoft.Client.ViewModels.Enseignants;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
@@ -56,7 +57,7 @@ public class TableauDeBordEnseignantViewModelTests
         IReadOnlyList<InscriptionApiDto> inscriptions, IReadOnlyList<CreneauEdtApiDto>? creneaux = null,
         IReadOnlyList<EvaluationApiDto>? evaluations = null)
     {
-        ContexteTableauDeBordEnseignant.Prochain = (EnseignantId, "Zeinabou Moussa");
+        ContexteTableauDeBordEnseignant.Prochain = new EnseignantLigne(EnseignantId, "Zeinabou", "Moussa", Guid.NewGuid(), true);
         return new TableauDeBordEnseignantViewModel(
             new FausseAffectations(affectations), new FaussesClasses(classes), new FaussesInscriptions(inscriptions),
             new FauxCreneaux(creneaux ?? []), new FaussesEvaluations(evaluations ?? []));
@@ -142,14 +143,22 @@ public class TableauDeBordEnseignantViewModelTests
         try
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = CreerViewModel([], [], []);
+            var ligneOrigine = new EnseignantLigne(EnseignantId, "Zeinabou", "Moussa", Guid.NewGuid(), true,
+                telephone: "90000000", qualification: "Licence", specialite: "Mathématiques");
+            ContexteTableauDeBordEnseignant.Prochain = ligneOrigine;
+            var vm = new TableauDeBordEnseignantViewModel(
+                new FausseAffectations([]), new FaussesClasses([]), new FaussesInscriptions([]),
+                new FauxCreneaux([]), new FaussesEvaluations([]));
             await AttendreChargementAsync(vm);
             string? ecranDemande = null;
             vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
 
             vm.VoirFicheEnseignantCommand.Execute(null);
 
-            Assert.NotNull(ContexteFicheEnseignant.Prochain);
+            // Même référence transmise, jamais reconstruite (C2) : preuve
+            // qu'aucun champ (Sexe/Telephone/Qualification/Specialite/
+            // StatutEnseignantId/Actif) n'est perdu au retour vers la Fiche.
+            Assert.Same(ligneOrigine, ContexteFicheEnseignant.Prochain);
             Assert.Equal("enseignants-fiche", ecranDemande);
         }
         finally
@@ -247,4 +256,5 @@ public class TableauDeBordEnseignantViewModelTests
             ContexteTableauDeBordEnseignant.Prochain = null;
         }
     }
+
 }

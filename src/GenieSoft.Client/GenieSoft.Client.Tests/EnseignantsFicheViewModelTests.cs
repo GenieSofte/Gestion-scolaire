@@ -98,9 +98,11 @@ public class EnseignantsFicheViewModelTests
 
             vm.VoirTableauDeBordCommand.Execute(null);
 
-            Assert.NotNull(ContexteTableauDeBordEnseignant.Prochain);
-            Assert.Equal(enseignant.Id, ContexteTableauDeBordEnseignant.Prochain.Value.EnseignantId);
-            Assert.Equal("Zeinabou Moussa", ContexteTableauDeBordEnseignant.Prochain.Value.EnseignantNom);
+            // Même référence transmise, jamais reconstruite (voir C2 du brief
+            // de revue finale) : un aller-retour Fiche -> Tableau de bord ->
+            // Modifier ne doit pas dégrader l'enseignant (StatutId/Actif/
+            // Telephone/Qualification/Specialite).
+            Assert.Same(enseignant, ContexteTableauDeBordEnseignant.Prochain);
             Assert.Equal("enseignants-tableau-de-bord", ecranDemande);
         }
         finally

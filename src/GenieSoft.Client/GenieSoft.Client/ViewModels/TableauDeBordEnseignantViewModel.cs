@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Enseignants;
 
 namespace GenieSoft.Client.ViewModels;
 
@@ -39,6 +40,7 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
     private readonly IInscriptionRepository _serviceInscriptions;
     private readonly ICreneauEdtRepository _serviceCreneaux;
     private readonly IEvaluationRepository _serviceEvaluations;
+    private readonly EnseignantLigne? _enseignant;
     private readonly Guid _enseignantId;
 
     public string NomAffiche { get; }
@@ -84,8 +86,9 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
         var contexte = ContexteTableauDeBordEnseignant.Prochain;
         ContexteTableauDeBordEnseignant.Prochain = null;
 
-        _enseignantId = contexte?.EnseignantId ?? Guid.Empty;
-        NomAffiche = contexte?.EnseignantNom ?? "Zeinabou Moussa";
+        _enseignant = contexte;
+        _enseignantId = contexte?.Id ?? Guid.Empty;
+        NomAffiche = contexte?.Nom ?? "Zeinabou Moussa";
 
         _ = ChargerAsync();
     }
@@ -159,8 +162,7 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
     private void VoirFicheEnseignant()
     {
         if (_enseignantId == Guid.Empty) return;
-        ContexteFicheEnseignant.Prochain = new GenieSoft.Client.ViewModels.Enseignants.EnseignantLigne(
-            _enseignantId, NomAffiche.Split(' ')[0], string.Join(' ', NomAffiche.Split(' ').Skip(1)), Guid.Empty, true);
+        ContexteFicheEnseignant.Prochain = _enseignant;
         NavigationDemandee?.Invoke(this, "enseignants-fiche");
     }
 

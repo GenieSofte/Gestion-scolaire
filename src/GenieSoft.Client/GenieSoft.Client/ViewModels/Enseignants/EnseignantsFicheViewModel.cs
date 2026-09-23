@@ -251,7 +251,7 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
     private void VoirTableauDeBord()
     {
         if (_enseignant is null) return;
-        ContexteTableauDeBordEnseignant.Prochain = (_enseignant.Id, _enseignant.Nom);
+        ContexteTableauDeBordEnseignant.Prochain = _enseignant;
         NavigationDemandee?.Invoke(this, "enseignants-tableau-de-bord");
     }
 
