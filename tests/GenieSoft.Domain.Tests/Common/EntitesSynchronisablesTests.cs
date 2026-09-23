@@ -28,4 +28,10 @@ public class EntitesSynchronisablesTests
         // synchronisable au sens de ce registre.
         Assert.Null(EntitesSynchronisables.ObtenirType("changementserveur"));
     }
+
+    [Fact]
+    public void EntitesSynchronisables_contient_Stage()
+    {
+        Assert.NotNull(EntitesSynchronisables.ObtenirType("stage"));
+    }
 }

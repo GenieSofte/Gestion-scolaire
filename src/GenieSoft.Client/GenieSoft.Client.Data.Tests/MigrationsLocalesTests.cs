@@ -180,13 +180,13 @@ public class MigrationsLocalesTests
             Assert.Equal(1, CompterColonne(chemin, "utilisateur", "doit_changer_mot_de_passe"));
             Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM utilisateur"));
             Assert.Equal(0, Scalaire<int>(chemin, "SELECT doit_changer_mot_de_passe FROM utilisateur"));
-            Assert.Equal(2, Scalaire<int>(chemin, "PRAGMA user_version"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
         }
         finally { Nettoyer(chemin); }
     }
 
     [Fact]
-    public void Base_a_la_version_1_monte_a_2_sans_rejouer_l_etape_1()
+    public void Base_a_la_version_1_monte_au_dernier_palier_sans_rejouer_l_etape_1()
     {
         var chemin = CheminTemporaire();
         try
@@ -202,7 +202,7 @@ public class MigrationsLocalesTests
             Assert.Equal(1, CompterColonne(chemin, "utilisateur", "doit_changer_mot_de_passe"));
             Assert.Equal(0, CompterColonne(chemin, "parametre_local", "Cle"));
             Assert.Equal(0, CompterColonne(chemin, "changement_sortant", "NbTentatives"));
-            Assert.Equal(2, Scalaire<int>(chemin, "PRAGMA user_version"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -275,7 +275,9 @@ public class MigrationsLocalesTests
 
     /// <summary>
     /// Le pré-contrôle ne doit pas court-circuiter une base en retard : une
-    /// version antérieure passe toujours par le verrou et applique ses étapes.
+    /// version antérieure passe toujours par le verrou et applique ses étapes
+    /// — ici la dernière en date (étape 3 : création de la table stage),
+    /// puisque DerniereVersion - 1 marque déjà les étapes 1 et 2 comme acquises.
     /// </summary>
     [Fact]
     public void Base_en_retard_applique_toujours_ses_etapes_malgre_le_pre_controle()
@@ -289,7 +291,38 @@ public class MigrationsLocalesTests
 
             AppliquerSurFichier(chemin);
 
-            Assert.Equal(1, CompterColonne(chemin, "utilisateur", "doit_changer_mot_de_passe"));
+            Assert.Equal(1, CompterColonne(chemin, "stage", "etablissement_id"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>
+    /// Simule une base locale créée avant que Stage ne rejoigne le registre
+    /// de synchronisation (Tâche 2) : EnsureCreated() sur une base neuve
+    /// crée déjà la table stage (le modèle courant la connaît), donc pour
+    /// représenter l'ancien état on la supprime après coup puis on recule
+    /// PRAGMA user_version pour forcer la ré-application de l'étape 3.
+    /// </summary>
+    [Fact]
+    public async Task Une_base_locale_existante_sans_la_table_stage_la_recoit_apres_Appliquer()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            contexte.Database.EnsureCreated();
+            MigrationsLocales.Appliquer(contexte);
+
+            await contexte.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS stage", TestContext.Current.CancellationToken);
+            // PRAGMA n'accepte pas de paramètre (même contrainte que dans MigrationsLocales.Appliquer) ;
+            // interpolation directe sûre ici, DerniereVersion est un entier interne.
+            await contexte.Database.ExecuteSqlRawAsync($"PRAGMA user_version = {MigrationsLocales.DerniereVersion - 1}", TestContext.Current.CancellationToken);
+
+            MigrationsLocales.Appliquer(contexte);
+
+            Assert.Equal(1, CompterColonne(chemin, "stage", "etablissement_id"));
+            Assert.Equal(1, CompterColonne(chemin, "stage", "est_supprime"));
             Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
         }
         finally { Nettoyer(chemin); }

@@ -98,18 +98,14 @@ public sealed class GenieSoftDbContext : DbContext
     /// ici, ont rejoint EntitesSynchronisables lors de la fusion avec le chantier de généralisation
     /// de la synchronisation (2026-09-22) — cette classe de leur boucle de configuration
     /// (OnModelCreating) les court-circuite déjà avant d'atteindre ce tableau, mais les laisser
-    /// listés ici en plus aurait été trompeur.</summary>
+    /// listés ici en plus aurait été trompeur. Stage, qui figurait initialement
+    /// ici (module Gestion des stages, 2026-09-21), a rejoint EntitesSynchronisables
+    /// lors du chantier de résistance au hors-ligne (2026-09-23) — la décision
+    /// initiale de l'exclure a été revue, la traçabilité fine de la synchro lui
+    /// est désormais nécessaire comme au reste du dossier élève.</summary>
     private static readonly Type[] EntitesArchivablesSansSynchronisation =
     [
         typeof(GenieSoft.Domain.Entities.GrilleTarifaire),
-        // Module Gestion des stages (2026-09-21) : CreneauEdt (même famille
-        // d'entité — relationnelle, pas roster/identité) n'a même pas encore
-        // d'archivage du tout (aucun DELETE côté Api) ; Stage en a un (créer/
-        // modifier/SUPPRIMER explicitement demandé), donc rejoint cette liste
-        // plutôt que EntitesSynchronisables — même raisonnement que la liste
-        // de référence ci-dessus : la traçabilité fine du moteur de
-        // synchronisation offline-first ne lui est pas nécessaire.
-        typeof(GenieSoft.Domain.Entities.Stage),
     ];
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

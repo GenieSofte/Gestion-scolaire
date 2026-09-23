@@ -6646,6 +6646,13 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
 
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
+
                     b.Property<string>("NomEntreprise")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -6665,6 +6672,14 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("NoteSur")
                         .HasColumnType("decimal(6,2)")
                         .HasColumnName("note_sur");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supprime_par_id");
 
                     b.Property<string>("TelephoneMaitreStage")
                         .HasMaxLength(30)

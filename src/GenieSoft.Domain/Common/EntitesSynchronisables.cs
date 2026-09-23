@@ -72,6 +72,7 @@ public static class EntitesSynchronisables
         typeof(JournalSynchronisation),
         typeof(JournalConflit),
         typeof(Appareil),
+        typeof(Stage),
     ];
 
     private static readonly Dictionary<string, Type> ParNomTable =
