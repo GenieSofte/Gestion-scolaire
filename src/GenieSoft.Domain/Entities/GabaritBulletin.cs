@@ -24,6 +24,7 @@ public sealed class GabaritBulletin : EntiteBase, IEntiteHybrideEtablissement
     {
         if (string.IsNullOrWhiteSpace(nom))
             throw new DomainException("Le nom du gabarit est obligatoire.");
+        Garde.Longueur(nom, 150, "Le nom du gabarit");
         if (systeme && etablissementId.HasValue)
             throw new DomainException("Un gabarit système ne peut pas appartenir à un établissement.");
         if (!systeme && !etablissementId.HasValue)

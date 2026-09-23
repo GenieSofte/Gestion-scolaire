@@ -43,4 +43,34 @@ public class TypeSanctionTests
     {
         Assert.Throws<DomainException>(() => new TypeSanction("AVERTISSEMENT", "Avertissement", systeme: false, etablissementId: null));
     }
+
+    [Fact]
+    public void Constructeur_accepte_un_code_de_exactement_50_caracteres()
+    {
+        var code = new string('a', 50);
+        var type = new TypeSanction(code, "Libelle", systeme: true, etablissementId: null);
+        Assert.Equal(code, type.Code);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_code_de_51_caracteres()
+    {
+        var code = new string('a', 51);
+        Assert.Throws<DomainException>(() => new TypeSanction(code, "Libelle", systeme: true, etablissementId: null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_libelle_de_exactement_150_caracteres()
+    {
+        var libelle = new string('a', 150);
+        var type = new TypeSanction("CODE", libelle, systeme: true, etablissementId: null);
+        Assert.Equal(libelle, type.Libelle);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_libelle_de_151_caracteres()
+    {
+        var libelle = new string('a', 151);
+        Assert.Throws<DomainException>(() => new TypeSanction("CODE", libelle, systeme: true, etablissementId: null));
+    }
 }

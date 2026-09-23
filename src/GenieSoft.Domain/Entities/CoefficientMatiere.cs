@@ -24,6 +24,7 @@ public sealed class CoefficientMatiere : EntiteEtablissement
             throw new DomainException("L'année scolaire est obligatoire.");
         if (coefficient <= 0)
             throw new DomainException("Le coefficient doit être strictement positif.");
+        Garde.Montant(coefficient, 5, 2, "Le coefficient");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

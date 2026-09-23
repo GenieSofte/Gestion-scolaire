@@ -35,6 +35,12 @@ public sealed class HistoriqueScolaire : EntiteEtablissement
             throw new DomainException("Le nom de l'établissement est obligatoire.");
         if (string.IsNullOrWhiteSpace(niveauClasse))
             throw new DomainException("Le niveau de classe est obligatoire.");
+        Garde.Longueur(anneeScolaire, 20, "L'année scolaire");
+        Garde.Longueur(nomEtablissement, 200, "Le nom de l'établissement");
+        Garde.Longueur(niveauClasse, 50, "Le niveau de classe");
+        if (moyenneGenerale.HasValue)
+            Garde.Montant(moyenneGenerale.Value, 5, 2, "La moyenne générale");
+        Garde.Longueur(decision, 200, "La décision");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

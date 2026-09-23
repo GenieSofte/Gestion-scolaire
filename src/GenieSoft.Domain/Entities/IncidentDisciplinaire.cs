@@ -33,6 +33,7 @@ public sealed class IncidentDisciplinaire : EntiteEtablissement
             throw new DomainException("L'élève est obligatoire.");
         if (typeIncidentId == Guid.Empty)
             throw new DomainException("Le type d'incident est obligatoire.");
+        Garde.Longueur(lieu, 200, "Le lieu");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

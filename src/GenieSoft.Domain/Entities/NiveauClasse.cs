@@ -17,6 +17,7 @@ public sealed class NiveauClasse : EntiteEtablissement
     {
         if (string.IsNullOrWhiteSpace(nom))
             throw new DomainException("Le nom du niveau de classe est obligatoire.");
+        Garde.Longueur(nom, 50, "Le nom du niveau de classe");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

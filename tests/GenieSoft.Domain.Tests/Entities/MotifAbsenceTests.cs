@@ -51,4 +51,34 @@ public class MotifAbsenceTests
     {
         Assert.Throws<DomainException>(() => new MotifAbsence("MALADIE", "Maladie", systeme: false, etablissementId: null));
     }
+
+    [Fact]
+    public void Constructeur_accepte_un_code_de_exactement_50_caracteres()
+    {
+        var code = new string('a', 50);
+        var motif = new MotifAbsence(code, "Maladie", systeme: true, etablissementId: null);
+        Assert.Equal(code, motif.Code);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_code_de_51_caracteres()
+    {
+        var code = new string('a', 51);
+        Assert.Throws<DomainException>(() => new MotifAbsence(code, "Maladie", systeme: true, etablissementId: null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_libelle_de_exactement_150_caracteres()
+    {
+        var libelle = new string('a', 150);
+        var motif = new MotifAbsence("MALADIE", libelle, systeme: true, etablissementId: null);
+        Assert.Equal(libelle, motif.Libelle);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_libelle_de_151_caracteres()
+    {
+        var libelle = new string('a', 151);
+        Assert.Throws<DomainException>(() => new MotifAbsence("MALADIE", libelle, systeme: true, etablissementId: null));
+    }
 }

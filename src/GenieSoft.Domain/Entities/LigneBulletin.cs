@@ -27,6 +27,14 @@ public sealed class LigneBulletin : EntiteEtablissement
             throw new DomainException("Le bulletin est obligatoire.");
         if (string.IsNullOrWhiteSpace(nomMatiere))
             throw new DomainException("Le nom de la matière est obligatoire.");
+        Garde.Longueur(nomMatiere, 150, "Le nom de la matière");
+        Garde.Longueur(nomEnseignant, 200, "Le nom de l'enseignant");
+        if (coefficient.HasValue)
+            Garde.Montant(coefficient.Value, 5, 2, "Le coefficient");
+        if (moyenneEleve.HasValue)
+            Garde.Montant(moyenneEleve.Value, 5, 2, "La moyenne de l'élève");
+        if (moyenneClasse.HasValue)
+            Garde.Montant(moyenneClasse.Value, 5, 2, "La moyenne de la classe");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

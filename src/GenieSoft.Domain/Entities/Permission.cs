@@ -21,6 +21,9 @@ public sealed class Permission : EntiteBase
             throw new DomainException("Le module de la permission est obligatoire.");
         if (string.IsNullOrWhiteSpace(action))
             throw new DomainException("L'action de la permission est obligatoire.");
+        Garde.Longueur(module, 50, "Le module");
+        Garde.Longueur(action, 50, "L'action");
+        Garde.Longueur(portee, 50, "La portée");
 
         Id = Guid.NewGuid();
         Module = module;

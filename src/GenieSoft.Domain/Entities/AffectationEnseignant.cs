@@ -35,6 +35,10 @@ public sealed class AffectationEnseignant : EntiteEtablissement
             throw new DomainException("La matière est obligatoire.");
         if (anneeScolaireId == Guid.Empty)
             throw new DomainException("L'année scolaire est obligatoire.");
+        if (coefficient.HasValue)
+            Garde.Montant(coefficient.Value, 5, 2, "Le coefficient");
+        if (heuresParSemaine.HasValue)
+            Garde.Montant(heuresParSemaine.Value, 5, 2, "Les heures par semaine");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

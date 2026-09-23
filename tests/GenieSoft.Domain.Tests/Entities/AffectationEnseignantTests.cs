@@ -49,4 +49,44 @@ public class AffectationEnseignantTests
         Assert.Throws<DomainException>(() => new AffectationEnseignant(etablissementId, valide, valide, Guid.Empty, valide));
         Assert.Throws<DomainException>(() => new AffectationEnseignant(etablissementId, valide, valide, valide, Guid.Empty));
     }
+
+    [Theory]
+    [InlineData(999.99)]
+    [InlineData(-999.99)]
+    public void Constructeur_accepte_coefficient_a_la_limite_decimal_5_2(decimal valeur)
+    {
+        var affectation = new AffectationEnseignant(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), coefficient: valeur);
+
+        Assert.Equal(valeur, affectation.Coefficient);
+    }
+
+    [Theory]
+    [InlineData(1000.00)]
+    [InlineData(-1000.00)]
+    public void Constructeur_refuse_coefficient_au_dela_de_la_limite_decimal_5_2(decimal valeur)
+    {
+        Assert.Throws<DomainException>(() => new AffectationEnseignant(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), coefficient: valeur));
+    }
+
+    [Theory]
+    [InlineData(999.99)]
+    [InlineData(-999.99)]
+    public void Constructeur_accepte_heures_par_semaine_a_la_limite_decimal_5_2(decimal valeur)
+    {
+        var affectation = new AffectationEnseignant(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), heuresParSemaine: valeur);
+
+        Assert.Equal(valeur, affectation.HeuresParSemaine);
+    }
+
+    [Theory]
+    [InlineData(1000.00)]
+    [InlineData(-1000.00)]
+    public void Constructeur_refuse_heures_par_semaine_au_dela_de_la_limite_decimal_5_2(decimal valeur)
+    {
+        Assert.Throws<DomainException>(() => new AffectationEnseignant(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), heuresParSemaine: valeur));
+    }
 }

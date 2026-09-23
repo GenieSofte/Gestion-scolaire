@@ -18,6 +18,8 @@ public sealed class BaremeNotation : EntiteBase, IEntiteHybrideEtablissement
     {
         if (noteMaximale <= 0)
             throw new DomainException("La note maximale doit être strictement positive.");
+        Garde.Montant(noteMaximale, 5, 2, "La note maximale");
+        Garde.Longueur(regleArrondi, 20, "La règle d'arrondi");
         if (systeme && etablissementId.HasValue)
             throw new DomainException("Un barème de notation système ne peut pas appartenir à un établissement.");
         if (!systeme && !etablissementId.HasValue)

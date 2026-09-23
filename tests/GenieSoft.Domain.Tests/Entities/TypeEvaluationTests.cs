@@ -30,6 +30,36 @@ public class TypeEvaluationTests
     }
 
     [Fact]
+    public void Constructeur_accepte_un_code_de_exactement_50_caracteres()
+    {
+        var code = new string('a', 50);
+        var type = new TypeEvaluation(code, "Libelle", systeme: true, etablissementId: null);
+        Assert.Equal(code, type.Code);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_code_de_51_caracteres()
+    {
+        var code = new string('a', 51);
+        Assert.Throws<DomainException>(() => new TypeEvaluation(code, "Libelle", systeme: true, etablissementId: null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_libelle_de_exactement_100_caracteres()
+    {
+        var libelle = new string('a', 100);
+        var type = new TypeEvaluation("CODE", libelle, systeme: true, etablissementId: null);
+        Assert.Equal(libelle, type.Libelle);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_libelle_de_101_caracteres()
+    {
+        var libelle = new string('a', 101);
+        Assert.Throws<DomainException>(() => new TypeEvaluation("CODE", libelle, systeme: true, etablissementId: null));
+    }
+
+    [Fact]
     public void Modifier_met_a_jour_le_code_et_le_libelle_d_un_type_personnalise()
     {
         var etablissementId = Guid.NewGuid();

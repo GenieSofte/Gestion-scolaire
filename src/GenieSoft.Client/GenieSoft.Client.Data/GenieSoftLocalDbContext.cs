@@ -33,6 +33,7 @@ namespace GenieSoft.Client.Data;
 /// </summary>
 public sealed class GenieSoftLocalDbContext : DbContext
 {
+    public DbSet<ParametreLocal> ParametresLocaux => Set<ParametreLocal>();
     public DbSet<Eleve> Eleves => Set<Eleve>();
     public DbSet<Utilisateur> Utilisateurs => Set<Utilisateur>();
     public DbSet<Role> Roles => Set<Role>();
@@ -132,9 +133,10 @@ public sealed class GenieSoftLocalDbContext : DbContext
     /// ServiceAuthentification pour la mise en cache du jeton).</summary>
     public static GenieSoftLocalDbContext OuvrirBaseParDefaut()
     {
-        var chemin = Path.Combine(AppContext.BaseDirectory, "geniesoft-local.db");
+        var chemin = Path.Combine(DossierDonneesLocal.Resoudre(), "geniesoft-local.db");
         var contexte = new GenieSoftLocalDbContext(CreerOptions(chemin));
         contexte.Database.EnsureCreated();
+        MigrationsLocales.Appliquer(contexte);
         return contexte;
     }
 
@@ -216,6 +218,16 @@ public sealed class GenieSoftLocalDbContext : DbContext
             builder.Property(c => c.HorodatagesChampsJson).IsRequired();
             builder.Property(c => c.DateEnregistrement).IsRequired();
             builder.Property(c => c.EstEnvoye).IsRequired();
+            builder.Property(c => c.NbTentatives).IsRequired().HasDefaultValue(0);
+            builder.Property(c => c.EnQuarantaine).IsRequired().HasDefaultValue(false);
+            builder.HasIndex(c => new { c.EstEnvoye, c.EnQuarantaine })
+                .HasDatabaseName("IX_changement_sortant_EstEnvoye_EnQuarantaine");
+        });
+        modelBuilder.Entity<ParametreLocal>(builder =>
+        {
+            builder.ToTable("parametre_local");
+            builder.HasKey(p => p.Cle);
+            builder.Property(p => p.Valeur).IsRequired();
         });
         modelBuilder.Entity<SessionAuthentificationLocale>(builder =>
         {

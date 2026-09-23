@@ -120,23 +120,80 @@ public class UtilisateurTests
     }
 
     [Fact]
-    public void ChangerMotDePasse_remplace_le_hash_et_incremente_la_version()
+    public void Un_nouvel_utilisateur_n_a_pas_a_changer_son_mot_de_passe()
     {
-        var utilisateur = CreerUtilisateur();
-        var versionInitiale = utilisateur.Version;
-
-        utilisateur.ChangerMotDePasse("nouveau-hash", Maintenant);
-
-        Assert.Equal("nouveau-hash", utilisateur.MotDePasseHash);
-        Assert.Equal(versionInitiale + 1, utilisateur.Version);
+        Assert.False(CreerUtilisateur().DoitChangerMotDePasse);
     }
 
     [Fact]
-    public void ChangerMotDePasse_refuse_un_hash_vide()
+    public void ChangerMotDePasse_remet_a_zero_les_echecs_et_le_verrou()
     {
         var utilisateur = CreerUtilisateur();
+        for (var i = 0; i < 4; i++)
+            utilisateur.EnregistrerEchecConnexion(Maintenant, seuilTentatives: 5, dureeVerrouillage: TimeSpan.FromMinutes(15));
 
-        Assert.Throws<DomainException>(() => utilisateur.ChangerMotDePasse("", Maintenant));
+        utilisateur.ChangerMotDePasse("nouveau-hash", Maintenant);
+
+        Assert.Equal(0, utilisateur.TentativesEchec);
+        Assert.Null(utilisateur.VerrouilleJusquA);
+    }
+
+    [Fact]
+    public void ChangerMotDePasse_remplace_le_hash_et_leve_l_obligation()
+    {
+        var utilisateur = CreerUtilisateur();
+        utilisateur.ReinitialiserMotDePasse("hash-temporaire", Maintenant);
+        var version = utilisateur.Version;
+
+        utilisateur.ChangerMotDePasse("nouveau-hash", Maintenant.AddMinutes(1));
+
+        Assert.Equal("nouveau-hash", utilisateur.MotDePasseHash);
+        Assert.False(utilisateur.DoitChangerMotDePasse);
+        Assert.Equal(version + 1, utilisateur.Version);
+        Assert.Equal(Maintenant.AddMinutes(1), utilisateur.DateModification);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public void ChangerMotDePasse_refuse_un_hash_vide(string? hash)
+    {
+        Assert.Throws<DomainException>(() => CreerUtilisateur().ChangerMotDePasse(hash!, Maintenant));
+    }
+
+    [Fact]
+    public void ChangerMotDePasse_refuse_le_meme_hash_que_l_actuel()
+    {
+        Assert.Throws<DomainException>(() => CreerUtilisateur().ChangerMotDePasse("hash-fictif", Maintenant));
+    }
+
+    [Fact]
+    public void ReinitialiserMotDePasse_impose_le_changement_et_deverrouille_le_compte()
+    {
+        var utilisateur = CreerUtilisateur();
+        for (var i = 0; i < 5; i++)
+            utilisateur.EnregistrerEchecConnexion(Maintenant, seuilTentatives: 5, dureeVerrouillage: TimeSpan.FromMinutes(15));
+        var version = utilisateur.Version;
+
+        utilisateur.ReinitialiserMotDePasse("hash-temporaire", Maintenant);
+
+        Assert.Equal("hash-temporaire", utilisateur.MotDePasseHash);
+        Assert.True(utilisateur.DoitChangerMotDePasse);
+        Assert.Equal(0, utilisateur.TentativesEchec);
+        Assert.Null(utilisateur.VerrouilleJusquA);
+        Assert.False(utilisateur.EstVerrouille(Maintenant));
+        Assert.Equal(version + 1, utilisateur.Version);
+        Assert.Equal(Maintenant, utilisateur.DateModification);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData(null)]
+    public void ReinitialiserMotDePasse_refuse_un_hash_vide(string? hash)
+    {
+        Assert.Throws<DomainException>(() => CreerUtilisateur().ReinitialiserMotDePasse(hash!, Maintenant));
     }
 
     [Fact]

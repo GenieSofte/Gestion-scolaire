@@ -33,6 +33,21 @@ public class FiliereTests
     }
 
     [Fact]
+    public void Constructeur_accepte_un_nom_de_exactement_150_caracteres()
+    {
+        var nom = new string('a', 150);
+        var filiere = new Filiere(Guid.NewGuid(), nom, Guid.NewGuid());
+        Assert.Equal(nom, filiere.Nom);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_de_151_caracteres()
+    {
+        var nom = new string('a', 151);
+        Assert.Throws<DomainException>(() => new Filiere(Guid.NewGuid(), nom, Guid.NewGuid()));
+    }
+
+    [Fact]
     public void Modifier_met_a_jour_le_nom_sans_toucher_le_type_filiere()
     {
         var typeFiliereId = Guid.NewGuid();

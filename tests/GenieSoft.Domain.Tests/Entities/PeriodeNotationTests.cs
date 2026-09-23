@@ -64,6 +64,25 @@ public class PeriodeNotationTests
     }
 
     [Fact]
+    public void Constructeur_accepte_un_nom_de_exactement_50_caracteres()
+    {
+        var debut = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+        var fin = new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc);
+        var nom = new string('a', 50);
+        var periode = new PeriodeNotation(Guid.NewGuid(), Guid.NewGuid(), nom, debut, fin);
+        Assert.Equal(nom, periode.Nom);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nom_de_51_caracteres()
+    {
+        var debut = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+        var fin = new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc);
+        var nom = new string('a', 51);
+        Assert.Throws<DomainException>(() => new PeriodeNotation(Guid.NewGuid(), Guid.NewGuid(), nom, debut, fin));
+    }
+
+    [Fact]
     public void Modifier_met_a_jour_le_nom_et_les_dates()
     {
         var periode = new PeriodeNotation(Guid.NewGuid(), Guid.NewGuid(), "1er trimestre",

@@ -41,6 +41,7 @@ public sealed class CreneauEdt : EntiteEtablissement
             throw new DomainException("Le jour de la semaine doit être compris entre 1 et 7.");
         if (heureFin <= heureDebut)
             throw new DomainException("L'heure de fin doit être postérieure à l'heure de début.");
+        Garde.Longueur(salle, 100, "La salle");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;
@@ -65,6 +66,7 @@ public sealed class CreneauEdt : EntiteEtablissement
             throw new DomainException("Le jour de la semaine doit être compris entre 1 et 7.");
         if (heureFin <= heureDebut)
             throw new DomainException("L'heure de fin doit être postérieure à l'heure de début.");
+        Garde.Longueur(salle, 100, "La salle");
 
         MatiereId = matiereId;
         EnseignantId = enseignantId;

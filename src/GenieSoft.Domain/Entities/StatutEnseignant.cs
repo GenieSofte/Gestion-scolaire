@@ -24,6 +24,8 @@ public sealed class StatutEnseignant : EntiteBase, IEntiteHybrideEtablissement
             throw new DomainException("Un statut enseignant système ne peut pas appartenir à un établissement.");
         if (!systeme && !etablissementId.HasValue)
             throw new DomainException("Un statut enseignant personnalisé doit appartenir à un établissement.");
+        Garde.Longueur(code, 50, "Le code du statut enseignant");
+        Garde.Longueur(libelle, 100, "Le libellé du statut enseignant");
 
         Id = Guid.NewGuid();
         Code = code;

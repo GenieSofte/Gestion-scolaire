@@ -50,6 +50,8 @@ public sealed class Sanction : EntiteEtablissement
 
     public void ChangerStatut(StatutSanction nouveauStatut, DateTime maintenant, Guid? validePar = null, string? motifAnnulation = null)
     {
+        Garde.Longueur(motifAnnulation, 500, "Le motif d'annulation");
+
         Statut = nouveauStatut;
 
         if (nouveauStatut == StatutSanction.Validee)

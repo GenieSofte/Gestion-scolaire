@@ -39,4 +39,64 @@ public class SyntheseFinanciereEleveTests
         Assert.Equal(0m, synthese.SoldeRestant);
         Assert.Equal(StatutPaiementEleve.Solde, synthese.StatutPaiement);
     }
+
+    [Fact]
+    public void Constructeur_accepte_un_total_du_de_exactement_9999999999_99()
+    {
+        var synthese = new SyntheseFinanciereEleve(Guid.NewGuid(), Guid.NewGuid(), 9_999_999_999.99m, 0m, 9_999_999_999.99m, StatutPaiementEleve.AJour);
+        Assert.Equal(9_999_999_999.99m, synthese.TotalDu);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_total_du_trop_grand()
+    {
+        Assert.Throws<DomainException>(() => new SyntheseFinanciereEleve(Guid.NewGuid(), Guid.NewGuid(), 10_000_000_000m, 0m, 0m, StatutPaiementEleve.AJour));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_total_paye_de_exactement_9999999999_99()
+    {
+        var synthese = new SyntheseFinanciereEleve(Guid.NewGuid(), Guid.NewGuid(), 9_999_999_999.99m, 9_999_999_999.99m, 0m, StatutPaiementEleve.Solde);
+        Assert.Equal(9_999_999_999.99m, synthese.TotalPaye);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_total_paye_trop_grand()
+    {
+        Assert.Throws<DomainException>(() => new SyntheseFinanciereEleve(Guid.NewGuid(), Guid.NewGuid(), 0m, 10_000_000_000m, 0m, StatutPaiementEleve.AJour));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_solde_restant_de_exactement_9999999999_99()
+    {
+        var synthese = new SyntheseFinanciereEleve(Guid.NewGuid(), Guid.NewGuid(), 9_999_999_999.99m, 0m, 9_999_999_999.99m, StatutPaiementEleve.AJour);
+        Assert.Equal(9_999_999_999.99m, synthese.SoldeRestant);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_solde_restant_trop_grand()
+    {
+        Assert.Throws<DomainException>(() => new SyntheseFinanciereEleve(Guid.NewGuid(), Guid.NewGuid(), 0m, 0m, 10_000_000_000m, StatutPaiementEleve.AJour));
+    }
+
+    [Fact]
+    public void Recalculer_refuse_un_total_du_trop_grand()
+    {
+        var synthese = new SyntheseFinanciereEleve(Guid.NewGuid(), Guid.NewGuid(), 0m, 0m, 0m, StatutPaiementEleve.AJour);
+        Assert.Throws<DomainException>(() => synthese.Recalculer(10_000_000_000m, 0m, 0m, StatutPaiementEleve.AJour, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Recalculer_refuse_un_total_paye_trop_grand()
+    {
+        var synthese = new SyntheseFinanciereEleve(Guid.NewGuid(), Guid.NewGuid(), 0m, 0m, 0m, StatutPaiementEleve.AJour);
+        Assert.Throws<DomainException>(() => synthese.Recalculer(0m, 10_000_000_000m, 0m, StatutPaiementEleve.AJour, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Recalculer_refuse_un_solde_restant_trop_grand()
+    {
+        var synthese = new SyntheseFinanciereEleve(Guid.NewGuid(), Guid.NewGuid(), 0m, 0m, 0m, StatutPaiementEleve.AJour);
+        Assert.Throws<DomainException>(() => synthese.Recalculer(0m, 0m, 10_000_000_000m, StatutPaiementEleve.AJour, DateTime.UtcNow));
+    }
 }

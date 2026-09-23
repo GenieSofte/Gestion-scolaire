@@ -24,6 +24,8 @@ public sealed class MotifAbsence : EntiteBase, IEntiteHybrideEtablissement
             throw new DomainException("Un motif d'absence système ne peut pas appartenir à un établissement.");
         if (!systeme && !etablissementId.HasValue)
             throw new DomainException("Un motif d'absence personnalisé doit appartenir à un établissement.");
+        Garde.Longueur(code, 50, "Le code");
+        Garde.Longueur(libelle, 150, "Le libellé");
 
         Id = Guid.NewGuid();
         Code = code;

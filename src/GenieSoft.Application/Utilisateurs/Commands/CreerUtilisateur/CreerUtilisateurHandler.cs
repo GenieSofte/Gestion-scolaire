@@ -1,4 +1,6 @@
+using System.Text.Json;
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
@@ -9,12 +11,14 @@ public sealed class CreerUtilisateurHandler : IRequestHandler<CreerUtilisateurCo
 {
     private readonly IUtilisateurRepository _utilisateurs;
     private readonly IPasswordHasher _hasher;
+    private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
 
-    public CreerUtilisateurHandler(IUtilisateurRepository utilisateurs, IPasswordHasher hasher, IUnitOfWork uow)
+    public CreerUtilisateurHandler(IUtilisateurRepository utilisateurs, IPasswordHasher hasher, IJournalAuditRepository journalAudit, IUnitOfWork uow)
     {
         _utilisateurs = utilisateurs;
         _hasher = hasher;
+        _journalAudit = journalAudit;
         _uow = uow;
     }
 
@@ -31,6 +35,16 @@ public sealed class CreerUtilisateurHandler : IRequestHandler<CreerUtilisateurCo
             request.NomComplet);
 
         _utilisateurs.Ajouter(utilisateur);
+
+        if (request.CreePar is { } creePar && creePar != Guid.Empty)
+        {
+            var maintenant = DateTime.UtcNow;
+            var nouvellesValeurs = JsonSerializer.Serialize(new { request.NomUtilisateur, request.NomComplet });
+            _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
+                request.EtablissementId, creePar, ActionsAudit.Creation, maintenant,
+                ModulesAudit.Utilisateur, nameof(Utilisateur), utilisateur.Id, null, nouvellesValeurs));
+        }
+
         await _uow.EnregistrerAsync(ct);
 
         return utilisateur.Id;

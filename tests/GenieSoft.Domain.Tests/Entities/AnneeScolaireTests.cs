@@ -41,6 +41,28 @@ public class AnneeScolaireTests
     }
 
     [Fact]
+    public void Constructeur_accepte_un_libelle_de_exactement_50_caracteres()
+    {
+        var debut = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+        var fin = new DateTime(2027, 6, 30, 0, 0, 0, DateTimeKind.Utc);
+        var libelle = new string('a', 50);
+
+        var annee = new AnneeScolaire(Guid.NewGuid(), libelle, debut, fin);
+
+        Assert.Equal(libelle, annee.Libelle);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_libelle_de_51_caracteres()
+    {
+        var debut = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+        var fin = new DateTime(2027, 6, 30, 0, 0, 0, DateTimeKind.Utc);
+        var libelle = new string('a', 51);
+
+        Assert.Throws<DomainException>(() => new AnneeScolaire(Guid.NewGuid(), libelle, debut, fin));
+    }
+
+    [Fact]
     public void Constructeur_normalise_les_dates_en_kind_utc_quel_que_soit_le_kind_recu()
     {
         var debut = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Unspecified);

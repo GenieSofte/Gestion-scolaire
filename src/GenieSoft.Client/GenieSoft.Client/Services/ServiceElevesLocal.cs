@@ -45,21 +45,28 @@ public sealed class ServiceElevesLocal : IEleveRepository
     }
 
     /// <summary>
-    /// Miroir local de ChangerStatutEleveHandler (Application), simplifié :
-    /// change le statut et sauvegarde, sans écrire d'entrée
-    /// HistoriqueStatutEleve — aucun repository local équivalent n'existe
-    /// encore côté client (lot 3a n'a câblé qu'Élèves Liste + Nouveau).
-    /// Point de vigilance documenté : câbler l'historique de statut avant
-    /// de considérer ce chemin fonctionnellement complet.
+    /// Miroir local de ChangerStatutEleveHandler (Application) : change le
+    /// statut et écrit l'entrée HistoriqueStatutEleve (codes ancien/nouveau)
+    /// dans la même sauvegarde, donc dans la même transaction que l'outbox.
     /// </summary>
     public async Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct)
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalEleveRepository(contexte);
-        var eleve = await repository.ObtenirParIdAsync(eleveId, ConfigurationClient.Actuelle.EtablissementId, ct)
+        var statuts = new LocalStatutEleveRepository(contexte);
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+        var eleve = await repository.ObtenirParIdAsync(eleveId, etablissementId, ct)
             ?? throw new DomainException("Élève introuvable.");
 
-        eleve.ChangerStatut(nouveauStatutId, DateTime.UtcNow);
+        var ancien = await statuts.ObtenirParIdAsync(eleve.StatutEleveId, ct)
+            ?? throw new DomainException("Statut introuvable.");
+        var nouveau = await statuts.ObtenirParIdAsync(nouveauStatutId, ct)
+            ?? throw new DomainException("Statut introuvable.");
+
+        var maintenant = DateTime.UtcNow;
+        eleve.ChangerStatut(nouveauStatutId, maintenant);
+        contexte.HistoriquesStatutsEleves.Add(new HistoriqueStatutEleve(
+            etablissementId, eleveId, ancien.Code, nouveau.Code, maintenant, SessionUtilisateur.UtilisateurId));
         await contexte.SaveChangesAsync(ct);
     }
 

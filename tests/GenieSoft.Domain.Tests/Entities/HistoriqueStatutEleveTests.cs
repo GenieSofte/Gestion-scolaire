@@ -45,4 +45,34 @@ public class HistoriqueStatutEleveTests
     {
         Assert.Throws<DomainException>(() => new HistoriqueStatutEleve(Guid.NewGuid(), Guid.NewGuid(), ancienStatut, nouveauStatut, DateTime.UtcNow));
     }
+
+    [Fact]
+    public void Constructeur_accepte_un_ancien_statut_de_exactement_50_caracteres()
+    {
+        var valeur = new string('a', 50);
+        var entree = new HistoriqueStatutEleve(Guid.NewGuid(), Guid.NewGuid(), valeur, "SUSPENDU", DateTime.UtcNow);
+        Assert.Equal(valeur, entree.AncienStatut);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_ancien_statut_de_51_caracteres()
+    {
+        var valeur = new string('a', 51);
+        Assert.Throws<DomainException>(() => new HistoriqueStatutEleve(Guid.NewGuid(), Guid.NewGuid(), valeur, "SUSPENDU", DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_nouveau_statut_de_exactement_50_caracteres()
+    {
+        var valeur = new string('a', 50);
+        var entree = new HistoriqueStatutEleve(Guid.NewGuid(), Guid.NewGuid(), "INSCRIT", valeur, DateTime.UtcNow);
+        Assert.Equal(valeur, entree.NouveauStatut);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_nouveau_statut_de_51_caracteres()
+    {
+        var valeur = new string('a', 51);
+        Assert.Throws<DomainException>(() => new HistoriqueStatutEleve(Guid.NewGuid(), Guid.NewGuid(), "INSCRIT", valeur, DateTime.UtcNow));
+    }
 }

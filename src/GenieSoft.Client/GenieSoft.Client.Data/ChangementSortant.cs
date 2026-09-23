@@ -35,4 +35,29 @@ public sealed class ChangementSortant
     }
 
     public void MarquerEnvoye() => EstEnvoye = true;
+
+    /// <summary>Nombre d'envois rejetés par le serveur pour ce changement.</summary>
+    public int NbTentatives { get; private set; }
+
+    public string? DerniereErreur { get; private set; }
+
+    /// <summary>Un changement en quarantaine n'est plus renvoyé automatiquement.</summary>
+    public bool EnQuarantaine { get; private set; }
+
+    public DateTime? DateQuarantaine { get; private set; }
+
+    /// <summary>
+    /// Enregistre un rejet ; à <paramref name="maxTentatives"/> tentatives
+    /// (ou plus), le changement passe en quarantaine.
+    /// </summary>
+    public void EnregistrerRejet(string motif, int maxTentatives)
+    {
+        NbTentatives++;
+        DerniereErreur = motif;
+        if (NbTentatives >= maxTentatives && !EnQuarantaine)
+        {
+            EnQuarantaine = true;
+            DateQuarantaine = DateTime.UtcNow;
+        }
+    }
 }

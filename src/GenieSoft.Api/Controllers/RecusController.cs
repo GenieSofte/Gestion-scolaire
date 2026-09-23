@@ -41,7 +41,7 @@ public sealed class RecusController : ControllerBase
     [RequierPermission("recu.annuler")]
     public async Task<IActionResult> Annuler(Guid id, AnnulerRecuRequeteApi requete, CancellationToken ct)
     {
-        var commande = new AnnulerRecuCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.MotifAnnulation);
+        var commande = new AnnulerRecuCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.MotifAnnulation, _utilisateurCourant.UtilisateurId);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }

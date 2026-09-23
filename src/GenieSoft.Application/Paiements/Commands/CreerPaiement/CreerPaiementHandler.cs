@@ -1,5 +1,7 @@
+using System.Text.Json;
 using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Application.SynthesesFinancieres;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
@@ -14,11 +16,13 @@ public sealed class CreerPaiementHandler : IRequestHandler<CreerPaiementCommand,
     private readonly IEleveRepository _eleves;
     private readonly IModePaiementRepository _modesPaiement;
     private readonly ISyntheseFinanciereEleveRepository _syntheses;
+    private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
 
     public CreerPaiementHandler(
         IPaiementRepository paiements, IRecuRepository recus, IEcheancierRepository echeanciers, IEleveRepository eleves,
-        IModePaiementRepository modesPaiement, ISyntheseFinanciereEleveRepository syntheses, IUnitOfWork uow)
+        IModePaiementRepository modesPaiement, ISyntheseFinanciereEleveRepository syntheses, IJournalAuditRepository journalAudit,
+        IUnitOfWork uow)
     {
         _paiements = paiements;
         _recus = recus;
@@ -26,6 +30,7 @@ public sealed class CreerPaiementHandler : IRequestHandler<CreerPaiementCommand,
         _eleves = eleves;
         _modesPaiement = modesPaiement;
         _syntheses = syntheses;
+        _journalAudit = journalAudit;
         _uow = uow;
     }
 
@@ -57,6 +62,19 @@ public sealed class CreerPaiementHandler : IRequestHandler<CreerPaiementCommand,
         var recu = new Recu(request.EtablissementId, request.NumeroRecu, request.EleveId, paiement.Id, request.Montant, request.MotifRecu, request.DatePaiement, request.EnregistrePar);
         _recus.Ajouter(recu);
         paiement.LierRecu(recu.Id, maintenant);
+
+        if (request.EnregistrePar is { } enregistrePar && enregistrePar != Guid.Empty)
+        {
+            var nouvellesValeurs = JsonSerializer.Serialize(new
+            {
+                paiement.Montant,
+                paiement.EleveId,
+                paiement.EcheancierId,
+            });
+            _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
+                request.EtablissementId, enregistrePar, ActionsAudit.Creation, maintenant,
+                ModulesAudit.Paiement, nameof(Paiement), paiement.Id, null, nouvellesValeurs));
+        }
 
         var tousEcheanciers = await _echeanciers.ObtenirTousAsync(request.EtablissementId, ct);
         var echeanciersEleve = tousEcheanciers.Where(e => e.EleveId == request.EleveId).ToList();

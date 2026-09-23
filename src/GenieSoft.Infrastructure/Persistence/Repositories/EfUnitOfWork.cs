@@ -9,4 +9,6 @@ public sealed class EfUnitOfWork : IUnitOfWork
     public EfUnitOfWork(GenieSoftDbContext contexte) => _contexte = contexte;
 
     public Task<int> EnregistrerAsync(CancellationToken ct) => _contexte.SaveChangesAsync(ct);
+
+    public void AbandonnerChangements() => _contexte.ChangeTracker.Clear();
 }

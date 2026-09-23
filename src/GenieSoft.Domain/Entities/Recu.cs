@@ -51,6 +51,7 @@ public sealed class Recu : EntiteEtablissement
     {
         if (Annule)
             throw new DomainException("Ce reçu est déjà annulé.");
+        Garde.Longueur(motifAnnulation, 250, "Le motif d'annulation");
 
         Annule = true;
         MotifAnnulation = motifAnnulation;

@@ -1,0 +1,69 @@
+using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Interfaces;
+using MediatR;
+
+namespace GenieSoft.Application.Utilisateurs.Commands.ChangerMonMotDePasse;
+
+public sealed class ChangerMonMotDePasseHandler : IRequestHandler<ChangerMonMotDePasseCommand, Unit>
+{
+    // Mêmes paramètres que la connexion (AuthentifierUtilisateurHandler) : un mauvais ancien mot de passe compte comme un échec de connexion.
+    private const int SeuilTentatives = 5;
+    private static readonly TimeSpan DureeVerrouillage = TimeSpan.FromMinutes(15);
+
+    private readonly IUtilisateurRepository _utilisateurs;
+    private readonly IPasswordHasher _hasher;
+    private readonly IDateTimeProvider _horloge;
+    private readonly IJournalAuditRepository _journalAudit;
+    private readonly IUnitOfWork _uow;
+
+    public ChangerMonMotDePasseHandler(
+        IUtilisateurRepository utilisateurs, IPasswordHasher hasher, IDateTimeProvider horloge,
+        IJournalAuditRepository journalAudit, IUnitOfWork uow)
+    {
+        _utilisateurs = utilisateurs;
+        _hasher = hasher;
+        _horloge = horloge;
+        _journalAudit = journalAudit;
+        _uow = uow;
+    }
+
+    public async Task<Unit> Handle(ChangerMonMotDePasseCommand request, CancellationToken ct)
+    {
+        var utilisateur = await _utilisateurs.ObtenirParIdAsync(request.UtilisateurId, request.EtablissementId, ct)
+            ?? throw new RessourceReferenceeIntrouvableException("Utilisateur");
+
+        var maintenant = _horloge.Maintenant;
+
+        if (utilisateur.EstVerrouille(maintenant))
+            throw new CompteVerrouilleException(utilisateur.VerrouilleJusquA!.Value);
+
+        if (!utilisateur.Actif)
+            throw new CompteDesactiveException();
+
+        if (!_hasher.Verifier(request.AncienMotDePasse, utilisateur.MotDePasseHash))
+        {
+            utilisateur.EnregistrerEchecConnexion(maintenant, SeuilTentatives, DureeVerrouillage);
+            await _uow.EnregistrerAsync(ct);
+            throw new IdentifiantsInvalidesException();
+        }
+
+        if (request.NouveauMotDePasse == request.AncienMotDePasse)
+            throw new ErreurValidationException(new[] { "Le nouveau mot de passe doit être différent de l'actuel." });
+
+        utilisateur.ChangerMotDePasse(_hasher.Hacher(request.NouveauMotDePasse), maintenant);
+
+        if (request.UtilisateurId != Guid.Empty)
+        {
+            _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
+                request.EtablissementId, request.UtilisateurId, ActionsAudit.ChangementMotDePasse, maintenant,
+                ModulesAudit.Utilisateur, nameof(Utilisateur), utilisateur.Id));
+        }
+
+        await _uow.EnregistrerAsync(ct);
+
+        return Unit.Value;
+    }
+}

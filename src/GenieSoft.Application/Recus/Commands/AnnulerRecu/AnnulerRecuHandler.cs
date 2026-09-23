@@ -1,5 +1,8 @@
+using System.Text.Json;
 using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Application.SynthesesFinancieres;
+using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
 
@@ -11,16 +14,18 @@ public sealed class AnnulerRecuHandler : IRequestHandler<AnnulerRecuCommand, Uni
     private readonly IPaiementRepository _paiements;
     private readonly IEcheancierRepository _echeanciers;
     private readonly ISyntheseFinanciereEleveRepository _syntheses;
+    private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
 
     public AnnulerRecuHandler(
         IRecuRepository recus, IPaiementRepository paiements, IEcheancierRepository echeanciers,
-        ISyntheseFinanciereEleveRepository syntheses, IUnitOfWork uow)
+        ISyntheseFinanciereEleveRepository syntheses, IJournalAuditRepository journalAudit, IUnitOfWork uow)
     {
         _recus = recus;
         _paiements = paiements;
         _echeanciers = echeanciers;
         _syntheses = syntheses;
+        _journalAudit = journalAudit;
         _uow = uow;
     }
 
@@ -54,6 +59,14 @@ public sealed class AnnulerRecuHandler : IRequestHandler<AnnulerRecuCommand, Uni
                     syntheseExistante?.Recalculer(totalDu, totalPaye, soldeRestant, statut, maintenant);
                 }
             }
+        }
+
+        if (request.UtilisateurId is { } utilisateurId && utilisateurId != Guid.Empty)
+        {
+            var nouvellesValeurs = JsonSerializer.Serialize(new { request.MotifAnnulation });
+            _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
+                request.EtablissementId, utilisateurId, ActionsAudit.Annulation, maintenant,
+                ModulesAudit.Recu, nameof(Recu), recu.Id, null, nouvellesValeurs));
         }
 
         await _uow.EnregistrerAsync(ct);

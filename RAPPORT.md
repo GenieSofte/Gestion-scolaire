@@ -701,13 +701,105 @@ implémentation commencée à partir de cette section.
 
 ---
 
-## 11. Phase 1 de la feuille de route — Documents, câblage écran sur repositories locaux (2026-09-22)
+## 11. Fusion d'essai avec le lot robustesse synchro de Sidikou (2026-09-23)
+
+Session distincte, côté Sidikou (avec Claude), dans un worktree isolé
+(`worktree-integration-fusion-2026-09-22-essai`), **jamais exécutée sur le
+`main` réel de l'utilisateur** — un essai de fusion pour vérifier les
+conflits avant de toucher quoi que ce soit.
+
+### 11.1 Contexte
+
+Pendant que le lot robustesse synchro (Phase 0, section 8.2/8.3 plus haut)
+était fusionné dans `main` puis poussé sur `hacbot-backend`, une branche
+distante `origin/integration/fusion-2026-09-22` existait déjà en parallèle,
+contenant tout le travail de la session courante (sections 1 à 10 de ce
+rapport : EDT, Stages, corrections de démarrage, script de seed) **plus**,
+au-delà de ce que documentait ce rapport au moment de sa lecture, l'écran
+Paramètres (dont le changement de mot de passe) et la lecture du journal
+d'audit côté Api (`GenieSoft.Application.JournalAudit`). Les deux branches
+partaient du même point (`b01dc34`) et n'avaient jamais été réconciliées.
+
+### 11.2 Décisions de conception
+
+- **Mot de passe — collision réelle entre les deux lots**, tranchée en
+  faveur de la version robustesse (compteur d'échecs remis à zéro,
+  `DoitChangerMotDePasse`, réinitialisation par un administrateur) **mais
+  en reprenant le nom de champ `MotDePasseActuel`** utilisé par l'écran
+  Paramètres déjà construit et testé côté client — pour que cet écran
+  n'ait besoin d'aucune modification. Le doublon `ChangerMotDePasseCommand`/
+  `ChangerMotDePasseHandler`/`ChangerMotDePasseValidator` (Application) et
+  son test ont été supprimés au profit de `ChangerMonMotDePasseCommand`.
+  **Point à confirmer avec l'utilisateur avant la vraie fusion** : ce
+  renommage de champ est un changement de contrat, même s'il ne casse rien
+  côté client puisqu'il s'aligne exactement sur ce que l'écran envoie déjà.
+- **`Etablissement.cs`** : fusion automatique de Git propre entre les bornes
+  `Garde` du lot robustesse et l'extension `ModifierIdentite`/nouvelle
+  méthode `ModifierParametresAcademiques` de cette session — mais les 3
+  nouveaux champs rendus éditables (`NomSignataire`, `FonctionSignataire`,
+  `NumeroAgrement`) n'avaient aucune borne alors que la configuration EF en
+  déclare une : ajoutées (même mécanisme que celui documenté section 8.2).
+- **Namespace `GenieSoft.Application.JournalAudit`** (ajouté par cette
+  session pour la lecture du journal) masquait le type
+  `GenieSoft.Domain.Entities.JournalAudit` (l'entité, utilisée par le lot
+  robustesse pour l'écriture) dans 6 handlers + leurs tests qui la
+  construisent avec `new JournalAudit(...)` sans qualification complète —
+  erreur de compilation `CS0118` (12 sites). Corrigé en qualifiant
+  pleinement le type de l'entité à chaque site, sans toucher au code de
+  lecture de cette session.
+- **6 fichiers de tests** (`EtablissementTests`, `FiliereTests`,
+  `NiveauClasseTests`, `PeriodeNotationTests`, `TypeEvaluationTests`,
+  `UtilisateurTests`) : conflits purement positionnels (les deux lots
+  ajoutaient des tests différents au même endroit du fichier) — tests des
+  deux côtés conservés, sauf 2 tests de mot de passe de cette session
+  devenus redondants avec la couverture plus complète du lot robustesse,
+  retirés.
+
+### 11.3 Bugs trouvés et corrigés en cours de route
+
+- **4 fichiers de tests avaient perdu une accolade fermante** lors de la
+  résolution mécanique des marqueurs de conflit Git (`FiliereTests`,
+  `NiveauClasseTests`, `PeriodeNotationTests`, `TypeEvaluationTests`) —
+  détecté par un simple comptage `{`/`}` par fichier après résolution,
+  corrigé un par un puis revérifié.
+- **Ambiguïté de type `JournalAudit`** (voir 11.2) — détecté par la
+  compilation, pas par une supposition.
+- **Test `Un_paiement_et_son_echeancier_crees_via_le_repository_local_...`
+  (lot robustesse, pas de cette session) devient flaky en suite complète**
+  (passe seul, échoue systématiquement dans `dotnet test` sur l'ensemble
+  de `Client.Data.Tests`, 3 essais consécutifs) : violation de contrainte
+  de clé étrangère `paiement → echeancier`, le paiement étant poussé au
+  serveur avant son échéancier. Diagnostiqué avec une instrumentation
+  temporaire (retirée ensuite) : la lecture de l'outbox local
+  (`MoteurSynchronisation`, `OrderBy(DateEnregistrement)`) n'a aucun
+  départage stable pour des lignes créées dans la même transaction — déjà
+  documenté comme point de vigilance à la revue finale du lot robustesse
+  ("une séquence monotone réglerait ça"), ici simplement observé en
+  pratique pour la première fois. **Non introduit par cette fusion** :
+  aucun fichier touché par la résolution des conflits n'est en cause.
+  Correctif propre (séquence monotone sur `ChangementSortant`) laissé pour
+  plus tard, pas bloquant (l'élément concerné se rattrape au cycle suivant).
+
+### 11.4 État et statut final
+
+Commit de fusion `794d000` (+ ce commit de documentation), dans le worktree
+d'essai uniquement. Vérifié avant de le proposer :
+- `dotnet build` propre sur Domain, Application, Infrastructure, Api,
+  Client.Data, **et le client Avalonia (net10)** — aucune erreur.
+- `Domain.Tests` 609/609, `Application.Tests` 345/345,
+  `Client.Data.Tests` 102/103 (le seul échec est celui décrit en 11.3).
+
+**Statut : essai concluant, proposé à l'utilisateur pour fusion réelle dans
+son `main`.** Pas encore fusionné au moment de l'écriture de cette section
+— voir la mise à jour de `COLLABORATEUR-DEMARRAGE.md` une fois la fusion
+réelle faite.
+## 12. Phase 1 de la feuille de route — Documents, câblage écran sur repositories locaux (2026-09-22)
 
 L'utilisateur a validé la feuille de route des sections 8/9/10 et demandé de démarrer par la
 première étape qui lui revient sans dépendance (§9.4) : recâbler l'écran Documents sur des
 repositories locaux, puis documenter chaque phase terminée ici au fil de l'eau.
 
-### 11.1 État réel constaté avant de commencer — correction d'une description obsolète
+### 12.1 État réel constaté avant de commencer — correction d'une description obsolète
 
 Les sections 8.1/9.2 de ce document et la section 3 de `COLLABORATEUR-DEMARRAGE.md` décrivaient
 `DocumentsViewModel` comme « 7 lignes inventées » restant à reconstruire, et l'interface
@@ -722,7 +814,7 @@ constructeur de commodité (`ServiceEleves`, `ServiceClasses`, `ServiceInscripti
 `ServiceDocumentsGeneres`) étaient toutes les versions HTTP. La tâche réelle restante était donc
 uniquement le recâblage Local, pas une reconstruction d'écran.
 
-### 11.2 Décisions de conception
+### 12.2 Décisions de conception
 
 - Repris à l'identique le patron déjà éprouvé une douzaine de fois
   (`ServicePeriodesNotationLocal`, `ServiceEvaluationsLocal`, etc.) : pas de conteneur
@@ -750,7 +842,7 @@ uniquement le recâblage Local, pas une reconstruction d'écran.
   (violerait la répartition des zones actée en §9.1), documenter le blocage plutôt que de le
   contourner en sortant de mon périmètre.
 
-### 11.3 Fichiers concernés
+### 12.3 Fichiers concernés
 
 **Créés**
 - `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceRecusLocal.cs`
@@ -762,7 +854,7 @@ uniquement le recâblage Local, pas une reconstruction d'écran.
   constructeur DI-testable et toute la logique métier restent inchangés, ainsi que les tests
   existants (`DocumentsViewModelTests`, qui testent déjà via le constructeur DI avec des fakes).
 
-### 11.4 Bugs trouvés en cours de route — pré-existants, non introduits par ce lot
+### 12.4 Bugs trouvés en cours de route — pré-existants, non introduits par ce lot
 
 Suite complète `GenieSoft.Client.Tests` relancée avant et après ce lot (405 tests). Deux échecs
 intermittents rencontrés, **vérifiés comme pré-existants** en relançant la suite complète après
@@ -784,7 +876,7 @@ Documents, fichiers appartenant à d'autres domaines) — signalé ici pour qu'u
 patron d'attente que le reste de la suite. Aucun échec lié à Documents : les 5 tests
 `DocumentsViewModelTests`/`GenererDocumentViewModelTests` passent, isolés comme en pleine suite.
 
-### 11.5 État final
+### 12.5 État final
 
 - Compilation `GenieSoft.Client` : propre (0 erreur).
 - L'écran Documents fonctionne désormais hors ligne pour 7 de ses 8 sources (Élèves, Classes,
@@ -802,13 +894,13 @@ patron d'attente que le reste de la suite. Aucun échec lié à Documents : les 
 
 ---
 
-## 12. Phase 2 — correction majeure de §8.1/§9.3 : la navigation paramétrée existe déjà (2026-09-22)
+## 13. Phase 2 — correction majeure de §8.1/§9.3 : la navigation paramétrée existe déjà (2026-09-22)
 
 L'utilisateur a demandé de passer à la « Phase 2 » de la feuille de route. Avant de commencer,
 vérification de l'état réel des dépendances de chaque piste envisagée (jamais la documentation
 seule) — deux découvertes majeures ont changé le plan initial.
 
-### 12.1 Stages et Emploi du temps sont bloqués — vérifié, pas supposé
+### 13.1 Stages et Emploi du temps sont bloqués — vérifié, pas supposé
 
 `Stage` n'a pas rejoint `EntitesSynchronisables` et aucun `LocalStageRepository` n'existe. Aucun
 nouveau commit de Sidikou depuis la fusion (vérifié par `git fetch` + comparaison avec
@@ -817,14 +909,14 @@ Emploi du temps : bien que `CreneauEdt` soit déjà dans le registre de synchro 
 **aucun `LocalCreneauEdtRepository` n'existe** — vérifié, zéro fichier. Les deux lots restent donc
 « Attend le repo Sidikou » comme documenté en §9.2, rien à faire côté utilisateur pour l'instant.
 
-### 12.2 Découverte majeure : le problème de « navigation paramétrée » que §8.1/§9.3 décrivaient comme un blocage architectural majeur est déjà résolu à 80 %
+### 13.2 Découverte majeure : le problème de « navigation paramétrée » que §8.1/§9.3 décrivaient comme un blocage architectural majeur est déjà résolu à 80 %
 
 En vérifiant `ElevesFicheViewModel` (le cas d'école prévu par §9.3 pour le cahier des charges),
 constat que §8.1 (« ⚫ Statique, bloqué par un problème d'architecture… le vrai blocage est
 l'absence de navigation avec transmission de paramètre ») et §9.3 (qui prévoyait de faire écrire
 par l'utilisateur un cahier des charges pour que **Sidikou** conçoive un mécanisme de transmission
 de paramètre) sont **obsolètes** — troisième fois que cette documentation se révèle en retard sur
-le code réel après Documents (§11.1) et l'écran Documents lui-même.
+le code réel après Documents (§12.1) et l'écran Documents lui-même.
 
 **Le mécanisme existe déjà et fonctionne**, sous la forme d'un patron `Contexte<Écran>` répliqué 4
 fois (`ContexteFicheEleve`, `ContexteFicheEnseignant`, `ContexteFicheClasse`, `ContexteFicheMatiere`) :
@@ -847,7 +939,7 @@ large que la navigation : aucune donnée réelle n'y est branchée nulle part, p
 patron une 5ᵉ fois est une tâche mécanique, dans ma zone (`Client/Services` + `Client/ViewModels`),
 sans dépendre de lui. Présenté à l'utilisateur, qui a validé l'implémentation directe.
 
-### 12.3 Décisions de conception
+### 13.3 Décisions de conception
 
 - Repris à l'identique le patron `Contexte*` (classe statique, lue une fois puis remise à `null`)
   et le patron de sélection le plus récent (2026-09-20, aperçu inline via menu de ligne plutôt que
@@ -861,7 +953,7 @@ sans dépendre de lui. Présenté à l'utilisateur, qui a validé l'implémentat
 - Bouton retour (`Retour`), jusqu'ici inerte, câblé vers `"utilisateurs"` — complète la boucle
   aller-retour, même patron que les 4 fiches précédentes.
 
-### 12.4 Fichiers concernés
+### 13.4 Fichiers concernés
 
 **Créés**
 - `src/GenieSoft.Client/GenieSoft.Client/Services/ContexteFicheUtilisateur.cs`
@@ -880,15 +972,15 @@ sans dépendre de lui. Présenté à l'utilisateur, qui a validé l'implémentat
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs` (ajout de
   `["utilisateurs-fiche"]` à la table de routage)
 
-### 12.5 Bugs trouvés en cours de route
+### 13.5 Bugs trouvés en cours de route
 
 Aucun bug introduit. Suite complète relancée (409 tests, +4 par rapport à la Phase 1) : mêmes 2
-échecs intermittents pré-existants documentés en §11.4 (cette fois `NotesViewModelTests` au lieu
+échecs intermittents pré-existants documentés en §12.4 (cette fois `NotesViewModelTests` au lieu
 d'`ElevesListeViewVoletTests`/`ServiceAuthLocaleTests` — confirme qu'il s'agit bien d'une course
 entre tests à l'échelle de toute la suite, pas d'un fichier précis) — non corrigé, toujours hors
 périmètre de ce lot. Les 4 nouveaux tests passent, isolés comme en pleine suite.
 
-### 12.6 État final
+### 13.6 État final
 
 - Compilation propre (0 erreur). 4 nouveaux tests, tous verts.
 - Navigation Utilisateurs ↔ Fiche utilisateur entièrement réelle, aller et retour, cinquième écran

@@ -905,6 +905,73 @@ public class SynchronisationBoutEnBoutTests
     }
 
     [Fact]
+    public async Task Un_recu_en_double_est_mis_en_quarantaine_sans_bloquer_le_reste_de_l_appareil()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseStatut = await client.PostAsJsonAsync("/api/statuts-eleves", new CreerStatutEleveRequeteApi($"ACTIF-{suffixe}", "Actif"), TestContext.Current.CancellationToken);
+        reponseStatut.EnsureSuccessStatusCode();
+        var statutEleveId = await reponseStatut.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseEleve = await client.PostAsJsonAsync("/api/eleves", new CreerEleveRequeteApi($"NE-{suffixe}", "Test", "Doublon", new DateTime(2012, 1, 1), statutEleveId, null), TestContext.Current.CancellationToken);
+        reponseEleve.EnsureSuccessStatusCode();
+        var eleveId = await reponseEleve.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var numeroRecu = $"REC-{suffixe}";
+        var maintenant = DateTime.UtcNow;
+
+        // Appareil A : un reçu, il passe.
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var recuA = new GenieSoft.Domain.Entities.Recu(etablissementId, numeroRecu, eleveId, null, 1000m, null, maintenant, null);
+        contexteA.Recus.Add(recuA);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var resultatA = await new MoteurSynchronisation(contexteA).SynchroniserAsync(Guid.NewGuid(), client, 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Rejetes);
+
+        // Appareil B : même numéro de reçu (index unique serveur) + un élève créé sur B.
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var recuB = new GenieSoft.Domain.Entities.Recu(etablissementId, numeroRecu, eleveId, null, 2000m, null, maintenant.AddSeconds(1), null);
+        var eleveB = new GenieSoft.Domain.Entities.Eleve(etablissementId, $"NE-B-{suffixe}", "Eleve", "DeB", new DateTime(2012, 1, 1), statutEleveId);
+        contexteB.Recus.Add(recuB);
+        contexteB.Eleves.Add(eleveB);
+        await contexteB.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurB = new MoteurSynchronisation(contexteB);
+        var appareilBId = Guid.NewGuid();
+        var resultatB = await moteurB.SynchroniserAsync(appareilBId, client, 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatB.Rejetes);
+        // l'élève de B est parti vers le serveur malgré le reçu rejeté
+        var lignesEleveB = await contexteB.ChangementsSortants.AsNoTracking()
+            .Where(c => c.EnregistrementId == eleveB.Id).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.NotEmpty(lignesEleveB);
+        Assert.All(lignesEleveB, l => Assert.True(l.EstEnvoye));
+
+        await moteurB.SynchroniserAsync(appareilBId, client, 0, TestContext.Current.CancellationToken);
+        await moteurB.SynchroniserAsync(appareilBId, client, 0, TestContext.Current.CancellationToken);
+
+        var ligneRecuB = await contexteB.ChangementsSortants.AsNoTracking()
+            .SingleAsync(c => c.EnregistrementId == recuB.Id, TestContext.Current.CancellationToken);
+        Assert.True(ligneRecuB.EnQuarantaine, $"tentatives={ligneRecuB.NbTentatives} envoye={ligneRecuB.EstEnvoye} erreur={ligneRecuB.DerniereErreur}");
+        Assert.Equal(3, ligneRecuB.NbTentatives);
+
+        // Appareil C : reçoit l'élève de B et le reçu de A.
+        var contexteC = CreerBaseLocale(out var cheminC);
+        await new MoteurSynchronisation(contexteC).SynchroniserAsync(Guid.NewGuid(), client, 0, TestContext.Current.CancellationToken);
+        Assert.NotNull(await contexteC.Eleves.AsNoTracking().FirstOrDefaultAsync(e => e.Id == eleveB.Id, TestContext.Current.CancellationToken));
+        Assert.NotNull(await contexteC.Recus.AsNoTracking().FirstOrDefaultAsync(r => r.Id == recuA.Id, TestContext.Current.CancellationToken));
+        Assert.Null(await contexteC.Recus.AsNoTracking().FirstOrDefaultAsync(r => r.Id == recuB.Id, TestContext.Current.CancellationToken));
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        await contexteC.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+        File.Delete(cheminC);
+    }
+
+    [Fact]
     public async Task Un_document_genere_cree_via_le_repository_local_se_synchronise_et_reste_lisible_par_le_repository()
     {
         var suffixe = Guid.NewGuid().ToString("N")[..8];

@@ -24,6 +24,8 @@ public sealed class TypeSanction : EntiteBase, IEntiteHybrideEtablissement
             throw new DomainException("Un type de sanction système ne peut pas appartenir à un établissement.");
         if (!systeme && !etablissementId.HasValue)
             throw new DomainException("Un type de sanction personnalisé doit appartenir à un établissement.");
+        Garde.Longueur(code, 50, "Le code du type de sanction");
+        Garde.Longueur(libelle, 150, "Le libellé du type de sanction");
 
         Id = Guid.NewGuid();
         Code = code;

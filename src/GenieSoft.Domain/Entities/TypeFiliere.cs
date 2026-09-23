@@ -24,6 +24,8 @@ public sealed class TypeFiliere : EntiteBase, IEntiteHybrideEtablissement
             throw new DomainException("Un type de filière système ne peut pas appartenir à un établissement.");
         if (!systeme && !etablissementId.HasValue)
             throw new DomainException("Un type de filière personnalisé doit appartenir à un établissement.");
+        Garde.Longueur(code, 50, "Le code du type de filière");
+        Garde.Longueur(nom, 100, "Le nom du type de filière");
 
         Id = Guid.NewGuid();
         Code = code;

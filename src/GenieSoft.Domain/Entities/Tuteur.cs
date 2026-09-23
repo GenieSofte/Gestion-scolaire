@@ -31,6 +31,11 @@ public sealed class Tuteur : EntiteEtablissement
             throw new DomainException("Le nom du tuteur est obligatoire.");
         if (string.IsNullOrWhiteSpace(telephonePrincipal))
             throw new DomainException("Le téléphone principal du tuteur est obligatoire.");
+        Garde.Longueur(prenom, 100, "Le prénom du tuteur");
+        Garde.Longueur(nom, 100, "Le nom du tuteur");
+        Garde.Longueur(lienParente, 50, "Le lien de parenté");
+        Garde.Longueur(telephonePrincipal, 20, "Le téléphone principal du tuteur");
+        Garde.Longueur(telephoneSecondaire, 20, "Le téléphone secondaire du tuteur");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

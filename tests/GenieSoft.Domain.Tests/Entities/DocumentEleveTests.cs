@@ -42,4 +42,19 @@ public class DocumentEleveTests
     {
         Assert.Throws<DomainException>(() => new DocumentEleve(Guid.NewGuid(), Guid.NewGuid(), Guid.Empty));
     }
+
+    [Fact]
+    public void Constructeur_accepte_un_chemin_fichier_de_exactement_500_caracteres()
+    {
+        var chemin = new string('a', 500);
+        var document = new DocumentEleve(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), cheminFichier: chemin);
+        Assert.Equal(chemin, document.CheminFichier);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_chemin_fichier_de_501_caracteres()
+    {
+        var chemin = new string('a', 501);
+        Assert.Throws<DomainException>(() => new DocumentEleve(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), cheminFichier: chemin));
+    }
 }

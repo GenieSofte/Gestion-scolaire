@@ -98,6 +98,52 @@ public class CreneauEdtTests
     }
 
     [Fact]
+    public void Constructeur_accepte_une_salle_de_exactement_100_caracteres()
+    {
+        var (etablissementId, classeId, matiereId, enseignantId, anneeScolaireId) = NouveauxIdentifiants();
+        var salle = new string('a', 100);
+
+        var creneau = new CreneauEdt(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId,
+            1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), salle);
+
+        Assert.Equal(salle, creneau.Salle);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_salle_de_101_caracteres()
+    {
+        var (etablissementId, classeId, matiereId, enseignantId, anneeScolaireId) = NouveauxIdentifiants();
+        var salle = new string('a', 101);
+
+        Assert.Throws<DomainException>(() => new CreneauEdt(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId,
+            1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), salle));
+    }
+
+    [Fact]
+    public void Modifier_accepte_une_salle_de_exactement_100_caracteres()
+    {
+        var (etablissementId, classeId, matiereId, enseignantId, anneeScolaireId) = NouveauxIdentifiants();
+        var creneau = new CreneauEdt(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId,
+            1, TimeSpan.FromHours(8), TimeSpan.FromHours(9));
+        var salle = new string('a', 100);
+
+        creneau.Modifier(matiereId, enseignantId, 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), salle, DateTime.UtcNow);
+
+        Assert.Equal(salle, creneau.Salle);
+    }
+
+    [Fact]
+    public void Modifier_refuse_une_salle_de_101_caracteres()
+    {
+        var (etablissementId, classeId, matiereId, enseignantId, anneeScolaireId) = NouveauxIdentifiants();
+        var creneau = new CreneauEdt(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId,
+            1, TimeSpan.FromHours(8), TimeSpan.FromHours(9));
+        var salle = new string('a', 101);
+
+        Assert.Throws<DomainException>(() => creneau.Modifier(matiereId, enseignantId, 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), salle, DateTime.UtcNow));
+    }
+
+    [Fact]
     public void Modifier_met_a_jour_les_champs_modifiables_et_marque_la_date_de_modification()
     {
         var (etablissementId, classeId, matiereId, enseignantId, anneeScolaireId) = NouveauxIdentifiants();

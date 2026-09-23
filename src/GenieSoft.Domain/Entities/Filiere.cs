@@ -18,6 +18,7 @@ public sealed class Filiere : EntiteEtablissement
             throw new DomainException("Le nom de la filière est obligatoire.");
         if (typeFiliereId == Guid.Empty)
             throw new DomainException("Le type de filière est obligatoire.");
+        Garde.Longueur(nom, 150, "Le nom de la filière");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

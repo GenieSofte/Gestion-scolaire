@@ -3,6 +3,7 @@ using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Application.Synchronisation.Commands.PousserChangements;
 using GenieSoft.Contracts.Synchronisation;
 using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Interfaces;
 using Moq;
 
@@ -21,6 +22,7 @@ public class PousserChangementsHandlerTests
         var registre = new Mock<IRegistreEntitesSynchronisables>();
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
@@ -47,7 +49,7 @@ public class PousserChangementsHandlerTests
                 [nameof(GenieSoft.Domain.Entities.Eleve.StatutEleveId)] = DateTime.UtcNow,
             });
 
-        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
         var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
@@ -56,6 +58,7 @@ public class PousserChangementsHandlerTests
         Assert.Equal("Applique", resultats[0].Statut);
         registre.Verify(r => r.Ajouter(It.Is<EntiteBase>(x => x is GenieSoft.Domain.Entities.Eleve && ((GenieSoft.Domain.Entities.Eleve)x).NumeroMatricule == "NE-LSA-2026-0999")), Times.Once);
         changementsServeur.Verify(c => c.Ajouter(It.IsAny<GenieSoft.Domain.Entities.ChangementServeur>()), Times.Once);
+        journalAudit.Verify(j => j.Ajouter(It.IsAny<GenieSoft.Domain.Entities.JournalAudit>()), Times.Never);
     }
 
     [Fact]
@@ -66,6 +69,7 @@ public class PousserChangementsHandlerTests
         var registre = new Mock<IRegistreEntitesSynchronisables>();
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
         var horloge = new Mock<IDateTimeProvider>();
         changementsServeur.Setup(c => c.ExisteAvecIdChangementClientAsync(etablissementId, idChangementClient, It.IsAny<CancellationToken>()))
@@ -75,7 +79,7 @@ public class PousserChangementsHandlerTests
             idChangementClient, "eleve", Guid.NewGuid(), "Creation",
             new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
 
-        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
         var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
@@ -101,6 +105,7 @@ public class PousserChangementsHandlerTests
         var registre = new Mock<IRegistreEntitesSynchronisables>();
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
@@ -118,7 +123,7 @@ public class PousserChangementsHandlerTests
                 [nameof(GenieSoft.Domain.Entities.Eleve.Prenom)] = DateTime.UtcNow,
             });
 
-        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
         var commande = new PousserChangementsCommand(etablissementAppelant, Guid.NewGuid(), [changement]);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(
@@ -140,6 +145,7 @@ public class PousserChangementsHandlerTests
         var registre = new Mock<IRegistreEntitesSynchronisables>();
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
@@ -171,7 +177,7 @@ public class PousserChangementsHandlerTests
                 [nameof(GenieSoft.Domain.Entities.Eleve.StatutEleveId)] = DateTime.UtcNow,
             });
 
-        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
         var commande = new PousserChangementsCommand(etablissementAppelant, Guid.NewGuid(), [changement]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
@@ -196,6 +202,7 @@ public class PousserChangementsHandlerTests
         var registre = new Mock<IRegistreEntitesSynchronisables>();
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
@@ -213,13 +220,14 @@ public class PousserChangementsHandlerTests
                 [nameof(GenieSoft.Domain.Entities.Eleve.Prenom)] = DateTime.UtcNow,
             });
 
-        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
         var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
 
         Assert.Equal("Fusionne", resultats[0].Statut);
         Assert.Equal("Nouveau", eleve.Prenom);
+        journalAudit.Verify(j => j.Ajouter(It.IsAny<GenieSoft.Domain.Entities.JournalAudit>()), Times.Never);
     }
 
     [Fact]
@@ -238,6 +246,7 @@ public class PousserChangementsHandlerTests
         var registre = new Mock<IRegistreEntitesSynchronisables>();
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
@@ -257,7 +266,7 @@ public class PousserChangementsHandlerTests
                 [nameof(GenieSoft.Domain.Entities.Eleve.Prenom)] = DateTime.UtcNow,
             });
 
-        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
         var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
@@ -278,6 +287,7 @@ public class PousserChangementsHandlerTests
         var registre = new Mock<IRegistreEntitesSynchronisables>();
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
         var horloge = new Mock<IDateTimeProvider>();
 
@@ -288,7 +298,7 @@ public class PousserChangementsHandlerTests
         var changement = new ChangementEntrantDto(
             Guid.NewGuid(), "changementserveur", Guid.NewGuid(), "Creation",
             new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
-        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
         var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [changement]);
 
         await Assert.ThrowsAsync<NotSupportedException>(() => handler.Handle(commande, CancellationToken.None));
@@ -304,6 +314,7 @@ public class PousserChangementsHandlerTests
         var registre = new Mock<IRegistreEntitesSynchronisables>();
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
@@ -331,7 +342,7 @@ public class PousserChangementsHandlerTests
                 [nameof(GenieSoft.Domain.Entities.StatutEleve.Systeme)] = DateTime.UtcNow,
             });
 
-        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
         var commande = new PousserChangementsCommand(etablissementAppelant, Guid.NewGuid(), [changement]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
@@ -354,6 +365,7 @@ public class PousserChangementsHandlerTests
         var registre = new Mock<IRegistreEntitesSynchronisables>();
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
@@ -371,7 +383,7 @@ public class PousserChangementsHandlerTests
                 [nameof(GenieSoft.Domain.Entities.StatutEleve.Libelle)] = DateTime.UtcNow,
             });
 
-        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
         var commande = new PousserChangementsCommand(etablissementAppelant, Guid.NewGuid(), [changement]);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(
@@ -391,6 +403,7 @@ public class PousserChangementsHandlerTests
         var registre = new Mock<IRegistreEntitesSynchronisables>();
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
@@ -408,12 +421,345 @@ public class PousserChangementsHandlerTests
                 [nameof(GenieSoft.Domain.Entities.StatutEleve.Libelle)] = DateTime.UtcNow,
             });
 
-        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, uow.Object, horloge.Object);
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
         var commande = new PousserChangementsCommand(etablissementAppelant, Guid.NewGuid(), [changement]);
 
         var resultats = await handler.Handle(commande, CancellationToken.None);
 
         Assert.Equal("Fusionne", resultats[0].Statut);
         Assert.Equal("Libellé mis à jour", statutSysteme.Libelle);
+    }
+
+    // ---- Isolation par élément (VersionProtocole >= 2) ----
+
+    private static ChangementEntrantDto CreationEleve(Guid enregistrementId) => new(
+        Guid.NewGuid(), "eleve", enregistrementId, "Creation",
+        new Dictionary<string, JsonElement>
+        {
+            [nameof(GenieSoft.Domain.Entities.Eleve.NumeroMatricule)] = VersJsonElement("NE-" + enregistrementId.ToString("N")[..6]),
+            [nameof(GenieSoft.Domain.Entities.Eleve.Prenom)] = VersJsonElement("Test"),
+            [nameof(GenieSoft.Domain.Entities.Eleve.Nom)] = VersJsonElement("Iso"),
+            [nameof(GenieSoft.Domain.Entities.Eleve.DateNaissance)] = VersJsonElement(new DateTime(2012, 1, 1)),
+            [nameof(GenieSoft.Domain.Entities.Eleve.StatutEleveId)] = VersJsonElement(Guid.NewGuid()),
+        },
+        new Dictionary<string, DateTime>
+        {
+            [nameof(GenieSoft.Domain.Entities.Eleve.NumeroMatricule)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Eleve.Prenom)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Eleve.Nom)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Eleve.DateNaissance)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Eleve.StatutEleveId)] = DateTime.UtcNow,
+        });
+
+    private static ChangementEntrantDto CreationPaiement(Guid enregistrementId, Guid eleveId, decimal montant, Guid? enregistrePar) => new(
+        Guid.NewGuid(), "paiement", enregistrementId, "Creation",
+        new Dictionary<string, JsonElement>
+        {
+            [nameof(GenieSoft.Domain.Entities.Paiement.EleveId)] = VersJsonElement(eleveId),
+            [nameof(GenieSoft.Domain.Entities.Paiement.EcheancierId)] = VersJsonElement(Guid.NewGuid()),
+            [nameof(GenieSoft.Domain.Entities.Paiement.Montant)] = VersJsonElement(montant),
+            [nameof(GenieSoft.Domain.Entities.Paiement.ModePaiementId)] = VersJsonElement(Guid.NewGuid()),
+            [nameof(GenieSoft.Domain.Entities.Paiement.DatePaiement)] = VersJsonElement(DateTime.UtcNow),
+            [nameof(GenieSoft.Domain.Entities.Paiement.EnregistrePar)] = VersJsonElement(enregistrePar),
+        },
+        new Dictionary<string, DateTime>
+        {
+            [nameof(GenieSoft.Domain.Entities.Paiement.EleveId)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Paiement.EcheancierId)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Paiement.Montant)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Paiement.ModePaiementId)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Paiement.DatePaiement)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Paiement.EnregistrePar)] = DateTime.UtcNow,
+        });
+
+    private static ChangementEntrantDto CreationRecu(Guid enregistrementId, Guid eleveId, decimal montant, Guid? emisPar) => new(
+        Guid.NewGuid(), "recu", enregistrementId, "Creation",
+        new Dictionary<string, JsonElement>
+        {
+            [nameof(GenieSoft.Domain.Entities.Recu.NumeroRecu)] = VersJsonElement("REC-PUSH-0001"),
+            [nameof(GenieSoft.Domain.Entities.Recu.EleveId)] = VersJsonElement(eleveId),
+            [nameof(GenieSoft.Domain.Entities.Recu.Montant)] = VersJsonElement(montant),
+            [nameof(GenieSoft.Domain.Entities.Recu.DateEmission)] = VersJsonElement(DateTime.UtcNow),
+            [nameof(GenieSoft.Domain.Entities.Recu.EmisPar)] = VersJsonElement(emisPar),
+        },
+        new Dictionary<string, DateTime>
+        {
+            [nameof(GenieSoft.Domain.Entities.Recu.NumeroRecu)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Recu.EleveId)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Recu.Montant)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Recu.DateEmission)] = DateTime.UtcNow,
+            [nameof(GenieSoft.Domain.Entities.Recu.EmisPar)] = DateTime.UtcNow,
+        });
+
+    private sealed class Contexte
+    {
+        public Mock<IRegistreEntitesSynchronisables> Registre { get; } = new();
+        public Mock<IUnitOfWork> Uow { get; } = new();
+        public Mock<IJournalAuditRepository> JournalAudit { get; } = new();
+        public PousserChangementsHandler Handler { get; }
+
+        public Contexte()
+        {
+            var horloge = new Mock<IDateTimeProvider>();
+            horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+            Registre.Setup(r => r.ObtenirParIdAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((EntiteBase?)null);
+            Handler = new PousserChangementsHandler(
+                Registre.Object, new Mock<IChangementServeurRepository>().Object,
+                new Mock<IJournalConflitRepository>().Object, JournalAudit.Object, Uow.Object, horloge.Object);
+        }
+    }
+
+    [Fact]
+    public async Task Handle_mode2_un_element_en_echec_ne_fait_pas_perdre_les_autres()
+    {
+        var c = new Contexte();
+        var ids = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        c.Registre.Setup(r => r.ObtenirParIdAsync("eleve", ids[1], It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DomainException("ligne défectueuse"));
+        var commande = new PousserChangementsCommand(
+            Guid.NewGuid(), Guid.NewGuid(), ids.Select(CreationEleve).ToList(), VersionProtocole: 2);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal(new[] { "Applique", "Rejete", "Applique" }, resultats.Select(r => r.Statut));
+        Assert.False(string.IsNullOrWhiteSpace(resultats[1].Motif));
+        c.Uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
+        c.Uow.Verify(u => u.AbandonnerChangements(), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_mode2_un_echec_d_enregistrement_donne_un_seul_resultat_Rejete_pour_cet_element()
+    {
+        var c = new Contexte();
+        var changements = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() }.Select(CreationEleve).ToList();
+        var appels = 0;
+        c.Uow.Setup(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()))
+            .Returns(() => ++appels == 2 ? throw new InvalidOperationException("doublon") : Task.FromResult(0));
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), changements, VersionProtocole: 2);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal(3, resultats.Count);
+        Assert.Equal(new[] { "Applique", "Rejete", "Applique" }, resultats.Select(r => r.Statut));
+        Assert.Equal(changements.Select(x => x.IdChangementClient), resultats.Select(r => r.IdChangementClient));
+    }
+
+    [Fact]
+    public async Task Handle_mode2_tous_reussis_enregistre_chaque_changement()
+    {
+        var c = new Contexte();
+        var commande = new PousserChangementsCommand(
+            Guid.NewGuid(), Guid.NewGuid(),
+            new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() }.Select(CreationEleve).ToList(), VersionProtocole: 2);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.All(resultats, r => Assert.Equal("Applique", r.Statut));
+        c.Uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Exactly(3));
+        c.Uow.Verify(u => u.AbandonnerChangements(), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_mode1_reste_atomique_une_exception_remonte_sans_rien_enregistrer()
+    {
+        var c = new Contexte();
+        var ids = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        c.Registre.Setup(r => r.ObtenirParIdAsync("eleve", ids[1], It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DomainException("ligne défectueuse"));
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), ids.Select(CreationEleve).ToList());
+
+        await Assert.ThrowsAsync<DomainException>(() => c.Handler.Handle(commande, CancellationToken.None));
+
+        c.Uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Never);
+        c.Uow.Verify(u => u.AbandonnerChangements(), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_mode2_tronque_le_motif_a_300_caracteres()
+    {
+        var c = new Contexte();
+        var id = Guid.NewGuid();
+        c.Registre.Setup(r => r.ObtenirParIdAsync("eleve", id, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DomainException(new string('x', 1000)));
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [CreationEleve(id)], VersionProtocole: 2);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Rejete", resultats[0].Statut);
+        Assert.Equal(300, resultats[0].Motif!.Length);
+    }
+
+    [Fact]
+    public async Task Handle_mode2_ne_convertit_pas_une_annulation_en_rejet()
+    {
+        var c = new Contexte();
+        var id = Guid.NewGuid();
+        c.Registre.Setup(r => r.ObtenirParIdAsync("eleve", id, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException());
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [CreationEleve(id)], VersionProtocole: 2);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => c.Handler.Handle(commande, CancellationToken.None));
+    }
+
+    // ---- Angle mort de la synchro : audit des paiements/reçus poussés hors ligne ----
+
+    [Fact]
+    public async Task Handle_push_creation_paiement_audite_avec_lutilisateur_de_la_ligne()
+    {
+        var c = new Contexte();
+        var enregistrementId = Guid.NewGuid();
+        var eleveId = Guid.NewGuid();
+        var enregistrePar = Guid.NewGuid();
+        var commande = new PousserChangementsCommand(
+            Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, enregistrePar)], VersionProtocole: 2);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Applique", resultats[0].Statut);
+        c.JournalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a =>
+            a.UtilisateurId == enregistrePar
+            && a.Module == ModulesAudit.Paiement
+            && a.Action == ActionsAudit.Creation
+            && a.TypeEntite == nameof(GenieSoft.Domain.Entities.Paiement)
+            && a.EntiteId == enregistrementId
+            && a.NouvellesValeurs!.Contains("15000")
+            && a.NouvellesValeurs!.Contains(eleveId.ToString()))), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_push_creation_paiement_sans_utilisateur_sur_la_ligne_utilise_lutilisateur_de_la_requete()
+    {
+        var c = new Contexte();
+        var enregistrementId = Guid.NewGuid();
+        var eleveId = Guid.NewGuid();
+        var utilisateurRequete = Guid.NewGuid();
+        var commande = new PousserChangementsCommand(
+            Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, enregistrePar: null)],
+            VersionProtocole: 2, UtilisateurId: utilisateurRequete);
+
+        await c.Handler.Handle(commande, CancellationToken.None);
+
+        c.JournalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a => a.UtilisateurId == utilisateurRequete)), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_push_creation_paiement_sans_aucun_utilisateur_connu_naudite_rien()
+    {
+        var c = new Contexte();
+        var enregistrementId = Guid.NewGuid();
+        var eleveId = Guid.NewGuid();
+        var commande = new PousserChangementsCommand(
+            Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, enregistrePar: null)], VersionProtocole: 2);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Applique", resultats[0].Statut);
+        c.JournalAudit.Verify(j => j.Ajouter(It.IsAny<GenieSoft.Domain.Entities.JournalAudit>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_push_creation_recu_audite_avec_emispar()
+    {
+        var c = new Contexte();
+        var enregistrementId = Guid.NewGuid();
+        var eleveId = Guid.NewGuid();
+        var emisPar = Guid.NewGuid();
+        var commande = new PousserChangementsCommand(
+            Guid.NewGuid(), Guid.NewGuid(), [CreationRecu(enregistrementId, eleveId, 15000m, emisPar)], VersionProtocole: 2);
+
+        await c.Handler.Handle(commande, CancellationToken.None);
+
+        c.JournalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a =>
+            a.UtilisateurId == emisPar
+            && a.Module == ModulesAudit.Recu
+            && a.Action == ActionsAudit.Creation
+            && a.TypeEntite == nameof(GenieSoft.Domain.Entities.Recu)
+            && a.EntiteId == enregistrementId)), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_push_creation_paiement_rejouee_entite_deja_existante_naudite_rien()
+    {
+        var c = new Contexte();
+        var enregistrementId = Guid.NewGuid();
+        var eleveId = Guid.NewGuid();
+        var paiementExistant = new GenieSoft.Domain.Entities.Paiement(
+            Guid.NewGuid(), eleveId, Guid.NewGuid(), 15000m, DateTime.UtcNow, Guid.NewGuid(), null, Guid.NewGuid());
+        c.Registre.Setup(r => r.ObtenirParIdAsync("paiement", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(paiementExistant);
+        var commande = new PousserChangementsCommand(
+            Guid.NewGuid(), Guid.NewGuid(), [CreationPaiement(enregistrementId, eleveId, 15000m, Guid.NewGuid())], VersionProtocole: 2);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Applique", resultats[0].Statut);
+        c.JournalAudit.Verify(j => j.Ajouter(It.IsAny<GenieSoft.Domain.Entities.JournalAudit>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_mode2_un_paiement_rejete_nest_pas_audite()
+    {
+        var c = new Contexte();
+        var idOk = Guid.NewGuid();
+        var idRejete = Guid.NewGuid();
+        var eleveId = Guid.NewGuid();
+        c.Registre.Setup(r => r.ObtenirParIdAsync("paiement", idRejete, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DomainException("ligne défectueuse"));
+        var commande = new PousserChangementsCommand(
+            Guid.NewGuid(), Guid.NewGuid(),
+            [CreationPaiement(idOk, eleveId, 15000m, Guid.NewGuid()), CreationPaiement(idRejete, eleveId, 15000m, Guid.NewGuid())],
+            VersionProtocole: 2);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal(new[] { "Applique", "Rejete" }, resultats.Select(r => r.Statut));
+        c.JournalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a => a.EntiteId == idOk)), Times.Once);
+        c.JournalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a => a.EntiteId == idRejete)), Times.Never);
+    }
+
+    /// <summary>
+    /// Complète le test précédent, qui injecte l'échec AVANT même que le
+    /// hook d'audit ne s'exécute (l'entité n'est jamais ajoutée non plus) —
+    /// il ne prouve donc pas qu'une ligne d'audit déjà ajoutée à l'unité de
+    /// travail est bien écartée avec le reste. Ici, le 2e élément va bien
+    /// jusqu'à `_journalAudit.Ajouter` (comme le 1er, qui réussit) : seul
+    /// `EnregistrerAsync` échoue APRÈS coup, ce que le mock `IUnitOfWork`
+    /// peut simuler. Avec un mock, on ne peut pas observer un "retrait" de
+    /// `Ajouter` (il n'y a pas d'état partagé à interroger) ; ce test prouve
+    /// donc seulement que l'échec ferme la boucle strictement après l'ajout
+    /// de l'audit (fermant l'angle mort temporel identifié en revue), et
+    /// que `AbandonnerChangements` est bien appelé une fois pour cet
+    /// élément. La garantie réelle de non-persistance de la ligne d'audit
+    /// (même transaction EF, `ChangeTracker.Clear()` retire l'entité ET
+    /// l'audit ajoutés ensemble) est prouvée contre un vrai contexte EF/
+    /// Postgres dans
+    /// GenieSoft.Infrastructure.Tests.PousserChangementsHandlerJournalisationTests
+    /// (aucun fake in-memory `IUnitOfWork`/`IJournalAuditRepository` couplé
+    /// n'existe dans ce projet de tests unitaires).
+    /// </summary>
+    [Fact]
+    public async Task Handle_mode2_paiement_rejete_a_lenregistrement_laudit_a_bien_ete_ajoute_avant_labandon()
+    {
+        var c = new Contexte();
+        var idOk = Guid.NewGuid();
+        var idRejeteApresAudit = Guid.NewGuid();
+        var eleveId = Guid.NewGuid();
+        var appels = 0;
+        c.Uow.Setup(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()))
+            .Returns(() => ++appels == 2 ? throw new InvalidOperationException("doublon") : Task.FromResult(0));
+        var commande = new PousserChangementsCommand(
+            Guid.NewGuid(), Guid.NewGuid(),
+            [CreationPaiement(idOk, eleveId, 15000m, Guid.NewGuid()), CreationPaiement(idRejeteApresAudit, eleveId, 15000m, Guid.NewGuid())],
+            VersionProtocole: 2);
+
+        var resultats = await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal(new[] { "Applique", "Rejete" }, resultats.Select(r => r.Statut));
+        // L'audit du 2e élément a bien été ajouté à l'unité de travail avant
+        // que son EnregistrerAsync n'échoue — la défaillance survient
+        // strictement APRÈS l'ajout, jamais avant.
+        c.JournalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a => a.EntiteId == idRejeteApresAudit)), Times.Once);
+        c.Uow.Verify(u => u.AbandonnerChangements(), Times.Once);
     }
 }

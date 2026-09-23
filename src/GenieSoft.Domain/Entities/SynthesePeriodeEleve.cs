@@ -34,6 +34,8 @@ public sealed class SynthesePeriodeEleve : EntiteEtablissement
             throw new DomainException("La période de notation est obligatoire.");
         if (classeId == Guid.Empty)
             throw new DomainException("La classe est obligatoire.");
+        if (moyenneGenerale.HasValue)
+            Garde.Montant(moyenneGenerale.Value, 5, 2, "La moyenne générale");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

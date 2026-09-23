@@ -20,6 +20,7 @@ public sealed class DocumentEleve : EntiteEtablissement
             throw new DomainException("L'élève est obligatoire.");
         if (typeDocumentId == Guid.Empty)
             throw new DomainException("Le type de document est obligatoire.");
+        Garde.Longueur(cheminFichier, 500, "Le chemin du fichier");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;

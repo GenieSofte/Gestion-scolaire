@@ -5,6 +5,7 @@ using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace GenieSoft.Application.Synchronisation.Commands.PousserChangements;
 
@@ -20,119 +21,241 @@ public sealed class PousserChangementsHandler
     private readonly IRegistreEntitesSynchronisables _registre;
     private readonly IChangementServeurRepository _changementsServeur;
     private readonly IJournalConflitRepository _journauxConflit;
+    private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _horloge;
+    private readonly ILogger<PousserChangementsHandler>? _logger;
 
     public PousserChangementsHandler(
         IRegistreEntitesSynchronisables registre,
         IChangementServeurRepository changementsServeur,
         IJournalConflitRepository journauxConflit,
+        IJournalAuditRepository journalAudit,
         IUnitOfWork uow,
-        IDateTimeProvider horloge)
+        IDateTimeProvider horloge,
+        ILogger<PousserChangementsHandler>? logger = null)
     {
         _registre = registre;
         _changementsServeur = changementsServeur;
         _journauxConflit = journauxConflit;
+        _journalAudit = journalAudit;
         _uow = uow;
         _horloge = horloge;
+        _logger = logger;
     }
 
     public async Task<IReadOnlyList<ResultatChangementDto>> Handle(PousserChangementsCommand request, CancellationToken ct)
     {
         var resultats = new List<ResultatChangementDto>();
 
+        if (request.VersionProtocole < 2)
+        {
+            // Ancien client : lot atomique, comportement historique (une exception annule tout).
+            foreach (var changement in request.Changements)
+                resultats.Add(await TraiterChangementAsync(request, changement, ct));
+
+            await _uow.EnregistrerAsync(ct);
+            return resultats;
+        }
+
+        // Client à jour : chaque changement est isolé, un élément défectueux ne fait jamais perdre le lot.
         foreach (var changement in request.Changements)
         {
-            var typeEntite = EntitesSynchronisables.ObtenirType(changement.NomTable)
-                ?? throw new NotSupportedException($"Synchronisation de la table '{changement.NomTable}' non supportée.");
-
-            if (await _changementsServeur.ExisteAvecIdChangementClientAsync(request.EtablissementId, changement.IdChangementClient, ct))
+            try
             {
-                resultats.Add(new ResultatChangementDto(changement.IdChangementClient, "Applique", null));
-                continue;
+                // Le résultat n'est ajouté qu'APRÈS l'enregistrement réussi : sinon un échec d'enregistrement
+                // laisserait un résultat "Applique" suivi d'un "Rejete" pour le même changement.
+                var resultat = await TraiterChangementAsync(request, changement, ct);
+                await _uow.EnregistrerAsync(ct);
+                resultats.Add(resultat);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _uow.AbandonnerChangements();
+                _logger?.LogWarning(ex, "Changement {IdChangementClient} rejeté ({NomTable})", changement.IdChangementClient, changement.NomTable);
+                resultats.Add(new ResultatChangementDto(changement.IdChangementClient, "Rejete", null, MotifCourt(ex)));
+            }
+        }
+
+        return resultats;
+    }
+
+    private static string MotifCourt(Exception ex)
+    {
+        var interne = ex;
+        while (interne.InnerException is not null) interne = interne.InnerException;
+        var message = interne.Message;
+        return message.Length <= 300 ? message : message[..300];
+    }
+
+    private async Task<ResultatChangementDto> TraiterChangementAsync(
+        PousserChangementsCommand request, ChangementEntrantDto changement, CancellationToken ct)
+    {
+        var typeEntite = EntitesSynchronisables.ObtenirType(changement.NomTable)
+            ?? throw new NotSupportedException($"Synchronisation de la table '{changement.NomTable}' non supportée.");
+
+        if (await _changementsServeur.ExisteAvecIdChangementClientAsync(request.EtablissementId, changement.IdChangementClient, ct))
+        {
+            return new ResultatChangementDto(changement.IdChangementClient, "Applique", null);
+        }
+
+        var maintenant = _horloge.Maintenant;
+        string statut;
+        Guid? journalConflitId = null;
+
+        if (changement.TypeOperation == "Creation")
+        {
+            var entiteExistante = await _registre.ObtenirParIdAsync(changement.NomTable, changement.EnregistrementId, ct);
+            if (entiteExistante is null)
+            {
+                var (champs, horodatages) = ForcerEtablissement(
+                    typeEntite, changement.Champs, changement.HorodatagesChamps, request.EtablissementId, maintenant);
+
+                var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
+                    typeEntite, changement.EnregistrementId, champs, horodatages);
+                _registre.Ajouter(nouvelleEntite);
+
+                AjouterAuditPaiementOuRecuPousse(request, changement, champs, maintenant);
             }
 
-            var maintenant = _horloge.Maintenant;
-            string statut;
-            Guid? journalConflitId = null;
+            statut = "Applique";
+        }
+        else
+        {
+            var entite = await _registre.ObtenirParIdAsync(changement.NomTable, changement.EnregistrementId, ct)
+                ?? throw new RessourceReferenceeIntrouvableException(changement.NomTable);
 
-            if (changement.TypeOperation == "Creation")
+            // Le registre générique cherche par clé primaire seule : c'est
+            // volontaire pour Permission (aucun EtablissementId) et
+            // Role/RolePermission (EtablissementId nullable = ligne
+            // système). Pour les entités qui portent un établissement
+            // OBLIGATOIRE (Eleve, Utilisateur, UtilisateurRole) ou un
+            // établissement résolu NON-NULL via IEntiteHybrideEtablissement
+            // (une ligne personnalisée d'une entité marquée
+            // IEntiteHybrideEtablissement, par exemple), c'est une
+            // frontière de sécurité : sans ce contrôle, un client authentifié pour
+            // l'établissement X pourrait modifier la ligne d'un
+            // établissement Y en devinant son GUID. Une ligne système
+            // (établissement résolu à null) n'a aucune vérification, comme
+            // Permission/Role aujourd'hui. On renvoie la MÊME erreur que
+            // "introuvable" pour ne pas révéler que la ligne existe
+            // ailleurs.
+            var etablissementResolu = EntiteEtablissementHelper.ObtenirEtablissementId(entite);
+            if (etablissementResolu is not null && etablissementResolu != request.EtablissementId)
             {
-                var entiteExistante = await _registre.ObtenirParIdAsync(changement.NomTable, changement.EnregistrementId, ct);
-                if (entiteExistante is null)
-                {
-                    var (champs, horodatages) = ForcerEtablissement(
-                        typeEntite, changement.Champs, changement.HorodatagesChamps, request.EtablissementId, maintenant);
+                throw new RessourceReferenceeIntrouvableException(changement.NomTable);
+            }
 
-                    var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
-                        typeEntite, changement.EnregistrementId, champs, horodatages);
-                    _registre.Ajouter(nouvelleEntite);
-                }
+            // Même raisonnement pour la charge utile elle-même : un client
+            // ne réaffecte JAMAIS une ligne à un autre établissement en
+            // poussant simplement le champ EtablissementId. On écarte le
+            // champ usurpé plutôt que de le réhorodater, pour ne pas
+            // relancer inutilement un aller-retour de synchronisation.
+            var (champsModification, horodatagesModification) = EcarterEtablissementUsurpe(
+                changement.Champs, changement.HorodatagesChamps, request.EtablissementId);
 
-                statut = "Applique";
+            var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, champsModification, horodatagesModification);
+
+            if (resultatFusion.AUnConflit)
+            {
+                var donneesConflit = JsonSerializer.Serialize(resultatFusion.Conflits);
+                var conflit = new JournalConflit(
+                    request.EtablissementId, changement.NomTable, changement.EnregistrementId,
+                    request.AppareilId, null, donneesConflit, maintenant);
+                _journauxConflit.Ajouter(conflit);
+                statut = "Conflit";
+                journalConflitId = conflit.Id;
             }
             else
             {
-                var entite = await _registre.ObtenirParIdAsync(changement.NomTable, changement.EnregistrementId, ct)
-                    ?? throw new RessourceReferenceeIntrouvableException(changement.NomTable);
-
-                // Le registre générique cherche par clé primaire seule : c'est
-                // volontaire pour Permission (aucun EtablissementId) et
-                // Role/RolePermission (EtablissementId nullable = ligne
-                // système). Pour les entités qui portent un établissement
-                // OBLIGATOIRE (Eleve, Utilisateur, UtilisateurRole) ou un
-                // établissement résolu NON-NULL via IEntiteHybrideEtablissement
-                // (une ligne personnalisée d'une entité marquée
-                // IEntiteHybrideEtablissement, par exemple), c'est une
-                // frontière de sécurité : sans ce contrôle, un client authentifié pour
-                // l'établissement X pourrait modifier la ligne d'un
-                // établissement Y en devinant son GUID. Une ligne système
-                // (établissement résolu à null) n'a aucune vérification, comme
-                // Permission/Role aujourd'hui. On renvoie la MÊME erreur que
-                // "introuvable" pour ne pas révéler que la ligne existe
-                // ailleurs.
-                var etablissementResolu = EntiteEtablissementHelper.ObtenirEtablissementId(entite);
-                if (etablissementResolu is not null && etablissementResolu != request.EtablissementId)
-                {
-                    throw new RessourceReferenceeIntrouvableException(changement.NomTable);
-                }
-
-                // Même raisonnement pour la charge utile elle-même : un client
-                // ne réaffecte JAMAIS une ligne à un autre établissement en
-                // poussant simplement le champ EtablissementId. On écarte le
-                // champ usurpé plutôt que de le réhorodater, pour ne pas
-                // relancer inutilement un aller-retour de synchronisation.
-                var (champsModification, horodatagesModification) = EcarterEtablissementUsurpe(
-                    changement.Champs, changement.HorodatagesChamps, request.EtablissementId);
-
-                var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, champsModification, horodatagesModification);
-
-                if (resultatFusion.AUnConflit)
-                {
-                    var donneesConflit = JsonSerializer.Serialize(resultatFusion.Conflits);
-                    var conflit = new JournalConflit(
-                        request.EtablissementId, changement.NomTable, changement.EnregistrementId,
-                        request.AppareilId, null, donneesConflit, maintenant);
-                    _journauxConflit.Ajouter(conflit);
-                    statut = "Conflit";
-                    journalConflitId = conflit.Id;
-                }
-                else
-                {
-                    statut = "Fusionne";
-                }
+                statut = "Fusionne";
             }
-
-            var typeOperationJournal = changement.TypeOperation == "Creation" ? "Creation" : "Modification";
-            _changementsServeur.Ajouter(new ChangementServeur(
-                request.EtablissementId, changement.NomTable, changement.EnregistrementId, typeOperationJournal,
-                changement.IdChangementClient, maintenant));
-
-            resultats.Add(new ResultatChangementDto(changement.IdChangementClient, statut, journalConflitId));
         }
 
-        await _uow.EnregistrerAsync(ct);
-        return resultats;
+        var typeOperationJournal = changement.TypeOperation == "Creation" ? "Creation" : "Modification";
+        _changementsServeur.Ajouter(new ChangementServeur(
+            request.EtablissementId, changement.NomTable, changement.EnregistrementId, typeOperationJournal,
+            changement.IdChangementClient, maintenant));
+
+        return new ResultatChangementDto(changement.IdChangementClient, statut, journalConflitId);
+
+    }
+
+    /// <summary>
+    /// Angle mort de la synchro : un paiement/reçu saisi hors ligne contourne
+    /// CreerPaiementHandler (seul endroit qui journalise habituellement une
+    /// création de paiement) et arrive ici comme n'importe quelle création
+    /// générique. Sans cet ajout, le journal d'audit donnerait l'impression de
+    /// couvrir tous les paiements alors qu'il ignorerait ceux saisis hors
+    /// ligne. Utilisateur : EnregistrePar/EmisPar de la ligne poussée s'il est
+    /// un Guid valide non vide, sinon l'utilisateur qui pousse
+    /// (request.UtilisateurId), sinon aucune entrée (jamais d'échec de la
+    /// création pour autant).
+    /// </summary>
+    private void AjouterAuditPaiementOuRecuPousse(
+        PousserChangementsCommand request,
+        ChangementEntrantDto changement,
+        IReadOnlyDictionary<string, JsonElement> champs,
+        DateTime maintenant)
+    {
+        string module;
+        string typeEntite;
+        string champUtilisateur;
+
+        switch (changement.NomTable)
+        {
+            case "paiement":
+                module = ModulesAudit.Paiement;
+                typeEntite = nameof(Paiement);
+                champUtilisateur = nameof(Paiement.EnregistrePar);
+                break;
+            case "recu":
+                module = ModulesAudit.Recu;
+                typeEntite = nameof(Recu);
+                champUtilisateur = nameof(Recu.EmisPar);
+                break;
+            default:
+                return;
+        }
+
+        Guid? utilisateurAudit = null;
+        if (champs.TryGetValue(champUtilisateur, out var elementUtilisateur)
+            && elementUtilisateur.ValueKind == JsonValueKind.String
+            && elementUtilisateur.TryGetGuid(out var utilisateurLigne)
+            && utilisateurLigne != Guid.Empty)
+        {
+            utilisateurAudit = utilisateurLigne;
+        }
+        else if (request.UtilisateurId is { } utilisateurRequete && utilisateurRequete != Guid.Empty)
+        {
+            utilisateurAudit = utilisateurRequete;
+        }
+
+        if (utilisateurAudit is null)
+        {
+            return;
+        }
+
+        Guid? eleveId = champs.TryGetValue(nameof(Paiement.EleveId), out var elementEleveId)
+            && elementEleveId.ValueKind == JsonValueKind.String
+            && elementEleveId.TryGetGuid(out var idEleve)
+                ? idEleve
+                : null;
+        decimal? montant = champs.TryGetValue(nameof(Paiement.Montant), out var elementMontant)
+            && elementMontant.ValueKind == JsonValueKind.Number
+            && elementMontant.TryGetDecimal(out var valeurMontant)
+                ? valeurMontant
+                : null;
+
+        var nouvellesValeurs = JsonSerializer.Serialize(new { Montant = montant, EleveId = eleveId });
+
+        _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
+            request.EtablissementId, utilisateurAudit.Value, ActionsAudit.Creation, maintenant,
+            module, typeEntite, changement.EnregistrementId, null, nouvellesValeurs));
     }
 
     /// <summary>

@@ -39,4 +39,70 @@ public class SyntheseBulletinTests
         Assert.Equal("Admis en classe supérieure", synthese.Decision);
         Assert.NotNull(synthese.DateModification);
     }
+
+    [Fact]
+    public void Constructeur_accepte_une_moyenne_generale_de_exactement_999_99()
+    {
+        var synthese = new SyntheseBulletin(Guid.NewGuid(), Guid.NewGuid(), 999.99m, null, null, null);
+        Assert.Equal(999.99m, synthese.MoyenneGenerale);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_moyenne_generale_de_1000()
+    {
+        Assert.Throws<DomainException>(() => new SyntheseBulletin(Guid.NewGuid(), Guid.NewGuid(), 1000m, null, null, null));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_une_moyenne_classe_de_exactement_999_99()
+    {
+        var synthese = new SyntheseBulletin(Guid.NewGuid(), Guid.NewGuid(), null, 999.99m, null, null);
+        Assert.Equal(999.99m, synthese.MoyenneClasse);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_moyenne_classe_de_1000()
+    {
+        Assert.Throws<DomainException>(() => new SyntheseBulletin(Guid.NewGuid(), Guid.NewGuid(), null, 1000m, null, null));
+    }
+
+    [Fact]
+    public void RenseignerDecision_accepte_un_commentaire_direction_de_exactement_1000_caracteres()
+    {
+        var synthese = new SyntheseBulletin(Guid.NewGuid(), Guid.NewGuid(), null, null, null, null);
+        var commentaire = new string('a', 1000);
+
+        synthese.RenseignerDecision(commentaire, null, DateTime.UtcNow);
+
+        Assert.Equal(commentaire, synthese.CommentaireDirection);
+    }
+
+    [Fact]
+    public void RenseignerDecision_refuse_un_commentaire_direction_de_1001_caracteres()
+    {
+        var synthese = new SyntheseBulletin(Guid.NewGuid(), Guid.NewGuid(), null, null, null, null);
+        var commentaire = new string('a', 1001);
+
+        Assert.Throws<DomainException>(() => synthese.RenseignerDecision(commentaire, null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void RenseignerDecision_accepte_une_decision_de_exactement_500_caracteres()
+    {
+        var synthese = new SyntheseBulletin(Guid.NewGuid(), Guid.NewGuid(), null, null, null, null);
+        var decision = new string('a', 500);
+
+        synthese.RenseignerDecision(null, decision, DateTime.UtcNow);
+
+        Assert.Equal(decision, synthese.Decision);
+    }
+
+    [Fact]
+    public void RenseignerDecision_refuse_une_decision_de_501_caracteres()
+    {
+        var synthese = new SyntheseBulletin(Guid.NewGuid(), Guid.NewGuid(), null, null, null, null);
+        var decision = new string('a', 501);
+
+        Assert.Throws<DomainException>(() => synthese.RenseignerDecision(null, decision, DateTime.UtcNow));
+    }
 }

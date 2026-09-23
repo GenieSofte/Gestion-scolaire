@@ -1,0 +1,253 @@
+using System.Net;
+using System.Net.Http.Json;
+using GenieSoft.Contracts.Synchronisation;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace GenieSoft.Client.Data.Tests;
+
+/// <summary>Quarantaine, ordre d'envoi et réception résiliente du moteur — sans Docker : le serveur est un HttpMessageHandler factice.</summary>
+public class MoteurSynchronisationQuarantaineTests : IDisposable
+{
+    private readonly List<string> _fichiers = new();
+    private readonly List<GenieSoftLocalDbContext> _contextes = new();
+
+    public void Dispose()
+    {
+        foreach (var c in _contextes) c.Dispose();
+        SqliteConnection.ClearAllPools();
+        foreach (var f in _fichiers)
+        {
+            foreach (var suffixe in new[] { "", "-wal", "-shm", "-journal" })
+            {
+                if (File.Exists(f + suffixe)) File.Delete(f + suffixe);
+            }
+        }
+    }
+
+    private GenieSoftLocalDbContext CreerBase()
+    {
+        var chemin = Path.Combine(Path.GetTempPath(), $"geniesoft-quar-{Guid.NewGuid()}.db");
+        _fichiers.Add(chemin);
+        var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+        contexte.Database.EnsureCreated();
+        MigrationsLocales.Appliquer(contexte);
+        _contextes.Add(contexte);
+        return contexte;
+    }
+
+    private sealed class ServeurFactice : HttpMessageHandler
+    {
+        public List<PousserChangementsRequeteDto> Pushes { get; } = new();
+        public int NbPulls { get; private set; }
+        public Func<PousserChangementsRequeteDto, PousserChangementsReponseDto> RepondrePush { get; set; } =
+            r => new PousserChangementsReponseDto(r.Changements.Select(c => new ResultatChangementDto(c.IdChangementClient, "Applique", null)).ToList());
+        public TirerChangementsReponseDto ReponsePull { get; set; } = new(new List<ChangementEntrantDto>(), 5);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
+        {
+            if (requete.Method == HttpMethod.Post && requete.RequestUri!.AbsolutePath.EndsWith("api/sync/push"))
+            {
+                var corps = await requete.Content!.ReadFromJsonAsync<PousserChangementsRequeteDto>(cancellationToken: ct);
+                Pushes.Add(corps!);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(RepondrePush(corps!)) };
+            }
+
+            if (requete.Method == HttpMethod.Get && requete.RequestUri!.AbsolutePath.EndsWith("api/sync/pull"))
+            {
+                NbPulls++;
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(ReponsePull) };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+    }
+
+    private static HttpClient Client(ServeurFactice serveur) => new(serveur) { BaseAddress = new Uri("http://faux.local/") };
+
+    private static ChangementSortant Ligne(DateTime? date = null) =>
+        new("eleve", Guid.NewGuid(), "Creation", "{}", "{}", date ?? DateTime.UtcNow);
+
+    private static PousserChangementsReponseDto Reponse(params (Guid Id, string Statut, string? Motif)[] resultats) =>
+        new(resultats.Select(r => new ResultatChangementDto(r.Id, r.Statut, null, r.Motif)).ToList());
+
+    [Fact]
+    public async Task Un_rejet_est_compte_sans_quarantaine_immediate_et_la_reception_a_quand_meme_lieu()
+    {
+        var contexte = CreerBase();
+        var ligne = Ligne();
+        contexte.ChangementsSortants.Add(ligne);
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice { RepondrePush = _ => Reponse((ligne.Id, "Rejete", "doublon")) };
+
+        var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        var relue = await contexte.ChangementsSortants.AsNoTracking().SingleAsync(c => c.Id == ligne.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(1, relue.NbTentatives);
+        Assert.Equal("doublon", relue.DerniereErreur);
+        Assert.False(relue.EnQuarantaine);
+        Assert.False(relue.EstEnvoye);
+        Assert.Equal(1, resultat.Rejetes);
+        Assert.Equal(1, serveur.NbPulls);
+    }
+
+    [Fact]
+    public async Task La_3e_tentative_met_en_quarantaine_et_un_4e_cycle_n_envoie_plus_la_ligne()
+    {
+        var contexte = CreerBase();
+        var ligne = Ligne();
+        contexte.ChangementsSortants.Add(ligne);
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice { RepondrePush = r => Reponse((ligne.Id, "Rejete", "doublon")) };
+        var moteur = new MoteurSynchronisation(contexte);
+
+        for (var i = 0; i < 3; i++)
+        {
+            await moteur.SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+        }
+
+        var relue = await contexte.ChangementsSortants.AsNoTracking().SingleAsync(c => c.Id == ligne.Id, TestContext.Current.CancellationToken);
+        Assert.True(relue.EnQuarantaine);
+        Assert.NotNull(relue.DateQuarantaine);
+        Assert.Equal(3, serveur.Pushes.Count);
+
+        await moteur.SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, serveur.Pushes.Count);
+    }
+
+    [Fact]
+    public async Task Le_reste_passe_quand_une_ligne_est_rejetee()
+    {
+        var contexte = CreerBase();
+        var maintenant = DateTime.UtcNow;
+        var premiere = Ligne(maintenant.AddMinutes(-2));
+        var seconde = Ligne(maintenant.AddMinutes(-1));
+        contexte.ChangementsSortants.AddRange(premiere, seconde);
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice { RepondrePush = _ => Reponse((premiere.Id, "Rejete", "non"), (seconde.Id, "Applique", null)) };
+
+        var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        var relue = await contexte.ChangementsSortants.AsNoTracking().SingleAsync(c => c.Id == seconde.Id, TestContext.Current.CancellationToken);
+        Assert.True(relue.EstEnvoye);
+        Assert.Equal(1, resultat.EnvoyesAvecSucces);
+        Assert.Equal(1, resultat.Rejetes);
+    }
+
+    [Fact]
+    public async Task Un_rejet_l_emporte_sur_un_resultat_Applique_du_meme_id_et_la_ligne_est_comptee_une_fois()
+    {
+        var contexte = CreerBase();
+        var ligne = Ligne();
+        contexte.ChangementsSortants.Add(ligne);
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice { RepondrePush = _ => Reponse((ligne.Id, "Applique", null), (ligne.Id, "Rejete", "doublon")) };
+
+        var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        var relue = await contexte.ChangementsSortants.AsNoTracking().SingleAsync(c => c.Id == ligne.Id, TestContext.Current.CancellationToken);
+        Assert.False(relue.EstEnvoye);
+        Assert.Equal(1, relue.NbTentatives);
+        Assert.Equal(1, resultat.Rejetes);
+        Assert.Equal(0, resultat.EnvoyesAvecSucces);
+        Assert.Equal(0, resultat.Conflits);
+    }
+
+    [Fact]
+    public async Task Le_curseur_n_avance_pas_quand_tous_les_elements_recus_echouent()
+    {
+        var etablissementId = Guid.NewGuid();
+        var contexte = CreerBase();
+        contexte.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "hash", "Local"));
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var d1 = DtoDepuis(c => c.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "h1", "D1")));
+        var d2 = DtoDepuis(c => c.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "h2", "D2")));
+        var serveur = new ServeurFactice { ReponsePull = new TirerChangementsReponseDto(new[] { d1, d2 }, 42) };
+
+        var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 7, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, resultat.Ignores);
+        Assert.Equal(7, resultat.NouveauCurseur);
+    }
+
+    [Fact]
+    public async Task Les_changements_sont_envoyes_tries_par_date_d_enregistrement()
+    {
+        var contexte = CreerBase();
+        var t = DateTime.UtcNow;
+        var recente = Ligne(t);
+        var ancienne = Ligne(t.AddMinutes(-10));
+        var milieu = Ligne(t.AddMinutes(-5));
+        contexte.ChangementsSortants.AddRange(recente, ancienne, milieu);
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice();
+
+        await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        var ids = serveur.Pushes.Single().Changements.Select(c => c.IdChangementClient).ToList();
+        Assert.Equal(new[] { ancienne.Id, milieu.Id, recente.Id }, ids);
+    }
+
+    [Fact]
+    public async Task Un_id_de_resultat_inattendu_est_ignore_sans_exception()
+    {
+        var contexte = CreerBase();
+        var ligne = Ligne();
+        contexte.ChangementsSortants.Add(ligne);
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice { RepondrePush = _ => Reponse((Guid.NewGuid(), "Applique", null), (ligne.Id, "Applique", null)) };
+
+        var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, resultat.EnvoyesAvecSucces);
+    }
+
+    [Fact]
+    public async Task Le_client_envoie_la_version_de_protocole_2()
+    {
+        var contexte = CreerBase();
+        contexte.ChangementsSortants.Add(Ligne());
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice();
+
+        await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, serveur.Pushes.Single().VersionProtocole);
+    }
+
+    private ChangementEntrantDto DtoDepuis(Action<GenieSoftLocalDbContext> ajouter)
+    {
+        var source = CreerBase();
+        ajouter(source);
+        source.SaveChanges();
+        var c = source.ChangementsSortants.AsNoTracking().OrderBy(x => x.DateEnregistrement).First();
+        return new ChangementEntrantDto(
+            c.Id, c.NomTable, c.EnregistrementId, c.TypeOperation,
+            System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, System.Text.Json.JsonElement>>(c.ChampsJson)!,
+            System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, DateTime>>(c.HorodatagesChampsJson)!);
+    }
+
+    [Fact]
+    public async Task Un_doublon_local_a_la_reception_est_ignore_et_le_reste_du_pull_est_applique()
+    {
+        var etablissementId = Guid.NewGuid();
+        var contexte = CreerBase();
+        contexte.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "hash", "Local"));
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var doublon = DtoDepuis(c => c.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "hash2", "Distant")));
+        var statut = new GenieSoft.Domain.Entities.StatutEleve("OK-QUAR", "Valide", systeme: false, etablissementId);
+        var valide = DtoDepuis(c => c.StatutsEleves.Add(statut));
+        var serveur = new ServeurFactice { ReponsePull = new TirerChangementsReponseDto(new[] { doublon, valide }, 42) };
+
+        var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, resultat.Ignores);
+        Assert.Equal(42, resultat.NouveauCurseur);
+        Assert.False(contexte.ApplicationDistanteEnCours);
+        Assert.NotNull(await contexte.StatutsEleves.AsNoTracking().FirstOrDefaultAsync(s => s.Id == statut.Id, TestContext.Current.CancellationToken));
+        Assert.Equal(1, await contexte.Utilisateurs.AsNoTracking().CountAsync(TestContext.Current.CancellationToken));
+    }
+}

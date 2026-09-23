@@ -10,4 +10,6 @@ public sealed class LocalUnitOfWork : IUnitOfWork
     public LocalUnitOfWork(GenieSoftLocalDbContext contexte) => _contexte = contexte;
 
     public Task<int> EnregistrerAsync(CancellationToken ct) => _contexte.SaveChangesAsync(ct);
+
+    public void AbandonnerChangements() => _contexte.ChangeTracker.Clear();
 }
