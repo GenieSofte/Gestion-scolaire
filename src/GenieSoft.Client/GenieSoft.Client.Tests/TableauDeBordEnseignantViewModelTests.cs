@@ -23,6 +23,17 @@ public class TableauDeBordEnseignantViewModelTests
         public Task<Guid> CreerAffectationEnseignantAsync(CreerAffectationEnseignantApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
     }
 
+    /// <summary>Simule une panne réseau réelle (pas juste un code Http
+    /// d'échec) sur ObtenirAffectationsEnseignantsAsync — utilisée pour
+    /// prouver que EvaluationsEnBrouillonCount (seule source hors-ligne de cet
+    /// écran) reste calculé indépendamment (I2).</summary>
+    private sealed class AffectationsEnPanneReseau : IAffectationEnseignantRepository
+    {
+        public Task<IReadOnlyList<AffectationEnseignantApiDto>> ObtenirAffectationsEnseignantsAsync(CancellationToken ct) =>
+            throw new System.Net.Http.HttpRequestException("Panne réseau simulée");
+        public Task<Guid> CreerAffectationEnseignantAsync(CreerAffectationEnseignantApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
+    }
+
     private sealed class FaussesClasses(IReadOnlyList<ClasseApiDto> valeurs) : IClasseRepository
     {
         public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct) => Task.FromResult(valeurs);
@@ -320,6 +331,38 @@ public class TableauDeBordEnseignantViewModelTests
 
             var classe = Assert.Single(vm.MesClasses);
             Assert.Equal(40, classe.EffectifEleves);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteTableauDeBordEnseignant.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task ChargeLesEvaluationsIndependammentDUnePanneReseauSurLesAutresSources()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            ContexteTableauDeBordEnseignant.Prochain = new EnseignantLigne(EnseignantId, "Zeinabou", "Moussa", Guid.NewGuid(), true);
+            var evaluations = new[]
+            {
+                new EvaluationApiDto(Guid.NewGuid(), Guid.NewGuid(), ClasseAId, MatiereId, EnseignantId, Guid.NewGuid(), "Devoir 1", DateTime.Today, 20, 1, StatutEvaluationApi.Brouillon),
+            };
+
+            // ObtenirAffectationsEnseignantsAsync lève une HttpRequestException
+            // (panne réseau réelle, pas juste un code d'échec Api) : les 3
+            // sources HTTP (Affectations/Classes/Créneaux/Inscriptions) sont
+            // donc indisponibles, mais les évaluations (source hors-ligne)
+            // doivent rester correctement calculées.
+            var vm = new TableauDeBordEnseignantViewModel(
+                new AffectationsEnPanneReseau(), new FaussesClasses([]), new FaussesInscriptions([]),
+                new FauxCreneaux([]), new FaussesEvaluations(evaluations));
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal(1, vm.EvaluationsEnBrouillonCount);
+            Assert.Empty(vm.MesClasses);
         }
         finally
         {

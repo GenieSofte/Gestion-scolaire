@@ -103,15 +103,40 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
             return;
         }
 
+        var ct = CancellationToken.None;
+        var tacheEvaluations = ChargerEvaluationsAsync(ct);
+        await ChargerAffectationsClassesEtCreneauxAsync(ct);
+        EvaluationsEnBrouillonCount = await tacheEvaluations;
+        EstChargement = false;
+    }
+
+    /// <summary>Compte les évaluations en brouillon de cet enseignant —
+    /// isolé de <see cref="ChargerAffectationsClassesEtCreneauxAsync"/> car
+    /// c'est la seule source réellement hors-ligne
+    /// (<see cref="IEvaluationRepository"/> local) de cet écran : une panne
+    /// réseau sur les 3 autres sources HTTP ne doit pas la masquer.</summary>
+    private async Task<int> ChargerEvaluationsAsync(CancellationToken ct)
+    {
         try
         {
-            var ct = CancellationToken.None;
+            var evaluations = await _serviceEvaluations.ObtenirEvaluationsAsync(ct);
+            return evaluations.Count(e => e.EnseignantId == _enseignantId && e.Statut == StatutEvaluationApi.Brouillon);
+        }
+        catch (AppelApiEchoueException)
+        {
+            return 0;
+        }
+    }
+
+    private async Task ChargerAffectationsClassesEtCreneauxAsync(CancellationToken ct)
+    {
+        try
+        {
             var tacheAffectations = _serviceAffectations.ObtenirAffectationsEnseignantsAsync(ct);
             var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
             var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
             var tacheCreneaux = _serviceCreneaux.ObtenirCreneauxAsync(null, _enseignantId, ct);
-            var tacheEvaluations = _serviceEvaluations.ObtenirEvaluationsAsync(ct);
-            await Task.WhenAll(tacheAffectations, tacheClasses, tacheInscriptions, tacheCreneaux, tacheEvaluations);
+            await Task.WhenAll(tacheAffectations, tacheClasses, tacheInscriptions, tacheCreneaux);
 
             var classesParId = tacheClasses.Result.ToDictionary(c => c.Id);
             var mesAffectations = tacheAffectations.Result.Where(a => a.EnseignantId == _enseignantId).ToList();
@@ -148,17 +173,14 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
                     $"{creneau.HeureDebut:hh\\hmm} – {creneau.HeureFin:hh\\hmm}", classe.Nom, creneau.Salle));
             }
             OnPropertyChanged(nameof(CoursAujourdhuiCount));
-
-            EvaluationsEnBrouillonCount = tacheEvaluations.Result.Count(e => e.EnseignantId == _enseignantId && e.Statut == StatutEvaluationApi.Brouillon);
         }
-        catch (AppelApiEchoueException)
+        catch (Exception ex) when (ex is AppelApiEchoueException or System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            // MesClasses reste vide plutôt que de bloquer l'affichage du
-            // reste de l'écran — même tolérance qu'EnseignantsFicheViewModel.
-        }
-        finally
-        {
-            EstChargement = false;
+            // MesClasses/CreneauxAujourdhui restent vides plutôt que de
+            // bloquer l'affichage du reste de l'écran — les évaluations
+            // (seule source hors-ligne de cet écran) sont chargées
+            // indépendamment ci-dessus et ne dépendent pas de la
+            // disponibilité du réseau.
         }
     }
 
