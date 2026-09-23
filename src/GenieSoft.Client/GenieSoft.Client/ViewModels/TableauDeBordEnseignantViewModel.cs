@@ -59,6 +59,9 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
 
     public int CoursAujourdhuiCount => CreneauxAujourdhui.Count;
 
+    [ObservableProperty]
+    public partial int EvaluationsEnBrouillonCount { get; set; }
+
     public TableauDeBordEnseignantViewModel()
         : this(new ServiceAffectationsEnseignants(), new ServiceClasses(), new ServiceInscriptionsLocal(),
                new ServiceCreneauxEdt(), new ServiceEvaluationsLocal())
@@ -104,7 +107,8 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
             var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
             var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
             var tacheCreneaux = _serviceCreneaux.ObtenirCreneauxAsync(null, _enseignantId, ct);
-            await Task.WhenAll(tacheAffectations, tacheClasses, tacheInscriptions, tacheCreneaux);
+            var tacheEvaluations = _serviceEvaluations.ObtenirEvaluationsAsync(ct);
+            await Task.WhenAll(tacheAffectations, tacheClasses, tacheInscriptions, tacheCreneaux, tacheEvaluations);
 
             var classesParId = tacheClasses.Result.ToDictionary(c => c.Id);
             var mesAffectations = tacheAffectations.Result.Where(a => a.EnseignantId == _enseignantId).ToList();
@@ -133,6 +137,8 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
                     $"{creneau.HeureDebut:hh\\hmm} – {creneau.HeureFin:hh\\hmm}", classe.Nom, creneau.Salle));
             }
             OnPropertyChanged(nameof(CoursAujourdhuiCount));
+
+            EvaluationsEnBrouillonCount = tacheEvaluations.Result.Count(e => e.EnseignantId == _enseignantId && e.Statut == StatutEvaluationApi.Brouillon);
         }
         catch (AppelApiEchoueException)
         {

@@ -42,9 +42,9 @@ public class TableauDeBordEnseignantViewModelTests
         public Task ModifierCreneauAsync(Guid creneauId, ModifierCreneauApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
     }
 
-    private sealed class FaussesEvaluations : IEvaluationRepository
+    private sealed class FaussesEvaluations(IReadOnlyList<EvaluationApiDto> valeurs) : IEvaluationRepository
     {
-        public Task<IReadOnlyList<EvaluationApiDto>> ObtenirEvaluationsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EvaluationApiDto>>([]);
+        public Task<IReadOnlyList<EvaluationApiDto>> ObtenirEvaluationsAsync(CancellationToken ct) => Task.FromResult(valeurs);
         public Task<Guid> CreerEvaluationAsync(CreerEvaluationApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
         public Task ModifierEvaluationAsync(Guid evaluationId, ModifierEvaluationApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
         public Task SoumettreEvaluationAsync(Guid evaluationId, CancellationToken ct) => throw new NotImplementedException();
@@ -53,12 +53,13 @@ public class TableauDeBordEnseignantViewModelTests
 
     private static TableauDeBordEnseignantViewModel CreerViewModel(
         IReadOnlyList<AffectationEnseignantApiDto> affectations, IReadOnlyList<ClasseApiDto> classes,
-        IReadOnlyList<InscriptionApiDto> inscriptions, IReadOnlyList<CreneauEdtApiDto>? creneaux = null)
+        IReadOnlyList<InscriptionApiDto> inscriptions, IReadOnlyList<CreneauEdtApiDto>? creneaux = null,
+        IReadOnlyList<EvaluationApiDto>? evaluations = null)
     {
         ContexteTableauDeBordEnseignant.Prochain = (EnseignantId, "Zeinabou Moussa");
         return new TableauDeBordEnseignantViewModel(
             new FausseAffectations(affectations), new FaussesClasses(classes), new FaussesInscriptions(inscriptions),
-            new FauxCreneaux(creneaux ?? []), new FaussesEvaluations());
+            new FauxCreneaux(creneaux ?? []), new FaussesEvaluations(evaluations ?? []));
     }
 
     private static async Task AttendreChargementAsync(TableauDeBordEnseignantViewModel vm)
@@ -119,7 +120,7 @@ public class TableauDeBordEnseignantViewModelTests
 
             var vm = new TableauDeBordEnseignantViewModel(
                 new FausseAffectations([]), new FaussesClasses([]), new FaussesInscriptions([]),
-                new FauxCreneaux([]), new FaussesEvaluations());
+                new FauxCreneaux([]), new FaussesEvaluations([]));
             await AttendreChargementAsync(vm);
 
             Assert.Equal("Zeinabou Moussa", vm.NomAffiche);
@@ -214,6 +215,31 @@ public class TableauDeBordEnseignantViewModelTests
             Assert.Equal("3ème A", vm.CreneauxAujourdhui[0].Classe);
             Assert.Equal("Salle 7", vm.CreneauxAujourdhui[0].Salle);
             Assert.Equal("10h00 – 11h00", vm.CreneauxAujourdhui[1].HeureAffichee);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteTableauDeBordEnseignant.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task CompteLesEvaluationsEnBrouillonDeCetEnseignant()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var evaluations = new[]
+            {
+                new EvaluationApiDto(Guid.NewGuid(), Guid.NewGuid(), ClasseAId, MatiereId, EnseignantId, Guid.NewGuid(), "Devoir 1", DateTime.Today, 20, 1, StatutEvaluationApi.Brouillon),
+                new EvaluationApiDto(Guid.NewGuid(), Guid.NewGuid(), ClasseAId, MatiereId, EnseignantId, Guid.NewGuid(), "Devoir 2", DateTime.Today, 20, 1, StatutEvaluationApi.Validee),
+                new EvaluationApiDto(Guid.NewGuid(), Guid.NewGuid(), ClasseAId, MatiereId, Guid.NewGuid(), Guid.NewGuid(), "Devoir 3", DateTime.Today, 20, 1, StatutEvaluationApi.Brouillon),
+            };
+
+            var vm = CreerViewModel([], [], [], [], evaluations);
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal(1, vm.EvaluationsEnBrouillonCount);
         }
         finally
         {
