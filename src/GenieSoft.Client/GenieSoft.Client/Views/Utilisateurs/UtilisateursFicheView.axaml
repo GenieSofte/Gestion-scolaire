@@ -43,25 +43,28 @@
                      ConverterParameter="Space6" />
           </Grid.Margin>
 
-          <!-- Bouton retour (:85) : cible utilisateurs.html, hors périmètre
-               (navigation réelle différée) — inerte, même patron que les
-               fiches précédentes. -->
-          <Button Grid.Column="0" Classes="ghost icon" ToolTip.Tip="Retour à la liste">
+          <!-- Bouton retour (:85) : recâblé le 2026-09-22, cible réellement la
+               liste des utilisateurs (voir UtilisateursFicheViewModel.Retour). -->
+          <Button Grid.Column="0" Classes="ghost icon" ToolTip.Tip="Retour à la liste"
+                  Command="{Binding RetourCommand}">
             <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
           </Button>
 
           <Border Grid.Column="1" Classes="avatar avatar-lg">
-            <TextBlock Text="AS" />
+            <TextBlock Text="{Binding InitialesAffichees}" />
           </Border>
 
-          <!-- .fiche-header-text (:87-93). Badge success "Actif" ; sous-texte
-               listant TOUS les rôles séparés par " · " — texte fixe de
-               démonstration (utilisateurs-fiche.html:92), pas calculé
-               dynamiquement depuis la liste de rôles ci-dessous (brief D4). -->
+          <!-- .fiche-header-text (:87-93). Badge Statut recâblé le 2026-09-22
+               sur la vraie donnée Actif/StatutAffiche ; sous-texte listant TOUS
+               les rôles séparés par " · " reste un texte fixe de démonstration
+               (utilisateurs-fiche.html:92), pas calculé dynamiquement depuis
+               la liste de rôles ci-dessous — UtilisateurResumeDto ne porte
+               aucune donnée de rôle aujourd'hui (brief D4). -->
           <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center" MinWidth="0">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
-              <TextBlock Classes="page-title" Text="Amadou Souley" VerticalAlignment="Center" />
-              <controls:Badge Classes="success" Content="Actif" VerticalAlignment="Center" />
+              <TextBlock Classes="page-title" Text="{Binding NomAffiche}" VerticalAlignment="Center" />
+              <controls:Badge Classes.success="{Binding ActifAffiche}" Classes.neutral="{Binding !ActifAffiche}"
+                               Content="{Binding StatutAffiche}" VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock Classes="small" Text="Directeur / Proviseur / Censeur · Comptable / Économe" />
           </StackPanel>
@@ -118,11 +121,11 @@
                   </Grid.Margin>
                   <StackPanel Grid.Column="0" Grid.Row="0" Spacing="0">
                     <TextBlock Classes="xs" Text="Nom complet" />
-                    <TextBlock Classes="body" Text="Amadou Souley" />
+                    <TextBlock Classes="body" Text="{Binding NomAffiche}" />
                   </StackPanel>
                   <StackPanel Grid.Column="1" Grid.Row="0" Spacing="0">
                     <TextBlock Classes="xs" Text="Nom d'utilisateur" />
-                    <TextBlock Classes="body" Text="amadou.souley" />
+                    <TextBlock Classes="body" Text="{Binding IdentifiantAffiche}" />
                   </StackPanel>
                   <StackPanel Grid.Column="0" Grid.Row="1" Spacing="0">
                     <TextBlock Classes="xs" Text="Téléphone" />
@@ -198,7 +201,7 @@
                   </StackPanel.Margin>
                   <StackPanel Spacing="0">
                     <TextBlock Classes="xs" Text="Statut" />
-                    <TextBlock Classes="body" Text="Actif" />
+                    <TextBlock Classes="body" Text="{Binding StatutAffiche}" />
                   </StackPanel>
                   <StackPanel Spacing="0">
                     <TextBlock Classes="xs" Text="Dernière connexion" />

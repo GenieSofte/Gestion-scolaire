@@ -298,6 +298,7 @@ public partial class MainViewModel : ViewModelBase
             ["bulletin"] = TrouverEcran("Bulletin"),
             ["recu"] = TrouverEcran("Reçu"),
             ["utilisateurs-nouveau"] = TrouverEcran("Nouvel utilisateur"),
+            ["utilisateurs-fiche"] = TrouverEcran("Fiche utilisateur"),
         };
 
         ServiceModal.Instance.PropertyChanged += (_, e) =>

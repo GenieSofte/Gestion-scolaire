@@ -143,10 +143,15 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
+    /// <summary>Câblage local (2026-09-22, Phase 1 de la feuille de route hors-ligne) : Élèves, Classes,
+    /// Inscriptions, Périodes de notation, Années scolaires et Documents générés passent par SQLite local — tous
+    /// ont déjà leur repository local. Bulletins reste HTTP (ServiceBulletins) : aucun LocalBulletinRepository
+    /// n'existe encore côté Client.Data (hors de ma zone, voir RAPPORT.md §9.1) — cet écran redevient donc
+    /// partiellement indisponible hors ligne tant que ce repository n'est pas posé.</summary>
     public DocumentsViewModel()
         : this(
-            new ServiceEleves(), new ServiceClasses(), new ServiceInscriptions(), new ServiceRecus(),
-            new ServiceBulletins(), new ServicePeriodesNotation(), new ServiceAnneesScolaires(), new ServiceDocumentsGeneres())
+            new ServiceElevesLocal(), new ServiceClassesLocal(), new ServiceInscriptionsLocal(), new ServiceRecusLocal(),
+            new ServiceBulletins(), new ServicePeriodesNotationLocal(), new ServiceAnneesScolairesLocal(), new ServiceDocumentsGeneresLocal())
     {
     }
 
