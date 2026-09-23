@@ -82,6 +82,12 @@
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
                   <StackPanel>
+                    <Button Classes="dropdown-item" Command="{Binding VoirTableauDeBordCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconDashboard}" />
+                        <TextBlock Text="Tableau de bord" />
+                      </StackPanel>
+                    </Button>
                     <Button Classes="dropdown-item" Command="{Binding VoirEmploiDuTempsCommand}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconAttendance}" />

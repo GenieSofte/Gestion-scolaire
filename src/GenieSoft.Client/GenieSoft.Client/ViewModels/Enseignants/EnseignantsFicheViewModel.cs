@@ -245,6 +245,16 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
         NavigationDemandee?.Invoke(this, "enseignants-emploi-du-temps");
     }
 
+    /// <summary>"Voir son tableau de bord" (carte latérale) : navigue vers le
+    /// tableau de bord de cet enseignant.</summary>
+    [RelayCommand]
+    private void VoirTableauDeBord()
+    {
+        if (_enseignant is null) return;
+        ContexteTableauDeBordEnseignant.Prochain = _enseignant;
+        NavigationDemandee?.Invoke(this, "enseignants-tableau-de-bord");
+    }
+
     /// <summary>"Modifier" (bouton d'en-tête) : même modale
     /// qu'EnseignantsListeViewModel.ModifierEnseignantCommand. Recharger
     /// l'identité affichée en place n'est pas possible ici (NomAffiche etc.

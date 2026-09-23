@@ -1256,3 +1256,193 @@ auto-références §13.x→§14.x) — détail en §14 ci-dessus, déjà à jour
   `.worktrees/phase-3-indicateur-hors-ligne` et sa branche `sdd/phase-3-indicateur-hors-ligne`
   (fusionnée, donc supprimable sans perte).
 
+## 16. Tableau de bord Enseignant — câblage sur données réelles (2026-09-23)
+
+Suite de la feuille de route (§9.2, §14.5) : seul chantier encore recommandé comme réellement
+indépendant de Sidikou pour l'utilisateur. Contrairement aux phases précédentes (câblage sur des
+repositories déjà conçus), celui-ci nécessitait un brainstorming produit préalable — conception
+validée en dialogue avec l'utilisateur le 2026-09-23
+(`docs/superpowers/specs/2026-09-23-tableau-de-bord-enseignant-design.md`), puis implémentée en 5
+tâches (méthode SDD — subagent-driven-development) sur la branche `sdd/tableau-de-bord-enseignant`
+(base `integration/fusion-2026-09-22` @ `ce660e0`).
+
+### 16.1 Contexte et découvertes de la conception
+
+- **Correction faite avant toute conception** : « États » et « Tableau de bord Enseignant »,
+  mentionnés côte à côte dans la feuille de route (§8.3/§9.2) uniquement parce que ce sont deux
+  fichiers « coquilles vides », ne sont en réalité pas liés. `EtatsViewModel`/`EtatsView` est un
+  catalogue de référence QA interne (5 onglets d'états d'UI génériques), explicitement documenté
+  « écran de RÉFÉRENCE, pas un écran métier », sans rapport avec les enseignants — hors périmètre,
+  non touché par ce lot.
+- **La maquette visuelle du tableau de bord était déjà entièrement construite**
+  (`TableauDeBordEnseignantView.axaml`, 354 lignes, transcription fidèle de
+  `PLAN/prototype/tableau-de-bord-enseignant.html`) — en-tête, 4 StatCard, panneau emploi du temps,
+  panneau classes, panneau attention requise, 3 accès rapides. Rien à redessiner : câbler l'existant
+  sur de vraies données a suffi, comme pour `sync-status` en Phase 3.
+- **Blocage majeur découvert en conception** : le système ne peut aujourd'hui absolument pas savoir,
+  à la connexion, qu'un utilisateur EST un enseignant donné. Aucun rôle « Enseignant » n'est semé en
+  base, aucune FK `Utilisateur`↔`Enseignant` n'existe, rien n'est propagé dans le JWT ni dans
+  `SessionUtilisateur` — la case « Enseignant » du formulaire de création d'utilisateur est un
+  habillage visuel jamais soumis à un backend réel. Construire une vraie connexion enseignant en
+  self-service est un chantier Domain/Application/Infrastructure, le territoire de Sidikou.
+- **Décision de portée actée avec l'utilisateur** : ce lot se limite à câbler le tableau de bord sur
+  des données réelles, atteint **côté admin** depuis la Fiche enseignant (« voir son tableau de
+  bord »), même patron `Contexte*` déjà en place (11 classes existantes dans cette arborescence avant
+  ce lot, désormais 12 avec `ContexteTableauDeBordEnseignant`). La vraie connexion enseignant en
+  self-service reste un chantier séparé, à discuter avec Sidikou — non attaqué ici.
+- Carte « Absences à traiter » : bloquée comme Stages/EDT — aucun champ ne relie `Presence` à
+  `Enseignant` (vérifié : zéro occurrence d'`EnseignantId` dans `GenieSoft.Application/Presences/`),
+  attribuer des absences à un enseignant demanderait une jointure Presence→Classe→Affectation côté
+  Application, donc une nouvelle requête serveur qui n'existe pas. Documentée, pas câblée.
+
+### 16.2 Décisions de conception (actées en spec)
+
+- Nouvelle classe statique `ContexteTableauDeBordEnseignant` (`Client/Services`), même forme que les
+  autres `Contexte*` déjà en place — à l'origine un tuple `(Guid EnseignantId, string EnseignantNom)?
+  Prochain`, posé par `EnseignantsFicheViewModel.VoirTableauDeBordCommand`, lu une fois et remis à
+  `null` par le constructeur de `TableauDeBordEnseignantViewModel`. **Corrigé lors de la revue finale
+  de branche (défaut Critique C2)** : `Prochain` porte désormais l'`EnseignantLigne` d'origine
+  (même forme que `ContexteFicheEnseignant`) plutôt qu'un tuple Id/Nom reconstruit — l'ancienne forme
+  perdait Sexe/Telephone/Qualification/Specialite/StatutEnseignantId/Actif au retour vers la Fiche
+  enseignant, avec un risque réel d'écraser ces champs en base au "Modifier" suivant.
+- Repli sans contexte (écran atteint hors navigation depuis la Fiche) : enseignante de démonstration
+  fixe « Zeinabou Moussa » — même convention que les autres écrans Fiche du client.
+- Chargement asynchrone au constructeur (`Task.WhenAll` sur 5 sources), avec un repli anticipé sur
+  `_enseignantId == Guid.Empty || !SessionUtilisateur.EstConnecte` avant tout appel réseau :
+  - Classes + effectifs : `ServiceAffectationsEnseignants` (HTTP) filtré sur l'enseignant, effectif
+    compté via les inscriptions de la même année scolaire que l'affectation ; classes orphelines
+    (`ClasseId` sans correspondance) filtrées.
+  - Emploi du temps du jour : `ServiceCreneauxEdt` (HTTP), filtré sur enseignant + jour de la semaine
+    courant, trié par heure de début ; créneaux de classe orpheline filtrés.
+  - Évaluations en brouillon : `ServiceEvaluationsLocal` (hors-ligne), comptées pour cet enseignant
+    avec `Statut == Brouillon`. **Nuance ajoutée lors de la revue finale de branche (défaut
+    Important I2)** : ce compteur partageait à l'origine le même `Task.WhenAll`/`try` que les 3
+    sources HTTP (Affectations/Classes/Créneaux) — une panne réseau sur l'une d'elles le masquait
+    aussi, alors qu'il est la seule source réellement hors-ligne de cet écran. Il est désormais
+    chargé dans sa propre tâche, indépendante du réseau.
+- Retour (« Ma fiche enseignant ») : pose `ContexteFicheEnseignant.Prochain` (déjà existant) et
+  navigue vers la Fiche. Sortie (« Semaine complète ») : pose
+  `ContexteEmploiDuTempsEnseignant.Prochain` (déjà existant) et navigue vers
+  `"enseignants-emploi-du-temps"` — un mécanisme déjà utilisé ailleurs, aucune modification
+  d'`EmploiDuTempsViewModel` nécessaire.
+- **Explicitement laissés inertes/figés** (décision de portée actée) : les 2 boutons « Accès
+  rapides » restants (Saisir mes notes/Registre de présences — pointeraient vers des écrans non
+  filtrés sur l'enseignant, aucune valeur ajoutée sans ce filtrage) ; l'eyebrow établissement/année
+  et le sous-titre « Aujourd'hui · lundi » (aucun précédent dynamique dans ce client) ; la carte
+  « Absences à traiter » (voir §16.1).
+- **Pas de test dédié sur la simple projection XAML** — même convention que
+  `ProjeterGroupes`/`AppShell` (Phase 3) : transcription déterministe des littéraux vers des
+  bindings, sans logique métier propre.
+
+### 16.3 Fichiers concernés (Tasks 1 à 5, commits `ac3c232`..`3896110`)
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ContexteTableauDeBordEnseignant.cs` (Task 1,
+  commit `ac3c232`)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/TableauDeBordEnseignantViewModelTests.cs` (Tasks 2 à
+  4 — 6 tests)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/EnseignantsFicheViewModelTests.cs` (Task 1 — 1 test,
+  couvrant `VoirTableauDeBordCommand`)
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Enseignants/EnseignantsFicheViewModel.cs`
+  (Task 1 — commande `VoirTableauDeBord`)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs` (Task 1 — entrée
+  `_ecranParCleNav["enseignants-tableau-de-bord"]`)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/TableauDeBordEnseignantViewModel.cs` (Tasks 2 à
+  4, commits `6326780`/`b8853b6`/`639d300`/`c78d84d`/`432a39a` — de 0 propriété à un ViewModel
+  complet : identité, classes/effectifs, emploi du temps du jour, évaluations en brouillon,
+  commandes de navigation)
+- `src/GenieSoft.Client/GenieSoft.Client/Views/TableauDeBordEnseignantView.axaml` (Task 5, commit
+  `3896110` — transcription des littéraux figés vers des bindings, sur les neuf étapes prévues par
+  la Task 5 du plan)
+
+Chaque tâche a été revue (sous-agent dédié pour les Tasks 1 à 3 ; auto-revue directe pour les
+Tasks 4 et 5, voir §16.4) et jugée conforme au fil du plan (ledger
+`.superpowers/sdd/2026-09-23-tableau-de-bord-enseignant/progress.md`).
+
+### 16.4 Résultat des tests, bugs rencontrés, et pivot d'exécution
+
+**Pivot d'exécution (limite de session Claude atteinte en cours de plan).** Les Tasks 1 à 3 ont été
+exécutées selon le procédé SDD complet (implémenteur en sous-agent frais + revue en sous-agent dédié
++ boucle de correction si besoin). Lors de la seconde re-revue de la Task 3, le sous-agent de revue a
+échoué sur une limite de session dure (HTTP 429, « You've hit your session limit », réinitialisation
+16h40 Africa/Niamey) — pas une erreur transitoire (les deux échecs précédents en étaient, et avaient
+été résolus par un simple redispatch). Plutôt que d'attendre ou de retenter aveuglément, la
+correction de la Task 3 a été vérifiée directement (lecture du diff : le nouveau créneau à jour
+différent et le créneau de classe orpheline sont bien tous deux exclus du calcul), et les Tasks 4, 5
+et 6 ont ensuite été exécutées directement par le contrôleur (Read/Edit/Bash) avec la même rigueur
+que les sous-agents auraient appliquée : code exact du plan, tests ciblés lancés à chaque étape,
+auto-revue avant de passer à la suite.
+
+En Task 4, la lecture complète du fichier de tests avant modification (plutôt que de faire confiance
+à l'extrait figé du plan) a permis de repérer et corriger un second site d'appel
+(`RetombeSurLEnseignanteDeDemonstrationSiAucunContexte`) que le passage de `FaussesEvaluations` d'un
+constructeur sans paramètre à un constructeur paramétré aurait cassé silencieusement — non signalé
+par le plan, trouvé par la même discipline de vérification appliquée aux sous-agents tout au long de
+la session.
+
+Deux défauts de couverture TDD ont été relevés par la revue (Tasks 2 et 3, tous deux mandatés par la
+contrainte globale du plan « TDD sur toute logique de mise en forme/filtrage », donc des défauts du
+plan lui-même, pas de l'implémenteur) : `ClassesResumeAffiche`/`ElevesSuivisDetailAffiche`/la branche
+de filtrage des affectations orphelines jamais testées (Task 2) ; le filtre par jour de la semaine
+jamais testé en exclusion (Task 3, prouvé par un raisonnement de type mutation : en retirant la
+condition, le test passait toujours à l'identique). Les deux corrigés en une boucle de correction
+chacun, re-vérifiés (sous-agent pour la Task 2 ; lecture directe du diff pour la Task 3, voir le
+pivot ci-dessus).
+
+**Suite complète finale** (`GenieSoft.Client.Tests`, relancée après un faux départ — voir
+ci-dessous) :
+`Échoué! - échec : 1, réussite : 423, ignorée(s) : 1, total : 425`.
+Comparaison à la référence connue : 418 tests en fin de Phase 3/fusion (§15.3) + 7 nouveaux tests de
+ce plan (1 dans `EnseignantsFicheViewModelTests` + 6 dans le nouveau
+`TableauDeBordEnseignantViewModelTests`) = 425, exactement le total obtenu. Le seul échec
+(`ParametresViewModelTests.SelectionnerThemeSombre_met_a_jour_les_proprietes_derivees`, exception
+Avalonia `Dispatcher.VerifyAccess` — appropriation de thread) rejoué seul : passe proprement. Fichier
+totalement étranger à ce lot (Paramètres, jamais touché par ce plan), même motif de contention
+pré-existante en suite complète déjà documenté à répétition (§12.4/§13.5/§14.4) — pas une régression.
+
+Faux départ avant cette exécution finale, consigné sans enjoliver : une première tentative a échoué
+avec `error MSB3030: Impossible de copier le fichier "GenieSoft.Domain.dll", car il est introuvable`
+— causé par le lancement, par erreur du contrôleur, d'un `dotnet run` en tâche de fond concurrent à
+ce `dotnet test`, sur le même worktree. Erreur de manipulation, pas un défaut de code ; suite
+relancée proprement sans commande concurrente pour obtenir le résultat ci-dessus.
+
+### 16.5 État final
+
+- Compilation propre sur l'ensemble du client (0 erreur) ; les 6 commits de ce plan
+  (`ac3c232`..`3896110`) ont chacun été revus (Tasks 1 à 3 : sous-agent dédié ; Tasks 4 et 5 :
+  auto-revue directe, limite de session oblige — voir §16.4) et jugés conformes.
+- Tableau de bord enseignant câblé de bout en bout : entrée depuis la Fiche enseignant,
+  identité/classes/effectifs/emploi du temps du jour/évaluations en brouillon tous alimentés par de
+  vraies sources de données, retour vers la Fiche et sortie vers l'Emploi du temps complet tous deux
+  fonctionnels.
+- Carte « Absences à traiter » et 2 boutons « Accès rapides » (Saisir mes notes/Registre de
+  présences) restent volontairement non câblés — décision de portée actée en spec, documentée en
+  §16.1/§16.2.
+- **Vérification interactive : non faite, comme en §12.5/§14.5.** `dotnet run` (avec et sans build
+  préalable) se termine sans exception visible après un délai d'observation, mais la fenêtre GUI
+  n'est pas observable dans cet environnement headless — **à faire manuellement avant de considérer
+  ce lot pleinement vérifié**, en particulier l'affichage réel des 4 StatCard, du panneau emploi du
+  temps et du panneau classes pour un enseignant ayant de vraies affectations/créneaux/évaluations en
+  base.
+- Reste à faire (hors de cette section) : revue finale de branche complète (modèle le plus capable,
+  portée notamment sur les 2 mineurs différés du ledger — duplication de fakes en Task 1,
+  `SessionUtilisateur.Ouvrir` superflu en Task 2), puis suppression de l'espace de travail SDD et
+  `finishing-a-development-branch` pour fusionner `sdd/tableau-de-bord-enseignant` dans
+  `integration/fusion-2026-09-22` (même procédé que pour la fusion précédente — Phase 3 + lot
+  robustesse, §15).
+- **Limites connues, non corrigées dans ce lot** :
+  - Accumulation multi-années : `ObtenirAffectationsEnseignantsHandler` ne filtre pas sur l'année
+    scolaire courante, comme l'écran Emploi du temps existant — un enseignant ayant changé d'école
+    ou d'affectation d'une année sur l'autre verrait ses anciennes classes/évaluations mélangées aux
+    actuelles.
+  - `ServiceClasses`/`ServiceInscriptions` restent en HTTP ici (comme le reste du plan) alors qu'un
+    repository local existe déjà pour ces deux entités et est utilisé par `ClassesListeViewModel` —
+    un futur lot pourrait aligner cet écran sur ce patron pour réduire la dépendance réseau.
+  - Les boutons de retour/sortie restent actifs (pas de `CanExecute`) en mode repli sans contexte de
+    navigation (no-op silencieux plutôt que désactivé) — cosmétique, aucun effet fonctionnel
+    incorrect.
+  - Contention pré-existante de la suite de tests en parallèle (état statique partagé entre classes
+    de test) — déjà documentée à répétition dans ce rapport, non spécifique à ce lot.
+
