@@ -215,49 +215,26 @@ sur le modèle des autres `Service*Local`, la réécriture de
 CarteScolaire, Certificat, Reçu) restent hors périmètre (pas de navigation
 avec paramètre).
 
-**Lot indépendant "robustesse synchro/base locale/serveur" (prêt à
-fusionner, en attente de la commande de fusion par Sidikou).** Rien à voir
-avec le sous-projet 3 ci-dessus — c'est un lot séparé sur les couches
-données/moteur de synchro (mêmes dossiers que la liste plus bas), pas sur
-les écrans. Il corrige 3 lacunes connues depuis le lot 3a et complète 2
-fonctionnalités qui manquaient côté serveur :
-- **Isolation par élément au push + quarantaine côté client** : un seul
-  changement défectueux (doublon, contrainte violée) ne bloque plus tout le
-  lot d'un appareil ; après 3 rejets, la ligne est mise en quarantaine
-  plutôt que réessayée indéfiniment. Réception résiliente aux mêmes
-  problèmes côté pull.
-- **Versions de schéma SQLite** : la base locale sait maintenant évoluer
-  (`MigrationsLocales`, `PRAGMA user_version`) au lieu de rester figée après
-  sa création initiale ; curseur de synchro et identifiant d'appareil
-  désormais protégés contre la perte/corruption.
-- **Mot de passe** : un utilisateur peut changer le sien, un administrateur
-  peut réinitialiser celui d'un autre (même établissement). Nouveaux points
-  d'accès `POST api/utilisateurs/moi/mot-de-passe` et
-  `POST api/utilisateurs/{id}/reinitialiser-mot-de-passe`. **Aucun écran
-  client n'existe encore pour ça** — candidat pour un futur lot si tu veux
-  le prendre.
-- **`JournalAudit` écrit enfin** : paiements, annulations de reçu, actions
-  sur les comptes/mots de passe, y compris les paiements créés hors ligne
-  poussés par la synchro. **Aucun écran pour le consulter** — même remarque
-  que ci-dessus, et c'était le "stretch goal étape 7" de la section 4
-  ci-dessous, qui reste donc toujours d'actualité.
-- **Bornes de longueur/montant sur ~44 entités du domaine** (assistant
-  `Garde` partagé) — un champ trop long saisi hors ligne échoue maintenant
-  immédiatement côté domaine au lieu d'échouer confusément à la synchro
-  contre PostgreSQL.
+**Lot "robustesse synchro/base locale/serveur" : terminé, fusionné dans
+`main`, migrations appliquées.** Détail complet en section 7 plus bas
+(entrée du 2026-09-22/23). Résumé : isolation par élément au push +
+quarantaine côté client (un changement défectueux ne bloque plus tout un
+appareil) ; versions de schéma SQLite (la base locale sait évoluer au lieu
+de rester figée) ; mot de passe (changement par l'utilisateur,
+réinitialisation par un administrateur — **écran client déjà construit par
+toi dans Paramètres**, le champ s'appelle `MotDePasseActuel` côté Api,
+exactement ce que ton écran envoie déjà, rien à changer de ton côté) ;
+`JournalAudit` écrit pour la première fois (paiements, reçus, comptes) —
+**la lecture que tu as ajoutée derrière `GenieSoft.Application.JournalAudit`
+la consomme déjà** ; bornes de longueur/montant sur ~44 entités du domaine.
+Deux lots séparés de ton côté (EDT/Stages/Paramètres/lecture d'audit, puis
+Documents + navigation Utilisateurs→Fiche) ont été fusionnés avec celui-ci
+— voir le détail des résolutions en section 7.
 
-Fichiers touchés dans ta zone d'attention : uniquement les 2 fichiers
-`Services/ServiceSynchronisationArrierePlan.cs` et
-`Services/ServiceElevesLocal.cs`, déjà couverts par le motif générique
-`Service*Local.cs` de la liste ci-dessous — rien de nouveau à ajouter à la
-liste. **Ce lot doit encore être fusionné** ; une fois fait, cette entrée
-sera retirée et un journal détaillé ajouté en section 7 plus bas.
-Migration EF `AjouterDoitChangerMotDePasse` générée mais **pas encore
-appliquée** à la base Postgres — à faire après la fusion (`dotnet ef
-database update ...`, voir section 2).
-
-**Autres lots possibles, pas démarrés** : Parametres (2 onglets sur 5),
-Examens (aucun domaine côté serveur). Tout lot qui touche l'interface t'est
+**Autres lots possibles, pas démarrés** : Parametres (rendre les 5 onglets
+résistants au hors-ligne — l'écran existe déjà, entièrement en HTTP
+aujourd'hui), Etats/Tableau de bord Enseignant (coquilles vides, à
+concevoir). Tout lot qui touche l'interface t'est
 annoncé avant démarrage.
 
 **`ElevesFicheViewModel.cs` (et tous les écrans "Fiche" en général, plus
@@ -386,8 +363,58 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-23** — Fusion du lot "robustesse synchro/base locale/serveur"
+  (ci-dessous) avec le travail poussé en parallèle sur
+  `origin/integration/fusion-2026-09-22` (EDT, Stages, Paramètres, lecture
+  du journal d'audit, puis Documents et navigation Utilisateurs→Fiche,
+  poussés en 2 vagues pendant la fusion). Faite en 2 étapes dans un
+  worktree d'essai avant de toucher `main`, chacune vérifiée (build complet
+  + tests) avant d'être proposée :
+  - **Étape 1** (`794d000` + doc `1dccfa4`, fusion de `7114f60`) — 8
+    conflits réels : mot de passe (`Utilisateur.cs`,
+    `UtilisateursController.cs` — l'autre côté avait construit la même
+    fonctionnalité en parallèle, avec un écran Paramètres déjà fini et
+    testé ; tranché en gardant notre logique plus complète mais en
+    reprenant son nom de champ `MotDePasseActuel` pour que son écran n'ait
+    rien à changer) et 6 fichiers de tests (conflits positionnels,
+    contenu des deux côtés conservé). Une collision de namespace
+    (`GenieSoft.Application.JournalAudit`, ajouté en face pour la lecture
+    du journal, masquait notre entité `JournalAudit` dans 12 sites)
+    résolue par qualification complète du type, sans toucher au code d'en
+    face. `Etablissement.cs` a fusionné proprement mais avait 3 nouveaux
+    champs éditables sans borne — ajoutées. `dotnet build` propre sur
+    toute la pile, y compris le client Avalonia (net10).
+    `Domain.Tests` 609/609, `Application.Tests` 345/345,
+    `Client.Data.Tests` 102/103 (1 échec : voir point de vigilance
+    ci-dessous, pré-existant, non lié à cette fusion).
+  - **Étape 2** (`d9950b4`, fusion de `2f7c23c`) — un seul conflit réel,
+    sur `RAPPORT.md` (deux sections "11" ajoutées en parallèle,
+    renumérotées). Le reste (Documents câblé en local, navigation
+    Utilisateurs→Fiche) est entré sans conflit. `Client.Tests` 407/409 (2
+    échecs pré-existants, mêmes fichiers jamais touchés par une fusion).
+  - Les deux fusions ont été de simples avances rapides pour Sidikou
+    (`git merge worktree-integration-fusion-2026-09-22-essai`), aucun
+    conflit à résoudre de son côté.
+  - **Point de vigilance découvert pendant la fusion (pas causé par
+    elle)** : le test `SynchronisationBoutEnBoutTests.
+    Un_paiement_et_son_echeancier_crees_via_le_repository_local_...`
+    (lot robustesse) et deux tests côté client
+    (`ServiceAuthLocaleTests.SeConnecterAsync_leve_une_exception_pour_un_compte_verrouille`,
+    `ParametresViewModelTests.SelectionnerThemeSombre_...`) passent seuls
+    mais échouent systématiquement en suite complète — état
+    statique/partagé et absence de départage stable dans l'ordre de
+    synchro, combinés au parallélisme par défaut des classes de test
+    xUnit. Aucun des fichiers en cause n'a été touché par ces fusions.
+    Diagnostiqué (pas corrigé) : détail dans `RAPPORT.md` section 11.
+  - Migration EF du mot de passe appliquée à Postgres après la fusion.
+    Poussé vers `hacbot-backend` (fusion robustesse seule) ; les 2
+    fusions ci-dessus **pas encore poussées vers GitHub** au moment de
+    cette entrée — à faire par Sidikou.
 - **2026-09-22** (`b01dc34`..`437d014`, 17 commits, branche
-  `worktree-robustesse-synchro-serveur`, **prête à fusionner, pas encore
+  `worktree-robustesse-synchro-serveur`, **fusionnée dans `main` le
+  2026-09-23, voir l'entrée du 2026-09-23 plus haut pour les détails de la
+  fusion avec le travail en parallèle**. Au moment de l'écriture de cette
+  entrée, la branche était
   fusionnée**) — Lot "robustesse synchro/base locale/serveur", résumé en
   section 3 ci-dessus. Exécuté via `subagent-driven-development`, 10 tâches
   du plan `docs/superpowers/plans/2026-09-22-robustesse-synchro-serveur.md`
@@ -458,9 +485,9 @@ date/heure réelle du commit. Le plus récent en premier.
   bornés côté config mais n'ont aucun mutateur aujourd'hui (même situation
   que `LigneBulletin.Appreciation`) ; `ServiceElevesLocal.ChangerStatutAsync`
   n'a pas de test automatisé (chemin de base locale fixe, coût jugé trop
-  élevé pour ce lot). **Reste à faire par Sidikou après la fusion** :
-  `dotnet ef database update ...` pour appliquer la migration du mot de
-  passe, puis le push vers GitHub.
+  élevé pour ce lot). Migration du mot de passe appliquée à Postgres le
+  2026-09-23 (`dotnet ef database update`). Push vers GitHub : voir
+  l'entrée du 2026-09-23 plus haut.
 - **2026-09-21** (`f73624d` + ce commit de documentation) — Documents,
   **couche données uniquement** (aucun fichier du projet
   `GenieSoft.Client`) : `LocalDocumentGenereRepository`, ses 2 tests
