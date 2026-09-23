@@ -14,7 +14,16 @@ namespace GenieSoft.Client.ViewModels;
 /// <summary>Une classe assignée à l'enseignant du tableau de bord consulté,
 /// avec son effectif réel (compté via les inscriptions de la même année
 /// scolaire que l'affectation).</summary>
-public sealed record ClasseEnseignantLigne(Guid ClasseId, string Nom, string? Salle, int EffectifEleves, bool ProfesseurPrincipal);
+public sealed record ClasseEnseignantLigne(Guid ClasseId, string Nom, string? Salle, int EffectifEleves, bool ProfesseurPrincipal)
+{
+    /// <summary>"1 élève" au singulier, "N élèves" sinon (accord du pluriel,
+    /// revue finale de branche M12).</summary>
+    public string EffectifAffiche => EffectifEleves == 1 ? "1 élève" : $"{EffectifEleves} élèves";
+
+    /// <summary>" · Salle" seulement si Salle est renseignée — évite un
+    /// séparateur orphelin en fin de ligne quand Salle est null/vide (M12).</summary>
+    public string SalleAffichee => string.IsNullOrEmpty(Salle) ? "" : $" · {Salle}";
+}
 
 /// <summary>Un créneau de l'emploi du temps du jour, prêt à l'affichage.</summary>
 public sealed record CreneauAujourdhuiLigne(string HeureAffichee, string Classe, string? Salle);

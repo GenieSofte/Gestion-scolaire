@@ -125,27 +125,22 @@ public class TableauDeBordEnseignantViewModelTests
     [Fact]
     public async Task RetombeSurLEnseignanteDeDemonstrationSiAucunContexte()
     {
-        try
-        {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            ContexteTableauDeBordEnseignant.Prochain = null;
+        // Pas de SessionUtilisateur.Ouvrir ici : le court-circuit `||` sur
+        // _enseignantId == Guid.Empty dans ChargerAsync empêche EstConnecte
+        // d'être évalué — une session ouverte n'est jamais nécessaire pour ce cas.
+        ContexteTableauDeBordEnseignant.Prochain = null;
 
-            var vm = new TableauDeBordEnseignantViewModel(
-                new FausseAffectations([]), new FaussesClasses([]), new FaussesInscriptions([]),
-                new FauxCreneaux([]), new FaussesEvaluations([]));
-            await AttendreChargementAsync(vm);
+        var vm = new TableauDeBordEnseignantViewModel(
+            new FausseAffectations([]), new FaussesClasses([]), new FaussesInscriptions([]),
+            new FauxCreneaux([]), new FaussesEvaluations([]));
+        await AttendreChargementAsync(vm);
 
-            Assert.Equal("Zeinabou Moussa", vm.NomAffiche);
-            Assert.Empty(vm.MesClasses);
-            Assert.Equal(0, vm.ElevesSuivisTotal);
-            // TDD coverage for formatting logic with empty collection
-            Assert.Equal("—", vm.ClassesResumeAffiche);
-            Assert.Equal("—", vm.ElevesSuivisDetailAffiche);
-        }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-        }
+        Assert.Equal("Zeinabou Moussa", vm.NomAffiche);
+        Assert.Empty(vm.MesClasses);
+        Assert.Equal(0, vm.ElevesSuivisTotal);
+        // TDD coverage for formatting logic with empty collection
+        Assert.Equal("—", vm.ClassesResumeAffiche);
+        Assert.Equal("—", vm.ElevesSuivisDetailAffiche);
     }
 
     [Fact]
@@ -369,5 +364,30 @@ public class TableauDeBordEnseignantViewModelTests
             SessionUtilisateur.Fermer();
             ContexteTableauDeBordEnseignant.Prochain = null;
         }
+    }
+
+    [Theory]
+    [InlineData(0, "0 élèves")]
+    [InlineData(1, "1 élève")]
+    [InlineData(2, "2 élèves")]
+    [InlineData(40, "40 élèves")]
+    public void EffectifAfficheAccordeLePluriel(int effectif, string attendu)
+    {
+        var classe = new ClasseEnseignantLigne(Guid.NewGuid(), "3ème A", "Salle 7", effectif, false);
+        Assert.Equal(attendu, classe.EffectifAffiche);
+    }
+
+    [Fact]
+    public void SalleAfficheeEstVideSiSalleEstNulleOuVide()
+    {
+        Assert.Equal("", new ClasseEnseignantLigne(Guid.NewGuid(), "3ème A", null, 10, false).SalleAffichee);
+        Assert.Equal("", new ClasseEnseignantLigne(Guid.NewGuid(), "3ème A", "", 10, false).SalleAffichee);
+    }
+
+    [Fact]
+    public void SalleAfficheeAjouteLeSeparateurSiSalleEstRenseignee()
+    {
+        var classe = new ClasseEnseignantLigne(Guid.NewGuid(), "3ème A", "Salle 7", 10, false);
+        Assert.Equal(" · Salle 7", classe.SalleAffichee);
     }
 }

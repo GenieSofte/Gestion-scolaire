@@ -40,10 +40,6 @@ public class EnseignantsFicheViewModelTests
             => throw new NotSupportedException();
         public Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct)
             => throw new NotSupportedException();
-        public Task ArchiverClasseAsync(Guid classeId, CancellationToken ct)
-            => throw new NotSupportedException();
-        public Task ChangerStatutActifClasseAsync(Guid classeId, bool actif, CancellationToken ct)
-            => throw new NotSupportedException();
     }
 
     private sealed class FakeStatutEnseignantRepository : IStatutEnseignantRepository

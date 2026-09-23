@@ -60,7 +60,7 @@ public partial class MainViewModel : ViewModelBase
         new("Coquille (démo)", () => new ShellDemoView()),
         new("Primitives graphiques (démo)", () => new PrimitivesGraphiquesDemoView { DataContext = new PrimitivesGraphiquesDemoViewModel() }),
         new("Tableau de bord", () => new AppShell { NavActif = "tableau-de-bord", Content = new TableauDeBordView() }),
-        new("Tableau de bord enseignant", () => new AppShell { NavActif = "tableau-de-bord", Content = new TableauDeBordEnseignantView() }),
+        new("Tableau de bord enseignant", () => new AppShell { NavActif = "enseignants", Content = new TableauDeBordEnseignantView() }),
         new("Élèves", () => new AppShell { NavActif = "eleves", Content = new ElevesListeView() }),
         new("Fiche élève", () => new AppShell { NavActif = "eleves", Content = new ElevesFicheView() }),
         new("Nouvel élève", () => new AppShell { NavActif = "eleves", Content = new ElevesNouveauView() }),
