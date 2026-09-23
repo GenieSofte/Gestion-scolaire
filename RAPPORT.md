@@ -1059,7 +1059,11 @@ sans enjoliver) :
   visuellement les 3 états (« Jamais synchronisé » / « Synchronisé à HH:mm » / « Hors ligne · vos
   données sont en sécurité ») — environnement headless, sans accès GUI observable côté agent. Même
   réserve, avec le même degré d'honnêteté, que celle déjà consignée en §11.5 pour l'écran Documents :
-  **à faire manuellement avant de considérer ce lot pleinement vérifié.**
+  **à faire manuellement avant de considérer ce lot pleinement vérifié.** Précision importante sur ce
+  lancement de 30 s : il n'a en réalité exercé aucun code de ce lot. L'écran de démarrage est la
+  Galerie de tokens (pas un écran utilisant AppShell), et le cycle de synchronisation ne démarre qu'après
+  connexion — ce lancement doit donc être lu seulement comme une confirmation que l'application démarre
+  sans exception non gérée, pas comme une vérification partielle du comportement de la Phase 3.
 - Contrairement aux Phases 1/2 (documentées alors que rien n'était encore commité, §11.5/§12.6) :
   les 5 tâches d'implémentation de cette Phase 3 étaient déjà commitées et revues avant l'écriture de
   cette section (`19404ad`..`99d7c32`) ; cette section 13 est elle-même ajoutée par un commit de

@@ -181,7 +181,7 @@
               </ScrollViewer>
 
               <!-- .sidebar-footer (:145). Statut de synchronisation
-                   (statique, voir AppShellStyles.axaml) puis sélecteur
+                   (câblé sur l'état réel, voir Controls/AppShell.cs) puis sélecteur
                    d'organisation ouvrant le Flyout (eleves.html:61-67). -->
               <StackPanel Grid.Row="3" Spacing="{DynamicResource Space2}">
                 <StackPanel.Margin>
@@ -198,15 +198,19 @@
                      cloud+barré) suffit à distinguer les états, signal
                      "discret" (RAPPORT.md §10.4), pas d'alerte rouge. -->
                 <Border Classes="sync-status">
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
-                    <controls:Icon Data="{TemplateBinding EtatSynchroIcone, Converter={StaticResource RessourceEnGeometrie}}"
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space2}" VerticalAlignment="Center">
+                    <controls:Icon Grid.Column="0"
+                                    VerticalAlignment="Top"
+                                    Data="{TemplateBinding EtatSynchroIcone, Converter={StaticResource RessourceEnGeometrie}}"
                                     Size="{DynamicResource IconSm}"
                                     Foreground="{DynamicResource Sage600Brush}" />
-                    <TextBlock Text="{TemplateBinding EtatSynchroTexte}"
+                    <TextBlock Grid.Column="1"
+                               TextWrapping="Wrap"
+                               Text="{TemplateBinding EtatSynchroTexte}"
                                FontSize="{DynamicResource TextSm}"
                                Foreground="{DynamicResource InkMutedBrush}"
                                VerticalAlignment="Center" />
-                  </StackPanel>
+                  </Grid>
                 </Border>
 
                 <!-- .org-switcher (:158-163) déclenche le Flyout ; son

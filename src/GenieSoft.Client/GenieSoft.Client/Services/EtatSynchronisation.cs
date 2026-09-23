@@ -30,8 +30,8 @@ public static class EtatSynchronisation
 
     public static void EnregistrerReussite(DateTime maintenant)
     {
-        DernierCycleReussi = true;
         DerniereSynchroReussieLe = maintenant;
+        DernierCycleReussi = true;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
