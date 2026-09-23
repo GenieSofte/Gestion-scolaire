@@ -1513,9 +1513,17 @@ généré une charge de build/test soutenue sur plusieurs worktrees en parallèl
   `sdd/tableau-de-bord-enseignant` supprimée (fusionnée, donc sans perte). Espace de travail SDD
   (`.superpowers/sdd/2026-09-23-tableau-de-bord-enseignant/`) supprimé après verdict de revue finale
   propre.
-- `integration/fusion-2026-09-22` reste **pas encore poussé** vers `origin` — confirmation de
-  l'utilisateur requise avant de publier, comme pour toutes les fusions précédentes de cette session
-  (§15.4).
+- **Correction transparente** : `integration/fusion-2026-09-22` a depuis été poussé vers `origin`
+  avec confirmation explicite de l'utilisateur (§18) — la ligne ci-dessus, vraie au moment de son
+  écriture, est désormais dépassée.
 - Vérification interactive GUI toujours non faite (environnement headless, voir §16.5) — reste la
   seule réserve ouverte sur ce lot, à faire manuellement.
+
+## 18. Publication vers `origin` (2026-09-23)
+
+Sur confirmation explicite de l'utilisateur (« oui fusionné et poussé »), `git push origin
+integration/fusion-2026-09-22` : 18 commits publiés (`44d9e6c..23960ef`), incluant Première connexion
+(§9/commit `9898052`) et le Tableau de bord Enseignant complet avec sa revue finale (§16/§17). Aucun
+conflit, avance rapide côté `origin`. `origin/main` vérifié à jour avec `integration/fusion-2026-09-22`
+avant publication (0 commit d'écart) — rien de nouveau côté Sidikou à ce stade.
 
