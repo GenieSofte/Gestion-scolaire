@@ -193,11 +193,16 @@ public class TableauDeBordEnseignantViewModelTests
             var jourSemaine = System.DateTime.Now.DayOfWeek == System.DayOfWeek.Sunday ? 7 : (int)System.DateTime.Now.DayOfWeek;
             var affectations = new[] { new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, MatiereId, AnneeScolaireId, null, null, true) };
             var classes = new[] { new ClasseApiDto(ClasseAId, "3ème A", Guid.NewGuid(), null, AnneeScolaireId, 40, CycleApi.College, TypeEnseignementApi.General, "Salle 7") };
+            var jourSemaineDifferent = jourSemaine == 7 ? 1 : jourSemaine + 1;
             var creneaux = new[]
             {
                 new CreneauEdtApiDto(Guid.NewGuid(), ClasseAId, MatiereId, EnseignantId, AnneeScolaireId, jourSemaine, new System.TimeSpan(10, 0, 0), new System.TimeSpan(11, 0, 0), "Salle 9"),
                 new CreneauEdtApiDto(Guid.NewGuid(), ClasseAId, MatiereId, EnseignantId, AnneeScolaireId, jourSemaine, new System.TimeSpan(8, 30, 0), new System.TimeSpan(9, 30, 0), "Salle 7"),
                 new CreneauEdtApiDto(Guid.NewGuid(), ClasseAId, MatiereId, Guid.NewGuid(), AnneeScolaireId, jourSemaine, new System.TimeSpan(9, 0, 0), new System.TimeSpan(10, 0, 0), "Salle 3"),
+                // Créneau du même enseignant mais jour différent — doit être filtré
+                new CreneauEdtApiDto(Guid.NewGuid(), ClasseAId, MatiereId, EnseignantId, AnneeScolaireId, jourSemaineDifferent, new System.TimeSpan(14, 0, 0), new System.TimeSpan(15, 0, 0), "Salle 8"),
+                // Créneau d'aujourd'hui, même enseignant, classe orpheline — doit être filtré
+                new CreneauEdtApiDto(Guid.NewGuid(), Guid.NewGuid(), MatiereId, EnseignantId, AnneeScolaireId, jourSemaine, new System.TimeSpan(13, 0, 0), new System.TimeSpan(14, 0, 0), "Salle 10"),
             };
 
             var vm = CreerViewModel(affectations, classes, [], creneaux);
