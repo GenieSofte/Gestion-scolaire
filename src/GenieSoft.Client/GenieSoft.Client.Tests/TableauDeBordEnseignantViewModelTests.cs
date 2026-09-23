@@ -35,9 +35,9 @@ public class TableauDeBordEnseignantViewModelTests
         public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
     }
 
-    private sealed class FauxCreneaux : ICreneauEdtRepository
+    private sealed class FauxCreneaux(IReadOnlyList<CreneauEdtApiDto> valeurs) : ICreneauEdtRepository
     {
-        public Task<IReadOnlyList<CreneauEdtApiDto>> ObtenirCreneauxAsync(Guid? classeId, Guid? enseignantId, CancellationToken ct) => Task.FromResult<IReadOnlyList<CreneauEdtApiDto>>([]);
+        public Task<IReadOnlyList<CreneauEdtApiDto>> ObtenirCreneauxAsync(Guid? classeId, Guid? enseignantId, CancellationToken ct) => Task.FromResult(valeurs);
         public Task<Guid> CreerCreneauAsync(CreerCreneauApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
         public Task ModifierCreneauAsync(Guid creneauId, ModifierCreneauApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
     }
@@ -52,12 +52,13 @@ public class TableauDeBordEnseignantViewModelTests
     }
 
     private static TableauDeBordEnseignantViewModel CreerViewModel(
-        IReadOnlyList<AffectationEnseignantApiDto> affectations, IReadOnlyList<ClasseApiDto> classes, IReadOnlyList<InscriptionApiDto> inscriptions)
+        IReadOnlyList<AffectationEnseignantApiDto> affectations, IReadOnlyList<ClasseApiDto> classes,
+        IReadOnlyList<InscriptionApiDto> inscriptions, IReadOnlyList<CreneauEdtApiDto>? creneaux = null)
     {
         ContexteTableauDeBordEnseignant.Prochain = (EnseignantId, "Zeinabou Moussa");
         return new TableauDeBordEnseignantViewModel(
             new FausseAffectations(affectations), new FaussesClasses(classes), new FaussesInscriptions(inscriptions),
-            new FauxCreneaux(), new FaussesEvaluations());
+            new FauxCreneaux(creneaux ?? []), new FaussesEvaluations());
     }
 
     private static async Task AttendreChargementAsync(TableauDeBordEnseignantViewModel vm)
@@ -118,7 +119,7 @@ public class TableauDeBordEnseignantViewModelTests
 
             var vm = new TableauDeBordEnseignantViewModel(
                 new FausseAffectations([]), new FaussesClasses([]), new FaussesInscriptions([]),
-                new FauxCreneaux(), new FaussesEvaluations());
+                new FauxCreneaux([]), new FaussesEvaluations());
             await AttendreChargementAsync(vm);
 
             Assert.Equal("Zeinabou Moussa", vm.NomAffiche);
@@ -179,6 +180,39 @@ public class TableauDeBordEnseignantViewModelTests
         {
             SessionUtilisateur.Fermer();
             ContexteEmploiDuTempsEnseignant.Prochain = null;
+            ContexteTableauDeBordEnseignant.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task ChargeLesCreneauxDAujourdhuiTriesParHeure()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var jourSemaine = System.DateTime.Now.DayOfWeek == System.DayOfWeek.Sunday ? 7 : (int)System.DateTime.Now.DayOfWeek;
+            var affectations = new[] { new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, MatiereId, AnneeScolaireId, null, null, true) };
+            var classes = new[] { new ClasseApiDto(ClasseAId, "3ème A", Guid.NewGuid(), null, AnneeScolaireId, 40, CycleApi.College, TypeEnseignementApi.General, "Salle 7") };
+            var creneaux = new[]
+            {
+                new CreneauEdtApiDto(Guid.NewGuid(), ClasseAId, MatiereId, EnseignantId, AnneeScolaireId, jourSemaine, new System.TimeSpan(10, 0, 0), new System.TimeSpan(11, 0, 0), "Salle 9"),
+                new CreneauEdtApiDto(Guid.NewGuid(), ClasseAId, MatiereId, EnseignantId, AnneeScolaireId, jourSemaine, new System.TimeSpan(8, 30, 0), new System.TimeSpan(9, 30, 0), "Salle 7"),
+                new CreneauEdtApiDto(Guid.NewGuid(), ClasseAId, MatiereId, Guid.NewGuid(), AnneeScolaireId, jourSemaine, new System.TimeSpan(9, 0, 0), new System.TimeSpan(10, 0, 0), "Salle 3"),
+            };
+
+            var vm = CreerViewModel(affectations, classes, [], creneaux);
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal(2, vm.CoursAujourdhuiCount);
+            Assert.Equal(2, vm.CreneauxAujourdhui.Count);
+            Assert.Equal("08h30 – 09h30", vm.CreneauxAujourdhui[0].HeureAffichee);
+            Assert.Equal("3ème A", vm.CreneauxAujourdhui[0].Classe);
+            Assert.Equal("Salle 7", vm.CreneauxAujourdhui[0].Salle);
+            Assert.Equal("10h00 – 11h00", vm.CreneauxAujourdhui[1].HeureAffichee);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
             ContexteTableauDeBordEnseignant.Prochain = null;
         }
     }

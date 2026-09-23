@@ -15,6 +15,9 @@ namespace GenieSoft.Client.ViewModels;
 /// scolaire que l'affectation).</summary>
 public sealed record ClasseEnseignantLigne(Guid ClasseId, string Nom, string? Salle, int EffectifEleves, bool ProfesseurPrincipal);
 
+/// <summary>Un créneau de l'emploi du temps du jour, prêt à l'affichage.</summary>
+public sealed record CreneauAujourdhuiLigne(string HeureAffichee, string Classe, string? Salle);
+
 /// <summary>
 /// Alimente TableauDeBordEnseignantView : le tableau de bord d'un enseignant,
 /// atteint depuis EnseignantsFicheViewModel.VoirTableauDeBordCommand.
@@ -51,6 +54,10 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
 
     public string ElevesSuivisDetailAffiche =>
         MesClasses.Count == 0 ? "—" : string.Join(" · ", MesClasses.Select(c => $"{c.EffectifEleves} en {c.Nom}"));
+
+    public ObservableCollection<CreneauAujourdhuiLigne> CreneauxAujourdhui { get; } = [];
+
+    public int CoursAujourdhuiCount => CreneauxAujourdhui.Count;
 
     public TableauDeBordEnseignantViewModel()
         : this(new ServiceAffectationsEnseignants(), new ServiceClasses(), new ServiceInscriptionsLocal(),
@@ -96,7 +103,8 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
             var tacheAffectations = _serviceAffectations.ObtenirAffectationsEnseignantsAsync(ct);
             var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
             var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
-            await Task.WhenAll(tacheAffectations, tacheClasses, tacheInscriptions);
+            var tacheCreneaux = _serviceCreneaux.ObtenirCreneauxAsync(null, _enseignantId, ct);
+            await Task.WhenAll(tacheAffectations, tacheClasses, tacheInscriptions, tacheCreneaux);
 
             var classesParId = tacheClasses.Result.ToDictionary(c => c.Id);
             var mesAffectations = tacheAffectations.Result.Where(a => a.EnseignantId == _enseignantId).ToList();
@@ -115,6 +123,16 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
             OnPropertyChanged(nameof(ClassesResumeAffiche));
             OnPropertyChanged(nameof(ElevesSuivisTotal));
             OnPropertyChanged(nameof(ElevesSuivisDetailAffiche));
+
+            var jourSemaine = DateTime.Now.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)DateTime.Now.DayOfWeek;
+            CreneauxAujourdhui.Clear();
+            foreach (var creneau in tacheCreneaux.Result.Where(c => c.JourSemaine == jourSemaine && c.EnseignantId == _enseignantId).OrderBy(c => c.HeureDebut))
+            {
+                if (!classesParId.TryGetValue(creneau.ClasseId, out var classe)) continue;
+                CreneauxAujourdhui.Add(new CreneauAujourdhuiLigne(
+                    $"{creneau.HeureDebut:hh\\hmm} – {creneau.HeureFin:hh\\hmm}", classe.Nom, creneau.Salle));
+            }
+            OnPropertyChanged(nameof(CoursAujourdhuiCount));
         }
         catch (AppelApiEchoueException)
         {
