@@ -1,23 +1,151 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Services;
+
 namespace GenieSoft.Client.ViewModels;
 
+/// <summary>Une classe assignée à l'enseignant du tableau de bord consulté,
+/// avec son effectif réel (compté via les inscriptions de la même année
+/// scolaire que l'affectation).</summary>
+public sealed record ClasseEnseignantLigne(Guid ClasseId, string Nom, string? Salle, int EffectifEleves, bool ProfesseurPrincipal);
+
 /// <summary>
-/// Alimente TableauDeBordEnseignantView (tâche E3, P2a) : variante du tableau
-/// de bord pour un enseignant (Zeinabou Moussa, professeure principale de
-/// 3ème A ; tableau-de-bord-enseignant.html:92-207).
+/// Alimente TableauDeBordEnseignantView : le tableau de bord d'un enseignant,
+/// atteint depuis EnseignantsFicheViewModel.VoirTableauDeBordCommand.
 ///
-/// Contrairement à TableauDeBordViewModel (E2), cette classe ne porte AUCUNE
-/// propriété : cet écran n'a ni Donut ni MiniCourbe (pas pertinents pour un
-/// seul enseignant, brief E3) — les deux seules raisons d'être de
-/// TableauDeBordViewModel. Tout le reste (StatCard ×4, emploi du temps du
-/// jour, mes classes, attention requise, accès rapides) est, exactement comme
-/// pour E2, écrit directement en littéraux dans la vue : aucune section ne
-/// porte de collection liée dans le brief (2 lignes d'emploi du temps, 2
-/// cartes de classe, 2 items d'attention, 3 accès rapides, tous fixes). Même
-/// raisonnement documenté que UtilisateursFicheViewModel/MatieresFicheViewModel
-/// pour une fiche entièrement démonstrative — sauf que cet écran n'a même pas
-/// de fil d'Ariane à porter. Classe conservée (plutôt qu'omise) parce que le
-/// brief la liste explicitement parmi les fichiers à créer, et pour que
-/// TableauDeBordEnseignantView.axaml garde le même idiome DataContext que
-/// tous les autres écrans du projet (x:DataType + instanciation directe).
+/// Câblée le 2026-09-23 (câblage sur données réelles, voir
+/// docs/superpowers/specs/2026-09-23-tableau-de-bord-enseignant-design.md) :
+/// l'identité et les classes viennent désormais de
+/// ContexteTableauDeBordEnseignant.Prochain ; à défaut, repli sur
+/// l'enseignante de démonstration Zeinabou Moussa (même repli
+/// qu'EnseignantsFicheViewModel). La carte "Absences à traiter" reste
+/// volontairement non câblée (décision de portée actée, voir la spec) ;
+/// l'eyebrow établissement/année et le sous-titre "Aujourd'hui · lundi"
+/// restent des littéraux XAML (aucun précédent dynamique dans ce client).
 /// </summary>
-public sealed class TableauDeBordEnseignantViewModel;
+public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, IDemandeNavigation
+{
+    private readonly IAffectationEnseignantRepository _serviceAffectations;
+    private readonly IClasseRepository _serviceClasses;
+    private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly ICreneauEdtRepository _serviceCreneaux;
+    private readonly IEvaluationRepository _serviceEvaluations;
+    private readonly Guid _enseignantId;
+
+    public string NomAffiche { get; }
+
+    [ObservableProperty]
+    public partial bool EstChargement { get; set; } = true;
+
+    public ObservableCollection<ClasseEnseignantLigne> MesClasses { get; } = [];
+
+    public string ClassesResumeAffiche => MesClasses.Count == 0 ? "—" : string.Join(" · ", MesClasses.Select(c => c.Nom));
+
+    public int ElevesSuivisTotal => MesClasses.Sum(c => c.EffectifEleves);
+
+    public string ElevesSuivisDetailAffiche =>
+        MesClasses.Count == 0 ? "—" : string.Join(" · ", MesClasses.Select(c => $"{c.EffectifEleves} en {c.Nom}"));
+
+    public TableauDeBordEnseignantViewModel()
+        : this(new ServiceAffectationsEnseignants(), new ServiceClasses(), new ServiceInscriptionsLocal(),
+               new ServiceCreneauxEdt(), new ServiceEvaluationsLocal())
+    {
+    }
+
+    public TableauDeBordEnseignantViewModel(
+        IAffectationEnseignantRepository serviceAffectations,
+        IClasseRepository serviceClasses,
+        IInscriptionRepository serviceInscriptions,
+        ICreneauEdtRepository serviceCreneaux,
+        IEvaluationRepository serviceEvaluations)
+    {
+        _serviceAffectations = serviceAffectations;
+        _serviceClasses = serviceClasses;
+        _serviceInscriptions = serviceInscriptions;
+        _serviceCreneaux = serviceCreneaux;
+        _serviceEvaluations = serviceEvaluations;
+
+        var contexte = ContexteTableauDeBordEnseignant.Prochain;
+        ContexteTableauDeBordEnseignant.Prochain = null;
+
+        _enseignantId = contexte?.EnseignantId ?? Guid.Empty;
+        NomAffiche = contexte?.EnseignantNom ?? "Zeinabou Moussa";
+
+        _ = ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        EstChargement = true;
+
+        if (_enseignantId == Guid.Empty || !SessionUtilisateur.EstConnecte)
+        {
+            EstChargement = false;
+            return;
+        }
+
+        try
+        {
+            var ct = CancellationToken.None;
+            var tacheAffectations = _serviceAffectations.ObtenirAffectationsEnseignantsAsync(ct);
+            var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
+            var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
+            await Task.WhenAll(tacheAffectations, tacheClasses, tacheInscriptions);
+
+            var classesParId = tacheClasses.Result.ToDictionary(c => c.Id);
+            var mesAffectations = tacheAffectations.Result.Where(a => a.EnseignantId == _enseignantId).ToList();
+
+            MesClasses.Clear();
+            foreach (var affectation in mesAffectations)
+            {
+                if (!classesParId.TryGetValue(affectation.ClasseId, out var classe)) continue;
+
+                var effectif = tacheInscriptions.Result.Count(i =>
+                    i.ClasseId == affectation.ClasseId && i.AnneeScolaireId == affectation.AnneeScolaireId);
+
+                MesClasses.Add(new ClasseEnseignantLigne(classe.Id, classe.Nom, classe.Salle, effectif, affectation.ProfesseurPrincipal));
+            }
+
+            OnPropertyChanged(nameof(ClassesResumeAffiche));
+            OnPropertyChanged(nameof(ElevesSuivisTotal));
+            OnPropertyChanged(nameof(ElevesSuivisDetailAffiche));
+        }
+        catch (AppelApiEchoueException)
+        {
+            // MesClasses reste vide plutôt que de bloquer l'affichage du
+            // reste de l'écran — même tolérance qu'EnseignantsFicheViewModel.
+        }
+        finally
+        {
+            EstChargement = false;
+        }
+    }
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
+
+    /// <summary>Quicklink "Ma fiche enseignant".</summary>
+    [RelayCommand]
+    private void VoirFicheEnseignant()
+    {
+        if (_enseignantId == Guid.Empty) return;
+        ContexteFicheEnseignant.Prochain = new GenieSoft.Client.ViewModels.Enseignants.EnseignantLigne(
+            _enseignantId, NomAffiche.Split(' ')[0], string.Join(' ', NomAffiche.Split(' ').Skip(1)), Guid.Empty, true);
+        NavigationDemandee?.Invoke(this, "enseignants-fiche");
+    }
+
+    /// <summary>Bouton "Semaine complète" du panneau emploi du temps.</summary>
+    [RelayCommand]
+    private void VoirSemaineComplete()
+    {
+        if (_enseignantId == Guid.Empty) return;
+        ContexteEmploiDuTempsEnseignant.Prochain = (_enseignantId, NomAffiche);
+        NavigationDemandee?.Invoke(this, "enseignants-emploi-du-temps");
+    }
+}
