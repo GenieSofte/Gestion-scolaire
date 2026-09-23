@@ -317,6 +317,11 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 - **SDK .NET** : le `dotnet` du PATH peut résoudre vers une version trop
   ancienne pour cibler `net10.0` selon la machine — vérifie avec
   `dotnet --version` avant de lancer un build qui échoue bizarrement.
+- **Messages d'erreur** : tout nouveau `catch` générique (pas
+  `AppelApiEchoueException`/`DomainException`, déjà humains) doit passer par
+  `TraducteurErreurs.VersMessageHumain(exception)`
+  (`GenieSoft.Client.Services`) avant d'atteindre l'UI — jamais une exception
+  technique brute affichée telle quelle.
 - **Squelette superpowers** (`.claude/skills/`) : ce projet utilise le
   framework de skills Claude Code pour tout travail non trivial —
   `brainstorming` avant de concevoir quoi que ce soit de plus qu'un
