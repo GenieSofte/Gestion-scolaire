@@ -290,6 +290,7 @@ public partial class MainViewModel : ViewModelBase
             // navigation par ClassesFicheViewModel/EnseignantsFicheViewModel)
             // décide lui-même du mode et de la présélection à l'ouverture.
             ["enseignants-emploi-du-temps"] = TrouverEcran("Emploi du temps"),
+            ["enseignants-tableau-de-bord"] = TrouverEcran("Tableau de bord enseignant"),
             ["classes-nouveau"] = TrouverEcran("Nouvelle classe"),
             ["classes-fiche"] = TrouverEcran("Fiche classe"),
             ["classes-emploi-du-temps"] = TrouverEcran("Emploi du temps"),
