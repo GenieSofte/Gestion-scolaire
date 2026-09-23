@@ -1166,3 +1166,93 @@ sans enjoliver) :
   d'audit, Première connexion) attend la Phase 0 de Sidikou (robustesse synchro) ou la livraison de
   ses repositories locaux.
 
+## 15. Fusion de la Phase 3 et du lot robustesse de Sidikou dans `integration/fusion-2026-09-22` (2026-09-23)
+
+Après la revue finale de la Phase 3 (§14, verdict « prêt à fusionner avec corrections », 4 tâches
+mineures/importantes corrigées sur la branche — voir le ledger
+`.superpowers/sdd/2026-09-23-indicateur-hors-ligne-catalogue-erreurs/progress.md`), l'utilisateur a
+demandé de récupérer le travail de Sidikou (poussé sur `main`) et de fusionner. Deux fusions
+successives dans `integration/fusion-2026-09-22`, chacune vérifiée avant de passer à la suivante.
+
+### 15.1 Fusion 1 — `origin/main` (lot robustesse de Sidikou)
+
+`git fetch` a révélé `origin/main` avancé de `b01dc34` à `9392bd3` : le lot « robustesse
+synchro/base locale/serveur » de Sidikou (quarantaine après rejets, versions de schéma SQLite,
+curseur de synchro persisté, changement/réinitialisation de mot de passe, `JournalAudit` écrit et
+désormais lisible côté Api via `ObtenirJournalAuditQuery`, bornes `Garde` sur ~44 entités), déjà
+fusionné par Sidikou lui-même avec le travail poussé en parallèle sur
+`origin/integration/fusion-2026-09-22` (EDT/Stages/Paramètres/lecture d'audit préexistants + les
+Phases 1/2 de cette session) — voir son propre compte-rendu en §11 pour le détail de cette
+fusion-là, faite de son côté avant de pousser sur `main`.
+
+Fusion locale (`git merge origin/main`) : **propre, aucun conflit** — la divergence structurelle
+était triviale (les 2 seuls commits locaux en avance, `93de9f3`/`d84e021`, créaient chacun un
+nouveau fichier de spec/plan sous `docs/superpowers/`, jamais touché par Sidikou). Vérifié après
+fusion : `dotnet build GenieSoft.slnx` propre (0 erreur), `Client.Tests` 407/409 (le seul échec,
+`UtilisateursListeViewModelTests`, rejoué seul et vert — motif de contention déjà documenté, pas une
+régression).
+
+### 15.2 Fusion 2 — `sdd/phase-3-indicateur-hors-ligne` (cette Phase 3)
+
+`git merge sdd/phase-3-indicateur-hors-ligne` : **1 conflit réel**, sur
+`ServiceSynchronisationArrierePlan.cs` — exactement le piège identifié par la revue finale (§14,
+finding I1) : la cible (lot robustesse) avait ajouté un `catch (HttpRequestException e)` séparé qui
+ne mettait à jour que `DerniereErreur`, jamais `EtatSynchronisation`. Sans correction, une vraie
+coupure réseau (le cas `HttpRequestException` le plus courant : connexion refusée, DNS) n'aurait
+**jamais** fait afficher « Hors ligne » — l'indicateur serait resté figé sur son dernier état,
+silencieusement faux, alors que la suite de tests restait verte (aucun test n'exerce ce chemin, déjà
+noté comme réserve mineure de la Task 3 en §14.4).
+
+**Résolution actée** (combine les deux lots, ne retire rien à aucun des deux) :
+- Chemin de succès : conserve `StockageCurseur.EcrireAsync`/`Math.Max`/`DernierResultat`/
+  `DerniereErreur = null` de la cible, ajoute `EtatSynchronisation.EnregistrerReussite(DateTime.UtcNow)`.
+- **Les deux** `catch` (`HttpRequestException` et `Exception` générique) appellent désormais
+  `EtatSynchronisation.EnregistrerEchec()`.
+- **Décision produit actée avec l'utilisateur** (finding I3 de la revue finale) : le retour anticipé
+  « session absente ou expirée » ne distinguait pas les deux cas — une session jamais ouverte
+  (`session is null`) reste inchangée (l'indicateur affiche correctement « Jamais synchronisé » par
+  défaut), mais une session dont le jeton a expiré (`session.DateExpiration <= DateTime.UtcNow`,
+  JWT de 8h jamais rafraîchi hors ligne) appelle désormais `EnregistrerEchec()` — sans ce correctif,
+  un poste démarré hors ligne dès le matin restait bloqué sur « Jamais synchronisé » toute la
+  session, et un jeton expiré en cours de journée laissait « Synchronisé à HH:mm » affiché
+  indéfiniment.
+- **Décision produit actée avec l'utilisateur** (finding I1(d) de la revue finale, volontairement
+  **pas de changement de code**) : le lot robustesse expose désormais `DernierResultat.Rejetes`
+  (éléments mis en quarantaine) ; un cycle avec des éléments rejetés affichera donc « Synchronisé »
+  malgré des anomalies. Assumé : l'indicateur Phase 3 reste focalisé sur « le serveur a-t-il été
+  joint », la visibilité de la quarantaine restant le rôle du futur écran unique « Anomalies de
+  synchronisation » déjà recommandé (§8.3, §10.4) plutôt que de faire porter deux signaux différents
+  par un seul indicateur à 3 états.
+
+**`RAPPORT.md` fusionné sans marqueur de conflit mais avec une collision sémantique** : Sidikou avait
+inséré sa propre section « ## 11. Fusion d'essai... » entre-temps, décalant la Phase 1 (§11→§12) et
+la Phase 2 (§12→§13) — la Phase 3, écrite en isolation sur la branche SDD en pensant succéder à
+l'ancien §12, entrait donc aussi en collision sur « ## 13. ». Renumérotée en §14, toutes ses
+références internes corrigées (§11.4/§11.5→§12.4/§12.5, §12.1/§12.5/§12.6→§13.1/§13.5/§13.6,
+auto-références §13.x→§14.x) — détail en §14 ci-dessus, déjà à jour.
+
+### 15.3 Vérification finale
+
+- `dotnet build GenieSoft.slnx` : propre, 0 erreur.
+- `Client.Tests` : 417/418 (0 échec, 1 ignoré pré-existant depuis `428d469`).
+- `Client.Data.Tests` : 20 échecs au premier passage, **0 échec au second passage (103/103)** —
+  aucun fichier `Client.Data` touché par l'une ou l'autre fusion (le seul changement de production
+  de cette intégration est `ServiceSynchronisationArrierePlan.cs`, côté `Client`), conclusion :
+  contention transitoire (suites lourdes lancées en parallèle avec d'autres builds pendant cette
+  session), pas une régression — non ré-investigué plus avant, cohérent avec le motif déjà documenté
+  plusieurs fois dans ce rapport pour `Client.Tests`.
+- `Domain.Tests`/`Application.Tests` non relancés ici : aucun fichier de ces deux couches touché par
+  cette intégration, et Sidikou les avait déjà vérifiés avant de pousser (609/609, 345/345 — §11
+  plus haut/`COLLABORATEUR-DEMARRAGE.md`).
+
+### 15.4 État final
+
+- Fusion commitée (`ae7ba24`, message détaillé). Arbre de travail propre.
+- `integration/fusion-2026-09-22` est maintenant 31 commits en avance sur
+  `origin/integration/fusion-2026-09-22` — **pas encore poussé**, confirmation de l'utilisateur
+  requise avant de publier un volume aussi important sur la branche partagée.
+- Reste à faire (hors de cette section) : supprimer l'espace de travail SDD
+  (`.superpowers/sdd/2026-09-23-indicateur-hors-ligne-catalogue-erreurs/`), retirer le worktree
+  `.worktrees/phase-3-indicateur-hors-ligne` et sa branche `sdd/phase-3-indicateur-hors-ligne`
+  (fusionnée, donc supprimable sans perte).
+
