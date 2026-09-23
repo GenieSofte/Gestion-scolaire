@@ -118,9 +118,7 @@
     <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
   </Style>
 
-  <!-- .sync-status (:145-154). Statut statique (:146-151 uniquement — les
-       variantes is-offline/is-syncing, :152-156, ne sont pas câblées à une
-       vraie synchronisation, hors périmètre de cette tâche) : un Border
+  <!-- .sync-status (:145-154). Statut (câblé sur l'état réel depuis la Phase 3, voir Controls/AppShell.cs et AppShell.axaml) : un Border
        inerte, pas un Button, pour ne jamais paraître cliquable alors qu'il
        ne l'est pas — écart volontaire par rapport au <button> HTML
        d'origine, qui ne réagissait déjà à aucun clic réel dans la maquette

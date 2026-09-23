@@ -82,8 +82,20 @@ public sealed class ServiceSynchronisationArrierePlan
             await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
             var session = await new GestionnaireSessionLocale(contexte).ObtenirAsync(ct);
 
-            if (session is null || session.DateExpiration <= DateTime.UtcNow)
+            if (session is null)
             {
+                return;
+            }
+
+            if (session.DateExpiration <= DateTime.UtcNow)
+            {
+                // Session en cache mais jeton expiré (JWT de 8h, jamais
+                // rafraîchi par une connexion hors ligne) : distinct de
+                // "jamais connecté" (session null, ci-dessus, laissé
+                // inchangé) — sans ce cas, l'indicateur restait bloqué sur
+                // son dernier état affiché indéfiniment (ou sur "Jamais
+                // synchronisé" toute une session démarrée hors ligne).
+                EtatSynchronisation.EnregistrerEchec();
                 return;
             }
 
@@ -101,10 +113,12 @@ public sealed class ServiceSynchronisationArrierePlan
             _curseurActuel = Math.Max(_curseurActuel, resultat.NouveauCurseur);
             DernierResultat = resultat;
             DerniereErreur = null;
+            EtatSynchronisation.EnregistrerReussite(DateTime.UtcNow);
         }
         catch (HttpRequestException e) when (ct.IsCancellationRequested is false)
         {
             DerniereErreur = $"Réseau ou serveur indisponible : {e.Message}";
+            EtatSynchronisation.EnregistrerEchec();
         }
         catch (Exception e) when (ct.IsCancellationRequested is false)
         {
@@ -112,7 +126,9 @@ public sealed class ServiceSynchronisationArrierePlan
             // Un cycle qui échoue (réseau, serveur indisponible, jeton
             // expiré entre l'instant de la lecture et l'appel) ne doit
             // jamais faire planter l'application — le prochain cycle
-            // réessaiera. Voir la doc de classe.
+            // réessaiera. Voir la doc de classe. EtatSynchronisation ne
+            // stocke jamais le détail de l'exception, seulement le binaire.
+            EtatSynchronisation.EnregistrerEchec();
         }
     }
 }

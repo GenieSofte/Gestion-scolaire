@@ -993,5 +993,176 @@ périmètre de ce lot. Les 4 nouveaux tests passent, isolés comme en pleine sui
 - Prochaine étape suggérée : indicateur hors-ligne + catalogue d'erreurs (§9.4), ou attendre que
   Sidikou livre sa Phase 0/les repositories locaux pour débloquer Stages/Emploi du temps.
 
+---
 
+## 14. Phase 3 — indicateur d'état de synchro + catalogue d'erreurs (2026-09-23)
+
+L'utilisateur a demandé de poursuivre la feuille de route hors-ligne par l'étape suivante
+indépendante de Sidikou : l'indicateur hors-ligne + catalogue d'erreurs — une recommandation UX/UI
+d'origine (§10.4, priorisée en §10.6 comme item 5), déjà intégrée à la répartition du travail
+(§9.2 : « transverse à tous ses écrans, indépendant, à poser tôt ») et à l'ordre de démarrage
+recommandé (§9.4), puis reprise comme prochaine étape suggérée en conclusion des §12.5 et §13.6.
+Conception validée en dialogue avec l'utilisateur le 2026-09-23
+(`docs/superpowers/specs/2026-09-23-indicateur-hors-ligne-catalogue-erreurs-design.md`), puis
+implémentée en 5 tâches (méthode SDD — subagent-driven-development) sur cette branche
+(`sdd/phase-3-indicateur-hors-ligne`, base `d84e021`).
+
+### 14.1 Contexte et vérifications préalables
+
+- **Stages et Emploi du temps restent bloqués — revérifié, pas supposé.** Ni
+  `LocalStageRepository` ni `LocalCreneauEdtRepository` n'existent dans l'arbre de travail (recherche
+  directe, résultat vide) ; aucun nouveau commit de Sidikou n'a atterri depuis la fusion. Confirme à
+  l'identique le constat déjà posé en §13.1 : rien n'a bougé sur ce front, la Phase 3 traitée ici
+  reste donc bien le seul chantier réellement indépendant disponible.
+- **Découverte faite avant la conception** (consignée dans la spec, revérifiée ici en relisant le
+  « avant » du diff de la Task 5) : le pied de la sidebar (`AppShell.axaml`, `.sidebar-footer`)
+  portait déjà un bloc visuel `Border Classes="sync-status"` avec l'icône `IconCloudCheck` et le
+  texte figé « Synchronisé à l'instant » — un reliquat du prototype d'origine, jamais branché sur un
+  état réel. Aucune UI nouvelle à construire : câbler l'existant sur un vrai état a suffi.
+- `ServiceSynchronisationArrierePlan.ExecuterUnCycleAsync` tournait déjà en tâche de fond
+  (démarrage + toutes les 5 min) mais son `try/catch` avalait tout succès/échec sans exposer le
+  moindre état observable au reste de l'application — vérifié en relisant le « avant » du diff de la
+  Task 3 (le `catch` existant ne faisait strictement rien d'autre qu'absorber l'exception).
+- Aucun catalogue d'erreurs n'existait avant ce lot : les ViewModels affichent déjà `ex.Message` tel
+  quel dans leurs `catch (AppelApiEchoueException)`/`catch (DomainException)` (déjà des messages
+  humains serveur/domaine) ; le risque réel visé est une exception **non prévue**
+  (`DbUpdateException`, erreur SQLite) qui remonterait brute jusqu'à l'UI dans un futur écran, faute
+  d'un point de traduction central déjà en place.
+
+### 14.2 Décisions de conception (actées en spec)
+
+- Nouvel état statique `EtatSynchronisation` (`Client/Services`), même patron que
+  `SessionUtilisateur` déjà en place : `DernierCycleReussi` (`bool?`, `null` = jamais synchronisé),
+  `DerniereSynchroReussieLe` (`DateTime?`, UTC), événement `Changed`, `Reinitialiser()` réservé aux
+  tests. Ne stocke **jamais** le détail d'une exception de cycle, seulement le binaire
+  réussi/échoué — cohérent avec le choix déjà fait de ne jamais remonter le détail technique d'un
+  cycle de synchro à l'utilisateur.
+- **3 états à l'affichage, pas plus** (décision actée avec l'utilisateur) :
+  - `DernierCycleReussi == true` → `IconCloudCheck`, « Synchronisé à HH:mm » (conversion
+    `.ToLocalTime()` faite uniquement à la projection dans `AppShell`, jamais dans
+    `EtatSynchronisation` — même séparation UTC/affichage que le reste du client) ;
+  - `DernierCycleReussi == false` → `IconCloudOff`, « Hors ligne · vos données sont en sécurité » ;
+  - `DernierCycleReussi == null` → `IconCloudOff`, « Jamais synchronisé ».
+- **Explicitement écarté** (hors périmètre acté avec l'utilisateur, voir spec) : pas de vérification
+  réseau indépendante du cycle (ping/probe) — le résultat du cycle suffit ; pas d'état transitoire
+  « synchronisation en cours » — un cycle dure quelques secondes ; pas de compteur de changements en
+  attente (Outbox) — touche `Client.Data`, zone Sidikou, dépendrait de sa quarantaine de Phase 0 pas
+  encore fusionnée ; pas de retouche des ~30 écrans existants pour appeler `TraducteurErreurs` — un
+  chantier séparé si jamais entrepris.
+- `AppShell` (`TemplatedControl` **recréé à chaque navigation**, jamais un ViewModel persistant) :
+  calcule l'état une première fois dans son constructeur (obligatoire — une instance neuve à chaque
+  navigation doit refléter l'état réel dès l'affichage, pas attendre le prochain événement) puis
+  s'abonne à `EtatSynchronisation.Changed` ; se désabonne dans `OnDetachedFromVisualTree` — sans ce
+  désabonnement, l'événement statique référencerait indéfiniment toutes les instances jamais
+  affichées depuis le démarrage du processus, une vraie fuite mémoire sur une session longue (des
+  dizaines de navigations).
+- `TraducteurErreurs` (`Client/Services`) : catalogue qui livre le mécanisme
+  (`VersMessageHumain(Exception)`) — `AppelApiEchoueException`/`DomainException` gardent leur
+  message inchangé, toute autre exception tombe sur un message générique rassurant — sans aucun
+  nouveau point d'appel dans les écrans existants (décision de périmètre actée, voir ci-dessus). Une
+  ligne de convention ajoutée à `COLLABORATEUR-DEMARRAGE.md` §5 pour que la règle survive au-delà de
+  cette session.
+- **Pas de test dédié sur la projection `AppShell`** (`EtatSynchroIcone`/`EtatSynchroTexte`) — même
+  convention que `ProjeterGroupes`/`NavGroupsAffiches`, jamais testé directement : transcription
+  déterministe simple, sans logique métier propre.
+
+### 14.3 Fichiers concernés (Tasks 1 à 5, commits `19404ad`..`99d7c32`)
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client/Services/EtatSynchronisation.cs` (Task 1, commit `19404ad`)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/Services/EtatSynchronisationTests.cs` (Task 1 — 5
+  tests)
+- `src/GenieSoft.Client/GenieSoft.Client/Services/TraducteurErreurs.cs` (Task 2, commit `d38a092`)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/Services/TraducteurErreursTests.cs` (Task 2 — 3 tests)
+
+**Modifiés**
+- `COLLABORATEUR-DEMARRAGE.md` (Task 2 — §5, convention `TraducteurErreurs`)
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceSynchronisationArrierePlan.cs` (Task 3,
+  commit `44f3446` — appelle `EtatSynchronisation.EnregistrerReussite(DateTime.UtcNow)` sur le
+  chemin de succès, `EtatSynchronisation.EnregistrerEchec()` dans le `catch` existant)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/Services/ServiceSynchronisationArrierePlanTests.cs`
+  (Task 3 — +1 test, `Cycle_sans_session_en_cache_ne_modifie_pas_EtatSynchronisation`)
+- `src/GenieSoft.Client/GenieSoft.Client/Controls/AppShell.cs` (Task 4, commit `796e413` — 2
+  nouvelles `DirectProperty` (`EtatSynchroIcone`, `EtatSynchroTexte`), abonnement à
+  `EtatSynchronisation.Changed` dans le constructeur, désabonnement dans
+  `OnDetachedFromVisualTree`, +58 lignes/0 suppression)
+- `src/GenieSoft.Client/GenieSoft.Client/Resources/Controls/AppShell.axaml` (Task 5, commit
+  `99d7c32` — bloc `Border Classes="sync-status"` recâblé de littéraux figés (`IconCloudCheck` /
+  « Synchronisé à l'instant ») vers `TemplateBinding EtatSynchroIcone`/`EtatSynchroTexte`)
+
+Chaque commit a été revu individuellement au fil du plan et jugé « clean » (ledger
+`.superpowers/sdd/2026-09-23-indicateur-hors-ligne-catalogue-erreurs/progress.md`). Aucune paire de
+tâches ne touchait le même fichier (scan de conflit fait avant dispatch, consigné dans ce même
+ledger).
+
+### 14.4 Résultat des tests et bugs rencontrés
+
+Suite complète `GenieSoft.Client.Tests` relancée une dernière fois pour la présente section
+(2026-09-23) : `Réussi! - échec : 0, réussite : 417, ignorée(s) : 1, total : 418, durée : 51 s`.
+
+Comparaison à la référence connue : 409 tests en fin de Phase 2 (§13.5) + 9 nouveaux tests de ce
+plan (5 `EtatSynchronisationTests` + 3 `TraducteurErreursTests` + 1 nouveau test dans
+`ServiceSynchronisationArrierePlanTests`) = 418, exactement le total obtenu. Le seul test ignoré
+(`UtilitairesTests.ReduitLesTransitionsSiLeSystemeLeDemande`) existe depuis le tout premier commit
+du dépôt (`428d469`), sans rapport avec ce lot. **Zéro échec sur cette exécution finale — aucun
+nouvel échec n'est apparu.**
+
+Pendant l'implémentation (Task 4), une exécution intermédiaire de la suite complète avait montré 2
+échecs (`ParametresViewModelTests.SelectionnerThemeSombre_met_a_jour_les_proprietes_derivees`,
+`StatistiquesViewModelTests.Resultats_examens_reels_et_etat_aucune_session`) — relancés isolément,
+les deux passent seuls, confirmant le même motif de contention pré-existante en suite complète déjà
+documenté en §12.4/§13.5 (les fichiers en échec changent d'une exécution à l'autre :
+`ElevesListeViewVoletTests`/`ServiceAuthLocaleTests` en §12.4, `NotesViewModelTests` en §13.5,
+`ParametresViewModelTests`/`StatistiquesViewModelTests` pendant la Task 4 de ce lot) ; ni `AppShell`
+ni `EtatSynchronisation` ne sont référencés par l'un ou l'autre test. Diagnostic inchangé :
+course/contention à l'échelle de toute la suite, pas un fichier précis.
+
+Bugs/limites mineures relevées en cours de route (ledger `progress.md`, reprises ici telles quelles,
+sans enjoliver) :
+
+- `EtatSynchronisation.Reinitialiser()` ne détache pas les abonnés de `Changed` entre tests — latent,
+  sans effet sur la suite actuelle (chaque lambda de test ferme sur son propre indicateur local), à
+  surveiller seulement si ce patron de test est repris avec davantage de méthodes.
+- Aucun test ne fait réellement passer un cycle de `ServiceSynchronisationArrierePlan` en succès ou
+  en échec pour vérifier que `EnregistrerReussite`/`EnregistrerEchec` sont appelées avec les bonnes
+  valeurs — décision de portée actée par le plan lui-même (mocker le HTTP/la session jugé
+  disproportionné pour ce lot), pas une lacune de l'implémenteur.
+- Affinité thread de `SetAndRaise` sous l'événement statique `EtatSynchronisation.Changed` (aucun
+  `ConfigureAwait(false)` dans le client, donc le `SynchronizationContext` UI ramène en pratique la
+  continuation sur le thread UI) — hérité de la conception des Tasks 1/3, pas un défaut introduit par
+  la Task 4 ; à surveiller si un souci se manifeste en usage réel (rien observé, mais non observable
+  depuis un environnement headless — voir §14.5).
+
+### 14.5 État final
+
+- Compilation propre sur l'ensemble du client (0 erreur) ; les 5 commits de ce plan ont chacun été
+  revus individuellement et jugés « clean » au fil de l'exécution (ledger `progress.md`).
+- Indicateur de synchro câblé de bout en bout : `ServiceSynchronisationArrierePlan` alimente
+  `EtatSynchronisation`, qui alimente la projection C# d'`AppShell`, qui alimente le gabarit
+  `AppShell.axaml` — le pied de la sidebar reflète désormais un état réel, recalculé à chaque
+  (re)construction (chaque navigation) et à chaud sur `EtatSynchronisation.Changed`.
+- Catalogue d'erreurs (`TraducteurErreurs`) posé et testé, mais volontairement **pas encore appelé
+  par aucun écran existant** (décision de périmètre actée en spec) — prêt à l'emploi pour les
+  prochains `catch` génériques que le client ajoutera, règle documentée dans
+  `COLLABORATEUR-DEMARRAGE.md` §5.
+- **Vérification interactive (Task 5, Step 3) : non faite.** L'implémenteur a tenté un lancement réel
+  de l'application (`dotnet run --project src/GenieSoft.Client/GenieSoft.Client.Desktop`, sortie sans
+  erreur après un timeout de 30 s) mais n'a pas pu observer ni piloter la fenêtre GUI pour confirmer
+  visuellement les 3 états (« Jamais synchronisé » / « Synchronisé à HH:mm » / « Hors ligne · vos
+  données sont en sécurité ») — environnement headless, sans accès GUI observable côté agent. Même
+  réserve, avec le même degré d'honnêteté, que celle déjà consignée en §12.5 pour l'écran Documents :
+  **à faire manuellement avant de considérer ce lot pleinement vérifié.** Précision importante sur ce
+  lancement de 30 s : il n'a en réalité exercé aucun code de ce lot. L'écran de démarrage est la
+  Galerie de tokens (pas un écran utilisant AppShell), et le cycle de synchronisation ne démarre qu'après
+  connexion — ce lancement doit donc être lu seulement comme une confirmation que l'application démarre
+  sans exception non gérée, pas comme une vérification partielle du comportement de la Phase 3.
+- Contrairement aux Phases 1/2 (documentées alors que rien n'était encore commité, §12.5/§13.6) :
+  les 5 tâches d'implémentation de cette Phase 3 étaient déjà commitées et revues avant l'écriture de
+  cette section (`19404ad`..`99d7c32`) ; cette section 14 est elle-même ajoutée par un commit de
+  documentation dédié, qui clôt le plan.
+- Prochaine étape suggérée : d'après la répartition de travail (§9.2), le seul chantier encore
+  réellement indépendant de Sidikou pour l'utilisateur est « États / Tableau de bord Enseignant »
+  (conception d'abord, priorité basse) — tout le reste (Emploi du temps, Stages, Paramètres, Journal
+  d'audit, Première connexion) attend la Phase 0 de Sidikou (robustesse synchro) ou la livraison de
+  ses repositories locaux.
 
