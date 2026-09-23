@@ -87,13 +87,16 @@ public sealed class ServiceSynchronisationArrierePlan
             var moteur = new MoteurSynchronisation(contexte);
             var resultat = await moteur.SynchroniserAsync(_appareilId, client, _curseurActuel, ct);
             _curseurActuel = resultat.NouveauCurseur;
+            EtatSynchronisation.EnregistrerReussite(DateTime.UtcNow);
         }
         catch (Exception) when (ct.IsCancellationRequested is false)
         {
             // Un cycle qui échoue (réseau, serveur indisponible, jeton
             // expiré entre l'instant de la lecture et l'appel) ne doit
             // jamais faire planter l'application — le prochain cycle
-            // réessaiera. Voir la doc de classe.
+            // réessaiera. Voir la doc de classe. EtatSynchronisation ne
+            // stocke jamais le détail de l'exception, seulement le binaire.
+            EtatSynchronisation.EnregistrerEchec();
         }
     }
 }
