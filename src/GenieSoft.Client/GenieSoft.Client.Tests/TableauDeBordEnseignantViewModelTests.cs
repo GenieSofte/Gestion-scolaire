@@ -76,6 +76,8 @@ public class TableauDeBordEnseignantViewModelTests
                 new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, MatiereId, AnneeScolaireId, null, null, true),
                 new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseBId, MatiereId, AnneeScolaireId, null, null, false),
                 new AffectationEnseignantApiDto(Guid.NewGuid(), Guid.NewGuid(), ClasseAId, MatiereId, AnneeScolaireId, null, null, false),
+                // Affectation orpheline (classe n'existe pas dans classes) — doit être filtrée
+                new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, Guid.NewGuid(), MatiereId, AnneeScolaireId, null, null, false),
             };
             var classes = new[]
             {
@@ -95,6 +97,9 @@ public class TableauDeBordEnseignantViewModelTests
             Assert.Contains(vm.MesClasses, c => c.Nom == "3ème A" && c.Salle == "Salle 7" && c.EffectifEleves == 40 && c.ProfesseurPrincipal);
             Assert.Contains(vm.MesClasses, c => c.Nom == "2nde A" && c.EffectifEleves == 35 && !c.ProfesseurPrincipal);
             Assert.Equal(75, vm.ElevesSuivisTotal);
+            // TDD coverage for formatting logic
+            Assert.Equal("3ème A · 2nde A", vm.ClassesResumeAffiche);
+            Assert.Equal("40 en 3ème A · 35 en 2nde A", vm.ElevesSuivisDetailAffiche);
         }
         finally
         {
@@ -119,6 +124,9 @@ public class TableauDeBordEnseignantViewModelTests
             Assert.Equal("Zeinabou Moussa", vm.NomAffiche);
             Assert.Empty(vm.MesClasses);
             Assert.Equal(0, vm.ElevesSuivisTotal);
+            // TDD coverage for formatting logic with empty collection
+            Assert.Equal("—", vm.ClassesResumeAffiche);
+            Assert.Equal("—", vm.ElevesSuivisDetailAffiche);
         }
         finally
         {
