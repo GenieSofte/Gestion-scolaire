@@ -68,6 +68,30 @@ public class ServiceAuthLocaleTests
     }
 
     [Fact]
+    public async Task SeConnecterAsync_reflete_DoitChangerMotDePasse_de_lentite_locale()
+    {
+        var (contexte, chemin) = CreerContexte();
+        try
+        {
+            var (utilisateur, etablissementId) = await CreerUtilisateurAvecRoleAdministrateurAsync(contexte, "MotDePasseSolide123!");
+            utilisateur.ReinitialiserMotDePasse(new LocalPasswordHasher().Hacher("MotDePasseSolide123!"), DateTime.UtcNow);
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+            ConfigurationClientDeTest.DefinirEtablissement(etablissementId);
+            SessionUtilisateur.Fermer();
+
+            await CreerService(contexte).SeConnecterAsync("test.local", "MotDePasseSolide123!", TestContext.Current.CancellationToken);
+
+            Assert.True(SessionUtilisateur.DoitChangerMotDePasse);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+
+    [Fact]
     public async Task SeConnecterAsync_leve_une_exception_pour_un_mauvais_mot_de_passe()
     {
         var (contexte, chemin) = CreerContexte();

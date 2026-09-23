@@ -227,6 +227,12 @@ public partial class MainViewModel : ViewModelBase
     /// plutôt que NavigationDemandee.</summary>
     private ConnexionViewModel? _connexionAbonnee;
 
+    /// <summary>PremiereConnexionViewModel actuellement affiché par
+    /// <see cref="EcranActuel"/>, ou null sinon — même raison d'être et même
+    /// cycle de vie que <see cref="_connexionAbonnee"/>, pour
+    /// MotDePasseDefini plutôt que ConnexionReussie.</summary>
+    private PremiereConnexionViewModel? _premiereConnexionAbonnee;
+
     /// <summary>Contenu actuellement affiché (le DataContext de AppShell.Content)
     /// qui expose <see cref="IDemandeNavigation"/>, ou null sinon — même
     /// raison d'être et même cycle de vie que <see cref="_appShellAbonne"/>,
@@ -299,6 +305,7 @@ public partial class MainViewModel : ViewModelBase
             ["recu"] = TrouverEcran("Reçu"),
             ["utilisateurs-nouveau"] = TrouverEcran("Nouvel utilisateur"),
             ["utilisateurs-fiche"] = TrouverEcran("Fiche utilisateur"),
+            ["premiere-connexion"] = TrouverEcran("Première connexion"),
         };
 
         ServiceModal.Instance.PropertyChanged += (_, e) =>
@@ -351,6 +358,18 @@ public partial class MainViewModel : ViewModelBase
             _connexionAbonnee.ConnexionReussie += SurConnexionReussie;
         }
 
+        if (_premiereConnexionAbonnee is not null)
+        {
+            _premiereConnexionAbonnee.MotDePasseDefini -= SurMotDePasseDefini;
+        }
+
+        _premiereConnexionAbonnee = (value as PremiereConnexionView)?.DataContext as PremiereConnexionViewModel;
+
+        if (_premiereConnexionAbonnee is not null)
+        {
+            _premiereConnexionAbonnee.MotDePasseDefini += SurMotDePasseDefini;
+        }
+
         if (_contenuAbonne is not null)
         {
             _contenuAbonne.NavigationDemandee -= SurNavigationDemandee;
@@ -373,6 +392,23 @@ public partial class MainViewModel : ViewModelBase
     private void SurConnexionReussie(object? sender, EventArgs e)
     {
         _synchronisationArrierePlan.Demarrer();
+
+        if (SessionUtilisateur.DoitChangerMotDePasse)
+        {
+            ContextePremiereConnexion.MotDePasseActuel = _connexionAbonnee?.MotDePasse;
+            EcranSelectionne = _ecranParCleNav["premiere-connexion"];
+            return;
+        }
+
+        EcranSelectionne = _ecranParCleNav["tableau-de-bord"];
+    }
+
+    /// <summary>Le mot de passe vient d'être défini avec succès : ramène
+    /// enfin au tableau de bord (la synchro tourne déjà depuis
+    /// SurConnexionReussie — Demarrer() est idempotent mais inutile de le
+    /// rappeler ici).</summary>
+    private void SurMotDePasseDefini(object? sender, EventArgs e)
+    {
         EcranSelectionne = _ecranParCleNav["tableau-de-bord"];
     }
 

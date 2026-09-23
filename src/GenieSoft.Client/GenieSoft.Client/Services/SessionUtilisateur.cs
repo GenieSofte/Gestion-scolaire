@@ -26,13 +26,20 @@ public static class SessionUtilisateur
     /// <summary>Vrai si un utilisateur est actuellement connecté sur ce poste.</summary>
     public static bool EstConnecte => UtilisateurId is not null;
 
+    /// <summary>Vrai si l'utilisateur connecté doit changer son mot de passe
+    /// avant de pouvoir continuer (première connexion, ou réinitialisation
+    /// par un administrateur) — reflète <c>Utilisateur.DoitChangerMotDePasse</c>
+    /// (domaine) tel que renvoyé par la connexion.</summary>
+    public static bool DoitChangerMotDePasse { get; private set; }
+
     /// <summary>Enregistre la session après une connexion réussie.</summary>
-    public static void Ouvrir(string? jeton, Guid utilisateurId, string nomComplet, IReadOnlyList<string> permissions)
+    public static void Ouvrir(string? jeton, Guid utilisateurId, string nomComplet, IReadOnlyList<string> permissions, bool doitChangerMotDePasse = false)
     {
         Jeton = jeton;
         UtilisateurId = utilisateurId;
         NomComplet = nomComplet;
         Permissions = permissions;
+        DoitChangerMotDePasse = doitChangerMotDePasse;
     }
 
     /// <summary>Efface la session (déconnexion).</summary>
@@ -42,5 +49,6 @@ public static class SessionUtilisateur
         UtilisateurId = null;
         NomComplet = null;
         Permissions = [];
+        DoitChangerMotDePasse = false;
     }
 }
