@@ -1275,7 +1275,7 @@ tâches (méthode SDD — subagent-driven-development) sur la branche `sdd/table
   « écran de RÉFÉRENCE, pas un écran métier », sans rapport avec les enseignants — hors périmètre,
   non touché par ce lot.
 - **La maquette visuelle du tableau de bord était déjà entièrement construite**
-  (`TableauDeBordEnseignantView.axaml`, 355 lignes, transcription fidèle de
+  (`TableauDeBordEnseignantView.axaml`, 354 lignes, transcription fidèle de
   `PLAN/prototype/tableau-de-bord-enseignant.html`) — en-tête, 4 StatCard, panneau emploi du temps,
   panneau classes, panneau attention requise, 3 accès rapides. Rien à redessiner : câbler l'existant
   sur de vraies données a suffi, comme pour `sync-status` en Phase 3.
@@ -1298,9 +1298,13 @@ tâches (méthode SDD — subagent-driven-development) sur la branche `sdd/table
 ### 16.2 Décisions de conception (actées en spec)
 
 - Nouvelle classe statique `ContexteTableauDeBordEnseignant` (`Client/Services`), même forme que les
-  autres `Contexte*` déjà en place — tuple `(Guid EnseignantId, string EnseignantNom)? Prochain`,
-  posé par `EnseignantsFicheViewModel.VoirTableauDeBordCommand`, lu une fois et remis à `null` par le
-  constructeur de `TableauDeBordEnseignantViewModel`.
+  autres `Contexte*` déjà en place — à l'origine un tuple `(Guid EnseignantId, string EnseignantNom)?
+  Prochain`, posé par `EnseignantsFicheViewModel.VoirTableauDeBordCommand`, lu une fois et remis à
+  `null` par le constructeur de `TableauDeBordEnseignantViewModel`. **Corrigé lors de la revue finale
+  de branche (défaut Critique C2)** : `Prochain` porte désormais l'`EnseignantLigne` d'origine
+  (même forme que `ContexteFicheEnseignant`) plutôt qu'un tuple Id/Nom reconstruit — l'ancienne forme
+  perdait Sexe/Telephone/Qualification/Specialite/StatutEnseignantId/Actif au retour vers la Fiche
+  enseignant, avec un risque réel d'écraser ces champs en base au "Modifier" suivant.
 - Repli sans contexte (écran atteint hors navigation depuis la Fiche) : enseignante de démonstration
   fixe « Zeinabou Moussa » — même convention que les autres écrans Fiche du client.
 - Chargement asynchrone au constructeur (`Task.WhenAll` sur 5 sources), avec un repli anticipé sur
@@ -1311,7 +1315,11 @@ tâches (méthode SDD — subagent-driven-development) sur la branche `sdd/table
   - Emploi du temps du jour : `ServiceCreneauxEdt` (HTTP), filtré sur enseignant + jour de la semaine
     courant, trié par heure de début ; créneaux de classe orpheline filtrés.
   - Évaluations en brouillon : `ServiceEvaluationsLocal` (hors-ligne), comptées pour cet enseignant
-    avec `Statut == Brouillon`.
+    avec `Statut == Brouillon`. **Nuance ajoutée lors de la revue finale de branche (défaut
+    Important I2)** : ce compteur partageait à l'origine le même `Task.WhenAll`/`try` que les 3
+    sources HTTP (Affectations/Classes/Créneaux) — une panne réseau sur l'une d'elles le masquait
+    aussi, alors qu'il est la seule source réellement hors-ligne de cet écran. Il est désormais
+    chargé dans sa propre tâche, indépendante du réseau.
 - Retour (« Ma fiche enseignant ») : pose `ContexteFicheEnseignant.Prochain` (déjà existant) et
   navigue vers la Fiche. Sortie (« Semaine complète ») : pose
   `ContexteEmploiDuTempsEnseignant.Prochain` (déjà existant) et navigue vers
@@ -1333,11 +1341,12 @@ tâches (méthode SDD — subagent-driven-development) sur la branche `sdd/table
   commit `ac3c232`)
 - `src/GenieSoft.Client/GenieSoft.Client.Tests/TableauDeBordEnseignantViewModelTests.cs` (Tasks 2 à
   4 — 6 tests)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/EnseignantsFicheViewModelTests.cs` (Task 1 — 1 test,
+  couvrant `VoirTableauDeBordCommand`)
 
 **Modifiés**
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Enseignants/EnseignantsFicheViewModel.cs`
   (Task 1 — commande `VoirTableauDeBord`)
-- `src/GenieSoft.Client/GenieSoft.Client.Tests/EnseignantsFicheViewModelTests.cs` (Task 1 — +1 test)
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs` (Task 1 — entrée
   `_ecranParCleNav["enseignants-tableau-de-bord"]`)
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/TableauDeBordEnseignantViewModel.cs` (Tasks 2 à
@@ -1345,7 +1354,8 @@ tâches (méthode SDD — subagent-driven-development) sur la branche `sdd/table
   complet : identité, classes/effectifs, emploi du temps du jour, évaluations en brouillon,
   commandes de navigation)
 - `src/GenieSoft.Client/GenieSoft.Client/Views/TableauDeBordEnseignantView.axaml` (Task 5, commit
-  `3896110` — 9 bindings, transcription des littéraux figés)
+  `3896110` — transcription des littéraux figés vers des bindings, sur les neuf étapes prévues par
+  la Task 5 du plan)
 
 Chaque tâche a été revue (sous-agent dédié pour les Tasks 1 à 3 ; auto-revue directe pour les
 Tasks 4 et 5, voir §16.4) et jugée conforme au fil du plan (ledger
@@ -1420,5 +1430,19 @@ relancée proprement sans commande concurrente pour obtenir le résultat ci-dess
   portée notamment sur les 2 mineurs différés du ledger — duplication de fakes en Task 1,
   `SessionUtilisateur.Ouvrir` superflu en Task 2), puis suppression de l'espace de travail SDD et
   `finishing-a-development-branch` pour fusionner `sdd/tableau-de-bord-enseignant` dans
-  `integration/fusion-2026-09-22` (même procédé que la Première connexion, §15).
+  `integration/fusion-2026-09-22` (même procédé que pour la fusion précédente — Phase 3 + lot
+  robustesse, §15).
+- **Limites connues, non corrigées dans ce lot** :
+  - Accumulation multi-années : `ObtenirAffectationsEnseignantsHandler` ne filtre pas sur l'année
+    scolaire courante, comme l'écran Emploi du temps existant — un enseignant ayant changé d'école
+    ou d'affectation d'une année sur l'autre verrait ses anciennes classes/évaluations mélangées aux
+    actuelles.
+  - `ServiceClasses`/`ServiceInscriptions` restent en HTTP ici (comme le reste du plan) alors qu'un
+    repository local existe déjà pour ces deux entités et est utilisé par `ClassesListeViewModel` —
+    un futur lot pourrait aligner cet écran sur ce patron pour réduire la dépendance réseau.
+  - Les boutons de retour/sortie restent actifs (pas de `CanExecute`) en mode repli sans contexte de
+    navigation (no-op silencieux plutôt que désactivé) — cosmétique, aucun effet fonctionnel
+    incorrect.
+  - Contention pré-existante de la suite de tests en parallèle (état statique partagé entre classes
+    de test) — déjà documentée à répétition dans ce rapport, non spécifique à ce lot.
 
