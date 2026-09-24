@@ -1593,3 +1593,26 @@ observable côté agent. Même réserve, avec le même degré d'honnêteté, que
 pour l'écran indicateur de synchronisation et en §16.5 pour le Tableau de bord Enseignant : **à faire
 manuellement avant de considérer ce lot pleinement vérifié.**
 
+### 19.6 Revue finale (2026-09-24) — corrections et limites connues
+
+Revue finale de branche : 0 Critique, 1 Important, 6 Mineurs. Corrigés dans ce lot : l'Important
+(`HttpRequestException`/`TaskCanceledException` non interceptées dans `ChargerConflitsAsync` et
+`ChangerStatutAsync` — une vraie panne réseau affichait « Aucune anomalie » au lieu d'un message
+d'erreur, et risquait de faire planter l'app sur Résoudre/Ignorer), le Mineur 3 (`ErreurAction` jamais
+réinitialisé au rechargement), le Mineur 4 (compteur faux après un rechargement en échec — couvert par
+le même correctif), le Mineur 5 (trou de couverture sur le mapping `VersFiltreApi`) et le Mineur 7
+(commentaires de `MainViewModel.cs` avec des chiffres faux, recomptés : 43 entrées dans `Ecrans`, 16
+clés de sidebar réelles).
+
+**Limites connues, non corrigées dans ce lot :**
+- Une ligne qu'on vient de résoudre reste visible sous le filtre « Détectés » jusqu'au prochain
+  rechargement (la liste n'est pas retirée localement après un changement de statut réussi — décision
+  de portée assumée pour cette V1).
+- Les boutons Résoudre/Ignorer et l'entrée de sidebar « Anomalies de synchronisation » ne vérifient
+  aucune permission avant affichage (le serveur reste la seule barrière réelle via
+  `journal_conflit.changer_statut` — décision de portée assumée pour cette V1).
+- Recommandation pour un chantier transverse futur, hors périmètre de ce lot : l'interception de
+  `HttpRequestException`/`TaskCanceledException` a le même trou dans les autres ViewModels HTTP du
+  client (~51 selon la revue finale) — à traiter séparément, par exemple via une méthode d'aide
+  partagée dans `ViewModelBase`.
+
