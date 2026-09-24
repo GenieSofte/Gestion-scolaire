@@ -1527,3 +1527,69 @@ integration/fusion-2026-09-22` : 18 commits publiés (`44d9e6c..23960ef`), inclu
 conflit, avance rapide côté `origin`. `origin/main` vérifié à jour avec `integration/fusion-2026-09-22`
 avant publication (0 commit d'écart) — rien de nouveau côté Sidikou à ce stade.
 
+## 19. Anomalies de synchronisation — nouvel écran, V1 Conflits (2026-09-24)
+
+### 19.1 Contexte
+
+Recommandation actée en §8.3/§10.4 : fusionner en un seul écran « Anomalies de synchronisation » la
+visibilité des conflits (`JournalConflit`) et de la quarantaine (`ChangementSortant`). Coquille jamais
+conçue ni construite avant ce lot — voir la spec validée
+`docs/superpowers/specs/2026-09-24-anomalies-synchronisation-design.md` et le plan
+`docs/superpowers/plans/2026-09-24-anomalies-synchronisation.md`.
+
+### 19.2 Décisions de conception (actées en spec)
+
+- V1 = **Conflits seulement**. Les conflits (`JournalConflit`) étaient déjà 100 % fonctionnels côté
+  serveur (`GET/POST api/journaux-conflit`, permissions `journal_conflit.consulter`/
+  `journal_conflit.changer_statut`) mais jamais câblés côté client.
+- La **Quarantaine** (`ChangementSortant`) reste hors périmètre : aucun repository ne l'expose encore
+  (ni HTTP par design, ni local — pas de `LocalChangementSortantRepository` côté `Client.Data`,
+  territoire de Sidikou). Signalée comme demande ponctuelle, pas un blocage.
+- `DonneesConflit`/`AppareilSource1Id`/`AppareilSource2Id` ne sont jamais affichés en V1 (champ
+  technique JSON brut, pas de valeur ajoutée sans écran de comparaison dédié, hors périmètre).
+- Table de correspondance `nom_table` → libellé français (sous-ensemble curaté des tables
+  synchronisables les plus susceptibles de produire un conflit réel) : toute table absente affiche
+  `NomTable` tel quel (collapse honnête).
+- Reste HTTP pour cette V1 : `JournalConflit` est déjà synchronisé vers la base locale
+  (`EntitesSynchronisables`) mais aucun `LocalJournalConflitRepository` n'existe encore côté
+  `Client.Data`.
+
+### 19.3 Fichiers concernés (Tasks 1 à 5, commits `8a6c038..3596890`)
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client/Services/IJournalConflitRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceJournauxConflit.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/AnomalieConflitLigne.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/AnomaliesSynchronisationViewModel.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/Views/AnomaliesSynchronisationView.axaml` (+ `.axaml.cs`)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/AnomalieConflitLigneTests.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/AnomaliesSynchronisationViewModelTests.cs`
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/Controls/AppShell.cs` (groupe « Système »)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs` (`Ecrans`/`_ecranParCleNav`)
+
+### 19.4 Résultat des tests
+
+Suite complète `GenieSoft.Client.Tests` relancée pour la présente section (2026-09-24) : `Réussi! -
+échec : 1, réussite : 456, ignorée(s) : 1, total : 458, durée : 48 s`.
+
+**L'unique échec,** `BulletinViewModelTests.ChargeLidentiteReelleEtCalculeLesPointsEtLeTotal`, est
+**totalement étranger à ce lot** (Bulletin, jamais touché par le plan Anomalies de synchronisation).
+Rejoué isolément : `Réussi! - échec : 0, réussite : 1` — motif de contention pré-existante en suite
+complète, **identique au diagnostic déjà documenté en §14.4/§15.3** (fichiers en échec intermittent
+changent d'une exécution à l'autre ; ensemble de la suite lancée en parallèle, pas un code de ce lot ;
+aucun nouveau fichier de ce plan n'est référencé par `BulletinViewModelTests`).
+
+### 19.5 État final
+
+Écran atteignable depuis la sidebar (groupe « Système ») et le sélecteur de démonstration. Compilation
+propre sur l'ensemble du client (0 erreur) ; les 5 commits de ce plan ont été successivement intégrés et
+vérifiés au fil de l'exécution. Quarantaine explicitement hors périmètre — prochaine étape : demander
+à Sidikou `LocalChangementSortantRepository`, puis étendre cet écran en V2.
+
+**Vérification interactive (Step 2 du plan) : non faite.** L'environnement est headless, sans accès GUI
+observable côté agent. Même réserve, avec le même degré d'honnêteté, que celle déjà consignée en §14.5
+pour l'écran indicateur de synchronisation et en §16.5 pour le Tableau de bord Enseignant : **à faire
+manuellement avant de considérer ce lot pleinement vérifié.**
+
