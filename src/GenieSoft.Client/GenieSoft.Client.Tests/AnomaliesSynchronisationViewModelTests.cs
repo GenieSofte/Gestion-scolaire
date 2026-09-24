@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels;
+using Xunit;
+
+namespace GenieSoft.Client.Tests;
+
+/// <summary>Couvre AnomaliesSynchronisationViewModel — nouvel écran, jamais
+/// construit avant ce lot (voir
+/// docs/superpowers/specs/2026-09-24-anomalies-synchronisation-design.md).</summary>
+public class AnomaliesSynchronisationViewModelTests
+{
+    private sealed class FakeJournalConflitRepository : IJournalConflitRepository
+    {
+        public IReadOnlyList<JournalConflitApiDto> Conflits { get; set; } = [];
+        public Exception? EchecChargement { get; set; }
+        public Exception? EchecChangementStatut { get; set; }
+        public List<StatutConflitApi?> FiltresDemandes { get; } = [];
+        public List<(Guid Id, StatutConflitApi Statut)> ChangementsDemandes { get; } = [];
+
+        public Task<IReadOnlyList<JournalConflitApiDto>> ObtenirConflitsAsync(StatutConflitApi? filtre, CancellationToken ct)
+        {
+            FiltresDemandes.Add(filtre);
+            if (EchecChargement is not null) throw EchecChargement;
+            IReadOnlyList<JournalConflitApiDto> resultat = filtre is null
+                ? Conflits
+                : Conflits.Where(c => c.Statut == filtre).ToList();
+            return Task.FromResult(resultat);
+        }
+
+        public Task ChangerStatutAsync(Guid id, StatutConflitApi nouveauStatut, CancellationToken ct)
+        {
+            ChangementsDemandes.Add((id, nouveauStatut));
+            if (EchecChangementStatut is not null) throw EchecChangementStatut;
+            return Task.CompletedTask;
+        }
+    }
+
+    private static async Task AttendreChargementAsync(AnomaliesSynchronisationViewModel vm)
+    {
+        for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
+    }
+
+    [Fact]
+    public async Task Constructeur_charge_les_conflits_reels()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var idConflit = Guid.NewGuid();
+            var idEnregistrement = Guid.NewGuid();
+            var service = new FakeJournalConflitRepository
+            {
+                Conflits = [new JournalConflitApiDto(idConflit, "eleve", idEnregistrement, StatutConflitApi.Detecte, DateTime.UtcNow, null)],
+            };
+            var vm = new AnomaliesSynchronisationViewModel(service);
+            await AttendreChargementAsync(vm);
+
+            Assert.Null(vm.ErreurChargement);
+            Assert.Single(vm.Lignes);
+            Assert.Equal("Élève", vm.Lignes[0].TableAffichee);
+            Assert.Equal(idEnregistrement.ToString(), vm.Lignes[0].EnregistrementIdAffiche);
+            Assert.True(vm.Lignes[0].ActionsVisibles);
+            Assert.Null(service.FiltresDemandes[0]);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Changer_de_filtre_recharge_avec_le_statut_choisi()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeJournalConflitRepository();
+            var vm = new AnomaliesSynchronisationViewModel(service);
+            await AttendreChargementAsync(vm);
+
+            vm.FiltreStatut = FiltreStatutConflit.Resolu;
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal(StatutConflitApi.Resolu, service.FiltresDemandes[^1]);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task ResoudreCommand_change_le_statut_de_la_ligne_et_efface_lerreur()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var id = Guid.NewGuid();
+            var service = new FakeJournalConflitRepository
+            {
+                Conflits = [new JournalConflitApiDto(id, "note", Guid.NewGuid(), StatutConflitApi.Detecte, DateTime.UtcNow, null)],
+            };
+            var vm = new AnomaliesSynchronisationViewModel(service);
+            await AttendreChargementAsync(vm);
+            var ligne = vm.Lignes[0];
+
+            await vm.ResoudreCommand.ExecuteAsync(ligne);
+
+            Assert.Equal((id, StatutConflitApi.Resolu), service.ChangementsDemandes[0]);
+            Assert.Equal(StatutConflitApi.Resolu, ligne.Statut);
+            Assert.False(ligne.ActionsVisibles);
+            Assert.NotNull(ligne.ResoluLeAffiche);
+            Assert.Null(vm.ErreurAction);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task IgnorerCommand_affiche_lerreur_du_serveur_en_cas_dechec()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var id = Guid.NewGuid();
+            var service = new FakeJournalConflitRepository
+            {
+                Conflits = [new JournalConflitApiDto(id, "note", Guid.NewGuid(), StatutConflitApi.EnAnalyse, DateTime.UtcNow, null)],
+                EchecChangementStatut = new AppelApiEchoueException("Vous n'avez pas la permission nécessaire pour cette action."),
+            };
+            var vm = new AnomaliesSynchronisationViewModel(service);
+            await AttendreChargementAsync(vm);
+            var ligne = vm.Lignes[0];
+
+            await vm.IgnorerCommand.ExecuteAsync(ligne);
+
+            Assert.Equal("Vous n'avez pas la permission nécessaire pour cette action.", vm.ErreurAction);
+            Assert.Equal(StatutConflitApi.EnAnalyse, ligne.Statut);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Constructeur_affiche_lerreur_du_serveur()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeJournalConflitRepository { EchecChargement = new AppelApiEchoueException("Session expirée.") };
+            var vm = new AnomaliesSynchronisationViewModel(service);
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal("Session expirée.", vm.ErreurChargement);
+            Assert.Empty(vm.Lignes);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Constructeur_refuse_sans_session_ouverte()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var vm = new AnomaliesSynchronisationViewModel(new FakeJournalConflitRepository());
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal("Vous devez être connecté pour consulter les anomalies de synchronisation.", vm.ErreurChargement);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+}
