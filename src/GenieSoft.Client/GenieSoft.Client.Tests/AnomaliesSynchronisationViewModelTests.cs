@@ -222,6 +222,41 @@ public class AnomaliesSynchronisationViewModelTests
         }
     }
 
+    [Theory]
+    [InlineData(FiltreStatutConflit.Tous, null)]
+    [InlineData(FiltreStatutConflit.Detecte, StatutConflitApi.Detecte)]
+    [InlineData(FiltreStatutConflit.EnAnalyse, StatutConflitApi.EnAnalyse)]
+    [InlineData(FiltreStatutConflit.Resolu, StatutConflitApi.Resolu)]
+    [InlineData(FiltreStatutConflit.Ignore, StatutConflitApi.Ignore)]
+    public async Task Changer_de_filtre_demande_le_bon_statut_api(FiltreStatutConflit filtre, StatutConflitApi? attendu)
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeJournalConflitRepository();
+            var vm = new AnomaliesSynchronisationViewModel(service);
+            await AttendreChargementAsync(vm);
+
+            // FiltreStatutConflit.Tous est la valeur par défaut du constructeur :
+            // l'affecter directement ne déclenche pas OnFiltreStatutChanged
+            // (CommunityToolkit.Mvvm ne notifie que sur un changement réel de
+            // valeur). On passe donc d'abord par un autre filtre avant de
+            // revenir à celui attendu par le cas de test.
+            vm.FiltreStatut = FiltreStatutConflit.Detecte;
+            await AttendreChargementAsync(vm);
+
+            vm.FiltreStatut = filtre;
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal(attendu, service.FiltresDemandes[^1]);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
     [Fact]
     public async Task Constructeur_refuse_sans_session_ouverte()
     {
