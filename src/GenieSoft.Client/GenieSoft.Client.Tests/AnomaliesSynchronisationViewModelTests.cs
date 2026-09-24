@@ -175,6 +175,54 @@ public class AnomaliesSynchronisationViewModelTests
     }
 
     [Fact]
+    public async Task Constructeur_affiche_un_message_generique_en_cas_de_panne_reseau()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeJournalConflitRepository { EchecChargement = new System.Net.Http.HttpRequestException() };
+            var vm = new AnomaliesSynchronisationViewModel(service);
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal("Serveur injoignable — les conflits ne peuvent pas être consultés hors connexion.", vm.ErreurChargement);
+            Assert.Empty(vm.Lignes);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task IgnorerCommand_affiche_un_message_generique_en_cas_de_panne_reseau()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var id = Guid.NewGuid();
+            var service = new FakeJournalConflitRepository
+            {
+                Conflits = [new JournalConflitApiDto(id, "note", Guid.NewGuid(), StatutConflitApi.EnAnalyse, DateTime.UtcNow, null)],
+                EchecChangementStatut = new System.Net.Http.HttpRequestException(),
+            };
+            var vm = new AnomaliesSynchronisationViewModel(service);
+            await AttendreChargementAsync(vm);
+            var ligne = vm.Lignes[0];
+
+            await vm.IgnorerCommand.ExecuteAsync(ligne);
+
+            Assert.Equal("Serveur injoignable — l'action n'a pas pu être enregistrée.", vm.ErreurAction);
+            Assert.Equal(StatutConflitApi.EnAnalyse, ligne.Statut);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
     public async Task Constructeur_refuse_sans_session_ouverte()
     {
         SessionUtilisateur.Fermer();

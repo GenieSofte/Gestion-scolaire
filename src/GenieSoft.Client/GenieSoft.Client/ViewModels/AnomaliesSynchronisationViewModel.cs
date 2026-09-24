@@ -74,6 +74,7 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
     {
         EstChargement = true;
         ErreurChargement = null;
+        ErreurAction = null;
 
         if (!SessionUtilisateur.EstConnecte)
         {
@@ -89,9 +90,12 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
             Lignes.Clear();
             foreach (var conflit in conflits) Lignes.Add(Projeter(conflit));
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception ex) when (ex is AppelApiEchoueException or System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            ErreurChargement = ex.Message;
+            ErreurChargement = ex is AppelApiEchoueException
+                ? ex.Message
+                : "Serveur injoignable — les conflits ne peuvent pas être consultés hors connexion.";
+            Lignes.Clear();
         }
         finally
         {
@@ -139,9 +143,11 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
             ligne.ResoluLeAffiche = FormaterDate(DateTime.UtcNow);
             ErreurAction = null;
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception ex) when (ex is AppelApiEchoueException or System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            ErreurAction = ex.Message;
+            ErreurAction = ex is AppelApiEchoueException
+                ? ex.Message
+                : "Serveur injoignable — l'action n'a pas pu être enregistrée.";
         }
     }
 }
