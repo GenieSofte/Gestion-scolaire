@@ -198,6 +198,15 @@ public partial class MainViewModel : ViewModelBase
         // NavActif="parametres" ici (jusqu'ici omis pour Journal d'audit,
         // faute d'écran réel à pointer — voir son commentaire ci-dessus).
         new("Paramètres", () => new AppShell { NavActif = "parametres", Content = new ParametresView() }),
+        // Nouvel écran (2026-09-24, voir
+        // docs/superpowers/specs/2026-09-24-anomalies-synchronisation-design.md) :
+        // "anomalies-synchronisation" est un vrai item de nav dédié
+        // (AppShell.GroupesParDefaut, groupe "Système"), même convention que
+        // "Présences"/"Notes & bulletins"/"Examens nationaux"/"Finances"/
+        // "Statistiques"/"Documents"/"Paramètres" ci-dessus. V1 "Conflits"
+        // seulement — la Quarantaine (ChangementSortant) attend un
+        // repository local côté Sidikou.
+        new("Anomalies de synchronisation", () => new AppShell { NavActif = "anomalies-synchronisation", Content = new AnomaliesSynchronisationView() }),
     ];
 
     /// <summary>Les 13 clés de sidebar (Controls/AppShell.cs,
@@ -273,6 +282,7 @@ public partial class MainViewModel : ViewModelBase
             ["statistiques"] = TrouverEcran("Statistiques"),
             ["utilisateurs"] = TrouverEcran("Utilisateurs"),
             ["parametres"] = TrouverEcran("Paramètres"),
+            ["anomalies-synchronisation"] = TrouverEcran("Anomalies de synchronisation"),
             // Rebranchement du 2026-09-21 (refonte Paramètres) : le bouton
             // "Consulter" de l'onglet Sécurité navigue enfin réellement vers
             // cet écran (jusqu'ici accessible seulement via son item de nav
