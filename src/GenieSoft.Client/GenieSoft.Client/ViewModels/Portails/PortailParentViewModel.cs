@@ -1,54 +1,186 @@
-using System.Collections.Generic;
+using System;
+using System.Collections.ObjectModel;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Eleves;
 
 namespace GenieSoft.Client.ViewModels.Portails;
 
 /// <summary>
-/// Alimente PortailParentView (portail-parent.html, 209 lignes), pour la même
-/// élève de démonstration que ElevesFicheViewModel (Aminata Souleymane,
-/// 3ème A, Complexe Scolaire Le Sahel) — le portail parent est la vue que ses
-/// tuteurs consultent, données identiques.
+/// Alimente PortailParentView : aperçu ADMIN réel (pas un self-service
+/// parent, hors périmètre — voir docs/superpowers/specs/2026-09-24-portails-
+/// eleve-parent-design.md) du portail parent, atteint depuis
+/// ElevesFicheViewModel.VoirPortailParentCommand.
 ///
-/// Seules deux listes alimentent un ItemsControl (même raison qu'
-/// ElevesFicheViewModel : le gabarit .simple-table le demande) : Notes et
-/// Versements, MÊMES 9/3 lignes exactes que l'onglet Notes/Finances
-/// d'ElevesFicheView (portail-parent.html:106-114, :167-182), réutilisant
-/// directement <see cref="NoteLigne"/>/<see cref="VersementLigne"/>
-/// (ViewModels/Eleves) plutôt que d'introduire des types dupliqués pour la
-/// même forme de données. Recopiées ici en dur (pas une référence à
-/// l'instance d'ElevesFicheViewModel) : les deux écrans sont indépendants,
-/// aucun lien de composition entre une fiche admin et un portail.
-///
-/// Le reste de l'écran (identité, stat-grid, raccourcis, alertes, présences)
-/// est démonstratif et statique, écrit directement dans PortailParentView.axaml
-/// — même choix qu'ElevesFicheViewModel/TableauDeBordEnseignantViewModel pour
-/// tout ce qui n'a pas besoin d'un ItemsControl. Aucune action (bascule de
-/// thème, déconnexion, raccourcis, "Bulletin imprimable"…) n'est câblée :
-/// toutes hors périmètre, comme documenté dans le brief E4.
+/// Câblée le 2026-09-24 (câblage sur données réelles) : identité/classe,
+/// relevé de notes et alerte présences suivent EXACTEMENT le même câblage
+/// que PortailEleveViewModel (via CalculsPortail, factorisé pour éviter la
+/// duplication) ; ce portail ajoute les Versements (IEcheancierRepository +
+/// IPaiementRepository) et l'identité du premier tuteur lié
+/// (IEleveTuteurRepository + ITuteurRepository, tous deux HTTP — aucune
+/// version *Local n'existe pour ceux-ci, contrairement à toutes les autres
+/// sources de ce ViewModel). À défaut de contexte, repli sur l'élève de
+/// démonstration Aminata Souleymane. Emploi du temps, eyebrow établissement
+/// et boutons imprimer/télécharger restent des littéraux XAML (décision de
+/// portée actée, voir la spec).
 /// </summary>
-public sealed class PortailParentViewModel : ViewModelBase
+public sealed partial class PortailParentViewModel : ViewModelBase, IDemandeNavigation
 {
-    /// <summary>Les 9 lignes du relevé de notes (portail-parent.html:106-114),
-    /// identiques à ElevesFicheViewModel.Notes.</summary>
-    public IReadOnlyList<NoteLigne> Notes { get; } =
-    [
-        new("Mathématiques", "4", "14", "Bon trimestre"),
-        new("Français", "4", "13", "Ensemble satisfaisant"),
-        new("Sciences (SVT)", "2", "15", "Très bon niveau"),
-        new("Physique-Chimie", "3", "12", "Peut mieux faire"),
-        new("Histoire-Géographie", "2", "11", "Manque de régularité"),
-        new("Informatique", "1", "16", "Excellent travail"),
-        new("Anglais", "2", "14", "Bonne participation"),
-        new("Éducation physique et sportive", "1", "15", "Très bon esprit"),
-        new("Éducation islamique", "1", "17", "Excellents résultats"),
-    ];
+    private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly IClasseRepository _serviceClasses;
+    private readonly INoteRepository _serviceNotes;
+    private readonly IEvaluationRepository _serviceEvaluations;
+    private readonly IMatiereRepository _serviceMatieres;
+    private readonly IPresenceRepository _servicePresences;
+    private readonly IEcheancierRepository _serviceEcheanciers;
+    private readonly IPaiementRepository _servicePaiements;
+    private readonly ITuteurRepository _serviceTuteurs;
+    private readonly IEleveTuteurRepository _serviceElevesTuteurs;
+    private readonly EleveLigne _eleve;
+    private readonly bool _aContexteReel;
 
-    /// <summary>Les 3 lignes de l'échéancier (portail-parent.html:167-182),
-    /// identiques à ElevesFicheViewModel.Versements.</summary>
-    public IReadOnlyList<VersementLigne> Versements { get; } =
-    [
-        new("Versement 1 sur 3", "60 000 FCFA", "Réglé le 20 août 2026", AvecRecu: false, AVenir: false, Echeance: null),
-        new("Versement 2 sur 3", "60 000 FCFA", "Réglé le 2 sept. 2026", AvecRecu: true, AVenir: false, Echeance: null),
-        new("Versement 3 sur 3", "60 000 FCFA", "", AvecRecu: false, AVenir: true, Echeance: "échéance 15 déc. 2026"),
-    ];
+    public string NomAffiche => _eleve.Nom;
+    public string InitialesAffichees => _eleve.Initiales;
+
+    [ObservableProperty]
+    public partial bool EstChargement { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string ClasseAffichee { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial int AbsencesEnAttenteCount { get; set; }
+
+    /// <summary>Premier tuteur lié à l'élève ("Tuteur : Prénom Nom"), ou "—"
+    /// si aucun résolu — décision de portée actée (V1 : seul le premier
+    /// tuteur lié est affiché, voir la spec).</summary>
+    [ObservableProperty]
+    public partial string TuteurAffiche { get; set; } = "—";
+
+    public string AlertePresencesTexte => AbsencesEnAttenteCount == 1
+        ? "1 absence en attente de justification"
+        : $"{AbsencesEnAttenteCount} absences en attente de justification";
+
+    public bool AAlertePresences => AbsencesEnAttenteCount > 0;
+
+    /// <summary>Texte de l'EmptyState "Alertes" quand AAlertePresences est
+    /// faux — dérivé du prénom réel de l'élève (câblage sur données réelles
+    /// 2026-09-24), plutôt que le "Aminata" figé du gabarit d'origine.</summary>
+    public string AucuneAlerteTexte => $"Aucune alerte active pour {_eleve.Prenom}.";
+
+    partial void OnAbsencesEnAttenteCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(AlertePresencesTexte));
+        OnPropertyChanged(nameof(AAlertePresences));
+    }
+
+    public ObservableCollection<NoteLigne> Notes { get; } = [];
+    public ObservableCollection<VersementLigne> Versements { get; } = [];
+
+    public PortailParentViewModel()
+        : this(new ServiceInscriptionsLocal(), new ServiceClassesLocal(), new ServiceNotesLocal(),
+               new ServiceEvaluationsLocal(), new ServiceMatieresLocal(), new ServicePresencesLocal(),
+               new ServiceEcheanciersLocal(), new ServicePaiementsLocal(), new ServiceTuteurs(), new ServiceElevesTuteurs())
+    {
+    }
+
+    public PortailParentViewModel(
+        IInscriptionRepository serviceInscriptions,
+        IClasseRepository serviceClasses,
+        INoteRepository serviceNotes,
+        IEvaluationRepository serviceEvaluations,
+        IMatiereRepository serviceMatieres,
+        IPresenceRepository servicePresences,
+        IEcheancierRepository serviceEcheanciers,
+        IPaiementRepository servicePaiements,
+        ITuteurRepository serviceTuteurs,
+        IEleveTuteurRepository serviceElevesTuteurs)
+    {
+        _serviceInscriptions = serviceInscriptions;
+        _serviceClasses = serviceClasses;
+        _serviceNotes = serviceNotes;
+        _serviceEvaluations = serviceEvaluations;
+        _serviceMatieres = serviceMatieres;
+        _servicePresences = servicePresences;
+        _serviceEcheanciers = serviceEcheanciers;
+        _servicePaiements = servicePaiements;
+        _serviceTuteurs = serviceTuteurs;
+        _serviceElevesTuteurs = serviceElevesTuteurs;
+
+        var contexte = ContextePortailEleve.Prochain;
+        ContextePortailEleve.Prochain = null;
+        _aContexteReel = contexte is not null;
+        _eleve = contexte ?? CalculsPortail.CreerEleveDemonstration();
+
+        _ = ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        EstChargement = true;
+
+        if (!_aContexteReel || !SessionUtilisateur.EstConnecte)
+        {
+            EstChargement = false;
+            return;
+        }
+
+        try
+        {
+            var ct = CancellationToken.None;
+            var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
+            var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
+            var tacheNotes = _serviceNotes.ObtenirNotesAsync(ct);
+            var tacheEvaluations = _serviceEvaluations.ObtenirEvaluationsAsync(ct);
+            var tacheMatieres = _serviceMatieres.ObtenirMatieresAsync(ct);
+            var tachePresences = _servicePresences.ObtenirPresencesAsync(ct);
+            var tacheEcheanciers = _serviceEcheanciers.ObtenirEcheanciersAsync(ct);
+            var tachePaiements = _servicePaiements.ObtenirPaiementsAsync(ct);
+            var tacheTuteursLiens = _serviceElevesTuteurs.ObtenirElevesTuteursAsync(ct);
+            var tacheTuteurs = _serviceTuteurs.ObtenirTuteursAsync(ct);
+            await Task.WhenAll(
+                tacheInscriptions, tacheClasses, tacheNotes, tacheEvaluations, tacheMatieres, tachePresences,
+                tacheEcheanciers, tachePaiements, tacheTuteursLiens, tacheTuteurs);
+
+            ClasseAffichee = CalculsPortail.ResoudreClasseAffichee(tacheInscriptions.Result, tacheClasses.Result, _eleve.Id);
+
+            Notes.Clear();
+            foreach (var ligne in CalculsPortail.ConstruireNotes(tacheNotes.Result, tacheEvaluations.Result, tacheMatieres.Result, _eleve.Id))
+                Notes.Add(ligne);
+
+            AbsencesEnAttenteCount = CalculsPortail.CompterAbsencesEnAttente(tachePresences.Result, _eleve.Id);
+
+            Versements.Clear();
+            foreach (var ligne in CalculsPortail.ConstruireVersements(tacheEcheanciers.Result, tachePaiements.Result, _eleve.Id))
+                Versements.Add(ligne);
+
+            TuteurAffiche = CalculsPortail.ResoudrePremierTuteurAffiche(tacheTuteursLiens.Result, tacheTuteurs.Result, _eleve.Id);
+        }
+        catch (AppelApiEchoueException)
+        {
+            // Les listes détaillées restent vides plutôt que de bloquer
+            // l'affichage du reste du portail — même tolérance que
+            // PortailEleveViewModel/ElevesFicheViewModel.
+        }
+        finally
+        {
+            EstChargement = false;
+        }
+    }
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
+
+    /// <summary>"Retour à la fiche" : transmet l'objet EleveLigne reçu TEL
+    /// QUEL (jamais reconstruit — leçon retenue du défaut C2 de la revue
+    /// finale du Tableau de bord Enseignant, voir la spec).</summary>
+    [RelayCommand]
+    private void RetourFiche()
+    {
+        ContexteFicheEleve.Prochain = _eleve;
+        NavigationDemandee?.Invoke(this, "eleves-fiche");
+    }
 }
