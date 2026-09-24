@@ -105,12 +105,18 @@
                  scolaire"/"le certificat" naviguent réellement vers les
                  documents réels de cet élève ; "Voir l'emploi du temps"
                  ajouté (absent du prototype) et réutilise l'emploi du temps
-                 réel de la classe de l'élève ; "Imprimer le relevé" et les 2
-                 "Aperçu — portail" sont retirés (aucune capacité PDF/
-                 impression ni portail self-service parent/élève n'existe
-                 dans ce projet, voir le commentaire de tête du ViewModel) ;
+                 réel de la classe de l'élève ; "Imprimer le relevé" retiré
+                 (aucune capacité PDF/impression réelle n'existe dans ce
+                 projet, voir le commentaire de tête du ViewModel) ;
                  "Désinscrire l'élève" rebaptisé "Désactiver l'élève" et
-                 câblé sur le vrai changement de statut. -->
+                 câblé sur le vrai changement de statut. "Voir le portail
+                 élève"/"Voir le portail parent" ajoutés le 2026-09-24
+                 (câblage sur données réelles des Portails Élève/Parent,
+                 accès ADMIN uniquement — pas le self-service élève/parent,
+                 toujours hors périmètre, voir la spec 2026-09-24) : ouvrent
+                 un aperçu réel de ces deux portails pour l'élève de cette
+                 fiche, même patron ContexteX que "Générer la carte
+                 scolaire"/"le certificat" ci-dessus. -->
             <Button Classes="ghost icon" ToolTip.Tip="Plus d'actions">
               <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
               <Button.Flyout>
@@ -132,6 +138,18 @@
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconLayers}" />
                         <TextBlock Text="Voir l'emploi du temps" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="dropdown-item" Command="{Binding VoirPortailEleveCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconUserCircle}" />
+                        <TextBlock Text="Voir le portail élève" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="dropdown-item" Command="{Binding VoirPortailParentCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconUsers}" />
+                        <TextBlock Text="Voir le portail parent" />
                       </StackPanel>
                     </Button>
                     <Border Classes="dropdown-sep" />
