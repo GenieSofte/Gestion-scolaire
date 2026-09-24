@@ -32,8 +32,8 @@ namespace GenieSoft.Client.ViewModels;
 /// <summary>
 /// Sélecteur d'écrans (voir <see cref="Ecrans"/>) qui reste la seule façon
 /// d'atteindre les écrans sans item de sidebar dédié (fiches, formulaires,
-/// documents imprimables — 21 des 34 entrées). Depuis le câblage de
-/// navigation ci-dessous, les 13 clés de sidebar réelles
+/// documents imprimables — 27 des 43 entrées). Depuis le câblage de
+/// navigation ci-dessous, les 16 clés de sidebar réelles
 /// (<see cref="AppShell.NavigationDemandee"/>) sont EN PLUS
 /// réellement routées : cliquer un nav-item dans n'importe quel écran
 /// enveloppé d'un AppShell ramène à l'écran canonique de cette section
@@ -209,7 +209,7 @@ public partial class MainViewModel : ViewModelBase
         new("Anomalies de synchronisation", () => new AppShell { NavActif = "anomalies-synchronisation", Content = new AnomaliesSynchronisationView() }),
     ];
 
-    /// <summary>Les 13 clés de sidebar (Controls/AppShell.cs,
+    /// <summary>Les 16 clés de sidebar (Controls/AppShell.cs,
     /// GroupesParDefaut) associées à l'entrée de <see cref="Ecrans"/> qui EST
     /// l'écran canonique de cette section — chaque clé a exactement une
     /// entrée correspondante ci-dessus (ex. "eleves" -&gt; "Élèves", jamais
