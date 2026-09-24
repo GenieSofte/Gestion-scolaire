@@ -297,6 +297,14 @@ public partial class MainViewModel : ViewModelBase
             // décide lui-même du mode et de la présélection à l'ouverture.
             ["enseignants-emploi-du-temps"] = TrouverEcran("Emploi du temps"),
             ["enseignants-tableau-de-bord"] = TrouverEcran("Tableau de bord enseignant"),
+            // Portails Élève/Parent (câblage sur données réelles,
+            // 2026-09-24) : accès ADMIN uniquement depuis la Fiche Élève
+            // (menu "…", VoirPortailEleveCommand/VoirPortailParentCommand) —
+            // PAS un self-service élève/parent, toujours hors périmètre.
+            // Réutilisent les entrées Ecrans "Portail élève"/"Portail
+            // parent" déjà existantes (sélecteur de démonstration).
+            ["eleves-portail-eleve"] = TrouverEcran("Portail élève"),
+            ["eleves-portail-parent"] = TrouverEcran("Portail parent"),
             ["classes-nouveau"] = TrouverEcran("Nouvelle classe"),
             ["classes-fiche"] = TrouverEcran("Fiche classe"),
             ["classes-emploi-du-temps"] = TrouverEcran("Emploi du temps"),
@@ -376,7 +384,13 @@ public partial class MainViewModel : ViewModelBase
             _contenuAbonne.NavigationDemandee -= SurNavigationDemandee;
         }
 
-        _contenuAbonne = ((value as AppShell)?.Content as Control)?.DataContext as IDemandeNavigation;
+        // Repli sur value lui-même (pas seulement AppShell.Content) : les
+        // Portails Élève/Parent (Controls/PortalShell, PAS un AppShell) sont
+        // posés directement comme EcranActuel (voir Ecrans, "Portail élève"/
+        // "Portail parent") — leur DataContext (PortailEleveViewModel/
+        // PortailParentViewModel) implémente IDemandeNavigation pour
+        // RetourFicheCommand sans jamais passer par un AppShell.Content.
+        _contenuAbonne = (((value as AppShell)?.Content as Control) ?? value as Control)?.DataContext as IDemandeNavigation;
 
         if (_contenuAbonne is not null)
         {
