@@ -25,8 +25,14 @@ public sealed class ServiceFilieresLocal : IFiliereRepository
     public async Task<Guid> CreerFiliereAsync(CreerFiliereApiRequest requete, CancellationToken ct)
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+
+        var typeFiliere = await new LocalTypeFiliereRepository(contexte).ObtenirParIdAsync(requete.TypeFiliereId, ct);
+        if (typeFiliere is null || (!typeFiliere.Systeme && typeFiliere.EtablissementId != etablissementId))
+            throw new DomainException("Type de filière introuvable.");
+
         var repository = new LocalFiliereRepository(contexte);
-        var filiere = new Filiere(ConfigurationClient.Actuelle.EtablissementId, requete.Nom, requete.TypeFiliereId);
+        var filiere = new Filiere(etablissementId, requete.Nom, requete.TypeFiliereId);
 
         repository.Ajouter(filiere);
         await contexte.SaveChangesAsync(ct);

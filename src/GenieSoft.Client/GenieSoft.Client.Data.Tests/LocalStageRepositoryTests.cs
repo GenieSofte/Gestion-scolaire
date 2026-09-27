@@ -57,4 +57,41 @@ public class LocalStageRepositoryTests
             File.Delete(chemin);
         }
     }
+
+    [Fact]
+    public async Task Un_stage_archive_n_est_retourne_ni_par_ObtenirParIdAsync_ni_par_ObtenirTousAsync()
+    {
+        var (contexte, chemin) = await CreerContexteAsync();
+        try
+        {
+            var etablissementId = Guid.NewGuid();
+            var repository = new LocalStageRepository(contexte);
+
+            var dateDebut = new DateTime(2025, 9, 1, 8, 0, 0, DateTimeKind.Utc);
+            var dateFin = new DateTime(2025, 9, 30, 17, 0, 0, DateTimeKind.Utc);
+
+            var stage = new Stage(
+                etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+                "Entreprise A", "123 Rue Test", "Développement Web",
+                Guid.NewGuid(), "Jean Dupont", "01234567890", "jean@test.com",
+                dateDebut, dateFin, noteSur: 20);
+
+            repository.Ajouter(stage);
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            stage.MarquerSupprime(Guid.NewGuid(), DateTime.UtcNow);
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var parId = await repository.ObtenirParIdAsync(stage.Id, etablissementId, TestContext.Current.CancellationToken);
+            var liste = await repository.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+
+            Assert.Null(parId);
+            Assert.Empty(liste);
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
 }

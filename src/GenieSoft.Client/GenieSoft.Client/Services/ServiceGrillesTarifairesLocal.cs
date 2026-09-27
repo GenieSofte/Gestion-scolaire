@@ -26,9 +26,12 @@ public sealed class ServiceGrillesTarifairesLocal : IGrilleTarifaireRepository
         var typesFrais = await new LocalTypeFraisRepository(contexte).ObtenirTousAsync(etablissementId, ct);
         var periodesFrais = await new LocalPeriodeFraisRepository(contexte).ObtenirTousAsync(etablissementId, ct);
 
+        var typesFraisParId = typesFrais.ToDictionary(t => t.Id, t => t.Nom);
+        var periodesFraisParId = periodesFrais.ToDictionary(p => p.Id, p => p.Libelle);
+
         return grilles.Select(g => new GrilleTarifaireApiDto(
-            g.Id, g.TypeFraisId, typesFrais.First(t => t.Id == g.TypeFraisId).Nom,
-            g.PeriodeFraisId, periodesFrais.First(p => p.Id == g.PeriodeFraisId).Libelle,
+            g.Id, g.TypeFraisId, typesFraisParId.GetValueOrDefault(g.TypeFraisId, "?"),
+            g.PeriodeFraisId, periodesFraisParId.GetValueOrDefault(g.PeriodeFraisId, "?"),
             (SecteurApi)g.Secteur, (TypeEnseignementApi)g.TypeEnseignement, g.Montant)).ToList();
     }
 

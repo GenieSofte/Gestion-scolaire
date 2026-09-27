@@ -59,4 +59,33 @@ public class LocalFiliereRepositoryTests
             File.Delete(chemin);
         }
     }
+
+    [Fact]
+    public async Task Une_filiere_archivee_n_est_retournee_ni_par_ObtenirParIdAsync_ni_par_ObtenirToutesAsync()
+    {
+        var (contexte, chemin) = await CreerContexteAsync();
+        try
+        {
+            var etablissementId = Guid.NewGuid();
+            var repository = new LocalFiliereRepository(contexte);
+            var filiere = new Filiere(etablissementId, "Sciences économiques", Guid.NewGuid());
+
+            repository.Ajouter(filiere);
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            filiere.MarquerSupprime(Guid.NewGuid(), DateTime.UtcNow);
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var parId = await repository.ObtenirParIdAsync(filiere.Id, etablissementId, TestContext.Current.CancellationToken);
+            var liste = await repository.ObtenirToutesAsync(etablissementId, TestContext.Current.CancellationToken);
+
+            Assert.Null(parId);
+            Assert.Empty(liste);
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
 }
