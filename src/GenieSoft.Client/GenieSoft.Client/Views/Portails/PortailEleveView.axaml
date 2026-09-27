@@ -139,7 +139,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center">
                       <TextBlock Classes="body" Text="Emploi du temps complet" />
-                      <TextBlock Classes="xs" Text="3ème A · semaine" />
+                      <TextBlock Classes="xs" Text="{Binding ClasseAffichee}" />
                     </StackPanel>
                   </Grid>
                 </Button>
@@ -249,31 +249,6 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                  </StackPanel>
-                </Border>
-
-                <!-- .grade-summary (:108-112). -->
-                <Border Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusCard}">
-                  <Border.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeHaute}"
-                             ConverterParameter="Space4" />
-                  </Border.Margin>
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
-                             ConverterParameter="Space4,Space3" />
-                  </Border.Padding>
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space6}">
-                    <TextBlock FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}">
-                      <Run Text="Moyenne générale " />
-                      <Run Text="13,60 / 20" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                    </TextBlock>
-                    <TextBlock FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}">
-                      <Run Text="Rang " />
-                      <Run Text="6e / 40" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                    </TextBlock>
-                    <controls:Badge Classes="info" Content="Encouragements" VerticalAlignment="Center" />
                   </StackPanel>
                 </Border>
               </StackPanel>

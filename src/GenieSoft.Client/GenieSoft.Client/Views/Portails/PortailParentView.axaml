@@ -149,7 +149,6 @@
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center">
                       <TextBlock Classes="body" Text="Dernier reçu de paiement" />
-                      <TextBlock Classes="xs" Text="60 000 FCFA · 2 sept. 2026" />
                     </StackPanel>
                   </Grid>
                 </Button>
@@ -262,31 +261,6 @@
                     </ItemsControl>
                   </StackPanel>
                 </Border>
-
-                <!-- .grade-summary (:118-122). -->
-                <Border Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusCard}">
-                  <Border.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeHaute}"
-                             ConverterParameter="Space4" />
-                  </Border.Margin>
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
-                             ConverterParameter="Space4,Space3" />
-                  </Border.Padding>
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space6}">
-                    <TextBlock FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}">
-                      <Run Text="Moyenne générale " />
-                      <Run Text="13,60 / 20" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                    </TextBlock>
-                    <TextBlock FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}">
-                      <Run Text="Rang " />
-                      <Run Text="6e / 40" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                    </TextBlock>
-                    <controls:Badge Classes="info" Content="Encouragements" VerticalAlignment="Center" />
-                  </StackPanel>
-                </Border>
               </StackPanel>
             </Border>
           </TabItem>
@@ -383,30 +357,6 @@
             <Border Classes="card card-pad">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="Échéancier — Année scolaire 2026-2027" />
-
-                <Grid ColumnDefinitions="*,Auto">
-                  <Grid.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeHaute}"
-                             ConverterParameter="Space2" />
-                  </Grid.Margin>
-                  <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Bottom">
-                    <TextBlock Classes="stat" Text="120 000" />
-                    <TextBlock Classes="small" Text=" FCFA réglés sur 180 000" VerticalAlignment="Bottom" />
-                  </StackPanel>
-                  <controls:Badge Grid.Column="1" Classes="success" Content="À jour" VerticalAlignment="Center" />
-                </Grid>
-
-                <Border Height="6" CornerRadius="{DynamicResource RadiusPill}" Background="{DynamicResource SurfaceSunkenBrush}" ClipToBounds="True">
-                  <Border.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeHaute}"
-                             ConverterParameter="Space3" />
-                  </Border.Margin>
-                  <Grid ColumnDefinitions="66*,34*">
-                    <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
-                  </Grid>
-                </Border>
 
                 <Border Background="{DynamicResource SurfaceBrush}"
                         BorderBrush="{DynamicResource LineBrush}"
