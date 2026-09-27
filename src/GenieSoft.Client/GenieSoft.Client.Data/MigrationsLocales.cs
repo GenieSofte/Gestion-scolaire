@@ -26,6 +26,7 @@ public static class MigrationsLocales
         (4, Etape4),
         (5, Etape5),
         (6, Etape6),
+        (7, Etape7),
     };
 
     public static int DerniereVersion => Etapes[^1].Version;
@@ -161,6 +162,18 @@ public static class MigrationsLocales
     private static void Etape6(DbConnection cx, string scriptCreation)
     {
         CreerTableSiAbsente(cx, scriptCreation, "etablissement");
+    }
+
+    /// <summary>SessionExamen et CandidatExamen rejoignent la synchronisation
+    /// (Tâche 8, relation maître-détail comme Paiement/Recu) : une base locale
+    /// créée avant cette étape n'a jamais eu ces deux tables (EnsureCreated()
+    /// ne modifie jamais un fichier existant). CreerTableSiAbsente les crée
+    /// alors depuis le script généré par le modèle courant, colonnes de
+    /// synchro incluses — une fois par table.</summary>
+    private static void Etape7(DbConnection cx, string scriptCreation)
+    {
+        CreerTableSiAbsente(cx, scriptCreation, "session_examen");
+        CreerTableSiAbsente(cx, scriptCreation, "candidat_examen");
     }
 
     /// <summary>Rejoue, pour UNE table donnée, les instructions DDL (CREATE

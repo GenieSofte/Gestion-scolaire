@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class CandidatExamenConfiguration : IEntityTypeConfiguration<CandidatExamen>
 {
@@ -18,6 +18,7 @@ public sealed class CandidatExamenConfiguration : IEntityTypeConfiguration<Candi
         builder.Property(c => c.Resultat).HasColumnName("resultat").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(c => c.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(c => c.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(c => c.SessionExamenId);
         builder.HasIndex(c => new { c.SessionExamenId, c.EleveId }).IsUnique();

@@ -426,4 +426,40 @@ public class MigrationsLocalesTests
         }
         finally { Nettoyer(chemin); }
     }
+
+    /// <summary>
+    /// Simule une base locale créée avant que SessionExamen et CandidatExamen ne
+    /// rejoignent le registre de synchronisation (Tâche 8, relation maître-détail) :
+    /// EnsureCreated() sur une base neuve crée déjà les deux tables (le modèle
+    /// courant les connaît), donc pour représenter l'ancien état on les supprime
+    /// après coup puis on recule PRAGMA user_version à 6 (juste avant l'étape 7)
+    /// pour forcer sa ré-application — version littérale, pas DerniereVersion - 1 :
+    /// l'étape 7 reste la 7e quel que soit le nombre d'étapes ajoutées depuis.
+    /// </summary>
+    [Fact]
+    public async Task Une_base_locale_existante_sans_les_tables_session_examen_et_candidat_examen_les_recoit_apres_Appliquer()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            contexte.Database.EnsureCreated();
+            MigrationsLocales.Appliquer(contexte);
+
+            await contexte.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS candidat_examen", TestContext.Current.CancellationToken);
+            await contexte.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS session_examen", TestContext.Current.CancellationToken);
+            await contexte.Database.ExecuteSqlRawAsync("PRAGMA user_version = 6", TestContext.Current.CancellationToken);
+
+            MigrationsLocales.Appliquer(contexte);
+
+            Assert.Equal(1, CompterColonne(chemin, "session_examen", "etablissement_id"));
+            Assert.Equal(1, CompterColonne(chemin, "session_examen", "est_supprime"));
+            Assert.Equal(1, CompterColonne(chemin, "session_examen", "horodatages_champs"));
+            Assert.Equal(1, CompterColonne(chemin, "candidat_examen", "session_examen_id"));
+            Assert.Equal(1, CompterColonne(chemin, "candidat_examen", "est_supprime"));
+            Assert.Equal(1, CompterColonne(chemin, "candidat_examen", "horodatages_champs"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
 }

@@ -95,6 +95,8 @@ public sealed class GenieSoftLocalDbContext : DbContext
     public DbSet<JournalSynchronisation> JournauxSynchronisation => Set<JournalSynchronisation>();
     public DbSet<JournalConflit> JournauxConflit => Set<JournalConflit>();
     public DbSet<Appareil> Appareils => Set<Appareil>();
+    public DbSet<SessionExamen> SessionsExamen => Set<SessionExamen>();
+    public DbSet<CandidatExamen> CandidatsExamen => Set<CandidatExamen>();
     public DbSet<ChangementSortant> ChangementsSortants => Set<ChangementSortant>();
     public DbSet<SessionAuthentificationLocale> SessionsAuthentificationLocale => Set<SessionAuthentificationLocale>();
 
@@ -219,6 +221,8 @@ public sealed class GenieSoftLocalDbContext : DbContext
         modelBuilder.ApplyConfiguration(new JournalSynchronisationConfiguration());
         modelBuilder.ApplyConfiguration(new JournalConflitConfiguration());
         modelBuilder.ApplyConfiguration(new AppareilConfiguration());
+        modelBuilder.ApplyConfiguration(new SessionExamenConfiguration());
+        modelBuilder.ApplyConfiguration(new CandidatExamenConfiguration());
         modelBuilder.Entity<ChangementSortant>(builder =>
         {
             builder.ToTable("changement_sortant");

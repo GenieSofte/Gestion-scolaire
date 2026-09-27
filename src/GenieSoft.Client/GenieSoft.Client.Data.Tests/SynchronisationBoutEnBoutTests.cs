@@ -1308,4 +1308,84 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    /// <summary>Preuve de synchro bout-en-bout pour SessionExamen + CandidatExamen (Tâche 8,
+    /// relation maître-détail comme Paiement/Recu) : les deux entités sont créées ensemble hors
+    /// ligne sur l'appareil A (une session et 2 candidats), puis doivent arriver cohérentes — les
+    /// candidats liés à la BONNE session par SessionExamenId — sur l'appareil B après synchro.</summary>
+    [Fact]
+    public async Task Une_session_d_examen_et_ses_candidats_crees_hors_ligne_sur_un_appareil_arrivent_sur_un_2e_appareil_apres_synchro()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseStatutEleve = await client.PostAsJsonAsync("/api/statuts-eleves", new CreerStatutEleveRequeteApi($"ACTIF-{suffixe}", "Actif"), TestContext.Current.CancellationToken);
+        reponseStatutEleve.EnsureSuccessStatusCode();
+        var statutEleveId = await reponseStatutEleve.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseEleve1 = await client.PostAsJsonAsync("/api/eleves", new CreerEleveRequeteApi($"NE-EX1-{suffixe}", "Candidat", "Un", new DateTime(2009, 1, 1), statutEleveId, null), TestContext.Current.CancellationToken);
+        reponseEleve1.EnsureSuccessStatusCode();
+        var eleve1Id = await reponseEleve1.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseEleve2 = await client.PostAsJsonAsync("/api/eleves", new CreerEleveRequeteApi($"NE-EX2-{suffixe}", "Candidat", "Deux", new DateTime(2009, 2, 1), statutEleveId, null), TestContext.Current.CancellationToken);
+        reponseEleve2.EnsureSuccessStatusCode();
+        var eleve2Id = await reponseEleve2.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseNiveau = await client.PostAsJsonAsync("/api/niveaux-classes", new CreerNiveauClasseRequeteApi($"Niveau-{suffixe}", Cycle.College), TestContext.Current.CancellationToken);
+        reponseNiveau.EnsureSuccessStatusCode();
+        var niveauClasseId = await reponseNiveau.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseAnnee = await client.PostAsJsonAsync("/api/annees-scolaires", new CreerAnneeScolaireRequeteApi($"Annee-{suffixe}", new DateTime(2025, 9, 1), new DateTime(2026, 6, 30)), TestContext.Current.CancellationToken);
+        reponseAnnee.EnsureSuccessStatusCode();
+        var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi($"3A-{suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null), TestContext.Current.CancellationToken);
+        reponseClasse.EnsureSuccessStatusCode();
+        var classeId = await reponseClasse.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        // Appareil A : crée la session ET ses 2 candidats hors-ligne, dans la même transaction locale.
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var repositorySessionA = new LocalSessionExamenRepository(contexteA);
+        var session = new GenieSoft.Domain.Entities.SessionExamen(etablissementId, TypeExamen.Bepc, anneeScolaireId);
+        var sessionIdCreeParA = session.Id;
+        repositorySessionA.Ajouter(session);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var repositoryCandidatA = new LocalCandidatExamenRepository(contexteA);
+        repositoryCandidatA.Ajouter(new GenieSoft.Domain.Entities.CandidatExamen(etablissementId, sessionIdCreeParA, eleve1Id, classeId));
+        repositoryCandidatA.Ajouter(new GenieSoft.Domain.Entities.CandidatExamen(etablissementId, sessionIdCreeParA, eleve2Id, classeId));
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(3, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        // Appareil B : synchronise, doit recevoir la session ET ses 2 candidats, correctement liés.
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositorySessionB = new LocalSessionExamenRepository(contexteB);
+        var sessionsRecuesParB = await repositorySessionB.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+        var sessionRecue = Assert.Single(sessionsRecuesParB);
+        Assert.Equal(sessionIdCreeParA, sessionRecue.Id);
+        Assert.Equal(TypeExamen.Bepc, sessionRecue.Type);
+        Assert.Equal(anneeScolaireId, sessionRecue.AnneeScolaireId);
+        Assert.Equal(EtapeSessionExamen.ListeConstituee, sessionRecue.Etape);
+
+        var repositoryCandidatB = new LocalCandidatExamenRepository(contexteB);
+        var candidatsRecusParB = await repositoryCandidatB.ObtenirParSessionAsync(sessionRecue.Id, etablissementId, TestContext.Current.CancellationToken);
+        Assert.Equal(2, candidatsRecusParB.Count);
+        Assert.All(candidatsRecusParB, c => Assert.Equal(sessionRecue.Id, c.SessionExamenId));
+        Assert.Contains(candidatsRecusParB, c => c.EleveId == eleve1Id && c.ClasseId == classeId);
+        Assert.Contains(candidatsRecusParB, c => c.EleveId == eleve2Id && c.ClasseId == classeId);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
 }

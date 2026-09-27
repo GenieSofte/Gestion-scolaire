@@ -52,4 +52,16 @@ public class EntitesSynchronisablesTests
     {
         Assert.NotNull(EntitesSynchronisables.ObtenirType("etablissement"));
     }
+
+    [Fact]
+    public void EntitesSynchronisables_contient_SessionExamen()
+    {
+        Assert.NotNull(EntitesSynchronisables.ObtenirType("sessionexamen"));
+    }
+
+    [Fact]
+    public void EntitesSynchronisables_contient_CandidatExamen()
+    {
+        Assert.NotNull(EntitesSynchronisables.ObtenirType("candidatexamen"));
+    }
 }
