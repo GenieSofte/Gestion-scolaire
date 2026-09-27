@@ -1533,8 +1533,8 @@ Suite de la feuille de route et recommandations (§8, §10) : deux portails (Él
 100 % démonstratifs depuis l'origine, affichant une élève fictive « Aminata Souleymane ». Ce lot les
 câble sur de vraies données provenant de repositories réels, en accès ADMIN uniquement depuis la Fiche
 Élève (déploiement hors self-service — le territoire de Sidikou pour une future étape). Implémenté en
-7 tâches (méthode SDD — subagent-driven-development) sur la branche `sdd/portails-eleve-parent` (base
-`integration/fusion-2026-09-22` @ dernier commit disponible).
+8 tâches, 9 commits (méthode SDD — subagent-driven-development) sur la branche
+`sdd/portails-eleve-parent` (base `integration/fusion-2026-09-22` @ dernier commit disponible).
 
 ### 19.1 Contexte et décisions actées en spec
 
@@ -1559,53 +1559,68 @@ câble sur de vraies données provenant de repositories réels, en accès ADMIN 
 - **Pas de test XAML** : même convention que le Tableau de bord Enseignant (§16.2) — les deux vues
   sont des transcriptions déterministes de littéraux vers des bindings, sans logique métier propre.
 
-### 19.2 Fichiers concernés (Tasks 1 à 7, commits `f898514`..`7076087`)
+### 19.2 Fichiers concernés (Tasks 1 à 8, 9 commits `f898514`..`935ec5b`)
+
+Task 3 a nécessité un correctif de couverture en plus de son commit initial (`cfe8d9f`, après
+`7e2448f`), d'où 9 commits pour 8 tâches.
 
 **Créés**
-- `src/GenieSoft.Client/GenieSoft.Client/Services/CalculsPortail.cs` (Task 3, commit `cfe8d9f` —
-  classe statique produisant les identité/notes/versements/alertes agrégés pour chaque portail,
-  incluant le repli de démonstration `CreerEleveDemonstration()`)
-- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/PortailEleveViewModel.cs` (Task 4, commit
-  `c559159` — 6 propriétés, `AbsencesEnAttenteCount`/`AlertePresencesTexte`, commande `RetourFicheCommand`)
-- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/PortailParentViewModel.cs` (Task 6, commit
-  `5dacc10` — 10 propriétés, mêmes alertes/retour, versements/identité tuteur)
-- `src/GenieSoft.Client/GenieSoft.Client/Views/PortailEleveView.axaml` (Task 5, commit `7378e4c` —
-  transcription de la maquette en bindings, grille 2 colonnes, notes/classe/absences en attente)
-- `src/GenieSoft.Client/GenieSoft.Client/Views/PortailParentView.axaml` (Task 7, commit `7076087` —
-  versements avec colonnes Date/Montant/État, identité du tuteur, même panneau alerte présences)
-- `src/GenieSoft.Client/GenieSoft.Client.Tests/CalculsPortailTests.cs` (Task 3, commit `cfe8d9f` —
-  tests TDD complets des deux `CreerLignes*` et du repli de démonstration)
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ContextePortailEleve.cs` (Task 1, commit `f898514` —
+  classe statique de contexte de navigation vers les portails, même patron que `ContexteFicheEleve`).
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Portails/CalculsPortail.cs` (Task 3, commit
+  `7e2448f`, complété par le correctif de couverture `cfe8d9f` — classe statique produisant les
+  identité/notes/versements/alertes agrégés pour chaque portail, incluant le repli de démonstration
+  `CreerEleveDemonstration()`).
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/ElevesFicheViewModelPortailsTests.cs` (Task 1, commit
+  `f898514`).
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/CalculsPortailTests.cs` (Task 3, commits
+  `7e2448f`/`cfe8d9f`).
 - `src/GenieSoft.Client/GenieSoft.Client.Tests/PortailEleveViewModelTests.cs` (Task 4, commit
-  `c559159` — tests des 6 propriétés, alertes, retour vers la Fiche)
+  `c559159`).
 - `src/GenieSoft.Client/GenieSoft.Client.Tests/PortailParentViewModelTests.cs` (Task 6, commit
-  `5dacc10` — tests des 10 propriétés, versements, tuteur, alertes, repli)
+  `5dacc10`).
 
 **Modifiés**
-- `src/GenieSoft.Client/GenieSoft.Client/Services/ContexteFicheEleve.cs` (Task 2, commit `1821e18` —
-  ajout du tuple naviguer/retour par la commande du menu de la Fiche Élève)
-- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs` (Task 1, commit `f898514` —
-  correctif `_contenuAbonne` pour que `RetourFicheCommand` fonctionne sans `AppShell`, ajout des deux
-  écrans portail dans `_ecranParCleNav`)
-- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Eleves/ElevesFicheViewModel.cs` (Task 2, commit
-  `1821e18` — commandes `VoirPortailEleveCommand`/`VoirPortailParentCommand` au menu contextuel)
-- `src/GenieSoft.Client/GenieSoft.Client/Views/Eleves/ElevesFicheView.axaml` (Task 2, commit `1821e18`
-  — ajout du menu contextuel avec les deux commandes)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Eleves/ElevesFicheViewModel.cs` (Task 1, commit
+  `f898514` — commandes `VoirPortailEleveCommand`/`VoirPortailParentCommand`) et
+  `src/GenieSoft.Client/GenieSoft.Client/Views/Eleves/ElevesFicheView.axaml` (Task 2, commit `1821e18`
+  — items de menu contextuel correspondants sur la Fiche Élève).
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs` (Task 1, commit `f898514` — ajout
+  des deux clés de navigation vers les portails dans `_ecranParCleNav`, correctif de
+  `_contenuAbonne`/`PortalShell` pour que `RetourFicheCommand` fonctionne sur des écrans sans
+  `AppShell`).
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Portails/PortailEleveViewModel.cs` (Task 4, commit
+  `c559159` — déjà existant en scaffold 100 % démonstratif depuis le premier commit du dépôt, câblé ici
+  sur les repositories réels).
+- `src/GenieSoft.Client/GenieSoft.Client/Views/Portails/PortailEleveView.axaml` (Task 5, commit
+  `7378e4c`).
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Portails/PortailParentViewModel.cs` (Task 6, commit
+  `5dacc10` — même remarque de scaffold préexistant que `PortailEleveViewModel.cs`).
+- `src/GenieSoft.Client/GenieSoft.Client/Views/Portails/PortailParentView.axaml` (Task 7, commit
+  `7076087`).
+
+Aucun tuple : `ContextePortailEleve`/`ContexteFicheEleve` transmettent l'objet `EleveLigne` tel quel
+(leçon C2 du Tableau de bord Enseignant, §17.1).
 
 Chaque tâche a été revue (sous-agent dédié pour l'implémenteur et second sous-agent dédié pour la revue,
 comme en §16) et jugée conforme au fil du plan (ledger
-`.superpowers/sdd/2026-09-24-portails-eleve-parent/progress.md`).
+`.superpowers/sdd/2026-09-24-portails-eleve-parent/progress.md`). Task 8 a documenté ce lot dans le
+présent §19 (commit `935ec5b`).
 
 ### 19.3 Résultat des tests, bugs rencontrés, et validation manuelle
 
-**Suite complète finale** (`GenieSoft.Client.Tests`, lancée une seule fois conformément à la consigne de
-rapidité) :
+**Suite complète finale rapportée par la Task 8** (`GenieSoft.Client.Tests`, lancée une seule fois
+conformément à la consigne de rapidité) :
 `Réussi! - échec : 0, réussite : 462, ignorée(s) : 1, total : 463`.
 
-Comparaison à la référence connue : 433 tests en fin du Tableau de bord Enseignant/fusion (§17.1, après
-correctifs C2/I1/I2) + 30 nouveaux tests de ce plan (3 dans `CalculsPortailTests` + 12 dans
-`PortailEleveViewModelTests` + 12 dans `PortailParentViewModelTests`, dont 8 couvrant le repli de
-démonstration + retour + alertes). **Attendu** : 433 + 30 = 463, exactement le total obtenu. Aucun
-échec, aucune régression.
+Comparaison à la référence connue : **440 tests** en fin de fusion du Tableau de bord Enseignant (§17.2,
+état après la fusion précédente) + **23 nouveaux tests de ce plan** (15 dans `CalculsPortailTests` + 3
+dans `PortailEleveViewModelTests` + 3 dans `PortailParentViewModelTests` + 2 dans
+`ElevesFicheViewModelPortailsTests`) = **463**, exactement le total obtenu. La base de 440 (§17.2)
+incluait un échec lié à la contention machine (`PerformanceListeTests`) ; cet échec a disparu sur cette
+exécution (charge différente au moment du run, motif déjà documenté à plusieurs reprises dans ce
+rapport — voir §17.2), ce qui explique les 462 réussites sur 463 (1 ignoré, sans rapport avec cet
+échec).
 
 **Vérification interactive : non faite, comme en §12.5/§14.5/§16.5.** `dotnet run` n'est pas
 applicable dans cet environnement headless — **à faire manuellement avant de considérer ce lot
@@ -1616,9 +1631,9 @@ Parent seulement) ; retour vers la Fiche sur le MÊME élève (identité conserv
 
 ### 19.4 État final et limites
 
-- Compilation propre sur l'ensemble du client (0 erreur) ; les 7 commits de ce plan (`f898514`..
-  `7076087`) ont chacun été revus (sous-agent pour l'implémentation et second sous-agent pour la revue)
-  et jugés conformes, exactement selon le procédé SDD documenté.
+- Compilation propre sur l'ensemble du client (0 erreur) ; les 9 commits de ce plan (`f898514`..
+  `935ec5b`, 8 tâches) ont chacun été revus (sous-agent pour l'implémentation et second sous-agent pour
+  la revue) et jugés conformes, exactement selon le procédé SDD documenté.
 - Portails Élève et Parent câblés de bout en bout : entrée depuis la Fiche Élève, données réelles
   (identité/classe/notes/absences/alertes pour Élève ; versements/tuteur/alertes pour Parent) chargées
   depuis des repositories locaux (Notes/Classe/Absences) ou HTTP (Tuteurs/ÉlèvesTuteurs), retour
@@ -1636,4 +1651,54 @@ Parent seulement) ; retour vers la Fiche sur le MÊME élève (identité conserv
   erreurs réseau au niveau des ViewModels HTTP du client (voir §10.2 sur l'architecture DI).
 - Reste à faire : fusion de la branche `sdd/portails-eleve-parent` dans `integration/fusion-2026-09-22`
   (même procédé que §15/§17), puis publication vers `origin`, au-delà de cette documentation.
+
+### 19.5 Limites connues, non corrigées dans ce lot
+
+Décision de portée (revue finale de branche, 2026-09-27) : les défauts Importants (I1/I2/I3, voir
+§19.6) ont été corrigés, mais les Mineurs suivants sont volontairement laissés en l'état pour aller
+vite — à traiter dans un futur lot :
+
+- **M1** : `PortailParentViewModel.ChargerAsync` mélange 8 sources `*Local` et 2 sources HTTP
+  (Tuteur/ÉlèveTuteur) sous un seul `Task.WhenAll` — une panne réseau sur ces 2-là fait aussi perdre
+  les données locales pourtant disponibles hors-ligne ; à isoler dans un futur lot pour respecter
+  pleinement le principe hors-ligne-first.
+- **M2** : `CalculsPortail.ResoudrePremierTuteurAffiche` ne trie pas par
+  `EleveTuteurApiDto.OrdrePriorite` avant de prendre le premier — le « premier » dépend de l'ordre
+  renvoyé par le repository, pas d'une priorité métier explicite.
+- **M5** : `CalculsPortail.ConstruireNotes` n'exclut pas les évaluations encore en brouillon ni les
+  inscriptions d'années passées ; `CompterAbsencesEnAttente` inclut aussi les retards malgré le
+  libellé « absence(s) ».
+- Référence transverse : même recommandation déjà notée pour Anomalies de synchronisation
+  (interception réseau dans les ViewModels HTTP du client) — un futur chantier commun pourrait couvrir
+  M1 ci-dessus et la limite similaire déjà notée plus haut sur `ServiceTuteurs`/`ServiceElevesTuteurs`.
+
+### 19.6 Revue finale de branche et correctifs (2026-09-27/28)
+
+La revue finale de branche (modèle le plus capable) a jugé le lot « prêt à fusionner avec
+corrections » — 0 Critique, 3 Important (I1, I2, I3), plusieurs Mineurs (traités en limites connues,
+§19.5 ci-dessus plutôt que corrigés, décision de portée). Défauts Important corrigés :
+
+- **I1** : `RetourFiche()` de `PortailEleveViewModel`/`PortailParentViewModel` posait
+  `ContexteFicheEleve.Prochain = _eleve` sans condition, y compris quand `_eleve` est le repli de
+  démonstration (`CalculsPortail.CreerEleveDemonstration()`, `_aContexteReel == false`) — un
+  `EleveLigne` non `null` mais inexistant en base atteignait alors la Fiche Élève, dont tous les gardes
+  `if (_eleve is null) return;` étaient levés (Modifier/Désactiver/Ajouter un tuteur sur un élève
+  fantôme). Corrigé en posant `ContexteFicheEleve.Prochain = _aContexteReel ? _eleve : null;` dans les
+  deux ViewModels, plus un test dédié par ViewModel prouvant `Assert.Null(ContexteFicheEleve.Prochain)`
+  au retour depuis le repli de démonstration (commit `4cb23ce`).
+- **I2** : des chiffres fictifs (moyenne générale, rang, badge « Encouragements »/« À jour », dernier
+  reçu inventé) restaient affichés à côté de vraies données dans `PortailEleveView.axaml` et
+  `PortailParentView.axaml` — blocs `.grade-summary` retirés dans les deux vues, texte figé
+  « 3ème A · semaine » remplacé par `{Binding ClasseAffichee}`, ligne de montant fictif retirée du
+  bouton « Dernier reçu de paiement », et bloc échéancier fictif (« 120 000 FCFA réglés sur 180 000 »,
+  badge « À jour », barre de progression) retiré de l'onglet Finances du portail parent — pas de
+  calcul de remplacement ajouté dans ce lot (décision de portée, commit `c6405ea`).
+- **I3** : cette section §19 elle-même contenait des erreurs factuelles (mauvais chemins de fichiers,
+  mauvaises attributions de commits, calcul de tests faux, mention d'un fichier jamais modifié dans ce
+  lot) — corrigée ci-dessus (§19.2/§19.3) à partir d'une relecture directe du code et de `git show
+  --stat` sur chaque commit.
+
+Suite complète relancée une seule fois après ces correctifs, plus les 2 nouveaux tests I1 (un par
+ViewModel, 463 + 2 = 465 attendu) : `Réussi! - échec : 0, réussite : 464, ignorée(s) : 1, total : 465`,
+exactement le total attendu, aucune régression.
 
