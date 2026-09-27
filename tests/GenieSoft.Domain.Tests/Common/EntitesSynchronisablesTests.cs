@@ -34,4 +34,10 @@ public class EntitesSynchronisablesTests
     {
         Assert.NotNull(EntitesSynchronisables.ObtenirType("stage"));
     }
+
+    [Fact]
+    public void EntitesSynchronisables_contient_EtablissementTypeEnseignementActif()
+    {
+        Assert.NotNull(EntitesSynchronisables.ObtenirType("etablissementtypeenseignementactif"));
+    }
 }

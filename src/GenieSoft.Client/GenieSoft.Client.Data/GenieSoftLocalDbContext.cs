@@ -67,6 +67,7 @@ public sealed class GenieSoftLocalDbContext : DbContext
     public DbSet<TypeSanction> TypesSanction => Set<TypeSanction>();
     public DbSet<Sanction> Sanctions => Set<Sanction>();
     public DbSet<Stage> Stages => Set<Stage>();
+    public DbSet<EtablissementTypeEnseignementActif> EtablissementsTypesEnseignementActifs => Set<EtablissementTypeEnseignementActif>();
     public DbSet<PeriodeNotation> PeriodesNotation => Set<PeriodeNotation>();
     public DbSet<CoefficientMatiere> CoefficientsMatiere => Set<CoefficientMatiere>();
     public DbSet<BaremeNotation> BaremesNotation => Set<BaremeNotation>();
@@ -185,6 +186,7 @@ public sealed class GenieSoftLocalDbContext : DbContext
         modelBuilder.ApplyConfiguration(new TypeSanctionConfiguration());
         modelBuilder.ApplyConfiguration(new SanctionConfiguration());
         modelBuilder.ApplyConfiguration(new StageConfiguration());
+        modelBuilder.ApplyConfiguration(new EtablissementTypeEnseignementActifConfiguration());
         modelBuilder.ApplyConfiguration(new PeriodeNotationConfiguration());
         modelBuilder.ApplyConfiguration(new CoefficientMatiereConfiguration());
         modelBuilder.ApplyConfiguration(new BaremeNotationConfiguration());

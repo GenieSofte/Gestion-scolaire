@@ -1166,4 +1166,42 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    [Fact]
+    public async Task Un_type_enseignement_actif_cree_hors_ligne_sur_un_appareil_arrive_sur_un_2e_appareil_apres_synchro()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var repositoryA = new LocalEtablissementTypeEnseignementActifRepository(contexteA);
+        var dateActivation = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var typeActif = new GenieSoft.Domain.Entities.EtablissementTypeEnseignementActif(etablissementId, TypeEnseignement.Professionnel, dateActivation);
+        var typeActifIdCreeParA = typeActif.Id;
+        repositoryA.Ajouter(typeActif);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryB = new LocalEtablissementTypeEnseignementActifRepository(contexteB);
+        var typesRecusParB = await repositoryB.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+        var typeRecu = Assert.Single(typesRecusParB);
+        Assert.Equal(typeActifIdCreeParA, typeRecu.Id);
+        Assert.Equal(TypeEnseignement.Professionnel, typeRecu.TypeEnseignement);
+        Assert.Equal(dateActivation, typeRecu.DateActivation);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
 }

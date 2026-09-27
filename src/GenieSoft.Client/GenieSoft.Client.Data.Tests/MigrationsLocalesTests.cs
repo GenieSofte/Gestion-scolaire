@@ -276,8 +276,10 @@ public class MigrationsLocalesTests
     /// <summary>
     /// Le pré-contrôle ne doit pas court-circuiter une base en retard : une
     /// version antérieure passe toujours par le verrou et applique ses étapes
-    /// — ici la dernière en date (étape 3 : création de la table stage),
-    /// puisque DerniereVersion - 1 marque déjà les étapes 1 et 2 comme acquises.
+    /// — ici l'étape 3 (création de la table stage) et les suivantes, puisque
+    /// la version 2 marque déjà les étapes 1 et 2 comme acquises. Version
+    /// littérale (et non DerniereVersion - 1) : cette étape reste la 3e quel
+    /// que soit le nombre d'étapes ajoutées depuis (ex. étape 4, Tâche 5).
     /// </summary>
     [Fact]
     public void Base_en_retard_applique_toujours_ses_etapes_malgre_le_pre_controle()
@@ -287,7 +289,7 @@ public class MigrationsLocalesTests
         {
             CreerBaseAncienne(chemin);
             ExecuterBrut(chemin, TableUtilisateurAncienne);
-            ExecuterBrut(chemin, $"PRAGMA user_version = {MigrationsLocales.DerniereVersion - 1}");
+            ExecuterBrut(chemin, "PRAGMA user_version = 2");
 
             AppliquerSurFichier(chemin);
 
@@ -302,7 +304,9 @@ public class MigrationsLocalesTests
     /// de synchronisation (Tâche 2) : EnsureCreated() sur une base neuve
     /// crée déjà la table stage (le modèle courant la connaît), donc pour
     /// représenter l'ancien état on la supprime après coup puis on recule
-    /// PRAGMA user_version pour forcer la ré-application de l'étape 3.
+    /// PRAGMA user_version à 2 (juste avant l'étape 3) pour forcer sa
+    /// ré-application — version littérale, pas DerniereVersion - 1 : l'étape
+    /// 3 reste la 3e quel que soit le nombre d'étapes ajoutées depuis.
     /// </summary>
     [Fact]
     public async Task Une_base_locale_existante_sans_la_table_stage_la_recoit_apres_Appliquer()
@@ -315,14 +319,43 @@ public class MigrationsLocalesTests
             MigrationsLocales.Appliquer(contexte);
 
             await contexte.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS stage", TestContext.Current.CancellationToken);
+            await contexte.Database.ExecuteSqlRawAsync("PRAGMA user_version = 2", TestContext.Current.CancellationToken);
+
+            MigrationsLocales.Appliquer(contexte);
+
+            Assert.Equal(1, CompterColonne(chemin, "stage", "etablissement_id"));
+            Assert.Equal(1, CompterColonne(chemin, "stage", "est_supprime"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>
+    /// Simule une base locale créée avant qu'EtablissementTypeEnseignementActif
+    /// ne rejoigne le registre de synchronisation (Tâche 5) : EnsureCreated()
+    /// sur une base neuve crée déjà la table (le modèle courant la connaît),
+    /// donc pour représenter l'ancien état on la supprime après coup puis on
+    /// recule PRAGMA user_version pour forcer la ré-application de l'étape 4.
+    /// </summary>
+    [Fact]
+    public async Task Une_base_locale_existante_sans_la_table_etablissement_type_enseignement_actif_la_recoit_apres_Appliquer()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            contexte.Database.EnsureCreated();
+            MigrationsLocales.Appliquer(contexte);
+
+            await contexte.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS etablissement_type_enseignement_actif", TestContext.Current.CancellationToken);
             // PRAGMA n'accepte pas de paramètre (même contrainte que dans MigrationsLocales.Appliquer) ;
             // interpolation directe sûre ici, DerniereVersion est un entier interne.
             await contexte.Database.ExecuteSqlRawAsync($"PRAGMA user_version = {MigrationsLocales.DerniereVersion - 1}", TestContext.Current.CancellationToken);
 
             MigrationsLocales.Appliquer(contexte);
 
-            Assert.Equal(1, CompterColonne(chemin, "stage", "etablissement_id"));
-            Assert.Equal(1, CompterColonne(chemin, "stage", "est_supprime"));
+            Assert.Equal(1, CompterColonne(chemin, "etablissement_type_enseignement_actif", "etablissement_id"));
+            Assert.Equal(1, CompterColonne(chemin, "etablissement_type_enseignement_actif", "est_supprime"));
             Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
         }
         finally { Nettoyer(chemin); }
