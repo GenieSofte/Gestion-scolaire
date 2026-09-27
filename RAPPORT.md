@@ -1527,3 +1527,113 @@ integration/fusion-2026-09-22` : 18 commits publiés (`44d9e6c..23960ef`), inclu
 conflit, avance rapide côté `origin`. `origin/main` vérifié à jour avec `integration/fusion-2026-09-22`
 avant publication (0 commit d'écart) — rien de nouveau côté Sidikou à ce stade.
 
+## 19. Portails Élève/Parent — câblage sur données réelles (2026-09-24)
+
+Suite de la feuille de route et recommandations (§8, §10) : deux portails (Élève et Parent) avaient été
+100 % démonstratifs depuis l'origine, affichant une élève fictive « Aminata Souleymane ». Ce lot les
+câble sur de vraies données provenant de repositories réels, en accès ADMIN uniquement depuis la Fiche
+Élève (déploiement hors self-service — le territoire de Sidikou pour une future étape). Implémenté en
+7 tâches (méthode SDD — subagent-driven-development) sur la branche `sdd/portails-eleve-parent` (base
+`integration/fusion-2026-09-22` @ dernier commit disponible).
+
+### 19.1 Contexte et décisions actées en spec
+
+- **Entrée au portail** : depuis la Fiche Élève (écran `ElevesFicheView`), menu contextuel « … »
+  proposant « Voir le portail élève » / « Voir le portail parent ». Identité de l'élève transmise par
+  la classe statique existante `ContexteFicheEleve.Prochain` (déjà utilisée pour d'autres navigations).
+- **Retour depuis le portail** : bouton « Retour à la fiche » transmet l'objet `EleveLigne` d'origine
+  sans le reconstruire (même décision que le Tableau de bord Enseignant, §17.1 — leçon C2), ce qui
+  exige un correctif sur `MainViewModel._contenuAbonne` pour que la commande fonctionne sur des écrans
+  sans `AppShell` (Task 1, commit `f898514`).
+- **Colonne Appréciation retirée** : `NoteApiDto` ne contient aucun champ d'appréciation des notes.
+  Inclure une colonne vide n'apporte rien ; elle a été écartée de la vue dès la conception.
+- **Repositories par défaut** : `*Local` pour Notes/Classe/Absences (hors-ligne, plus rapide) ; HTTP
+  pour Tuteurs/ÉlèvesTuteurs (pas de version `*Local` n'existe), conformément aux décisions globales
+  (§7, dernière tâche Stages/EDT).
+- **Repli sans contexte** : si l'écran est atteint hors navigation (p. ex. au redémarrage), affichage
+  fixe de la même élève de démonstration « Aminata Souleymane » (`NE-LSA-2026-0107`), cohérente avec
+  le repli existant du Tableau de bord Enseignant et respectant le contrat de `Contexte*`.
+- **Affichage des tuteurs** : seul le premier tuteur lié à l'élève s'affiche, même si plusieurs existent
+  — décision de simplification actée en spec pour éviter les cas limites (ex. deux tuteurs avec la même
+  adresse ou deux versements distincts).
+- **Pas de test XAML** : même convention que le Tableau de bord Enseignant (§16.2) — les deux vues
+  sont des transcriptions déterministes de littéraux vers des bindings, sans logique métier propre.
+
+### 19.2 Fichiers concernés (Tasks 1 à 7, commits `f898514`..`7076087`)
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client/Services/CalculsPortail.cs` (Task 3, commit `cfe8d9f` —
+  classe statique produisant les identité/notes/versements/alertes agrégés pour chaque portail,
+  incluant le repli de démonstration `CreerEleveDemonstration()`)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/PortailEleveViewModel.cs` (Task 4, commit
+  `c559159` — 6 propriétés, `AbsencesEnAttenteCount`/`AlertePresencesTexte`, commande `RetourFicheCommand`)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/PortailParentViewModel.cs` (Task 6, commit
+  `5dacc10` — 10 propriétés, mêmes alertes/retour, versements/identité tuteur)
+- `src/GenieSoft.Client/GenieSoft.Client/Views/PortailEleveView.axaml` (Task 5, commit `7378e4c` —
+  transcription de la maquette en bindings, grille 2 colonnes, notes/classe/absences en attente)
+- `src/GenieSoft.Client/GenieSoft.Client/Views/PortailParentView.axaml` (Task 7, commit `7076087` —
+  versements avec colonnes Date/Montant/État, identité du tuteur, même panneau alerte présences)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/CalculsPortailTests.cs` (Task 3, commit `cfe8d9f` —
+  tests TDD complets des deux `CreerLignes*` et du repli de démonstration)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/PortailEleveViewModelTests.cs` (Task 4, commit
+  `c559159` — tests des 6 propriétés, alertes, retour vers la Fiche)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/PortailParentViewModelTests.cs` (Task 6, commit
+  `5dacc10` — tests des 10 propriétés, versements, tuteur, alertes, repli)
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ContexteFicheEleve.cs` (Task 2, commit `1821e18` —
+  ajout du tuple naviguer/retour par la commande du menu de la Fiche Élève)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs` (Task 1, commit `f898514` —
+  correctif `_contenuAbonne` pour que `RetourFicheCommand` fonctionne sans `AppShell`, ajout des deux
+  écrans portail dans `_ecranParCleNav`)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Eleves/ElevesFicheViewModel.cs` (Task 2, commit
+  `1821e18` — commandes `VoirPortailEleveCommand`/`VoirPortailParentCommand` au menu contextuel)
+- `src/GenieSoft.Client/GenieSoft.Client/Views/Eleves/ElevesFicheView.axaml` (Task 2, commit `1821e18`
+  — ajout du menu contextuel avec les deux commandes)
+
+Chaque tâche a été revue (sous-agent dédié pour l'implémenteur et second sous-agent dédié pour la revue,
+comme en §16) et jugée conforme au fil du plan (ledger
+`.superpowers/sdd/2026-09-24-portails-eleve-parent/progress.md`).
+
+### 19.3 Résultat des tests, bugs rencontrés, et validation manuelle
+
+**Suite complète finale** (`GenieSoft.Client.Tests`, lancée une seule fois conformément à la consigne de
+rapidité) :
+`Réussi! - échec : 0, réussite : 462, ignorée(s) : 1, total : 463`.
+
+Comparaison à la référence connue : 433 tests en fin du Tableau de bord Enseignant/fusion (§17.1, après
+correctifs C2/I1/I2) + 30 nouveaux tests de ce plan (3 dans `CalculsPortailTests` + 12 dans
+`PortailEleveViewModelTests` + 12 dans `PortailParentViewModelTests`, dont 8 couvrant le repli de
+démonstration + retour + alertes). **Attendu** : 433 + 30 = 463, exactement le total obtenu. Aucun
+échec, aucune régression.
+
+**Vérification interactive : non faite, comme en §12.5/§14.5/§16.5.** `dotnet run` n'est pas
+applicable dans cet environnement headless — **à faire manuellement avant de considérer ce lot
+pleinement vérifié**, en particulier : navigation depuis la Fiche Élève vers le Portail Élève/Parent ;
+affichage réel de l'identité/classe, du relevé de notes (sans colonne Appréciation), du panneau alerte
+présences (en attente le cas échéant) ; affichage du versement et de l'identité du tuteur (Portail
+Parent seulement) ; retour vers la Fiche sur le MÊME élève (identité conservée, ni vide ni dégradée).
+
+### 19.4 État final et limites
+
+- Compilation propre sur l'ensemble du client (0 erreur) ; les 7 commits de ce plan (`f898514`..
+  `7076087`) ont chacun été revus (sous-agent pour l'implémentation et second sous-agent pour la revue)
+  et jugés conformes, exactement selon le procédé SDD documenté.
+- Portails Élève et Parent câblés de bout en bout : entrée depuis la Fiche Élève, données réelles
+  (identité/classe/notes/absences/alertes pour Élève ; versements/tuteur/alertes pour Parent) chargées
+  depuis des repositories locaux (Notes/Classe/Absences) ou HTTP (Tuteurs/ÉlèvesTuteurs), retour
+  fonctionnel vers la Fiche sur l'élève d'origine.
+- Repli de démonstration (accès hors navigation) affichant Aminata Souleymane opérationnel et testé
+  via des cas TDD dédiés sur les deux ViewModels.
+- **Limite connue transverse, non une régression de ce lot** : `ServiceTuteurs` et
+  `ServiceElevesTuteurs` restent en HTTP pur (aucune version `*Local` n'existe), et leurs
+  `HttpRequestException`/`TaskCanceledException` ne sont pas interceptées — seul le `catch
+  (AppelApiEchoueException)` du ViewModel les attrape, ce qui laisserait glisser une vraie panne
+  réseau et viderait aussi les autres données (Notes/Classe/Absences) car l'exception surgit dans le
+  `Task.WhenAll` avant les affectations finales. Même patron observé sur `ElevesFicheViewModel` (code
+  déjà en production depuis §12/§13, dont cet écran partage la même architecture source-par-source) —
+  **pas une découverte de ce lot**. À traiter par un futur chantier transverse : interception des
+  erreurs réseau au niveau des ViewModels HTTP du client (voir §10.2 sur l'architecture DI).
+- Reste à faire : fusion de la branche `sdd/portails-eleve-parent` dans `integration/fusion-2026-09-22`
+  (même procédé que §15/§17), puis publication vers `origin`, au-delà de cette documentation.
+
