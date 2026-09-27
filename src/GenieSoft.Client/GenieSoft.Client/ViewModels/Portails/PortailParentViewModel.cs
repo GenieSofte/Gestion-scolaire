@@ -180,7 +180,7 @@ public sealed partial class PortailParentViewModel : ViewModelBase, IDemandeNavi
     [RelayCommand]
     private void RetourFiche()
     {
-        ContexteFicheEleve.Prochain = _eleve;
+        ContexteFicheEleve.Prochain = _aContexteReel ? _eleve : null;
         NavigationDemandee?.Invoke(this, "eleves-fiche");
     }
 }

@@ -144,7 +144,7 @@ public sealed partial class PortailEleveViewModel : ViewModelBase, IDemandeNavig
     [RelayCommand]
     private void RetourFiche()
     {
-        ContexteFicheEleve.Prochain = _eleve;
+        ContexteFicheEleve.Prochain = _aContexteReel ? _eleve : null;
         NavigationDemandee?.Invoke(this, "eleves-fiche");
     }
 }

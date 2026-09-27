@@ -179,4 +179,32 @@ public class PortailParentViewModelTests
             ContextePortailEleve.Prochain = null;
         }
     }
+
+    [Fact]
+    public async Task RetourFicheNeTransmetPasLEleveDeDemonstrationSansContexteReel()
+    {
+        try
+        {
+            ContextePortailEleve.Prochain = null;
+            var vm = new PortailParentViewModel(
+                new FaussesInscriptions([]), new FaussesClasses([]), new FaussesNotes([]),
+                new FaussesEvaluations([]), new FaussesMatieres([]), new FaussesPresences([]),
+                new FauxEcheanciers([]), new FauxPaiements([]), new FauxTuteurs([]), new FauxElevesTuteurs([]));
+            await AttendreChargementAsync(vm);
+            string? ecranDemande = null;
+            vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
+
+            vm.RetourFicheCommand.Execute(null);
+
+            // Repli de démonstration (aucun contexte réel) : ne doit jamais
+            // être retransmis à la Fiche Élève (défaut I1 de la revue finale).
+            Assert.Null(ContexteFicheEleve.Prochain);
+            Assert.Equal("eleves-fiche", ecranDemande);
+        }
+        finally
+        {
+            ContexteFicheEleve.Prochain = null;
+            ContextePortailEleve.Prochain = null;
+        }
+    }
 }

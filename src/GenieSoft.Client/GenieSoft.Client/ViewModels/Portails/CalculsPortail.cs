@@ -125,9 +125,11 @@ public static class CalculsPortail
     /// <summary>Élève de démonstration utilisé en repli quand
     /// ContextePortailEleve.Prochain est absent — "Aminata Souleymane", même
     /// élève que le repli d'ElevesFicheViewModel/TableauDeBordEnseignantViewModel.
-    /// Un vrai EleveLigne (pas un tuple) : la Fiche Élève reçue en retour
-    /// (RetourFicheCommand, Tasks 4/6) doit rester un objet cohérent, même
-    /// sans contexte réel au départ.</summary>
+    /// Un vrai EleveLigne (pas un tuple), mais purement local à l'affichage :
+    /// RetourFicheCommand (Tasks 4/6) ne le retransmet jamais à la Fiche Élève
+    /// (il pose ContexteFicheEleve.Prochain à null quand ce repli a servi),
+    /// pour ne pas exposer un élève inexistant en base aux actions d'écriture
+    /// de la Fiche Élève.</summary>
     public static EleveLigne CreerEleveDemonstration() =>
         new(Guid.NewGuid(), "Aminata", "Souleymane", "NE-LSA-2026-0107", true);
 
