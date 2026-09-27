@@ -1671,6 +1671,20 @@ vite — à traiter dans un futur lot :
 - Référence transverse : même recommandation déjà notée pour Anomalies de synchronisation
   (interception réseau dans les ViewModels HTTP du client) — un futur chantier commun pourrait couvrir
   M1 ci-dessus et la limite similaire déjà notée plus haut sur `ServiceTuteurs`/`ServiceElevesTuteurs`.
+- **M7** (constaté par le contrôleur lors de la vérification post-relecture, non lié à ce lot mais
+  aggravé par lui) : `ElevesFicheViewModelPortailsTests`, `PortailEleveViewModelTests` et
+  `PortailParentViewModelTests` lisent/écrivent tous le même état statique
+  `ContextePortailEleve.Prochain` (même patron que les ~5 autres consommateurs de `ContexteFicheEleve`
+  dans ce projet, ex. `ContexteFicheEleveTests.cs`), sans isolation de collection xUnit (`[Collection]`
+  n'est utilisé nulle part dans ce projet de tests). Résultat : `dotnet test --filter` limité à ces
+  seules classes échoue de façon reproductible (course entre classes exécutées en parallèle) —
+  confirmé stable avec `xUnit.ParallelizeTestCollections=false`. Sur la suite complète (~465 tests),
+  la dilution masque le problème (0 échec constaté sur plusieurs exécutions ce lot), mais la course
+  reste latente. Pré-existant, pas introduit par ce lot (qui ne fait qu'ajouter un consommateur de
+  plus au patron déjà en place) — hors périmètre ici, car la corriger proprement (regrouper toutes les
+  classes touchant un `Contexte*` statique sous une `[CollectionDefinition(DisableParallelization =
+  true)]`) toucherait des fichiers de tests appartenant à des lots antérieurs non liés à Portails. À
+  traiter dans un futur lot transverse « infra de tests ».
 
 ### 19.6 Revue finale de branche et correctifs (2026-09-27/28)
 
