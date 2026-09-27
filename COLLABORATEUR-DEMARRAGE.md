@@ -363,6 +363,34 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-27 14:57** (`8396562`, branche
+  `worktree-hors-ligne-edt-stages-parametres-examens`, Tâche 7 du plan
+  `.superpowers/sdd/2026-09-23-hors-ligne-edt-stages-parametres-examens/`) —
+  `Etablissement` rejoint `EntitesSynchronisables` : cas particulier du
+  registre (l'entité EST l'établissement, `Id == EtablissementId` partout
+  ailleurs, une seule ligne par établissement, jamais créée par un
+  repository local — naît côté serveur à l'amorçage). Configuration
+  déplacée vers `Persistence.Commun`, migration EF (4 colonnes de synchro,
+  aucune n'existait avant), étape 6 de `MigrationsLocales`,
+  `LocalEtablissementRepository` + `ServiceEtablissementLocal` (code repris
+  du brief, noms de DTO vérifiés identiques au réel). **Bug pré-existant
+  trouvé et corrigé en écrivant la preuve bout-en-bout** :
+  `EntiteEtablissementHelper.ObtenirEtablissementId` ne reconnaissait pas
+  `Etablissement` lui-même (ni `EntiteEtablissement` ni
+  `IEntiteHybrideEtablissement`), donc `JournalisationServeurInterceptor` ne
+  journalisait jamais sa création à l'amorçage — aucun appareil ne pouvait
+  jamais le recevoir par synchro. Un cas ajouté au helper
+  (`Etablissement e => e.Id`), TDD complet (RED confirmé avant correctif).
+  Fichiers dans les zones déjà déclarées ci-dessus, rien de nouveau à
+  ajouter à la liste. **Point de vigilance signalé, pas corrigé (hors
+  périmètre de cette tâche)** : en relançant toute la classe
+  `SynchronisationBoutEnBoutTests` par prudence,
+  `Un_paiement_et_son_echeancier_crees_via_le_repository_local_...` échoue
+  (`Expected: 4, Actual: 3`) — vérifié identique sur le commit de départ
+  `22598b7` (isolation stricte via `git checkout 22598b7 -- .` + suppression
+  des fichiers non trackés de cette tâche), donc pré-existant et sans
+  rapport avec ce commit. Rapport complet :
+  `.superpowers/sdd/2026-09-23-hors-ligne-edt-stages-parametres-examens/task-7-report.md`.
 - **2026-09-23** — Fusion du lot "robustesse synchro/base locale/serveur"
   (ci-dessous) avec le travail poussé en parallèle sur
   `origin/integration/fusion-2026-09-22` (EDT, Stages, Paramètres, lecture
