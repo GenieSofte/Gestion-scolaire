@@ -80,6 +80,7 @@ public sealed class GenieSoftLocalDbContext : DbContext
     public DbSet<PeriodeFrais> PeriodesFrais => Set<PeriodeFrais>();
     public DbSet<ModePaiement> ModesPaiement => Set<ModePaiement>();
     public DbSet<Echeancier> Echeanciers => Set<Echeancier>();
+    public DbSet<GrilleTarifaire> GrillesTarifaires => Set<GrilleTarifaire>();
     public DbSet<Recu> Recus => Set<Recu>();
     public DbSet<Paiement> Paiements => Set<Paiement>();
     public DbSet<SyntheseFinanciereEleve> SynthesesFinancieresEleve => Set<SyntheseFinanciereEleve>();
@@ -199,6 +200,7 @@ public sealed class GenieSoftLocalDbContext : DbContext
         modelBuilder.ApplyConfiguration(new PeriodeFraisConfiguration());
         modelBuilder.ApplyConfiguration(new ModePaiementConfiguration());
         modelBuilder.ApplyConfiguration(new EcheancierConfiguration());
+        modelBuilder.ApplyConfiguration(new GrilleTarifaireConfiguration());
         modelBuilder.ApplyConfiguration(new RecuConfiguration());
         modelBuilder.ApplyConfiguration(new PaiementConfiguration());
         modelBuilder.ApplyConfiguration(new SyntheseFinanciereEleveConfiguration());

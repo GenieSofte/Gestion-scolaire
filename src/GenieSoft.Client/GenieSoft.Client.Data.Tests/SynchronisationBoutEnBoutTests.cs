@@ -1204,4 +1204,53 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    [Fact]
+    public async Task Une_grille_tarifaire_creee_hors_ligne_sur_un_appareil_arrive_sur_un_2e_appareil_apres_synchro()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseTypeFrais = await client.PostAsJsonAsync("/api/types-frais", new CreerTypeFraisRequeteApi($"Scolarite-{suffixe}", $"SCOL-{suffixe}", true, true, null), TestContext.Current.CancellationToken);
+        reponseTypeFrais.EnsureSuccessStatusCode();
+        var typeFraisId = await reponseTypeFrais.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponsePeriodeFrais = await client.PostAsJsonAsync("/api/periodes-frais", new CreerPeriodeFraisRequeteApi($"T1-{suffixe}", $"Trimestre 1 {suffixe}"), TestContext.Current.CancellationToken);
+        reponsePeriodeFrais.EnsureSuccessStatusCode();
+        var periodeFraisId = await reponsePeriodeFrais.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var repositoryA = new LocalGrilleTarifaireRepository(contexteA);
+        var grille = new GenieSoft.Domain.Entities.GrilleTarifaire(
+            etablissementId, typeFraisId, periodeFraisId, Secteur.Public, TypeEnseignement.General, 15000m);
+        var grilleIdCreeParA = grille.Id;
+        repositoryA.Ajouter(grille);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryB = new LocalGrilleTarifaireRepository(contexteB);
+        var grillesRecuesParB = await repositoryB.ObtenirToutesAsync(etablissementId, TestContext.Current.CancellationToken);
+        var grilleRecue = Assert.Single(grillesRecuesParB);
+        Assert.Equal(grilleIdCreeParA, grilleRecue.Id);
+        Assert.Equal(typeFraisId, grilleRecue.TypeFraisId);
+        Assert.Equal(periodeFraisId, grilleRecue.PeriodeFraisId);
+        Assert.Equal(Secteur.Public, grilleRecue.Secteur);
+        Assert.Equal(TypeEnseignement.General, grilleRecue.TypeEnseignement);
+        Assert.Equal(15000m, grilleRecue.Montant);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
 }

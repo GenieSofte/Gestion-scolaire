@@ -40,4 +40,10 @@ public class EntitesSynchronisablesTests
     {
         Assert.NotNull(EntitesSynchronisables.ObtenirType("etablissementtypeenseignementactif"));
     }
+
+    [Fact]
+    public void EntitesSynchronisables_contient_GrilleTarifaire()
+    {
+        Assert.NotNull(EntitesSynchronisables.ObtenirType("grilletarifaire"));
+    }
 }

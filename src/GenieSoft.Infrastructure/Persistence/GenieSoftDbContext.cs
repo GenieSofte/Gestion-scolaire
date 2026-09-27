@@ -102,10 +102,15 @@ public sealed class GenieSoftDbContext : DbContext
     /// ici (module Gestion des stages, 2026-09-21), a rejoint EntitesSynchronisables
     /// lors du chantier de résistance au hors-ligne (2026-09-23) — la décision
     /// initiale de l'exclure a été revue, la traçabilité fine de la synchro lui
-    /// est désormais nécessaire comme au reste du dossier élève.</summary>
+    /// est désormais nécessaire comme au reste du dossier élève. GrilleTarifaire,
+    /// dernière occupante de cette liste, l'a quittée à son tour (Tâche 6, même
+    /// chantier, 2026-09-27) pour la même raison. Le tableau est donc VIDE
+    /// aujourd'hui : conservé tel quel (plutôt que supprimé avec le mécanisme
+    /// qui le consomme dans OnModelCreating ci-dessous) au cas où une future
+    /// entité de référence légère aurait besoin du même compromis — archivage
+    /// simple sans la traçabilité fine du moteur de synchronisation.</summary>
     private static readonly Type[] EntitesArchivablesSansSynchronisation =
     [
-        typeof(GenieSoft.Domain.Entities.GrilleTarifaire),
     ];
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

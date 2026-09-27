@@ -348,14 +348,47 @@ public class MigrationsLocalesTests
             MigrationsLocales.Appliquer(contexte);
 
             await contexte.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS etablissement_type_enseignement_actif", TestContext.Current.CancellationToken);
-            // PRAGMA n'accepte pas de paramètre (même contrainte que dans MigrationsLocales.Appliquer) ;
-            // interpolation directe sûre ici, DerniereVersion est un entier interne.
-            await contexte.Database.ExecuteSqlRawAsync($"PRAGMA user_version = {MigrationsLocales.DerniereVersion - 1}", TestContext.Current.CancellationToken);
+            // Version littérale (et non DerniereVersion - 1) : cette étape reste la 4e quel
+            // que soit le nombre d'étapes ajoutées depuis (ex. étape 5, Tâche 6) — même
+            // couplage implicite que pour l'étape 3 (Stage), corrigé ici de la même façon
+            // avant même d'être exercé en pratique par la Tâche 6.
+            await contexte.Database.ExecuteSqlRawAsync("PRAGMA user_version = 3", TestContext.Current.CancellationToken);
 
             MigrationsLocales.Appliquer(contexte);
 
             Assert.Equal(1, CompterColonne(chemin, "etablissement_type_enseignement_actif", "etablissement_id"));
             Assert.Equal(1, CompterColonne(chemin, "etablissement_type_enseignement_actif", "est_supprime"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>
+    /// Simule une base locale créée avant que GrilleTarifaire ne rejoigne le registre
+    /// de synchronisation (Tâche 6) : EnsureCreated() sur une base neuve crée déjà la
+    /// table (le modèle courant la connaît), donc pour représenter l'ancien état on la
+    /// supprime après coup puis on recule PRAGMA user_version à 4 (juste avant l'étape
+    /// 5) pour forcer sa ré-application — version littérale, pas DerniereVersion - 1 :
+    /// l'étape 5 reste la 5e quel que soit le nombre d'étapes ajoutées depuis.
+    /// </summary>
+    [Fact]
+    public async Task Une_base_locale_existante_sans_la_table_grille_tarifaire_la_recoit_apres_Appliquer()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            contexte.Database.EnsureCreated();
+            MigrationsLocales.Appliquer(contexte);
+
+            await contexte.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS grille_tarifaire", TestContext.Current.CancellationToken);
+            await contexte.Database.ExecuteSqlRawAsync("PRAGMA user_version = 4", TestContext.Current.CancellationToken);
+
+            MigrationsLocales.Appliquer(contexte);
+
+            Assert.Equal(1, CompterColonne(chemin, "grille_tarifaire", "etablissement_id"));
+            Assert.Equal(1, CompterColonne(chemin, "grille_tarifaire", "est_supprime"));
+            Assert.Equal(1, CompterColonne(chemin, "grille_tarifaire", "horodatages_champs"));
             Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
         }
         finally { Nettoyer(chemin); }

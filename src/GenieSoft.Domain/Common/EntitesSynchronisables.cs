@@ -74,6 +74,7 @@ public static class EntitesSynchronisables
         typeof(Appareil),
         typeof(Stage),
         typeof(EtablissementTypeEnseignementActif),
+        typeof(GrilleTarifaire),
     ];
 
     private static readonly Dictionary<string, Type> ParNomTable =
