@@ -34,6 +34,7 @@ namespace GenieSoft.Client.Data;
 public sealed class GenieSoftLocalDbContext : DbContext
 {
     public DbSet<ParametreLocal> ParametresLocaux => Set<ParametreLocal>();
+    public DbSet<Etablissement> Etablissements => Set<Etablissement>();
     public DbSet<Eleve> Eleves => Set<Eleve>();
     public DbSet<Utilisateur> Utilisateurs => Set<Utilisateur>();
     public DbSet<Role> Roles => Set<Role>();
@@ -120,11 +121,14 @@ public sealed class GenieSoftLocalDbContext : DbContext
     /// entités de structure scolaire, les 15 entités d'élèves et vie
     /// scolaire, les 8 entités de notes et évaluations, les 7 entités de
     /// finances, les 4 entités de bulletins et les 6 entités d'emploi du
-    /// temps et diverses — ce lot clôt le sous-projet de généralisation du
-    /// registre de synchronisation, avec 57 entités couvertes au total), la
-    /// table parente Etablissement n'est jamais
-    /// peuplée ici : l'intégrité référentielle complète reste la
-    /// responsabilité du serveur, pas de ce cache local partiel.</summary>
+    /// temps et diverses. Etablissement (Tâche 7, cas particulier du
+    /// registre de synchronisation : l'entité EST l'établissement,
+    /// une seule ligne par établissement, Id == EtablissementId partout
+    /// ailleurs) rejoint désormais lui aussi ce cache local — descendu par
+    /// synchro comme les autres entités listées ci-dessus, jamais créé ici
+    /// (il naît côté serveur à l'amorçage). L'intégrité référentielle
+    /// complète reste malgré tout la responsabilité du serveur, pas de ce
+    /// cache local partiel.</summary>
     public static DbContextOptions<GenieSoftLocalDbContext> CreerOptions(string cheminFichier) =>
         new DbContextOptionsBuilder<GenieSoftLocalDbContext>()
             .UseSqlite($"Data Source={cheminFichier};Foreign Keys=False")
@@ -154,6 +158,7 @@ public sealed class GenieSoftLocalDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.ApplyConfiguration(new EtablissementConfiguration());
         modelBuilder.ApplyConfiguration(new EleveConfiguration());
         modelBuilder.ApplyConfiguration(new UtilisateurConfiguration());
         modelBuilder.ApplyConfiguration(new RoleConfiguration());

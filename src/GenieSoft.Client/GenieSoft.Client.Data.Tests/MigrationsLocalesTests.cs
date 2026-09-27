@@ -393,4 +393,37 @@ public class MigrationsLocalesTests
         }
         finally { Nettoyer(chemin); }
     }
+
+    /// <summary>
+    /// Simule une base locale créée avant qu'Etablissement ne rejoigne le registre
+    /// de synchronisation (Tâche 7, cas particulier — une seule ligne par
+    /// établissement) : EnsureCreated() sur une base neuve crée déjà la table (le
+    /// modèle courant la connaît), donc pour représenter l'ancien état on la
+    /// supprime après coup puis on recule PRAGMA user_version à 5 (juste avant
+    /// l'étape 6) pour forcer sa ré-application — version littérale, pas
+    /// DerniereVersion - 1 : l'étape 6 reste la 6e quel que soit le nombre
+    /// d'étapes ajoutées depuis.
+    /// </summary>
+    [Fact]
+    public async Task Une_base_locale_existante_sans_la_table_etablissement_la_recoit_apres_Appliquer()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            contexte.Database.EnsureCreated();
+            MigrationsLocales.Appliquer(contexte);
+
+            await contexte.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS etablissement", TestContext.Current.CancellationToken);
+            await contexte.Database.ExecuteSqlRawAsync("PRAGMA user_version = 5", TestContext.Current.CancellationToken);
+
+            MigrationsLocales.Appliquer(contexte);
+
+            Assert.Equal(1, CompterColonne(chemin, "etablissement", "etablissement_id"));
+            Assert.Equal(1, CompterColonne(chemin, "etablissement", "est_supprime"));
+            Assert.Equal(1, CompterColonne(chemin, "etablissement", "horodatages_champs"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
 }

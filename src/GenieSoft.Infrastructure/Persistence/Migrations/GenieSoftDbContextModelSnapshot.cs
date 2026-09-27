@@ -1483,6 +1483,12 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("email");
 
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
                     b.Property<string>("FonctionSignataire")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -1491,6 +1497,13 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<bool>("GenerationMatriculeAutomatique")
                         .HasColumnType("boolean")
                         .HasColumnName("generation_matricule_automatique");
+
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
 
                     b.Property<string>("LogoUrl")
                         .HasColumnType("text")
@@ -1530,6 +1543,14 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("SeuilMoyennePassage")
                         .HasColumnType("decimal(4,2)")
                         .HasColumnName("seuil_moyenne_passage");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supprime_par_id");
 
                     b.Property<string>("Telephone")
                         .HasMaxLength(30)

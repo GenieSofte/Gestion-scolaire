@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class EtablissementConfiguration : IEntityTypeConfiguration<Etablissement>
 {
@@ -31,6 +31,7 @@ public sealed class EtablissementConfiguration : IEntityTypeConfiguration<Etabli
         builder.Property(e => e.Version).HasColumnName("version").IsConcurrencyToken();
         builder.Property(e => e.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(e => e.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasOne<Pays>().WithMany().HasForeignKey(e => e.PaysId).OnDelete(DeleteBehavior.Restrict);
     }

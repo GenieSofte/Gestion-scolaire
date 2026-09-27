@@ -1253,4 +1253,59 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    /// <summary>Preuve de synchro bout-en-bout pour Etablissement — cas particulier du
+    /// registre (Tâche 7) : contrairement à toutes les autres entités ci-dessus,
+    /// Etablissement n'est JAMAIS créé par un repository local, il naît côté serveur à
+    /// l'amorçage (POST api/amorcage/etablissement, voir ObtenirClientAuthentifieAsync).
+    /// Le test part donc de cet établissement déjà existant côté serveur, le fait
+    /// d'abord descendre en local sur l'appareil A par une première synchro, le modifie
+    /// SEULEMENT ENSUITE via LocalEtablissementRepository (jamais Ajouter, qui créerait
+    /// un doublon en base serveur), synchronise à nouveau pour pousser la modification,
+    /// puis vérifie qu'elle arrive sur l'appareil B après sa propre synchro.</summary>
+    [Fact]
+    public async Task Un_etablissement_modifie_sur_un_appareil_arrive_sur_un_2e_appareil_apres_synchro()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        // Appareil A : première synchro — fait descendre l'établissement créé à
+        // l'amorçage (aucune création locale, rien à pousser).
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var moteurA = new MoteurSynchronisation(contexteA);
+        await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryA = new LocalEtablissementRepository(contexteA);
+        var etablissementRecuParA = await repositoryA.ObtenirParIdAsync(etablissementId, TestContext.Current.CancellationToken);
+        Assert.NotNull(etablissementRecuParA);
+
+        // Modification locale APRÈS la première synchro, puis 2e synchro pour la pousser.
+        etablissementRecuParA!.ModifierIdentite(
+            $"École Modifiée {suffixe}", "Niamey", "Niamey", "90000000", "contact@ecole.test",
+            null, "Le Directeur", "Directeur", null, DateTime.UtcNow);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        // Appareil B : synchronise, doit recevoir la modification poussée par A.
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryB = new LocalEtablissementRepository(contexteB);
+        var etablissementRecuParB = await repositoryB.ObtenirParIdAsync(etablissementId, TestContext.Current.CancellationToken);
+        Assert.NotNull(etablissementRecuParB);
+        Assert.Equal($"École Modifiée {suffixe}", etablissementRecuParB!.Nom);
+        Assert.Equal("Niamey", etablissementRecuParB.Ville);
+        Assert.Equal("contact@ecole.test", etablissementRecuParB.Email);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
 }
