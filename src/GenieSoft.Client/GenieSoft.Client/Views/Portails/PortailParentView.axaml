@@ -53,17 +53,37 @@
        lui-même n'en porte aucun), donc posé ici comme second enfant du
        gabarit de la vue plutôt qu'à l'intérieur de PortalShell.Content. -->
   <Grid RowDefinitions="*,Auto">
-    <controls:PortalShell Grid.Row="0" NomEnfant="Aminata Souleymane" InitialesEnfant="AS">
+    <controls:PortalShell Grid.Row="0" NomEnfant="{Binding NomAffiche}" InitialesEnfant="{Binding InitialesAffichees}">
       <StackPanel Spacing="{DynamicResource Space4}">
 
-        <!-- .portal-identity (:35-41, flex, gap:space-3). -->
+        <!-- "Retour à la fiche" (nouveau, câblage sur données réelles
+             2026-09-24) : voir le commentaire équivalent de PortailEleveView.axaml
+             (RetourFicheCommand, jamais de reconstruction — leçon C2). -->
+        <Button Classes="ghost sm" Command="{Binding RetourFicheCommand}" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
+            <TextBlock Text="Retour à la fiche" />
+          </StackPanel>
+        </Button>
+
+        <!-- .portal-identity (:35-41, flex, gap:space-3) : Nom/Initiales/
+             Classe câblés (câblage sur données réelles 2026-09-24, voir
+             PortailEleveView.axaml) ; TuteurAffiche (résolution du premier
+             tuteur lié, IEleveTuteurRepository/ITuteurRepository, décision
+             de portée V1) ajouté en 3e ligne — seul emplacement disponible
+             pour l'afficher sans introduire de nouveau composant visuel
+             (StatCard/Card), voir la spec 2026-09-24. -->
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
           <Border Classes="avatar avatar-lg">
-            <TextBlock Text="AS" />
+            <TextBlock Text="{Binding InitialesAffichees}" />
           </Border>
           <StackPanel Spacing="0" VerticalAlignment="Center">
-            <TextBlock Classes="page-title" Text="Aminata Souleymane" />
-            <TextBlock Classes="small" Text="3ème A · Complexe Scolaire Le Sahel" />
+            <TextBlock Classes="page-title" Text="{Binding NomAffiche}" />
+            <TextBlock Classes="small">
+              <Run Text="{Binding ClasseAffichee}" />
+              <Run Text=" · Complexe Scolaire Le Sahel" />
+            </TextBlock>
+            <TextBlock Classes="xs" Foreground="{DynamicResource InkMutedBrush}" Text="{Binding TuteurAffiche}" />
           </StackPanel>
         </StackPanel>
 
@@ -129,24 +149,37 @@
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center">
                       <TextBlock Classes="body" Text="Dernier reçu de paiement" />
-                      <TextBlock Classes="xs" Text="60 000 FCFA · 2 sept. 2026" />
                     </StackPanel>
                   </Grid>
                 </Button>
               </Grid>
 
-              <!-- "Alertes" (:80-86) : EmptyState, aucune alerte. -->
+              <!-- "Alertes" (:80-86) : câblée sur le vrai compteur de
+                   présences en attente de justification (câblage sur
+                   données réelles 2026-09-24, bonus réel de la spec) — même
+                   idiome que PortailEleveView.axaml. -->
               <Border Classes="card card-pad">
                 <StackPanel>
                   <TextBlock Classes="card-title" Text="Alertes" />
-                  <controls:EmptyState Icon="{DynamicResource IconCheck}"
-                                        Text="Aucune alerte active pour Aminata.">
+                  <controls:EmptyState IsVisible="{Binding !AAlertePresences}"
+                                        Icon="{DynamicResource IconCheck}"
+                                        Text="{Binding AucuneAlerteTexte}">
                     <controls:EmptyState.Padding>
                       <Binding RelativeSource="{RelativeSource Self}"
                                Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
                                ConverterParameter="Space4,Space6" />
                     </controls:EmptyState.Padding>
                   </controls:EmptyState>
+                  <Grid IsVisible="{Binding AAlertePresences}" ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
+                    <Border Grid.Column="0" VerticalAlignment="Top"
+                            Width="{DynamicResource AvatarSm}" Height="{DynamicResource AvatarSm}"
+                            CornerRadius="{DynamicResource RadiusPill}"
+                            Background="{DynamicResource DangerTintBrush}">
+                      <controls:Icon Data="{DynamicResource IconAlertTriangle}" Size="{DynamicResource IconSm}"
+                                      Foreground="{DynamicResource DangerBrush}" />
+                    </Border>
+                    <TextBlock Grid.Column="1" Classes="body" Text="{Binding AlertePresencesTexte}" VerticalAlignment="Center" />
+                  </Grid>
                 </StackPanel>
               </Border>
             </StackPanel>
@@ -182,7 +215,7 @@
                         ClipToBounds="True">
                   <StackPanel>
                     <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                      <Grid ColumnDefinitions="3*,1*,1*,3*">
+                      <Grid ColumnDefinitions="3*,1*,1*">
                         <TextBlock Grid.Column="0" Text="Matière" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
                           <TextBlock.Padding>
                             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
@@ -198,11 +231,6 @@
                             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
                           </TextBlock.Padding>
                         </TextBlock>
-                        <TextBlock Grid.Column="3" Text="Appréciation" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
-                          <TextBlock.Padding>
-                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                          </TextBlock.Padding>
-                        </TextBlock>
                       </Grid>
                     </Border>
 
@@ -210,7 +238,7 @@
                       <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="ve:NoteLigne">
                           <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                            <Grid ColumnDefinitions="3*,1*,1*,3*">
+                            <Grid ColumnDefinitions="3*,1*,1*">
                               <TextBlock Grid.Column="0" Text="{Binding Matiere}" VerticalAlignment="Center">
                                 <TextBlock.Padding>
                                   <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
@@ -226,41 +254,11 @@
                                   <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
                                 </TextBlock.Padding>
                               </TextBlock>
-                              <TextBlock Grid.Column="3" Text="{Binding Appreciation}" VerticalAlignment="Center">
-                                <TextBlock.Padding>
-                                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                </TextBlock.Padding>
-                              </TextBlock>
                             </Grid>
                           </Border>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                  </StackPanel>
-                </Border>
-
-                <!-- .grade-summary (:118-122). -->
-                <Border Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusCard}">
-                  <Border.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeHaute}"
-                             ConverterParameter="Space4" />
-                  </Border.Margin>
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
-                             ConverterParameter="Space4,Space3" />
-                  </Border.Padding>
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space6}">
-                    <TextBlock FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}">
-                      <Run Text="Moyenne générale " />
-                      <Run Text="13,60 / 20" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                    </TextBlock>
-                    <TextBlock FontSize="{DynamicResource TextSm}" Foreground="{DynamicResource InkMutedBrush}">
-                      <Run Text="Rang " />
-                      <Run Text="6e / 40" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                    </TextBlock>
-                    <controls:Badge Classes="info" Content="Encouragements" VerticalAlignment="Center" />
                   </StackPanel>
                 </Border>
               </StackPanel>
@@ -359,30 +357,6 @@
             <Border Classes="card card-pad">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="Échéancier — Année scolaire 2026-2027" />
-
-                <Grid ColumnDefinitions="*,Auto">
-                  <Grid.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeHaute}"
-                             ConverterParameter="Space2" />
-                  </Grid.Margin>
-                  <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Bottom">
-                    <TextBlock Classes="stat" Text="120 000" />
-                    <TextBlock Classes="small" Text=" FCFA réglés sur 180 000" VerticalAlignment="Bottom" />
-                  </StackPanel>
-                  <controls:Badge Grid.Column="1" Classes="success" Content="À jour" VerticalAlignment="Center" />
-                </Grid>
-
-                <Border Height="6" CornerRadius="{DynamicResource RadiusPill}" Background="{DynamicResource SurfaceSunkenBrush}" ClipToBounds="True">
-                  <Border.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeHaute}"
-                             ConverterParameter="Space3" />
-                  </Border.Margin>
-                  <Grid ColumnDefinitions="66*,34*">
-                    <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
-                  </Grid>
-                </Border>
 
                 <Border Background="{DynamicResource SurfaceBrush}"
                         BorderBrush="{DynamicResource LineBrush}"

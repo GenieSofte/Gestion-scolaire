@@ -1,43 +1,150 @@
-using System.Collections.Generic;
+using System;
+using System.Collections.ObjectModel;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Eleves;
 
 namespace GenieSoft.Client.ViewModels.Portails;
 
 /// <summary>
-/// Alimente PortailEleveView (portail-eleve.html, 191 lignes) — compte élève
-/// direct pour la même élève de démonstration qu'ElevesFicheViewModel/
-/// PortailParentViewModel (Aminata Souleymane, 3ème A, Complexe Scolaire Le
-/// Sahel).
+/// Alimente PortailEleveView : aperçu ADMIN réel (pas un self-service élève,
+/// hors périmètre — voir docs/superpowers/specs/2026-09-24-portails-eleve-
+/// parent-design.md) du portail élève, atteint depuis
+/// ElevesFicheViewModel.VoirPortailEleveCommand.
 ///
-/// Une seule liste alimente un ItemsControl : Notes, MÊMES 9 lignes exactes
-/// que PortailParentViewModel/ElevesFicheViewModel (portail-eleve.html:
-/// 96-104), réutilisant <see cref="NoteLigne"/> (ViewModels/Eleves). Pas de
-/// Versements ici : cet écran n'a pas d'onglet Finances (un élève n'a pas
-/// accès aux finances — voir le pied de page de PortailEleveView.axaml).
-///
-/// Le reste (identité, stat-grid, raccourcis, alertes, présences, emploi du
-/// temps) est démonstratif et statique, écrit directement dans
-/// PortailEleveView.axaml — même choix que pour PortailParentViewModel :
-/// l'emploi du temps du jour (4 lignes, contenu irrégulier — matière
-/// toujours, enseignant et parfois salle) suit le même précédent que la
-/// timeline d'ElevesFicheView (items écrits à la main, pas de collection
-/// liée) plutôt qu'un DataTemplate à conditions multiples pour 4 instances
-/// seulement.
+/// Câblée le 2026-09-24 (câblage sur données réelles) : identité/classe,
+/// relevé de notes et alerte présences viennent désormais de
+/// ContextePortailEleve.Prochain et des repositories réels *Local
+/// (hors-ligne-first, comme le reste des repositories Élèves/Classes/Notes/
+/// Présences déjà livrés) ; à défaut de contexte, repli sur l'élève de
+/// démonstration Aminata Souleymane (même élève que ElevesFicheViewModel,
+/// voir CalculsPortail.CreerEleveDemonstration). Emploi du temps du jour,
+/// stat-grid (Moyenne/Assiduité/Cours aujourd'hui), raccourcis et eyebrow
+/// établissement restent des littéraux XAML (décision de portée actée, voir
+/// la spec).
 /// </summary>
-public sealed class PortailEleveViewModel : ViewModelBase
+public sealed partial class PortailEleveViewModel : ViewModelBase, IDemandeNavigation
 {
-    /// <summary>Les 9 lignes du relevé de notes (portail-eleve.html:96-104),
-    /// identiques à PortailParentViewModel.Notes/ElevesFicheViewModel.Notes.</summary>
-    public IReadOnlyList<NoteLigne> Notes { get; } =
-    [
-        new("Mathématiques", "4", "14", "Bon trimestre"),
-        new("Français", "4", "13", "Ensemble satisfaisant"),
-        new("Sciences (SVT)", "2", "15", "Très bon niveau"),
-        new("Physique-Chimie", "3", "12", "Peut mieux faire"),
-        new("Histoire-Géographie", "2", "11", "Manque de régularité"),
-        new("Informatique", "1", "16", "Excellent travail"),
-        new("Anglais", "2", "14", "Bonne participation"),
-        new("Éducation physique et sportive", "1", "15", "Très bon esprit"),
-        new("Éducation islamique", "1", "17", "Excellents résultats"),
-    ];
+    private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly IClasseRepository _serviceClasses;
+    private readonly INoteRepository _serviceNotes;
+    private readonly IEvaluationRepository _serviceEvaluations;
+    private readonly IMatiereRepository _serviceMatieres;
+    private readonly IPresenceRepository _servicePresences;
+    private readonly EleveLigne _eleve;
+    private readonly bool _aContexteReel;
+
+    public string NomAffiche => _eleve.Nom;
+    public string InitialesAffichees => _eleve.Initiales;
+
+    [ObservableProperty]
+    public partial bool EstChargement { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string ClasseAffichee { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial int AbsencesEnAttenteCount { get; set; }
+
+    /// <summary>Texte du panneau "Alertes" quand AAlertePresences est vrai
+    /// (bonus réel de la spec, remplace le texte figé "Aucune alerte
+    /// active.").</summary>
+    public string AlertePresencesTexte => AbsencesEnAttenteCount == 1
+        ? "1 absence en attente de justification"
+        : $"{AbsencesEnAttenteCount} absences en attente de justification";
+
+    public bool AAlertePresences => AbsencesEnAttenteCount > 0;
+
+    partial void OnAbsencesEnAttenteCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(AlertePresencesTexte));
+        OnPropertyChanged(nameof(AAlertePresences));
+    }
+
+    public ObservableCollection<NoteLigne> Notes { get; } = [];
+
+    public PortailEleveViewModel()
+        : this(new ServiceInscriptionsLocal(), new ServiceClassesLocal(), new ServiceNotesLocal(),
+               new ServiceEvaluationsLocal(), new ServiceMatieresLocal(), new ServicePresencesLocal())
+    {
+    }
+
+    public PortailEleveViewModel(
+        IInscriptionRepository serviceInscriptions,
+        IClasseRepository serviceClasses,
+        INoteRepository serviceNotes,
+        IEvaluationRepository serviceEvaluations,
+        IMatiereRepository serviceMatieres,
+        IPresenceRepository servicePresences)
+    {
+        _serviceInscriptions = serviceInscriptions;
+        _serviceClasses = serviceClasses;
+        _serviceNotes = serviceNotes;
+        _serviceEvaluations = serviceEvaluations;
+        _serviceMatieres = serviceMatieres;
+        _servicePresences = servicePresences;
+
+        var contexte = ContextePortailEleve.Prochain;
+        ContextePortailEleve.Prochain = null;
+        _aContexteReel = contexte is not null;
+        _eleve = contexte ?? CalculsPortail.CreerEleveDemonstration();
+
+        _ = ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        EstChargement = true;
+
+        if (!_aContexteReel || !SessionUtilisateur.EstConnecte)
+        {
+            EstChargement = false;
+            return;
+        }
+
+        try
+        {
+            var ct = CancellationToken.None;
+            var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
+            var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
+            var tacheNotes = _serviceNotes.ObtenirNotesAsync(ct);
+            var tacheEvaluations = _serviceEvaluations.ObtenirEvaluationsAsync(ct);
+            var tacheMatieres = _serviceMatieres.ObtenirMatieresAsync(ct);
+            var tachePresences = _servicePresences.ObtenirPresencesAsync(ct);
+            await Task.WhenAll(tacheInscriptions, tacheClasses, tacheNotes, tacheEvaluations, tacheMatieres, tachePresences);
+
+            ClasseAffichee = CalculsPortail.ResoudreClasseAffichee(tacheInscriptions.Result, tacheClasses.Result, _eleve.Id);
+
+            Notes.Clear();
+            foreach (var ligne in CalculsPortail.ConstruireNotes(tacheNotes.Result, tacheEvaluations.Result, tacheMatieres.Result, _eleve.Id))
+                Notes.Add(ligne);
+
+            AbsencesEnAttenteCount = CalculsPortail.CompterAbsencesEnAttente(tachePresences.Result, _eleve.Id);
+        }
+        catch (AppelApiEchoueException)
+        {
+            // Les listes détaillées restent vides plutôt que de bloquer
+            // l'affichage du reste du portail — même tolérance qu'ElevesFicheViewModel.
+        }
+        finally
+        {
+            EstChargement = false;
+        }
+    }
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
+
+    /// <summary>"Retour à la fiche" : transmet l'objet EleveLigne reçu TEL
+    /// QUEL (jamais reconstruit — leçon retenue du défaut C2 de la revue
+    /// finale du Tableau de bord Enseignant, voir la spec).</summary>
+    [RelayCommand]
+    private void RetourFiche()
+    {
+        ContexteFicheEleve.Prochain = _aContexteReel ? _eleve : null;
+        NavigationDemandee?.Invoke(this, "eleves-fiche");
+    }
 }

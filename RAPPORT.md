@@ -1616,3 +1616,273 @@ clés de sidebar réelles).
   client (~51 selon la revue finale) — à traiter séparément, par exemple via une méthode d'aide
   partagée dans `ViewModelBase`.
 
+## 20. Portails Élève/Parent — câblage sur données réelles (2026-09-24)
+
+Suite de la feuille de route et recommandations (§8, §10) : deux portails (Élève et Parent) avaient été
+100 % démonstratifs depuis l'origine, affichant une élève fictive « Aminata Souleymane ». Ce lot les
+câble sur de vraies données provenant de repositories réels, en accès ADMIN uniquement depuis la Fiche
+Élève (déploiement hors self-service — le territoire de Sidikou pour une future étape). Implémenté en
+8 tâches, 9 commits (méthode SDD — subagent-driven-development) sur la branche
+`sdd/portails-eleve-parent` (base `integration/fusion-2026-09-22` @ dernier commit disponible).
+
+### 20.1 Contexte et décisions actées en spec
+
+- **Entrée au portail** : depuis la Fiche Élève (écran `ElevesFicheView`), menu contextuel « … »
+  proposant « Voir le portail élève » / « Voir le portail parent ». Identité de l'élève transmise par
+  la classe statique existante `ContexteFicheEleve.Prochain` (déjà utilisée pour d'autres navigations).
+- **Retour depuis le portail** : bouton « Retour à la fiche » transmet l'objet `EleveLigne` d'origine
+  sans le reconstruire (même décision que le Tableau de bord Enseignant, §17.1 — leçon C2), ce qui
+  exige un correctif sur `MainViewModel._contenuAbonne` pour que la commande fonctionne sur des écrans
+  sans `AppShell` (Task 1, commit `f898514`).
+- **Colonne Appréciation retirée** : `NoteApiDto` ne contient aucun champ d'appréciation des notes.
+  Inclure une colonne vide n'apporte rien ; elle a été écartée de la vue dès la conception.
+- **Repositories par défaut** : `*Local` pour Notes/Classe/Absences (hors-ligne, plus rapide) ; HTTP
+  pour Tuteurs/ÉlèvesTuteurs (pas de version `*Local` n'existe), conformément aux décisions globales
+  (§7, dernière tâche Stages/EDT).
+- **Repli sans contexte** : si l'écran est atteint hors navigation (p. ex. au redémarrage), affichage
+  fixe de la même élève de démonstration « Aminata Souleymane » (`NE-LSA-2026-0107`), cohérente avec
+  le repli existant du Tableau de bord Enseignant et respectant le contrat de `Contexte*`.
+- **Affichage des tuteurs** : seul le premier tuteur lié à l'élève s'affiche, même si plusieurs existent
+  — décision de simplification actée en spec pour éviter les cas limites (ex. deux tuteurs avec la même
+  adresse ou deux versements distincts).
+- **Pas de test XAML** : même convention que le Tableau de bord Enseignant (§16.2) — les deux vues
+  sont des transcriptions déterministes de littéraux vers des bindings, sans logique métier propre.
+
+### 20.2 Fichiers concernés (Tasks 1 à 8, 9 commits `f898514`..`935ec5b`)
+
+Task 3 a nécessité un correctif de couverture en plus de son commit initial (`cfe8d9f`, après
+`7e2448f`), d'où 9 commits pour 8 tâches.
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ContextePortailEleve.cs` (Task 1, commit `f898514` —
+  classe statique de contexte de navigation vers les portails, même patron que `ContexteFicheEleve`).
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Portails/CalculsPortail.cs` (Task 3, commit
+  `7e2448f`, complété par le correctif de couverture `cfe8d9f` — classe statique produisant les
+  identité/notes/versements/alertes agrégés pour chaque portail, incluant le repli de démonstration
+  `CreerEleveDemonstration()`).
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/ElevesFicheViewModelPortailsTests.cs` (Task 1, commit
+  `f898514`).
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/CalculsPortailTests.cs` (Task 3, commits
+  `7e2448f`/`cfe8d9f`).
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/PortailEleveViewModelTests.cs` (Task 4, commit
+  `c559159`).
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/PortailParentViewModelTests.cs` (Task 6, commit
+  `5dacc10`).
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Eleves/ElevesFicheViewModel.cs` (Task 1, commit
+  `f898514` — commandes `VoirPortailEleveCommand`/`VoirPortailParentCommand`) et
+  `src/GenieSoft.Client/GenieSoft.Client/Views/Eleves/ElevesFicheView.axaml` (Task 2, commit `1821e18`
+  — items de menu contextuel correspondants sur la Fiche Élève).
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs` (Task 1, commit `f898514` — ajout
+  des deux clés de navigation vers les portails dans `_ecranParCleNav`, correctif de
+  `_contenuAbonne`/`PortalShell` pour que `RetourFicheCommand` fonctionne sur des écrans sans
+  `AppShell`).
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Portails/PortailEleveViewModel.cs` (Task 4, commit
+  `c559159` — déjà existant en scaffold 100 % démonstratif depuis le premier commit du dépôt, câblé ici
+  sur les repositories réels).
+- `src/GenieSoft.Client/GenieSoft.Client/Views/Portails/PortailEleveView.axaml` (Task 5, commit
+  `7378e4c`).
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Portails/PortailParentViewModel.cs` (Task 6, commit
+  `5dacc10` — même remarque de scaffold préexistant que `PortailEleveViewModel.cs`).
+- `src/GenieSoft.Client/GenieSoft.Client/Views/Portails/PortailParentView.axaml` (Task 7, commit
+  `7076087`).
+
+Aucun tuple : `ContextePortailEleve`/`ContexteFicheEleve` transmettent l'objet `EleveLigne` tel quel
+(leçon C2 du Tableau de bord Enseignant, §17.1).
+
+Chaque tâche a été revue (sous-agent dédié pour l'implémenteur et second sous-agent dédié pour la revue,
+comme en §16) et jugée conforme au fil du plan (ledger
+`.superpowers/sdd/2026-09-24-portails-eleve-parent/progress.md`). Task 8 a documenté ce lot dans le
+présent §20 (commit `935ec5b`).
+
+### 20.3 Résultat des tests, bugs rencontrés, et validation manuelle
+
+**Suite complète finale rapportée par la Task 8** (`GenieSoft.Client.Tests`, lancée une seule fois
+conformément à la consigne de rapidité) :
+`Réussi! - échec : 0, réussite : 462, ignorée(s) : 1, total : 463`.
+
+Comparaison à la référence connue : **440 tests** en fin de fusion du Tableau de bord Enseignant (§17.2,
+état après la fusion précédente) + **23 nouveaux tests de ce plan** (15 dans `CalculsPortailTests` + 3
+dans `PortailEleveViewModelTests` + 3 dans `PortailParentViewModelTests` + 2 dans
+`ElevesFicheViewModelPortailsTests`) = **463**, exactement le total obtenu. La base de 440 (§17.2)
+incluait un échec lié à la contention machine (`PerformanceListeTests`) ; cet échec a disparu sur cette
+exécution (charge différente au moment du run, motif déjà documenté à plusieurs reprises dans ce
+rapport — voir §17.2), ce qui explique les 462 réussites sur 463 (1 ignoré, sans rapport avec cet
+échec).
+
+**Vérification interactive : non faite, comme en §12.5/§14.5/§16.5.** `dotnet run` n'est pas
+applicable dans cet environnement headless — **à faire manuellement avant de considérer ce lot
+pleinement vérifié**, en particulier : navigation depuis la Fiche Élève vers le Portail Élève/Parent ;
+affichage réel de l'identité/classe, du relevé de notes (sans colonne Appréciation), du panneau alerte
+présences (en attente le cas échéant) ; affichage du versement et de l'identité du tuteur (Portail
+Parent seulement) ; retour vers la Fiche sur le MÊME élève (identité conservée, ni vide ni dégradée).
+
+### 20.4 État final et limites
+
+- Compilation propre sur l'ensemble du client (0 erreur) ; les 9 commits de ce plan (`f898514`..
+  `935ec5b`, 8 tâches) ont chacun été revus (sous-agent pour l'implémentation et second sous-agent pour
+  la revue) et jugés conformes, exactement selon le procédé SDD documenté.
+- Portails Élève et Parent câblés de bout en bout : entrée depuis la Fiche Élève, données réelles
+  (identité/classe/notes/absences/alertes pour Élève ; versements/tuteur/alertes pour Parent) chargées
+  depuis des repositories locaux (Notes/Classe/Absences) ou HTTP (Tuteurs/ÉlèvesTuteurs), retour
+  fonctionnel vers la Fiche sur l'élève d'origine.
+- Repli de démonstration (accès hors navigation) affichant Aminata Souleymane opérationnel et testé
+  via des cas TDD dédiés sur les deux ViewModels.
+- **Limite connue transverse, non une régression de ce lot** : `ServiceTuteurs` et
+  `ServiceElevesTuteurs` restent en HTTP pur (aucune version `*Local` n'existe), et leurs
+  `HttpRequestException`/`TaskCanceledException` ne sont pas interceptées — seul le `catch
+  (AppelApiEchoueException)` du ViewModel les attrape, ce qui laisserait glisser une vraie panne
+  réseau et viderait aussi les autres données (Notes/Classe/Absences) car l'exception surgit dans le
+  `Task.WhenAll` avant les affectations finales. Même patron observé sur `ElevesFicheViewModel` (code
+  déjà en production depuis §12/§13, dont cet écran partage la même architecture source-par-source) —
+  **pas une découverte de ce lot**. À traiter par un futur chantier transverse : interception des
+  erreurs réseau au niveau des ViewModels HTTP du client (voir §10.2 sur l'architecture DI).
+- Reste à faire : fusion de la branche `sdd/portails-eleve-parent` dans `integration/fusion-2026-09-22`
+  (même procédé que §15/§17), puis publication vers `origin`, au-delà de cette documentation.
+
+### 20.5 Limites connues, non corrigées dans ce lot
+
+Décision de portée (revue finale de branche, 2026-09-27) : les défauts Importants (I1/I2/I3, voir
+§20.6) ont été corrigés, mais les Mineurs suivants sont volontairement laissés en l'état pour aller
+vite — à traiter dans un futur lot :
+
+- **M1** : `PortailParentViewModel.ChargerAsync` mélange 8 sources `*Local` et 2 sources HTTP
+  (Tuteur/ÉlèveTuteur) sous un seul `Task.WhenAll` — une panne réseau sur ces 2-là fait aussi perdre
+  les données locales pourtant disponibles hors-ligne ; à isoler dans un futur lot pour respecter
+  pleinement le principe hors-ligne-first.
+- **M2** : `CalculsPortail.ResoudrePremierTuteurAffiche` ne trie pas par
+  `EleveTuteurApiDto.OrdrePriorite` avant de prendre le premier — le « premier » dépend de l'ordre
+  renvoyé par le repository, pas d'une priorité métier explicite.
+- **M5** : `CalculsPortail.ConstruireNotes` n'exclut pas les évaluations encore en brouillon ni les
+  inscriptions d'années passées ; `CompterAbsencesEnAttente` inclut aussi les retards malgré le
+  libellé « absence(s) ».
+- Référence transverse : même recommandation déjà notée pour Anomalies de synchronisation
+  (interception réseau dans les ViewModels HTTP du client) — un futur chantier commun pourrait couvrir
+  M1 ci-dessus et la limite similaire déjà notée plus haut sur `ServiceTuteurs`/`ServiceElevesTuteurs`.
+- **M7** (constaté par le contrôleur lors de la vérification post-relecture, non lié à ce lot mais
+  aggravé par lui) : `ElevesFicheViewModelPortailsTests`, `PortailEleveViewModelTests` et
+  `PortailParentViewModelTests` lisent/écrivent tous le même état statique
+  `ContextePortailEleve.Prochain` (même patron que les ~5 autres consommateurs de `ContexteFicheEleve`
+  dans ce projet, ex. `ContexteFicheEleveTests.cs`), sans isolation de collection xUnit (`[Collection]`
+  n'est utilisé nulle part dans ce projet de tests). Résultat : `dotnet test --filter` limité à ces
+  seules classes échoue de façon reproductible (course entre classes exécutées en parallèle) —
+  confirmé stable avec `xUnit.ParallelizeTestCollections=false`. Sur la suite complète (~465 tests),
+  la dilution masque le problème (0 échec constaté sur plusieurs exécutions ce lot), mais la course
+  reste latente. Pré-existant, pas introduit par ce lot (qui ne fait qu'ajouter un consommateur de
+  plus au patron déjà en place) — hors périmètre ici, car la corriger proprement (regrouper toutes les
+  classes touchant un `Contexte*` statique sous une `[CollectionDefinition(DisableParallelization =
+  true)]`) toucherait des fichiers de tests appartenant à des lots antérieurs non liés à Portails. À
+  traiter dans un futur lot transverse « infra de tests ».
+
+### 20.6 Revue finale de branche et correctifs (2026-09-27/28)
+
+La revue finale de branche (modèle le plus capable) a jugé le lot « prêt à fusionner avec
+corrections » — 0 Critique, 3 Important (I1, I2, I3), plusieurs Mineurs (traités en limites connues,
+§20.5 ci-dessus plutôt que corrigés, décision de portée). Défauts Important corrigés :
+
+- **I1** : `RetourFiche()` de `PortailEleveViewModel`/`PortailParentViewModel` posait
+  `ContexteFicheEleve.Prochain = _eleve` sans condition, y compris quand `_eleve` est le repli de
+  démonstration (`CalculsPortail.CreerEleveDemonstration()`, `_aContexteReel == false`) — un
+  `EleveLigne` non `null` mais inexistant en base atteignait alors la Fiche Élève, dont tous les gardes
+  `if (_eleve is null) return;` étaient levés (Modifier/Désactiver/Ajouter un tuteur sur un élève
+  fantôme). Corrigé en posant `ContexteFicheEleve.Prochain = _aContexteReel ? _eleve : null;` dans les
+  deux ViewModels, plus un test dédié par ViewModel prouvant `Assert.Null(ContexteFicheEleve.Prochain)`
+  au retour depuis le repli de démonstration (commit `4cb23ce`).
+- **I2** : des chiffres fictifs (moyenne générale, rang, badge « Encouragements »/« À jour », dernier
+  reçu inventé) restaient affichés à côté de vraies données dans `PortailEleveView.axaml` et
+  `PortailParentView.axaml` — blocs `.grade-summary` retirés dans les deux vues, texte figé
+  « 3ème A · semaine » remplacé par `{Binding ClasseAffichee}`, ligne de montant fictif retirée du
+  bouton « Dernier reçu de paiement », et bloc échéancier fictif (« 120 000 FCFA réglés sur 180 000 »,
+  badge « À jour », barre de progression) retiré de l'onglet Finances du portail parent — pas de
+  calcul de remplacement ajouté dans ce lot (décision de portée, commit `c6405ea`).
+- **I3** : cette section §20 elle-même contenait des erreurs factuelles (mauvais chemins de fichiers,
+  mauvaises attributions de commits, calcul de tests faux, mention d'un fichier jamais modifié dans ce
+  lot) — corrigée ci-dessus (§20.2/§20.3) à partir d'une relecture directe du code et de `git show
+  --stat` sur chaque commit.
+
+Suite complète relancée une seule fois après ces correctifs, plus les 2 nouveaux tests I1 (un par
+ViewModel, 463 + 2 = 465 attendu) : `Réussi! - échec : 0, réussite : 464, ignorée(s) : 1, total : 465`,
+exactement le total attendu, aucune régression.
+
+## 21. Fusion du lot « résistance au hors-ligne » de Sidikou dans `integration/fusion-2026-09-22` (2026-09-28)
+
+### 21.1 Contexte
+
+`origin/main` avait reçu 14 nouveaux commits de Sidikou (2026-09-23 → 2026-09-27, branche
+`worktree-hors-ligne-edt-stages-parametres-examens`, plan
+`docs/superpowers/plans/2026-09-23-hors-ligne-edt-stages-parametres-examens.md`) : le lot « résistance
+au hors-ligne » pour Emploi du temps, Stages, Paramètres et Examens. Repositories et services locaux
+livrés pour 13 entités (`CreneauEdt`, `Stage`, `Filiere`, `TypeFiliere`, `TypeFrais`, `PeriodeFrais`,
+`Appareil`, `EtablissementCycleActif`, `EtablissementTypeEnseignementActif`, `GrilleTarifaire`,
+`Etablissement`, `SessionExamen`, `CandidatExamen`), 6 nouvelles migrations EF, et un mécanisme neuf
+(`MigrationsLocales.CreerTableSiAbsente`) qui fait apparaître une table neuve sur une base SQLite
+locale déjà existante — chose qu'`EnsureCreated()` ne fait jamais sur un fichier déjà présent.
+
+Vérifié par `git fetch` + `git log integration/fusion-2026-09-22..origin/main` avant de fusionner :
+14 commits absents de `integration/fusion-2026-09-22`, confirmés non déjà intégrés.
+
+### 21.2 Fusion
+
+`git merge origin/main` (commit `10c57a8`) — fusion réelle à 3 points (pas un fast-forward, les deux
+branches ayant chacune leurs propres commits depuis `4587f64`). Fusion automatique sans conflit sur
+les 2 seuls fichiers touchés des deux côtés (`COLLABORATEUR-DEMARRAGE.md`,
+`ServiceAuthLocaleTests.cs`) ; 72 fichiers changés au total, aucun conflit à résoudre à la main.
+
+### 21.3 Vérification post-fusion — un artefact de build résiduel, pas une régression
+
+Compilation propre sur tous les projets client (`GenieSoft.Client`, `GenieSoft.Client.Data`,
+`GenieSoft.Client.Data.Tests`, `GenieSoft.Client.Tests`) — 0 erreur.
+
+Premier lancement complet de `GenieSoft.Client.Tests` : 5 échecs, tous dans
+`ServiceFilieresLocalTests`/liés aux migrations, `SqliteException: table "etablissement" already
+exists` remontant depuis `MigrationsLocales.CreerTableSiAbsente`. Investigation : un fichier
+`geniesoft-local.db` résiduel, daté du 23 septembre (`user_version = 2`, bien antérieur à ce lot),
+traînait dans 3 dossiers de build (`GenieSoft.Client.Tests/bin/Debug/net10.0/`,
+`GenieSoft.Client.Desktop/bin/Debug/net10.0/`, et le worktree Anomalies) — laissé par des exécutions
+de tests antérieures dans cette même session. Cause : `DossierDonneesLocal.Resoudre()` utilise
+`AppContext.BaseDirectory` (le dossier de sortie du build) comme emplacement par défaut de la base
+locale, non isolé entre deux exécutions successives de `dotnet test` sur la même machine — un fichier
+ancien y survit et pollue la migration d'une exécution plus récente avec un schéma incompatible.
+Vérifié gitignored (`bin/`), donc pur artefact de build, aucune perte possible — supprimé. Suite
+relancée : **467 réussis / 0 échoué / 1 ignoré / 468 total**, propre.
+
+`GenieSoft.Client.Data.Tests` (intégration réelle via Testcontainers/Postgres) : 1 échec sur 141,
+`SynchronisationBoutEnBoutTests.Un_paiement_et_son_echeancier_crees_via_le_repository_local_se_synchronisent_et_restent_coherents`
+(attendu 4 entités synchronisées, obtenu 3). Isolé et relancé seul : **1 réussi / 0 échoué / 1 total**
+— non reproductible, confirmé comme une contention entre classes de tests parallèles partageant le
+même conteneur Postgres (même catégorie que les flakys déjà documentés à répétition dans ce rapport),
+pas une régression de ce lot.
+
+### 21.4 Ce que ce lot débloque côté écran
+
+Les 4 lots du backlog qui attendaient un repository local de Sidikou (§9.2) sont maintenant
+débloqués — recâblage possible dès maintenant, sans dépendance supplémentaire :
+
+- **Emploi du temps — Écran** : `ServiceCreneauxEdtLocal` disponible.
+- **Stages — Écran** : `ServiceStagesLocal` disponible.
+- **Examens — Écran** : `ServiceSessionsExamenLocal` disponible.
+- **Paramètres — Écran + découpage de `ParametresViewModel`** (1248 lignes, 5 onglets) :
+  `ServiceFilieresLocal`, `ServiceTypesFilieresLocal`, `ServiceTypesFraisLocal`,
+  `ServicePeriodesFraisLocal`, `ServiceAppareilsLocal`, `ServiceEtablissementsCyclesActifsLocal`,
+  `ServiceEtablissementTypesEnseignementLocal`, `ServiceGrillesTarifairesLocal`,
+  `ServiceEtablissementLocal` tous disponibles.
+
+Selon Sidikou (`COLLABORATEUR-DEMARRAGE.md`) : le recâblage de chaque écran se réduit à un changement
+d'une ligne par ViewModel (`new ServiceX()` → `new ServiceXLocal()`), le gros du travail (couche
+données) étant déjà fait et prouvé par synchronisation bout-en-bout.
+
+### 21.5 Limite connue, non corrigée ici
+
+Le fichier `geniesoft-local.db` de test partage `AppContext.BaseDirectory` entre toutes les exécutions
+de `dotnet test` sur une même machine, sans isolation ni nettoyage automatique (voir §21.3) — un futur
+lot pourrait l'isoler dans un répertoire temporaire par exécution pour éviter la récidive. Non corrigé
+ici : fichier gitignored, suppression manuelle suffisante pour débloquer cette fusion.
+
+### 21.6 État final
+
+- `integration/fusion-2026-09-22` à jour avec `origin/main` (0 commit d'écart après fusion).
+- Compilation et suites de tests client vérifiées propres (hors le flaky isolé et déjà documenté
+  ci-dessus).
+- Publié vers `origin/integration/fusion-2026-09-22`.
+

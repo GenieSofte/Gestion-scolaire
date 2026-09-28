@@ -267,6 +267,27 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
 
     partial void OnClasseAfficheeChanged(string value) => VoirEmploiDuTempsCommand.NotifyCanExecuteChanged();
 
+    /// <summary>"Voir le portail élève" (menu "…") : aperçu ADMIN réel du
+    /// portail élève de cet élève — pas un self-service élève (hors
+    /// périmètre, voir le commentaire de tête de PortailEleveViewModel).</summary>
+    [RelayCommand]
+    private void VoirPortailEleve()
+    {
+        if (_eleve is null) return;
+        ContextePortailEleve.Prochain = _eleve;
+        NavigationDemandee?.Invoke(this, "eleves-portail-eleve");
+    }
+
+    /// <summary>"Voir le portail parent" (menu "…") : aperçu ADMIN réel du
+    /// portail parent de cet élève.</summary>
+    [RelayCommand]
+    private void VoirPortailParent()
+    {
+        if (_eleve is null) return;
+        ContextePortailEleve.Prochain = _eleve;
+        NavigationDemandee?.Invoke(this, "eleves-portail-parent");
+    }
+
     /// <summary>"Ajouter" (carte "Tuteurs et contacts") : ouvre la modale
     /// "Ajouter un tuteur" (voir AjouterTuteurViewModel), qui crée
     /// réellement un tuteur (POST /api/tuteurs) et l'associe à cet élève
