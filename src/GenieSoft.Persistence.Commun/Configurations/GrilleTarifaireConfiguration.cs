@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class GrilleTarifaireConfiguration : IEntityTypeConfiguration<GrilleTarifaire>
 {
@@ -19,9 +19,7 @@ public sealed class GrilleTarifaireConfiguration : IEntityTypeConfiguration<Gril
         builder.Property(g => g.Montant).HasColumnName("montant").HasColumnType("decimal(12,2)").IsRequired();
         builder.Property(g => g.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(g => g.DateModification).HasColumnName("date_modification");
-        // EstSupprime seul (pas les 3 autres colonnes de synchronisation) : voir
-        // GenieSoftDbContext.EntitesArchivablesSansSynchronisation.
-        builder.Property(g => g.EstSupprime).HasColumnName("est_supprime").IsRequired().HasDefaultValue(false);
+        builder.ConfigurerColonnesSynchronisation();
 
         // Filtrée sur est_supprime=false : sans ce filtre, archiver une grille puis en
         // recréer une avec la même combinaison violerait l'index unique alors que

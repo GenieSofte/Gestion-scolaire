@@ -6,6 +6,7 @@ using Xunit;
 
 namespace GenieSoft.Client.Tests.Services;
 
+[Collection("ConfigurationClient séquentiel")]
 public class ServiceAuthLocaleTests
 {
     private static (GenieSoftLocalDbContext Contexte, string Chemin) CreerContexte()

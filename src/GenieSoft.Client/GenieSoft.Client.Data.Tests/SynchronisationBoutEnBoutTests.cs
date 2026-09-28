@@ -1016,4 +1016,376 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    [Fact]
+    public async Task Un_creneau_edt_cree_hors_ligne_sur_un_appareil_arrive_sur_un_2e_appareil_apres_synchro()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseNiveau = await client.PostAsJsonAsync("/api/niveaux-classes", new CreerNiveauClasseRequeteApi($"Niveau-{suffixe}", Cycle.College), TestContext.Current.CancellationToken);
+        reponseNiveau.EnsureSuccessStatusCode();
+        var niveauClasseId = await reponseNiveau.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseAnnee = await client.PostAsJsonAsync("/api/annees-scolaires", new CreerAnneeScolaireRequeteApi($"Annee-{suffixe}", new DateTime(2025, 9, 1), new DateTime(2026, 6, 30)), TestContext.Current.CancellationToken);
+        reponseAnnee.EnsureSuccessStatusCode();
+        var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi($"6A-{suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null), TestContext.Current.CancellationToken);
+        reponseClasse.EnsureSuccessStatusCode();
+        var classeId = await reponseClasse.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseMatiere = await client.PostAsJsonAsync("/api/matieres", new CreerMatiereRequeteApi($"Matiere-{suffixe}", null), TestContext.Current.CancellationToken);
+        reponseMatiere.EnsureSuccessStatusCode();
+        var matiereId = await reponseMatiere.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseStatutEnseignant = await client.PostAsJsonAsync("/api/statuts-enseignants", new CreerStatutEnseignantRequeteApi($"TITULAIRE-{suffixe}", "Titulaire"), TestContext.Current.CancellationToken);
+        reponseStatutEnseignant.EnsureSuccessStatusCode();
+        var statutEnseignantId = await reponseStatutEnseignant.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseEnseignant = await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi("Test", $"Enseignant-{suffixe}", statutEnseignantId, null, null, null, null, null), TestContext.Current.CancellationToken);
+        reponseEnseignant.EnsureSuccessStatusCode();
+        var enseignantId = await reponseEnseignant.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var repositoryA = new LocalCreneauEdtRepository(contexteA);
+        var creneau = new GenieSoft.Domain.Entities.CreneauEdt(
+            etablissementId, classeId, matiereId, enseignantId, anneeScolaireId,
+            jourSemaine: 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), $"Salle-{suffixe}");
+        var creneauIdCreeParA = creneau.Id;
+        repositoryA.Ajouter(creneau);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryB = new LocalCreneauEdtRepository(contexteB);
+        var creneauxRecusParB = await repositoryB.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+        var creneauRecu = Assert.Single(creneauxRecusParB);
+        Assert.Equal(creneauIdCreeParA, creneauRecu.Id);
+        Assert.Equal(classeId, creneauRecu.ClasseId);
+        Assert.Equal(matiereId, creneauRecu.MatiereId);
+        Assert.Equal(enseignantId, creneauRecu.EnseignantId);
+        Assert.Equal(1, creneauRecu.JourSemaine);
+        Assert.Equal(TimeSpan.FromHours(8), creneauRecu.HeureDebut);
+        Assert.Equal(TimeSpan.FromHours(9), creneauRecu.HeureFin);
+        Assert.Equal($"Salle-{suffixe}", creneauRecu.Salle);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
+
+    [Fact]
+    public async Task Un_stage_cree_hors_ligne_sur_un_appareil_arrive_sur_un_2e_appareil_apres_synchro()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseNiveau = await client.PostAsJsonAsync("/api/niveaux-classes", new CreerNiveauClasseRequeteApi($"Niveau-{suffixe}", Cycle.College), TestContext.Current.CancellationToken);
+        reponseNiveau.EnsureSuccessStatusCode();
+        var niveauClasseId = await reponseNiveau.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseAnnee = await client.PostAsJsonAsync("/api/annees-scolaires", new CreerAnneeScolaireRequeteApi($"Annee-{suffixe}", new DateTime(2025, 9, 1), new DateTime(2026, 6, 30)), TestContext.Current.CancellationToken);
+        reponseAnnee.EnsureSuccessStatusCode();
+        var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi($"3PRO-{suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.Professionnel, null, null, null), TestContext.Current.CancellationToken);
+        reponseClasse.EnsureSuccessStatusCode();
+        var classeId = await reponseClasse.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseStatutEleve = await client.PostAsJsonAsync("/api/statuts-eleves", new CreerStatutEleveRequeteApi($"ACTIF-{suffixe}", "Actif"), TestContext.Current.CancellationToken);
+        reponseStatutEleve.EnsureSuccessStatusCode();
+        var statutEleveId = await reponseStatutEleve.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseEleve = await client.PostAsJsonAsync("/api/eleves", new CreerEleveRequeteApi($"NE-STAGE-{suffixe}", "Test", $"Eleve-{suffixe}", new DateTime(2007, 1, 1), statutEleveId, null), TestContext.Current.CancellationToken);
+        reponseEleve.EnsureSuccessStatusCode();
+        var eleveId = await reponseEleve.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseStatutEnseignant = await client.PostAsJsonAsync("/api/statuts-enseignants", new CreerStatutEnseignantRequeteApi($"TITULAIRE-{suffixe}", "Titulaire"), TestContext.Current.CancellationToken);
+        reponseStatutEnseignant.EnsureSuccessStatusCode();
+        var statutEnseignantId = await reponseStatutEnseignant.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseEnseignant = await client.PostAsJsonAsync("/api/enseignants", new CreerEnseignantRequeteApi("Test", $"Enseignant-{suffixe}", statutEnseignantId, null, null, null, null, null), TestContext.Current.CancellationToken);
+        reponseEnseignant.EnsureSuccessStatusCode();
+        var enseignantId = await reponseEnseignant.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var repositoryA = new LocalStageRepository(contexteA);
+        var dateDebut = new DateTime(2025, 9, 1, 8, 0, 0, DateTimeKind.Utc);
+        var dateFin = new DateTime(2025, 9, 30, 17, 0, 0, DateTimeKind.Utc);
+        var stage = new GenieSoft.Domain.Entities.Stage(
+            etablissementId, eleveId, classeId, anneeScolaireId,
+            $"Entreprise-{suffixe}", "123 Rue Test", "Développement Web",
+            enseignantId, "Jean Dupont", "01234567890", "jean@test.com",
+            dateDebut, dateFin, noteSur: 20);
+        var stageIdCreeParA = stage.Id;
+        repositoryA.Ajouter(stage);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryB = new LocalStageRepository(contexteB);
+        var stagesRecusParB = await repositoryB.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+        var stageRecu = Assert.Single(stagesRecusParB);
+        Assert.Equal(stageIdCreeParA, stageRecu.Id);
+        Assert.Equal(eleveId, stageRecu.EleveId);
+        Assert.Equal(classeId, stageRecu.ClasseId);
+        Assert.Equal(anneeScolaireId, stageRecu.AnneeScolaireId);
+        Assert.Equal($"Entreprise-{suffixe}", stageRecu.NomEntreprise);
+        Assert.Equal("123 Rue Test", stageRecu.AdresseEntreprise);
+        Assert.Equal("Développement Web", stageRecu.ThemeStage);
+        Assert.Equal(enseignantId, stageRecu.EnseignantTuteurId);
+        Assert.Equal("Jean Dupont", stageRecu.NomMaitreStage);
+        Assert.Equal("01234567890", stageRecu.TelephoneMaitreStage);
+        Assert.Equal("jean@test.com", stageRecu.EmailMaitreStage);
+        Assert.Equal(dateDebut, stageRecu.DateDebut);
+        Assert.Equal(dateFin, stageRecu.DateFin);
+        Assert.Equal(20m, stageRecu.NoteSur);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
+
+    [Fact]
+    public async Task Un_type_enseignement_actif_cree_hors_ligne_sur_un_appareil_arrive_sur_un_2e_appareil_apres_synchro()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var repositoryA = new LocalEtablissementTypeEnseignementActifRepository(contexteA);
+        var dateActivation = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var typeActif = new GenieSoft.Domain.Entities.EtablissementTypeEnseignementActif(etablissementId, TypeEnseignement.Professionnel, dateActivation);
+        var typeActifIdCreeParA = typeActif.Id;
+        repositoryA.Ajouter(typeActif);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryB = new LocalEtablissementTypeEnseignementActifRepository(contexteB);
+        var typesRecusParB = await repositoryB.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+        var typeRecu = Assert.Single(typesRecusParB);
+        Assert.Equal(typeActifIdCreeParA, typeRecu.Id);
+        Assert.Equal(TypeEnseignement.Professionnel, typeRecu.TypeEnseignement);
+        Assert.Equal(dateActivation, typeRecu.DateActivation);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
+
+    [Fact]
+    public async Task Une_grille_tarifaire_creee_hors_ligne_sur_un_appareil_arrive_sur_un_2e_appareil_apres_synchro()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseTypeFrais = await client.PostAsJsonAsync("/api/types-frais", new CreerTypeFraisRequeteApi($"Scolarite-{suffixe}", $"SCOL-{suffixe}", true, true, null), TestContext.Current.CancellationToken);
+        reponseTypeFrais.EnsureSuccessStatusCode();
+        var typeFraisId = await reponseTypeFrais.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponsePeriodeFrais = await client.PostAsJsonAsync("/api/periodes-frais", new CreerPeriodeFraisRequeteApi($"T1-{suffixe}", $"Trimestre 1 {suffixe}"), TestContext.Current.CancellationToken);
+        reponsePeriodeFrais.EnsureSuccessStatusCode();
+        var periodeFraisId = await reponsePeriodeFrais.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var repositoryA = new LocalGrilleTarifaireRepository(contexteA);
+        var grille = new GenieSoft.Domain.Entities.GrilleTarifaire(
+            etablissementId, typeFraisId, periodeFraisId, Secteur.Public, TypeEnseignement.General, 15000m);
+        var grilleIdCreeParA = grille.Id;
+        repositoryA.Ajouter(grille);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryB = new LocalGrilleTarifaireRepository(contexteB);
+        var grillesRecuesParB = await repositoryB.ObtenirToutesAsync(etablissementId, TestContext.Current.CancellationToken);
+        var grilleRecue = Assert.Single(grillesRecuesParB);
+        Assert.Equal(grilleIdCreeParA, grilleRecue.Id);
+        Assert.Equal(typeFraisId, grilleRecue.TypeFraisId);
+        Assert.Equal(periodeFraisId, grilleRecue.PeriodeFraisId);
+        Assert.Equal(Secteur.Public, grilleRecue.Secteur);
+        Assert.Equal(TypeEnseignement.General, grilleRecue.TypeEnseignement);
+        Assert.Equal(15000m, grilleRecue.Montant);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
+
+    /// <summary>Preuve de synchro bout-en-bout pour Etablissement — cas particulier du
+    /// registre (Tâche 7) : contrairement à toutes les autres entités ci-dessus,
+    /// Etablissement n'est JAMAIS créé par un repository local, il naît côté serveur à
+    /// l'amorçage (POST api/amorcage/etablissement, voir ObtenirClientAuthentifieAsync).
+    /// Le test part donc de cet établissement déjà existant côté serveur, le fait
+    /// d'abord descendre en local sur l'appareil A par une première synchro, le modifie
+    /// SEULEMENT ENSUITE via LocalEtablissementRepository (jamais Ajouter, qui créerait
+    /// un doublon en base serveur), synchronise à nouveau pour pousser la modification,
+    /// puis vérifie qu'elle arrive sur l'appareil B après sa propre synchro.</summary>
+    [Fact]
+    public async Task Un_etablissement_modifie_sur_un_appareil_arrive_sur_un_2e_appareil_apres_synchro()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        // Appareil A : première synchro — fait descendre l'établissement créé à
+        // l'amorçage (aucune création locale, rien à pousser).
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var moteurA = new MoteurSynchronisation(contexteA);
+        await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryA = new LocalEtablissementRepository(contexteA);
+        var etablissementRecuParA = await repositoryA.ObtenirParIdAsync(etablissementId, TestContext.Current.CancellationToken);
+        Assert.NotNull(etablissementRecuParA);
+
+        // Modification locale APRÈS la première synchro, puis 2e synchro pour la pousser.
+        etablissementRecuParA!.ModifierIdentite(
+            $"École Modifiée {suffixe}", "Niamey", "Niamey", "90000000", "contact@ecole.test",
+            null, "Le Directeur", "Directeur", null, DateTime.UtcNow);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        // Appareil B : synchronise, doit recevoir la modification poussée par A.
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositoryB = new LocalEtablissementRepository(contexteB);
+        var etablissementRecuParB = await repositoryB.ObtenirParIdAsync(etablissementId, TestContext.Current.CancellationToken);
+        Assert.NotNull(etablissementRecuParB);
+        Assert.Equal($"École Modifiée {suffixe}", etablissementRecuParB!.Nom);
+        Assert.Equal("Niamey", etablissementRecuParB.Ville);
+        Assert.Equal("contact@ecole.test", etablissementRecuParB.Email);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
+
+    /// <summary>Preuve de synchro bout-en-bout pour SessionExamen + CandidatExamen (Tâche 8,
+    /// relation maître-détail comme Paiement/Recu) : les deux entités sont créées ensemble hors
+    /// ligne sur l'appareil A (une session et 2 candidats), puis doivent arriver cohérentes — les
+    /// candidats liés à la BONNE session par SessionExamenId — sur l'appareil B après synchro.</summary>
+    [Fact]
+    public async Task Une_session_d_examen_et_ses_candidats_crees_hors_ligne_sur_un_appareil_arrivent_sur_un_2e_appareil_apres_synchro()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseStatutEleve = await client.PostAsJsonAsync("/api/statuts-eleves", new CreerStatutEleveRequeteApi($"ACTIF-{suffixe}", "Actif"), TestContext.Current.CancellationToken);
+        reponseStatutEleve.EnsureSuccessStatusCode();
+        var statutEleveId = await reponseStatutEleve.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseEleve1 = await client.PostAsJsonAsync("/api/eleves", new CreerEleveRequeteApi($"NE-EX1-{suffixe}", "Candidat", "Un", new DateTime(2009, 1, 1), statutEleveId, null), TestContext.Current.CancellationToken);
+        reponseEleve1.EnsureSuccessStatusCode();
+        var eleve1Id = await reponseEleve1.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseEleve2 = await client.PostAsJsonAsync("/api/eleves", new CreerEleveRequeteApi($"NE-EX2-{suffixe}", "Candidat", "Deux", new DateTime(2009, 2, 1), statutEleveId, null), TestContext.Current.CancellationToken);
+        reponseEleve2.EnsureSuccessStatusCode();
+        var eleve2Id = await reponseEleve2.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseNiveau = await client.PostAsJsonAsync("/api/niveaux-classes", new CreerNiveauClasseRequeteApi($"Niveau-{suffixe}", Cycle.College), TestContext.Current.CancellationToken);
+        reponseNiveau.EnsureSuccessStatusCode();
+        var niveauClasseId = await reponseNiveau.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseAnnee = await client.PostAsJsonAsync("/api/annees-scolaires", new CreerAnneeScolaireRequeteApi($"Annee-{suffixe}", new DateTime(2025, 9, 1), new DateTime(2026, 6, 30)), TestContext.Current.CancellationToken);
+        reponseAnnee.EnsureSuccessStatusCode();
+        var anneeScolaireId = await reponseAnnee.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseClasse = await client.PostAsJsonAsync("/api/classes", new CreerClasseRequeteApi($"3A-{suffixe}", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General, null, null, null), TestContext.Current.CancellationToken);
+        reponseClasse.EnsureSuccessStatusCode();
+        var classeId = await reponseClasse.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        // Appareil A : crée la session ET ses 2 candidats hors-ligne, dans la même transaction locale.
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        var repositorySessionA = new LocalSessionExamenRepository(contexteA);
+        var session = new GenieSoft.Domain.Entities.SessionExamen(etablissementId, TypeExamen.Bepc, anneeScolaireId);
+        var sessionIdCreeParA = session.Id;
+        repositorySessionA.Ajouter(session);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var repositoryCandidatA = new LocalCandidatExamenRepository(contexteA);
+        repositoryCandidatA.Ajouter(new GenieSoft.Domain.Entities.CandidatExamen(etablissementId, sessionIdCreeParA, eleve1Id, classeId));
+        repositoryCandidatA.Ajouter(new GenieSoft.Domain.Entities.CandidatExamen(etablissementId, sessionIdCreeParA, eleve2Id, classeId));
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(3, resultatA.EnvoyesAvecSucces);
+        Assert.Equal(0, resultatA.Conflits);
+
+        // Appareil B : synchronise, doit recevoir la session ET ses 2 candidats, correctement liés.
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var repositorySessionB = new LocalSessionExamenRepository(contexteB);
+        var sessionsRecuesParB = await repositorySessionB.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
+        var sessionRecue = Assert.Single(sessionsRecuesParB);
+        Assert.Equal(sessionIdCreeParA, sessionRecue.Id);
+        Assert.Equal(TypeExamen.Bepc, sessionRecue.Type);
+        Assert.Equal(anneeScolaireId, sessionRecue.AnneeScolaireId);
+        Assert.Equal(EtapeSessionExamen.ListeConstituee, sessionRecue.Etape);
+
+        var repositoryCandidatB = new LocalCandidatExamenRepository(contexteB);
+        var candidatsRecusParB = await repositoryCandidatB.ObtenirParSessionAsync(sessionRecue.Id, etablissementId, TestContext.Current.CancellationToken);
+        Assert.Equal(2, candidatsRecusParB.Count);
+        Assert.All(candidatsRecusParB, c => Assert.Equal(sessionRecue.Id, c.SessionExamenId));
+        Assert.Contains(candidatsRecusParB, c => c.EleveId == eleve1Id && c.ClasseId == classeId);
+        Assert.Contains(candidatsRecusParB, c => c.EleveId == eleve2Id && c.ClasseId == classeId);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
 }

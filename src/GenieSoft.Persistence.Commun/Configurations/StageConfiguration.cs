@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class StageConfiguration : IEntityTypeConfiguration<Stage>
 {
@@ -29,7 +29,7 @@ public sealed class StageConfiguration : IEntityTypeConfiguration<Stage>
         builder.Property(s => s.Appreciation).HasColumnName("appreciation").HasMaxLength(2000);
         builder.Property(s => s.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(s => s.DateModification).HasColumnName("date_modification");
-        builder.Property(s => s.EstSupprime).HasColumnName("est_supprime").IsRequired().HasDefaultValue(false);
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(s => new { s.EtablissementId, s.EleveId });
         builder.HasIndex(s => new { s.EtablissementId, s.ClasseId });

@@ -28,4 +28,40 @@ public class EntitesSynchronisablesTests
         // synchronisable au sens de ce registre.
         Assert.Null(EntitesSynchronisables.ObtenirType("changementserveur"));
     }
+
+    [Fact]
+    public void EntitesSynchronisables_contient_Stage()
+    {
+        Assert.NotNull(EntitesSynchronisables.ObtenirType("stage"));
+    }
+
+    [Fact]
+    public void EntitesSynchronisables_contient_EtablissementTypeEnseignementActif()
+    {
+        Assert.NotNull(EntitesSynchronisables.ObtenirType("etablissementtypeenseignementactif"));
+    }
+
+    [Fact]
+    public void EntitesSynchronisables_contient_GrilleTarifaire()
+    {
+        Assert.NotNull(EntitesSynchronisables.ObtenirType("grilletarifaire"));
+    }
+
+    [Fact]
+    public void EntitesSynchronisables_contient_Etablissement()
+    {
+        Assert.NotNull(EntitesSynchronisables.ObtenirType("etablissement"));
+    }
+
+    [Fact]
+    public void EntitesSynchronisables_contient_SessionExamen()
+    {
+        Assert.NotNull(EntitesSynchronisables.ObtenirType("sessionexamen"));
+    }
+
+    [Fact]
+    public void EntitesSynchronisables_contient_CandidatExamen()
+    {
+        Assert.NotNull(EntitesSynchronisables.ObtenirType("candidatexamen"));
+    }
 }

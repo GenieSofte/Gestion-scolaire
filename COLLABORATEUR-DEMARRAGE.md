@@ -231,10 +231,17 @@ Deux lots séparés de ton côté (EDT/Stages/Paramètres/lecture d'audit, puis
 Documents + navigation Utilisateurs→Fiche) ont été fusionnés avec celui-ci
 — voir le détail des résolutions en section 7.
 
-**Autres lots possibles, pas démarrés** : Parametres (rendre les 5 onglets
-résistants au hors-ligne — l'écran existe déjà, entièrement en HTTP
-aujourd'hui), Etats/Tableau de bord Enseignant (coquilles vides, à
-concevoir). Tout lot qui touche l'interface t'est
+**Lot "résistance au hors-ligne" (EDT/Stages/Paramètres/Examens) : couche
+données terminée et fusionnée dans `main`.** Détail complet en section 7
+(entrée du 2026-09-23→27). Les repositories et services locaux existent
+pour les 4 écrans, testés et prouvés par synchro bout-en-bout ; **le
+recâblage des ViewModels reste entièrement dans ta zone** — un changement
+d'une ligne par ViewModel (`new ServiceX()` → `new ServiceXLocal()`),
+détaillé dans l'entrée de journal. Tant que ce recâblage n'est pas fait,
+ces écrans restent HTTP-only en pratique.
+
+**Autres lots possibles, pas démarrés** : Etats/Tableau de bord Enseignant
+(coquilles vides, à concevoir). Tout lot qui touche l'interface t'est
 annoncé avant démarrage.
 
 **`ElevesFicheViewModel.cs` (et tous les écrans "Fiche" en général, plus
@@ -251,7 +258,7 @@ Les dossiers ci-dessous restent ceux où j'ai travaillé jusqu'ici (sous-projets
 - `src/GenieSoft.Application/Synchronisation/`
 - `src/GenieSoft.Infrastructure/Persistence/` (`GenieSoftDbContext.cs`, `JournalisationServeurInterceptor.cs`, les migrations)
 - `src/GenieSoft.Persistence.Commun/` (configurations EF)
-- `src/GenieSoft.Client/GenieSoft.Client.Data/` (moteur de synchro + tous les `Local*Repository.cs`, y compris ceux du lot 3b : Matiere, Utilisateur (déjà existant), StatutEnseignant, NiveauClasse, AnneeScolaire, Enseignant, Classe, Inscription, Presence, SyntheseFinanciereEleve ; ceux du lot 3c : Evaluation, Note, TypeEvaluation, PeriodeNotation ; ceux du lot 3d : ModePaiement, Echeancier, Paiement, Recu)
+- `src/GenieSoft.Client/GenieSoft.Client.Data/` (moteur de synchro + tous les `Local*Repository.cs`, y compris ceux du lot 3b : Matiere, Utilisateur (déjà existant), StatutEnseignant, NiveauClasse, AnneeScolaire, Enseignant, Classe, Inscription, Presence, SyntheseFinanciereEleve ; ceux du lot 3c : Evaluation, Note, TypeEvaluation, PeriodeNotation ; ceux du lot 3d : ModePaiement, Echeancier, Paiement, Recu ; ceux du lot "résistance au hors-ligne" : CreneauEdt, Stage, Filiere, TypeFiliere, TypeFrais, PeriodeFrais, Appareil, EtablissementCycleActif, EtablissementTypeEnseignementActif, GrilleTarifaire, Etablissement, SessionExamen, CandidatExamen)
 - `src/GenieSoft.Client/GenieSoft.Client/Services/*Local.cs` (tous — `ServiceAuthLocale.cs`, `ServiceSynchronisationArrierePlan.cs`, et tous les `Service*Local.cs` posés aux lots 3a/3b/3c/3d), ainsi que `ServiceAuthentification.cs`
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Auth/ConnexionViewModel.cs`, `MainViewModel.cs`
 - `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Eleves/ElevesListeViewModel.cs`, `ElevesNouveauViewModel.cs`
@@ -368,6 +375,138 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-23 17:46 → 2026-09-27 17:10** (`b72d9ea`..`83a3ba1`, 13 commits,
+  branche `worktree-hors-ligne-edt-stages-parametres-examens`, plan
+  `.superpowers/sdd/2026-09-23-hors-ligne-edt-stages-parametres-examens/`) —
+  Lot "résistance au hors-ligne" pour Emploi du temps, Stages, Paramètres,
+  Examens (spec
+  `docs/superpowers/specs/2026-09-23-hors-ligne-edt-stages-parametres-examens-design.md`),
+  exécuté en 8 tâches via subagent-driven-development. **Cette entrée
+  résume tout le lot ; la Tâche 7 (`8396562`) a déjà sa propre entrée
+  détaillée juste en dessous, non dupliquée ici.**
+  - Tâche 1 (`9722285`) : `CreneauEdt` (déjà synchronisé) —
+    `LocalCreneauEdtRepository` + `ServiceCreneauxEdtLocal`.
+  - Tâches 2-3 (`36243c8`, `e778146`, `4f95e14`, `2b364e8`) : `Stage`
+    rejoint `EntitesSynchronisables` (décision confirmée : synchro
+    complète, pas suppression logique seule). En cours de route, la
+    génération de sa migration EF a révélé une dérive pré-existante (issue
+    de mon propre merge antérieur `794d000`) du fichier de cache
+    `GenieSoftDbContextModelSnapshot.cs` sur ~40 tables déjà synchronisées
+    — corrigée en 2 temps : une première migration de rattrapage
+    (`36243c8`) puis, après qu'un vrai test Postgres (Testcontainers) a
+    montré qu'elle rejouait des colonnes déjà réellement présentes, un
+    correctif (`2b364e8`) qui neutralise ces opérations redondantes. Aucun
+    impact sur une base déjà à jour ; le fichier de cache lui-même
+    (jamais consulté par `database update`, seulement par `migrations
+    add`) est désormais exact. `LocalStageRepository` +
+    `ServiceStagesLocal` + preuve de synchro bout-en-bout.
+    Mécanisme neuf construit à cette occasion : `CreerTableSiAbsente`
+    (`MigrationsLocales.cs`) — fait apparaître une table neuve sur une
+    base locale SQLite déjà existante (`EnsureCreated()` ne le fait jamais
+    sur un fichier déjà présent), réutilisé tel quel par toutes les tâches
+    suivantes.
+  - Tâche 4 (`65df39e`) : 6 entités déjà synchronisées avec configuration
+    déjà partagée — `Filiere`, `TypeFiliere`, `TypeFrais`, `PeriodeFrais`,
+    `Appareil`, `EtablissementCycleActif` : repositories + services locaux
+    seulement (pas de migration nécessaire).
+  - Tâche 5 (`a4fad01`) : `EtablissementTypeEnseignementActif` rejoint le
+    registre (configuration déjà partagée, état intermédiaire laissé par
+    une session antérieure) — migration + repository + service.
+  - Tâche 6 (`22598b7`) : `GrilleTarifaire` rejoint le registre
+    (configuration déplacée d'`Infrastructure`), migration + repository +
+    service qui résout ses champs dénormalisés (nom du type de frais,
+    libellé de la période) via les repositories locaux de la Tâche 4.
+    `EntitesArchivablesSansSynchronisation` (`GenieSoftDbContext.cs`)
+    devient vide (Stage puis GrilleTarifaire en étaient les 2 seules
+    entrées) — tableau et mécanisme conservés avec un commentaire à jour,
+    au cas où une future entité de référence légère en ait besoin.
+  - Tâche 7 (`8396562`) : voir l'entrée détaillée juste en dessous.
+  - Tâche 8 (`916de51`) : `SessionExamen` + `CandidatExamen` généralisés
+    ensemble (relation maître-détail, une seule migration pour les deux) —
+    `ServiceSessionsExamenLocal` reproduit fidèlement, vérifié ligne à
+    ligne contre les handlers serveur réels, la logique de peuplement des
+    candidats à la création d'une session et la transition automatique de
+    statut à la réception des résultats.
+  - Revue finale de branche transversale (modèle le plus capable, portant
+    sur les 12 commits du plan pris ensemble) : verdict "Ready to merge:
+    With fixes" — 4 findings **Important**, invisibles aux 8 revues
+    tâche-par-tâche parce qu'aucune ne comparait les repositories/services
+    entre eux (seulement chacun à son propre homologue serveur) :
+    `LocalStageRepository` et `LocalFiliereRepository` avaient perdu le
+    filtre d'archivage (`!EstSupprime`) que leurs homologues serveur
+    appliquent ; `ServiceGrillesTarifairesLocal` levait une exception
+    technique non interceptée (`.First(...)`) au lieu du repli `"?"` du
+    serveur sur une référence absente du cache local partiel ;
+    `ServiceFilieresLocal.CreerFiliereAsync` ne revalidait pas le type de
+    filière référencé comme le fait le serveur. **Vague de correction
+    unique (`83a3ba1`)** : les 4 corrigés à l'identique du comportement
+    serveur, avec tests RED→GREEN pour chacun. Effet de bord découvert et
+    corrigé au passage : une vraie race condition (confirmée par un test
+    d'ablation, pas hypothétique) sur le champ statique
+    `ConfigurationClient.Actuelle` entre classes de test xUnit exécutées
+    en parallèle — corrigée par une collection de tests non-parallèle,
+    changement test-only touchant au passage une ligne d'un fichier de
+    test préexistant (`ServiceAuthLocaleTests.cs`). Re-revue ciblée :
+    approuvée sans réserve.
+  - **Ce qui reste hors de ce lot, dans ta zone** : le recâblage des
+    ViewModels concernés (`EmploiDuTempsViewModel`, `CreneauEdtViewModel`,
+    `StagesListeViewModel`, `StageViewModel`, `ParametresViewModel`,
+    `ExamensViewModel`) pour utiliser les nouvelles versions `*Local` —
+    un changement d'une ligne par ViewModel (`new ServiceX()` →
+    `new ServiceXLocal()`), les nouveaux services implémentant exactement
+    les mêmes interfaces client que leurs équivalents HTTP. Tant que ce
+    recâblage n'est pas fait, ces 4 écrans continuent de fonctionner en
+    HTTP direct comme avant — ce lot livre la capacité hors ligne, pas
+    encore le comportement hors ligne réel des écrans.
+  - **Points pré-existants signalés, hors périmètre de ce lot, non
+    corrigés** : `tests/GenieSoft.Api.Tests` ne compile pas
+    (`ChangerMotDePasseRequeteApi` manquant dans
+    `UtilisateursControllerTests.cs`, introduit par le commit `7ac27e3`,
+    antérieur à ce lot) — empêche de lancer les tests serveur de la
+    Tâche 8 ; un flake déjà connu et documenté sur
+    `Un_paiement_et_son_echeancier_crees_via_le_repository_local_...`
+    (absence de tie-break dans `MoteurSynchronisation`'s
+    `OrderBy(DateEnregistrement)` pour des changements de même
+    transaction).
+  - Fichiers ajoutés à mes zones habituelles (voir liste plus bas) :
+    `LocalCreneauEdtRepository.cs`, `LocalStageRepository.cs`,
+    `LocalFiliereRepository.cs`, `LocalTypeFiliereRepository.cs`,
+    `LocalTypeFraisRepository.cs`, `LocalPeriodeFraisRepository.cs`,
+    `LocalAppareilRepository.cs`, `LocalEtablissementCycleActifRepository.cs`,
+    `LocalEtablissementTypeEnseignementActifRepository.cs`,
+    `LocalGrilleTarifaireRepository.cs`, `LocalEtablissementRepository.cs`,
+    `LocalSessionExamenRepository.cs`, `LocalCandidatExamenRepository.cs`
+    (`GenieSoft.Client.Data/`) et leurs `Service*Local.cs` correspondants
+    (`GenieSoft.Client/Services/`) — aucun fichier `ViewModels/`, `Views/`
+    ou `Controls/` touché.
+- **2026-09-27 14:57** (`8396562`, branche
+  `worktree-hors-ligne-edt-stages-parametres-examens`, Tâche 7 du plan
+  `.superpowers/sdd/2026-09-23-hors-ligne-edt-stages-parametres-examens/`) —
+  `Etablissement` rejoint `EntitesSynchronisables` : cas particulier du
+  registre (l'entité EST l'établissement, `Id == EtablissementId` partout
+  ailleurs, une seule ligne par établissement, jamais créée par un
+  repository local — naît côté serveur à l'amorçage). Configuration
+  déplacée vers `Persistence.Commun`, migration EF (4 colonnes de synchro,
+  aucune n'existait avant), étape 6 de `MigrationsLocales`,
+  `LocalEtablissementRepository` + `ServiceEtablissementLocal` (code repris
+  du brief, noms de DTO vérifiés identiques au réel). **Bug pré-existant
+  trouvé et corrigé en écrivant la preuve bout-en-bout** :
+  `EntiteEtablissementHelper.ObtenirEtablissementId` ne reconnaissait pas
+  `Etablissement` lui-même (ni `EntiteEtablissement` ni
+  `IEntiteHybrideEtablissement`), donc `JournalisationServeurInterceptor` ne
+  journalisait jamais sa création à l'amorçage — aucun appareil ne pouvait
+  jamais le recevoir par synchro. Un cas ajouté au helper
+  (`Etablissement e => e.Id`), TDD complet (RED confirmé avant correctif).
+  Fichiers dans les zones déjà déclarées ci-dessus, rien de nouveau à
+  ajouter à la liste. **Point de vigilance signalé, pas corrigé (hors
+  périmètre de cette tâche)** : en relançant toute la classe
+  `SynchronisationBoutEnBoutTests` par prudence,
+  `Un_paiement_et_son_echeancier_crees_via_le_repository_local_...` échoue
+  (`Expected: 4, Actual: 3`) — vérifié identique sur le commit de départ
+  `22598b7` (isolation stricte via `git checkout 22598b7 -- .` + suppression
+  des fichiers non trackés de cette tâche), donc pré-existant et sans
+  rapport avec ce commit. Rapport complet :
+  `.superpowers/sdd/2026-09-23-hors-ligne-edt-stages-parametres-examens/task-7-report.md`.
 - **2026-09-23** — Fusion du lot "robustesse synchro/base locale/serveur"
   (ci-dessous) avec le travail poussé en parallèle sur
   `origin/integration/fusion-2026-09-22` (EDT, Stages, Paramètres, lecture

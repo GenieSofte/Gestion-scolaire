@@ -1,4 +1,6 @@
 using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Enums;
 using Xunit;
 
 namespace GenieSoft.Domain.Tests.Common;
@@ -37,5 +39,19 @@ public class EntiteEtablissementHelperTests
         var entite = new EntiteDeTest("Nom", 1);
 
         Assert.Null(EntiteEtablissementHelper.ObtenirEtablissementId(entite));
+    }
+
+    /// <summary>Cas particulier (Tâche 7) : Etablissement n'est ni EntiteEtablissement
+    /// ni IEntiteHybrideEtablissement — c'est l'établissement lui-même, son propre Id
+    /// EST l'EtablissementId partout ailleurs dans le système. Sans ce cas explicite,
+    /// JournalisationServeurInterceptor (Infrastructure) ne journalise jamais sa
+    /// création/modification dans ChangementServeur, et aucun appareil ne le reçoit
+    /// jamais par synchronisation.</summary>
+    [Fact]
+    public void ObtenirEtablissementId_retourne_son_propre_Id_pour_un_Etablissement()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "École de Test", Secteur.Public);
+
+        Assert.Equal(etablissement.Id, EntiteEtablissementHelper.ObtenirEtablissementId(etablissement));
     }
 }

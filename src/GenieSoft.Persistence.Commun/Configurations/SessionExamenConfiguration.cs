@@ -2,7 +2,7 @@ using GenieSoft.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace GenieSoft.Infrastructure.Persistence.Configurations;
+namespace GenieSoft.Persistence.Commun.Configurations;
 
 public sealed class SessionExamenConfiguration : IEntityTypeConfiguration<SessionExamen>
 {
@@ -17,6 +17,7 @@ public sealed class SessionExamenConfiguration : IEntityTypeConfiguration<Sessio
         builder.Property(s => s.Etape).HasColumnName("etape").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(s => s.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(s => s.DateModification).HasColumnName("date_modification");
+        builder.ConfigurerColonnesSynchronisation();
 
         builder.HasIndex(s => new { s.EtablissementId, s.Type, s.AnneeScolaireId });
 
