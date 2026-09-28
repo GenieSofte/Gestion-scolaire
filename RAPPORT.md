@@ -2074,7 +2074,8 @@ constructeur de création visé par le test — aucun changement de comportement
 - Publié vers `origin/integration/fusion-2026-09-22`.
 - **Hors périmètre explicite** : les 32 autres écrans consommant les 33 interfaces enregistrées dans
   `EnregistrementServices` continuent de faire `new ServiceXxxLocal()`/`new ServiceXxx()` en dur —
-  migration future, un écran à la fois, même patron que ce pilote.
+  migration future, un écran à la fois, même patron que ce pilote. Voir §24 pour la suite (14 de ces
+  écrans recâblés).
 
 ### 23.6 Revue finale de branche et corrections (2026-09-28)
 
@@ -2120,4 +2121,115 @@ limitée à changer les 3 sites d'appel dans `EmploiDuTempsViewModel.cs` pour pa
 **Résultat final** : suite complète relancée après la dernière correction — 501 réussis / 0 échoué / 1
 ignoré / 502 total, arbre de travail propre, `HEAD` local synchronisé avec
 `origin/integration/fusion-2026-09-22` (`46f8741`).
+
+## 24. Recâblage des 14 écrans restants sur le conteneur DI (2026-09-28)
+
+### 24.1 Contexte
+
+Suite directe de §23 : le pilote Emploi du temps avait prouvé le mécanisme (`ConteneurApplication` +
+`EnregistrementServices`, 33 interfaces `*Local` déjà enregistrées en Singleton), mais 32 écrans
+restaient sur `new ServiceXxx()` HTTP en dur alors que leur `*Local` existait déjà — exactement le
+symptôme documenté en §22. Plan en 4 tâches (`docs/superpowers/plans/2026-09-28-recablage-local-et-di-restant.md`),
+construit à partir d'un inventaire exhaustif vérifié par grep (33 interfaces enregistrées croisées
+avec tous les `new ServiceXxx()` du client), exécuté et revu séquentiellement, entièrement en solo
+(chantier ne touchant que Client/ViewModels — aucune coordination avec Sidikou nécessaire).
+
+Travail purement mécanique — aucun changement de comportement runtime attendu, seulement le mécanisme
+de résolution d'interfaces déjà migrées vers leur implémentation `*Local` par un chantier antérieur.
+
+### 24.2 Les 4 tâches
+
+- **Tâche 1 — Lot A, Documents & Finances** (`9bca372`) : `RecuViewModel.cs` (7 dépendances :
+  `IRecuRepository`, `IEleveRepository`, `IClasseRepository`, `IInscriptionRepository`,
+  `IPaiementRepository`, `IModePaiementRepository`, `IEcheancierRepository`), `FinancesViewModel.cs`
+  (3 : `IPeriodeFraisRepository`, `IRecuRepository`, `ITypeFraisRepository`), `BulletinViewModel.cs`
+  (4 : `IEleveRepository`, `IClasseRepository`, `IPeriodeNotationRepository`,
+  `IAnneeScolaireRepository` — `IBulletinRepository` reste HTTP, aucun `*Local` n'existe pour cette
+  interface). 14 sites migrés.
+- **Tâche 2 — Lot B, écrans Fiche** (`d0d5160`) : `ClassesFicheViewModel.cs` (5),
+  `EnseignantsFicheViewModel.cs` (4), `MatieresFicheViewModel.cs` (5), `ElevesFicheViewModel.cs` (4).
+  18 sites migrés ; restent HTTP faute de `*Local` : `IAffectationEnseignantRepository` (les 3
+  écrans concernés), `IDocumentEnseignantRepository`, `ICoefficientMatiereRepository`,
+  `IDocumentEleveRepository`, `IEleveTuteurRepository`, `ITuteurRepository`,
+  `ITypeDocumentRepository`. Écart découvert en cours de tâche : `ClassesFicheViewModelTests.cs` et
+  `ElevesFicheViewModelTests.cs` n'existaient pas — créés avec des fakes minimaux + un test
+  `[AvaloniaFact]` par écran (filet de sécurité avant de toucher au constructeur parameterless, pas
+  une couverture comportementale complète).
+- **Tâche 3 — Lot C, Emploi du temps (dépendances secondaires), Examens, Stages, Tableau de bord
+  Enseignant, Statistiques** (`4c5088e`) : `EmploiDuTempsViewModel.cs` (3 dans le constructeur
+  parameterless + 3 sites inline distincts dans `NouveauCreneauAsync`/`ModifierCreneauAsync`, qui
+  construisent chacun une modale avec `ServiceAnneesScolaires()` sans champ réutilisable propre à la
+  classe), `CreneauEdtViewModel.cs` (4 dépendances × 2 constructeurs création/modification = 8 sites),
+  `ExamensViewModel.cs` (3), `StagesListeViewModel.cs` (5), `TableauDeBordEnseignantViewModel.cs` (2 —
+  `IAffectationEnseignantRepository` reste HTTP), `StatistiquesViewModel.cs` (1). 25 sites migrés.
+  Les 4 fichiers de test ciblés existaient déjà (contrairement à l'anticipation du plan) — un test
+  `[AvaloniaFact]` supplémentaire ajouté à chacun, sans toucher aux tests comportementaux existants.
+- **Tâche 4 — Lot D, Première connexion** (`7d9876b`) : `PremiereConnexionViewModel.cs` (1 :
+  `IUtilisateurRepository`).
+
+**Total : 58 sites `new ServiceXxx()` HTTP migrés vers `ConteneurApplication.Fournisseur
+.GetRequiredService<IXxxRepository>()`, sur 14 fichiers de production**, dans 4 commits + 4 revues de
+tâche, toutes concluant « conformité au brief ✅, qualité Approved, aucun finding ».
+
+### 24.3 Interfaces sciemment laissées en dehors du conteneur
+
+Deux catégories distinctes, à ne pas confondre :
+
+- **Pas de `*Local` disponible (encore côté Sidikou/HTTP)** : `IAffectationEnseignantRepository`,
+  `IDocumentEnseignantRepository`, `ICoefficientMatiereRepository`, `IDocumentEleveRepository`,
+  `IEleveTuteurRepository`, `ITuteurRepository`, `ITypeDocumentRepository`, `IBulletinRepository`.
+  Ces écrans continueront d'utiliser ces services HTTP en dur jusqu'à ce qu'une implémentation
+  `*Local` existe pour eux — hors périmètre de ce chantier.
+- **`*Local` déjà instancié directement, pas via le conteneur** (`new ServiceXxxLocal()` au lieu de
+  `new ServiceXxx()`) : `ISessionExamenRepository`/`IStageRepository` (Examens/Stages, migration
+  directe faite lors d'un chantier antérieur, §22), `IInscriptionRepository`/`IEvaluationRepository`
+  (Tableau de bord Enseignant), 4 des 5 dépendances de `StatistiquesViewModel`. Ce chantier ne les a
+  pas touchées — pas d'incohérence, juste un patron de migration antérieur qui contourne le conteneur
+  au lieu de le traverser ; ces sites bénéficieraient d'un passage futur au conteneur pour uniformiser,
+  sans urgence puisqu'ils résolvent déjà le bon type concret.
+
+### 24.4 Résultat des tests
+
+- Ciblés à chaque tâche : 13/13 (Tâche 1, 10 existants + 3 nouveaux `[AvaloniaFact]`), 8/8 (Tâche 2,
+  4 nouveaux DI-testables + 4 nouveaux `[AvaloniaFact]`), 40/40 (Tâche 3, filtre couvrant les 6 écrans
+  + `PiloteConteneurEmploiDuTempsTests`), 4/4 (Tâche 4).
+- **Suite complète relancée avant la documentation finale : régression réelle détectée**, 3 échecs sur
+  516 tests. Deux fichiers préexistants (`ContexteFicheEleveTests.cs`,
+  `ElevesFicheViewModelPortailsTests.cs`, 2 tests chacun) construisaient `new ElevesFicheViewModel()`
+  via de simples `[Fact]` — cette même migration (Tâche 2) a fait dépendre ce constructeur parameterless
+  de `ConteneurApplication.Fournisseur`, or `[Fact]` (contrairement à `[AvaloniaFact]`) ne garantit pas
+  que l'App ait démarré avant l'exécution du test. Sous exécution parallèle/désordonnée de la suite
+  complète, ces tests pouvaient s'exécuter avant tout `[AvaloniaFact]`, donc avant
+  `ConteneurApplication.Initialiser` — `InvalidOperationException`. Aucune des 4 revues de tâche ne
+  pouvait le détecter : chaque revue a correctement vérifié le fichier de test dédié au ViewModel migré,
+  mais n'avait pas mandat de parcourir toute la suite à la recherche d'autres tests préexistants
+  exerçant le même constructeur — c'est précisément la suite complète, exigée par cette étape de
+  documentation finale, qui l'a détecté. Corrigé (`627612c`) en passant les 4 tests concernés en
+  `[AvaloniaFact]`, même patron que le reste du chantier. Le 3e échec
+  (`MatieresListeViewModelTests.SelectionnerUneLigneOuvreLaModaleDApercu`) est sans rapport avec ce
+  chantier — reproduit à 100% vert en exécution isolée, confirmé comme la même contention entre tests
+  parallèles déjà documentée en §23.4 (état statique partagé, aucun lien avec
+  `ICreneauEdtRepository`/Emploi du temps ni avec aucune interface migrée ici).
+- Suite complète relancée après correction : **515 réussis / 0 échoué / 1 ignoré / 516 total**, arbre
+  de travail propre. Un run intermédiaire entre la correction et cette confirmation avait affiché 5
+  échecs sur des fichiers sans rapport (`DocumentsViewModelTests`, entre autres) — revérifié comme la
+  même contention connue, disparue au run suivant sans aucune modification de code, cohérent avec le
+  comportement déjà observé en §23.4.
+
+### 24.5 État final
+
+- Chantier mené entièrement en solo (aucun fichier touché hors Client/ViewModels et
+  Client.Tests), conformément à la confirmation de l'utilisateur que ce lot ne nécessitait aucune
+  coordination avec Sidikou.
+- Un incident d'exécution sans conséquence sur le résultat : l'implémenteur sous-agent de la Tâche 2
+  s'est bloqué (« stalled ») après avoir correctement terminé le câblage des 4 ViewModels (vérifié
+  compilant, 0 erreur) mais avant de créer les 2 fichiers de test manquants ni de committer — le
+  contrôleur a repris directement la suite de la tâche (travail mécanique déjà vérifié correct) plutôt
+  que de redispatcher un nouvel agent. Les Tâches 3 et 4 ont ensuite été exécutées de la même façon,
+  par choix délibéré du contrôleur pour éviter de reproduire ce risque sur des lots de taille
+  similaire — sans impact sur la rigueur de la revue, chaque tâche ayant reçu sa propre revue
+  indépendante par sous-agent, verdicts inchangés (conformité ✅, qualité Approved).
+- **Hors périmètre explicite, comme en §23.5** : les écrans listés en §24.3 restent volontairement non
+  migrés (pas de `*Local` ou patron de migration directe antérieur), aucune bascule runtime
+  Local/HTTP introduite, aucune durée de vie autre que Singleton.
 
