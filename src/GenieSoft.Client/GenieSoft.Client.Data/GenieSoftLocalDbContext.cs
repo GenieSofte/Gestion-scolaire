@@ -1,6 +1,7 @@
 using GenieSoft.Domain.Entities;
 using GenieSoft.Persistence.Commun;
 using GenieSoft.Persistence.Commun.Configurations;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.Data;
@@ -130,20 +131,59 @@ public sealed class GenieSoftLocalDbContext : DbContext
     /// synchro comme les autres entités listées ci-dessus, jamais créé ici
     /// (il naît côté serveur à l'amorçage). L'intégrité référentielle
     /// complète reste malgré tout la responsabilité du serveur, pas de ce
-    /// cache local partiel.</summary>
-    public static DbContextOptions<GenieSoftLocalDbContext> CreerOptions(string cheminFichier) =>
-        new DbContextOptionsBuilder<GenieSoftLocalDbContext>()
-            .UseSqlite($"Data Source={cheminFichier};Foreign Keys=False")
+    /// cache local partiel.
+    ///
+    /// <paramref name="motDePasse"/> (RAPPORT.md §28) chiffre le fichier au
+    /// repos via SQLCipher quand fourni — <c>null</c> (défaut) ouvre une
+    /// base en clair, exactement le comportement d'avant ce chantier :
+    /// c'est délibéré pour les ~46 sites de test qui appellent cette méthode
+    /// directement sur des fichiers SQLite éphémères, jamais de données
+    /// réelles, aucun besoin de chiffrement. Seul <see cref="OuvrirBaseParDefaut"/>
+    /// (la vraie base de production) fournit un mot de passe.</summary>
+    public static DbContextOptions<GenieSoftLocalDbContext> CreerOptions(string cheminFichier, string? motDePasse = null)
+    {
+        // Construite via SqliteConnectionStringBuilder (pas une interpolation
+        // manuelle) : la clé Base64 (RAPPORT.md §28,
+        // ChiffrementBaseLocale.ObtenirOuCreerCle) contient systématiquement
+        // au moins un '=' de padding (32 octets % 3 == 2, donc toujours un
+        // '=' final, pas un cas rare) — un caractère syntaxique dans une
+        // chaîne de connexion ADO.NET. Une interpolation brute (ancien code :
+        // $";Password={motDePasse}") tronque/corrompt la clé effectivement
+        // utilisée à l'ouverture, différente de celle passée telle quelle à
+        // ATTACH ... KEY '...' (échappée pour du SQL, pas pour ADO.NET) dans
+        // ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire — cause
+        // racine du "SQLite Error 26: 'file is not a database'" après
+        // migration.
+        var builder = new SqliteConnectionStringBuilder
+        {
+            DataSource = cheminFichier,
+            ForeignKeys = false,
+        };
+        if (motDePasse is not null)
+        {
+            builder.Password = motDePasse;
+        }
+
+        return new DbContextOptionsBuilder<GenieSoftLocalDbContext>()
+            .UseSqlite(builder.ConnectionString)
             .Options;
+    }
 
     /// <summary>Ouvre (ou crée) la base locale au chemin standard de ce
     /// poste — utilisé par tout code qui a besoin d'un accès ponctuel à la
     /// base locale sans configuration particulière (ServiceAuthLocale,
-    /// ServiceAuthentification pour la mise en cache du jeton).</summary>
+    /// ServiceAuthentification pour la mise en cache du jeton). Chiffrée au
+    /// repos depuis RAPPORT.md §28 : résout (ou crée) la clé de ce poste,
+    /// migre silencieusement un fichier préexistant encore en clair (créé
+    /// par une version antérieure à ce chantier), puis ouvre chiffrée.</summary>
     public static GenieSoftLocalDbContext OuvrirBaseParDefaut()
     {
-        var chemin = Path.Combine(DossierDonneesLocal.Resoudre(), "geniesoft-local.db");
-        var contexte = new GenieSoftLocalDbContext(CreerOptions(chemin));
+        var dossier = DossierDonneesLocal.Resoudre();
+        var chemin = Path.Combine(dossier, "geniesoft-local.db");
+        var cle = ChiffrementBaseLocale.ObtenirOuCreerCle(dossier);
+        ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire(chemin, cle);
+
+        var contexte = new GenieSoftLocalDbContext(CreerOptions(chemin, cle));
         contexte.Database.EnsureCreated();
         MigrationsLocales.Appliquer(contexte);
         return contexte;

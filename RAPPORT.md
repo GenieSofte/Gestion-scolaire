@@ -2426,13 +2426,11 @@ en §24.3, hors périmètre de tout ce groupe de chantiers).
 
 Chantier en solo, aucune coordination Sidikou nécessaire.
 
-## 28. Chiffrement au repos de la base locale (SQLCipher) — EN COURS, NON TERMINÉ (2026-09-28)
+## 28. Chiffrement au repos de la base locale (SQLCipher) — TERMINÉ (2026-09-28, clôturé le 2026-09-28)
 
-**Statut à la fin de cette session : NON commité, NON poussé.** Contrairement aux chantiers §23-27
-(vérifié : `HEAD` local == `origin/integration/fusion-2026-09-22` exactement, rien en attente), ce
-chantier est encore dans l'arbre de travail local uniquement — 5 fichiers modifiés/créés, `git status`
-les montre encore en attente. Un bug actif bloque la fin du chantier (§28.3). Prochaine session : lire
-cette section en entier avant de reprendre.
+**Statut final : bug de migration résolu (§28.3 initial), 6/6 tests de chiffrement verts,
+`GenieSoft.Client.Data.Tests` 148/148 et `GenieSoft.Client.Tests` 515/516 (1 ignoré pré-existant,
+sans rapport, voir §25.4/§26.3) tous relancés en entier après correctif — prêt à committer.**
 
 ### 28.1 Contexte
 
@@ -2472,49 +2470,82 @@ volé/perdu. Demande explicite de l'utilisateur de traiter en même temps 2 vuln
   identique à avant ce chantier), seul `OuvrirBaseParDefaut` (la vraie base de production) résout la
   clé et l'utilise.
 
-### 28.3 NON terminé — bug actif, pas encore résolu
+### 28.3 Bug de migration — diagnostiqué et résolu (2026-09-28, session suivante)
 
-**`ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire`** (migration en place d'un fichier existant
-encore en clair, créé par une version antérieure à ce chantier, vers un fichier chiffré) : la
-séquence SQL standard documentée par SQLCipher —
-```sql
-ATTACH DATABASE 'fichier-temp.db' AS chiffree KEY 'la-cle';
-SELECT sqlcipher_export('chiffree');
-DETACH DATABASE chiffree;
-```
-— produit bien un fichier temporaire non vide (vérifié : une garde a été ajoutée qui lèverait une
-exception explicite si le fichier temporaire était absent/vide, elle ne s'est jamais déclenchée), mais
-la réouverture de ce fichier migré avec `CreerOptions(chemin, cle)` (le même mot de passe) échoue
-systématiquement avec `Microsoft.Data.Sqlite.SqliteException : SQLite Error 26: 'file is not a
-database'`. 1 test sur 6 échoue
-(`ChiffrementBaseLocaleTests.MigrerVersChiffreSiNecessaire_chiffre_une_base_en_clair_sans_perte_de_donnees`),
-les 5 autres (génération/persistance de clé, migration idempotente sur fichier déjà chiffré,
-no-op si fichier absent) passent.
+**Symptôme initial** (inchangé par rapport à la version précédente de cette section, conservée
+ci-dessous à titre d'archive du raisonnement) : `ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire`
+produisait bien un fichier temporaire chiffré non vide via la séquence standard SQLCipher (`ATTACH
+... KEY`, `SELECT sqlcipher_export(...)`, `DETACH`), mais la réouverture du fichier migré avec
+`CreerOptions(chemin, cle)` échouait systématiquement avec `SQLite Error 26: 'file is not a
+database'`. Les deux pistes déjà tentées sans succès à l'époque (regrouper les 3 instructions SQL en
+un seul `CommandText`, ou les séparer en 3 commandes) ne touchaient pas la bonne couche du problème.
 
-**Déjà tenté sans succès** :
-1. Les 3 instructions dans un seul `CommandText` multi-instructions via `ExecuteNonQuery` — échec.
-2. Les 3 instructions en 3 commandes `ExecuteNonQuery` séparées (`ATTACH`, puis `SELECT
-   sqlcipher_export(...)`, puis `DETACH`) — même échec, à l'identique.
+**Méthode de diagnostic** : plutôt que de continuer à deviner, un test temporaire dédié
+(`DiagnosticChiffrementTests.cs`, supprimé une fois le diagnostic posé — jamais commité) a isolé
+chaque étape indépendamment, avec les résultats consignés dans un fichier log lisible après coup
+(chaque exécution complète coûtant 4-5 minutes dans cet environnement, un seul run devait répondre à
+plusieurs questions à la fois) :
+- Réouverture du fichier **temporaire chiffré, avant `File.Replace`** (`cheminTemp`), avec le mot de
+  passe : **réussit** (`SELECT count(*) FROM sqlite_master` renvoie 310).
+- Réouverture du **même contenu, au chemin final, après `File.Replace`** (`cheminFichier`) : **échoue**
+  avec exactement `SQLite Error 26: 'file is not a database'` — donc le contenu chiffré lui-même est
+  valide, le problème est localisé précisément dans ce que `File.Replace` laisse derrière lui.
+- Inspection des fichiers annexes après renommage : `{cheminFichier}-wal` et `{cheminFichier}-shm`
+  existaient encore (`journal=False wal=True shm=True`), alors que `{cheminTemp}-wal/-shm` n'existaient
+  pas. **Cause racine identifiée** : EF Core active `PRAGMA journal_mode=WAL` par défaut sur toute
+  base SQLite qu'il ouvre — le fichier en clair d'origine (créé via `EnsureCreatedAsync`) est donc en
+  mode WAL, avec ses annexes `-wal`/`-shm`. `File.Replace(cheminTemp, cheminFichier, null)` ne renomme
+  que le fichier `.db` lui-même, jamais ses annexes : après le remplacement, les vieilles annexes WAL
+  de l'ancien fichier en clair restent au même chemin, à côté d'un fichier principal totalement
+  différent (le nouveau fichier chiffré). SQLite, à la réouverture, trouve un `-wal` orphelin
+  incohérent avec l'en-tête du nouveau fichier principal et refuse de l'ouvrir — d'où « file is not a
+  database », un diagnostic trompeur qui n'avait rien à voir avec la clé ou le format SQLCipher
+  eux-mêmes.
+- `SqliteConnection.ClearAllPools()` seul, testé isolément dans le même diagnostic : **n'a aucun
+  effet** sur ce symptôme précis (confirmé avant d'écarter cette piste comme cause de ce bug — voir
+  plus bas où elle s'est révélée nécessaire pour un second bug distinct, révélé par le premier
+  correctif).
 
-**Hypothèses non encore vérifiées, à tester en priorité à la prochaine session** :
-- Le pool de connexions de `Microsoft.Data.Sqlite` (`SqliteConnectionPool`, visible dans la pile
-  d'appel de l'exception) pourrait mettre en cache un état lié au chemin de fichier d'une façon qui
-  survit au remplacement du fichier par `File.Replace` — tester en vidant explicitement le pool
-  (`SqliteConnection.ClearPool`/`ClearAllPools`) entre la migration et la réouverture.
-- Vérifier avec un outil hors .NET (`sqlcipher` CLI si disponible, ou un script Python avec
-  `pysqlcipher3`) que la séquence ATTACH/export produit réellement un fichier SQLCipher valide
-  indépendamment de la couche Microsoft.Data.Sqlite/EF Core — isolerait si le bug vient de la commande
-  SQL elle-même ou de la façon dont ce projet l'exécute.
-- Relire la documentation officielle SQLCipher sur `sqlcipher_export` pour une éventuelle étape
-  manquante (ex. `PRAGMA cipher_compatibility` à fixer explicitement selon la version de SQLCipher
-  utilisée, un réglage par défaut qui aurait changé entre versions).
+**Correctif 1** : dans `MigrerVersChiffreSiNecessaire`, `PRAGMA journal_mode=DELETE` exécuté sur la
+connexion source juste après son ouverture, avant l'`ATTACH` — force un checkpoint complet et
+supprime `-wal`/`-shm` avant que `File.Replace` n'intervienne, donc plus aucune annexe orpheline au
+chemin final.
 
-Fichiers actuellement modifiés/créés dans l'arbre de travail, non commités :
+**Bug n°2, révélé par le correctif 1** : une fois ce premier correctif en place, le test échouait
+différemment — `SQLite Error 5: 'database is locked'` sur `PRAGMA journal_mode=DELETE` lui-même.
+Cause : le contexte EF Core qui vient de créer/écrire le fichier en clair (dans le test, un `await
+using` déjà sorti de portée) est bien disposé côté C#, mais `Microsoft.Data.Sqlite` ne ferme pas
+réellement la connexion native au `Dispose()` — elle est rendue à un pool pour réutilisation, gardant
+un verrou WAL actif qui bloque le changement de mode journal. **Correctif 2** :
+`SqliteConnection.ClearAllPools()` ajouté en tout début de `MigrerVersChiffreSiNecessaire`, avant
+d'ouvrir la connexion source — force la fermeture réelle de toute connexion pooled résiduelle.
+
+**Résultat** : les deux correctifs combinés (checkpoint hors WAL + vidage du pool) résolvent le bug
+complètement. `ChiffrementBaseLocaleTests` 6/6 verts. Suite complète relancée en entier après
+correctif : `GenieSoft.Client.Data.Tests` **148 réussis / 0 échoué / 148 total** (142 préexistants +
+6 nouveaux de ce chantier), `GenieSoft.Client.Tests` **515 réussis / 0 échoué / 1 ignoré / 516 total**
+(l'unique ignoré est `UtilitairesTests.ReduitLesTransitionsSiLeSystemeLeDemande`, pré-existant depuis
+le tout premier commit du dépôt, sans rapport — voir §14.4/§25.4/§26.3). `dotnet list package
+--vulnerable` sur `GenieSoft.Client.Data` reconfirmé : 0 paquet vulnérable.
+
+Fichiers modifiés/créés par ce chantier (5, inchangés dans leur liste depuis la session précédente,
+`ChiffrementBaseLocale.cs` et `GenieSoftLocalDbContext.cs` recevant les correctifs ci-dessus) :
 `src/GenieSoft.Client/Directory.Packages.props`,
 `src/GenieSoft.Client/GenieSoft.Client.Data/GenieSoft.Client.Data.csproj`,
 `src/GenieSoft.Client/GenieSoft.Client.Data/GenieSoftLocalDbContext.cs`,
 `src/GenieSoft.Client/GenieSoft.Client.Data/ChiffrementBaseLocale.cs` (nouveau),
 `src/GenieSoft.Client/GenieSoft.Client.Data.Tests/ChiffrementBaseLocaleTests.cs` (nouveau).
+
+**Correctif indépendant apporté au passage** (repéré en écrivant le premier diagnostic, avant même de
+trouver la cause racine WAL) : `GenieSoftLocalDbContext.CreerOptions` construisait la chaîne de
+connexion par interpolation manuelle (`$";Password={motDePasse}"`) plutôt que via
+`SqliteConnectionStringBuilder`. Ce n'était **pas** la cause du bug ci-dessus (la clé Base64 contient
+systématiquement un `=` de padding, mais ce caractère n'est pas spécial à l'intérieur d'une valeur de
+chaîne de connexion ADO.NET — seul `;` termine une valeur, `=` ne sépare que le tout premier couple
+clé/valeur ; le test round-trip direct avec mot de passe fonctionnait déjà avant tout correctif,
+prouvant que ce chemin n'était pas cassé). Conservé malgré tout comme amélioration de robustesse
+(construction via l'API dédiée plutôt qu'interpolation manuelle d'une valeur qui pourrait un jour
+contenir un caractère réellement spécial, ex. `;`), sans lien avec le bug réel.
 
 ### 28.4 Erreurs rencontrées et à éviter
 
@@ -2542,13 +2573,30 @@ Fichiers actuellement modifiés/créés dans l'arbre de travail, non commités :
   de sortie 0 et « Restauration effectuée » : attendre patiemment (vu jusqu'à 9-10 minutes) plutôt que
   d'interrompre et de conclure à un blocage.
 - **Ne pas committer de code dont un test échoue**, même sous pression de temps/changement de
-  session : ce chantier §28 reste volontairement non commité tant que §28.3 n'est pas résolu, pour ne
-  jamais pousser un état cassé sur la branche partagée `integration/fusion-2026-09-22`.
+  session : ce chantier §28 est resté volontairement non commité tant que §28.3 n'était pas résolu,
+  pour ne jamais pousser un état cassé sur la branche partagée `integration/fusion-2026-09-22` — le
+  correctif de §28.3 a été trouvé et vérifié avant tout commit.
+- **`File.Replace`/`File.Move` sur un fichier SQLite ne déplace jamais ses annexes** (`-wal`, `-shm`,
+  `-journal`) — seul le fichier `.db` nommé explicitement est renommé. Tout code qui remplace un
+  fichier SQLite en place doit d'abord s'assurer qu'aucune annexe n'existe à l'un ou l'autre chemin
+  (ici : checkpoint + retour en mode journal non-WAL sur la source avant le remplacement), sans quoi
+  d'éventuelles annexes orphelines laissées à l'ancien chemin sont prises pour celles du nouveau
+  fichier et corrompent son ouverture. Le message d'erreur obtenu (« file is not a database ») ne
+  pointe pas du tout vers cette cause — un diagnostic par isolation étape par étape (ici via un test
+  jetable qui log chaque tentative dans un fichier) a été nécessaire pour la trouver, deviner à partir
+  du seul message aurait pu faire perdre beaucoup de temps sur de fausses pistes (clé, format
+  SQLCipher, connexion string).
+- **`Dispose()` sur une `SqliteConnection` de `Microsoft.Data.Sqlite` ne ferme pas la connexion native
+  sous-jacente** par défaut (pooling activé par défaut) — elle est rendue à un pool interne gardant un
+  verrou actif sur le fichier. Un code qui a besoin d'un accès exclusif garanti au fichier juste après
+  qu'un contexte EF Core l'a manipulé (même déjà disposé) doit appeler
+  `SqliteConnection.ClearAllPools()` explicitement, sans quoi une opération qui nécessite un verrou
+  exclusif (ex. `PRAGMA journal_mode=DELETE`, qui checkpointe) peut échouer avec `SQLite Error 5:
+  'database is locked'`.
 
-### 28.5 Prochaine étape recommandée
+### 28.5 État final
 
-Résoudre le bug de migration (§28.3) — c'est la seule pièce manquante pour clore ce chantier. Une fois
-corrigé : relancer la suite complète `GenieSoft.Client.Data.Tests` + `GenieSoft.Client.Tests`,
-consigner le résultat final dans cette section (remplacer « EN COURS, NON TERMINÉ » par la date de
-clôture réelle), committer, pousser.
+Chantier clos. Correctifs vérifiés par une suite complète relancée deux fois (`Client.Data.Tests` et
+`Client.Tests`, voir §28.3) — prêt à committer et pousser vers `origin/integration/fusion-2026-09-22`,
+au-delà de cette session de documentation.
 

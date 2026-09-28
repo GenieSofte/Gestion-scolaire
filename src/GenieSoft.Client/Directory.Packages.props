@@ -38,9 +38,36 @@
              sur la même famille EF Core que GenieSoft.Persistence.Commun,
              qu'il référence — voir la feuille de route de synchronisation,
              étape 2. -->
-        <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.8" />
+        <!-- .Sqlite.Core (pas .Sqlite) : la version complète force
+             SQLitePCLRaw.bundle_e_sqlite3 (fournisseur natif non chiffrant,
+             vulnérable en 2.1.6 — GHSA-2m69-gcr7-jv3q) comme dépendance
+             transitive. .Core laisse le choix du fournisseur natif — voir
+             SQLitePCLRaw.bundle_e_sqlcipher ci-dessous (RAPPORT.md §28,
+             chiffrement au repos de la base locale). -->
+        <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="8.0.8" />
         <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.8" />
         <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="8.0.8" />
+
+        <!-- Chiffrement au repos de la base locale SQLite (RAPPORT.md §28,
+             §10.1 de la recommandation transverse) : fournisseur natif
+             SQLCipher pour Microsoft.Data.Sqlite (remplace
+             SQLitePCLRaw.bundle_e_sqlite3, vulnérable en 2.1.6), et
+             protection de la clé de chiffrement au repos (fichier séparé
+             de la base qu'elle protège). -->
+        <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlcipher" Version="2.1.11" />
+        <!-- .Extensions (pas seulement .DataProtection) : porte la factory
+             statique DataProtectionProvider.Create(DirectoryInfo), pour un
+             usage hors hébergement ASP.NET Core / sans conteneur DI. -->
+        <PackageVersion Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="8.0.31" />
+
+        <!-- Corrige NU1903 (GHSA-qj66-m88j-hmgj, déni de service par
+             croissance mémoire non bornée) — dépendance transitive de
+             Microsoft.EntityFrameworkCore.Relational 8.0.8, seul le patch
+             8.0.1 existe dans la lignée 8.0.x. Épinglé explicitement via
+             une référence directe dans GenieSoft.Client.Data.csproj (la
+             version centrale seule ne force pas une dépendance
+             transitive). -->
+        <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="8.0.1" />
 
         <!-- Preuve bout-en-bout (GenieSoft.Client.Data.Tests) : mêmes
              versions que tests/GenieSoft.Api.Tests, pas 10.0.12 comme le
