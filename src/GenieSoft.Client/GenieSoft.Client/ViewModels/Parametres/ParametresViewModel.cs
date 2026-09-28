@@ -1207,10 +1207,10 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
 
     public ParametresViewModel()
         : this(
-            new ServiceEtablissement(), new ServiceEtablissementTypesEnseignement(), new ServiceTypesFilieres(), new ServiceFilieres(),
-            new ServiceTypesFrais(), new ServicePeriodesFrais(), new ServiceGrillesTarifaires(), new ServiceAnneesScolaires(),
-            new ServicePeriodesNotation(), new ServiceNiveauxClasses(), new ServiceTypesEvaluation(), new ServiceUtilisateurs(),
-            new ServiceAppareils())
+            new ServiceEtablissementLocal(), new ServiceEtablissementTypesEnseignementLocal(), new ServiceTypesFilieresLocal(), new ServiceFilieresLocal(),
+            new ServiceTypesFraisLocal(), new ServicePeriodesFraisLocal(), new ServiceGrillesTarifairesLocal(), new ServiceAnneesScolairesLocal(),
+            new ServicePeriodesNotationLocal(), new ServiceNiveauxClassesLocal(), new ServiceTypesEvaluationLocal(), new ServiceUtilisateursLocal(),
+            new ServiceAppareilsLocal())
     {
     }
 
