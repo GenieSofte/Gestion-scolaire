@@ -335,37 +335,10 @@ public class ParametresViewModelTests
     // ParametresAcademiqueViewModelTests.cs (découpage du 2026-09-28, onglet
     // Académique extrait dans sa propre classe).
 
-    [Fact]
-    public async Task AjouterGrilleTarifaireAsync_refuse_un_montant_non_positif()
-    {
-        var (vm, _, _, _, _, grilles, _, _, _, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => vm.TypesFraisDisponibles.Count > 0 && vm.PeriodesFraisDisponibles.Count > 0);
-        vm.NouvelleGrilleMontant = 0;
-
-        await vm.AjouterGrilleTarifaireCommand.ExecuteAsync(null);
-
-        Assert.Equal("Le montant doit être strictement positif.", vm.ErreurGrilleTarifaire);
-        Assert.Empty(grilles.Grilles);
-    }
-
-    [Fact]
-    public async Task AjouterGrilleTarifaireAsync_reussit_et_projette_la_ligne_affichee()
-    {
-        var (vm, _, _, _, _, grilles, _, _, _, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => vm.TypesFraisDisponibles.Count > 0 && vm.PeriodesFraisDisponibles.Count > 0);
-        vm.NouvelleGrilleMontant = 25000m;
-
-        await vm.AjouterGrilleTarifaireCommand.ExecuteAsync(null);
-
-        Assert.Single(grilles.Grilles);
-        Assert.Single(vm.GrillesTarifaires);
-        var ligne = vm.GrillesTarifaires[0];
-        Assert.Contains("Scolarité", ligne.Nom);
-        Assert.Contains("Annuel", ligne.Nom);
-        Assert.Equal("Public", ligne.Secteur);
-        Assert.Equal(["Général"], ligne.TypesEnseignement);
-        Assert.Null(vm.ErreurGrilleTarifaire);
-    }
+    // AjouterGrilleTarifaireAsync_refuse_un_montant_non_positif et
+    // AjouterGrilleTarifaireAsync_reussit_et_projette_la_ligne_affichee ont
+    // déménagé dans ParametresFraisViewModelTests.cs (découpage du
+    // 2026-09-28, onglet Frais de scolarité extrait dans sa propre classe).
 
     [Fact]
     public async Task ChangerMotDePasseAsync_refuse_un_mot_de_passe_trop_court()

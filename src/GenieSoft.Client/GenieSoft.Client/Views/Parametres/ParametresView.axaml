@@ -1047,8 +1047,12 @@
                  seule section.card.card-pad (:285-348), contrairement aux 4
                  cartes indépendantes de l'onglet Académique (H2)
                  ci-dessus. -->
+            <!-- Onglet « Frais de scolarité » — extrait dans
+                 ParametresFraisViewModel (découpage du 2026-09-28) :
+                 DataContext basculé sur ce sous-ViewModel, IsVisible reste
+                 sur le ViewModel parent (OngletEstFrais n'existe que là). -->
             <Border Classes="card card-pad" IsVisible="{Binding OngletEstFrais}">
-              <StackPanel>
+              <StackPanel DataContext="{Binding Frais}">
                 <!-- .panel-title-row (:286-291, design-system.css:365) : ce
                      panel-title-row précis ne contient qu'UN SEUL enfant
                      direct dans le HTML source (le bloc titre+sous-texte,
@@ -1162,7 +1166,7 @@
                               <Flyout>
                                 <StackPanel>
                                   <Button Classes="dropdown-item"
-                                          Command="{Binding ((vm:ParametresViewModel)DataContext).ModifierGrilleTarifaireCommand, ElementName=RacineParametres}"
+                                          Command="{Binding ((vm:ParametresViewModel)DataContext).Frais.ModifierGrilleTarifaireCommand, ElementName=RacineParametres}"
                                           CommandParameter="{Binding}">
                                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                       <controls:Icon Data="{DynamicResource IconEdit}" />
@@ -1171,7 +1175,7 @@
                                   </Button>
                                   <Border Classes="dropdown-sep" />
                                   <Button Classes="dropdown-item danger"
-                                          Command="{Binding ((vm:ParametresViewModel)DataContext).ArchiverGrilleTarifaireCommand, ElementName=RacineParametres}"
+                                          Command="{Binding ((vm:ParametresViewModel)DataContext).Frais.ArchiverGrilleTarifaireCommand, ElementName=RacineParametres}"
                                           CommandParameter="{Binding}">
                                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                       <controls:Icon Data="{DynamicResource IconTrash}" />
