@@ -6,9 +6,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Eleves;
 
@@ -94,7 +96,10 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     public ObservableCollection<DocumentEleveLigne> Documents { get; } = [];
 
     public ElevesFicheViewModel()
-        : this(new ServiceEleves(), new ServiceStatutsEleves(), new ServiceInscriptions(), new ServiceClasses(),
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
                new ServiceTuteurs(), new ServiceElevesTuteurs(), new ServiceDocumentsEleve(), new ServiceTypesDocument())
     {
     }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Enseignants;
 using Xunit;
@@ -106,5 +107,13 @@ public class EnseignantsFicheViewModelTests
             ContexteFicheEnseignant.Prochain = null;
             ContexteTableauDeBordEnseignant.Prochain = null;
         }
+    }
+
+    [AvaloniaFact]
+    public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
+    {
+        var vm = new EnseignantsFicheViewModel();
+
+        Assert.NotNull(vm);
     }
 }

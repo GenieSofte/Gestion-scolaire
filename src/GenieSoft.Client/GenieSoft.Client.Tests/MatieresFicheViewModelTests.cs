@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Matieres;
 using Xunit;
@@ -175,5 +176,13 @@ public class MatieresFicheViewModelTests
             SessionUtilisateur.Fermer();
             ContexteFicheMatiere.Prochain = null;
         }
+    }
+
+    [AvaloniaFact]
+    public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
+    {
+        var vm = new MatieresFicheViewModel();
+
+        Assert.NotNull(vm);
     }
 }
