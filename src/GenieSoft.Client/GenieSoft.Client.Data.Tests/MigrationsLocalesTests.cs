@@ -428,6 +428,45 @@ public class MigrationsLocalesTests
     }
 
     /// <summary>
+    /// Bug réel trouvé le 2026-09-28 sur un vrai fichier de poste (renommé
+    /// "geniesoft-local.db.bak" pour contourner le blocage, jamais corrigé à
+    /// la source jusqu'ici) : sa table `Etablissement` existe avec une
+    /// majuscule initiale, pas `etablissement` en minuscules comme partout
+    /// ailleurs — un résidu d'un état antérieur à cette convention de
+    /// nommage. `CreerTableSiAbsente` vérifie l'existence via
+    /// `WHERE name = 'etablissement'` (comparaison de chaîne, sensible à la
+    /// casse) : ne trouve rien, tente `CREATE TABLE "etablissement"` — que
+    /// SQLite refuse avec `table "etablissement" already exists`, car LUI
+    /// résout les noms de table sans distinction de casse à la création
+    /// (vérifié : même un `ALTER TABLE ... RENAME TO` vers une casse
+    /// différente échoue de la même façon — SQLite refuse la collision quel
+    /// que soit le moyen employé pour la créer).
+    /// </summary>
+    [Fact]
+    public void Une_table_existante_sous_une_casse_differente_n_est_pas_recreee_et_ne_leve_pas()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            CreerBaseAncienne(chemin);
+            ExecuterBrut(chemin, """
+                CREATE TABLE "Etablissement" ("etablissement_id" TEXT NOT NULL PRIMARY KEY, "nom" TEXT NOT NULL);
+                INSERT INTO "Etablissement" VALUES ('44444444-4444-4444-4444-444444444444','École existante');
+                """);
+            ExecuterBrut(chemin, "PRAGMA user_version = 5");
+
+            var ex = Record.Exception(() => AppliquerSurFichier(chemin));
+
+            Assert.Null(ex);
+            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Etablissement'"));
+            Assert.Equal(0, Scalaire<int>(chemin, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'etablissement'"));
+            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM \"Etablissement\""));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>
     /// Simule une base locale créée avant que SessionExamen et CandidatExamen ne
     /// rejoignent le registre de synchronisation (Tâche 8, relation maître-détail) :
     /// EnsureCreated() sur une base neuve crée déjà les deux tables (le modèle
