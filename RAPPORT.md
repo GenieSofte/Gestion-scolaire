@@ -1527,7 +1527,96 @@ integration/fusion-2026-09-22` : 18 commits publiés (`44d9e6c..23960ef`), inclu
 conflit, avance rapide côté `origin`. `origin/main` vérifié à jour avec `integration/fusion-2026-09-22`
 avant publication (0 commit d'écart) — rien de nouveau côté Sidikou à ce stade.
 
-## 19. Portails Élève/Parent — câblage sur données réelles (2026-09-24)
+## 19. Anomalies de synchronisation — nouvel écran, V1 Conflits (2026-09-24)
+
+### 19.1 Contexte
+
+Recommandation actée en §8.3/§10.4 : fusionner en un seul écran « Anomalies de synchronisation » la
+visibilité des conflits (`JournalConflit`) et de la quarantaine (`ChangementSortant`). Coquille jamais
+conçue ni construite avant ce lot — voir la spec validée
+`docs/superpowers/specs/2026-09-24-anomalies-synchronisation-design.md` et le plan
+`docs/superpowers/plans/2026-09-24-anomalies-synchronisation.md`.
+
+### 19.2 Décisions de conception (actées en spec)
+
+- V1 = **Conflits seulement**. Les conflits (`JournalConflit`) étaient déjà 100 % fonctionnels côté
+  serveur (`GET/POST api/journaux-conflit`, permissions `journal_conflit.consulter`/
+  `journal_conflit.changer_statut`) mais jamais câblés côté client.
+- La **Quarantaine** (`ChangementSortant`) reste hors périmètre : aucun repository ne l'expose encore
+  (ni HTTP par design, ni local — pas de `LocalChangementSortantRepository` côté `Client.Data`,
+  territoire de Sidikou). Signalée comme demande ponctuelle, pas un blocage.
+- `DonneesConflit`/`AppareilSource1Id`/`AppareilSource2Id` ne sont jamais affichés en V1 (champ
+  technique JSON brut, pas de valeur ajoutée sans écran de comparaison dédié, hors périmètre).
+- Table de correspondance `nom_table` → libellé français (sous-ensemble curaté des tables
+  synchronisables les plus susceptibles de produire un conflit réel) : toute table absente affiche
+  `NomTable` tel quel (collapse honnête).
+- Reste HTTP pour cette V1 : `JournalConflit` est déjà synchronisé vers la base locale
+  (`EntitesSynchronisables`) mais aucun `LocalJournalConflitRepository` n'existe encore côté
+  `Client.Data`.
+
+### 19.3 Fichiers concernés (Tasks 1 à 5, commits `8a6c038..3596890`)
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client/Services/IJournalConflitRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceJournauxConflit.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/AnomalieConflitLigne.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/AnomaliesSynchronisationViewModel.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/Views/AnomaliesSynchronisationView.axaml` (+ `.axaml.cs`)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/AnomalieConflitLigneTests.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/AnomaliesSynchronisationViewModelTests.cs`
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/Controls/AppShell.cs` (groupe « Système »)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs` (`Ecrans`/`_ecranParCleNav`)
+
+### 19.4 Résultat des tests
+
+Suite complète `GenieSoft.Client.Tests` relancée pour la présente section (2026-09-24) : `Réussi! -
+échec : 1, réussite : 456, ignorée(s) : 1, total : 458, durée : 48 s`.
+
+**L'unique échec,** `BulletinViewModelTests.ChargeLidentiteReelleEtCalculeLesPointsEtLeTotal`, est
+**totalement étranger à ce lot** (Bulletin, jamais touché par le plan Anomalies de synchronisation).
+Rejoué isolément : `Réussi! - échec : 0, réussite : 1` — motif de contention pré-existante en suite
+complète, **identique au diagnostic déjà documenté en §14.4/§15.3** (fichiers en échec intermittent
+changent d'une exécution à l'autre ; ensemble de la suite lancée en parallèle, pas un code de ce lot ;
+aucun nouveau fichier de ce plan n'est référencé par `BulletinViewModelTests`).
+
+### 19.5 État final
+
+Écran atteignable depuis la sidebar (groupe « Système ») et le sélecteur de démonstration. Compilation
+propre sur l'ensemble du client (0 erreur) ; les 5 commits de ce plan ont été successivement intégrés et
+vérifiés au fil de l'exécution. Quarantaine explicitement hors périmètre — prochaine étape : demander
+à Sidikou `LocalChangementSortantRepository`, puis étendre cet écran en V2.
+
+**Vérification interactive (Step 2 du plan) : non faite.** L'environnement est headless, sans accès GUI
+observable côté agent. Même réserve, avec le même degré d'honnêteté, que celle déjà consignée en §14.5
+pour l'écran indicateur de synchronisation et en §16.5 pour le Tableau de bord Enseignant : **à faire
+manuellement avant de considérer ce lot pleinement vérifié.**
+
+### 19.6 Revue finale (2026-09-24) — corrections et limites connues
+
+Revue finale de branche : 0 Critique, 1 Important, 6 Mineurs. Corrigés dans ce lot : l'Important
+(`HttpRequestException`/`TaskCanceledException` non interceptées dans `ChargerConflitsAsync` et
+`ChangerStatutAsync` — une vraie panne réseau affichait « Aucune anomalie » au lieu d'un message
+d'erreur, et risquait de faire planter l'app sur Résoudre/Ignorer), le Mineur 3 (`ErreurAction` jamais
+réinitialisé au rechargement), le Mineur 4 (compteur faux après un rechargement en échec — couvert par
+le même correctif), le Mineur 5 (trou de couverture sur le mapping `VersFiltreApi`) et le Mineur 7
+(commentaires de `MainViewModel.cs` avec des chiffres faux, recomptés : 43 entrées dans `Ecrans`, 16
+clés de sidebar réelles).
+
+**Limites connues, non corrigées dans ce lot :**
+- Une ligne qu'on vient de résoudre reste visible sous le filtre « Détectés » jusqu'au prochain
+  rechargement (la liste n'est pas retirée localement après un changement de statut réussi — décision
+  de portée assumée pour cette V1).
+- Les boutons Résoudre/Ignorer et l'entrée de sidebar « Anomalies de synchronisation » ne vérifient
+  aucune permission avant affichage (le serveur reste la seule barrière réelle via
+  `journal_conflit.changer_statut` — décision de portée assumée pour cette V1).
+- Recommandation pour un chantier transverse futur, hors périmètre de ce lot : l'interception de
+  `HttpRequestException`/`TaskCanceledException` a le même trou dans les autres ViewModels HTTP du
+  client (~51 selon la revue finale) — à traiter séparément, par exemple via une méthode d'aide
+  partagée dans `ViewModelBase`.
+
+## 20. Portails Élève/Parent — câblage sur données réelles (2026-09-24)
 
 Suite de la feuille de route et recommandations (§8, §10) : deux portails (Élève et Parent) avaient été
 100 % démonstratifs depuis l'origine, affichant une élève fictive « Aminata Souleymane ». Ce lot les
@@ -1536,7 +1625,7 @@ câble sur de vraies données provenant de repositories réels, en accès ADMIN 
 8 tâches, 9 commits (méthode SDD — subagent-driven-development) sur la branche
 `sdd/portails-eleve-parent` (base `integration/fusion-2026-09-22` @ dernier commit disponible).
 
-### 19.1 Contexte et décisions actées en spec
+### 20.1 Contexte et décisions actées en spec
 
 - **Entrée au portail** : depuis la Fiche Élève (écran `ElevesFicheView`), menu contextuel « … »
   proposant « Voir le portail élève » / « Voir le portail parent ». Identité de l'élève transmise par
@@ -1559,7 +1648,7 @@ câble sur de vraies données provenant de repositories réels, en accès ADMIN 
 - **Pas de test XAML** : même convention que le Tableau de bord Enseignant (§16.2) — les deux vues
   sont des transcriptions déterministes de littéraux vers des bindings, sans logique métier propre.
 
-### 19.2 Fichiers concernés (Tasks 1 à 8, 9 commits `f898514`..`935ec5b`)
+### 20.2 Fichiers concernés (Tasks 1 à 8, 9 commits `f898514`..`935ec5b`)
 
 Task 3 a nécessité un correctif de couverture en plus de son commit initial (`cfe8d9f`, après
 `7e2448f`), d'où 9 commits pour 8 tâches.
@@ -1605,9 +1694,9 @@ Aucun tuple : `ContextePortailEleve`/`ContexteFicheEleve` transmettent l'objet `
 Chaque tâche a été revue (sous-agent dédié pour l'implémenteur et second sous-agent dédié pour la revue,
 comme en §16) et jugée conforme au fil du plan (ledger
 `.superpowers/sdd/2026-09-24-portails-eleve-parent/progress.md`). Task 8 a documenté ce lot dans le
-présent §19 (commit `935ec5b`).
+présent §20 (commit `935ec5b`).
 
-### 19.3 Résultat des tests, bugs rencontrés, et validation manuelle
+### 20.3 Résultat des tests, bugs rencontrés, et validation manuelle
 
 **Suite complète finale rapportée par la Task 8** (`GenieSoft.Client.Tests`, lancée une seule fois
 conformément à la consigne de rapidité) :
@@ -1629,7 +1718,7 @@ affichage réel de l'identité/classe, du relevé de notes (sans colonne Appréc
 présences (en attente le cas échéant) ; affichage du versement et de l'identité du tuteur (Portail
 Parent seulement) ; retour vers la Fiche sur le MÊME élève (identité conservée, ni vide ni dégradée).
 
-### 19.4 État final et limites
+### 20.4 État final et limites
 
 - Compilation propre sur l'ensemble du client (0 erreur) ; les 9 commits de ce plan (`f898514`..
   `935ec5b`, 8 tâches) ont chacun été revus (sous-agent pour l'implémentation et second sous-agent pour
@@ -1652,10 +1741,10 @@ Parent seulement) ; retour vers la Fiche sur le MÊME élève (identité conserv
 - Reste à faire : fusion de la branche `sdd/portails-eleve-parent` dans `integration/fusion-2026-09-22`
   (même procédé que §15/§17), puis publication vers `origin`, au-delà de cette documentation.
 
-### 19.5 Limites connues, non corrigées dans ce lot
+### 20.5 Limites connues, non corrigées dans ce lot
 
 Décision de portée (revue finale de branche, 2026-09-27) : les défauts Importants (I1/I2/I3, voir
-§19.6) ont été corrigés, mais les Mineurs suivants sont volontairement laissés en l'état pour aller
+§20.6) ont été corrigés, mais les Mineurs suivants sont volontairement laissés en l'état pour aller
 vite — à traiter dans un futur lot :
 
 - **M1** : `PortailParentViewModel.ChargerAsync` mélange 8 sources `*Local` et 2 sources HTTP
@@ -1686,11 +1775,11 @@ vite — à traiter dans un futur lot :
   true)]`) toucherait des fichiers de tests appartenant à des lots antérieurs non liés à Portails. À
   traiter dans un futur lot transverse « infra de tests ».
 
-### 19.6 Revue finale de branche et correctifs (2026-09-27/28)
+### 20.6 Revue finale de branche et correctifs (2026-09-27/28)
 
 La revue finale de branche (modèle le plus capable) a jugé le lot « prêt à fusionner avec
 corrections » — 0 Critique, 3 Important (I1, I2, I3), plusieurs Mineurs (traités en limites connues,
-§19.5 ci-dessus plutôt que corrigés, décision de portée). Défauts Important corrigés :
+§20.5 ci-dessus plutôt que corrigés, décision de portée). Défauts Important corrigés :
 
 - **I1** : `RetourFiche()` de `PortailEleveViewModel`/`PortailParentViewModel` posait
   `ContexteFicheEleve.Prochain = _eleve` sans condition, y compris quand `_eleve` est le repli de
@@ -1707,18 +1796,18 @@ corrections » — 0 Critique, 3 Important (I1, I2, I3), plusieurs Mineurs (trai
   bouton « Dernier reçu de paiement », et bloc échéancier fictif (« 120 000 FCFA réglés sur 180 000 »,
   badge « À jour », barre de progression) retiré de l'onglet Finances du portail parent — pas de
   calcul de remplacement ajouté dans ce lot (décision de portée, commit `c6405ea`).
-- **I3** : cette section §19 elle-même contenait des erreurs factuelles (mauvais chemins de fichiers,
+- **I3** : cette section §20 elle-même contenait des erreurs factuelles (mauvais chemins de fichiers,
   mauvaises attributions de commits, calcul de tests faux, mention d'un fichier jamais modifié dans ce
-  lot) — corrigée ci-dessus (§19.2/§19.3) à partir d'une relecture directe du code et de `git show
+  lot) — corrigée ci-dessus (§20.2/§20.3) à partir d'une relecture directe du code et de `git show
   --stat` sur chaque commit.
 
 Suite complète relancée une seule fois après ces correctifs, plus les 2 nouveaux tests I1 (un par
 ViewModel, 463 + 2 = 465 attendu) : `Réussi! - échec : 0, réussite : 464, ignorée(s) : 1, total : 465`,
 exactement le total attendu, aucune régression.
 
-## 20. Fusion du lot « résistance au hors-ligne » de Sidikou dans `integration/fusion-2026-09-22` (2026-09-28)
+## 21. Fusion du lot « résistance au hors-ligne » de Sidikou dans `integration/fusion-2026-09-22` (2026-09-28)
 
-### 20.1 Contexte
+### 21.1 Contexte
 
 `origin/main` avait reçu 14 nouveaux commits de Sidikou (2026-09-23 → 2026-09-27, branche
 `worktree-hors-ligne-edt-stages-parametres-examens`, plan
@@ -1733,14 +1822,14 @@ locale déjà existante — chose qu'`EnsureCreated()` ne fait jamais sur un fic
 Vérifié par `git fetch` + `git log integration/fusion-2026-09-22..origin/main` avant de fusionner :
 14 commits absents de `integration/fusion-2026-09-22`, confirmés non déjà intégrés.
 
-### 20.2 Fusion
+### 21.2 Fusion
 
 `git merge origin/main` (commit `10c57a8`) — fusion réelle à 3 points (pas un fast-forward, les deux
 branches ayant chacune leurs propres commits depuis `4587f64`). Fusion automatique sans conflit sur
 les 2 seuls fichiers touchés des deux côtés (`COLLABORATEUR-DEMARRAGE.md`,
 `ServiceAuthLocaleTests.cs`) ; 72 fichiers changés au total, aucun conflit à résoudre à la main.
 
-### 20.3 Vérification post-fusion — un artefact de build résiduel, pas une régression
+### 21.3 Vérification post-fusion — un artefact de build résiduel, pas une régression
 
 Compilation propre sur tous les projets client (`GenieSoft.Client`, `GenieSoft.Client.Data`,
 `GenieSoft.Client.Data.Tests`, `GenieSoft.Client.Tests`) — 0 erreur.
@@ -1765,7 +1854,7 @@ relancée : **467 réussis / 0 échoué / 1 ignoré / 468 total**, propre.
 même conteneur Postgres (même catégorie que les flakys déjà documentés à répétition dans ce rapport),
 pas une régression de ce lot.
 
-### 20.4 Ce que ce lot débloque côté écran
+### 21.4 Ce que ce lot débloque côté écran
 
 Les 4 lots du backlog qui attendaient un repository local de Sidikou (§9.2) sont maintenant
 débloqués — recâblage possible dès maintenant, sans dépendance supplémentaire :
@@ -1783,105 +1872,17 @@ Selon Sidikou (`COLLABORATEUR-DEMARRAGE.md`) : le recâblage de chaque écran se
 d'une ligne par ViewModel (`new ServiceX()` → `new ServiceXLocal()`), le gros du travail (couche
 données) étant déjà fait et prouvé par synchronisation bout-en-bout.
 
-### 20.5 Limite connue, non corrigée ici
+### 21.5 Limite connue, non corrigée ici
 
 Le fichier `geniesoft-local.db` de test partage `AppContext.BaseDirectory` entre toutes les exécutions
-de `dotnet test` sur une même machine, sans isolation ni nettoyage automatique (voir §20.3) — un futur
+de `dotnet test` sur une même machine, sans isolation ni nettoyage automatique (voir §21.3) — un futur
 lot pourrait l'isoler dans un répertoire temporaire par exécution pour éviter la récidive. Non corrigé
 ici : fichier gitignored, suppression manuelle suffisante pour débloquer cette fusion.
 
-### 20.6 État final
+### 21.6 État final
 
 - `integration/fusion-2026-09-22` à jour avec `origin/main` (0 commit d'écart après fusion).
 - Compilation et suites de tests client vérifiées propres (hors le flaky isolé et déjà documenté
   ci-dessus).
 - Publié vers `origin/integration/fusion-2026-09-22`.
-## 21. Anomalies de synchronisation — nouvel écran, V1 Conflits (2026-09-24)
-
-### 21.1 Contexte
-
-Recommandation actée en §8.3/§10.4 : fusionner en un seul écran « Anomalies de synchronisation » la
-visibilité des conflits (`JournalConflit`) et de la quarantaine (`ChangementSortant`). Coquille jamais
-conçue ni construite avant ce lot — voir la spec validée
-`docs/superpowers/specs/2026-09-24-anomalies-synchronisation-design.md` et le plan
-`docs/superpowers/plans/2026-09-24-anomalies-synchronisation.md`.
-
-### 21.2 Décisions de conception (actées en spec)
-
-- V1 = **Conflits seulement**. Les conflits (`JournalConflit`) étaient déjà 100 % fonctionnels côté
-  serveur (`GET/POST api/journaux-conflit`, permissions `journal_conflit.consulter`/
-  `journal_conflit.changer_statut`) mais jamais câblés côté client.
-- La **Quarantaine** (`ChangementSortant`) reste hors périmètre : aucun repository ne l'expose encore
-  (ni HTTP par design, ni local — pas de `LocalChangementSortantRepository` côté `Client.Data`,
-  territoire de Sidikou). Signalée comme demande ponctuelle, pas un blocage.
-- `DonneesConflit`/`AppareilSource1Id`/`AppareilSource2Id` ne sont jamais affichés en V1 (champ
-  technique JSON brut, pas de valeur ajoutée sans écran de comparaison dédié, hors périmètre).
-- Table de correspondance `nom_table` → libellé français (sous-ensemble curaté des tables
-  synchronisables les plus susceptibles de produire un conflit réel) : toute table absente affiche
-  `NomTable` tel quel (collapse honnête).
-- Reste HTTP pour cette V1 : `JournalConflit` est déjà synchronisé vers la base locale
-  (`EntitesSynchronisables`) mais aucun `LocalJournalConflitRepository` n'existe encore côté
-  `Client.Data`.
-
-### 21.3 Fichiers concernés (Tasks 1 à 5, commits `8a6c038..3596890`)
-
-**Créés**
-- `src/GenieSoft.Client/GenieSoft.Client/Services/IJournalConflitRepository.cs`
-- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceJournauxConflit.cs`
-- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/AnomalieConflitLigne.cs`
-- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/AnomaliesSynchronisationViewModel.cs`
-- `src/GenieSoft.Client/GenieSoft.Client/Views/AnomaliesSynchronisationView.axaml` (+ `.axaml.cs`)
-- `src/GenieSoft.Client/GenieSoft.Client.Tests/AnomalieConflitLigneTests.cs`
-- `src/GenieSoft.Client/GenieSoft.Client.Tests/AnomaliesSynchronisationViewModelTests.cs`
-
-**Modifiés**
-- `src/GenieSoft.Client/GenieSoft.Client/Controls/AppShell.cs` (groupe « Système »)
-- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs` (`Ecrans`/`_ecranParCleNav`)
-
-### 21.4 Résultat des tests
-
-Suite complète `GenieSoft.Client.Tests` relancée pour la présente section (2026-09-24) : `Réussi! -
-échec : 1, réussite : 456, ignorée(s) : 1, total : 458, durée : 48 s`.
-
-**L'unique échec,** `BulletinViewModelTests.ChargeLidentiteReelleEtCalculeLesPointsEtLeTotal`, est
-**totalement étranger à ce lot** (Bulletin, jamais touché par le plan Anomalies de synchronisation).
-Rejoué isolément : `Réussi! - échec : 0, réussite : 1` — motif de contention pré-existante en suite
-complète, **identique au diagnostic déjà documenté en §14.4/§15.3** (fichiers en échec intermittent
-changent d'une exécution à l'autre ; ensemble de la suite lancée en parallèle, pas un code de ce lot ;
-aucun nouveau fichier de ce plan n'est référencé par `BulletinViewModelTests`).
-
-### 21.5 État final
-
-Écran atteignable depuis la sidebar (groupe « Système ») et le sélecteur de démonstration. Compilation
-propre sur l'ensemble du client (0 erreur) ; les 5 commits de ce plan ont été successivement intégrés et
-vérifiés au fil de l'exécution. Quarantaine explicitement hors périmètre — prochaine étape : demander
-à Sidikou `LocalChangementSortantRepository`, puis étendre cet écran en V2.
-
-**Vérification interactive (Step 2 du plan) : non faite.** L'environnement est headless, sans accès GUI
-observable côté agent. Même réserve, avec le même degré d'honnêteté, que celle déjà consignée en §14.5
-pour l'écran indicateur de synchronisation et en §16.5 pour le Tableau de bord Enseignant : **à faire
-manuellement avant de considérer ce lot pleinement vérifié.**
-
-### 21.6 Revue finale (2026-09-24) — corrections et limites connues
-
-Revue finale de branche : 0 Critique, 1 Important, 6 Mineurs. Corrigés dans ce lot : l'Important
-(`HttpRequestException`/`TaskCanceledException` non interceptées dans `ChargerConflitsAsync` et
-`ChangerStatutAsync` — une vraie panne réseau affichait « Aucune anomalie » au lieu d'un message
-d'erreur, et risquait de faire planter l'app sur Résoudre/Ignorer), le Mineur 3 (`ErreurAction` jamais
-réinitialisé au rechargement), le Mineur 4 (compteur faux après un rechargement en échec — couvert par
-le même correctif), le Mineur 5 (trou de couverture sur le mapping `VersFiltreApi`) et le Mineur 7
-(commentaires de `MainViewModel.cs` avec des chiffres faux, recomptés : 43 entrées dans `Ecrans`, 16
-clés de sidebar réelles).
-
-**Limites connues, non corrigées dans ce lot :**
-- Une ligne qu'on vient de résoudre reste visible sous le filtre « Détectés » jusqu'au prochain
-  rechargement (la liste n'est pas retirée localement après un changement de statut réussi — décision
-  de portée assumée pour cette V1).
-- Les boutons Résoudre/Ignorer et l'entrée de sidebar « Anomalies de synchronisation » ne vérifient
-  aucune permission avant affichage (le serveur reste la seule barrière réelle via
-  `journal_conflit.changer_statut` — décision de portée assumée pour cette V1).
-- Recommandation pour un chantier transverse futur, hors périmètre de ce lot : l'interception de
-  `HttpRequestException`/`TaskCanceledException` a le même trou dans les autres ViewModels HTTP du
-  client (~51 selon la revue finale) — à traiter séparément, par exemple via une méthode d'aide
-  partagée dans `ViewModelBase`.
 
