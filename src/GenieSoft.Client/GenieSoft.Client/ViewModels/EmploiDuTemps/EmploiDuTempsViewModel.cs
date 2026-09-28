@@ -6,9 +6,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.Utilitaires;
 using GenieSoft.Client.ViewModels.Modals;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.EmploiDuTemps;
 
@@ -100,7 +102,9 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool ADesCreneaux { get; set; }
 
-    public EmploiDuTempsViewModel() : this(new ServiceCreneauxEdtLocal(), new ServiceMatieres(), new ServiceEnseignants(), new ServiceClasses())
+    public EmploiDuTempsViewModel() : this(
+        ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),
+        new ServiceMatieres(), new ServiceEnseignants(), new ServiceClasses())
     {
     }
 
