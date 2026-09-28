@@ -32,8 +32,8 @@ namespace GenieSoft.Client.ViewModels;
 /// <summary>
 /// Sélecteur d'écrans (voir <see cref="Ecrans"/>) qui reste la seule façon
 /// d'atteindre les écrans sans item de sidebar dédié (fiches, formulaires,
-/// documents imprimables — 21 des 34 entrées). Depuis le câblage de
-/// navigation ci-dessous, les 13 clés de sidebar réelles
+/// documents imprimables — 27 des 43 entrées). Depuis le câblage de
+/// navigation ci-dessous, les 16 clés de sidebar réelles
 /// (<see cref="AppShell.NavigationDemandee"/>) sont EN PLUS
 /// réellement routées : cliquer un nav-item dans n'importe quel écran
 /// enveloppé d'un AppShell ramène à l'écran canonique de cette section
@@ -60,7 +60,7 @@ public partial class MainViewModel : ViewModelBase
         new("Coquille (démo)", () => new ShellDemoView()),
         new("Primitives graphiques (démo)", () => new PrimitivesGraphiquesDemoView { DataContext = new PrimitivesGraphiquesDemoViewModel() }),
         new("Tableau de bord", () => new AppShell { NavActif = "tableau-de-bord", Content = new TableauDeBordView() }),
-        new("Tableau de bord enseignant", () => new AppShell { NavActif = "tableau-de-bord", Content = new TableauDeBordEnseignantView() }),
+        new("Tableau de bord enseignant", () => new AppShell { NavActif = "enseignants", Content = new TableauDeBordEnseignantView() }),
         new("Élèves", () => new AppShell { NavActif = "eleves", Content = new ElevesListeView() }),
         new("Fiche élève", () => new AppShell { NavActif = "eleves", Content = new ElevesFicheView() }),
         new("Nouvel élève", () => new AppShell { NavActif = "eleves", Content = new ElevesNouveauView() }),
@@ -198,9 +198,18 @@ public partial class MainViewModel : ViewModelBase
         // NavActif="parametres" ici (jusqu'ici omis pour Journal d'audit,
         // faute d'écran réel à pointer — voir son commentaire ci-dessus).
         new("Paramètres", () => new AppShell { NavActif = "parametres", Content = new ParametresView() }),
+        // Nouvel écran (2026-09-24, voir
+        // docs/superpowers/specs/2026-09-24-anomalies-synchronisation-design.md) :
+        // "anomalies-synchronisation" est un vrai item de nav dédié
+        // (AppShell.GroupesParDefaut, groupe "Système"), même convention que
+        // "Présences"/"Notes & bulletins"/"Examens nationaux"/"Finances"/
+        // "Statistiques"/"Documents"/"Paramètres" ci-dessus. V1 "Conflits"
+        // seulement — la Quarantaine (ChangementSortant) attend un
+        // repository local côté Sidikou.
+        new("Anomalies de synchronisation", () => new AppShell { NavActif = "anomalies-synchronisation", Content = new AnomaliesSynchronisationView() }),
     ];
 
-    /// <summary>Les 13 clés de sidebar (Controls/AppShell.cs,
+    /// <summary>Les 16 clés de sidebar (Controls/AppShell.cs,
     /// GroupesParDefaut) associées à l'entrée de <see cref="Ecrans"/> qui EST
     /// l'écran canonique de cette section — chaque clé a exactement une
     /// entrée correspondante ci-dessus (ex. "eleves" -&gt; "Élèves", jamais
@@ -226,6 +235,12 @@ public partial class MainViewModel : ViewModelBase
     /// cycle de vie que <see cref="_appShellAbonne"/>, pour ConnexionReussie
     /// plutôt que NavigationDemandee.</summary>
     private ConnexionViewModel? _connexionAbonnee;
+
+    /// <summary>PremiereConnexionViewModel actuellement affiché par
+    /// <see cref="EcranActuel"/>, ou null sinon — même raison d'être et même
+    /// cycle de vie que <see cref="_connexionAbonnee"/>, pour
+    /// MotDePasseDefini plutôt que ConnexionReussie.</summary>
+    private PremiereConnexionViewModel? _premiereConnexionAbonnee;
 
     /// <summary>Contenu actuellement affiché (le DataContext de AppShell.Content)
     /// qui expose <see cref="IDemandeNavigation"/>, ou null sinon — même
@@ -267,6 +282,7 @@ public partial class MainViewModel : ViewModelBase
             ["statistiques"] = TrouverEcran("Statistiques"),
             ["utilisateurs"] = TrouverEcran("Utilisateurs"),
             ["parametres"] = TrouverEcran("Paramètres"),
+            ["anomalies-synchronisation"] = TrouverEcran("Anomalies de synchronisation"),
             // Rebranchement du 2026-09-21 (refonte Paramètres) : le bouton
             // "Consulter" de l'onglet Sécurité navigue enfin réellement vers
             // cet écran (jusqu'ici accessible seulement via son item de nav
@@ -290,6 +306,7 @@ public partial class MainViewModel : ViewModelBase
             // navigation par ClassesFicheViewModel/EnseignantsFicheViewModel)
             // décide lui-même du mode et de la présélection à l'ouverture.
             ["enseignants-emploi-du-temps"] = TrouverEcran("Emploi du temps"),
+            ["enseignants-tableau-de-bord"] = TrouverEcran("Tableau de bord enseignant"),
             ["classes-nouveau"] = TrouverEcran("Nouvelle classe"),
             ["classes-fiche"] = TrouverEcran("Fiche classe"),
             ["classes-emploi-du-temps"] = TrouverEcran("Emploi du temps"),
@@ -299,6 +316,7 @@ public partial class MainViewModel : ViewModelBase
             ["recu"] = TrouverEcran("Reçu"),
             ["utilisateurs-nouveau"] = TrouverEcran("Nouvel utilisateur"),
             ["utilisateurs-fiche"] = TrouverEcran("Fiche utilisateur"),
+            ["premiere-connexion"] = TrouverEcran("Première connexion"),
         };
 
         ServiceModal.Instance.PropertyChanged += (_, e) =>
@@ -351,6 +369,18 @@ public partial class MainViewModel : ViewModelBase
             _connexionAbonnee.ConnexionReussie += SurConnexionReussie;
         }
 
+        if (_premiereConnexionAbonnee is not null)
+        {
+            _premiereConnexionAbonnee.MotDePasseDefini -= SurMotDePasseDefini;
+        }
+
+        _premiereConnexionAbonnee = (value as PremiereConnexionView)?.DataContext as PremiereConnexionViewModel;
+
+        if (_premiereConnexionAbonnee is not null)
+        {
+            _premiereConnexionAbonnee.MotDePasseDefini += SurMotDePasseDefini;
+        }
+
         if (_contenuAbonne is not null)
         {
             _contenuAbonne.NavigationDemandee -= SurNavigationDemandee;
@@ -373,6 +403,23 @@ public partial class MainViewModel : ViewModelBase
     private void SurConnexionReussie(object? sender, EventArgs e)
     {
         _synchronisationArrierePlan.Demarrer();
+
+        if (SessionUtilisateur.DoitChangerMotDePasse)
+        {
+            ContextePremiereConnexion.MotDePasseActuel = _connexionAbonnee?.MotDePasse;
+            EcranSelectionne = _ecranParCleNav["premiere-connexion"];
+            return;
+        }
+
+        EcranSelectionne = _ecranParCleNav["tableau-de-bord"];
+    }
+
+    /// <summary>Le mot de passe vient d'être défini avec succès : ramène
+    /// enfin au tableau de bord (la synchro tourne déjà depuis
+    /// SurConnexionReussie — Demarrer() est idempotent mais inutile de le
+    /// rappeler ici).</summary>
+    private void SurMotDePasseDefini(object? sender, EventArgs e)
+    {
         EcranSelectionne = _ecranParCleNav["tableau-de-bord"];
     }
 

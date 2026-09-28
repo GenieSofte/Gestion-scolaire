@@ -99,6 +99,6 @@ public sealed class ServiceAuthLocale : IServiceAuthentification
         var permissions = await _permissions.ObtenirParRolesAsync(roleIds, ct);
         var codes = permissions.Select(p => p.Code).Distinct().ToList();
 
-        SessionUtilisateur.Ouvrir(jeton: null, utilisateur.Id, utilisateur.NomComplet, codes);
+        SessionUtilisateur.Ouvrir(jeton: null, utilisateur.Id, utilisateur.NomComplet, codes, utilisateur.DoitChangerMotDePasse);
     }
 }

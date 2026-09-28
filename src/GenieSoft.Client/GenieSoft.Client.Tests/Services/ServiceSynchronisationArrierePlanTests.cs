@@ -37,4 +37,24 @@ public class ServiceSynchronisationArrierePlanTests
         service.Demarrer();
         service.Arreter();
     }
+
+    [Fact]
+    public async Task Cycle_sans_session_en_cache_ne_modifie_pas_EtatSynchronisation()
+    {
+        EtatSynchronisation.Reinitialiser();
+        var service = new ServiceSynchronisationArrierePlan(intervalle: TimeSpan.FromMilliseconds(20));
+
+        try
+        {
+            service.Demarrer();
+            await Task.Delay(100);
+            service.Arreter();
+
+            Assert.Null(EtatSynchronisation.DernierCycleReussi);
+        }
+        finally
+        {
+            EtatSynchronisation.Reinitialiser();
+        }
+    }
 }

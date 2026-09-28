@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Metadata;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.Controls;
 
@@ -128,6 +129,12 @@ public class AppShell : TemplatedControl
         [
             new("utilisateurs", "Utilisateurs", "IconKey"),
             new("parametres", "Paramètres", "IconSliders"),
+            // Nouvel écran (2026-09-24, voir
+            // docs/superpowers/specs/2026-09-24-anomalies-synchronisation-design.md) :
+            // visibilité des conflits de synchronisation (JournalConflit).
+            // V1 "Conflits" seulement — la Quarantaine (ChangementSortant)
+            // attend un repository local côté Sidikou.
+            new("anomalies-synchronisation", "Anomalies de synchronisation", "IconAlertTriangle"),
         ]),
     ];
 
@@ -144,7 +151,16 @@ public class AppShell : TemplatedControl
         AvaloniaProperty.RegisterDirect<AppShell, IReadOnlyList<NavGroupeAffiche>>(
             nameof(NavGroupsAffiches), o => o.NavGroupsAffiches);
 
+    public static readonly DirectProperty<AppShell, string> EtatSynchroIconeProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string>(nameof(EtatSynchroIcone), o => o.EtatSynchroIcone);
+
+    public static readonly DirectProperty<AppShell, string> EtatSynchroTexteProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string>(nameof(EtatSynchroTexte), o => o.EtatSynchroTexte);
+
     private IReadOnlyList<NavGroupeAffiche> _navGroupsAffiches = ProjeterGroupes(GroupesParDefaut, null);
+
+    private string _etatSynchroIcone = DeterminerIcone(EtatSynchronisation.DernierCycleReussi);
+    private string _etatSynchroTexte = DeterminerTexte(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.DerniereSynchroReussieLe);
 
     /// <summary>Contenu de la page hôte, affiché dans la colonne principale
     /// (à droite de la sidebar).</summary>
@@ -185,6 +201,24 @@ public class AppShell : TemplatedControl
         private set => SetAndRaise(NavGroupsAffichesProperty, ref _navGroupsAffiches, value);
     }
 
+    /// <summary>Clé de ressource de l'icône du pied de sidebar
+    /// (Resources/Controls/AppShell.axaml, ".sync-status") — recalculée à
+    /// chaque (re)construction d'AppShell (une nouvelle instance par
+    /// navigation, voir le commentaire de tête de la classe) et à chaque
+    /// EtatSynchronisation.Changed tant que cette instance est affichée.</summary>
+    public string EtatSynchroIcone
+    {
+        get => _etatSynchroIcone;
+        private set => SetAndRaise(EtatSynchroIconeProperty, ref _etatSynchroIcone, value);
+    }
+
+    /// <summary>Texte du pied de sidebar — voir <see cref="EtatSynchroIcone"/>.</summary>
+    public string EtatSynchroTexte
+    {
+        get => _etatSynchroTexte;
+        private set => SetAndRaise(EtatSynchroTexteProperty, ref _etatSynchroTexte, value);
+    }
+
     /// <summary>Levé quand un nav-item est cliqué, avec sa Cle. Point
     /// d'extension pour la vraie navigation (voir le commentaire de tête de
     /// la classe) — AppShell ne s'y abonne jamais lui-même.</summary>
@@ -202,7 +236,37 @@ public class AppShell : TemplatedControl
         {
             if (!string.IsNullOrEmpty(cle)) NavigationDemandee?.Invoke(this, cle);
         });
+
+        EtatSynchronisation.Changed += SurEtatSynchronisationChange;
     }
+
+    /// <summary>Désabonnement obligatoire : une nouvelle instance d'AppShell
+    /// est créée à chaque navigation (voir le commentaire de tête de la
+    /// classe) — sans ce désabonnement, EtatSynchronisation.Changed
+    /// référencerait indéfiniment toutes les instances jamais affichées
+    /// depuis le démarrage de l'application, une fuite mémoire réelle sur une
+    /// session longue.</summary>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        EtatSynchronisation.Changed -= SurEtatSynchronisationChange;
+    }
+
+    private void SurEtatSynchronisationChange(object? sender, EventArgs e)
+    {
+        EtatSynchroIcone = DeterminerIcone(EtatSynchronisation.DernierCycleReussi);
+        EtatSynchroTexte = DeterminerTexte(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.DerniereSynchroReussieLe);
+    }
+
+    private static string DeterminerIcone(bool? dernierCycleReussi) =>
+        dernierCycleReussi == true ? "IconCloudCheck" : "IconCloudOff";
+
+    private static string DeterminerTexte(bool? dernierCycleReussi, DateTime? derniereSynchroReussieLe) => dernierCycleReussi switch
+    {
+        true => $"Synchronisé à {derniereSynchroReussieLe!.Value.ToLocalTime():HH:mm}",
+        false => "Hors ligne · vos données sont en sécurité",
+        null => "Jamais synchronisé",
+    };
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

@@ -15,8 +15,9 @@
        rapide à ses classes (mini-class-grid/quicklink-list,
        tableau-de-bord-enseignant.css, propres à cet écran). La sidebar
        (lignes 16-90 du HTML) est hors périmètre : cette vue est faite pour
-       être enveloppée dans un AppShell NavActif="tableau-de-bord" (voir
-       MainViewModel.Ecrans), jamais affichée seule. -->
+       être enveloppée dans un AppShell NavActif="enseignants" (atteint
+       depuis la Fiche enseignant, voir MainViewModel.Ecrans), jamais
+       affichée seule. -->
   <UserControl.DataContext>
     <vm:TableauDeBordEnseignantViewModel />
   </UserControl.DataContext>
@@ -90,7 +91,7 @@
         <!-- .page-header (:94-102) : eyebrow icône+texte, titre — AUCUNE
              action (page-actions absent du HTML source ici, contrairement au
              tableau de bord admin qui a "Nouvel élève"). -->
-        <controls:PageHeader Title="Bonjour, Zeinabou">
+        <controls:PageHeader Title="{Binding NomAffiche, StringFormat='Bonjour, {0}'}">
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <controls:Icon Data="{DynamicResource IconMapPin}" Size="{DynamicResource IconSm}" />
@@ -104,17 +105,17 @@
           <controls:StatCard Grid.Column="0"
                               Label="Mes classes"
                               Icon="{DynamicResource IconLayers}"
-                              Valeur="2"
-                              Delta="3ème A · 2nde A" />
+                              Valeur="{Binding MesClasses.Count}"
+                              Delta="{Binding ClassesResumeAffiche}" />
           <controls:StatCard Grid.Column="1"
                               Label="Élèves suivis"
                               Icon="{DynamicResource IconUsers}"
-                              Valeur="75"
-                              Delta="40 en 3ème A · 35 en 2nde A" />
+                              Valeur="{Binding ElevesSuivisTotal}"
+                              Delta="{Binding ElevesSuivisDetailAffiche}" />
           <controls:StatCard Grid.Column="2"
                               Label="Cours aujourd'hui"
                               Icon="{DynamicResource IconBook}"
-                              Valeur="2"
+                              Valeur="{Binding CoursAujourdhuiCount}"
                               Delta="Aujourd'hui · lundi" />
           <!-- stat-card suivi de deux tirets puis attention (:120, honey) :
                fond+bordure honey via Classes="attention", icône honey via
@@ -142,9 +143,9 @@
           <!-- "Mon emploi du temps" (:129-147). .panel-title-row (:365,
                margin-bottom:space-4) : titre + sous-texte xs à gauche (comme
                p.text-xs style="margin-top:2px" :132, 2px littéral non
-               tokenisé), bouton secondary sm à droite (cible
-               emploi-du-temps-enseignant.html, pas encore construit —
-               inerte). -->
+               tokenisé), bouton secondary sm à droite : navigue vers l'Emploi
+               du temps complet de cet enseignant (VoirSemaineCompleteCommand,
+               câblé). -->
           <Border Grid.Column="0" Classes="card card-pad chart-card">
             <StackPanel Spacing="{DynamicResource Space4}">
               <Grid ColumnDefinitions="*,Auto">
@@ -152,7 +153,8 @@
                   <TextBlock Classes="section-title" Text="Mon emploi du temps" />
                   <TextBlock Classes="xs" Text="Aujourd'hui · lundi" Margin="0,2,0,0" />
                 </StackPanel>
-                <Button Grid.Column="1" Classes="secondary sm" Content="Semaine complète" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="secondary sm" Content="Semaine complète" VerticalAlignment="Center"
+                        Command="{Binding VoirSemaineCompleteCommand}" />
               </Grid>
 
               <!-- .today-schedule-list (design-system.css:536-538, promu
@@ -165,34 +167,31 @@
                    n'expose pas font-variant-numeric — écart mineur, aucun
                    chiffre de démonstration ici ne change de largeur au
                    rendu). -->
-              <StackPanel Spacing="{DynamicResource Space3}">
-                <Grid ColumnDefinitions="92,*" ColumnSpacing="{DynamicResource Space3}">
-                  <TextBlock Grid.Column="0" Classes="xs" Foreground="{DynamicResource InkFaintBrush}"
-                             Text="08h30 – 09h30" VerticalAlignment="Center" />
-                  <!-- .schedule-cell (design-system.css:531 : display:flex
-                       column, gap:2px littéral non tokenisé). -->
-                  <StackPanel Grid.Column="1" Spacing="2">
-                    <TextBlock Text="3ème A" FontWeight="{DynamicResource WeightMedium}" />
-                    <!-- .schedule-room (:532, text-xs ink-muted -> déjà la
-                         couleur de base de Classes="xs", voir Text.axaml). -->
-                    <TextBlock Classes="xs" Text="Salle 7" />
-                  </StackPanel>
-                </Grid>
-                <Grid ColumnDefinitions="92,*" ColumnSpacing="{DynamicResource Space3}">
-                  <TextBlock Grid.Column="0" Classes="xs" Foreground="{DynamicResource InkFaintBrush}"
-                             Text="10h00 – 11h00" VerticalAlignment="Center" />
-                  <StackPanel Grid.Column="1" Spacing="2">
-                    <TextBlock Text="2nde A" FontWeight="{DynamicResource WeightMedium}" />
-                    <TextBlock Classes="xs" Text="Salle 9" />
-                  </StackPanel>
-                </Grid>
-              </StackPanel>
+              <ItemsControl ItemsSource="{Binding CreneauxAujourdhui}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="{DynamicResource Space3}" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="92,*" ColumnSpacing="{DynamicResource Space3}">
+                      <TextBlock Grid.Column="0" Classes="xs" Foreground="{DynamicResource InkFaintBrush}"
+                                 Text="{Binding HeureAffichee}" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Text="{Binding Classe}" FontWeight="{DynamicResource WeightMedium}" />
+                        <TextBlock Classes="xs" Text="{Binding Salle}" />
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
 
               <!-- .schedule-footnote (design-system.css:533, margin-top:
                    space-4 — déjà obtenu par le Spacing du StackPanel parent,
                    text-align:center). -->
               <TextBlock Classes="xs" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
-                         Text="Créneaux libres non affichés · Charge allégée : professeure principale de 3ème A." />
+                         Text="Créneaux libres non affichés." />
             </StackPanel>
           </Border>
 
@@ -204,40 +203,34 @@
             <StackPanel Spacing="{DynamicResource Space4}">
               <TextBlock Classes="section-title" Text="Mes classes" />
 
-              <StackPanel Spacing="{DynamicResource Space3}">
-                <!-- Carte 1/2 : badge "Professeure principale" (visible
-                     seulement ici). -->
-                <Button Classes="mini-class">
-                  <StackPanel>
-                    <!-- .mini-class-card-head (:18, margin-bottom:space-1). -->
-                    <Grid ColumnDefinitions="*,Auto">
-                      <Grid.Margin>
-                        <Binding RelativeSource="{RelativeSource Self}"
-                                 Converter="{StaticResource RessourceEnMargeBasse}"
-                                 ConverterParameter="Space1" />
-                      </Grid.Margin>
-                      <TextBlock Grid.Column="0" Classes="card-title" Text="3ème A" VerticalAlignment="Center" />
-                      <controls:Badge Grid.Column="1" Classes="neutral" Content="Professeure principale" VerticalAlignment="Center" />
-                    </Grid>
-                    <TextBlock Classes="small" Text="40 élèves · Salle 7" />
-                  </StackPanel>
-                </Button>
-
-                <!-- Carte 2/2 : pas de badge -> pas de Grid nécessaire, la
-                     tête se réduit au seul titre. -->
-                <Button Classes="mini-class">
-                  <StackPanel>
-                    <TextBlock Classes="card-title" Text="2nde A">
-                      <TextBlock.Margin>
-                        <Binding RelativeSource="{RelativeSource Self}"
-                                 Converter="{StaticResource RessourceEnMargeBasse}"
-                                 ConverterParameter="Space1" />
-                      </TextBlock.Margin>
-                    </TextBlock>
-                    <TextBlock Classes="small" Text="35 élèves · Salle 9" />
-                  </StackPanel>
-                </Button>
-              </StackPanel>
+              <ItemsControl ItemsSource="{Binding MesClasses}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="{DynamicResource Space3}" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Classes="mini-class">
+                      <StackPanel>
+                        <Grid ColumnDefinitions="*,Auto">
+                          <Grid.Margin>
+                            <Binding RelativeSource="{RelativeSource Self}"
+                                     Converter="{StaticResource RessourceEnMargeBasse}"
+                                     ConverterParameter="Space1" />
+                          </Grid.Margin>
+                          <TextBlock Grid.Column="0" Classes="card-title" Text="{Binding Nom}" VerticalAlignment="Center" />
+                          <controls:Badge Grid.Column="1" Classes="neutral" Content="Professeur(e) principal(e)"
+                                           IsVisible="{Binding ProfesseurPrincipal}" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Classes="small">
+                          <Run Text="{Binding EffectifAffiche}" /><Run Text="{Binding SalleAffichee}" />
+                        </TextBlock>
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </StackPanel>
           </Border>
         </Grid>
@@ -293,11 +286,9 @@
                   </Border>
                   <StackPanel Grid.Column="1" Spacing="0">
                     <TextBlock Classes="body">
-                      <Run Text="Saisie des notes du " />
-                      <Run Text="Trimestre 1" FontWeight="{DynamicResource WeightBold}" />
-                      <Run Text=" en cours" />
+                      <Run Text="{Binding EvaluationsEnBrouillonCount}" FontWeight="{DynamicResource WeightBold}" />
+                      <Run Text=" évaluation(s) encore en brouillon" />
                     </TextBlock>
-                    <TextBlock Classes="xs" Text="Échéance dans 14 semaines" />
                   </StackPanel>
                   <!-- Cible notes.html, hors périmètre. -->
                   <Button Grid.Column="2" Classes="secondary sm" Content="Saisir"
@@ -309,9 +300,10 @@
 
           <!-- "Accès rapides" (:196-205). quicklink-list/quicklink-item
                (tableau-de-bord-enseignant.css:21-29) : voir UserControl.Styles
-               en tête de fichier. 3 lignes inertes (2 ciblent des écrans
-               hors périmètre de navigation réelle, la 3e cible
-               enseignants-fiche.html qui existe déjà côté Avalonia). -->
+               en tête de fichier. 2 lignes restent inertes (Saisir mes
+               notes/Registre de présences, écrans non filtrés sur
+               l'enseignant — décision de portée actée) ; la 3e est câblée,
+               voir plus bas. -->
           <Border Grid.Column="1" Classes="card card-pad" VerticalAlignment="Top">
             <StackPanel Spacing="{DynamicResource Space4}">
               <TextBlock Text="Accès rapides" Classes="section-title" />
@@ -334,9 +326,10 @@
                                     Foreground="{DynamicResource InkFaintBrush}" />
                   </Grid>
                 </Button>
-                <!-- Cible enseignants-fiche.html, navigation réelle différée
-                     (comme pour classes-fiche.html plus haut). -->
-                <Button Classes="quicklink">
+                <!-- Cible enseignants-fiche.html : navigation réelle, câblée
+                     sur VoirFicheEnseignantCommand (pose ContexteFicheEnseignant
+                     et transmet l'EnseignantLigne d'origine, voir le ViewModel). -->
+                <Button Classes="quicklink" Command="{Binding VoirFicheEnseignantCommand}">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
                     <controls:Icon Grid.Column="0" Data="{DynamicResource IconUserCheck}" Foreground="{DynamicResource InkFaintBrush}" />
                     <TextBlock Grid.Column="1" Text="Ma fiche enseignant" VerticalAlignment="Center" />

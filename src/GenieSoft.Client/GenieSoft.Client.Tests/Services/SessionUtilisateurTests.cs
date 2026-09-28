@@ -31,4 +31,34 @@ public class SessionUtilisateurTests
 
         Assert.False(SessionUtilisateur.EstConnecte);
     }
+
+    [Fact]
+    public void DoitChangerMotDePasse_est_vrai_quand_ouvert_avec_le_flag()
+    {
+        SessionUtilisateur.Ouvrir("un-jeton", Guid.NewGuid(), "Test", [], doitChangerMotDePasse: true);
+
+        try
+        {
+            Assert.True(SessionUtilisateur.DoitChangerMotDePasse);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public void DoitChangerMotDePasse_reste_faux_quand_omis()
+    {
+        SessionUtilisateur.Ouvrir("un-jeton", Guid.NewGuid(), "Test", []);
+
+        try
+        {
+            Assert.False(SessionUtilisateur.DoitChangerMotDePasse);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
 }

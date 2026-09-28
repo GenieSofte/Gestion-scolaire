@@ -179,6 +179,14 @@
                        ConverterParameter="Space1" />
             </Button.Margin>
           </Button>
+          <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}"
+                     Text="{Binding ErreurServeur}" IsVisible="{Binding ErreurServeur, Converter={x:Static convBase:ObjectConverters.IsNotNull}}">
+            <TextBlock.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnMargeHaute}"
+                       ConverterParameter="Space2" />
+            </TextBlock.Margin>
+          </TextBlock>
         </StackPanel>
       </StackPanel>
     </Border>

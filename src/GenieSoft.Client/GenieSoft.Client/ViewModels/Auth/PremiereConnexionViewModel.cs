@@ -1,16 +1,46 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Auth;
 
 /// <summary>
 /// Alimente PremiereConnexionView (premiere-connexion.html) : changement de
-/// mot de passe obligatoire à la première connexion. Même validation que
-/// premiere-connexion.html:101-112 (vide / ne correspond pas), sans la
-/// navigation vers tableau-de-bord.html qui suit (écran pas encore construit).
+/// mot de passe obligatoire à la première connexion (ou après une
+/// réinitialisation par un administrateur).
+///
+/// Câblée le 2026-09-23 (câblage sur données réelles) : appelle désormais
+/// réellement IUtilisateurRepository.ChangerMonMotDePasseAsync (même
+/// contrat que l'écran Paramètres) avec le mot de passe actuel transmis via
+/// ContextePremiereConnexion.MotDePasseActuel (jamais redemandé à l'écran),
+/// puis lève MotDePasseDefini — c'est MainViewModel qui décide ce que cet
+/// évènement signifie (même séparation des responsabilités que
+/// ConnexionViewModel.ConnexionReussie).
 /// </summary>
 public partial class PremiereConnexionViewModel : ViewModelBase
 {
+    private readonly IUtilisateurRepository _serviceUtilisateurs;
+    private readonly string _motDePasseActuel;
+
+    public PremiereConnexionViewModel() : this(new ServiceUtilisateurs())
+    {
+    }
+
+    public PremiereConnexionViewModel(IUtilisateurRepository serviceUtilisateurs)
+    {
+        _serviceUtilisateurs = serviceUtilisateurs;
+        _motDePasseActuel = ContextePremiereConnexion.MotDePasseActuel ?? string.Empty;
+        ContextePremiereConnexion.MotDePasseActuel = null;
+    }
+
+    /// <summary>Levé une fois le mot de passe changé avec succès côté
+    /// serveur. Évènement .NET ordinaire, pas un ICommand — même choix que
+    /// ConnexionViewModel.ConnexionReussie.</summary>
+    public event EventHandler? MotDePasseDefini;
+
     [ObservableProperty]
     public partial string NouveauMotDePasse { get; set; } = string.Empty;
 
@@ -29,6 +59,12 @@ public partial class PremiereConnexionViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? ConfirmerMotDePasseErreur { get; set; }
 
+    [ObservableProperty]
+    public partial bool EstEnCours { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErreurServeur { get; set; }
+
     [RelayCommand]
     private void BasculerVisibiliteNouveauMotDePasse() => NouveauMotDePasseVisible = !NouveauMotDePasseVisible;
 
@@ -36,12 +72,31 @@ public partial class PremiereConnexionViewModel : ViewModelBase
     private void BasculerVisibiliteConfirmerMotDePasse() => ConfirmerMotDePasseVisible = !ConfirmerMotDePasseVisible;
 
     [RelayCommand]
-    private void DefinirMotDePasse()
+    private async Task DefinirMotDePasseAsync()
     {
         var vide = string.IsNullOrWhiteSpace(NouveauMotDePasse);
         var neCorrespondPas = !vide && NouveauMotDePasse != ConfirmerMotDePasse;
 
         NouveauMotDePasseErreur = vide ? "Saisissez un nouveau mot de passe." : null;
         ConfirmerMotDePasseErreur = neCorrespondPas ? "Les mots de passe ne correspondent pas." : null;
+        ErreurServeur = null;
+
+        if (NouveauMotDePasseErreur is not null || ConfirmerMotDePasseErreur is not null) return;
+
+        EstEnCours = true;
+        try
+        {
+            await _serviceUtilisateurs.ChangerMonMotDePasseAsync(
+                new ChangerMotDePasseApiRequest(_motDePasseActuel, NouveauMotDePasse), CancellationToken.None);
+            MotDePasseDefini?.Invoke(this, EventArgs.Empty);
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurServeur = ex.Message;
+        }
+        finally
+        {
+            EstEnCours = false;
+        }
     }
 }

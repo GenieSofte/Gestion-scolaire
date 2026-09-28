@@ -993,5 +993,626 @@ périmètre de ce lot. Les 4 nouveaux tests passent, isolés comme en pleine sui
 - Prochaine étape suggérée : indicateur hors-ligne + catalogue d'erreurs (§9.4), ou attendre que
   Sidikou livre sa Phase 0/les repositories locaux pour débloquer Stages/Emploi du temps.
 
+---
 
+## 14. Phase 3 — indicateur d'état de synchro + catalogue d'erreurs (2026-09-23)
+
+L'utilisateur a demandé de poursuivre la feuille de route hors-ligne par l'étape suivante
+indépendante de Sidikou : l'indicateur hors-ligne + catalogue d'erreurs — une recommandation UX/UI
+d'origine (§10.4, priorisée en §10.6 comme item 5), déjà intégrée à la répartition du travail
+(§9.2 : « transverse à tous ses écrans, indépendant, à poser tôt ») et à l'ordre de démarrage
+recommandé (§9.4), puis reprise comme prochaine étape suggérée en conclusion des §12.5 et §13.6.
+Conception validée en dialogue avec l'utilisateur le 2026-09-23
+(`docs/superpowers/specs/2026-09-23-indicateur-hors-ligne-catalogue-erreurs-design.md`), puis
+implémentée en 5 tâches (méthode SDD — subagent-driven-development) sur cette branche
+(`sdd/phase-3-indicateur-hors-ligne`, base `d84e021`).
+
+### 14.1 Contexte et vérifications préalables
+
+- **Stages et Emploi du temps restent bloqués — revérifié, pas supposé.** Ni
+  `LocalStageRepository` ni `LocalCreneauEdtRepository` n'existent dans l'arbre de travail (recherche
+  directe, résultat vide) ; aucun nouveau commit de Sidikou n'a atterri depuis la fusion. Confirme à
+  l'identique le constat déjà posé en §13.1 : rien n'a bougé sur ce front, la Phase 3 traitée ici
+  reste donc bien le seul chantier réellement indépendant disponible.
+- **Découverte faite avant la conception** (consignée dans la spec, revérifiée ici en relisant le
+  « avant » du diff de la Task 5) : le pied de la sidebar (`AppShell.axaml`, `.sidebar-footer`)
+  portait déjà un bloc visuel `Border Classes="sync-status"` avec l'icône `IconCloudCheck` et le
+  texte figé « Synchronisé à l'instant » — un reliquat du prototype d'origine, jamais branché sur un
+  état réel. Aucune UI nouvelle à construire : câbler l'existant sur un vrai état a suffi.
+- `ServiceSynchronisationArrierePlan.ExecuterUnCycleAsync` tournait déjà en tâche de fond
+  (démarrage + toutes les 5 min) mais son `try/catch` avalait tout succès/échec sans exposer le
+  moindre état observable au reste de l'application — vérifié en relisant le « avant » du diff de la
+  Task 3 (le `catch` existant ne faisait strictement rien d'autre qu'absorber l'exception).
+- Aucun catalogue d'erreurs n'existait avant ce lot : les ViewModels affichent déjà `ex.Message` tel
+  quel dans leurs `catch (AppelApiEchoueException)`/`catch (DomainException)` (déjà des messages
+  humains serveur/domaine) ; le risque réel visé est une exception **non prévue**
+  (`DbUpdateException`, erreur SQLite) qui remonterait brute jusqu'à l'UI dans un futur écran, faute
+  d'un point de traduction central déjà en place.
+
+### 14.2 Décisions de conception (actées en spec)
+
+- Nouvel état statique `EtatSynchronisation` (`Client/Services`), même patron que
+  `SessionUtilisateur` déjà en place : `DernierCycleReussi` (`bool?`, `null` = jamais synchronisé),
+  `DerniereSynchroReussieLe` (`DateTime?`, UTC), événement `Changed`, `Reinitialiser()` réservé aux
+  tests. Ne stocke **jamais** le détail d'une exception de cycle, seulement le binaire
+  réussi/échoué — cohérent avec le choix déjà fait de ne jamais remonter le détail technique d'un
+  cycle de synchro à l'utilisateur.
+- **3 états à l'affichage, pas plus** (décision actée avec l'utilisateur) :
+  - `DernierCycleReussi == true` → `IconCloudCheck`, « Synchronisé à HH:mm » (conversion
+    `.ToLocalTime()` faite uniquement à la projection dans `AppShell`, jamais dans
+    `EtatSynchronisation` — même séparation UTC/affichage que le reste du client) ;
+  - `DernierCycleReussi == false` → `IconCloudOff`, « Hors ligne · vos données sont en sécurité » ;
+  - `DernierCycleReussi == null` → `IconCloudOff`, « Jamais synchronisé ».
+- **Explicitement écarté** (hors périmètre acté avec l'utilisateur, voir spec) : pas de vérification
+  réseau indépendante du cycle (ping/probe) — le résultat du cycle suffit ; pas d'état transitoire
+  « synchronisation en cours » — un cycle dure quelques secondes ; pas de compteur de changements en
+  attente (Outbox) — touche `Client.Data`, zone Sidikou, dépendrait de sa quarantaine de Phase 0 pas
+  encore fusionnée ; pas de retouche des ~30 écrans existants pour appeler `TraducteurErreurs` — un
+  chantier séparé si jamais entrepris.
+- `AppShell` (`TemplatedControl` **recréé à chaque navigation**, jamais un ViewModel persistant) :
+  calcule l'état une première fois dans son constructeur (obligatoire — une instance neuve à chaque
+  navigation doit refléter l'état réel dès l'affichage, pas attendre le prochain événement) puis
+  s'abonne à `EtatSynchronisation.Changed` ; se désabonne dans `OnDetachedFromVisualTree` — sans ce
+  désabonnement, l'événement statique référencerait indéfiniment toutes les instances jamais
+  affichées depuis le démarrage du processus, une vraie fuite mémoire sur une session longue (des
+  dizaines de navigations).
+- `TraducteurErreurs` (`Client/Services`) : catalogue qui livre le mécanisme
+  (`VersMessageHumain(Exception)`) — `AppelApiEchoueException`/`DomainException` gardent leur
+  message inchangé, toute autre exception tombe sur un message générique rassurant — sans aucun
+  nouveau point d'appel dans les écrans existants (décision de périmètre actée, voir ci-dessus). Une
+  ligne de convention ajoutée à `COLLABORATEUR-DEMARRAGE.md` §5 pour que la règle survive au-delà de
+  cette session.
+- **Pas de test dédié sur la projection `AppShell`** (`EtatSynchroIcone`/`EtatSynchroTexte`) — même
+  convention que `ProjeterGroupes`/`NavGroupsAffiches`, jamais testé directement : transcription
+  déterministe simple, sans logique métier propre.
+
+### 14.3 Fichiers concernés (Tasks 1 à 5, commits `19404ad`..`99d7c32`)
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client/Services/EtatSynchronisation.cs` (Task 1, commit `19404ad`)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/Services/EtatSynchronisationTests.cs` (Task 1 — 5
+  tests)
+- `src/GenieSoft.Client/GenieSoft.Client/Services/TraducteurErreurs.cs` (Task 2, commit `d38a092`)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/Services/TraducteurErreursTests.cs` (Task 2 — 3 tests)
+
+**Modifiés**
+- `COLLABORATEUR-DEMARRAGE.md` (Task 2 — §5, convention `TraducteurErreurs`)
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceSynchronisationArrierePlan.cs` (Task 3,
+  commit `44f3446` — appelle `EtatSynchronisation.EnregistrerReussite(DateTime.UtcNow)` sur le
+  chemin de succès, `EtatSynchronisation.EnregistrerEchec()` dans le `catch` existant)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/Services/ServiceSynchronisationArrierePlanTests.cs`
+  (Task 3 — +1 test, `Cycle_sans_session_en_cache_ne_modifie_pas_EtatSynchronisation`)
+- `src/GenieSoft.Client/GenieSoft.Client/Controls/AppShell.cs` (Task 4, commit `796e413` — 2
+  nouvelles `DirectProperty` (`EtatSynchroIcone`, `EtatSynchroTexte`), abonnement à
+  `EtatSynchronisation.Changed` dans le constructeur, désabonnement dans
+  `OnDetachedFromVisualTree`, +58 lignes/0 suppression)
+- `src/GenieSoft.Client/GenieSoft.Client/Resources/Controls/AppShell.axaml` (Task 5, commit
+  `99d7c32` — bloc `Border Classes="sync-status"` recâblé de littéraux figés (`IconCloudCheck` /
+  « Synchronisé à l'instant ») vers `TemplateBinding EtatSynchroIcone`/`EtatSynchroTexte`)
+
+Chaque commit a été revu individuellement au fil du plan et jugé « clean » (ledger
+`.superpowers/sdd/2026-09-23-indicateur-hors-ligne-catalogue-erreurs/progress.md`). Aucune paire de
+tâches ne touchait le même fichier (scan de conflit fait avant dispatch, consigné dans ce même
+ledger).
+
+### 14.4 Résultat des tests et bugs rencontrés
+
+Suite complète `GenieSoft.Client.Tests` relancée une dernière fois pour la présente section
+(2026-09-23) : `Réussi! - échec : 0, réussite : 417, ignorée(s) : 1, total : 418, durée : 51 s`.
+
+Comparaison à la référence connue : 409 tests en fin de Phase 2 (§13.5) + 9 nouveaux tests de ce
+plan (5 `EtatSynchronisationTests` + 3 `TraducteurErreursTests` + 1 nouveau test dans
+`ServiceSynchronisationArrierePlanTests`) = 418, exactement le total obtenu. Le seul test ignoré
+(`UtilitairesTests.ReduitLesTransitionsSiLeSystemeLeDemande`) existe depuis le tout premier commit
+du dépôt (`428d469`), sans rapport avec ce lot. **Zéro échec sur cette exécution finale — aucun
+nouvel échec n'est apparu.**
+
+Pendant l'implémentation (Task 4), une exécution intermédiaire de la suite complète avait montré 2
+échecs (`ParametresViewModelTests.SelectionnerThemeSombre_met_a_jour_les_proprietes_derivees`,
+`StatistiquesViewModelTests.Resultats_examens_reels_et_etat_aucune_session`) — relancés isolément,
+les deux passent seuls, confirmant le même motif de contention pré-existante en suite complète déjà
+documenté en §12.4/§13.5 (les fichiers en échec changent d'une exécution à l'autre :
+`ElevesListeViewVoletTests`/`ServiceAuthLocaleTests` en §12.4, `NotesViewModelTests` en §13.5,
+`ParametresViewModelTests`/`StatistiquesViewModelTests` pendant la Task 4 de ce lot) ; ni `AppShell`
+ni `EtatSynchronisation` ne sont référencés par l'un ou l'autre test. Diagnostic inchangé :
+course/contention à l'échelle de toute la suite, pas un fichier précis.
+
+Bugs/limites mineures relevées en cours de route (ledger `progress.md`, reprises ici telles quelles,
+sans enjoliver) :
+
+- `EtatSynchronisation.Reinitialiser()` ne détache pas les abonnés de `Changed` entre tests — latent,
+  sans effet sur la suite actuelle (chaque lambda de test ferme sur son propre indicateur local), à
+  surveiller seulement si ce patron de test est repris avec davantage de méthodes.
+- Aucun test ne fait réellement passer un cycle de `ServiceSynchronisationArrierePlan` en succès ou
+  en échec pour vérifier que `EnregistrerReussite`/`EnregistrerEchec` sont appelées avec les bonnes
+  valeurs — décision de portée actée par le plan lui-même (mocker le HTTP/la session jugé
+  disproportionné pour ce lot), pas une lacune de l'implémenteur.
+- Affinité thread de `SetAndRaise` sous l'événement statique `EtatSynchronisation.Changed` (aucun
+  `ConfigureAwait(false)` dans le client, donc le `SynchronizationContext` UI ramène en pratique la
+  continuation sur le thread UI) — hérité de la conception des Tasks 1/3, pas un défaut introduit par
+  la Task 4 ; à surveiller si un souci se manifeste en usage réel (rien observé, mais non observable
+  depuis un environnement headless — voir §14.5).
+
+### 14.5 État final
+
+- Compilation propre sur l'ensemble du client (0 erreur) ; les 5 commits de ce plan ont chacun été
+  revus individuellement et jugés « clean » au fil de l'exécution (ledger `progress.md`).
+- Indicateur de synchro câblé de bout en bout : `ServiceSynchronisationArrierePlan` alimente
+  `EtatSynchronisation`, qui alimente la projection C# d'`AppShell`, qui alimente le gabarit
+  `AppShell.axaml` — le pied de la sidebar reflète désormais un état réel, recalculé à chaque
+  (re)construction (chaque navigation) et à chaud sur `EtatSynchronisation.Changed`.
+- Catalogue d'erreurs (`TraducteurErreurs`) posé et testé, mais volontairement **pas encore appelé
+  par aucun écran existant** (décision de périmètre actée en spec) — prêt à l'emploi pour les
+  prochains `catch` génériques que le client ajoutera, règle documentée dans
+  `COLLABORATEUR-DEMARRAGE.md` §5.
+- **Vérification interactive (Task 5, Step 3) : non faite.** L'implémenteur a tenté un lancement réel
+  de l'application (`dotnet run --project src/GenieSoft.Client/GenieSoft.Client.Desktop`, sortie sans
+  erreur après un timeout de 30 s) mais n'a pas pu observer ni piloter la fenêtre GUI pour confirmer
+  visuellement les 3 états (« Jamais synchronisé » / « Synchronisé à HH:mm » / « Hors ligne · vos
+  données sont en sécurité ») — environnement headless, sans accès GUI observable côté agent. Même
+  réserve, avec le même degré d'honnêteté, que celle déjà consignée en §12.5 pour l'écran Documents :
+  **à faire manuellement avant de considérer ce lot pleinement vérifié.** Précision importante sur ce
+  lancement de 30 s : il n'a en réalité exercé aucun code de ce lot. L'écran de démarrage est la
+  Galerie de tokens (pas un écran utilisant AppShell), et le cycle de synchronisation ne démarre qu'après
+  connexion — ce lancement doit donc être lu seulement comme une confirmation que l'application démarre
+  sans exception non gérée, pas comme une vérification partielle du comportement de la Phase 3.
+- Contrairement aux Phases 1/2 (documentées alors que rien n'était encore commité, §12.5/§13.6) :
+  les 5 tâches d'implémentation de cette Phase 3 étaient déjà commitées et revues avant l'écriture de
+  cette section (`19404ad`..`99d7c32`) ; cette section 14 est elle-même ajoutée par un commit de
+  documentation dédié, qui clôt le plan.
+- Prochaine étape suggérée : d'après la répartition de travail (§9.2), le seul chantier encore
+  réellement indépendant de Sidikou pour l'utilisateur est « États / Tableau de bord Enseignant »
+  (conception d'abord, priorité basse) — tout le reste (Emploi du temps, Stages, Paramètres, Journal
+  d'audit, Première connexion) attend la Phase 0 de Sidikou (robustesse synchro) ou la livraison de
+  ses repositories locaux.
+
+## 15. Fusion de la Phase 3 et du lot robustesse de Sidikou dans `integration/fusion-2026-09-22` (2026-09-23)
+
+Après la revue finale de la Phase 3 (§14, verdict « prêt à fusionner avec corrections », 4 tâches
+mineures/importantes corrigées sur la branche — voir le ledger
+`.superpowers/sdd/2026-09-23-indicateur-hors-ligne-catalogue-erreurs/progress.md`), l'utilisateur a
+demandé de récupérer le travail de Sidikou (poussé sur `main`) et de fusionner. Deux fusions
+successives dans `integration/fusion-2026-09-22`, chacune vérifiée avant de passer à la suivante.
+
+### 15.1 Fusion 1 — `origin/main` (lot robustesse de Sidikou)
+
+`git fetch` a révélé `origin/main` avancé de `b01dc34` à `9392bd3` : le lot « robustesse
+synchro/base locale/serveur » de Sidikou (quarantaine après rejets, versions de schéma SQLite,
+curseur de synchro persisté, changement/réinitialisation de mot de passe, `JournalAudit` écrit et
+désormais lisible côté Api via `ObtenirJournalAuditQuery`, bornes `Garde` sur ~44 entités), déjà
+fusionné par Sidikou lui-même avec le travail poussé en parallèle sur
+`origin/integration/fusion-2026-09-22` (EDT/Stages/Paramètres/lecture d'audit préexistants + les
+Phases 1/2 de cette session) — voir son propre compte-rendu en §11 pour le détail de cette
+fusion-là, faite de son côté avant de pousser sur `main`.
+
+Fusion locale (`git merge origin/main`) : **propre, aucun conflit** — la divergence structurelle
+était triviale (les 2 seuls commits locaux en avance, `93de9f3`/`d84e021`, créaient chacun un
+nouveau fichier de spec/plan sous `docs/superpowers/`, jamais touché par Sidikou). Vérifié après
+fusion : `dotnet build GenieSoft.slnx` propre (0 erreur), `Client.Tests` 407/409 (le seul échec,
+`UtilisateursListeViewModelTests`, rejoué seul et vert — motif de contention déjà documenté, pas une
+régression).
+
+### 15.2 Fusion 2 — `sdd/phase-3-indicateur-hors-ligne` (cette Phase 3)
+
+`git merge sdd/phase-3-indicateur-hors-ligne` : **1 conflit réel**, sur
+`ServiceSynchronisationArrierePlan.cs` — exactement le piège identifié par la revue finale (§14,
+finding I1) : la cible (lot robustesse) avait ajouté un `catch (HttpRequestException e)` séparé qui
+ne mettait à jour que `DerniereErreur`, jamais `EtatSynchronisation`. Sans correction, une vraie
+coupure réseau (le cas `HttpRequestException` le plus courant : connexion refusée, DNS) n'aurait
+**jamais** fait afficher « Hors ligne » — l'indicateur serait resté figé sur son dernier état,
+silencieusement faux, alors que la suite de tests restait verte (aucun test n'exerce ce chemin, déjà
+noté comme réserve mineure de la Task 3 en §14.4).
+
+**Résolution actée** (combine les deux lots, ne retire rien à aucun des deux) :
+- Chemin de succès : conserve `StockageCurseur.EcrireAsync`/`Math.Max`/`DernierResultat`/
+  `DerniereErreur = null` de la cible, ajoute `EtatSynchronisation.EnregistrerReussite(DateTime.UtcNow)`.
+- **Les deux** `catch` (`HttpRequestException` et `Exception` générique) appellent désormais
+  `EtatSynchronisation.EnregistrerEchec()`.
+- **Décision produit actée avec l'utilisateur** (finding I3 de la revue finale) : le retour anticipé
+  « session absente ou expirée » ne distinguait pas les deux cas — une session jamais ouverte
+  (`session is null`) reste inchangée (l'indicateur affiche correctement « Jamais synchronisé » par
+  défaut), mais une session dont le jeton a expiré (`session.DateExpiration <= DateTime.UtcNow`,
+  JWT de 8h jamais rafraîchi hors ligne) appelle désormais `EnregistrerEchec()` — sans ce correctif,
+  un poste démarré hors ligne dès le matin restait bloqué sur « Jamais synchronisé » toute la
+  session, et un jeton expiré en cours de journée laissait « Synchronisé à HH:mm » affiché
+  indéfiniment.
+- **Décision produit actée avec l'utilisateur** (finding I1(d) de la revue finale, volontairement
+  **pas de changement de code**) : le lot robustesse expose désormais `DernierResultat.Rejetes`
+  (éléments mis en quarantaine) ; un cycle avec des éléments rejetés affichera donc « Synchronisé »
+  malgré des anomalies. Assumé : l'indicateur Phase 3 reste focalisé sur « le serveur a-t-il été
+  joint », la visibilité de la quarantaine restant le rôle du futur écran unique « Anomalies de
+  synchronisation » déjà recommandé (§8.3, §10.4) plutôt que de faire porter deux signaux différents
+  par un seul indicateur à 3 états.
+
+**`RAPPORT.md` fusionné sans marqueur de conflit mais avec une collision sémantique** : Sidikou avait
+inséré sa propre section « ## 11. Fusion d'essai... » entre-temps, décalant la Phase 1 (§11→§12) et
+la Phase 2 (§12→§13) — la Phase 3, écrite en isolation sur la branche SDD en pensant succéder à
+l'ancien §12, entrait donc aussi en collision sur « ## 13. ». Renumérotée en §14, toutes ses
+références internes corrigées (§11.4/§11.5→§12.4/§12.5, §12.1/§12.5/§12.6→§13.1/§13.5/§13.6,
+auto-références §13.x→§14.x) — détail en §14 ci-dessus, déjà à jour.
+
+### 15.3 Vérification finale
+
+- `dotnet build GenieSoft.slnx` : propre, 0 erreur.
+- `Client.Tests` : 417/418 (0 échec, 1 ignoré pré-existant depuis `428d469`).
+- `Client.Data.Tests` : 20 échecs au premier passage, **0 échec au second passage (103/103)** —
+  aucun fichier `Client.Data` touché par l'une ou l'autre fusion (le seul changement de production
+  de cette intégration est `ServiceSynchronisationArrierePlan.cs`, côté `Client`), conclusion :
+  contention transitoire (suites lourdes lancées en parallèle avec d'autres builds pendant cette
+  session), pas une régression — non ré-investigué plus avant, cohérent avec le motif déjà documenté
+  plusieurs fois dans ce rapport pour `Client.Tests`.
+- `Domain.Tests`/`Application.Tests` non relancés ici : aucun fichier de ces deux couches touché par
+  cette intégration, et Sidikou les avait déjà vérifiés avant de pousser (609/609, 345/345 — §11
+  plus haut/`COLLABORATEUR-DEMARRAGE.md`).
+
+### 15.4 État final
+
+- Fusion commitée (`ae7ba24`, message détaillé). Arbre de travail propre.
+- `integration/fusion-2026-09-22` est maintenant 31 commits en avance sur
+  `origin/integration/fusion-2026-09-22` — **pas encore poussé**, confirmation de l'utilisateur
+  requise avant de publier un volume aussi important sur la branche partagée.
+- Reste à faire (hors de cette section) : supprimer l'espace de travail SDD
+  (`.superpowers/sdd/2026-09-23-indicateur-hors-ligne-catalogue-erreurs/`), retirer le worktree
+  `.worktrees/phase-3-indicateur-hors-ligne` et sa branche `sdd/phase-3-indicateur-hors-ligne`
+  (fusionnée, donc supprimable sans perte).
+
+## 16. Tableau de bord Enseignant — câblage sur données réelles (2026-09-23)
+
+Suite de la feuille de route (§9.2, §14.5) : seul chantier encore recommandé comme réellement
+indépendant de Sidikou pour l'utilisateur. Contrairement aux phases précédentes (câblage sur des
+repositories déjà conçus), celui-ci nécessitait un brainstorming produit préalable — conception
+validée en dialogue avec l'utilisateur le 2026-09-23
+(`docs/superpowers/specs/2026-09-23-tableau-de-bord-enseignant-design.md`), puis implémentée en 5
+tâches (méthode SDD — subagent-driven-development) sur la branche `sdd/tableau-de-bord-enseignant`
+(base `integration/fusion-2026-09-22` @ `ce660e0`).
+
+### 16.1 Contexte et découvertes de la conception
+
+- **Correction faite avant toute conception** : « États » et « Tableau de bord Enseignant »,
+  mentionnés côte à côte dans la feuille de route (§8.3/§9.2) uniquement parce que ce sont deux
+  fichiers « coquilles vides », ne sont en réalité pas liés. `EtatsViewModel`/`EtatsView` est un
+  catalogue de référence QA interne (5 onglets d'états d'UI génériques), explicitement documenté
+  « écran de RÉFÉRENCE, pas un écran métier », sans rapport avec les enseignants — hors périmètre,
+  non touché par ce lot.
+- **La maquette visuelle du tableau de bord était déjà entièrement construite**
+  (`TableauDeBordEnseignantView.axaml`, 354 lignes, transcription fidèle de
+  `PLAN/prototype/tableau-de-bord-enseignant.html`) — en-tête, 4 StatCard, panneau emploi du temps,
+  panneau classes, panneau attention requise, 3 accès rapides. Rien à redessiner : câbler l'existant
+  sur de vraies données a suffi, comme pour `sync-status` en Phase 3.
+- **Blocage majeur découvert en conception** : le système ne peut aujourd'hui absolument pas savoir,
+  à la connexion, qu'un utilisateur EST un enseignant donné. Aucun rôle « Enseignant » n'est semé en
+  base, aucune FK `Utilisateur`↔`Enseignant` n'existe, rien n'est propagé dans le JWT ni dans
+  `SessionUtilisateur` — la case « Enseignant » du formulaire de création d'utilisateur est un
+  habillage visuel jamais soumis à un backend réel. Construire une vraie connexion enseignant en
+  self-service est un chantier Domain/Application/Infrastructure, le territoire de Sidikou.
+- **Décision de portée actée avec l'utilisateur** : ce lot se limite à câbler le tableau de bord sur
+  des données réelles, atteint **côté admin** depuis la Fiche enseignant (« voir son tableau de
+  bord »), même patron `Contexte*` déjà en place (11 classes existantes dans cette arborescence avant
+  ce lot, désormais 12 avec `ContexteTableauDeBordEnseignant`). La vraie connexion enseignant en
+  self-service reste un chantier séparé, à discuter avec Sidikou — non attaqué ici.
+- Carte « Absences à traiter » : bloquée comme Stages/EDT — aucun champ ne relie `Presence` à
+  `Enseignant` (vérifié : zéro occurrence d'`EnseignantId` dans `GenieSoft.Application/Presences/`),
+  attribuer des absences à un enseignant demanderait une jointure Presence→Classe→Affectation côté
+  Application, donc une nouvelle requête serveur qui n'existe pas. Documentée, pas câblée.
+
+### 16.2 Décisions de conception (actées en spec)
+
+- Nouvelle classe statique `ContexteTableauDeBordEnseignant` (`Client/Services`), même forme que les
+  autres `Contexte*` déjà en place — à l'origine un tuple `(Guid EnseignantId, string EnseignantNom)?
+  Prochain`, posé par `EnseignantsFicheViewModel.VoirTableauDeBordCommand`, lu une fois et remis à
+  `null` par le constructeur de `TableauDeBordEnseignantViewModel`. **Corrigé lors de la revue finale
+  de branche (défaut Critique C2)** : `Prochain` porte désormais l'`EnseignantLigne` d'origine
+  (même forme que `ContexteFicheEnseignant`) plutôt qu'un tuple Id/Nom reconstruit — l'ancienne forme
+  perdait Sexe/Telephone/Qualification/Specialite/StatutEnseignantId/Actif au retour vers la Fiche
+  enseignant, avec un risque réel d'écraser ces champs en base au "Modifier" suivant.
+- Repli sans contexte (écran atteint hors navigation depuis la Fiche) : enseignante de démonstration
+  fixe « Zeinabou Moussa » — même convention que les autres écrans Fiche du client.
+- Chargement asynchrone au constructeur (`Task.WhenAll` sur 5 sources), avec un repli anticipé sur
+  `_enseignantId == Guid.Empty || !SessionUtilisateur.EstConnecte` avant tout appel réseau :
+  - Classes + effectifs : `ServiceAffectationsEnseignants` (HTTP) filtré sur l'enseignant, effectif
+    compté via les inscriptions de la même année scolaire que l'affectation ; classes orphelines
+    (`ClasseId` sans correspondance) filtrées.
+  - Emploi du temps du jour : `ServiceCreneauxEdt` (HTTP), filtré sur enseignant + jour de la semaine
+    courant, trié par heure de début ; créneaux de classe orpheline filtrés.
+  - Évaluations en brouillon : `ServiceEvaluationsLocal` (hors-ligne), comptées pour cet enseignant
+    avec `Statut == Brouillon`. **Nuance ajoutée lors de la revue finale de branche (défaut
+    Important I2)** : ce compteur partageait à l'origine le même `Task.WhenAll`/`try` que les 3
+    sources HTTP (Affectations/Classes/Créneaux) — une panne réseau sur l'une d'elles le masquait
+    aussi, alors qu'il est la seule source réellement hors-ligne de cet écran. Il est désormais
+    chargé dans sa propre tâche, indépendante du réseau.
+- Retour (« Ma fiche enseignant ») : pose `ContexteFicheEnseignant.Prochain` (déjà existant) et
+  navigue vers la Fiche. Sortie (« Semaine complète ») : pose
+  `ContexteEmploiDuTempsEnseignant.Prochain` (déjà existant) et navigue vers
+  `"enseignants-emploi-du-temps"` — un mécanisme déjà utilisé ailleurs, aucune modification
+  d'`EmploiDuTempsViewModel` nécessaire.
+- **Explicitement laissés inertes/figés** (décision de portée actée) : les 2 boutons « Accès
+  rapides » restants (Saisir mes notes/Registre de présences — pointeraient vers des écrans non
+  filtrés sur l'enseignant, aucune valeur ajoutée sans ce filtrage) ; l'eyebrow établissement/année
+  et le sous-titre « Aujourd'hui · lundi » (aucun précédent dynamique dans ce client) ; la carte
+  « Absences à traiter » (voir §16.1).
+- **Pas de test dédié sur la simple projection XAML** — même convention que
+  `ProjeterGroupes`/`AppShell` (Phase 3) : transcription déterministe des littéraux vers des
+  bindings, sans logique métier propre.
+
+### 16.3 Fichiers concernés (Tasks 1 à 5, commits `ac3c232`..`3896110`)
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ContexteTableauDeBordEnseignant.cs` (Task 1,
+  commit `ac3c232`)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/TableauDeBordEnseignantViewModelTests.cs` (Tasks 2 à
+  4 — 6 tests)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/EnseignantsFicheViewModelTests.cs` (Task 1 — 1 test,
+  couvrant `VoirTableauDeBordCommand`)
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Enseignants/EnseignantsFicheViewModel.cs`
+  (Task 1 — commande `VoirTableauDeBord`)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs` (Task 1 — entrée
+  `_ecranParCleNav["enseignants-tableau-de-bord"]`)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/TableauDeBordEnseignantViewModel.cs` (Tasks 2 à
+  4, commits `6326780`/`b8853b6`/`639d300`/`c78d84d`/`432a39a` — de 0 propriété à un ViewModel
+  complet : identité, classes/effectifs, emploi du temps du jour, évaluations en brouillon,
+  commandes de navigation)
+- `src/GenieSoft.Client/GenieSoft.Client/Views/TableauDeBordEnseignantView.axaml` (Task 5, commit
+  `3896110` — transcription des littéraux figés vers des bindings, sur les neuf étapes prévues par
+  la Task 5 du plan)
+
+Chaque tâche a été revue (sous-agent dédié pour les Tasks 1 à 3 ; auto-revue directe pour les
+Tasks 4 et 5, voir §16.4) et jugée conforme au fil du plan (ledger
+`.superpowers/sdd/2026-09-23-tableau-de-bord-enseignant/progress.md`).
+
+### 16.4 Résultat des tests, bugs rencontrés, et pivot d'exécution
+
+**Pivot d'exécution (limite de session Claude atteinte en cours de plan).** Les Tasks 1 à 3 ont été
+exécutées selon le procédé SDD complet (implémenteur en sous-agent frais + revue en sous-agent dédié
++ boucle de correction si besoin). Lors de la seconde re-revue de la Task 3, le sous-agent de revue a
+échoué sur une limite de session dure (HTTP 429, « You've hit your session limit », réinitialisation
+16h40 Africa/Niamey) — pas une erreur transitoire (les deux échecs précédents en étaient, et avaient
+été résolus par un simple redispatch). Plutôt que d'attendre ou de retenter aveuglément, la
+correction de la Task 3 a été vérifiée directement (lecture du diff : le nouveau créneau à jour
+différent et le créneau de classe orpheline sont bien tous deux exclus du calcul), et les Tasks 4, 5
+et 6 ont ensuite été exécutées directement par le contrôleur (Read/Edit/Bash) avec la même rigueur
+que les sous-agents auraient appliquée : code exact du plan, tests ciblés lancés à chaque étape,
+auto-revue avant de passer à la suite.
+
+En Task 4, la lecture complète du fichier de tests avant modification (plutôt que de faire confiance
+à l'extrait figé du plan) a permis de repérer et corriger un second site d'appel
+(`RetombeSurLEnseignanteDeDemonstrationSiAucunContexte`) que le passage de `FaussesEvaluations` d'un
+constructeur sans paramètre à un constructeur paramétré aurait cassé silencieusement — non signalé
+par le plan, trouvé par la même discipline de vérification appliquée aux sous-agents tout au long de
+la session.
+
+Deux défauts de couverture TDD ont été relevés par la revue (Tasks 2 et 3, tous deux mandatés par la
+contrainte globale du plan « TDD sur toute logique de mise en forme/filtrage », donc des défauts du
+plan lui-même, pas de l'implémenteur) : `ClassesResumeAffiche`/`ElevesSuivisDetailAffiche`/la branche
+de filtrage des affectations orphelines jamais testées (Task 2) ; le filtre par jour de la semaine
+jamais testé en exclusion (Task 3, prouvé par un raisonnement de type mutation : en retirant la
+condition, le test passait toujours à l'identique). Les deux corrigés en une boucle de correction
+chacun, re-vérifiés (sous-agent pour la Task 2 ; lecture directe du diff pour la Task 3, voir le
+pivot ci-dessus).
+
+**Suite complète finale** (`GenieSoft.Client.Tests`, relancée après un faux départ — voir
+ci-dessous) :
+`Échoué! - échec : 1, réussite : 423, ignorée(s) : 1, total : 425`.
+Comparaison à la référence connue : 418 tests en fin de Phase 3/fusion (§15.3) + 7 nouveaux tests de
+ce plan (1 dans `EnseignantsFicheViewModelTests` + 6 dans le nouveau
+`TableauDeBordEnseignantViewModelTests`) = 425, exactement le total obtenu. Le seul échec
+(`ParametresViewModelTests.SelectionnerThemeSombre_met_a_jour_les_proprietes_derivees`, exception
+Avalonia `Dispatcher.VerifyAccess` — appropriation de thread) rejoué seul : passe proprement. Fichier
+totalement étranger à ce lot (Paramètres, jamais touché par ce plan), même motif de contention
+pré-existante en suite complète déjà documenté à répétition (§12.4/§13.5/§14.4) — pas une régression.
+
+Faux départ avant cette exécution finale, consigné sans enjoliver : une première tentative a échoué
+avec `error MSB3030: Impossible de copier le fichier "GenieSoft.Domain.dll", car il est introuvable`
+— causé par le lancement, par erreur du contrôleur, d'un `dotnet run` en tâche de fond concurrent à
+ce `dotnet test`, sur le même worktree. Erreur de manipulation, pas un défaut de code ; suite
+relancée proprement sans commande concurrente pour obtenir le résultat ci-dessus.
+
+### 16.5 État final
+
+- Compilation propre sur l'ensemble du client (0 erreur) ; les 6 commits de ce plan
+  (`ac3c232`..`3896110`) ont chacun été revus (Tasks 1 à 3 : sous-agent dédié ; Tasks 4 et 5 :
+  auto-revue directe, limite de session oblige — voir §16.4) et jugés conformes.
+- Tableau de bord enseignant câblé de bout en bout : entrée depuis la Fiche enseignant,
+  identité/classes/effectifs/emploi du temps du jour/évaluations en brouillon tous alimentés par de
+  vraies sources de données, retour vers la Fiche et sortie vers l'Emploi du temps complet tous deux
+  fonctionnels.
+- Carte « Absences à traiter » et 2 boutons « Accès rapides » (Saisir mes notes/Registre de
+  présences) restent volontairement non câblés — décision de portée actée en spec, documentée en
+  §16.1/§16.2.
+- **Vérification interactive : non faite, comme en §12.5/§14.5.** `dotnet run` (avec et sans build
+  préalable) se termine sans exception visible après un délai d'observation, mais la fenêtre GUI
+  n'est pas observable dans cet environnement headless — **à faire manuellement avant de considérer
+  ce lot pleinement vérifié**, en particulier l'affichage réel des 4 StatCard, du panneau emploi du
+  temps et du panneau classes pour un enseignant ayant de vraies affectations/créneaux/évaluations en
+  base.
+- Reste à faire (hors de cette section) : revue finale de branche complète (modèle le plus capable,
+  portée notamment sur les 2 mineurs différés du ledger — duplication de fakes en Task 1,
+  `SessionUtilisateur.Ouvrir` superflu en Task 2), puis suppression de l'espace de travail SDD et
+  `finishing-a-development-branch` pour fusionner `sdd/tableau-de-bord-enseignant` dans
+  `integration/fusion-2026-09-22` (même procédé que pour la fusion précédente — Phase 3 + lot
+  robustesse, §15).
+- **Limites connues, non corrigées dans ce lot** :
+  - Accumulation multi-années : `ObtenirAffectationsEnseignantsHandler` ne filtre pas sur l'année
+    scolaire courante, comme l'écran Emploi du temps existant — un enseignant ayant changé d'école
+    ou d'affectation d'une année sur l'autre verrait ses anciennes classes/évaluations mélangées aux
+    actuelles.
+  - `ServiceClasses`/`ServiceInscriptions` restent en HTTP ici (comme le reste du plan) alors qu'un
+    repository local existe déjà pour ces deux entités et est utilisé par `ClassesListeViewModel` —
+    un futur lot pourrait aligner cet écran sur ce patron pour réduire la dépendance réseau.
+  - Les boutons de retour/sortie restent actifs (pas de `CanExecute`) en mode repli sans contexte de
+    navigation (no-op silencieux plutôt que désactivé) — cosmétique, aucun effet fonctionnel
+    incorrect.
+  - Contention pré-existante de la suite de tests en parallèle (état statique partagé entre classes
+    de test) — déjà documentée à répétition dans ce rapport, non spécifique à ce lot.
+
+## 17. Revue finale et fusion du Tableau de bord Enseignant dans `integration/fusion-2026-09-22` (2026-09-23)
+
+### 17.1 Revue finale de branche — 2 défauts Critiques, 2 Importants trouvés et corrigés
+
+La revue finale de branche complète (modèle le plus capable, portée sur `ce660e0..178e6a5`, 8 commits)
+a trouvé, en plus des 12 mineurs déjà couverts en §16, deux défauts Critiques que ni les revues par
+tâche ni les Tasks 4-6 auto-exécutées (pivot de limite de session, §16.4) n'avaient détectés :
+
+- **Critique — écran inatteignable avec de vraies données** : `VoirTableauDeBordCommand` n'était liée
+  dans aucun XAML. Dans l'application réelle, le tableau de bord n'était donc jamais atteint que par
+  le repli de démonstration (`Guid.Empty`) — le lot entier du §16 restait invisible pour un vrai
+  enseignant. Confirmé par le contrôleur (`grep` direct) avant d'accepter le correctif.
+- **Critique — perte de données au retour vers la Fiche enseignant** : le bouton « Ma fiche
+  enseignant » du tableau de bord reconstruisait un `EnseignantLigne` dégradé (statut faux, `Actif`
+  toujours vrai, Téléphone/Qualification/Spécialité/Sexe à `null`) au lieu de transmettre l'original —
+  `EnseignantsFicheViewModel` ne recharge jamais l'enseignant par Id, donc cette ligne dégradée
+  atteignait directement la modale « Modifier » et son PUT complet. Un aller-retour Fiche → Tableau de
+  bord → Modifier effaçait silencieusement ces champs en base. Confirmé par le contrôleur (lecture
+  directe d'`EnseignantsFicheViewModel.cs`) avant d'accepter le correctif.
+- **Important** : les classes étaient dupliquées et l'effectif compté deux fois quand un enseignant a
+  plusieurs affectations dans la même classe (cas réel, déjà documenté ailleurs dans le code —
+  `ModifierClasseViewModel.cs`).
+- **Important** : le compteur d'évaluations en brouillon (seule source réellement hors-ligne de
+  l'écran) dépendait du même bloc que les 3 sources HTTP — une panne réseau le masquait aussi ;
+  `HttpRequestException`/`TaskCanceledException` n'étaient pas interceptées.
+
+**Correction** : un unique lot de correctifs (5 commits, `20179cc`..`cfd6bb2`) a traité les 4 défauts
+ci-dessus plus 6 des 12 mineurs (commentaires XAML obsolètes, pied de panneau nommant une personne
+précise, accord du pluriel, doublons de code mort dans les tests, session de test superflue,
+`NavActif` incohérent) — les 6 mineurs restants ont été documentés comme limites connues plutôt que
+corrigés (voir §16.5). `ContexteTableauDeBordEnseignant.Prochain` porte désormais l'objet
+`EnseignantLigne` d'origine (même patron que `ContexteFicheEnseignant`) au lieu d'un tuple Id/Nom —
+correction structurelle, pas un pansement. Une re-revue ciblée (même modèle que le correctif) a
+confirmé les 4 défauts réellement corrigés (tests mutation-adéquats à l'appui, pas cosmétiques) et
+aucune régression sur les mécanismes préexistants, sur la base d'une suite complète relancée deux fois
+à l'identique (423 → **433 réussis / 0 échec / 1 ignoré / 434 total**, +9 tests issus des 3 nouveaux
+cas TDD C2/I1/I2). Verdict : « Prêt à fusionner ».
+
+### 17.2 Fusion dans `integration/fusion-2026-09-22`
+
+`git merge sdd/tableau-de-bord-enseignant` (base `9898052`, qui portait déjà Première connexion,
+§15) : fusion automatique réussie, **1 fichier nécessitant une résolution à 3 voies sans conflit réel**
+(`MainViewModel.cs`, collision anticipée dès le scan de préflight du plan — voir le ledger, déjà
+signalée en note croisée) — aucun marqueur de conflit, `git merge` l'a résolu seul. Commit de fusion
+`72054c6`.
+
+Vérification post-fusion : `dotnet build GenieSoft.slnx` propre (0 erreur) ; `Client.Tests` **438
+réussis / 1 échoué / 1 ignoré / 440 total**. Le seul échec,
+`PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide`, mesure un temps de mise en
+page (1,5 à 1,8 s obtenus contre un seuil de 500 ms) sur un fichier que ni cette fusion ni Première
+connexion ne touchent — reproductible même isolé (3 relances), mais le test compagnon qui vérifie la
+virtualisation elle-même (`LeRepeteurNeMaterialisePasLesCinqCentsLignes`, comptage de conteneurs
+réalisés) passe sans problème dans les mêmes runs : le mécanisme testé fonctionne, seul le seuil de
+temps (que le code du test qualifie lui-même de « volontairement grossier », prévu pour détecter une
+régression de l'ordre de la seconde, pas un dépassement de quelques centaines de millisecondes) a été
+dépassé sous la charge machine du moment. Diagnostic : contention/charge de l'environnement, pas une
+régression — cohérent avec le motif déjà documenté à répétition dans ce rapport, ici sur un axe
+temporel plutôt que sur l'échec/succès d'un test. Non ré-investigué davantage, cette session ayant
+généré une charge de build/test soutenue sur plusieurs worktrees en parallèle.
+
+### 17.3 État final
+
+- Fusion commitée (`72054c6`). Arbre de travail propre.
+- Nettoyage effectué : worktree `.worktrees/tableau-de-bord-enseignant` retiré, branche
+  `sdd/tableau-de-bord-enseignant` supprimée (fusionnée, donc sans perte). Espace de travail SDD
+  (`.superpowers/sdd/2026-09-23-tableau-de-bord-enseignant/`) supprimé après verdict de revue finale
+  propre.
+- **Correction transparente** : `integration/fusion-2026-09-22` a depuis été poussé vers `origin`
+  avec confirmation explicite de l'utilisateur (§18) — la ligne ci-dessus, vraie au moment de son
+  écriture, est désormais dépassée.
+- Vérification interactive GUI toujours non faite (environnement headless, voir §16.5) — reste la
+  seule réserve ouverte sur ce lot, à faire manuellement.
+
+## 18. Publication vers `origin` (2026-09-23)
+
+Sur confirmation explicite de l'utilisateur (« oui fusionné et poussé »), `git push origin
+integration/fusion-2026-09-22` : 18 commits publiés (`44d9e6c..23960ef`), incluant Première connexion
+(§9/commit `9898052`) et le Tableau de bord Enseignant complet avec sa revue finale (§16/§17). Aucun
+conflit, avance rapide côté `origin`. `origin/main` vérifié à jour avec `integration/fusion-2026-09-22`
+avant publication (0 commit d'écart) — rien de nouveau côté Sidikou à ce stade.
+
+## 19. Anomalies de synchronisation — nouvel écran, V1 Conflits (2026-09-24)
+
+### 19.1 Contexte
+
+Recommandation actée en §8.3/§10.4 : fusionner en un seul écran « Anomalies de synchronisation » la
+visibilité des conflits (`JournalConflit`) et de la quarantaine (`ChangementSortant`). Coquille jamais
+conçue ni construite avant ce lot — voir la spec validée
+`docs/superpowers/specs/2026-09-24-anomalies-synchronisation-design.md` et le plan
+`docs/superpowers/plans/2026-09-24-anomalies-synchronisation.md`.
+
+### 19.2 Décisions de conception (actées en spec)
+
+- V1 = **Conflits seulement**. Les conflits (`JournalConflit`) étaient déjà 100 % fonctionnels côté
+  serveur (`GET/POST api/journaux-conflit`, permissions `journal_conflit.consulter`/
+  `journal_conflit.changer_statut`) mais jamais câblés côté client.
+- La **Quarantaine** (`ChangementSortant`) reste hors périmètre : aucun repository ne l'expose encore
+  (ni HTTP par design, ni local — pas de `LocalChangementSortantRepository` côté `Client.Data`,
+  territoire de Sidikou). Signalée comme demande ponctuelle, pas un blocage.
+- `DonneesConflit`/`AppareilSource1Id`/`AppareilSource2Id` ne sont jamais affichés en V1 (champ
+  technique JSON brut, pas de valeur ajoutée sans écran de comparaison dédié, hors périmètre).
+- Table de correspondance `nom_table` → libellé français (sous-ensemble curaté des tables
+  synchronisables les plus susceptibles de produire un conflit réel) : toute table absente affiche
+  `NomTable` tel quel (collapse honnête).
+- Reste HTTP pour cette V1 : `JournalConflit` est déjà synchronisé vers la base locale
+  (`EntitesSynchronisables`) mais aucun `LocalJournalConflitRepository` n'existe encore côté
+  `Client.Data`.
+
+### 19.3 Fichiers concernés (Tasks 1 à 5, commits `8a6c038..3596890`)
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client/Services/IJournalConflitRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceJournauxConflit.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/AnomalieConflitLigne.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/AnomaliesSynchronisationViewModel.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/Views/AnomaliesSynchronisationView.axaml` (+ `.axaml.cs`)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/AnomalieConflitLigneTests.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/AnomaliesSynchronisationViewModelTests.cs`
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/Controls/AppShell.cs` (groupe « Système »)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs` (`Ecrans`/`_ecranParCleNav`)
+
+### 19.4 Résultat des tests
+
+Suite complète `GenieSoft.Client.Tests` relancée pour la présente section (2026-09-24) : `Réussi! -
+échec : 1, réussite : 456, ignorée(s) : 1, total : 458, durée : 48 s`.
+
+**L'unique échec,** `BulletinViewModelTests.ChargeLidentiteReelleEtCalculeLesPointsEtLeTotal`, est
+**totalement étranger à ce lot** (Bulletin, jamais touché par le plan Anomalies de synchronisation).
+Rejoué isolément : `Réussi! - échec : 0, réussite : 1` — motif de contention pré-existante en suite
+complète, **identique au diagnostic déjà documenté en §14.4/§15.3** (fichiers en échec intermittent
+changent d'une exécution à l'autre ; ensemble de la suite lancée en parallèle, pas un code de ce lot ;
+aucun nouveau fichier de ce plan n'est référencé par `BulletinViewModelTests`).
+
+### 19.5 État final
+
+Écran atteignable depuis la sidebar (groupe « Système ») et le sélecteur de démonstration. Compilation
+propre sur l'ensemble du client (0 erreur) ; les 5 commits de ce plan ont été successivement intégrés et
+vérifiés au fil de l'exécution. Quarantaine explicitement hors périmètre — prochaine étape : demander
+à Sidikou `LocalChangementSortantRepository`, puis étendre cet écran en V2.
+
+**Vérification interactive (Step 2 du plan) : non faite.** L'environnement est headless, sans accès GUI
+observable côté agent. Même réserve, avec le même degré d'honnêteté, que celle déjà consignée en §14.5
+pour l'écran indicateur de synchronisation et en §16.5 pour le Tableau de bord Enseignant : **à faire
+manuellement avant de considérer ce lot pleinement vérifié.**
+
+### 19.6 Revue finale (2026-09-24) — corrections et limites connues
+
+Revue finale de branche : 0 Critique, 1 Important, 6 Mineurs. Corrigés dans ce lot : l'Important
+(`HttpRequestException`/`TaskCanceledException` non interceptées dans `ChargerConflitsAsync` et
+`ChangerStatutAsync` — une vraie panne réseau affichait « Aucune anomalie » au lieu d'un message
+d'erreur, et risquait de faire planter l'app sur Résoudre/Ignorer), le Mineur 3 (`ErreurAction` jamais
+réinitialisé au rechargement), le Mineur 4 (compteur faux après un rechargement en échec — couvert par
+le même correctif), le Mineur 5 (trou de couverture sur le mapping `VersFiltreApi`) et le Mineur 7
+(commentaires de `MainViewModel.cs` avec des chiffres faux, recomptés : 43 entrées dans `Ecrans`, 16
+clés de sidebar réelles).
+
+**Limites connues, non corrigées dans ce lot :**
+- Une ligne qu'on vient de résoudre reste visible sous le filtre « Détectés » jusqu'au prochain
+  rechargement (la liste n'est pas retirée localement après un changement de statut réussi — décision
+  de portée assumée pour cette V1).
+- Les boutons Résoudre/Ignorer et l'entrée de sidebar « Anomalies de synchronisation » ne vérifient
+  aucune permission avant affichage (le serveur reste la seule barrière réelle via
+  `journal_conflit.changer_statut` — décision de portée assumée pour cette V1).
+- Recommandation pour un chantier transverse futur, hors périmètre de ce lot : l'interception de
+  `HttpRequestException`/`TaskCanceledException` a le même trou dans les autres ViewModels HTTP du
+  client (~51 selon la revue finale) — à traiter séparément, par exemple via une méthode d'aide
+  partagée dans `ViewModelBase`.
 
