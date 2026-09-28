@@ -21,7 +21,7 @@
 
 ## Inventaire exact par fichier (vérifié par grep exhaustif le 2026-09-28)
 
-### Lot A — Documents & Finances
+### Task 1: Lot A — Documents & Finances
 
 **`src/GenieSoft.Client/GenieSoft.Client/ViewModels/Documents/RecuViewModel.cs`** — constructeur parameterless actuel :
 ```csharp
@@ -71,7 +71,7 @@ git commit -m "refactor(client): recâble Reçus/Finances/Bulletins sur le conte
 
 ---
 
-### Lot B — Écrans Fiche (Classes, Enseignants, Matières, Élèves)
+### Task 2: Lot B — Écrans Fiche (Classes, Enseignants, Matières, Élèves)
 
 **`src/GenieSoft.Client/GenieSoft.Client/ViewModels/Classes/ClassesFicheViewModel.cs`** — 5 dépendances ont un Local : `new ServiceClasses()` (`IClasseRepository`), `new ServiceEleves()` (`IEleveRepository`), `new ServiceEnseignants()` (`IEnseignantRepository`), `new ServiceInscriptions()` (`IInscriptionRepository`), `new ServiceMatieres()` (`IMatiereRepository`). `new ServiceAffectationsEnseignants()` (`IAffectationEnseignantRepository`) n'a pas de Local — laisser tel quel.
 
@@ -111,7 +111,7 @@ git commit -m "refactor(client): recâble les 4 écrans Fiche restants sur le co
 
 ---
 
-### Lot C — Emploi du temps (dépendances secondaires du pilote), Examens, Stages, Tableau de bord Enseignant, Statistiques
+### Task 3: Lot C — Emploi du temps (dépendances secondaires du pilote), Examens, Stages, Tableau de bord Enseignant, Statistiques
 
 **`src/GenieSoft.Client/GenieSoft.Client/ViewModels/EmploiDuTemps/EmploiDuTempsViewModel.cs`** — vérifié précisément, deux groupes distincts :
 - Constructeur parameterless (ligne 105-107) : `new ServiceMatieres()`, `new ServiceEnseignants()`, `new ServiceClasses()` — les 3 ont un Local, remplacer par résolution via le conteneur (même patron que `ICreneauEdtRepository` juste au-dessus, déjà migré).
@@ -157,7 +157,7 @@ git commit -m "refactor(client): achève la migration des dépendances secondair
 
 ---
 
-### Lot D — Première connexion
+### Task 4: Lot D — Première connexion
 
 **`src/GenieSoft.Client/GenieSoft.Client/ViewModels/Auth/PremiereConnexionViewModel.cs`** — `new ServiceUtilisateurs()` a un Local (`IUtilisateurRepository`).
 
