@@ -8,6 +8,9 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
 
+using GenieSoft.Client.Composition;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace GenieSoft.Client.ViewModels.Enseignants;
 
 /// <summary>Les 3 positions du segmented control de statut, même idiome que
@@ -156,7 +159,7 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
         }
     }
 
-    public EnseignantsListeViewModel() : this(new ServiceEnseignantsLocal(), new ServiceStatutsEnseignantsLocal())
+    public EnseignantsListeViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IStatutEnseignantRepository>())
     {
     }
 

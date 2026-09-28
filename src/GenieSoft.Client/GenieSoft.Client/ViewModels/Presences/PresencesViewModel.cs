@@ -10,6 +10,9 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Eleves;
 
+using GenieSoft.Client.Composition;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace GenieSoft.Client.ViewModels.Presences;
 
 /// <summary>
@@ -178,7 +181,7 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
     /// SQLite local pour ce domaine — écart connu (voir la même remarque sur
     /// FinancesViewModel).</summary>
     public PresencesViewModel()
-        : this(new ServiceClassesLocal(), new ServiceElevesLocal(), new ServiceInscriptionsLocal(), new ServicePresencesLocal(), new ServiceMotifsAbsence())
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPresenceRepository>(), new ServiceMotifsAbsence())
     {
     }
 

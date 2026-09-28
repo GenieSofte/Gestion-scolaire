@@ -11,6 +11,9 @@ using GenieSoft.Client.Services;
 using GenieSoft.Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
+using GenieSoft.Client.Composition;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace GenieSoft.Client.ViewModels.Eleves;
 
 /// <summary>
@@ -174,7 +177,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase
 
     private void MarquerModifie() => StatutFormulaire = "Modifications non enregistrées";
 
-    public ElevesNouveauViewModel() : this(new ServiceElevesLocal(), new ServiceStatutsElevesLocal())
+    public ElevesNouveauViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>())
     {
     }
 

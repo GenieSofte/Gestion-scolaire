@@ -149,10 +149,10 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
 
     public FinancesViewModel()
         : this(
-            new ServiceElevesLocal(), new ServiceClassesLocal(), new ServiceInscriptionsLocal(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<ITypeFraisRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeFraisRepository>(),
-            new ServiceModesPaiementLocal(), new ServiceEcheanciersLocal(), new ServicePaiementsLocal(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IModePaiementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPaiementRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IRecuRepository>())
     {
     }

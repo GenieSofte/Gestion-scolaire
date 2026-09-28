@@ -8,6 +8,9 @@ using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Domain.Exceptions;
 
+using GenieSoft.Client.Composition;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace GenieSoft.Client.ViewModels.Inscriptions;
 
 /// <summary>
@@ -81,7 +84,7 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase
     private void MarquerModifie() => StatutFormulaire = "Modifications non enregistrées";
 
     public InscriptionsNouveauViewModel()
-        : this(new ServiceInscriptionsLocal(), new ServiceElevesLocal(), new ServiceClassesLocal(), new ServiceAnneesScolairesLocal())
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
     {
     }
 

@@ -9,6 +9,9 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
 
+using GenieSoft.Client.Composition;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace GenieSoft.Client.ViewModels.Classes;
 
 /// <summary>
@@ -171,7 +174,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     /// d'équivalent SQLite local pour ce domaine — écart connu (voir la même
     /// remarque sur FinancesViewModel).</summary>
     public ClassesListeViewModel()
-        : this(new ServiceClassesLocal(), new ServiceAffectationsEnseignants(), new ServiceInscriptionsLocal(), new ServiceMatieresLocal(), new ServiceEnseignantsLocal())
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), new ServiceAffectationsEnseignants(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>())
     {
     }
 

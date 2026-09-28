@@ -13,6 +13,9 @@ using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Domain.Exceptions;
 
+using GenieSoft.Client.Composition;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace GenieSoft.Client.ViewModels.Utilisateurs;
 
 /// <summary>
@@ -172,7 +175,7 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase
     [ObservableProperty]
     public partial string StatutFormulaire { get; set; } = "Aucune modification enregistrée";
 
-    public UtilisateursNouveauViewModel() : this(new ServiceUtilisateursLocal())
+    public UtilisateursNouveauViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>())
     {
     }
 

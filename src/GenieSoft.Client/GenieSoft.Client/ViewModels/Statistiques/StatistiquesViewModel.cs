@@ -175,7 +175,7 @@ public partial class StatistiquesViewModel : ViewModelBase
     public ObservableCollection<GroupeEffectifClasse> EffectifParClasse { get; } = [];
 
     public StatistiquesViewModel()
-        : this(new ServiceElevesLocal(), new ServiceClassesLocal(), new ServiceInscriptionsLocal(), new ServiceAnneesScolairesLocal(),
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<ISessionExamenRepository>())
     {
     }

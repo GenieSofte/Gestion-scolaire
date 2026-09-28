@@ -58,7 +58,7 @@ public partial class ExamensViewModel : ViewModelBase, IDemandeNavigation
             ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
-            new ServiceSessionsExamenLocal())
+            ConteneurApplication.Fournisseur.GetRequiredService<ISessionExamenRepository>())
     {
     }
 

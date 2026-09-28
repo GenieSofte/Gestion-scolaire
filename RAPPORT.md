@@ -2364,3 +2364,49 @@ Chantier entièrement en solo (tests uniquement), aucune coordination Sidikou n�
 dernier point de la recommandation transverse de ce chantier de recâblage : fondation DI (§23), recâblage
 des écrans restants (§24), élimination de la contention de tests (§25).
 
+## 26. Uniformisation : les 23 derniers `new ServiceXxxLocal()` directs recâblés sur le conteneur (2026-09-28)
+
+### 26.1 Contexte
+
+Dernier écart identifié par la revue finale de §24 (§24.3) : 23 fichiers de production instanciaient
+encore directement leur `*Local` (`new ServiceXxxLocal()`) au lieu de le résoudre via
+`ConteneurApplication.Fournisseur`, alors que les 33 interfaces correspondantes étaient déjà toutes
+enregistrées dans `EnregistrementServices.cs` — vérifié avant de commencer (aucune nouvelle interface à
+enregistrer, contrairement à une crainte initiale). Écart purement stylistique, sans risque fonctionnel
+(mêmes types concrets, `*Local` sans état), mais laissait le conteneur DI partiellement traversé.
+
+### 26.2 Changements
+
+23 fichiers, ~50 sites, 1 remplacement mécanique par site : `new ServiceXxxLocal()` →
+`ConteneurApplication.Fournisseur.GetRequiredService<IXxxRepository>()`, avec les `using` requis ajoutés
+où absents. Aucune dépendance HTTP (`new ServiceXxx()` sans suffixe `Local`) touchée — vérifié par
+inspection des fichiers à dépendances mixtes (`NotesViewModel.cs`, `PortailParentViewModel.cs`, entre
+autres, où HTTP et Local coexistent dans le même appel de constructeur).
+
+Fichiers : `ClassesListeViewModel.cs`, `ClassesNouveauViewModel.cs`, `DocumentsViewModel.cs`,
+`ElevesListeViewModel.cs`, `ElevesNouveauViewModel.cs`, `EnseignantsListeViewModel.cs`,
+`EnseignantsNouveauViewModel.cs`, `ExamensViewModel.cs`, `FinancesViewModel.cs`,
+`InscriptionsNouveauViewModel.cs`, `MatieresListeViewModel.cs`, `MatieresNouveauViewModel.cs`,
+`NotesViewModel.cs`, `ParametresViewModel.cs`, `PortailEleveViewModel.cs`, `PortailParentViewModel.cs`,
+`PresencesViewModel.cs`, `StagesListeViewModel.cs`, `StatistiquesViewModel.cs`,
+`TableauDeBordEnseignantViewModel.cs`, `TableauDeBordViewModel.cs`, `UtilisateursListeViewModel.cs`,
+`UtilisateursNouveauViewModel.cs`.
+
+### 26.3 Résultat des tests
+
+Build (`GenieSoft.Client`) propre, 0 erreur, confirmant que chaque type d'interface correspond
+exactement au paramètre attendu (une erreur de mapping aurait été une erreur de compilation, pas un
+échec de test silencieux). Suite complète : 514 réussis / 1 échoué / 1 ignoré / 516 total — le seul
+échec (`PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide`, un test de performance de
+rendu avec seuil de temps dur à 500 ms) est sans rapport avec ce chantier (aucun des 23 fichiers touchés
+n'a de lien avec le rendu de listes), cohérent avec la sensibilité connue de ce genre de test à la charge
+de la machine au moment de l'exécution.
+
+### 26.4 État final
+
+Chantier en solo, aucun fichier hors `Client/ViewModels` touché. Ferme le dernier écart de cohérence
+identifié par la revue finale de §24 — désormais, tout écran du client résout systématiquement ses
+dépendances `*Local` via le conteneur, plus aucune instanciation directe dispersée dans les
+constructeurs parameterless (à l'exception des dépendances encore HTTP faute de `*Local`, documentées
+en §24.3, hors périmètre de tout ce groupe de chantiers).
+

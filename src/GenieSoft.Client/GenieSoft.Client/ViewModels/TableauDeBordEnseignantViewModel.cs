@@ -78,9 +78,9 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
     public TableauDeBordEnseignantViewModel()
         : this(new ServiceAffectationsEnseignants(),
                ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
-               new ServiceInscriptionsLocal(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),
-               new ServiceEvaluationsLocal())
+               ConteneurApplication.Fournisseur.GetRequiredService<IEvaluationRepository>())
     {
     }
 

@@ -7,6 +7,9 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Eleves;
 
+using GenieSoft.Client.Composition;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace GenieSoft.Client.ViewModels.Portails;
 
 /// <summary>
@@ -67,8 +70,8 @@ public sealed partial class PortailEleveViewModel : ViewModelBase, IDemandeNavig
     public ObservableCollection<NoteLigne> Notes { get; } = [];
 
     public PortailEleveViewModel()
-        : this(new ServiceInscriptionsLocal(), new ServiceClassesLocal(), new ServiceNotesLocal(),
-               new ServiceEvaluationsLocal(), new ServiceMatieresLocal(), new ServicePresencesLocal())
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<INoteRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPresenceRepository>())
     {
     }
 

@@ -11,6 +11,9 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
 
+using GenieSoft.Client.Composition;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace GenieSoft.Client.ViewModels.Documents;
 
 /// <summary>Option du filtre de type (ComboBox de la barre d'outils) — "Tous
@@ -150,8 +153,8 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
     /// partiellement indisponible hors ligne tant que ce repository n'est pas posé.</summary>
     public DocumentsViewModel()
         : this(
-            new ServiceElevesLocal(), new ServiceClassesLocal(), new ServiceInscriptionsLocal(), new ServiceRecusLocal(),
-            new ServiceBulletins(), new ServicePeriodesNotationLocal(), new ServiceAnneesScolairesLocal(), new ServiceDocumentsGeneresLocal())
+            ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IRecuRepository>(),
+            new ServiceBulletins(), ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IDocumentGenereRepository>())
     {
     }
 

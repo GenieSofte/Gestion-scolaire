@@ -73,7 +73,7 @@ public sealed partial class StagesListeViewModel : ViewModelBase
     };
 
     public StagesListeViewModel() : this(
-        new ServiceStagesLocal(),
+        ConteneurApplication.Fournisseur.GetRequiredService<IStageRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
