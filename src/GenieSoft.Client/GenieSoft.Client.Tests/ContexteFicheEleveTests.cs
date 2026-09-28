@@ -1,4 +1,5 @@
 using System;
+using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Eleves;
 using Xunit;
@@ -14,7 +15,7 @@ namespace GenieSoft.Client.Tests;
 /// </summary>
 public class ContexteFicheEleveTests
 {
-    [Fact]
+    [AvaloniaFact]
     public void UneFicheConstruiteAvecContexteAfficheLIdentiteReelleEtEffaceLeContexte()
     {
         ContexteFicheEleve.Prochain = null;
@@ -37,7 +38,7 @@ public class ContexteFicheEleveTests
         }
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void UneFicheConstruiteSansContexteGardeLaDemonstrationParDefaut()
     {
         ContexteFicheEleve.Prochain = null;

@@ -1,4 +1,5 @@
 using System;
+using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Eleves;
 using Xunit;
@@ -13,7 +14,7 @@ namespace GenieSoft.Client.Tests;
 /// (même convention que ContexteFicheEleveTests.cs).</summary>
 public class ElevesFicheViewModelPortailsTests
 {
-    [Fact]
+    [AvaloniaFact]
     public void VoirPortailElevePoseLeContextePortailEtDemandeLaNavigation()
     {
         ContexteFicheEleve.Prochain = null;
@@ -40,7 +41,7 @@ public class ElevesFicheViewModelPortailsTests
         }
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void VoirPortailParentPoseLeContextePortailEtDemandeLaNavigation()
     {
         ContexteFicheEleve.Prochain = null;
