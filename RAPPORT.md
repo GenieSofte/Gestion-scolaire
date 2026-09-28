@@ -1971,3 +1971,85 @@ partagé).
 - Reste dans le backlog (§9.2), toujours bloqué : conteneur d'injection de dépendances côté client
   (aucun squelette posé), Journal d'audit déjà livré (constaté obsolète dans l'ancien tableau §9.2).
 
+## 23. Conteneur d'injection de dépendances côté client, et migration du pilote Emploi du temps
+(2026-09-28)
+
+### 23.1 Contexte
+
+Recommandation §10.2 : aucun conteneur d'injection de dépendances côté client, chaque écran fait
+`new ServiceXxx()` en dur dans son constructeur — symptôme déjà visible en §22 (Emploi du temps,
+Stages et Examens câblés en HTTP direct alors que la version Local existait). Plan en 3 tâches,
+exécutées et revues séquentiellement sur `integration/fusion-2026-09-22`.
+
+### 23.2 Les 3 tâches
+
+- **Tâche 1** (`b55a8a5`) : `GenieSoft.Client.Composition.EnregistrementServices
+  .AjouterServicesGenieSoft(this IServiceCollection)` — registre central unique, 33 interfaces de
+  `GenieSoft.Client.Services` vers leurs implémentations `*Local`, toutes en Singleton (sans état,
+  chaque méthode ouvre son propre `GenieSoftLocalDbContext` — Singleton ne change aucun comportement
+  observable par rapport aux `new()` remplacés).
+- **Tâche 2** (`3db9230`) : `GenieSoft.Client.Composition.ConteneurApplication` — porte statique
+  unique (`Initialiser(IServiceProvider)` / `Fournisseur`), lève `InvalidOperationException` si
+  `Fournisseur` est lu avant `Initialiser`. Pas de garde contre un second appel à `Initialiser`
+  (réinitialisation libre, utile pour les tests headless qui redémarrent l'App à chaque
+  `[AvaloniaFact]`).
+- **Tâche 3** (`1ed8dbe`, `0a79ac3`) : câblage réel + migration d'un écran pilote.
+  - `App.OnFrameworkInitializationCompleted()` : `ConteneurApplication.Initialiser(new
+    ServiceCollection().AjouterServicesGenieSoft().BuildServiceProvider())` posé en toute première
+    ligne, avant `AppliquerThemePersiste()` — partagé par les 4 cibles Desktop/Browser/Android/iOS
+    puisque c'est le point d'entrée commun.
+  - Pilote : `EmploiDuTempsViewModel` et `CreneauEdtViewModel` (3 sites d'appel au total) — seule la
+    résolution d'`ICreneauEdtRepository` migre vers
+    `ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>()`. Les 4 autres
+    dépendances des mêmes constructeurs (`IMatiereRepository`, `IEnseignantRepository`,
+    `IClasseRepository`, `IAnneeScolaireRepository`) restent des `new ServiceXxx()` HTTP inchangés —
+    décision de portée délibérée, pas un oubli : 32 autres écrans consommateurs des 33 interfaces du
+    registre restent à migrer un par un dans de futurs lots.
+
+### 23.3 Nature du travail — pas de cycle rouge/vert classique pour la migration
+
+La Tâche 3 se décompose en deux natures différentes :
+
+- **Coverage de référence** (`EmploiDuTempsViewModelTests`, cycle TDD normal — le ViewModel n'avait
+  aucun test avant ce chantier) : test écrit contre le constructeur DI-testable existant, passait déjà
+  à l'exécution (le constructeur et ses interfaces étaient corrects) — coverage ajoutée sur du code
+  déjà correct, pas un bug corrigé.
+- **Migration proprement dite** (`PiloteConteneurEmploiDuTempsTests`) : refactor pur —
+  `new ServiceCreneauxEdtLocal()` et la résolution par conteneur pointent vers exactement le même
+  type concret, donc aucun test boîte-noire ne peut légitimement échouer avant et réussir après. Les 3
+  tests de caractérisation (`[AvaloniaFact]`, qui démarre la vraie App donc exécute réellement
+  `OnFrameworkInitializationCompleted`) passaient déjà avant migration (baseline, 3/3) et passent
+  toujours après (3/3) — la preuve de la migration est que la résolution passe désormais réellement
+  par le conteneur (`GetRequiredService`), pas seulement par le hasard d'un `new()` qui fonctionnait
+  déjà.
+
+Un écart mineur au texte du plan a été corrigé sans en changer le sens : l'appel
+`new CreneauEdtViewModel([], null, null)` proposé littéralement dans le plan est ambigu en C#
+(`SujetEdtOption` est un `record`, donc type référence — les deux `null` satisfont à la fois le
+constructeur de création `(SujetEdtOption?, SujetEdtOption?)` et celui de modification
+`(CreneauEdtApiDto, string)`, erreur CS0121). Résolu par arguments nommés
+(`classePreselectionnee: null, enseignantPreselectionne: null`), qui cible sans ambiguïté le
+constructeur de création visé par le test — aucun changement de comportement testé.
+
+### 23.4 Résultat des tests
+
+- Ciblés à chaque étape charnière : `EmploiDuTempsViewModelTests` (1/1), `PiloteConteneurEmploiDuTempsTests`
+  baseline avant migration (3/3) puis après migration (3/3), regroupés avec
+  `EnregistrementServicesTests`/`ConteneurApplicationTests` en non-régression (9/9 au total).
+- Suite complète relancée une fois avant le commit final : 499 réussis / 2 échoués / 1 ignoré / 502
+  total sur un run, 500/1/1/502 sur un autre — les échecs varient d'un run à l'autre
+  (`DocumentsViewModelTests`, `JournalAuditViewModelTests`, `MatieresFicheViewModelTests` selon
+  l'exécution), tous rejoués isolément avec succès (chacun 100% vert seul ou en petit groupe) —
+  confirmé comme la même contention entre tests parallèles déjà documentée à plusieurs reprises dans
+  ce rapport (état statique `SessionUtilisateur` partagé), aucun des fichiers concernés n'ayant de
+  rapport avec `ICreneauEdtRepository`/Emploi du temps.
+
+### 23.5 État final
+
+- Compilation propre sur l'ensemble du client (0 erreur), 2 commits pour la Tâche 3 (coverage puis
+  câblage/migration), suivant les 2 commits déjà mergés des Tâches 1 et 2.
+- Publié vers `origin/integration/fusion-2026-09-22`.
+- **Hors périmètre explicite** : les 32 autres écrans consommant les 33 interfaces enregistrées dans
+  `EnregistrementServices` continuent de faire `new ServiceXxxLocal()`/`new ServiceXxx()` en dur —
+  migration future, un écran à la fois, même patron que ce pilote.
+
