@@ -174,9 +174,6 @@ public partial class StatistiquesViewModel : ViewModelBase
 
     public ObservableCollection<GroupeEffectifClasse> EffectifParClasse { get; } = [];
 
-    /// <summary>ServiceSessionsExamen reste en ligne (HTTP) : module Examens
-    /// nationaux propre à cette branche, pas encore d'équivalent SQLite local —
-    /// écart connu (voir la même remarque sur FinancesViewModel).</summary>
     public StatistiquesViewModel()
         : this(new ServiceElevesLocal(), new ServiceClassesLocal(), new ServiceInscriptionsLocal(), new ServiceAnneesScolairesLocal(),
                ConteneurApplication.Fournisseur.GetRequiredService<ISessionExamenRepository>())

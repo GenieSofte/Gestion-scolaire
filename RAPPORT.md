@@ -2127,9 +2127,13 @@ ignoré / 502 total, arbre de travail propre, `HEAD` local synchronisé avec
 ### 24.1 Contexte
 
 Suite directe de §23 : le pilote Emploi du temps avait prouvé le mécanisme (`ConteneurApplication` +
-`EnregistrementServices`, 33 interfaces `*Local` déjà enregistrées en Singleton), mais 32 écrans
-restaient sur `new ServiceXxx()` HTTP en dur alors que leur `*Local` existait déjà — exactement le
-symptôme documenté en §22. Plan en 4 tâches (`docs/superpowers/plans/2026-09-28-recablage-local-et-di-restant.md`),
+`EnregistrementServices`, 33 interfaces `*Local` déjà enregistrées en Singleton), mais 14 fichiers de
+production restaient à faire `new ServiceXxx()` HTTP en dur pour au moins une dépendance alors que son
+`*Local` existait déjà et était déjà enregistré dans le conteneur — exactement le symptôme documenté en
+§22. (Le chiffre « 32 écrans » de §23.5 comptait une catégorie plus large — tout écran ne passant pas
+par le conteneur, y compris ceux qui instanciaient déjà directement leur `*Local` sans le traverser ;
+voir la correction apportée à §24.3 ci-dessous par la revue finale.) Plan en 4 tâches
+(`docs/superpowers/plans/2026-09-28-recablage-local-et-di-restant.md`),
 construit à partir d'un inventaire exhaustif vérifié par grep (33 interfaces enregistrées croisées
 avec tous les `new ServiceXxx()` du client), exécuté et revu séquentiellement, entièrement en solo
 (chantier ne touchant que Client/ViewModels — aucune coordination avec Sidikou nécessaire).
@@ -2181,12 +2185,21 @@ Deux catégories distinctes, à ne pas confondre :
   Ces écrans continueront d'utiliser ces services HTTP en dur jusqu'à ce qu'une implémentation
   `*Local` existe pour eux — hors périmètre de ce chantier.
 - **`*Local` déjà instancié directement, pas via le conteneur** (`new ServiceXxxLocal()` au lieu de
-  `new ServiceXxx()`) : `ISessionExamenRepository`/`IStageRepository` (Examens/Stages, migration
-  directe faite lors d'un chantier antérieur, §22), `IInscriptionRepository`/`IEvaluationRepository`
-  (Tableau de bord Enseignant), 4 des 5 dépendances de `StatistiquesViewModel`. Ce chantier ne les a
-  pas touchées — pas d'incohérence, juste un patron de migration antérieur qui contourne le conteneur
-  au lieu de le traverser ; ces sites bénéficieraient d'un passage futur au conteneur pour uniformiser,
-  sans urgence puisqu'ils résolvent déjà le bon type concret.
+  `new ServiceXxx()`) : patron d'un chantier antérieur (§22) qui contourne le conteneur au lieu de le
+  traverser — sans incohérence de comportement (même type concret résolu des deux côtés, les `*Local`
+  étant sans état). La revue finale de branche (2026-09-28) a recensé **23 fichiers** dans ce cas, une
+  liste plus large que ce que cette section affirmait initialement : `ClassesListeViewModel`,
+  `ClasseNouvelleViewModel`, `DocumentsViewModel`, `ElevesListeViewModel`, `EleveNouveauViewModel`,
+  `EnseignantsListeViewModel`, `EnseignantNouveauViewModel`, `ExamensViewModel` (pour
+  `ISessionExamenRepository` — à ne pas confondre avec `StatistiquesViewModel`, où cette même
+  interface a bien été migrée vers le conteneur par la Tâche 3, voir §24.2), `FinancesViewModel` (6
+  dépendances Local directes, non listées dans la version initiale de cette section),
+  `InscriptionNouvelleViewModel`, `MatieresListeViewModel`, `MatiereNouvelleViewModel`,
+  `NotesViewModel`, `ParametresViewModel`, `PortailEleveViewModel`/`PortailParentViewModel`,
+  `PresencesViewModel`, `StagesListeViewModel` (`IStageRepository`), `StatistiquesViewModel` (4 de ses
+  5 dépendances), `TableauDeBordEnseignantViewModel` (`IInscriptionRepository`/`IEvaluationRepository`),
+  `TableauDeBordViewModel`, `UtilisateursListeViewModel`, `UtilisateurNouveauViewModel`. Ces sites
+  bénéficieraient d'un passage futur au conteneur pour uniformiser le style, sans urgence fonctionnelle.
 
 ### 24.4 Résultat des tests
 
@@ -2232,4 +2245,57 @@ Deux catégories distinctes, à ne pas confondre :
 - **Hors périmètre explicite, comme en §23.5** : les écrans listés en §24.3 restent volontairement non
   migrés (pas de `*Local` ou patron de migration directe antérieur), aucune bascule runtime
   Local/HTTP introduite, aucune durée de vie autre que Singleton.
+
+### 24.6 Revue finale de branche (2026-09-28)
+
+Revue finale sur l'ensemble du chantier (`fa56300..b0e8750`, 7 commits), mandat prioritaire : recherche
+exhaustive dans tout `GenieSoft.Client.Tests` d'un autre test préexistant construisant le constructeur
+parameterless d'un des 14 ViewModels migrés via un simple `[Fact]` plutôt que `[AvaloniaFact]` — la même
+catégorie de bug que celle trouvée et corrigée en §24.4 (`627612c`), qu'aucune revue de tâche ne pouvait
+structurellement détecter (chaque revue ne vérifie que le fichier de test dédié à son écran). Verdict :
+**prêt à fusionner, aucune autre occurrence trouvée** — 0 Critique, 0 Important, 4 Mineurs, tous relatifs
+à de la documentation ou de la robustesse future, sans effet à l'exécution.
+
+**Corrigés directement (sans nouveau dispatch, changements mécaniques à faible risque)** :
+- **Mineur (M1)** : 3 docstrings devenues fausses après le recâblage, affirmant encore qu'une
+  dépendance « reste en ligne (HTTP) » alors qu'elle résout désormais son `*Local` via le conteneur —
+  corrigées dans `StatistiquesViewModel.cs`, `FinancesViewModel.cs`, `TableauDeBordEnseignantViewModel.cs`
+  (plus un commentaire de test dans `ElevesFicheViewModelPortailsTests.cs`, mis à jour pour mentionner
+  la dépendance au conteneur DI).
+- **Mineur (M3)** : §24.1 et §24.3 ci-dessus corrigées pour distinguer précisément les 14 fichiers
+  réellement recâblés par ce chantier du chiffre plus large de §23.5, et pour lister les 23 fichiers
+  (pas la liste partielle initiale) qui instancient encore directement leur `*Local` sans passer par
+  le conteneur — `FinancesViewModel` notamment (6 dépendances) était omis, et le statut d'
+  `ISessionExamenRepository` était ambigu (Local direct dans `ExamensViewModel`, mais migré vers le
+  conteneur dans `StatistiquesViewModel` par la Tâche 3 de ce même chantier).
+- **Mineur (M4)** : le conteneur n'était initialisé de façon garantie que par le bootstrap Avalonia
+  headless (`[AvaloniaFact]`) — rien n'empêchait un futur `[Fact]` classique de reproduire le même bug
+  que §24.4, de façon non déterministe selon l'ordre d'exécution xUnit. Éliminé structurellement en
+  ajoutant `ConteneurDeTestInitialiseur.cs` (`[ModuleInitializer]`) dans `GenieSoft.Client.Tests` :
+  initialise `ConteneurApplication` au chargement de l'assemblée de test, avant l'exécution de tout
+  test, `[Fact]` ou `[AvaloniaFact]`. Le bootstrap Avalonia réinitialise ensuite le conteneur avec un
+  fournisseur équivalent (mêmes 33 enregistrements) — sans effet observable, aucun conflit avec
+  `ConteneurApplicationTests` (qui réinitialise explicitement le conteneur dans ses 2 tests, isolés en
+  collection non parallélisée).
+
+**Restent en backlog, non bloquant** :
+- **Mineur (M2)** : `EmploiDuTempsViewModel.cs` résout `IAnneeScolaireRepository` par le conteneur
+  directement dans le corps de 3 méthodes de commande (`NouveauCreneauAsync`/`ModifierCreneauAsync`,
+  §24.2 Tâche 3) plutôt que via un champ injecté dans le constructeur DI-testable — écart au texte du
+  plan, qui prévoyait « constructeur parameterless uniquement ». Sans régression (ces 3 sites faisaient
+  déjà `new ServiceAnneesScolaires()` en dur avant ce chantier, même risque de principe), mais un futur
+  test `[Fact]` sur l'une de ces 2 commandes reproduirait le même bug que §24.4 sans que le
+  `[ModuleInitializer]` de M4 ne puisse s'appliquer en dehors du fichier de test — le
+  `[ModuleInitializer]` couvre déjà ce cas précis, donc le risque réel est nul, mais la propreté
+  architecturale (une seule source d'injection : le constructeur) reste à corriger. Proposition retenue
+  pour un chantier futur : ajouter `IAnneeScolaireRepository` comme 5e paramètre du constructeur
+  DI-testable d'`EmploiDuTempsViewModel`, exactement comme `_serviceCreneaux`/`_serviceMatieres`/
+  `_serviceEnseignants`/`_serviceClasses` l'ont déjà été (revue finale de §23.6, commit `46f8741`). Non
+  traité ici : changerait la signature du constructeur DI-testable, hors du périmètre mécanique de ce
+  chantier de recâblage.
+
+**Résultat final** : suite complète relancée après les corrections M1/M4 — 513 réussis / 2 échoués / 1
+ignoré / 516 total sur ce run (`NotesViewModelTests`, `PresencesViewModelTests`, sans rapport avec ce
+chantier ni avec le nouveau `[ModuleInitializer]`), rejoués isolément avec succès — même contention déjà
+documentée en §23.4/§24.4, confirmée une fois de plus non liée à ce chantier. Arbre de travail propre.
 

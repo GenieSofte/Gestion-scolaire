@@ -147,12 +147,6 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial string StatutAction { get; set; } = string.Empty;
 
-    /// <summary>TypesFrais/PeriodesFrais/Recus restent en ligne (HTTP) : pas encore
-    /// d'équivalent SQLite local pour ces trois domaines (voir ServiceXLocal
-    /// existants) — écart connu à combler lors d'un prochain chantier de
-    /// synchronisation, pas un oubli. Le reste (Élèves/Classes/Inscriptions/
-    /// ModesPaiement/Échéanciers/Paiements) passe par le hors-ligne, conformément
-    /// à la direction retenue (fusion du 2026-09-22).</summary>
     public FinancesViewModel()
         : this(
             new ServiceElevesLocal(), new ServiceClassesLocal(), new ServiceInscriptionsLocal(),
