@@ -252,10 +252,13 @@
                panneau réel à la fois. -->
           <StackPanel Grid.Column="1" Spacing="{DynamicResource Space4}">
 
-            <!-- Onglet « Général » (:96-153) — SEUL onglet à contenu réel
-                 dans ce lot H1. -->
+            <!-- Onglet « Général » (:96-153) — extrait dans
+                 ParametresGeneralViewModel (découpage du 2026-09-28) :
+                 DataContext basculé sur ce sous-ViewModel pour tout le
+                 contenu, IsVisible ci-dessous reste sur le ViewModel parent
+                 (OngletEstGeneral n'existe que là). -->
             <Border Classes="card card-pad" IsVisible="{Binding OngletEstGeneral}">
-              <StackPanel>
+              <StackPanel DataContext="{Binding General}">
                 <TextBlock Classes="card-title" Text="Identité de l'établissement" />
 
                 <!-- .settings-hint (parametres.css:29 : margin-top:
@@ -944,9 +947,11 @@
 
               <!-- 5. Filières professionnelles : visible seulement si le
                    type d'enseignement Professionnel est actif (onglet
-                   Identité). Pleine largeur (ColumnSpan=2) : contenu plus
-                   dense que les autres cartes (2 formulaires + 2 listes). -->
-              <Border Grid.Column="0" Grid.Row="2" Grid.ColumnSpan="2" Classes="card card-pad" IsVisible="{Binding TypeProfessionnelActif}">
+                   Général — propriété déplacée dans ParametresGeneralViewModel
+                   par le découpage du 2026-09-28, d'où le chemin General.). Pleine
+                   largeur (ColumnSpan=2) : contenu plus dense que les autres
+                   cartes (2 formulaires + 2 listes). -->
+              <Border Grid.Column="0" Grid.Row="2" Grid.ColumnSpan="2" Classes="card card-pad" IsVisible="{Binding General.TypeProfessionnelActif}">
                 <StackPanel>
                   <TextBlock Classes="card-title" Text="Filières professionnelles" />
                   <TextBlock Classes="xs" TextWrapping="Wrap" Margin="0,-8,0,8"

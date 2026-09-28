@@ -319,51 +319,11 @@ public class ParametresViewModelTests
         for (var i = 0; i < 100 && !condition(); i++) await Task.Delay(10);
     }
 
-    [Fact]
-    public async Task Constructeur_charge_lidentite_reelle_et_le_secteur_en_lecture_seule()
-    {
-        var (vm, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => vm.NomEtablissement.Length > 0);
-
-        Assert.Equal("Complexe Scolaire Le Sahel", vm.NomEtablissement);
-        Assert.Equal("AG-2026-001", vm.NumeroAgrement);
-        Assert.False(vm.SecteurEstPublic);
-        Assert.Equal("Privé", vm.SecteurLibelle);
-    }
-
-    [Fact]
-    public async Task EnregistrerIdentiteAsync_transmet_les_champs_modifies()
-    {
-        var (vm, etab, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => vm.NomEtablissement.Length > 0);
-
-        vm.NomEtablissement = "CS Le Sahel — Site Niamey";
-        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
-
-        Assert.NotNull(etab.DerniereModification);
-        Assert.Equal("CS Le Sahel — Site Niamey", etab.DerniereModification!.Nom);
-        Assert.Equal("AG-2026-001", etab.DerniereModification.NumeroAgrement);
-        Assert.Equal("Identité enregistrée.", vm.MessageIdentite);
-    }
-
-    [Fact]
-    public async Task ActiverTypeGeneral_active_reellement_puis_devient_non_reactivable()
-    {
-        var (vm, _, typesEns, _, _, _, _, _, _, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => true);
-
-        await vm.ActiverTypeGeneralCommand.ExecuteAsync(null);
-
-        Assert.True(vm.TypeGeneralActif);
-        Assert.Null(vm.ErreurTypeEnseignement);
-
-        // Deuxième appel : no-op côté ViewModel (garde locale), le repo réel
-        // (EtablissementTypeEnseignementActif) refuserait de toute façon un
-        // doublon — cohérent avec ActiverCycleHandler côté serveur.
-        typesEns.EchouerActivation = true;
-        await vm.ActiverTypeGeneralCommand.ExecuteAsync(null);
-        Assert.Null(vm.ErreurTypeEnseignement);
-    }
+    // Constructeur_charge_lidentite_reelle_et_le_secteur_en_lecture_seule,
+    // EnregistrerIdentiteAsync_transmet_les_champs_modifies et
+    // ActiverTypeGeneral_active_reellement_puis_devient_non_reactivable ont
+    // déménagé dans ParametresGeneralViewModelTests.cs (découpage du
+    // 2026-09-28, onglet Général extrait dans sa propre classe).
 
     [Fact]
     public async Task AjouterFiliereAsync_refuse_si_aucun_type_de_filiere_nexiste()
@@ -435,7 +395,7 @@ public class ParametresViewModelTests
     public async Task EnregistrerParametresAcademiquesAsync_transmet_les_valeurs_reelles()
     {
         var (vm, etab, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => vm.NomEtablissement.Length > 0);
+        await AttendreAsync(() => vm.General.NomEtablissement.Length > 0);
 
         vm.SeuilMoyennePassage = 12m;
         vm.DelaiJustificationAbsenceJours = 3;

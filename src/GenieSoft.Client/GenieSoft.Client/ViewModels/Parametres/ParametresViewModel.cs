@@ -16,20 +16,17 @@ namespace GenieSoft.Client.ViewModels.Parametres;
 
 /// <summary>
 /// Alimente ParametresView (parametres.html, 802 lignes) : le plus dense
-/// écran du prototype (5 onglets, ~12 sections), découpé en 4 lots
-/// dispatchables H1-H4 (même logique que C1-C4/D1-D4/E1-E4). Cette classe ne
-/// porte, pour l'instant (Phase H1), que le mécanisme de sélection d'onglet
-/// et le contenu de l'onglet « Général » (identité de l'établissement,
-/// parametres.html:96-153) — les propriétés H2-H4 (année scolaire,
-/// trimestres, grilles tarifaires, sécurité, apparence) viendront s'ajouter
-/// ici lot par lot, SANS jamais renommer <see cref="OngletActif"/> ni les
-/// propriétés de cycles/secteur ci-dessous (interfaces documentées dans le
-/// brief H1, lues par H2-H4 comme référence).
+/// écran du prototype (5 onglets, ~12 sections). Découpage en cours depuis
+/// le 2026-09-28 (RAPPORT.md) — chaque onglet devient progressivement une
+/// classe séparée (voir <see cref="General"/>, premier onglet extrait) ;
+/// cette classe garde la navigation (<see cref="OngletCle"/>) et, tant
+/// qu'ils n'ont pas été extraits à leur tour, le contenu des onglets
+/// Académique, Frais de scolarité, Compte et sécurité, Apparence.
 ///
 /// Palette de commandes, modale "Nouvelle grille tarifaire", upload réel du
 /// logo, vrai changement de thème (Application.Current.RequestedThemeVariant)
-/// et toute navigation réelle : HORS PÉRIMÈTRE de toute la Phase H, comme sur
-/// tous les écrans précédents — décision du contrôleur, brief H1.
+/// et toute navigation réelle : HORS PÉRIMÈTRE, comme sur tous les écrans
+/// précédents — décision du contrôleur, brief H1.
 /// </summary>
 public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -68,199 +65,11 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
     [RelayCommand]
     private void SelectionnerOnglet(string cle) => OngletCle = cle;
 
-    // ---------- Identité de l'établissement (parametres.html:96-153) ----------
-    //
-    // Logo (avatar-upload, :102-111), les 4 cases "Afficher le logo sur"
-    // (:113-119) et le champ "Code établissement" désactivé (:126) sont
-    // INERTES par décision explicite du brief (même traitement que la photo
-    // élève de C4/ElevesNouveauView) : aucune propriété ici, littéraux
-    // directement dans la vue. Tous les autres champs SONT liés, même sans
-    // validation (aucun bouton de soumission sur cet écran, contrairement à
-    // ElevesNouveauView) : conserver la valeur tapée par l'utilisateur d'une
-    // interaction à l'autre est le comportement attendu d'un formulaire de
-    // réglages, même patron que les champs sans erreur de C4 (ex.
-    // EtablissementPrecedent).
-
-    [ObservableProperty]
-    public partial string NumeroAgrement { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string NomEtablissement { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string Ville { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string Telephone { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string Email { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string Signataire { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string FonctionSignataire { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial bool EstEnCoursChargementIdentite { get; set; }
-
-    [ObservableProperty]
-    public partial bool EstEnCoursEnregistrementIdentite { get; set; }
-
-    [ObservableProperty]
-    public partial string? MessageIdentite { get; set; }
-
-    /// <summary>Charge l'identité réelle de l'établissement (GET /api/etablissement) au démarrage.</summary>
-    private async Task ChargerEtablissementAsync()
-    {
-        EstEnCoursChargementIdentite = true;
-        try
-        {
-            var etablissement = await _serviceEtablissement.ObtenirEtablissementAsync(CancellationToken.None);
-            NumeroAgrement = etablissement.NumeroAgrement ?? string.Empty;
-            NomEtablissement = etablissement.Nom;
-            Ville = etablissement.Ville ?? string.Empty;
-            Telephone = etablissement.Telephone ?? string.Empty;
-            Email = etablissement.Email ?? string.Empty;
-            Signataire = etablissement.NomSignataire ?? string.Empty;
-            FonctionSignataire = etablissement.FonctionSignataire ?? string.Empty;
-            _logoUrlCharge = etablissement.LogoUrl;
-
-            _secteur = etablissement.Secteur;
-            OnPropertyChanged(nameof(SecteurEstPublic));
-            OnPropertyChanged(nameof(SecteurLibelle));
-
-            SeuilMoyennePassage = etablissement.SeuilMoyennePassage;
-            DelaiJustificationAbsenceJours = etablissement.DelaiJustificationAbsenceJours;
-            CapaciteMaxClasse = etablissement.CapaciteMaxClasse;
-            BlocageBulletinImpaye = etablissement.BlocageBulletinSiImpaye;
-            MatriculeAutomatique = etablissement.GenerationMatriculeAutomatique;
-        }
-        catch (AppelApiEchoueException ex)
-        {
-            MessageIdentite = ex.Message;
-        }
-        finally
-        {
-            EstEnCoursChargementIdentite = false;
-        }
-    }
-
-    [RelayCommand]
-    private async Task EnregistrerIdentiteAsync()
-    {
-        EstEnCoursEnregistrementIdentite = true;
-        MessageIdentite = null;
-        try
-        {
-            await _serviceEtablissement.ModifierIdentiteAsync(
-                new ModifierIdentiteEtablissementApiRequest(
-                    NomEtablissement, Ville, null, Telephone, Email, _logoUrlCharge, Signataire, FonctionSignataire, NumeroAgrement),
-                CancellationToken.None);
-            MessageIdentite = "Identité enregistrée.";
-        }
-        catch (AppelApiEchoueException ex)
-        {
-            MessageIdentite = ex.Message;
-        }
-        finally
-        {
-            EstEnCoursEnregistrementIdentite = false;
-        }
-    }
-
-    // ---------- Secteur ----------
-    //
-    // Fixé une seule fois, à la création de l'établissement (Amorçage) :
-    // jamais modifiable depuis Paramètres, affiché en lecture seule.
-
-    private SecteurApi _secteur;
-    private string? _logoUrlCharge;
-
-    public bool SecteurEstPublic => _secteur == SecteurApi.Public;
-    public string SecteurLibelle => _secteur == SecteurApi.Public ? "Public" : "Privé";
-
-    // ---------- Cycles proposés (parametres.html:143-151, JS :737-753) ----------
-    //
-    // Interaction locale uniquement (aucun endpoint de désactivation
-    // n'existe côté serveur) : pilote l'état activé/désactivé des 3 groupes
-    // de niveaux de l'onglet Académique (H2, UC-017). Interface exposée
-    // pour H2 : NE PAS renommer ces 3 propriétés une fois posées (brief H1).
-    [ObservableProperty]
-    public partial bool CyclePrimaireActif { get; set; }
-
-    [ObservableProperty]
-    public partial bool CycleCollegeActif { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool CycleLyceeActif { get; set; } = true;
-
-    // ---------- Types d'enseignement actifs ----------
-    //
-    // Activation réelle et définitive par établissement (GET/POST
-    // /api/etablissement-types-enseignement, même patron que
-    // EtablissementCycleActif) : une fois activé, un type ne peut plus être
-    // désactivé — l'action "Activer" devient un badge une fois faite,
-    // jamais une case à décocher.
-
-    [ObservableProperty]
-    public partial bool TypeGeneralActif { get; set; }
-
-    [ObservableProperty]
-    public partial bool TypeProfessionnelActif { get; set; }
-
-    [ObservableProperty]
-    public partial bool EstEnCoursActivationTypeEnseignement { get; set; }
-
-    [ObservableProperty]
-    public partial string? ErreurTypeEnseignement { get; set; }
-
-    private async Task ChargerTypesEnseignementAsync()
-    {
-        try
-        {
-            var actifs = await _serviceTypesEnseignement.ObtenirTypesEnseignementActifsAsync(CancellationToken.None);
-            foreach (var actif in actifs)
-            {
-                if (actif.TypeEnseignement == TypeEnseignementApi.General) TypeGeneralActif = true;
-                else TypeProfessionnelActif = true;
-            }
-        }
-        catch (AppelApiEchoueException ex)
-        {
-            ErreurTypeEnseignement = ex.Message;
-        }
-    }
-
-    [RelayCommand]
-    private Task ActiverTypeGeneralAsync() => ActiverTypeEnseignementAsync(TypeEnseignementApi.General);
-
-    [RelayCommand]
-    private Task ActiverTypeProfessionnelAsync() => ActiverTypeEnseignementAsync(TypeEnseignementApi.Professionnel);
-
-    private async Task ActiverTypeEnseignementAsync(TypeEnseignementApi type)
-    {
-        if (type == TypeEnseignementApi.General && TypeGeneralActif) return;
-        if (type == TypeEnseignementApi.Professionnel && TypeProfessionnelActif) return;
-
-        EstEnCoursActivationTypeEnseignement = true;
-        ErreurTypeEnseignement = null;
-        try
-        {
-            await _serviceTypesEnseignement.ActiverTypeEnseignementAsync(new ActiverTypeEnseignementApiRequest(type), CancellationToken.None);
-            if (type == TypeEnseignementApi.General) TypeGeneralActif = true;
-            else TypeProfessionnelActif = true;
-        }
-        catch (AppelApiEchoueException ex)
-        {
-            ErreurTypeEnseignement = ex.Message;
-        }
-        finally
-        {
-            EstEnCoursActivationTypeEnseignement = false;
-        }
-    }
+    /// <summary>Onglet « Général » — extrait dans sa propre classe le
+    /// 2026-09-28 (découpage progressif, voir RAPPORT.md). Construit dans le
+    /// constructeur ci-dessous avec les mêmes services (partagés avec les
+    /// paramètres académiques pour <c>IEtablissementRepository</c>).</summary>
+    public ParametresGeneralViewModel General { get; }
 
     // =====================================================================
     // Onglet « Académique » (parametres.html:156-282) — Phase H2.
@@ -519,6 +328,28 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
 
     [ObservableProperty]
     public partial string? MessageParametresAcademiques { get; set; }
+
+    /// <summary>Charge les 5 champs académiques de l'établissement (GET
+    /// /api/etablissement) au démarrage — appel séparé de celui de
+    /// <see cref="General"/> depuis le découpage du 2026-09-28 : même
+    /// endpoint, deux consommateurs distincts (identité vs paramètres
+    /// académiques), acceptable pour la clarté de la séparation.</summary>
+    private async Task ChargerParametresAcademiquesEtablissementAsync()
+    {
+        try
+        {
+            var etablissement = await _serviceEtablissement.ObtenirEtablissementAsync(CancellationToken.None);
+            SeuilMoyennePassage = etablissement.SeuilMoyennePassage;
+            DelaiJustificationAbsenceJours = etablissement.DelaiJustificationAbsenceJours;
+            CapaciteMaxClasse = etablissement.CapaciteMaxClasse;
+            BlocageBulletinImpaye = etablissement.BlocageBulletinSiImpaye;
+            MatriculeAutomatique = etablissement.GenerationMatriculeAutomatique;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            MessageParametresAcademiques = ex.Message;
+        }
+    }
 
     [RelayCommand]
     private void DefinirMatriculeAutomatique() => MatriculeAutomatique = true;
@@ -1192,7 +1023,6 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
     private void SelectionnerThemeSysteme() => ThemeSelectionne = "system";
 
     private readonly IEtablissementRepository _serviceEtablissement;
-    private readonly IEtablissementTypeEnseignementRepository _serviceTypesEnseignement;
     private readonly ITypeFiliereRepository _serviceTypesFilieres;
     private readonly IFiliereRepository _serviceFilieres;
     private readonly ITypeFraisRepository _serviceTypesFrais;
@@ -1223,7 +1053,7 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
         IUtilisateurRepository serviceUtilisateurs, IAppareilRepository serviceAppareils)
     {
         _serviceEtablissement = serviceEtablissement;
-        _serviceTypesEnseignement = serviceTypesEnseignement;
+        General = new ParametresGeneralViewModel(serviceEtablissement, serviceTypesEnseignement);
         _serviceTypesFilieres = serviceTypesFilieres;
         _serviceFilieres = serviceFilieres;
         _serviceTypesFrais = serviceTypesFrais;
@@ -1236,8 +1066,7 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
         _serviceUtilisateurs = serviceUtilisateurs;
         _serviceAppareils = serviceAppareils;
 
-        _ = ChargerEtablissementAsync();
-        _ = ChargerTypesEnseignementAsync();
+        _ = ChargerParametresAcademiquesEtablissementAsync();
         _ = ChargerFilieresAsync();
         _ = ChargerAnneesScolairesAsync();
         _ = ChargerNiveauxClassesAsync();
