@@ -16,6 +16,7 @@ namespace GenieSoft.Client.Tests;
 /// figée (4+2 candidats littéraux, stepper toujours dans le même état) par
 /// de vraies sessions/candidats (GET/POST api/sessions-examen).
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class ExamensViewModelTests
 {
     private static readonly Guid IdAnnee = Guid.NewGuid();

@@ -15,6 +15,7 @@ namespace GenieSoft.Client.Tests;
 /// le recâblage DI du 2026-09-28 : ce constructeur résout désormais
 /// certaines dépendances via ConteneurApplication.Fournisseur, qui n'est
 /// initialisé que par le bootstrap Avalonia headless.</summary>
+[Collection("État applicatif statique séquentiel")]
 public class ElevesFicheViewModelPortailsTests
 {
     [AvaloniaFact]

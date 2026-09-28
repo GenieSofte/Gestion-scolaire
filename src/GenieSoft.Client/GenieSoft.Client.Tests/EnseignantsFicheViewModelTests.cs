@@ -11,6 +11,7 @@ namespace GenieSoft.Client.Tests;
 
 /// <summary>Couvre la commande VoirTableauDeBord ajoutée le 2026-09-23 —
 /// même patron que EnseignantsListeViewModel.VoirEmploiDuTemps.</summary>
+[Collection("État applicatif statique séquentiel")]
 public class EnseignantsFicheViewModelTests
 {
     private sealed class FakeAffectationRepository : IAffectationEnseignantRepository

@@ -14,6 +14,7 @@ namespace GenieSoft.Client.Tests;
 /// RecuViewModel affichait jusque-là "Aminata Souleymane" figée. L'identité
 /// vient désormais de ContexteRecu.Prochain et de GET /api/recus.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class RecuViewModelTests
 {
     private static readonly Guid IdRecu = Guid.NewGuid();

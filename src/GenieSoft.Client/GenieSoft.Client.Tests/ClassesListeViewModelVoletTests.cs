@@ -19,6 +19,7 @@ namespace GenieSoft.Client.Tests;
 /// titulaire/effectif (même jour, voir le commentaire de tête de ClasseCarte)
 /// à partir des affectations d'enseignants et des inscriptions.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class ClassesListeViewModelVoletTests
 {
     private static readonly Guid IdClasse = Guid.NewGuid();

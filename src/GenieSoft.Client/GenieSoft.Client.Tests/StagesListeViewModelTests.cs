@@ -10,6 +10,7 @@ using Xunit;
 
 namespace GenieSoft.Client.Tests;
 
+[Collection("État applicatif statique séquentiel")]
 public class StagesListeViewModelTests
 {
     private sealed class FakeStages : IStageRepository

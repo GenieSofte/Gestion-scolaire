@@ -15,6 +15,7 @@ namespace GenieSoft.Client.Tests;
 /// niveau + affectations), qui remplace les colonnes figées de la maquette
 /// d'origine — voir le commentaire de tête de MatiereLigne.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class MatieresListeViewModelTests
 {
     private static readonly Guid IdMaths = Guid.NewGuid();

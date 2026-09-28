@@ -13,6 +13,7 @@ namespace GenieSoft.Client.Tests;
 /// MainViewModel.Ecrans) ne réutilise jamais par accident le contexte d'une
 /// navigation précédente.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class ContexteFicheEleveTests
 {
     [AvaloniaFact]

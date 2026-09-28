@@ -2299,3 +2299,68 @@ ignoré / 516 total sur ce run (`NotesViewModelTests`, `PresencesViewModelTests`
 chantier ni avec le nouveau `[ModuleInitializer]`), rejoués isolément avec succès — même contention déjà
 documentée en §23.4/§24.4, confirmée une fois de plus non liée à ce chantier. Arbre de travail propre.
 
+## 25. Élimination de la contention d'état statique entre tests (2026-09-28)
+
+### 25.1 Contexte
+
+Dernier point de la recommandation transverse de ce chantier de recâblage : la contention entre tests
+sous exécution parallèle xUnit, documentée à répétition dans ce rapport sans jamais être traitée à la
+racine — §23.4 (« état statique `SessionUtilisateur` partagé »), §24.4 (`ContexteFicheEleveTests`
+constaté en échec réel, pas seulement suspecté), §24.6 (`NotesViewModelTests`/`PresencesViewModelTests`).
+À chaque occurrence, le réflexe a été de rejouer isolément, confirmer que ce n'était « que » la
+contention connue, et continuer — sans jamais isoler les fichiers responsables. Ce chantier corrige
+enfin la racine.
+
+### 25.2 Cartographie de l'état statique partagé
+
+Recherche exhaustive (`grep` récursif sur tout `GenieSoft.Client.Tests`) des trois familles d'état
+statique global mutées par des tests :
+- `SessionUtilisateur.Ouvrir`/`Fermer` : 26 fichiers.
+- Une classe `Contexte*.Prochain`/`MotDePasseActuel` (14 classes différentes, une par écran) : 18
+  fichiers.
+- `GenieSoft.Client.Configuration.ConfigurationClient` (via `ConfigurationClientDeTest`) : 4 fichiers de
+  test (`ConfigurationClientDeTest.cs` lui-même est un utilitaire, pas un test).
+
+Ces trois familles semblaient à première vue indépendantes (donc isolables chacune dans sa propre
+collection xUnit, à l'image de `ConteneurApplication séquentiel`), mais l'inspection fichier par fichier
+a révélé des **ponts** : `ServiceAuthLocaleTests` mute à la fois `ConfigurationClient` et
+`SessionUtilisateur` ; `ElevesFicheViewModelPortailsTests` mute à la fois `ContexteFicheEleve` et
+`ContextePortailEleve`, cette dernière étant aussi mutée par `PortailEleveViewModelTests`/
+`PortailParentViewModelTests`, qui mutent eux-mêmes `SessionUtilisateur`. Puisqu'une classe de test
+xUnit ne peut appartenir qu'à une seule collection nommée, isoler ces trois familles séparément aurait
+laissé des sous-groupes pontés s'exécuter en parallèle les uns des autres — exactement le genre de
+protection partielle déjà identifiée comme insuffisante en §23.6 pour `ConteneurApplication`. La seule
+solution correcte : une unique collection couvrant l'union des trois familles, soit **34 fichiers** au
+total (26 + 18 + 4, dédoublonnés, moins `ConfigurationClientDeTest.cs`).
+
+`ConteneurApplication` (déjà isolée séparément, §23.6) reste à part : aucun pont trouvé vers les trois
+autres familles.
+
+### 25.3 Changements
+
+- Nouveau fichier `EtatApplicatifStatiqueCollection.cs` :
+  `[CollectionDefinition("État applicatif statique séquentiel", DisableParallelization = true)]`,
+  documentant la cartographie ci-dessus et pourquoi les trois familles sont fusionnées.
+- `[Collection("État applicatif statique séquentiel")]` ajoutée aux 31 fichiers qui n'avaient aucune
+  isolation.
+- 3 fichiers (`ServiceAuthLocaleTests.cs`, `ServiceGrillesTarifairesLocalTests.cs`,
+  `ServiceFilieresLocalTests.cs`) migrés depuis l'ancienne collection `ConfigurationClient séquentiel`
+  vers la nouvelle (une classe ne pouvant appartenir qu'à une seule collection).
+- Ancien fichier `Services/ConfigurationClientCollection.cs` supprimé (remplacé, plus aucune référence).
+- Aucun fichier de production touché — chantier entièrement contenu dans `GenieSoft.Client.Tests`.
+
+### 25.4 Résultat des tests
+
+Suite complète relancée **3 fois consécutives** après le changement : **515 réussis / 0 échoué / 1
+ignoré / 516 total à chaque run**, aucune variation — alors que les runs précédents de ce même rapport
+(§24.4, §24.6) montraient systématiquement entre 2 et 5 échecs aléatoires parmi exactement les fichiers
+maintenant isolés. Coût : la suite perd un peu de parallélisme sur ces 34 fichiers (durée observée
+43-53 s contre ~40-60 s avant, dans le même ordre de grandeur — pas de régression de performance
+perceptible sur cette taille de suite).
+
+### 25.5 État final
+
+Chantier entièrement en solo (tests uniquement), aucune coordination Sidikou nécessaire. Ferme le
+dernier point de la recommandation transverse de ce chantier de recâblage : fondation DI (§23), recâblage
+des écrans restants (§24), élimination de la contention de tests (§25).
+

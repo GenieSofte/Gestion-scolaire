@@ -3,6 +3,7 @@ using Xunit;
 
 namespace GenieSoft.Client.Tests.Services;
 
+[Collection("État applicatif statique séquentiel")]
 public class ServiceSynchronisationArrierePlanTests
 {
     /// <summary>Vérifie que Demarrer()/Arreter() ne lèvent aucune exception

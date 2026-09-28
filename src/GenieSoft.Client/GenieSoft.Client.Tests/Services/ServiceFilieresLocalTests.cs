@@ -6,7 +6,7 @@ using Xunit;
 
 namespace GenieSoft.Client.Tests.Services;
 
-[Collection("ConfigurationClient séquentiel")]
+[Collection("État applicatif statique séquentiel")]
 public class ServiceFilieresLocalTests
 {
     [Fact]

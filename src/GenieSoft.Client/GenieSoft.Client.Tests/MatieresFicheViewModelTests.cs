@@ -16,6 +16,7 @@ namespace GenieSoft.Client.Tests;
 /// "Coefficients par niveau", "Enseignants assignés" et "Classes où la
 /// matière est enseignée" depuis ContexteFicheMatiere + les repositories.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class MatieresFicheViewModelTests
 {
     private static readonly Guid IdMaths = Guid.NewGuid();

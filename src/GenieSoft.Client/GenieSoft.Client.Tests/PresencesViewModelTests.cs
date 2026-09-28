@@ -14,6 +14,7 @@ namespace GenieSoft.Client.Tests;
 /// défauts corrigés d'un même mouvement — voir le commentaire de tête de
 /// PresencesViewModel pour le détail.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class PresencesViewModelTests
 {
     private static readonly Guid IdEtablissement = Guid.NewGuid();

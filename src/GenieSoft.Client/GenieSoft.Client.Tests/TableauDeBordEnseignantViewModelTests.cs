@@ -10,6 +10,7 @@ using Xunit;
 
 namespace GenieSoft.Client.Tests;
 
+[Collection("État applicatif statique séquentiel")]
 public class TableauDeBordEnseignantViewModelTests
 {
     private static readonly Guid EnseignantId = Guid.NewGuid();

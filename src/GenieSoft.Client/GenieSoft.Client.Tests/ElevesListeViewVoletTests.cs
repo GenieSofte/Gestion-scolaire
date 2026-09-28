@@ -21,6 +21,7 @@ namespace GenieSoft.Client.Tests;
 /// pose ContexteFicheEleve.Prochain puis demande la navigation
 /// "eleves-fiche", et FermerConsultationCommand referme le volet.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class ElevesListeViewVoletTests
 {
     private sealed class FakeEleveRepository : IEleveRepository

@@ -19,6 +19,7 @@ namespace GenieSoft.Client.Tests;
 /// GET /api/syntheses-financieres, une synthèse mise en cache qui peut
 /// être absente ou périmée).
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class FinancesViewModelTests
 {
     private static readonly Guid IdEtablissement = Guid.NewGuid();

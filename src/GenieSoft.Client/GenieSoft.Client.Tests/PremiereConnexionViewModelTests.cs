@@ -6,6 +6,7 @@ using Xunit;
 
 namespace GenieSoft.Client.Tests;
 
+[Collection("État applicatif statique séquentiel")]
 public class PremiereConnexionViewModelTests
 {
     private sealed class FakeUtilisateurRepository : IUtilisateurRepository

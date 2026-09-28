@@ -18,6 +18,7 @@ namespace GenieSoft.Client.Tests;
 /// Coefficient) et la ligne "Total" sont calculés à l'affichage, jamais
 /// stockés côté serveur.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class BulletinViewModelTests
 {
     private static readonly Guid IdBulletin = Guid.NewGuid();

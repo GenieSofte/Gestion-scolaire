@@ -16,6 +16,7 @@ namespace GenieSoft.Client.Tests;
 /// données réelles (Élèves/Classes/Inscriptions/Sessions d'examens) au lieu
 /// des valeurs codées en dur de la première transcription.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class StatistiquesViewModelTests
 {
     private static readonly Guid IdAnnee = Guid.NewGuid();

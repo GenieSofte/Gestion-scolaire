@@ -13,6 +13,7 @@ namespace GenieSoft.Client.Tests;
 /// (docs/superpowers/specs/2026-09-28-conteneur-injection-dependances-design.md) :
 /// aucun test n'existait sur ce ViewModel avant ce chantier.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class EmploiDuTempsViewModelTests
 {
     private sealed class FakeCreneauEdtRepository : ICreneauEdtRepository

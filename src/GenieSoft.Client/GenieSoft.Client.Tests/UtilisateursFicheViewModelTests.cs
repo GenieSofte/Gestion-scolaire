@@ -10,6 +10,7 @@ namespace GenieSoft.Client.Tests;
 /// UtilisateursListeViewModel — même patron que ElevesFicheViewModel/
 /// EnseignantsFicheViewModel/ClassesFicheViewModel/MatieresFicheViewModel.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class UtilisateursFicheViewModelTests
 {
     [Fact]
