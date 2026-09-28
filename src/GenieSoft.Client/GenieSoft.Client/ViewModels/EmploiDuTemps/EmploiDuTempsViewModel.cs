@@ -100,7 +100,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool ADesCreneaux { get; set; }
 
-    public EmploiDuTempsViewModel() : this(new ServiceCreneauxEdt(), new ServiceMatieres(), new ServiceEnseignants(), new ServiceClasses())
+    public EmploiDuTempsViewModel() : this(new ServiceCreneauxEdtLocal(), new ServiceMatieres(), new ServiceEnseignants(), new ServiceClasses())
     {
     }
 
