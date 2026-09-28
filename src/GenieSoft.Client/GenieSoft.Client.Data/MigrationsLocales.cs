@@ -192,8 +192,15 @@ public static class MigrationsLocales
     /// instructions DDL nous intéressent.</summary>
     private static void CreerTableSiAbsente(DbConnection cx, string scriptCreation, string table)
     {
+        // COLLATE NOCASE : SQLite résout les noms de table sans distinction de
+        // casse à la création (CREATE TABLE) — une comparaison de chaîne
+        // sensible à la casse ici manquerait une table existante sous une
+        // casse différente (bug réel trouvé le 2026-09-28 : une table
+        // "Etablissement" pré-existante, "etablissement" en minuscules
+        // partout ailleurs) et tenterait de la recréer, que SQLite refuse
+        // alors avec "already exists" — pour la mauvaise raison apparente.
         var tableExiste = Convert.ToInt64(Scalaire(cx,
-            $"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '{table}'")) > 0;
+            $"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '{table}' COLLATE NOCASE")) > 0;
         if (tableExiste)
         {
             return;
