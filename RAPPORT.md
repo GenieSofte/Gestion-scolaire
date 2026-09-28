@@ -2410,3 +2410,19 @@ dépendances `*Local` via le conteneur, plus aucune instanciation directe disper
 constructeurs parameterless (à l'exception des dépendances encore HTTP faute de `*Local`, documentées
 en §24.3, hors périmètre de tout ce groupe de chantiers).
 
+## 27. Deux derniers correctifs de backlog (2026-09-28)
+
+- **M2 de §24.6 corrigé** : `EmploiDuTempsViewModel` résolvait `IAnneeScolaireRepository` par le
+  conteneur directement dans le corps de 3 méthodes de commande
+  (`NouveauCreneauAsync`/`ModifierCreneauAsync`) plutôt que via son constructeur DI-testable. Ajouté un
+  5e champ `_serviceAnnees` (même patron que `_serviceCreneaux`/`_serviceMatieres`/`_serviceEnseignants`/
+  `_serviceClasses`), résolu une seule fois dans le constructeur et réutilisé aux 3 sites. Signature du
+  constructeur DI-testable changée (5 paramètres au lieu de 4) — `EmploiDuTempsViewModelTests.cs` mis à
+  jour (nouveau `FakeAnneeScolaireRepository`, 5e argument). 4/4 tests concernés passent.
+- **Backlog de §23.6 corrigé** : `EnregistrementServicesTests.AjouterServicesGenieSoft_enregistre_en_Singleton`
+  ne vérifiait l'identité Singleton que sur `ICreneauEdtRepository` (1 des 33 paires). Paramétré sur les
+  33 paires de `PairesAttendues` (même liste que le test de résolution de type, déjà exhaustif). 3/3
+  tests du fichier passent.
+
+Chantier en solo, aucune coordination Sidikou nécessaire.
+

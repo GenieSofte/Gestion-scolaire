@@ -54,6 +54,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
     private readonly IMatiereRepository _serviceMatieres;
     private readonly IEnseignantRepository _serviceEnseignants;
     private readonly IClasseRepository _serviceClasses;
+    private readonly IAnneeScolaireRepository _serviceAnnees;
 
     private readonly (Guid ClasseId, string ClasseNom)? _classeInitiale;
     private readonly (Guid EnseignantId, string EnseignantNom)? _enseignantInitial;
@@ -106,18 +107,21 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
-        ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>())
+        ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+        ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
     {
     }
 
     public EmploiDuTempsViewModel(
         ICreneauEdtRepository serviceCreneaux, IMatiereRepository serviceMatieres,
-        IEnseignantRepository serviceEnseignants, IClasseRepository serviceClasses)
+        IEnseignantRepository serviceEnseignants, IClasseRepository serviceClasses,
+        IAnneeScolaireRepository serviceAnnees)
     {
         _serviceCreneaux = serviceCreneaux;
         _serviceMatieres = serviceMatieres;
         _serviceEnseignants = serviceEnseignants;
         _serviceClasses = serviceClasses;
+        _serviceAnnees = serviceAnnees;
 
         _classeInitiale = ContexteEmploiDuTempsClasse.Prochain;
         ContexteEmploiDuTempsClasse.Prochain = null;
@@ -266,8 +270,8 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         if (SujetSelectionne is null) return;
 
         var vm = ModeClasse
-            ? new CreneauEdtViewModel(_tousLesCreneaux, SujetSelectionne, null, _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
-            : new CreneauEdtViewModel(_tousLesCreneaux, null, SujetSelectionne, _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>());
+            ? new CreneauEdtViewModel(_tousLesCreneaux, SujetSelectionne, null, _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, _serviceAnnees)
+            : new CreneauEdtViewModel(_tousLesCreneaux, null, SujetSelectionne, _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, _serviceAnnees);
 
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
         if (enregistre == true) await ChargerAsync();
@@ -279,7 +283,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         var creneau = _tousLesCreneaux.FirstOrDefault(c => c.Id == creneauId);
         if (creneau is null) return;
 
-        var vm = new CreneauEdtViewModel(_tousLesCreneaux, creneau, _nomsClasses.GetValueOrDefault(creneau.ClasseId, "—"), _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>());
+        var vm = new CreneauEdtViewModel(_tousLesCreneaux, creneau, _nomsClasses.GetValueOrDefault(creneau.ClasseId, "—"), _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, _serviceAnnees);
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
         if (enregistre == true) await ChargerAsync();
     }
