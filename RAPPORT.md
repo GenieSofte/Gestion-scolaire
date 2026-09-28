@@ -389,12 +389,22 @@ ne sont *pas* dans le registre de synchro — il faut d'abord un mini-lot au
 patron des sous-projets 1/2 (ajout au registre, migration EF, vérification
 `HasData`) avant de parler de repository local. Patron entièrement connu.
 
-**Phase 4 — Navigation paramétrée entre écrans.** Le nœud qui débloque
-**7 écrans d'un coup** (5 Fiches + 2 Portails). Pas un lot comme les autres :
-une décision d'architecture transverse (comment un écran Liste communique
-« quel enregistrement » à un écran Fiche, dans un client sans conteneur DI ni
-routeur). Recommandation : son propre sous-projet, sa propre session de
-conception dédiée, pas de rustine lot par lot.
+**Phase 4 — Navigation paramétrée entre écrans — CORRECTION (2026-09-28) : déjà résolue,
+paragraphe obsolète.** Vérifié dans le code réel : le patron `Contexte<Écran>.Prochain` (classe
+statique portant un objet-ligne déjà chargé — `EleveLigne`, `ClasseCarte`, `EnseignantLigne`,
+`MatiereLigne`, `UtilisateurLigne`, etc., même précédent que `SessionUtilisateur`) existe déjà et
+est déjà consommé par les 5 écrans Fiche (`ElevesFicheViewModel`, `ClassesFicheViewModel`,
+`EnseignantsFicheViewModel`, `MatieresFicheViewModel`, `UtilisateursFicheViewModel`) et par les 2
+Portails (qui écrivent eux-mêmes `ContexteFicheEleve.Prochain` pour naviguer vers la fiche). 14
+classes `Contexte*` au total dans le projet suivent ce même patron
+(`ContexteEmploiDuTempsClasse/Enseignant`, `ContextePortailEleve`, `ContexteTableauDeBordEnseignant`,
+`ContexteRecu`, `ContexteBulletin`, `ContexteDocumentEleve`, `ContextePremiereConnexion`,
+`ContexteFiltreClasseEleves`…). Construit incrémentalement, écran par écran, au fil des chantiers
+précédents — jamais reporté ici. La question de conception que ce paragraphe posait (Guid seul ou
+objet déjà chargé ?) a donc déjà une réponse de facto, appliquée 14 fois : un objet-ligne déjà
+chargé, pour éviter l'aller-retour réseau. **Aucun sous-projet de conception nécessaire** : ce qui
+reste sur ces 7 écrans est le même recâblage HTTP→Local que partout ailleurs (voir Phase 1/2/3),
+pas un problème de navigation.
 
 **Phase 5 — Authentification restante.** Câbler « Première connexion » dès la
 Phase 0 fusionnée (elle pose déjà `DoitChangerMotDePasse`) — effort faible.
@@ -428,7 +438,7 @@ plutôt que deux écrans développés séparément.
 | 4 | Gestion des stages | Faible-moyen (+ décision sync) | — |
 | 5 | Paramètres | Moyen | — |
 | 6 | Examens | Moyen (nouveau lot registre) | — |
-| 7 | Navigation paramétrée | Élevé, ponctuel | 7 écrans Fiche/Portails |
+| 7 | ~~Navigation paramétrée~~ — déjà résolue (voir correction 2026-09-28 en 8.3) | — | — |
 | 8 | Auth restant (Première connexion) | Faible | — |
 | 9 | Etats / Tableau de bord Enseignant | À définir (conception d'abord) | — |
 | 10 | Journal d'audit | Moyen (endpoint serveur d'abord) | — |
@@ -486,40 +496,38 @@ fichier.
 | Journal d'audit — lecture serveur | **Sidikou** | Query/endpoint de lecture (n'existe pas encore) | Indépendant, priorité basse |
 | Journal d'audit — écran | **Utilisateur** | Une fois l'endpoint livré | Attend Sidikou |
 | Etats / Tableau de bord Enseignant | **Utilisateur**, conception d'abord | Coquilles vides — brainstorming produit avant tout code | Indépendant, priorité basse |
-| Conteneur d'injection de dépendances | **Les deux — voir 9.3** | | |
-| Navigation paramétrée | **Les deux — voir 9.3, point tranché** | | |
+| Conteneur d'injection de dépendances | **Utilisateur** — fait (§23), plus "les deux" (voir 9.3, décision d'origine obsolète) | | |
+| ~~Navigation paramétrée~~ | Déjà résolue (voir 9.3, correction 2026-09-28) | | |
 
 ### 9.3 Les deux chantiers partagés — répartition tranchée
 
-**Navigation paramétrée (le nœud qui débloque les 5 Fiches + 2 Portails).**
-Vérifié dans le code : `IDemandeNavigation` existe déjà
-(`event EventHandler<string>? NavigationDemandee`), mais c'est une **clé
-texte sans paramètre** — d'où le blocage des écrans Fiche. Ce mécanisme vit
-dans `MainViewModel.cs` et `IDemandeNavigation.cs`, deux fichiers déjà dans
-la zone protégée de Sidikou (section 3 de `COLLABORATEUR-DEMARRAGE.md`).
+**Navigation paramétrée — CORRECTION (2026-09-28) : ce chantier n'existe plus, il était déjà fait.**
+Le paragraphe d'origine ci-dessous partait d'une vérification incomplète : `IDemandeNavigation`/
+`NavigationDemandee` est bien une clé texte sans paramètre, mais ce n'est pas le seul mécanisme de
+navigation du projet. En parallèle, un patron `Contexte<Écran>.Prochain` (classe statique, objet-ligne
+déjà chargé, posé juste avant de déclencher `NavigationDemandee` puis lu une seule fois par le
+constructeur de destination) a été construit incrémentalement au fil des chantiers précédents et
+couvre déjà les 5 Fiches et les 2 Portails (`ContexteFicheEleve`, `ContexteFicheClasse`,
+`ContexteFicheEnseignant`, `ContexteFicheMatiere`, `ContexteFicheUtilisateur`, plus 9 autres
+`Contexte*` pour d'autres écrans). Aucun sous-projet de conception, aucune intervention de Sidikou
+nécessaire sur ce point — repéré tardivement (2026-09-28) faute d'avoir mis à jour ce tableau à
+chaque fois que le patron gagnait un nouvel écran. *Décision d'origine conservée ci-dessous à titre
+d'archive, pour comprendre pourquoi elle a été prise — elle ne s'applique plus :*
 
-**Décision tranchée** : **Sidikou conçoit et implémente le mécanisme
-technique** (extension de `NavigationDemandee` pour transporter un paramètre,
-mise à jour du routage dans `MainViewModel`) — un lot contenu, dans ses
-fichiers, pas un big-bang. **Mais le cahier des charges du contrat est écrit
-par l'utilisateur avant que Sidikou ne code** : lui seul sait précisément ce
-dont les écrans Fiche ont besoin (un simple `Guid` d'identifiant suffit-il,
-ou faut-il transporter un objet déjà chargé pour éviter un aller-retour
-réseau ?). Séquence : (1) l'utilisateur écrit en une page ce que le
-paramètre doit permettre, avec `ElevesFicheViewModel` comme cas d'école ; (2)
-Sidikou implémente le mécanisme et fournit la preuve sur ce premier écran ;
-(3) l'utilisateur câble les 6 écrans restants (Classes/Enseignants/Matières/
-Utilisateurs Fiche + 2 Portails) seul, sans plus dépendre de Sidikou. Ce
-découpage évite qu'aucun des deux ne travaille dans le flou, et évite que
-l'utilisateur ait à toucher un fichier qui n'est pas le sien.
+~~Vérifié dans le code : `IDemandeNavigation` existe déjà (`event EventHandler<string>?
+NavigationDemandee`), mais c'est une **clé texte sans paramètre** — d'où le blocage des écrans Fiche.
+Décision tranchée : Sidikou conçoit et implémente le mécanisme technique ; l'utilisateur écrit
+d'abord un cahier des charges d'une page avec `ElevesFicheViewModel` comme cas d'école, Sidikou
+fournit la preuve sur ce premier écran, l'utilisateur câble les 6 écrans restants seul.~~
 
-**Conteneur d'injection de dépendances.** Touche le point d'entrée
-`Client.Desktop` (zone neutre) puis, à terme, la construction de tous les
-écrans. **Décision tranchée** : Sidikou pose le squelette du conteneur
-(bootstrap + enregistrement des services déjà Local qu'il possède) ;
-l'utilisateur migre chaque écran vers ce conteneur **au moment où il le
-retouche de toute façon** (jamais un big-bang sur tout le client en une
-fois — garantirait un conflit géant).
+**Conteneur d'injection de dépendances — MISE À JOUR (2026-09-28).** Décision d'origine : Sidikou pose
+le squelette (bootstrap + enregistrement des services Local qu'il possède), l'utilisateur migre
+chaque écran au moment où il le retouche de toute façon. **Ce qui s'est réellement passé** : construit
+entièrement côté utilisateur (§23) faute d'avancement côté Sidikou sur ce point précis — fondation
+(registre de 33 interfaces, Service Locator) et migration d'un écran pilote, tous deux testés et revus.
+Fonctionne, mais dévie de la répartition d'origine : **à signaler à Sidikou** pour éviter un double
+travail ou une conception divergente, et pour aligner la convention à suivre désormais (toute nouvelle
+interface/implémentation côté Infrastructure s'enregistre dans `EnregistrementServices.cs`).
 
 ### 9.4 Protocole de coordination au quotidien
 
