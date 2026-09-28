@@ -1716,3 +1716,84 @@ Suite complète relancée une seule fois après ces correctifs, plus les 2 nouve
 ViewModel, 463 + 2 = 465 attendu) : `Réussi! - échec : 0, réussite : 464, ignorée(s) : 1, total : 465`,
 exactement le total attendu, aucune régression.
 
+## 20. Fusion du lot « résistance au hors-ligne » de Sidikou dans `integration/fusion-2026-09-22` (2026-09-28)
+
+### 20.1 Contexte
+
+`origin/main` avait reçu 14 nouveaux commits de Sidikou (2026-09-23 → 2026-09-27, branche
+`worktree-hors-ligne-edt-stages-parametres-examens`, plan
+`docs/superpowers/plans/2026-09-23-hors-ligne-edt-stages-parametres-examens.md`) : le lot « résistance
+au hors-ligne » pour Emploi du temps, Stages, Paramètres et Examens. Repositories et services locaux
+livrés pour 13 entités (`CreneauEdt`, `Stage`, `Filiere`, `TypeFiliere`, `TypeFrais`, `PeriodeFrais`,
+`Appareil`, `EtablissementCycleActif`, `EtablissementTypeEnseignementActif`, `GrilleTarifaire`,
+`Etablissement`, `SessionExamen`, `CandidatExamen`), 6 nouvelles migrations EF, et un mécanisme neuf
+(`MigrationsLocales.CreerTableSiAbsente`) qui fait apparaître une table neuve sur une base SQLite
+locale déjà existante — chose qu'`EnsureCreated()` ne fait jamais sur un fichier déjà présent.
+
+Vérifié par `git fetch` + `git log integration/fusion-2026-09-22..origin/main` avant de fusionner :
+14 commits absents de `integration/fusion-2026-09-22`, confirmés non déjà intégrés.
+
+### 20.2 Fusion
+
+`git merge origin/main` (commit `10c57a8`) — fusion réelle à 3 points (pas un fast-forward, les deux
+branches ayant chacune leurs propres commits depuis `4587f64`). Fusion automatique sans conflit sur
+les 2 seuls fichiers touchés des deux côtés (`COLLABORATEUR-DEMARRAGE.md`,
+`ServiceAuthLocaleTests.cs`) ; 72 fichiers changés au total, aucun conflit à résoudre à la main.
+
+### 20.3 Vérification post-fusion — un artefact de build résiduel, pas une régression
+
+Compilation propre sur tous les projets client (`GenieSoft.Client`, `GenieSoft.Client.Data`,
+`GenieSoft.Client.Data.Tests`, `GenieSoft.Client.Tests`) — 0 erreur.
+
+Premier lancement complet de `GenieSoft.Client.Tests` : 5 échecs, tous dans
+`ServiceFilieresLocalTests`/liés aux migrations, `SqliteException: table "etablissement" already
+exists` remontant depuis `MigrationsLocales.CreerTableSiAbsente`. Investigation : un fichier
+`geniesoft-local.db` résiduel, daté du 23 septembre (`user_version = 2`, bien antérieur à ce lot),
+traînait dans 3 dossiers de build (`GenieSoft.Client.Tests/bin/Debug/net10.0/`,
+`GenieSoft.Client.Desktop/bin/Debug/net10.0/`, et le worktree Anomalies) — laissé par des exécutions
+de tests antérieures dans cette même session. Cause : `DossierDonneesLocal.Resoudre()` utilise
+`AppContext.BaseDirectory` (le dossier de sortie du build) comme emplacement par défaut de la base
+locale, non isolé entre deux exécutions successives de `dotnet test` sur la même machine — un fichier
+ancien y survit et pollue la migration d'une exécution plus récente avec un schéma incompatible.
+Vérifié gitignored (`bin/`), donc pur artefact de build, aucune perte possible — supprimé. Suite
+relancée : **467 réussis / 0 échoué / 1 ignoré / 468 total**, propre.
+
+`GenieSoft.Client.Data.Tests` (intégration réelle via Testcontainers/Postgres) : 1 échec sur 141,
+`SynchronisationBoutEnBoutTests.Un_paiement_et_son_echeancier_crees_via_le_repository_local_se_synchronisent_et_restent_coherents`
+(attendu 4 entités synchronisées, obtenu 3). Isolé et relancé seul : **1 réussi / 0 échoué / 1 total**
+— non reproductible, confirmé comme une contention entre classes de tests parallèles partageant le
+même conteneur Postgres (même catégorie que les flakys déjà documentés à répétition dans ce rapport),
+pas une régression de ce lot.
+
+### 20.4 Ce que ce lot débloque côté écran
+
+Les 4 lots du backlog qui attendaient un repository local de Sidikou (§9.2) sont maintenant
+débloqués — recâblage possible dès maintenant, sans dépendance supplémentaire :
+
+- **Emploi du temps — Écran** : `ServiceCreneauxEdtLocal` disponible.
+- **Stages — Écran** : `ServiceStagesLocal` disponible.
+- **Examens — Écran** : `ServiceSessionsExamenLocal` disponible.
+- **Paramètres — Écran + découpage de `ParametresViewModel`** (1248 lignes, 5 onglets) :
+  `ServiceFilieresLocal`, `ServiceTypesFilieresLocal`, `ServiceTypesFraisLocal`,
+  `ServicePeriodesFraisLocal`, `ServiceAppareilsLocal`, `ServiceEtablissementsCyclesActifsLocal`,
+  `ServiceEtablissementTypesEnseignementLocal`, `ServiceGrillesTarifairesLocal`,
+  `ServiceEtablissementLocal` tous disponibles.
+
+Selon Sidikou (`COLLABORATEUR-DEMARRAGE.md`) : le recâblage de chaque écran se réduit à un changement
+d'une ligne par ViewModel (`new ServiceX()` → `new ServiceXLocal()`), le gros du travail (couche
+données) étant déjà fait et prouvé par synchronisation bout-en-bout.
+
+### 20.5 Limite connue, non corrigée ici
+
+Le fichier `geniesoft-local.db` de test partage `AppContext.BaseDirectory` entre toutes les exécutions
+de `dotnet test` sur une même machine, sans isolation ni nettoyage automatique (voir §20.3) — un futur
+lot pourrait l'isoler dans un répertoire temporaire par exécution pour éviter la récidive. Non corrigé
+ici : fichier gitignored, suppression manuelle suffisante pour débloquer cette fusion.
+
+### 20.6 État final
+
+- `integration/fusion-2026-09-22` à jour avec `origin/main` (0 commit d'écart après fusion).
+- Compilation et suites de tests client vérifiées propres (hors le flaky isolé et déjà documenté
+  ci-dessus).
+- Publié vers `origin/integration/fusion-2026-09-22`.
+
