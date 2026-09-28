@@ -2068,3 +2068,48 @@ constructeur de création visé par le test — aucun changement de comportement
   `EnregistrementServices` continuent de faire `new ServiceXxxLocal()`/`new ServiceXxx()` en dur —
   migration future, un écran à la fois, même patron que ce pilote.
 
+### 23.6 Revue finale de branche et corrections (2026-09-28)
+
+Revue finale sur l'ensemble du chantier (`aeb6872..2d26c98`) : 0 Critique, 2 Important, 6 Mineurs.
+« Prêt à fusionner, avec ces petites corrections » — aucun défaut fonctionnel ni de sécurité trouvé,
+les 3 tâches s'assemblent correctement.
+
+**Corrigés dans un lot de correction (`0e46f42`)** :
+- **Important** : fuite d'état statique entre `ConteneurApplicationTests` (`[Fact]`) et
+  `PiloteConteneurEmploiDuTempsTests` (`[AvaloniaFact]`) — les deux partagent la même classe statique
+  globale `ConteneurApplication`, et xUnit ne garantit pas d'ordre entre classes. Si
+  `ConteneurApplicationTests` réinitialisait le conteneur au mauvais moment, les tests pilotes
+  pourraient réussir même si le câblage réel dans `App.axaml.cs` était cassé, puisque les deux chemins
+  enregistrent des services équivalents. Corrigé en isolant `ConteneurApplicationTests` dans sa propre
+  collection xUnit non parallélisée (`DisableParallelization = true`, même patron que
+  `ConfigurationClientCollection` déjà existant dans ce projet) — réduit le risque d'entrelacement,
+  ne l'élimine pas entièrement (compromis explicitement accepté, une isolation totale demanderait une
+  refonte plus large de l'état statique global).
+- **Mineur** : §23.2 (plus haut) affirmait à tort que les tests headless « redémarrent l'App à chaque
+  `[AvaloniaFact]` ». Corrigé : une seule session `AvaloniaTestApplication` par assemblée de test.
+
+**Corrigé séparément après relecture (`46f8741`)** : le 2e défaut Important — `EmploiDuTempsViewModel`
+ouvrait la modale `CreneauEdtViewModel` (`NouveauCreneauAsync`/`ModifierCreneauAsync`) via son
+constructeur de convenance, qui résout `ICreneauEdtRepository` et ses 3 autres dépendances de façon
+indépendante plutôt que de réutiliser les instances déjà injectées dans le ViewModel parent.
+Comportement observable identique (même Singleton résolu des deux côtés), mais un futur test du parent
+avec un faux `ICreneauEdtRepository` aurait vu la modale contourner ce faux silencieusement. D'abord mis
+de côté comme backlog (le corriger semblait exiger de changer les signatures de `CreneauEdtViewModel`),
+puis reconsidéré : le constructeur DI-testable nécessaire existait déjà, donc la correction s'est
+limitée à changer les 3 sites d'appel dans `EmploiDuTempsViewModel.cs` pour passer ses propres
+`_serviceCreneaux`/`_serviceMatieres`/`_serviceEnseignants`/`_serviceClasses` — aucun nouveau code dans
+`CreneauEdtViewModel.cs`.
+
+**Restent en backlog, non bloquants** (3 Mineurs de la revue finale, confirmés sans impact) :
+- Le test Singleton de `EnregistrementServicesTests` n'exerce qu'une seule des 33 paires
+  (`ICreneauEdtRepository`) — un test paramétré sur les 33 serait un filet plus complet, pas urgent
+  puisque les 33 lignes du registre sont textuellement identiques (`AddSingleton`).
+- `ServiceProvider` n'est jamais explicitement disposé (`App.axaml.cs`) — sans conséquence aujourd'hui,
+  aucune implémentation `*Local` n'est `IDisposable` ; à surveiller si ça change un jour.
+- Portée du trimming/AOT non vérifiée sur les cibles Browser/Android/iOS — `AddSingleton<TService,
+  TImpl>` est trim-safe par construction, aucun risque concret identifié.
+
+**Résultat final** : suite complète relancée après la dernière correction — 501 réussis / 0 échoué / 1
+ignoré / 502 total, arbre de travail propre, `HEAD` local synchronisé avec
+`origin/integration/fusion-2026-09-22` (`46f8741`).
+
