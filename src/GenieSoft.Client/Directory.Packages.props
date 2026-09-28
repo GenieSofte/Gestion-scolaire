@@ -17,6 +17,11 @@
 
         <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 
+        <!-- Conteneur DI côté client (RAPPORT.md §10.2) : version alignée sur
+             net10.0 (TFM de GenieSoft.Client), pas 8.0.x comme les paquets
+             EF Core de GenieSoft.Client.Data qui ciblent net8.0. -->
+        <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
+
         <PackageVersion Include="Xamarin.AndroidX.Core.SplashScreen" Version="1.0.1.15" />
 
         <!-- Tests : Avalonia.Headless.XUnit 12.1.2 dépend de xunit.v3 (≥ 3.2.2),
