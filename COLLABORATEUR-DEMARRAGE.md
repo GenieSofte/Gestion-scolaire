@@ -375,6 +375,25 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-28** (`be17f33`, branche `worktree-fix-migrations-locales-catchup`) —
+  Corrige un vrai bug de production trouvé en testant l'écran de connexion sur
+  un poste réel juste après la fusion du lot hors-ligne (ci-dessous) : la base
+  locale de ce poste a une table `Etablissement` (majuscule initiale, résidu
+  antérieur à la convention snake_case), pas `etablissement`.
+  `CreerTableSiAbsente` (`MigrationsLocales.cs`) vérifiait son existence par
+  comparaison de chaîne sensible à la casse — ne la trouvait pas, tentait de
+  la recréer, SQLite refusait (lui résout les noms sans distinction de
+  casse) avec `table "etablissement" already exists`. L'exception, levée à
+  la construction de `ServiceAuthLocale` (donc de `ConnexionViewModel`),
+  était avalée silencieusement par le sélecteur d'écrans de démonstration
+  (`MainViewModel`) — aucun message, l'écran ne s'affichait juste pas.
+  Root-cause confirmée en copiant le vrai fichier du poste (contourné sur le
+  moment en le renommant) et en relançant `MigrationsLocales.Appliquer`
+  dessus directement, avant de corriger (`COLLATE NOCASE` sur la vérification
+  d'existence) et d'écrire un test autonome reproduisant le même scénario
+  sans dépendre du fichier réel. `Client.Data.Tests` complet relancé une
+  fois : 141/142 (le seul échec est le flake Paiement/Échéancier déjà
+  documenté plus bas, sans rapport).
 - **2026-09-23 17:46 → 2026-09-27 17:10** (`b72d9ea`..`83a3ba1`, 13 commits,
   branche `worktree-hors-ligne-edt-stages-parametres-examens`, plan
   `.superpowers/sdd/2026-09-23-hors-ligne-edt-stages-parametres-examens/`) —
