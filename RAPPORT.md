@@ -1991,8 +1991,15 @@ exécutées et revues séquentiellement sur `integration/fusion-2026-09-22`.
 - **Tâche 2** (`3db9230`) : `GenieSoft.Client.Composition.ConteneurApplication` — porte statique
   unique (`Initialiser(IServiceProvider)` / `Fournisseur`), lève `InvalidOperationException` si
   `Fournisseur` est lu avant `Initialiser`. Pas de garde contre un second appel à `Initialiser`
-  (réinitialisation libre, utile pour les tests headless qui redémarrent l'App à chaque
-  `[AvaloniaFact]`).
+  (réinitialisation libre, utile pour `ConteneurApplicationTests`, qui réinitialise explicitement le
+  conteneur avec un fournisseur jetable dans ses propres tests `[Fact]`). À noter : `Avalonia.Headless
+  .XUnit` ne démarre qu'une seule session `AvaloniaTestApplication` par assemblée de test (voir
+  `TestAppBuilder.cs`, `[assembly: AvaloniaTestApplication(...)]`) — `OnFrameworkInitializationCompleted()`
+  et donc `ConteneurApplication.Initialiser` ne s'exécutent qu'une seule fois pour toute la suite, pas
+  à chaque `[AvaloniaFact]`. C'est précisément pour cette raison que `ConteneurApplicationTests` (qui,
+  lui, réinitialise le conteneur explicitement à chaque test) a un rôle distinct des tests
+  `[AvaloniaFact]` de `PiloteConteneurEmploiDuTempsTests`, qui eux s'appuient sur l'initialisation
+  unique déjà faite par l'App au démarrage de l'assemblée.
 - **Tâche 3** (`1ed8dbe`, `0a79ac3`) : câblage réel + migration d'un écran pilote.
   - `App.OnFrameworkInitializationCompleted()` : `ConteneurApplication.Initialiser(new
     ServiceCollection().AjouterServicesGenieSoft().BuildServiceProvider())` posé en toute première
@@ -2043,6 +2050,14 @@ constructeur de création visé par le test — aucun changement de comportement
   confirmé comme la même contention entre tests parallèles déjà documentée à plusieurs reprises dans
   ce rapport (état statique `SessionUtilisateur` partagé), aucun des fichiers concernés n'ayant de
   rapport avec `ICreneauEdtRepository`/Emploi du temps.
+- **Vérification manuelle non effectuée** : le plan de test de la spec demandait en dernière puce de
+  lancer l'app Desktop, d'ouvrir l'écran « Emploi du temps » et de confirmer qu'il charge sans
+  exception en conditions réelles. Cette vérification manuelle en environnement graphique réel n'a
+  pas été effectuée dans cette session (aucun accès à un environnement graphique dans ce contexte
+  d'exécution). Elle a été remplacée par les tests automatisés `[AvaloniaFact]` (headless) de
+  `PiloteConteneurEmploiDuTempsTests`, qui couvrent la même préoccupation (résolution du conteneur
+  sans exception) sans nécessiter d'affichage réel — mais ne constituent pas une preuve équivalente
+  d'un chargement réussi dans un environnement graphique réel.
 
 ### 23.5 État final
 
