@@ -129,6 +129,12 @@ public class AppShell : TemplatedControl
         [
             new("utilisateurs", "Utilisateurs", "IconKey"),
             new("parametres", "Paramètres", "IconSliders"),
+            // Nouvel écran (2026-09-24, voir
+            // docs/superpowers/specs/2026-09-24-anomalies-synchronisation-design.md) :
+            // visibilité des conflits de synchronisation (JournalConflit).
+            // V1 "Conflits" seulement — la Quarantaine (ChangementSortant)
+            // attend un repository local côté Sidikou.
+            new("anomalies-synchronisation", "Anomalies de synchronisation", "IconAlertTriangle"),
         ]),
     ];
 

@@ -32,8 +32,8 @@ namespace GenieSoft.Client.ViewModels;
 /// <summary>
 /// Sélecteur d'écrans (voir <see cref="Ecrans"/>) qui reste la seule façon
 /// d'atteindre les écrans sans item de sidebar dédié (fiches, formulaires,
-/// documents imprimables — 21 des 34 entrées). Depuis le câblage de
-/// navigation ci-dessous, les 13 clés de sidebar réelles
+/// documents imprimables — 27 des 43 entrées). Depuis le câblage de
+/// navigation ci-dessous, les 16 clés de sidebar réelles
 /// (<see cref="AppShell.NavigationDemandee"/>) sont EN PLUS
 /// réellement routées : cliquer un nav-item dans n'importe quel écran
 /// enveloppé d'un AppShell ramène à l'écran canonique de cette section
@@ -198,9 +198,18 @@ public partial class MainViewModel : ViewModelBase
         // NavActif="parametres" ici (jusqu'ici omis pour Journal d'audit,
         // faute d'écran réel à pointer — voir son commentaire ci-dessus).
         new("Paramètres", () => new AppShell { NavActif = "parametres", Content = new ParametresView() }),
+        // Nouvel écran (2026-09-24, voir
+        // docs/superpowers/specs/2026-09-24-anomalies-synchronisation-design.md) :
+        // "anomalies-synchronisation" est un vrai item de nav dédié
+        // (AppShell.GroupesParDefaut, groupe "Système"), même convention que
+        // "Présences"/"Notes & bulletins"/"Examens nationaux"/"Finances"/
+        // "Statistiques"/"Documents"/"Paramètres" ci-dessus. V1 "Conflits"
+        // seulement — la Quarantaine (ChangementSortant) attend un
+        // repository local côté Sidikou.
+        new("Anomalies de synchronisation", () => new AppShell { NavActif = "anomalies-synchronisation", Content = new AnomaliesSynchronisationView() }),
     ];
 
-    /// <summary>Les 13 clés de sidebar (Controls/AppShell.cs,
+    /// <summary>Les 16 clés de sidebar (Controls/AppShell.cs,
     /// GroupesParDefaut) associées à l'entrée de <see cref="Ecrans"/> qui EST
     /// l'écran canonique de cette section — chaque clé a exactement une
     /// entrée correspondante ci-dessus (ex. "eleves" -&gt; "Élèves", jamais
@@ -273,6 +282,7 @@ public partial class MainViewModel : ViewModelBase
             ["statistiques"] = TrouverEcran("Statistiques"),
             ["utilisateurs"] = TrouverEcran("Utilisateurs"),
             ["parametres"] = TrouverEcran("Paramètres"),
+            ["anomalies-synchronisation"] = TrouverEcran("Anomalies de synchronisation"),
             // Rebranchement du 2026-09-21 (refonte Paramètres) : le bouton
             // "Consulter" de l'onglet Sécurité navigue enfin réellement vers
             // cet écran (jusqu'ici accessible seulement via son item de nav

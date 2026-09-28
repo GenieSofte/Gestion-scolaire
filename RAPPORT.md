@@ -1796,4 +1796,92 @@ ici : fichier gitignored, suppression manuelle suffisante pour débloquer cette 
 - Compilation et suites de tests client vérifiées propres (hors le flaky isolé et déjà documenté
   ci-dessus).
 - Publié vers `origin/integration/fusion-2026-09-22`.
+## 21. Anomalies de synchronisation — nouvel écran, V1 Conflits (2026-09-24)
+
+### 21.1 Contexte
+
+Recommandation actée en §8.3/§10.4 : fusionner en un seul écran « Anomalies de synchronisation » la
+visibilité des conflits (`JournalConflit`) et de la quarantaine (`ChangementSortant`). Coquille jamais
+conçue ni construite avant ce lot — voir la spec validée
+`docs/superpowers/specs/2026-09-24-anomalies-synchronisation-design.md` et le plan
+`docs/superpowers/plans/2026-09-24-anomalies-synchronisation.md`.
+
+### 21.2 Décisions de conception (actées en spec)
+
+- V1 = **Conflits seulement**. Les conflits (`JournalConflit`) étaient déjà 100 % fonctionnels côté
+  serveur (`GET/POST api/journaux-conflit`, permissions `journal_conflit.consulter`/
+  `journal_conflit.changer_statut`) mais jamais câblés côté client.
+- La **Quarantaine** (`ChangementSortant`) reste hors périmètre : aucun repository ne l'expose encore
+  (ni HTTP par design, ni local — pas de `LocalChangementSortantRepository` côté `Client.Data`,
+  territoire de Sidikou). Signalée comme demande ponctuelle, pas un blocage.
+- `DonneesConflit`/`AppareilSource1Id`/`AppareilSource2Id` ne sont jamais affichés en V1 (champ
+  technique JSON brut, pas de valeur ajoutée sans écran de comparaison dédié, hors périmètre).
+- Table de correspondance `nom_table` → libellé français (sous-ensemble curaté des tables
+  synchronisables les plus susceptibles de produire un conflit réel) : toute table absente affiche
+  `NomTable` tel quel (collapse honnête).
+- Reste HTTP pour cette V1 : `JournalConflit` est déjà synchronisé vers la base locale
+  (`EntitesSynchronisables`) mais aucun `LocalJournalConflitRepository` n'existe encore côté
+  `Client.Data`.
+
+### 21.3 Fichiers concernés (Tasks 1 à 5, commits `8a6c038..3596890`)
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client/Services/IJournalConflitRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceJournauxConflit.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/AnomalieConflitLigne.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/AnomaliesSynchronisationViewModel.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/Views/AnomaliesSynchronisationView.axaml` (+ `.axaml.cs`)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/AnomalieConflitLigneTests.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/AnomaliesSynchronisationViewModelTests.cs`
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/Controls/AppShell.cs` (groupe « Système »)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/MainViewModel.cs` (`Ecrans`/`_ecranParCleNav`)
+
+### 21.4 Résultat des tests
+
+Suite complète `GenieSoft.Client.Tests` relancée pour la présente section (2026-09-24) : `Réussi! -
+échec : 1, réussite : 456, ignorée(s) : 1, total : 458, durée : 48 s`.
+
+**L'unique échec,** `BulletinViewModelTests.ChargeLidentiteReelleEtCalculeLesPointsEtLeTotal`, est
+**totalement étranger à ce lot** (Bulletin, jamais touché par le plan Anomalies de synchronisation).
+Rejoué isolément : `Réussi! - échec : 0, réussite : 1` — motif de contention pré-existante en suite
+complète, **identique au diagnostic déjà documenté en §14.4/§15.3** (fichiers en échec intermittent
+changent d'une exécution à l'autre ; ensemble de la suite lancée en parallèle, pas un code de ce lot ;
+aucun nouveau fichier de ce plan n'est référencé par `BulletinViewModelTests`).
+
+### 21.5 État final
+
+Écran atteignable depuis la sidebar (groupe « Système ») et le sélecteur de démonstration. Compilation
+propre sur l'ensemble du client (0 erreur) ; les 5 commits de ce plan ont été successivement intégrés et
+vérifiés au fil de l'exécution. Quarantaine explicitement hors périmètre — prochaine étape : demander
+à Sidikou `LocalChangementSortantRepository`, puis étendre cet écran en V2.
+
+**Vérification interactive (Step 2 du plan) : non faite.** L'environnement est headless, sans accès GUI
+observable côté agent. Même réserve, avec le même degré d'honnêteté, que celle déjà consignée en §14.5
+pour l'écran indicateur de synchronisation et en §16.5 pour le Tableau de bord Enseignant : **à faire
+manuellement avant de considérer ce lot pleinement vérifié.**
+
+### 21.6 Revue finale (2026-09-24) — corrections et limites connues
+
+Revue finale de branche : 0 Critique, 1 Important, 6 Mineurs. Corrigés dans ce lot : l'Important
+(`HttpRequestException`/`TaskCanceledException` non interceptées dans `ChargerConflitsAsync` et
+`ChangerStatutAsync` — une vraie panne réseau affichait « Aucune anomalie » au lieu d'un message
+d'erreur, et risquait de faire planter l'app sur Résoudre/Ignorer), le Mineur 3 (`ErreurAction` jamais
+réinitialisé au rechargement), le Mineur 4 (compteur faux après un rechargement en échec — couvert par
+le même correctif), le Mineur 5 (trou de couverture sur le mapping `VersFiltreApi`) et le Mineur 7
+(commentaires de `MainViewModel.cs` avec des chiffres faux, recomptés : 43 entrées dans `Ecrans`, 16
+clés de sidebar réelles).
+
+**Limites connues, non corrigées dans ce lot :**
+- Une ligne qu'on vient de résoudre reste visible sous le filtre « Détectés » jusqu'au prochain
+  rechargement (la liste n'est pas retirée localement après un changement de statut réussi — décision
+  de portée assumée pour cette V1).
+- Les boutons Résoudre/Ignorer et l'entrée de sidebar « Anomalies de synchronisation » ne vérifient
+  aucune permission avant affichage (le serveur reste la seule barrière réelle via
+  `journal_conflit.changer_statut` — décision de portée assumée pour cette V1).
+- Recommandation pour un chantier transverse futur, hors périmètre de ce lot : l'interception de
+  `HttpRequestException`/`TaskCanceledException` a le même trou dans les autres ViewModels HTTP du
+  client (~51 selon la revue finale) — à traiter séparément, par exemple via une méthode d'aide
+  partagée dans `ViewModelBase`.
 
