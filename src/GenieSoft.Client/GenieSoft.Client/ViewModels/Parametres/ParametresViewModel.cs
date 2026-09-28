@@ -79,97 +79,11 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
     /// classe le 2026-09-28 (découpage progressif, voir RAPPORT.md).</summary>
     public ParametresFraisViewModel Frais { get; }
 
-    // =====================================================================
-    // Onglet « Compte et sécurité » (renommé le 2026-09-21, ex-« Sécurité »).
-    // =====================================================================
-
-    // ---------- Mot de passe — réel (2026-09-21) ----------
-    //
-    // POST /api/utilisateurs/moi/mot-de-passe (self-service, cible toujours
-    // l'utilisateur connecté). Les 3 champs sont bindés comme n'importe quel
-    // formulaire de ce projet (même patron que AmorcageViewModel.MotDePasseAdmin) :
-    // gardés en mémoire le temps de la requête HTTPS, jamais journalisés.
-
-    [ObservableProperty]
-    public partial string MotDePasseActuel { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string? MotDePasseActuelErreur { get; set; }
-
-    [ObservableProperty]
-    public partial string NouveauMotDePasse { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string? NouveauMotDePasseErreur { get; set; }
-
-    [ObservableProperty]
-    public partial string ConfirmationNouveauMotDePasse { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string? ConfirmationNouveauMotDePasseErreur { get; set; }
-
-    [ObservableProperty]
-    public partial bool EstEnCoursChangementMotDePasse { get; set; }
-
-    [ObservableProperty]
-    public partial string? MessageMotDePasse { get; set; }
-
-    [RelayCommand]
-    private async Task ChangerMotDePasseAsync()
-    {
-        MotDePasseActuelErreur = string.IsNullOrEmpty(MotDePasseActuel) ? "Saisissez votre mot de passe actuel." : null;
-        NouveauMotDePasseErreur = NouveauMotDePasse.Length < 12 ? "Le nouveau mot de passe doit contenir au moins 12 caractères." : null;
-        ConfirmationNouveauMotDePasseErreur = ConfirmationNouveauMotDePasse != NouveauMotDePasse ? "Les mots de passe ne correspondent pas." : null;
-        if (MotDePasseActuelErreur is not null || NouveauMotDePasseErreur is not null || ConfirmationNouveauMotDePasseErreur is not null) return;
-
-        EstEnCoursChangementMotDePasse = true;
-        MessageMotDePasse = null;
-        try
-        {
-            await _serviceUtilisateurs.ChangerMonMotDePasseAsync(
-                new ChangerMotDePasseApiRequest(MotDePasseActuel, NouveauMotDePasse), CancellationToken.None);
-            MessageMotDePasse = "Mot de passe mis à jour.";
-            MotDePasseActuel = string.Empty;
-            NouveauMotDePasse = string.Empty;
-            ConfirmationNouveauMotDePasse = string.Empty;
-        }
-        catch (AppelApiEchoueException ex)
-        {
-            MessageMotDePasse = ex.Message;
-        }
-        finally
-        {
-            EstEnCoursChangementMotDePasse = false;
-        }
-    }
-
-    // ---------- Postes synchronisés — réel (2026-09-21) ----------
-    //
-    // Remplace "Appareils connectés" (2 lignes littérales, un bouton
-    // "Révoquer" sans commande) : ce concept de session de connexion révocable
-    // n'existe pas côté serveur. L'entité réelle la plus proche est Appareil
-    // (GET/POST /api/appareils), utilisée pour la synchronisation hors-ligne
-    // — moins spectaculaire qu'une "session active", mais réel : dernière
-    // synchronisation de chaque poste, sans action de révocation inventée.
-
-    public ObservableCollection<AppareilApiDto> PostesSynchronises { get; } = [];
-
-    [ObservableProperty]
-    public partial string? ErreurPostesSynchronises { get; set; }
-
-    private async Task ChargerPostesSynchronisesAsync()
-    {
-        try
-        {
-            var appareils = await _serviceAppareils.ObtenirAppareilsAsync(CancellationToken.None);
-            PostesSynchronises.Clear();
-            foreach (var appareil in appareils) PostesSynchronises.Add(appareil);
-        }
-        catch (AppelApiEchoueException ex)
-        {
-            ErreurPostesSynchronises = ex.Message;
-        }
-    }
+    /// <summary>Onglet « Compte et sécurité » — extrait dans sa propre
+    /// classe le 2026-09-28 (découpage progressif, voir RAPPORT.md). Le
+    /// Journal d'audit (juste en dessous) reste ici : navigation réelle au
+    /// niveau de l'écran entier, pas propre à cet onglet.</summary>
+    public ParametresSecuriteViewModel Securite { get; }
 
     // ---------- Journal d'audit — navigation réelle (2026-09-21) ----------
 
@@ -226,9 +140,6 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
     [RelayCommand]
     private void SelectionnerThemeSysteme() => ThemeSelectionne = "system";
 
-    private readonly IUtilisateurRepository _serviceUtilisateurs;
-    private readonly IAppareilRepository _serviceAppareils;
-
     public ParametresViewModel()
         : this(
             new ServiceEtablissementLocal(), new ServiceEtablissementTypesEnseignementLocal(), new ServiceTypesFilieresLocal(), new ServiceFilieresLocal(),
@@ -251,9 +162,6 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
             serviceEtablissement, serviceAnneesScolaires, servicePeriodesNotation, serviceNiveauxClasses,
             serviceTypesEvaluation, serviceTypesFilieres, serviceFilieres);
         Frais = new ParametresFraisViewModel(serviceTypesFrais, servicePeriodesFrais, serviceGrillesTarifaires);
-        _serviceUtilisateurs = serviceUtilisateurs;
-        _serviceAppareils = serviceAppareils;
-
-        _ = ChargerPostesSynchronisesAsync();
+        Securite = new ParametresSecuriteViewModel(serviceUtilisateurs, serviceAppareils);
     }
 }

@@ -340,47 +340,11 @@ public class ParametresViewModelTests
     // déménagé dans ParametresFraisViewModelTests.cs (découpage du
     // 2026-09-28, onglet Frais de scolarité extrait dans sa propre classe).
 
-    [Fact]
-    public async Task ChangerMotDePasseAsync_refuse_un_mot_de_passe_trop_court()
-    {
-        var (vm, _, _, _, _, _, _, _, _, _, utilisateurs, _) = CreerViewModel();
-        await AttendreAsync(() => true);
-        vm.MotDePasseActuel = "ancien-mdp";
-        vm.NouveauMotDePasse = "court";
-        vm.ConfirmationNouveauMotDePasse = "court";
-
-        await vm.ChangerMotDePasseCommand.ExecuteAsync(null);
-
-        Assert.Equal("Le nouveau mot de passe doit contenir au moins 12 caractères.", vm.NouveauMotDePasseErreur);
-        Assert.Null(utilisateurs.DerniereDemande);
-    }
-
-    [Fact]
-    public async Task ChangerMotDePasseAsync_reussit_et_vide_les_champs()
-    {
-        var (vm, _, _, _, _, _, _, _, _, _, utilisateurs, _) = CreerViewModel();
-        await AttendreAsync(() => true);
-        vm.MotDePasseActuel = "ancien-mdp";
-        vm.NouveauMotDePasse = "NouveauMotDePasseSolide123!";
-        vm.ConfirmationNouveauMotDePasse = "NouveauMotDePasseSolide123!";
-
-        await vm.ChangerMotDePasseCommand.ExecuteAsync(null);
-
-        Assert.NotNull(utilisateurs.DerniereDemande);
-        Assert.Equal("Mot de passe mis à jour.", vm.MessageMotDePasse);
-        Assert.Equal(string.Empty, vm.MotDePasseActuel);
-        Assert.Equal(string.Empty, vm.NouveauMotDePasse);
-    }
-
-    [Fact]
-    public async Task Constructeur_charge_les_postes_synchronises()
-    {
-        var (vm, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => vm.PostesSynchronises.Count > 0);
-
-        Assert.Single(vm.PostesSynchronises);
-        Assert.Equal("Tablette Secrétariat", vm.PostesSynchronises[0].NomAppareil);
-    }
+    // ChangerMotDePasseAsync_refuse_un_mot_de_passe_trop_court,
+    // ChangerMotDePasseAsync_reussit_et_vide_les_champs et
+    // Constructeur_charge_les_postes_synchronises ont déménagé dans
+    // ParametresSecuriteViewModelTests.cs (découpage du 2026-09-28, onglet
+    // Compte et sécurité extrait dans sa propre classe).
 
     [Fact]
     public void VoirJournalAudit_demande_la_navigation_vers_lecran_journal_audit()

@@ -1267,7 +1267,14 @@
                  connectés" repensé en "Postes synchronisés" (réutilise la
                  vraie entité Appareil/sync hors-ligne), "Consulter" navigue
                  réellement vers le Journal d'audit. -->
-            <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding OngletEstSecurite}">
+            <!-- Onglet « Compte et sécurité » — extrait dans
+                 ParametresSecuriteViewModel (découpage du 2026-09-28) :
+                 Border enveloppant pour garder IsVisible sur le shell,
+                 DataContext du StackPanel interne basculé sur Securite. Le
+                 bouton Journal d'audit (bloc 3, plus bas) reste rattaché au
+                 shell via ElementName=RacineParametres. -->
+            <Border IsVisible="{Binding OngletEstSecurite}">
+            <StackPanel Spacing="{DynamicResource Space4}" DataContext="{Binding Securite}">
 
               <!-- 1. Mot de passe — réel (POST /api/utilisateurs/moi/mot-de-passe). -->
               <Border Classes="card card-pad">
@@ -1351,10 +1358,11 @@
                                Text="Qui a fait quoi et quand — connexions, modifications de paramètres… Strictement en lecture seule, par aucun rôle (UC-016)." />
                   </StackPanel>
                   <Button Grid.Column="1" Classes="secondary sm" Content="Consulter" VerticalAlignment="Center"
-                          Command="{Binding VoirJournalAuditCommand}" />
+                          Command="{Binding ((vm:ParametresViewModel)DataContext).VoirJournalAuditCommand, ElementName=RacineParametres}" />
                 </Grid>
               </Border>
             </StackPanel>
+            </Border>
 
             <!-- Onglet « Apparence ». Densité des tableaux retirée le
                  2026-09-21 (recommandation UX/UI validée) : la rendre
