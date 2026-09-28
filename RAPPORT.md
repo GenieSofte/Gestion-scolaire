@@ -2426,3 +2426,129 @@ en §24.3, hors périmètre de tout ce groupe de chantiers).
 
 Chantier en solo, aucune coordination Sidikou nécessaire.
 
+## 28. Chiffrement au repos de la base locale (SQLCipher) — EN COURS, NON TERMINÉ (2026-09-28)
+
+**Statut à la fin de cette session : NON commité, NON poussé.** Contrairement aux chantiers §23-27
+(vérifié : `HEAD` local == `origin/integration/fusion-2026-09-22` exactement, rien en attente), ce
+chantier est encore dans l'arbre de travail local uniquement — 5 fichiers modifiés/créés, `git status`
+les montre encore en attente. Un bug actif bloque la fin du chantier (§28.3). Prochaine session : lire
+cette section en entier avant de reprendre.
+
+### 28.1 Contexte
+
+Réponse à la recommandation n°1 de §10.1/§10.6 (jamais traitée jusqu'ici) : la base SQLite locale
+n'est pas chiffrée, données d'élèves mineurs et jeton de session lisibles en clair sur un poste
+volé/perdu. Demande explicite de l'utilisateur de traiter en même temps 2 vulnérabilités NU1903
+(`Microsoft.Extensions.Caching.Memory` 8.0.0, `SQLitePCLRaw.lib.e_sqlite3` 2.1.6).
+
+### 28.2 Fait et vérifié (fonctionne, testé)
+
+- **Les 2 vulnérabilités NU1903 sont corrigées et vérifiées** : `dotnet list package --vulnerable`
+  confirme 0 paquet vulnérable sur `GenieSoft.Client.Data` après les changements de §28.2. Obtenu en
+  remplaçant `Microsoft.EntityFrameworkCore.Sqlite` (paquet complet, force
+  `SQLitePCLRaw.bundle_e_sqlite3` en dépendance transitive — c'est lui qui portait la version
+  vulnérable) par `Microsoft.EntityFrameworkCore.Sqlite.Core` (laisse le choix du fournisseur natif)
+  + `SQLitePCLRaw.bundle_e_sqlcipher` 2.1.11 explicite, et en épinglant
+  `Microsoft.Extensions.Caching.Memory` à 8.0.1 (seul patch existant dans la lignée 8.0.x) via une
+  référence directe dans `GenieSoft.Client.Data.csproj`.
+- **Compatibilité multi-cible vérifiée avant d'implémenter** (pas supposée) : téléchargé et inspecté le
+  contenu du paquet `SQLitePCLRaw.lib.e_sqlcipher` 2.1.11 — couvre `win-x64/x86/arm/arm64`,
+  `osx-x64/arm64`, `linux-x64/x86/arm/arm64/musl-*` et **`browser-wasm`** (nativeassets net6.0 à
+  net9.0), plus Android/iOS via des sous-paquets dédiés (`SQLitePCLRaw.lib.e_sqlcipher.android/.ios`).
+  Les 4 cibles du client (Desktop/Browser/Android/iOS) sont couvertes.
+- **Rétrocompatibilité totale confirmée par les tests existants** : les 142 tests de
+  `GenieSoft.Client.Data.Tests` passent inchangés avec SQLCipher comme unique fournisseur natif du
+  processus — confirme que `Microsoft.Data.Sqlite` sans `Password` dans la chaîne de connexion se
+  comporte exactement comme SQLite standard (comportement documenté de SQLCipher), donc les ~46 sites
+  de test qui appellent `GenieSoftLocalDbContext.CreerOptions(chemin)` sans mot de passe (bases de
+  test éphémères, jamais de données réelles) n'ont pas eu besoin d'être touchés.
+- **`ChiffrementBaseLocale.ObtenirOuCreerCle(dossierDonnees)`** (nouveau fichier) : génère une clé
+  aléatoire de 256 bits au premier appel, la protège au repos via
+  `Microsoft.AspNetCore.DataProtection.Extensions` (fichier séparé de la base qu'elle protège, jamais
+  en clair sur disque — conforme à la recommandation explicite du §10.1). 3 tests verts : clé stable
+  entre deux appels, clé différente par dossier, jamais retrouvée en clair dans le fichier protégé.
+- **`GenieSoftLocalDbContext.CreerOptions(cheminFichier, motDePasse = null)`** et
+  **`OuvrirBaseParDefaut()`** mis à jour : paramètre optionnel rétrocompatible (défaut `null` = comportement
+  identique à avant ce chantier), seul `OuvrirBaseParDefaut` (la vraie base de production) résout la
+  clé et l'utilise.
+
+### 28.3 NON terminé — bug actif, pas encore résolu
+
+**`ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire`** (migration en place d'un fichier existant
+encore en clair, créé par une version antérieure à ce chantier, vers un fichier chiffré) : la
+séquence SQL standard documentée par SQLCipher —
+```sql
+ATTACH DATABASE 'fichier-temp.db' AS chiffree KEY 'la-cle';
+SELECT sqlcipher_export('chiffree');
+DETACH DATABASE chiffree;
+```
+— produit bien un fichier temporaire non vide (vérifié : une garde a été ajoutée qui lèverait une
+exception explicite si le fichier temporaire était absent/vide, elle ne s'est jamais déclenchée), mais
+la réouverture de ce fichier migré avec `CreerOptions(chemin, cle)` (le même mot de passe) échoue
+systématiquement avec `Microsoft.Data.Sqlite.SqliteException : SQLite Error 26: 'file is not a
+database'`. 1 test sur 6 échoue
+(`ChiffrementBaseLocaleTests.MigrerVersChiffreSiNecessaire_chiffre_une_base_en_clair_sans_perte_de_donnees`),
+les 5 autres (génération/persistance de clé, migration idempotente sur fichier déjà chiffré,
+no-op si fichier absent) passent.
+
+**Déjà tenté sans succès** :
+1. Les 3 instructions dans un seul `CommandText` multi-instructions via `ExecuteNonQuery` — échec.
+2. Les 3 instructions en 3 commandes `ExecuteNonQuery` séparées (`ATTACH`, puis `SELECT
+   sqlcipher_export(...)`, puis `DETACH`) — même échec, à l'identique.
+
+**Hypothèses non encore vérifiées, à tester en priorité à la prochaine session** :
+- Le pool de connexions de `Microsoft.Data.Sqlite` (`SqliteConnectionPool`, visible dans la pile
+  d'appel de l'exception) pourrait mettre en cache un état lié au chemin de fichier d'une façon qui
+  survit au remplacement du fichier par `File.Replace` — tester en vidant explicitement le pool
+  (`SqliteConnection.ClearPool`/`ClearAllPools`) entre la migration et la réouverture.
+- Vérifier avec un outil hors .NET (`sqlcipher` CLI si disponible, ou un script Python avec
+  `pysqlcipher3`) que la séquence ATTACH/export produit réellement un fichier SQLCipher valide
+  indépendamment de la couche Microsoft.Data.Sqlite/EF Core — isolerait si le bug vient de la commande
+  SQL elle-même ou de la façon dont ce projet l'exécute.
+- Relire la documentation officielle SQLCipher sur `sqlcipher_export` pour une éventuelle étape
+  manquante (ex. `PRAGMA cipher_compatibility` à fixer explicitement selon la version de SQLCipher
+  utilisée, un réglage par défaut qui aurait changé entre versions).
+
+Fichiers actuellement modifiés/créés dans l'arbre de travail, non commités :
+`src/GenieSoft.Client/Directory.Packages.props`,
+`src/GenieSoft.Client/GenieSoft.Client.Data/GenieSoft.Client.Data.csproj`,
+`src/GenieSoft.Client/GenieSoft.Client.Data/GenieSoftLocalDbContext.cs`,
+`src/GenieSoft.Client/GenieSoft.Client.Data/ChiffrementBaseLocale.cs` (nouveau),
+`src/GenieSoft.Client/GenieSoft.Client.Data.Tests/ChiffrementBaseLocaleTests.cs` (nouveau).
+
+### 28.4 Erreurs rencontrées et à éviter
+
+- **`DataProtectionProvider.Create(DirectoryInfo)` n'existe PAS dans le paquet
+  `Microsoft.AspNetCore.DataProtection`** (qui ne porte que `IDataProtectionProvider` et son
+  implémentation liée au DI/hébergement) — il vit dans **`Microsoft.AspNetCore.DataProtection.Extensions`**,
+  le paquet dédié à l'usage hors hébergement ASP.NET Core / sans conteneur DI. Trouvé en désassemblant
+  les chaînes du DLL (`strings ... | grep DataProtectionProvider`) après une première erreur de
+  compilation CS0103 — plus rapide que de deviner d'autres noms de paquets.
+- **`ParametreLocal` a un constructeur positionnel `(string cle, string valeur)`**, propriétés à
+  accesseur privé — `new ParametreLocal { Cle = ..., Valeur = ... }` ne compile pas (CS0200).
+- **`Microsoft.EntityFrameworkCore.Sqlite` (paquet complet) force `SQLitePCLRaw.bundle_e_sqlite3`**
+  comme dépendance transitive, quel que soit le fournisseur natif qu'on voudrait utiliser à la place —
+  c'est lui qui portait la vulnérabilité NU1903 (SQLitePCLRaw 2.1.6). `.Sqlite.Core` (sans le `.Core`
+  du complet) est le patron documenté pour brancher un fournisseur natif alternatif (ici
+  `bundle_e_sqlcipher`).
+- **Une `<PackageVersion>` centrale seule ne force PAS la version d'une dépendance transitive** (sauf
+  `CentralPackageTransitivePinningEnabled=true`, non activé sur ce dépôt) — il faut aussi une
+  `<PackageReference>` directe, dans le csproj qui consomme réellement le paquet, pour que la version
+  épinglée s'applique effectivement (cas vécu avec `Microsoft.Extensions.Caching.Memory`).
+- **Les restaurations NuGet sont lentes et sujettes à des timeouts réseau répétés** dans cet
+  environnement sur les gros paquets natifs (`SQLitePCLRaw.lib.e_sqlcipher` fait plusieurs Mo par
+  plateforme, toutes plateformes confondues dans le même paquet) — des échecs de téléchargement
+  affichés dans les logs ne signifient pas un échec réel tant que la commande se termine avec le code
+  de sortie 0 et « Restauration effectuée » : attendre patiemment (vu jusqu'à 9-10 minutes) plutôt que
+  d'interrompre et de conclure à un blocage.
+- **Ne pas committer de code dont un test échoue**, même sous pression de temps/changement de
+  session : ce chantier §28 reste volontairement non commité tant que §28.3 n'est pas résolu, pour ne
+  jamais pousser un état cassé sur la branche partagée `integration/fusion-2026-09-22`.
+
+### 28.5 Prochaine étape recommandée
+
+Résoudre le bug de migration (§28.3) — c'est la seule pièce manquante pour clore ce chantier. Une fois
+corrigé : relancer la suite complète `GenieSoft.Client.Data.Tests` + `GenieSoft.Client.Tests`,
+consigner le résultat final dans cette section (remplacer « EN COURS, NON TERMINÉ » par la date de
+clôture réelle), committer, pousser.
+
