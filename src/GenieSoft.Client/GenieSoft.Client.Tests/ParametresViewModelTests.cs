@@ -358,17 +358,9 @@ public class ParametresViewModelTests
         Assert.Equal("journal-audit", cible);
     }
 
-    [Fact]
-    public void SelectionnerThemeSombre_met_a_jour_les_proprietes_derivees()
-    {
-        var (vm, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
-
-        vm.SelectionnerThemeSombreCommand.Execute(null);
-
-        Assert.True(vm.ThemeEstSombre);
-        Assert.False(vm.ThemeEstClair);
-        Assert.False(vm.ThemeEstSysteme);
-    }
+    // SelectionnerThemeSombre_met_a_jour_les_proprietes_derivees a déménagé
+    // dans ParametresApparenceViewModelTests.cs (découpage du 2026-09-28,
+    // onglet Apparence extrait dans sa propre classe).
 
     /// <summary>Même préoccupation que ElevesListeViewFlyoutTests (Fix 7) :
     /// les menus "…" ajoutés le 2026-09-21 (refonte Paramètres) relient leurs

@@ -1371,12 +1371,16 @@
                  partagée — un chantier séparé, bien plus large que cet
                  écran ; mieux vaut son absence qu'un réglage qui ne change
                  rien. -->
+            <!-- Onglet « Apparence » — extrait dans ParametresApparenceViewModel
+                 (découpage du 2026-09-28) : DataContext basculé sur ce
+                 sous-ViewModel pour la carte Thème, IsVisible reste sur le
+                 ViewModel parent (OngletEstApparence n'existe que là). -->
             <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding OngletEstApparence}">
 
               <!-- Thème — réellement fonctionnel depuis le 2026-09-21 :
                    applique Application.Current.RequestedThemeVariant et
                    persiste le choix (voir PreferencesLocales). -->
-              <Border Classes="card card-pad">
+              <Border Classes="card card-pad" DataContext="{Binding Apparence}">
                 <StackPanel>
                   <TextBlock Classes="card-title" Text="Thème" />
                   <TextBlock Classes="xs" Text="S'applique uniquement à cet appareil." Margin="0,-8,0,8" />
