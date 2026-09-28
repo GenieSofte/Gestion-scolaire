@@ -1886,3 +1886,88 @@ ici : fichier gitignored, suppression manuelle suffisante pour débloquer cette 
   ci-dessus).
 - Publié vers `origin/integration/fusion-2026-09-22`.
 
+## 22. Recâblage EDT/Stages/Examens/Paramètres sur les repositories locaux, puis découpage de
+`ParametresViewModel` en 5 classes (2026-09-28)
+
+### 22.1 Contexte
+
+Le lot « résistance au hors-ligne » de Sidikou (§21) livrait les repositories locaux pour Emploi du
+temps, Stages, Examens et les 13 entités consommées par Paramètres, mais aucun ViewModel client ne les
+consommait encore — chaque écran restait câblé sur son service HTTP par défaut. Recâblage demandé par
+l'utilisateur, un écran après l'autre.
+
+### 22.2 Recâblage (mécanique, un changement de constructeur par écran)
+
+- **Emploi du temps** (commit `4e44392`) : `EmploiDuTempsViewModel`/`CreneauEdtViewModel` (3
+  constructeurs) — `ServiceCreneauxEdt` → `ServiceCreneauxEdtLocal`.
+- **Stages** (même commit) : `StagesListeViewModel` — `ServiceStages` → `ServiceStagesLocal` (la
+  modale `StageViewModel` reçoit déjà son service par injection depuis la liste, rien à changer là).
+- **Examens** (même commit) : `ExamensViewModel` — `ServiceSessionsExamen` → `ServiceSessionsExamenLocal`.
+- **Paramètres** (commit `ebcbfc3`) : `ParametresViewModel` — les 13 services HTTP (8 du lot Sidikou +
+  5 qui avaient déjà leur repository local depuis des phases antérieures mais n'étaient jamais câblés
+  ici : `AnneeScolaire`, `PeriodeNotation`, `NiveauClasse`, `TypeEvaluation`, `Utilisateur`) remplacés
+  par leurs équivalents `*Local`.
+
+Interfaces identiques vérifiées avant chaque changement (`ICreneauEdtRepository`, `IStageRepository`,
+`ISessionExamenRepository`, et les 13 de Paramètres) — aucun autre changement de comportement. Tests
+ciblés à chaque étape : 12/12 (EDT/Stages/Examens), 18/18 (Paramètres).
+
+### 22.3 Découpage de `ParametresViewModel` en 5 classes
+
+`ParametresViewModel` (1248 lignes, 5 onglets, le plus dense écran du projet) était le seul ViewModel
+jamais découpé malgré sa taille — recommandé de longue date (§10.6 priorité 8). Fait en 5 lots
+successifs, un onglet par commit, testé et committé isolément :
+
+- **Général** (`c987266`) → `ParametresGeneralViewModel` (identité de l'établissement, secteur, cycles
+  proposés, types d'enseignement actifs).
+- **Académique** (`82a9bd0`) → `ParametresAcademiqueViewModel` (année scolaire, trimestres, paramètres
+  académiques, niveaux scolaires, types d'évaluation, filières professionnelles).
+- **Frais de scolarité** (`bc028d3`) → `ParametresFraisViewModel` (grille tarifaire).
+- **Compte et sécurité** (`e071159`) → `ParametresSecuriteViewModel` (mot de passe, postes
+  synchronisés). Le Journal d'audit reste dans la coquille : contrat de navigation
+  (`IDemandeNavigation.NavigationDemandee`) au niveau de l'écran entier, pas propre à cet onglet.
+- **Apparence** (`7ba2c84`) → `ParametresApparenceViewModel` (sélecteur de thème, aucune dépendance à
+  un repository).
+
+`ParametresViewModel` est désormais une pure coquille de composition : navigation d'onglets
+(`OngletCle`/`OngletEst*`) + Journal d'audit, plus les 5 propriétés `General`/`Academique`/`Frais`/
+`Securite`/`Apparence` construites dans son unique constructeur DI.
+
+**Décisions de conception notables** :
+- `IEtablissementRepository` est partagé entre `General` (identité) et `Academique` (5 champs
+  académiques) — même endpoint `GET /api/etablissement`, deux appels réseau séparés au lieu d'un
+  appel partagé, accepté comme compromis pour la clarté de la séparation.
+- Vue (`ParametresView.axaml`) : chaque onglet a son `DataContext` basculé sur son sous-ViewModel
+  (`{Binding General}`, etc.) posé sur l'élément englobant le contenu de l'onglet — jamais sur
+  l'élément portant `IsVisible="{Binding OngletEstXxx}"`, qui doit rester résolu contre le ViewModel
+  parent (ajout d'un `Border` enveloppant quand la structure existante ne s'y prêtait pas déjà).
+- Références croisées entre onglets identifiées et corrigées : `TypeProfessionnelActif` (posé sur
+  `General`, lu par la carte Filières professionnelles de l'onglet Académique) et les 15 liaisons de
+  commande de menu « … » (`ElementName=RacineParametres`, patron déjà établi en Fix 7 de
+  `ElevesListeViewFlyoutTests`) — toutes préfixées par le nom du sous-ViewModel concerné pour continuer
+  à résoudre correctement depuis la racine de l'écran.
+- Tests répartis en 5 nouveaux fichiers (`Parametres{General,Academique,Frais,Securite,Apparence}
+  ViewModelTests.cs`), chaque sous-ViewModel testé directement plutôt qu'à travers la coquille ; le
+  test d'intégration `LeMenuDUnNiveauScolaireResoutSaCommandeViaElementName` (vérifie la résolution
+  réelle d'un `Button.Flyout` à l'exécution) reste dans `ParametresViewModelTests.cs` et a été adapté
+  (`vm.Academique.X`) plutôt que déplacé, puisqu'il teste justement ce patron de liaison à travers
+  toute la coquille.
+
+### 22.4 Résultat des tests
+
+18/18 tests ciblés Paramètres à chaque étape (répartition inchangée au global, seulement redistribuée
+entre les 6 fichiers). Suite complète relancée une fois à la fin : 491 réussis / 1 échoué / 1 ignoré /
+493 total — l'unique échec (`AnomaliesSynchronisationViewModelTests.
+IgnorerCommand_affiche_un_message_generique_en_cas_de_panne_reseau`) est sans rapport avec ce lot
+(fichier jamais touché), rejoué isolément : 13/13, confirmé comme la même contention entre tests
+parallèles déjà documentée à plusieurs reprises dans ce rapport (état statique `SessionUtilisateur`
+partagé).
+
+### 22.5 État final
+
+- Compilation propre sur l'ensemble du client (0 erreur), 4 commits de recâblage + 5 commits de
+  découpage, tous testés et committés indépendamment.
+- Publié vers `origin/integration/fusion-2026-09-22`.
+- Reste dans le backlog (§9.2), toujours bloqué : conteneur d'injection de dépendances côté client
+  (aucun squelette posé), Journal d'audit déjà livré (constaté obsolète dans l'ancien tableau §9.2).
+
