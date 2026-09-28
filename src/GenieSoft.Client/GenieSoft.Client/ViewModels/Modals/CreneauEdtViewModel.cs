@@ -6,8 +6,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.EmploiDuTemps;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
@@ -99,7 +101,8 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
     /// enseignant") — jamais les deux à la fois.</summary>
     public CreneauEdtViewModel(IReadOnlyList<CreneauEdtApiDto> creneauxExistants, SujetEdtOption? classePreselectionnee, SujetEdtOption? enseignantPreselectionne)
         : this(creneauxExistants, classePreselectionnee, enseignantPreselectionne,
-            new ServiceCreneauxEdt(), new ServiceMatieres(), new ServiceEnseignants(), new ServiceClasses(), new ServiceAnneesScolaires())
+            ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),
+            new ServiceMatieres(), new ServiceEnseignants(), new ServiceClasses(), new ServiceAnneesScolaires())
     {
     }
 
@@ -128,7 +131,8 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
     /// réels de l'application.</summary>
     public CreneauEdtViewModel(IReadOnlyList<CreneauEdtApiDto> creneauxExistants, CreneauEdtApiDto creneauAModifier, string classeNomAffiche)
         : this(creneauxExistants, creneauAModifier, classeNomAffiche,
-            new ServiceCreneauxEdt(), new ServiceMatieres(), new ServiceEnseignants(), new ServiceClasses(), new ServiceAnneesScolaires())
+            ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),
+            new ServiceMatieres(), new ServiceEnseignants(), new ServiceClasses(), new ServiceAnneesScolaires())
     {
     }
 

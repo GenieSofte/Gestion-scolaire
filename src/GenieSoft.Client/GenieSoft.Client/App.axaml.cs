@@ -2,9 +2,11 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.ViewModels;
 using GenieSoft.Client.Views;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client;
 
@@ -17,6 +19,9 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        ConteneurApplication.Initialiser(
+            new ServiceCollection().AjouterServicesGenieSoft().BuildServiceProvider());
+
         AppliquerThemePersiste();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)

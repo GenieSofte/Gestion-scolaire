@@ -389,12 +389,22 @@ ne sont *pas* dans le registre de synchro — il faut d'abord un mini-lot au
 patron des sous-projets 1/2 (ajout au registre, migration EF, vérification
 `HasData`) avant de parler de repository local. Patron entièrement connu.
 
-**Phase 4 — Navigation paramétrée entre écrans.** Le nœud qui débloque
-**7 écrans d'un coup** (5 Fiches + 2 Portails). Pas un lot comme les autres :
-une décision d'architecture transverse (comment un écran Liste communique
-« quel enregistrement » à un écran Fiche, dans un client sans conteneur DI ni
-routeur). Recommandation : son propre sous-projet, sa propre session de
-conception dédiée, pas de rustine lot par lot.
+**Phase 4 — Navigation paramétrée entre écrans — CORRECTION (2026-09-28) : déjà résolue,
+paragraphe obsolète.** Vérifié dans le code réel : le patron `Contexte<Écran>.Prochain` (classe
+statique portant un objet-ligne déjà chargé — `EleveLigne`, `ClasseCarte`, `EnseignantLigne`,
+`MatiereLigne`, `UtilisateurLigne`, etc., même précédent que `SessionUtilisateur`) existe déjà et
+est déjà consommé par les 5 écrans Fiche (`ElevesFicheViewModel`, `ClassesFicheViewModel`,
+`EnseignantsFicheViewModel`, `MatieresFicheViewModel`, `UtilisateursFicheViewModel`) et par les 2
+Portails (qui écrivent eux-mêmes `ContexteFicheEleve.Prochain` pour naviguer vers la fiche). 14
+classes `Contexte*` au total dans le projet suivent ce même patron
+(`ContexteEmploiDuTempsClasse/Enseignant`, `ContextePortailEleve`, `ContexteTableauDeBordEnseignant`,
+`ContexteRecu`, `ContexteBulletin`, `ContexteDocumentEleve`, `ContextePremiereConnexion`,
+`ContexteFiltreClasseEleves`…). Construit incrémentalement, écran par écran, au fil des chantiers
+précédents — jamais reporté ici. La question de conception que ce paragraphe posait (Guid seul ou
+objet déjà chargé ?) a donc déjà une réponse de facto, appliquée 14 fois : un objet-ligne déjà
+chargé, pour éviter l'aller-retour réseau. **Aucun sous-projet de conception nécessaire** : ce qui
+reste sur ces 7 écrans est le même recâblage HTTP→Local que partout ailleurs (voir Phase 1/2/3),
+pas un problème de navigation.
 
 **Phase 5 — Authentification restante.** Câbler « Première connexion » dès la
 Phase 0 fusionnée (elle pose déjà `DoitChangerMotDePasse`) — effort faible.
@@ -428,7 +438,7 @@ plutôt que deux écrans développés séparément.
 | 4 | Gestion des stages | Faible-moyen (+ décision sync) | — |
 | 5 | Paramètres | Moyen | — |
 | 6 | Examens | Moyen (nouveau lot registre) | — |
-| 7 | Navigation paramétrée | Élevé, ponctuel | 7 écrans Fiche/Portails |
+| 7 | ~~Navigation paramétrée~~ — déjà résolue (voir correction 2026-09-28 en 8.3) | — | — |
 | 8 | Auth restant (Première connexion) | Faible | — |
 | 9 | Etats / Tableau de bord Enseignant | À définir (conception d'abord) | — |
 | 10 | Journal d'audit | Moyen (endpoint serveur d'abord) | — |
@@ -486,40 +496,38 @@ fichier.
 | Journal d'audit — lecture serveur | **Sidikou** | Query/endpoint de lecture (n'existe pas encore) | Indépendant, priorité basse |
 | Journal d'audit — écran | **Utilisateur** | Une fois l'endpoint livré | Attend Sidikou |
 | Etats / Tableau de bord Enseignant | **Utilisateur**, conception d'abord | Coquilles vides — brainstorming produit avant tout code | Indépendant, priorité basse |
-| Conteneur d'injection de dépendances | **Les deux — voir 9.3** | | |
-| Navigation paramétrée | **Les deux — voir 9.3, point tranché** | | |
+| Conteneur d'injection de dépendances | **Utilisateur** — fait (§23), plus "les deux" (voir 9.3, décision d'origine obsolète) | | |
+| ~~Navigation paramétrée~~ | Déjà résolue (voir 9.3, correction 2026-09-28) | | |
 
 ### 9.3 Les deux chantiers partagés — répartition tranchée
 
-**Navigation paramétrée (le nœud qui débloque les 5 Fiches + 2 Portails).**
-Vérifié dans le code : `IDemandeNavigation` existe déjà
-(`event EventHandler<string>? NavigationDemandee`), mais c'est une **clé
-texte sans paramètre** — d'où le blocage des écrans Fiche. Ce mécanisme vit
-dans `MainViewModel.cs` et `IDemandeNavigation.cs`, deux fichiers déjà dans
-la zone protégée de Sidikou (section 3 de `COLLABORATEUR-DEMARRAGE.md`).
+**Navigation paramétrée — CORRECTION (2026-09-28) : ce chantier n'existe plus, il était déjà fait.**
+Le paragraphe d'origine ci-dessous partait d'une vérification incomplète : `IDemandeNavigation`/
+`NavigationDemandee` est bien une clé texte sans paramètre, mais ce n'est pas le seul mécanisme de
+navigation du projet. En parallèle, un patron `Contexte<Écran>.Prochain` (classe statique, objet-ligne
+déjà chargé, posé juste avant de déclencher `NavigationDemandee` puis lu une seule fois par le
+constructeur de destination) a été construit incrémentalement au fil des chantiers précédents et
+couvre déjà les 5 Fiches et les 2 Portails (`ContexteFicheEleve`, `ContexteFicheClasse`,
+`ContexteFicheEnseignant`, `ContexteFicheMatiere`, `ContexteFicheUtilisateur`, plus 9 autres
+`Contexte*` pour d'autres écrans). Aucun sous-projet de conception, aucune intervention de Sidikou
+nécessaire sur ce point — repéré tardivement (2026-09-28) faute d'avoir mis à jour ce tableau à
+chaque fois que le patron gagnait un nouvel écran. *Décision d'origine conservée ci-dessous à titre
+d'archive, pour comprendre pourquoi elle a été prise — elle ne s'applique plus :*
 
-**Décision tranchée** : **Sidikou conçoit et implémente le mécanisme
-technique** (extension de `NavigationDemandee` pour transporter un paramètre,
-mise à jour du routage dans `MainViewModel`) — un lot contenu, dans ses
-fichiers, pas un big-bang. **Mais le cahier des charges du contrat est écrit
-par l'utilisateur avant que Sidikou ne code** : lui seul sait précisément ce
-dont les écrans Fiche ont besoin (un simple `Guid` d'identifiant suffit-il,
-ou faut-il transporter un objet déjà chargé pour éviter un aller-retour
-réseau ?). Séquence : (1) l'utilisateur écrit en une page ce que le
-paramètre doit permettre, avec `ElevesFicheViewModel` comme cas d'école ; (2)
-Sidikou implémente le mécanisme et fournit la preuve sur ce premier écran ;
-(3) l'utilisateur câble les 6 écrans restants (Classes/Enseignants/Matières/
-Utilisateurs Fiche + 2 Portails) seul, sans plus dépendre de Sidikou. Ce
-découpage évite qu'aucun des deux ne travaille dans le flou, et évite que
-l'utilisateur ait à toucher un fichier qui n'est pas le sien.
+~~Vérifié dans le code : `IDemandeNavigation` existe déjà (`event EventHandler<string>?
+NavigationDemandee`), mais c'est une **clé texte sans paramètre** — d'où le blocage des écrans Fiche.
+Décision tranchée : Sidikou conçoit et implémente le mécanisme technique ; l'utilisateur écrit
+d'abord un cahier des charges d'une page avec `ElevesFicheViewModel` comme cas d'école, Sidikou
+fournit la preuve sur ce premier écran, l'utilisateur câble les 6 écrans restants seul.~~
 
-**Conteneur d'injection de dépendances.** Touche le point d'entrée
-`Client.Desktop` (zone neutre) puis, à terme, la construction de tous les
-écrans. **Décision tranchée** : Sidikou pose le squelette du conteneur
-(bootstrap + enregistrement des services déjà Local qu'il possède) ;
-l'utilisateur migre chaque écran vers ce conteneur **au moment où il le
-retouche de toute façon** (jamais un big-bang sur tout le client en une
-fois — garantirait un conflit géant).
+**Conteneur d'injection de dépendances — MISE À JOUR (2026-09-28).** Décision d'origine : Sidikou pose
+le squelette (bootstrap + enregistrement des services Local qu'il possède), l'utilisateur migre
+chaque écran au moment où il le retouche de toute façon. **Ce qui s'est réellement passé** : construit
+entièrement côté utilisateur (§23) faute d'avancement côté Sidikou sur ce point précis — fondation
+(registre de 33 interfaces, Service Locator) et migration d'un écran pilote, tous deux testés et revus.
+Fonctionne, mais dévie de la répartition d'origine : **à signaler à Sidikou** pour éviter un double
+travail ou une conception divergente, et pour aligner la convention à suivre désormais (toute nouvelle
+interface/implémentation côté Infrastructure s'enregistre dans `EnregistrementServices.cs`).
 
 ### 9.4 Protocole de coordination au quotidien
 
@@ -1885,4 +1893,231 @@ ici : fichier gitignored, suppression manuelle suffisante pour débloquer cette 
 - Compilation et suites de tests client vérifiées propres (hors le flaky isolé et déjà documenté
   ci-dessus).
 - Publié vers `origin/integration/fusion-2026-09-22`.
+
+## 22. Recâblage EDT/Stages/Examens/Paramètres sur les repositories locaux, puis découpage de
+`ParametresViewModel` en 5 classes (2026-09-28)
+
+### 22.1 Contexte
+
+Le lot « résistance au hors-ligne » de Sidikou (§21) livrait les repositories locaux pour Emploi du
+temps, Stages, Examens et les 13 entités consommées par Paramètres, mais aucun ViewModel client ne les
+consommait encore — chaque écran restait câblé sur son service HTTP par défaut. Recâblage demandé par
+l'utilisateur, un écran après l'autre.
+
+### 22.2 Recâblage (mécanique, un changement de constructeur par écran)
+
+- **Emploi du temps** (commit `4e44392`) : `EmploiDuTempsViewModel`/`CreneauEdtViewModel` (3
+  constructeurs) — `ServiceCreneauxEdt` → `ServiceCreneauxEdtLocal`.
+- **Stages** (même commit) : `StagesListeViewModel` — `ServiceStages` → `ServiceStagesLocal` (la
+  modale `StageViewModel` reçoit déjà son service par injection depuis la liste, rien à changer là).
+- **Examens** (même commit) : `ExamensViewModel` — `ServiceSessionsExamen` → `ServiceSessionsExamenLocal`.
+- **Paramètres** (commit `ebcbfc3`) : `ParametresViewModel` — les 13 services HTTP (8 du lot Sidikou +
+  5 qui avaient déjà leur repository local depuis des phases antérieures mais n'étaient jamais câblés
+  ici : `AnneeScolaire`, `PeriodeNotation`, `NiveauClasse`, `TypeEvaluation`, `Utilisateur`) remplacés
+  par leurs équivalents `*Local`.
+
+Interfaces identiques vérifiées avant chaque changement (`ICreneauEdtRepository`, `IStageRepository`,
+`ISessionExamenRepository`, et les 13 de Paramètres) — aucun autre changement de comportement. Tests
+ciblés à chaque étape : 12/12 (EDT/Stages/Examens), 18/18 (Paramètres).
+
+### 22.3 Découpage de `ParametresViewModel` en 5 classes
+
+`ParametresViewModel` (1248 lignes, 5 onglets, le plus dense écran du projet) était le seul ViewModel
+jamais découpé malgré sa taille — recommandé de longue date (§10.6 priorité 8). Fait en 5 lots
+successifs, un onglet par commit, testé et committé isolément :
+
+- **Général** (`c987266`) → `ParametresGeneralViewModel` (identité de l'établissement, secteur, cycles
+  proposés, types d'enseignement actifs).
+- **Académique** (`82a9bd0`) → `ParametresAcademiqueViewModel` (année scolaire, trimestres, paramètres
+  académiques, niveaux scolaires, types d'évaluation, filières professionnelles).
+- **Frais de scolarité** (`bc028d3`) → `ParametresFraisViewModel` (grille tarifaire).
+- **Compte et sécurité** (`e071159`) → `ParametresSecuriteViewModel` (mot de passe, postes
+  synchronisés). Le Journal d'audit reste dans la coquille : contrat de navigation
+  (`IDemandeNavigation.NavigationDemandee`) au niveau de l'écran entier, pas propre à cet onglet.
+- **Apparence** (`7ba2c84`) → `ParametresApparenceViewModel` (sélecteur de thème, aucune dépendance à
+  un repository).
+
+`ParametresViewModel` est désormais une pure coquille de composition : navigation d'onglets
+(`OngletCle`/`OngletEst*`) + Journal d'audit, plus les 5 propriétés `General`/`Academique`/`Frais`/
+`Securite`/`Apparence` construites dans son unique constructeur DI.
+
+**Décisions de conception notables** :
+- `IEtablissementRepository` est partagé entre `General` (identité) et `Academique` (5 champs
+  académiques) — même endpoint `GET /api/etablissement`, deux appels réseau séparés au lieu d'un
+  appel partagé, accepté comme compromis pour la clarté de la séparation.
+- Vue (`ParametresView.axaml`) : chaque onglet a son `DataContext` basculé sur son sous-ViewModel
+  (`{Binding General}`, etc.) posé sur l'élément englobant le contenu de l'onglet — jamais sur
+  l'élément portant `IsVisible="{Binding OngletEstXxx}"`, qui doit rester résolu contre le ViewModel
+  parent (ajout d'un `Border` enveloppant quand la structure existante ne s'y prêtait pas déjà).
+- Références croisées entre onglets identifiées et corrigées : `TypeProfessionnelActif` (posé sur
+  `General`, lu par la carte Filières professionnelles de l'onglet Académique) et les 15 liaisons de
+  commande de menu « … » (`ElementName=RacineParametres`, patron déjà établi en Fix 7 de
+  `ElevesListeViewFlyoutTests`) — toutes préfixées par le nom du sous-ViewModel concerné pour continuer
+  à résoudre correctement depuis la racine de l'écran.
+- Tests répartis en 5 nouveaux fichiers (`Parametres{General,Academique,Frais,Securite,Apparence}
+  ViewModelTests.cs`), chaque sous-ViewModel testé directement plutôt qu'à travers la coquille ; le
+  test d'intégration `LeMenuDUnNiveauScolaireResoutSaCommandeViaElementName` (vérifie la résolution
+  réelle d'un `Button.Flyout` à l'exécution) reste dans `ParametresViewModelTests.cs` et a été adapté
+  (`vm.Academique.X`) plutôt que déplacé, puisqu'il teste justement ce patron de liaison à travers
+  toute la coquille.
+
+### 22.4 Résultat des tests
+
+18/18 tests ciblés Paramètres à chaque étape (répartition inchangée au global, seulement redistribuée
+entre les 6 fichiers). Suite complète relancée une fois à la fin : 491 réussis / 1 échoué / 1 ignoré /
+493 total — l'unique échec (`AnomaliesSynchronisationViewModelTests.
+IgnorerCommand_affiche_un_message_generique_en_cas_de_panne_reseau`) est sans rapport avec ce lot
+(fichier jamais touché), rejoué isolément : 13/13, confirmé comme la même contention entre tests
+parallèles déjà documentée à plusieurs reprises dans ce rapport (état statique `SessionUtilisateur`
+partagé).
+
+### 22.5 État final
+
+- Compilation propre sur l'ensemble du client (0 erreur), 4 commits de recâblage + 5 commits de
+  découpage, tous testés et committés indépendamment.
+- Publié vers `origin/integration/fusion-2026-09-22`.
+- Reste dans le backlog (§9.2), toujours bloqué : conteneur d'injection de dépendances côté client
+  (aucun squelette posé), Journal d'audit déjà livré (constaté obsolète dans l'ancien tableau §9.2).
+
+## 23. Conteneur d'injection de dépendances côté client, et migration du pilote Emploi du temps
+(2026-09-28)
+
+### 23.1 Contexte
+
+Recommandation §10.2 : aucun conteneur d'injection de dépendances côté client, chaque écran fait
+`new ServiceXxx()` en dur dans son constructeur — symptôme déjà visible en §22 (Emploi du temps,
+Stages et Examens câblés en HTTP direct alors que la version Local existait). Plan en 3 tâches,
+exécutées et revues séquentiellement sur `integration/fusion-2026-09-22`.
+
+### 23.2 Les 3 tâches
+
+- **Tâche 1** (`b55a8a5`) : `GenieSoft.Client.Composition.EnregistrementServices
+  .AjouterServicesGenieSoft(this IServiceCollection)` — registre central unique, 33 interfaces de
+  `GenieSoft.Client.Services` vers leurs implémentations `*Local`, toutes en Singleton (sans état,
+  chaque méthode ouvre son propre `GenieSoftLocalDbContext` — Singleton ne change aucun comportement
+  observable par rapport aux `new()` remplacés).
+- **Tâche 2** (`3db9230`) : `GenieSoft.Client.Composition.ConteneurApplication` — porte statique
+  unique (`Initialiser(IServiceProvider)` / `Fournisseur`), lève `InvalidOperationException` si
+  `Fournisseur` est lu avant `Initialiser`. Pas de garde contre un second appel à `Initialiser`
+  (réinitialisation libre, utile pour `ConteneurApplicationTests`, qui réinitialise explicitement le
+  conteneur avec un fournisseur jetable dans ses propres tests `[Fact]`). À noter : `Avalonia.Headless
+  .XUnit` ne démarre qu'une seule session `AvaloniaTestApplication` par assemblée de test (voir
+  `TestAppBuilder.cs`, `[assembly: AvaloniaTestApplication(...)]`) — `OnFrameworkInitializationCompleted()`
+  et donc `ConteneurApplication.Initialiser` ne s'exécutent qu'une seule fois pour toute la suite, pas
+  à chaque `[AvaloniaFact]`. C'est précisément pour cette raison que `ConteneurApplicationTests` (qui,
+  lui, réinitialise le conteneur explicitement à chaque test) a un rôle distinct des tests
+  `[AvaloniaFact]` de `PiloteConteneurEmploiDuTempsTests`, qui eux s'appuient sur l'initialisation
+  unique déjà faite par l'App au démarrage de l'assemblée.
+- **Tâche 3** (`1ed8dbe`, `0a79ac3`) : câblage réel + migration d'un écran pilote.
+  - `App.OnFrameworkInitializationCompleted()` : `ConteneurApplication.Initialiser(new
+    ServiceCollection().AjouterServicesGenieSoft().BuildServiceProvider())` posé en toute première
+    ligne, avant `AppliquerThemePersiste()` — partagé par les 4 cibles Desktop/Browser/Android/iOS
+    puisque c'est le point d'entrée commun.
+  - Pilote : `EmploiDuTempsViewModel` et `CreneauEdtViewModel` (3 sites d'appel au total) — seule la
+    résolution d'`ICreneauEdtRepository` migre vers
+    `ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>()`. Les 4 autres
+    dépendances des mêmes constructeurs (`IMatiereRepository`, `IEnseignantRepository`,
+    `IClasseRepository`, `IAnneeScolaireRepository`) restent des `new ServiceXxx()` HTTP inchangés —
+    décision de portée délibérée, pas un oubli : 32 autres écrans consommateurs des 33 interfaces du
+    registre restent à migrer un par un dans de futurs lots.
+
+### 23.3 Nature du travail — pas de cycle rouge/vert classique pour la migration
+
+La Tâche 3 se décompose en deux natures différentes :
+
+- **Coverage de référence** (`EmploiDuTempsViewModelTests`, cycle TDD normal — le ViewModel n'avait
+  aucun test avant ce chantier) : test écrit contre le constructeur DI-testable existant, passait déjà
+  à l'exécution (le constructeur et ses interfaces étaient corrects) — coverage ajoutée sur du code
+  déjà correct, pas un bug corrigé.
+- **Migration proprement dite** (`PiloteConteneurEmploiDuTempsTests`) : refactor pur —
+  `new ServiceCreneauxEdtLocal()` et la résolution par conteneur pointent vers exactement le même
+  type concret, donc aucun test boîte-noire ne peut légitimement échouer avant et réussir après. Les 3
+  tests de caractérisation (`[AvaloniaFact]`, qui démarre la vraie App donc exécute réellement
+  `OnFrameworkInitializationCompleted`) passaient déjà avant migration (baseline, 3/3) et passent
+  toujours après (3/3) — la preuve de la migration est que la résolution passe désormais réellement
+  par le conteneur (`GetRequiredService`), pas seulement par le hasard d'un `new()` qui fonctionnait
+  déjà.
+
+Un écart mineur au texte du plan a été corrigé sans en changer le sens : l'appel
+`new CreneauEdtViewModel([], null, null)` proposé littéralement dans le plan est ambigu en C#
+(`SujetEdtOption` est un `record`, donc type référence — les deux `null` satisfont à la fois le
+constructeur de création `(SujetEdtOption?, SujetEdtOption?)` et celui de modification
+`(CreneauEdtApiDto, string)`, erreur CS0121). Résolu par arguments nommés
+(`classePreselectionnee: null, enseignantPreselectionne: null`), qui cible sans ambiguïté le
+constructeur de création visé par le test — aucun changement de comportement testé.
+
+### 23.4 Résultat des tests
+
+- Ciblés à chaque étape charnière : `EmploiDuTempsViewModelTests` (1/1), `PiloteConteneurEmploiDuTempsTests`
+  baseline avant migration (3/3) puis après migration (3/3), regroupés avec
+  `EnregistrementServicesTests`/`ConteneurApplicationTests` en non-régression (9/9 au total).
+- Suite complète relancée une fois avant le commit final : 499 réussis / 2 échoués / 1 ignoré / 502
+  total sur un run, 500/1/1/502 sur un autre — les échecs varient d'un run à l'autre
+  (`DocumentsViewModelTests`, `JournalAuditViewModelTests`, `MatieresFicheViewModelTests` selon
+  l'exécution), tous rejoués isolément avec succès (chacun 100% vert seul ou en petit groupe) —
+  confirmé comme la même contention entre tests parallèles déjà documentée à plusieurs reprises dans
+  ce rapport (état statique `SessionUtilisateur` partagé), aucun des fichiers concernés n'ayant de
+  rapport avec `ICreneauEdtRepository`/Emploi du temps.
+- **Vérification manuelle non effectuée** : le plan de test de la spec demandait en dernière puce de
+  lancer l'app Desktop, d'ouvrir l'écran « Emploi du temps » et de confirmer qu'il charge sans
+  exception en conditions réelles. Cette vérification manuelle en environnement graphique réel n'a
+  pas été effectuée dans cette session (aucun accès à un environnement graphique dans ce contexte
+  d'exécution). Elle a été remplacée par les tests automatisés `[AvaloniaFact]` (headless) de
+  `PiloteConteneurEmploiDuTempsTests`, qui couvrent la même préoccupation (résolution du conteneur
+  sans exception) sans nécessiter d'affichage réel — mais ne constituent pas une preuve équivalente
+  d'un chargement réussi dans un environnement graphique réel.
+
+### 23.5 État final
+
+- Compilation propre sur l'ensemble du client (0 erreur), 2 commits pour la Tâche 3 (coverage puis
+  câblage/migration), suivant les 2 commits déjà mergés des Tâches 1 et 2.
+- Publié vers `origin/integration/fusion-2026-09-22`.
+- **Hors périmètre explicite** : les 32 autres écrans consommant les 33 interfaces enregistrées dans
+  `EnregistrementServices` continuent de faire `new ServiceXxxLocal()`/`new ServiceXxx()` en dur —
+  migration future, un écran à la fois, même patron que ce pilote.
+
+### 23.6 Revue finale de branche et corrections (2026-09-28)
+
+Revue finale sur l'ensemble du chantier (`aeb6872..2d26c98`) : 0 Critique, 2 Important, 6 Mineurs.
+« Prêt à fusionner, avec ces petites corrections » — aucun défaut fonctionnel ni de sécurité trouvé,
+les 3 tâches s'assemblent correctement.
+
+**Corrigés dans un lot de correction (`0e46f42`)** :
+- **Important** : fuite d'état statique entre `ConteneurApplicationTests` (`[Fact]`) et
+  `PiloteConteneurEmploiDuTempsTests` (`[AvaloniaFact]`) — les deux partagent la même classe statique
+  globale `ConteneurApplication`, et xUnit ne garantit pas d'ordre entre classes. Si
+  `ConteneurApplicationTests` réinitialisait le conteneur au mauvais moment, les tests pilotes
+  pourraient réussir même si le câblage réel dans `App.axaml.cs` était cassé, puisque les deux chemins
+  enregistrent des services équivalents. Corrigé en isolant `ConteneurApplicationTests` dans sa propre
+  collection xUnit non parallélisée (`DisableParallelization = true`, même patron que
+  `ConfigurationClientCollection` déjà existant dans ce projet) — réduit le risque d'entrelacement,
+  ne l'élimine pas entièrement (compromis explicitement accepté, une isolation totale demanderait une
+  refonte plus large de l'état statique global).
+- **Mineur** : §23.2 (plus haut) affirmait à tort que les tests headless « redémarrent l'App à chaque
+  `[AvaloniaFact]` ». Corrigé : une seule session `AvaloniaTestApplication` par assemblée de test.
+
+**Corrigé séparément après relecture (`46f8741`)** : le 2e défaut Important — `EmploiDuTempsViewModel`
+ouvrait la modale `CreneauEdtViewModel` (`NouveauCreneauAsync`/`ModifierCreneauAsync`) via son
+constructeur de convenance, qui résout `ICreneauEdtRepository` et ses 3 autres dépendances de façon
+indépendante plutôt que de réutiliser les instances déjà injectées dans le ViewModel parent.
+Comportement observable identique (même Singleton résolu des deux côtés), mais un futur test du parent
+avec un faux `ICreneauEdtRepository` aurait vu la modale contourner ce faux silencieusement. D'abord mis
+de côté comme backlog (le corriger semblait exiger de changer les signatures de `CreneauEdtViewModel`),
+puis reconsidéré : le constructeur DI-testable nécessaire existait déjà, donc la correction s'est
+limitée à changer les 3 sites d'appel dans `EmploiDuTempsViewModel.cs` pour passer ses propres
+`_serviceCreneaux`/`_serviceMatieres`/`_serviceEnseignants`/`_serviceClasses` — aucun nouveau code dans
+`CreneauEdtViewModel.cs`.
+
+**Restent en backlog, non bloquants** (3 Mineurs de la revue finale, confirmés sans impact) :
+- Le test Singleton de `EnregistrementServicesTests` n'exerce qu'une seule des 33 paires
+  (`ICreneauEdtRepository`) — un test paramétré sur les 33 serait un filet plus complet, pas urgent
+  puisque les 33 lignes du registre sont textuellement identiques (`AddSingleton`).
+- `ServiceProvider` n'est jamais explicitement disposé (`App.axaml.cs`) — sans conséquence aujourd'hui,
+  aucune implémentation `*Local` n'est `IDisposable` ; à surveiller si ça change un jour.
+- Portée du trimming/AOT non vérifiée sur les cibles Browser/Android/iOS — `AddSingleton<TService,
+  TImpl>` est trim-safe par construction, aucun risque concret identifié.
+
+**Résultat final** : suite complète relancée après la dernière correction — 501 réussis / 0 échoué / 1
+ignoré / 502 total, arbre de travail propre, `HEAD` local synchronisé avec
+`origin/integration/fusion-2026-09-22` (`46f8741`).
 

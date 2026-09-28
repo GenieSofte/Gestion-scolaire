@@ -52,7 +52,7 @@ public partial class ExamensViewModel : ViewModelBase, IDemandeNavigation
     public SessionExamenPanneauViewModel PanneauBac { get; }
 
     public ExamensViewModel()
-        : this(new ServiceAnneesScolaires(), new ServiceClasses(), new ServiceEleves(), new ServiceSessionsExamen())
+        : this(new ServiceAnneesScolaires(), new ServiceClasses(), new ServiceEleves(), new ServiceSessionsExamenLocal())
     {
     }
 

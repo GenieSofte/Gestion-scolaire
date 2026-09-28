@@ -71,7 +71,7 @@ public sealed partial class StagesListeViewModel : ViewModelBase
     };
 
     public StagesListeViewModel() : this(
-        new ServiceStages(), new ServiceEleves(), new ServiceClasses(), new ServiceEnseignants(),
+        new ServiceStagesLocal(), new ServiceEleves(), new ServiceClasses(), new ServiceEnseignants(),
         new ServiceInscriptions(), new ServiceAnneesScolaires())
     {
     }

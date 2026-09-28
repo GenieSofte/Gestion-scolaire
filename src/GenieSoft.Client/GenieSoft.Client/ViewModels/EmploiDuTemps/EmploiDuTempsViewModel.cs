@@ -6,9 +6,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.Utilitaires;
 using GenieSoft.Client.ViewModels.Modals;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.EmploiDuTemps;
 
@@ -100,7 +102,9 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool ADesCreneaux { get; set; }
 
-    public EmploiDuTempsViewModel() : this(new ServiceCreneauxEdt(), new ServiceMatieres(), new ServiceEnseignants(), new ServiceClasses())
+    public EmploiDuTempsViewModel() : this(
+        ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),
+        new ServiceMatieres(), new ServiceEnseignants(), new ServiceClasses())
     {
     }
 
@@ -260,8 +264,8 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         if (SujetSelectionne is null) return;
 
         var vm = ModeClasse
-            ? new CreneauEdtViewModel(_tousLesCreneaux, SujetSelectionne, null)
-            : new CreneauEdtViewModel(_tousLesCreneaux, null, SujetSelectionne);
+            ? new CreneauEdtViewModel(_tousLesCreneaux, SujetSelectionne, null, _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, new ServiceAnneesScolaires())
+            : new CreneauEdtViewModel(_tousLesCreneaux, null, SujetSelectionne, _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, new ServiceAnneesScolaires());
 
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
         if (enregistre == true) await ChargerAsync();
@@ -273,7 +277,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         var creneau = _tousLesCreneaux.FirstOrDefault(c => c.Id == creneauId);
         if (creneau is null) return;
 
-        var vm = new CreneauEdtViewModel(_tousLesCreneaux, creneau, _nomsClasses.GetValueOrDefault(creneau.ClasseId, "—"));
+        var vm = new CreneauEdtViewModel(_tousLesCreneaux, creneau, _nomsClasses.GetValueOrDefault(creneau.ClasseId, "—"), _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, new ServiceAnneesScolaires());
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
         if (enregistre == true) await ChargerAsync();
     }

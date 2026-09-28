@@ -1,0 +1,56 @@
+using GenieSoft.Client.Services;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GenieSoft.Client.Composition;
+
+/// <summary>
+/// Point de vérité unique : quelle implémentation chaque interface de
+/// GenieSoft.Client.Services résout. Remplace les `new ServiceXxxLocal()`
+/// dispersés dans les constructeurs parameterless des ViewModels (voir
+/// RAPPORT.md §10.2 et docs/superpowers/specs/2026-09-28-conteneur-injection-dependances-design.md).
+/// Toutes les implémentations enregistrées ici sont sans état (chaque
+/// méthode ouvre son propre GenieSoftLocalDbContext) — Singleton est donc
+/// sûr et ne change aucun comportement observable par rapport aux `new()`
+/// qu'il remplace.
+/// </summary>
+public static class EnregistrementServices
+{
+    public static IServiceCollection AjouterServicesGenieSoft(this IServiceCollection services)
+    {
+        services.AddSingleton<IAnneeScolaireRepository, ServiceAnneesScolairesLocal>();
+        services.AddSingleton<IAppareilRepository, ServiceAppareilsLocal>();
+        services.AddSingleton<IClasseRepository, ServiceClassesLocal>();
+        services.AddSingleton<ICreneauEdtRepository, ServiceCreneauxEdtLocal>();
+        services.AddSingleton<IDocumentGenereRepository, ServiceDocumentsGeneresLocal>();
+        services.AddSingleton<IEcheancierRepository, ServiceEcheanciersLocal>();
+        services.AddSingleton<IEleveRepository, ServiceElevesLocal>();
+        services.AddSingleton<IEnseignantRepository, ServiceEnseignantsLocal>();
+        services.AddSingleton<IEtablissementRepository, ServiceEtablissementLocal>();
+        services.AddSingleton<IEtablissementCycleActifRepository, ServiceEtablissementsCyclesActifsLocal>();
+        services.AddSingleton<IEtablissementTypeEnseignementRepository, ServiceEtablissementTypesEnseignementLocal>();
+        services.AddSingleton<IEvaluationRepository, ServiceEvaluationsLocal>();
+        services.AddSingleton<IFiliereRepository, ServiceFilieresLocal>();
+        services.AddSingleton<IGrilleTarifaireRepository, ServiceGrillesTarifairesLocal>();
+        services.AddSingleton<IInscriptionRepository, ServiceInscriptionsLocal>();
+        services.AddSingleton<IMatiereRepository, ServiceMatieresLocal>();
+        services.AddSingleton<IModePaiementRepository, ServiceModesPaiementLocal>();
+        services.AddSingleton<INiveauClasseRepository, ServiceNiveauxClassesLocal>();
+        services.AddSingleton<INoteRepository, ServiceNotesLocal>();
+        services.AddSingleton<IPaiementRepository, ServicePaiementsLocal>();
+        services.AddSingleton<IPeriodeFraisRepository, ServicePeriodesFraisLocal>();
+        services.AddSingleton<IPeriodeNotationRepository, ServicePeriodesNotationLocal>();
+        services.AddSingleton<IPresenceRepository, ServicePresencesLocal>();
+        services.AddSingleton<IRecuRepository, ServiceRecusLocal>();
+        services.AddSingleton<ISessionExamenRepository, ServiceSessionsExamenLocal>();
+        services.AddSingleton<IStageRepository, ServiceStagesLocal>();
+        services.AddSingleton<IStatutEleveRepository, ServiceStatutsElevesLocal>();
+        services.AddSingleton<IStatutEnseignantRepository, ServiceStatutsEnseignantsLocal>();
+        services.AddSingleton<ISyntheseFinanciereRepository, ServiceSynthesesFinancieresLocal>();
+        services.AddSingleton<ITypeEvaluationRepository, ServiceTypesEvaluationLocal>();
+        services.AddSingleton<ITypeFiliereRepository, ServiceTypesFilieresLocal>();
+        services.AddSingleton<ITypeFraisRepository, ServiceTypesFraisLocal>();
+        services.AddSingleton<IUtilisateurRepository, ServiceUtilisateursLocal>();
+
+        return services;
+    }
+}
