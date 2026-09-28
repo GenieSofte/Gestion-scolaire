@@ -6,8 +6,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Documents;
 
@@ -82,8 +84,13 @@ public sealed partial class RecuViewModel : ViewModelBase, IDemandeNavigation
     public partial string SoldeRestantAffiche { get; set; } = "—";
 
     public RecuViewModel()
-        : this(new ServiceRecus(), new ServiceEleves(), new ServiceClasses(), new ServiceInscriptions(),
-               new ServicePaiements(), new ServiceModesPaiement(), new ServiceEcheanciers())
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IRecuRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IPaiementRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IModePaiementRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>())
     {
     }
 

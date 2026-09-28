@@ -7,8 +7,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Documents;
 
@@ -98,7 +100,11 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
     public partial bool EstEnCoursPublication { get; set; }
 
     public BulletinViewModel()
-        : this(new ServiceBulletins(), new ServiceEleves(), new ServiceClasses(), new ServicePeriodesNotation(), new ServiceAnneesScolaires())
+        : this(new ServiceBulletins(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
     {
     }
 

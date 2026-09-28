@@ -8,8 +8,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Finances;
 
@@ -153,8 +155,11 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     /// à la direction retenue (fusion du 2026-09-22).</summary>
     public FinancesViewModel()
         : this(
-            new ServiceElevesLocal(), new ServiceClassesLocal(), new ServiceInscriptionsLocal(), new ServiceTypesFrais(), new ServicePeriodesFrais(),
-            new ServiceModesPaiementLocal(), new ServiceEcheanciersLocal(), new ServicePaiementsLocal(), new ServiceRecus())
+            new ServiceElevesLocal(), new ServiceClassesLocal(), new ServiceInscriptionsLocal(),
+            ConteneurApplication.Fournisseur.GetRequiredService<ITypeFraisRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeFraisRepository>(),
+            new ServiceModesPaiementLocal(), new ServiceEcheanciersLocal(), new ServicePaiementsLocal(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IRecuRepository>())
     {
     }
 

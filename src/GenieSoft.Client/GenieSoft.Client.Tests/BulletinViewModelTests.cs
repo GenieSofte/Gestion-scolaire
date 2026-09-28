@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Documents;
 using GenieSoft.Client.ViewModels.Modals;
@@ -156,5 +157,13 @@ public class BulletinViewModelTests
             SessionUtilisateur.Fermer();
             ContexteBulletin.Prochain = null;
         }
+    }
+
+    [AvaloniaFact]
+    public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
+    {
+        var vm = new BulletinViewModel();
+
+        Assert.NotNull(vm);
     }
 }
