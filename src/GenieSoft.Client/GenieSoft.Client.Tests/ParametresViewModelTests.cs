@@ -325,39 +325,15 @@ public class ParametresViewModelTests
     // déménagé dans ParametresGeneralViewModelTests.cs (découpage du
     // 2026-09-28, onglet Général extrait dans sa propre classe).
 
-    [Fact]
-    public async Task AjouterFiliereAsync_refuse_si_aucun_type_de_filiere_nexiste()
-    {
-        var (vm, _, _, _, filieres, _, _, _, _, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => true);
-        vm.NouvelleFiliereNom = "Électricité";
-
-        await vm.AjouterFiliereCommand.ExecuteAsync(null);
-
-        Assert.Equal("Ajoutez d'abord un type de filière.", vm.ErreurFiliere);
-        Assert.Empty(filieres.Filieres);
-    }
-
-    [Fact]
-    public async Task AjouterTypeFiliere_puis_AjouterFiliere_reussissent()
-    {
-        var (vm, _, _, typesFil, filieres, _, _, _, _, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => true);
-
-        vm.NouveauTypeFiliereCode = "CFPT";
-        vm.NouveauTypeFiliereNom = "Formation professionnelle courte";
-        await vm.AjouterTypeFiliereCommand.ExecuteAsync(null);
-
-        Assert.Single(vm.TypesFilieres);
-        Assert.NotNull(vm.TypeFiliereSelectionne);
-
-        vm.NouvelleFiliereNom = "Électricité";
-        await vm.AjouterFiliereCommand.ExecuteAsync(null);
-
-        Assert.Single(filieres.Filieres);
-        Assert.Equal("Électricité", filieres.Filieres[0].Nom);
-        Assert.Null(vm.ErreurFiliere);
-    }
+    // AjouterFiliereAsync_refuse_si_aucun_type_de_filiere_nexiste,
+    // AjouterTypeFiliere_puis_AjouterFiliere_reussissent,
+    // EnregistrerParametresAcademiquesAsync_transmet_les_valeurs_reelles,
+    // AjouterNiveauClasseAsync_ajoute_le_niveau_dans_le_bon_cycle,
+    // AjouterTypeEvaluationAsync_refuse_un_code_vide,
+    // AjouterAnneeScolaireAsync_puis_AjouterTrimestreAsync_reussissent et
+    // AjouterTrimestreAsync_refuse_un_chevauchement ont déménagé dans
+    // ParametresAcademiqueViewModelTests.cs (découpage du 2026-09-28, onglet
+    // Académique extrait dans sa propre classe).
 
     [Fact]
     public async Task AjouterGrilleTarifaireAsync_refuse_un_montant_non_positif()
@@ -389,107 +365,6 @@ public class ParametresViewModelTests
         Assert.Equal("Public", ligne.Secteur);
         Assert.Equal(["Général"], ligne.TypesEnseignement);
         Assert.Null(vm.ErreurGrilleTarifaire);
-    }
-
-    [Fact]
-    public async Task EnregistrerParametresAcademiquesAsync_transmet_les_valeurs_reelles()
-    {
-        var (vm, etab, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => vm.General.NomEtablissement.Length > 0);
-
-        vm.SeuilMoyennePassage = 12m;
-        vm.DelaiJustificationAbsenceJours = 3;
-        vm.CapaciteMaxClasse = 50;
-        vm.BlocageBulletinImpaye = false;
-        vm.DefinirMatriculeManuelCommand.Execute(null);
-
-        await vm.EnregistrerParametresAcademiquesCommand.ExecuteAsync(null);
-
-        Assert.NotNull(etab.DerniereModificationAcademique);
-        Assert.Equal(12m, etab.DerniereModificationAcademique!.SeuilMoyennePassage);
-        Assert.Equal(3, etab.DerniereModificationAcademique.DelaiJustificationAbsenceJours);
-        Assert.Equal(50, etab.DerniereModificationAcademique.CapaciteMaxClasse);
-        Assert.False(etab.DerniereModificationAcademique.BlocageBulletinSiImpaye);
-        Assert.False(etab.DerniereModificationAcademique.GenerationMatriculeAutomatique);
-        Assert.Equal("Paramètres enregistrés.", vm.MessageParametresAcademiques);
-    }
-
-    [Fact]
-    public async Task AjouterNiveauClasseAsync_ajoute_le_niveau_dans_le_bon_cycle()
-    {
-        var (vm, _, _, _, _, _, _, _, niveaux, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => true);
-
-        vm.NouveauNiveauNom = "6ème";
-        vm.DefinirNouveauNiveauCycleCollegeCommand.Execute(null);
-        await vm.AjouterNiveauClasseCommand.ExecuteAsync(null);
-
-        Assert.Single(niveaux.Niveaux);
-        Assert.Single(vm.NiveauxCollege);
-        Assert.Empty(vm.NiveauxPrimaire);
-        Assert.Equal("6ème", vm.NiveauxCollege[0].Nom);
-    }
-
-    [Fact]
-    public async Task AjouterTypeEvaluationAsync_refuse_un_code_vide()
-    {
-        var (vm, _, _, _, _, _, _, _, _, typesEval, _, _) = CreerViewModel();
-        await AttendreAsync(() => true);
-        vm.NouveauTypeEvaluationLibelle = "Travaux pratiques";
-
-        await vm.AjouterTypeEvaluationCommand.ExecuteAsync(null);
-
-        Assert.Equal("Le code est obligatoire (ex. « TP »).", vm.ErreurTypeEvaluation);
-        Assert.Empty(typesEval.Types);
-    }
-
-    [Fact]
-    public async Task AjouterAnneeScolaireAsync_puis_AjouterTrimestreAsync_reussissent()
-    {
-        var (vm, _, _, _, _, _, annees, periodes, _, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => true);
-
-        vm.NouvelleAnneeLibelle = "2027-2028";
-        vm.NouvelleAnneeDebut = new DateTimeOffset(2027, 10, 1, 0, 0, 0, TimeSpan.Zero);
-        vm.NouvelleAnneeFin = new DateTimeOffset(2028, 6, 30, 0, 0, 0, TimeSpan.Zero);
-        await vm.AjouterAnneeScolaireCommand.ExecuteAsync(null);
-
-        Assert.Single(annees.Annees);
-        Assert.NotNull(vm.AnneeScolaireSelectionnee);
-        Assert.Equal("2027-2028", vm.AnneeScolaireSelectionnee!.Libelle);
-
-        vm.NouveauTrimestreNom = "Trimestre 1";
-        vm.NouveauTrimestreDebut = new DateTimeOffset(2027, 10, 1, 0, 0, 0, TimeSpan.Zero);
-        vm.NouveauTrimestreFin = new DateTimeOffset(2027, 12, 20, 0, 0, 0, TimeSpan.Zero);
-        await vm.AjouterTrimestreCommand.ExecuteAsync(null);
-
-        Assert.Single(periodes.Periodes);
-        Assert.Single(vm.PeriodesNotation);
-        Assert.Null(vm.ErreurTrimestre);
-    }
-
-    [Fact]
-    public async Task AjouterTrimestreAsync_refuse_un_chevauchement()
-    {
-        var (vm, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => true);
-
-        vm.NouvelleAnneeLibelle = "2027-2028";
-        vm.NouvelleAnneeDebut = new DateTimeOffset(2027, 10, 1, 0, 0, 0, TimeSpan.Zero);
-        vm.NouvelleAnneeFin = new DateTimeOffset(2028, 6, 30, 0, 0, 0, TimeSpan.Zero);
-        await vm.AjouterAnneeScolaireCommand.ExecuteAsync(null);
-
-        vm.NouveauTrimestreNom = "Trimestre 1";
-        vm.NouveauTrimestreDebut = new DateTimeOffset(2027, 10, 1, 0, 0, 0, TimeSpan.Zero);
-        vm.NouveauTrimestreFin = new DateTimeOffset(2027, 12, 20, 0, 0, 0, TimeSpan.Zero);
-        await vm.AjouterTrimestreCommand.ExecuteAsync(null);
-
-        vm.NouveauTrimestreNom = "Trimestre 2";
-        vm.NouveauTrimestreDebut = new DateTimeOffset(2027, 12, 1, 0, 0, 0, TimeSpan.Zero);
-        vm.NouveauTrimestreFin = new DateTimeOffset(2028, 3, 1, 0, 0, 0, TimeSpan.Zero);
-        await vm.AjouterTrimestreCommand.ExecuteAsync(null);
-
-        Assert.Equal("Cette période chevauche un trimestre déjà créé pour cette année scolaire.", vm.ErreurTrimestre);
     }
 
     [Fact]
@@ -567,9 +442,10 @@ public class ParametresViewModelTests
     /// résolution de NameScope à l'exécution retrouve l'élément nommé depuis
     /// ce Popup ; ce test ouvre RÉELLEMENT un Flyout (celui du niveau
     /// scolaire "6ème") et vérifie que son bouton "Modifier" expose bien la
-    /// même instance que ParametresViewModel.ModifierNiveauClasseCommand — la
-    /// même syntaxe étant réutilisée à l'identique pour les 7 autres menus
-    /// de cet écran, une résolution réussie ici vaut pour tous.</summary>
+    /// même instance que ParametresViewModel.Academique.ModifierNiveauClasseCommand
+    /// (Academique : sous-ViewModel extrait le 2026-09-28) — la même syntaxe
+    /// étant réutilisée à l'identique pour les 7 autres menus de cet écran,
+    /// une résolution réussie ici vaut pour tous.</summary>
     [AvaloniaFact]
     public async Task LeMenuDUnNiveauScolaireResoutSaCommandeViaElementName()
     {
@@ -577,9 +453,9 @@ public class ParametresViewModelTests
 
         var (vm, _, _, _, _, _, _, _, niveaux, _, _, _) = CreerViewModel();
         vm.OngletCle = "academique";
-        vm.NouveauNiveauNom = "6ème";
-        await vm.AjouterNiveauClasseCommand.ExecuteAsync(null);
-        Assert.Single(vm.NiveauxCollege);
+        vm.Academique.NouveauNiveauNom = "6ème";
+        await vm.Academique.AjouterNiveauClasseCommand.ExecuteAsync(null);
+        Assert.Single(vm.Academique.NiveauxCollege);
 
         var vue = new ParametresView { DataContext = vm };
         var fenetre = new Window { Width = 1400, Height = 1000, Content = vue };
@@ -607,6 +483,6 @@ public class ParametresViewModelTests
         Assert.True(boutonModifier is not null, "Le TextBlock \"Modifier\" n'est enveloppé par aucun Button ancêtre.");
 
         Assert.NotNull(boutonModifier!.Command);
-        Assert.Same(vm.ModifierNiveauClasseCommand, boutonModifier.Command);
+        Assert.Same(vm.Academique.ModifierNiveauClasseCommand, boutonModifier.Command);
     }
 }

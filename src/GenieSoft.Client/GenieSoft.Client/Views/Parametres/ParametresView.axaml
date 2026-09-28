@@ -475,7 +475,13 @@
                  rangées = Année scolaire/Paramètres académiques (0),
                  Niveaux/Types d'évaluation (1), Filières professionnelles
                  (2, ColumnSpan=2). -->
-            <Grid IsVisible="{Binding OngletEstAcademique}"
+            <!-- Onglet « Académique » — extrait dans ParametresAcademiqueViewModel
+                 (découpage du 2026-09-28) : DataContext basculé sur ce
+                 sous-ViewModel pour le Grid interne, IsVisible reste sur le
+                 ViewModel parent via le Border englobant (OngletEstAcademique
+                 n'existe que là). -->
+            <Border IsVisible="{Binding OngletEstAcademique}">
+            <Grid DataContext="{Binding Academique}"
                   ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto"
                   ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
 
@@ -566,7 +572,7 @@
                               <Flyout>
                                 <StackPanel>
                                   <Button Classes="dropdown-item"
-                                          Command="{Binding ((vm:ParametresViewModel)DataContext).ModifierTrimestreCommand, ElementName=RacineParametres}"
+                                          Command="{Binding ((vm:ParametresViewModel)DataContext).Academique.ModifierTrimestreCommand, ElementName=RacineParametres}"
                                           CommandParameter="{Binding}">
                                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                       <controls:Icon Data="{DynamicResource IconEdit}" />
@@ -575,7 +581,7 @@
                                   </Button>
                                   <Border Classes="dropdown-sep" />
                                   <Button Classes="dropdown-item danger"
-                                          Command="{Binding ((vm:ParametresViewModel)DataContext).ArchiverTrimestreCommand, ElementName=RacineParametres}"
+                                          Command="{Binding ((vm:ParametresViewModel)DataContext).Academique.ArchiverTrimestreCommand, ElementName=RacineParametres}"
                                           CommandParameter="{Binding}">
                                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                       <controls:Icon Data="{DynamicResource IconTrash}" />
@@ -740,7 +746,7 @@
                             <Flyout>
                               <StackPanel>
                                 <Button Classes="dropdown-item"
-                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ModifierNiveauClasseCommand, ElementName=RacineParametres}"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).Academique.ModifierNiveauClasseCommand, ElementName=RacineParametres}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconEdit}" />
@@ -749,7 +755,7 @@
                                 </Button>
                                 <Border Classes="dropdown-sep" />
                                 <Button Classes="dropdown-item danger"
-                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ArchiverNiveauClasseCommand, ElementName=RacineParametres}"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).Academique.ArchiverNiveauClasseCommand, ElementName=RacineParametres}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconTrash}" />
@@ -777,7 +783,7 @@
                             <Flyout>
                               <StackPanel>
                                 <Button Classes="dropdown-item"
-                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ModifierNiveauClasseCommand, ElementName=RacineParametres}"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).Academique.ModifierNiveauClasseCommand, ElementName=RacineParametres}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconEdit}" />
@@ -786,7 +792,7 @@
                                 </Button>
                                 <Border Classes="dropdown-sep" />
                                 <Button Classes="dropdown-item danger"
-                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ArchiverNiveauClasseCommand, ElementName=RacineParametres}"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).Academique.ArchiverNiveauClasseCommand, ElementName=RacineParametres}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconTrash}" />
@@ -814,7 +820,7 @@
                             <Flyout>
                               <StackPanel>
                                 <Button Classes="dropdown-item"
-                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ModifierNiveauClasseCommand, ElementName=RacineParametres}"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).Academique.ModifierNiveauClasseCommand, ElementName=RacineParametres}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconEdit}" />
@@ -823,7 +829,7 @@
                                 </Button>
                                 <Border Classes="dropdown-sep" />
                                 <Button Classes="dropdown-item danger"
-                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ArchiverNiveauClasseCommand, ElementName=RacineParametres}"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).Academique.ArchiverNiveauClasseCommand, ElementName=RacineParametres}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconTrash}" />
@@ -899,7 +905,7 @@
                               <Flyout>
                                 <StackPanel>
                                   <Button Classes="dropdown-item"
-                                          Command="{Binding ((vm:ParametresViewModel)DataContext).ModifierTypeEvaluationCommand, ElementName=RacineParametres}"
+                                          Command="{Binding ((vm:ParametresViewModel)DataContext).Academique.ModifierTypeEvaluationCommand, ElementName=RacineParametres}"
                                           CommandParameter="{Binding}">
                                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                       <controls:Icon Data="{DynamicResource IconEdit}" />
@@ -908,7 +914,7 @@
                                   </Button>
                                   <Border Classes="dropdown-sep" />
                                   <Button Classes="dropdown-item danger"
-                                          Command="{Binding ((vm:ParametresViewModel)DataContext).ArchiverTypeEvaluationCommand, ElementName=RacineParametres}"
+                                          Command="{Binding ((vm:ParametresViewModel)DataContext).Academique.ArchiverTypeEvaluationCommand, ElementName=RacineParametres}"
                                           CommandParameter="{Binding}">
                                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                       <controls:Icon Data="{DynamicResource IconTrash}" />
@@ -951,7 +957,8 @@
                    par le découpage du 2026-09-28, d'où le chemin General.). Pleine
                    largeur (ColumnSpan=2) : contenu plus dense que les autres
                    cartes (2 formulaires + 2 listes). -->
-              <Border Grid.Column="0" Grid.Row="2" Grid.ColumnSpan="2" Classes="card card-pad" IsVisible="{Binding General.TypeProfessionnelActif}">
+              <Border Grid.Column="0" Grid.Row="2" Grid.ColumnSpan="2" Classes="card card-pad"
+                      IsVisible="{Binding ((vm:ParametresViewModel)DataContext).General.TypeProfessionnelActif, ElementName=RacineParametres}">
                 <StackPanel>
                   <TextBlock Classes="card-title" Text="Filières professionnelles" />
                   <TextBlock Classes="xs" TextWrapping="Wrap" Margin="0,-8,0,8"
@@ -971,7 +978,7 @@
                             <Flyout>
                               <StackPanel>
                                 <Button Classes="dropdown-item"
-                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ModifierFiliereCommand, ElementName=RacineParametres}"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).Academique.ModifierFiliereCommand, ElementName=RacineParametres}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconEdit}" />
@@ -980,7 +987,7 @@
                                 </Button>
                                 <Border Classes="dropdown-sep" />
                                 <Button Classes="dropdown-item danger"
-                                        Command="{Binding ((vm:ParametresViewModel)DataContext).ArchiverFiliereCommand, ElementName=RacineParametres}"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).Academique.ArchiverFiliereCommand, ElementName=RacineParametres}"
                                         CommandParameter="{Binding}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconTrash}" />
@@ -1034,6 +1041,7 @@
                 </StackPanel>
               </Border>
             </Grid>
+            </Border>
 
             <!-- Onglet « Frais de scolarité » (:284-349) — CE LOT (H3). Une
                  seule section.card.card-pad (:285-348), contrairement aux 4
