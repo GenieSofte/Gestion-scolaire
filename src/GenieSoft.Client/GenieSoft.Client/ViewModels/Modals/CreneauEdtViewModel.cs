@@ -102,7 +102,10 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
     public CreneauEdtViewModel(IReadOnlyList<CreneauEdtApiDto> creneauxExistants, SujetEdtOption? classePreselectionnee, SujetEdtOption? enseignantPreselectionne)
         : this(creneauxExistants, classePreselectionnee, enseignantPreselectionne,
             ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),
-            new ServiceMatieres(), new ServiceEnseignants(), new ServiceClasses(), new ServiceAnneesScolaires())
+            ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
     {
     }
 
@@ -132,7 +135,10 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
     public CreneauEdtViewModel(IReadOnlyList<CreneauEdtApiDto> creneauxExistants, CreneauEdtApiDto creneauAModifier, string classeNomAffiche)
         : this(creneauxExistants, creneauAModifier, classeNomAffiche,
             ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),
-            new ServiceMatieres(), new ServiceEnseignants(), new ServiceClasses(), new ServiceAnneesScolaires())
+            ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
     {
     }
 

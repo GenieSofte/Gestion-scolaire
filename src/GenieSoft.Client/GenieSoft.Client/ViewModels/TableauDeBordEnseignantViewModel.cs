@@ -6,8 +6,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Enseignants;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels;
 
@@ -74,8 +76,11 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
     public partial int EvaluationsEnBrouillonCount { get; set; }
 
     public TableauDeBordEnseignantViewModel()
-        : this(new ServiceAffectationsEnseignants(), new ServiceClasses(), new ServiceInscriptionsLocal(),
-               new ServiceCreneauxEdt(), new ServiceEvaluationsLocal())
+        : this(new ServiceAffectationsEnseignants(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+               new ServiceInscriptionsLocal(),
+               ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),
+               new ServiceEvaluationsLocal())
     {
     }
 

@@ -5,8 +5,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Stages;
 
@@ -71,8 +73,12 @@ public sealed partial class StagesListeViewModel : ViewModelBase
     };
 
     public StagesListeViewModel() : this(
-        new ServiceStagesLocal(), new ServiceEleves(), new ServiceClasses(), new ServiceEnseignants(),
-        new ServiceInscriptions(), new ServiceAnneesScolaires())
+        new ServiceStagesLocal(),
+        ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
+        ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+        ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
+        ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
+        ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
     {
     }
 

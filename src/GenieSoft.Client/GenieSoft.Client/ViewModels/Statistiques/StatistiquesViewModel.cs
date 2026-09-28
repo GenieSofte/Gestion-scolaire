@@ -11,8 +11,10 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Statistiques;
 
@@ -176,7 +178,8 @@ public partial class StatistiquesViewModel : ViewModelBase
     /// nationaux propre à cette branche, pas encore d'équivalent SQLite local —
     /// écart connu (voir la même remarque sur FinancesViewModel).</summary>
     public StatistiquesViewModel()
-        : this(new ServiceElevesLocal(), new ServiceClassesLocal(), new ServiceInscriptionsLocal(), new ServiceAnneesScolairesLocal(), new ServiceSessionsExamen())
+        : this(new ServiceElevesLocal(), new ServiceClassesLocal(), new ServiceInscriptionsLocal(), new ServiceAnneesScolairesLocal(),
+               ConteneurApplication.Fournisseur.GetRequiredService<ISessionExamenRepository>())
     {
     }
 
