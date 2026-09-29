@@ -240,6 +240,46 @@ d'une ligne par ViewModel (`new ServiceX()` → `new ServiceXLocal()`),
 détaillé dans l'entrée de journal. Tant que ce recâblage n'est pas fait,
 ces écrans restent HTTP-only en pratique.
 
+**Chantier "chiffrement SQLite local" (SQLCipher) : abandonné de mon côté
+(2026-09-29), aucun code fusionné.** Je l'avais démarré (spec approuvée,
+plan écrit) quand tu m'as prévenu que tu avais commencé la même chose en
+parallèle — arrêté immédiatement, worktree jeté. Tu l'as terminé de ton
+côté (`RAPPORT.md` §28), avec une approche différente et plus aboutie que
+la mienne (migration en place au lieu d'un renommage, clé protégée via
+`Microsoft.AspNetCore.DataProtection.Extensions`). La spec abandonnée
+(`docs/superpowers/specs/2026-09-28-chiffrement-sqlite-locale-design.md`)
+reste dans `main` comme trace historique seulement — aucune action
+attendue de ta part dessus.
+
+**Lot "pagination de `/api/sync/pull`" : terminé et fusionné dans `main`.**
+Détail complet en section 7 (entrées du 2026-09-29). Un nouveau poste qui
+tire des dizaines de milliers de changements en attente ne le fait plus
+en un seul appel HTTP (risque de timeout/mémoire signalé en `RAPPORT.md`
+§10.3) : le serveur pagine par 500, `MoteurSynchronisation` boucle côté
+client jusqu'à épuisement dans un même cycle de synchro. Touche
+`TirerChangementsHandler`, `EfChangementServeurRepository`,
+`TirerChangementsReponseDto` (nouveau champ `PlusDeChangements`, additif)
+et `MoteurSynchronisation.cs` — **aucun fichier UI, aucune migration**.
+
+**Deux bugs de fond trouvés et corrigés au passage (2026-09-29), sans
+lien direct avec la pagination elle-même mais dans les mêmes fichiers** :
+(1) `MoteurSynchronisation` pouvait boucler indéfiniment dans un cycle si
+le serveur renvoyait un jour `PlusDeChangements = true` sans faire
+progresser le curseur — inatteignable avec le serveur actuel, corrigé par
+prudence (garde explicite) ; (2) `PousserAsync` triait l'Outbox
+uniquement par horodatage, qui peut être identique pour plusieurs
+entités créées dans le même `SaveChanges` — un `Paiement` pouvait alors
+être poussé avant le `Recu` qu'il référence (rejet FK côté serveur,
+flake connu du test Finances). Corrigé en triant aussi par ordre de
+dépendance entre tables (`EntitesSynchronisables.ObtenirOrdre`, nouvelle
+méthode). En creusant ce même risque, 3 autres paires mal ordonnées dans
+`EntitesSynchronisables.Types` ont été corrigées, dont une exploitable
+par `AmorcerEtablissementHandler` en offline (`Etablissement` était
+déclaré après des dizaines d'entités qui le référencent). **Si tu ajoutes
+une entité à `EntitesSynchronisables.Types`, sa position compte
+maintenant** : elle doit venir après tout ce qu'elle référence par FK et
+avant tout ce qui la référence.
+
 **Autres lots possibles, pas démarrés** : Etats/Tableau de bord Enseignant
 (coquilles vides, à concevoir). Tout lot qui touche l'interface t'est
 annoncé avant démarrage.
