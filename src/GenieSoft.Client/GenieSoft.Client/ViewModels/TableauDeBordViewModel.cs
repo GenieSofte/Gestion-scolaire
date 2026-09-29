@@ -9,6 +9,9 @@ using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Domain.Exceptions;
 
+using GenieSoft.Client.Composition;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace GenieSoft.Client.ViewModels;
 
 /// <summary>
@@ -72,7 +75,7 @@ public partial class TableauDeBordViewModel : ViewModelBase
         new(520, 20),
     ];
 
-    public TableauDeBordViewModel() : this(new ServiceElevesLocal(), new ServiceSynthesesFinancieresLocal())
+    public TableauDeBordViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ISyntheseFinanciereRepository>())
     {
     }
 

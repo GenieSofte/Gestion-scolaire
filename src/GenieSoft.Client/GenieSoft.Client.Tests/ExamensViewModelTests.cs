@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Examens;
 using Xunit;
@@ -15,6 +16,7 @@ namespace GenieSoft.Client.Tests;
 /// figée (4+2 candidats littéraux, stepper toujours dans le même état) par
 /// de vraies sessions/candidats (GET/POST api/sessions-examen).
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class ExamensViewModelTests
 {
     private static readonly Guid IdAnnee = Guid.NewGuid();
@@ -287,5 +289,13 @@ public class ExamensViewModelTests
             Assert.Equal("statistiques", cible);
         }
         finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [AvaloniaFact]
+    public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
+    {
+        var vm = new ExamensViewModel();
+
+        Assert.NotNull(vm);
     }
 }

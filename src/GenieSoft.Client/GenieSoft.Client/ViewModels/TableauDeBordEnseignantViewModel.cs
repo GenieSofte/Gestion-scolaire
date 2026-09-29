@@ -6,8 +6,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Enseignants;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels;
 
@@ -74,8 +76,11 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
     public partial int EvaluationsEnBrouillonCount { get; set; }
 
     public TableauDeBordEnseignantViewModel()
-        : this(new ServiceAffectationsEnseignants(), new ServiceClasses(), new ServiceInscriptionsLocal(),
-               new ServiceCreneauxEdt(), new ServiceEvaluationsLocal())
+        : this(new ServiceAffectationsEnseignants(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEvaluationRepository>())
     {
     }
 
@@ -120,10 +125,10 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
     }
 
     /// <summary>Compte les évaluations en brouillon de cet enseignant —
-    /// isolé de <see cref="ChargerAffectationsClassesEtCreneauxAsync"/> car
-    /// c'est la seule source réellement hors-ligne
-    /// (<see cref="IEvaluationRepository"/> local) de cet écran : une panne
-    /// réseau sur les 3 autres sources HTTP ne doit pas la masquer.</summary>
+    /// isolé de <see cref="ChargerAffectationsClassesEtCreneauxAsync"/> pour
+    /// qu'une panne réseau sur <see cref="IAffectationEnseignantRepository"/>
+    /// (seule dépendance encore HTTP de cet écran, recâblage 2026-09-28) ne
+    /// masque pas ce compteur.</summary>
     private async Task<int> ChargerEvaluationsAsync(CancellationToken ct)
     {
         try

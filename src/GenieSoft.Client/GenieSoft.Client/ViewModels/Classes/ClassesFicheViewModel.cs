@@ -6,9 +6,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Classes;
 
@@ -77,8 +79,12 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     public partial string TexteAffichageEleves { get; set; } = string.Empty;
 
     public ClassesFicheViewModel()
-        : this(new ServiceAffectationsEnseignants(), new ServiceInscriptions(), new ServiceMatieres(),
-               new ServiceEnseignants(), new ServiceEleves(), new ServiceClasses())
+        : this(new ServiceAffectationsEnseignants(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>())
     {
     }
 

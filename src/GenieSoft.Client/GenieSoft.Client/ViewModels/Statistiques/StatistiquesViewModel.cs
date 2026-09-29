@@ -11,8 +11,10 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Statistiques;
 
@@ -172,11 +174,9 @@ public partial class StatistiquesViewModel : ViewModelBase
 
     public ObservableCollection<GroupeEffectifClasse> EffectifParClasse { get; } = [];
 
-    /// <summary>ServiceSessionsExamen reste en ligne (HTTP) : module Examens
-    /// nationaux propre à cette branche, pas encore d'équivalent SQLite local —
-    /// écart connu (voir la même remarque sur FinancesViewModel).</summary>
     public StatistiquesViewModel()
-        : this(new ServiceElevesLocal(), new ServiceClassesLocal(), new ServiceInscriptionsLocal(), new ServiceAnneesScolairesLocal(), new ServiceSessionsExamen())
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<ISessionExamenRepository>())
     {
     }
 

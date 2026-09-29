@@ -14,6 +14,7 @@ namespace GenieSoft.Client.Tests;
 /// DocumentsViewModel agrège désormais Reçus + Bulletins publiés + Documents
 /// générés réels au lieu des 7 lignes figées de la première transcription.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class DocumentsViewModelTests
 {
     private static readonly Guid IdEleve = Guid.NewGuid();

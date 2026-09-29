@@ -1,10 +1,12 @@
 using System;
+using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Auth;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
 
+[Collection("État applicatif statique séquentiel")]
 public class PremiereConnexionViewModelTests
 {
     private sealed class FakeUtilisateurRepository : IUtilisateurRepository
@@ -79,5 +81,13 @@ public class PremiereConnexionViewModelTests
 
         Assert.Null(fake.DerniereDemande);
         Assert.Equal("Les mots de passe ne correspondent pas.", vm.ConfirmerMotDePasseErreur);
+    }
+
+    [AvaloniaFact]
+    public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
+    {
+        var vm = new PremiereConnexionViewModel();
+
+        Assert.NotNull(vm);
     }
 }

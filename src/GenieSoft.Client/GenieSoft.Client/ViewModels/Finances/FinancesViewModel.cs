@@ -8,8 +8,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Finances;
 
@@ -145,16 +147,13 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial string StatutAction { get; set; } = string.Empty;
 
-    /// <summary>TypesFrais/PeriodesFrais/Recus restent en ligne (HTTP) : pas encore
-    /// d'équivalent SQLite local pour ces trois domaines (voir ServiceXLocal
-    /// existants) — écart connu à combler lors d'un prochain chantier de
-    /// synchronisation, pas un oubli. Le reste (Élèves/Classes/Inscriptions/
-    /// ModesPaiement/Échéanciers/Paiements) passe par le hors-ligne, conformément
-    /// à la direction retenue (fusion du 2026-09-22).</summary>
     public FinancesViewModel()
         : this(
-            new ServiceElevesLocal(), new ServiceClassesLocal(), new ServiceInscriptionsLocal(), new ServiceTypesFrais(), new ServicePeriodesFrais(),
-            new ServiceModesPaiementLocal(), new ServiceEcheanciersLocal(), new ServicePaiementsLocal(), new ServiceRecus())
+            ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<ITypeFraisRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeFraisRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IModePaiementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPaiementRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IRecuRepository>())
     {
     }
 

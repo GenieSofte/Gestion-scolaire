@@ -18,6 +18,7 @@ namespace GenieSoft.Client.Tests;
 /// serveur (voir GenererSynthesesPeriodeHandlerTests.
 /// Handle_pondere_la_moyenne_de_matiere_par_le_coefficient_de_chaque_evaluation).
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class NotesViewModelTests
 {
     private static readonly Guid IdEtablissement = Guid.NewGuid();

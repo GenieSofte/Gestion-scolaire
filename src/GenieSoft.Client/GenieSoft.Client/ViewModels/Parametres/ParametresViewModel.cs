@@ -3,6 +3,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 
+using GenieSoft.Client.Composition;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace GenieSoft.Client.ViewModels.Parametres;
 
 /// <summary>
@@ -89,10 +92,10 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
 
     public ParametresViewModel()
         : this(
-            new ServiceEtablissementLocal(), new ServiceEtablissementTypesEnseignementLocal(), new ServiceTypesFilieresLocal(), new ServiceFilieresLocal(),
-            new ServiceTypesFraisLocal(), new ServicePeriodesFraisLocal(), new ServiceGrillesTarifairesLocal(), new ServiceAnneesScolairesLocal(),
-            new ServicePeriodesNotationLocal(), new ServiceNiveauxClassesLocal(), new ServiceTypesEvaluationLocal(), new ServiceUtilisateursLocal(),
-            new ServiceAppareilsLocal())
+            ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementTypeEnseignementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeFiliereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IFiliereRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<ITypeFraisRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeFraisRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IGrilleTarifaireRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<INiveauClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IAppareilRepository>())
     {
     }
 

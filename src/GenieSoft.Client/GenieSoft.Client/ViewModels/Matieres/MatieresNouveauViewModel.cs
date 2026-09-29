@@ -7,6 +7,9 @@ using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Domain.Exceptions;
 
+using GenieSoft.Client.Composition;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace GenieSoft.Client.ViewModels.Matieres;
 
 /// <summary>
@@ -56,7 +59,7 @@ public partial class MatieresNouveauViewModel : ViewModelBase
 
     private void MarquerModifie() => StatutFormulaire = "Modifications non enregistrées";
 
-    public MatieresNouveauViewModel() : this(new ServiceMatieresLocal())
+    public MatieresNouveauViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>())
     {
     }
 

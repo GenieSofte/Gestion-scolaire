@@ -9,6 +9,7 @@ using Xunit;
 
 namespace GenieSoft.Client.Tests;
 
+[Collection("État applicatif statique séquentiel")]
 public class PortailParentViewModelTests
 {
     private static readonly Guid EleveId = Guid.NewGuid();

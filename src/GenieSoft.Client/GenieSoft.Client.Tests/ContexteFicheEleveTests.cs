@@ -1,4 +1,5 @@
 using System;
+using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Eleves;
 using Xunit;
@@ -12,9 +13,10 @@ namespace GenieSoft.Client.Tests;
 /// MainViewModel.Ecrans) ne réutilise jamais par accident le contexte d'une
 /// navigation précédente.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class ContexteFicheEleveTests
 {
-    [Fact]
+    [AvaloniaFact]
     public void UneFicheConstruiteAvecContexteAfficheLIdentiteReelleEtEffaceLeContexte()
     {
         ContexteFicheEleve.Prochain = null;
@@ -37,7 +39,7 @@ public class ContexteFicheEleveTests
         }
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void UneFicheConstruiteSansContexteGardeLaDemonstrationParDefaut()
     {
         ContexteFicheEleve.Prochain = null;

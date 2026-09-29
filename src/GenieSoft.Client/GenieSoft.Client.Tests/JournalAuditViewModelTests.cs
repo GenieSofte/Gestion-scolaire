@@ -11,6 +11,7 @@ namespace GenieSoft.Client.Tests;
 /// <summary>Couvre le rebranchement du 2026-09-21 (recommandation UX/UI
 /// validée) : JournalAuditViewModel charge désormais GET /api/journal-audit
 /// au lieu de 9 entrées codées en dur.</summary>
+[Collection("État applicatif statique séquentiel")]
 public class JournalAuditViewModelTests
 {
     private sealed class FakeJournalAuditRepository : IJournalAuditRepository

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Documents;
 using GenieSoft.Client.ViewModels.Modals;
@@ -17,6 +18,7 @@ namespace GenieSoft.Client.Tests;
 /// Coefficient) et la ligne "Total" sont calculés à l'affichage, jamais
 /// stockés côté serveur.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class BulletinViewModelTests
 {
     private static readonly Guid IdBulletin = Guid.NewGuid();
@@ -156,5 +158,13 @@ public class BulletinViewModelTests
             SessionUtilisateur.Fermer();
             ContexteBulletin.Prochain = null;
         }
+    }
+
+    [AvaloniaFact]
+    public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
+    {
+        var vm = new BulletinViewModel();
+
+        Assert.NotNull(vm);
     }
 }

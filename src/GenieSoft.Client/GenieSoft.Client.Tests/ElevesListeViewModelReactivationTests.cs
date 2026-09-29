@@ -15,6 +15,7 @@ using Xunit;
 
 namespace GenieSoft.Client.Tests;
 
+[Collection("État applicatif statique séquentiel")]
 public class ElevesListeViewModelReactivationTests
 {
     private sealed class FakeEleveRepository : IEleveRepository

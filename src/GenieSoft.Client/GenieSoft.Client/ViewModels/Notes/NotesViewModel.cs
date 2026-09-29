@@ -10,6 +10,9 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
 
+using GenieSoft.Client.Composition;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace GenieSoft.Client.ViewModels.Notes;
 
 /// <summary>
@@ -157,9 +160,9 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation
     /// restent en ligne (HTTP) : pas encore d'équivalent SQLite local pour ces trois
     /// domaines — écart connu (voir la même remarque sur FinancesViewModel).</summary>
     public NotesViewModel()
-        : this(new ServiceClassesLocal(), new ServiceMatieresLocal(), new ServicePeriodesNotationLocal(), new ServiceAffectationsEnseignants(),
-               new ServiceInscriptionsLocal(), new ServiceElevesLocal(), new ServiceEvaluationsLocal(), new ServiceNotesLocal(),
-               new ServiceTypesEvaluationLocal(), new ServiceEnseignantsLocal(), new ServiceBulletins(), new ServiceSynthesesPeriode())
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), new ServiceAffectationsEnseignants(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<INoteRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<ITypeEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(), new ServiceBulletins(), new ServiceSynthesesPeriode())
     {
     }
 

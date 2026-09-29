@@ -6,9 +6,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Matieres;
 
@@ -132,8 +134,13 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
     public partial bool EstEnCoursAjoutCoefficient { get; set; }
 
     public MatieresFicheViewModel()
-        : this(new ServiceMatieres(), new ServiceCoefficientsMatiere(), new ServiceNiveauxClasses(),
-               new ServiceAnneesScolaires(), new ServiceAffectationsEnseignants(), new ServiceClasses(), new ServiceEnseignants())
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
+               new ServiceCoefficientsMatiere(),
+               ConteneurApplication.Fournisseur.GetRequiredService<INiveauClasseRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
+               new ServiceAffectationsEnseignants(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>())
     {
     }
 

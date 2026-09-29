@@ -9,6 +9,9 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
 
+using GenieSoft.Client.Composition;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace GenieSoft.Client.ViewModels.Eleves;
 
 /// <summary>Les 3 positions du segmented control de statut (Task 3) : Tous,
@@ -244,7 +247,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
-    public ElevesListeViewModel() : this(new ServiceElevesLocal(), new ServiceStatutsElevesLocal(), new ServiceInscriptionsLocal())
+    public ElevesListeViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>())
     {
     }
 

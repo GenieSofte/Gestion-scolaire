@@ -5,7 +5,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Examens;
 
@@ -52,7 +54,11 @@ public partial class ExamensViewModel : ViewModelBase, IDemandeNavigation
     public SessionExamenPanneauViewModel PanneauBac { get; }
 
     public ExamensViewModel()
-        : this(new ServiceAnneesScolaires(), new ServiceClasses(), new ServiceEleves(), new ServiceSessionsExamenLocal())
+        : this(
+            ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<ISessionExamenRepository>())
     {
     }
 

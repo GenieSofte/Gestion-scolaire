@@ -70,10 +70,13 @@ public class EnregistrementServicesTests
     {
         var fournisseur = new ServiceCollection().AjouterServicesGenieSoft().BuildServiceProvider();
 
-        var premiere = fournisseur.GetRequiredService<ICreneauEdtRepository>();
-        var seconde = fournisseur.GetRequiredService<ICreneauEdtRepository>();
+        foreach (var interfaceType in PairesAttendues.Keys)
+        {
+            var premiere = fournisseur.GetRequiredService(interfaceType);
+            var seconde = fournisseur.GetRequiredService(interfaceType);
 
-        Assert.Same(premiere, seconde);
+            Assert.Same(premiere, seconde);
+        }
     }
 
     [Fact]

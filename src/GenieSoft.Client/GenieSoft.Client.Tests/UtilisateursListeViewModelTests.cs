@@ -13,6 +13,7 @@ namespace GenieSoft.Client.Tests;
 /// désormais réellement vers UtilisateursFicheView, via ContexteFicheUtilisateur
 /// — même patron que MatieresListeViewModel/EnseignantsListeViewModel.VoirFiche.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class UtilisateursListeViewModelTests
 {
     private sealed class FakeUtilisateurRepository : IUtilisateurRepository

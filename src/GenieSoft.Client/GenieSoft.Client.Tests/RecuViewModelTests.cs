@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Documents;
 using Xunit;
@@ -13,6 +14,7 @@ namespace GenieSoft.Client.Tests;
 /// RecuViewModel affichait jusque-là "Aminata Souleymane" figée. L'identité
 /// vient désormais de ContexteRecu.Prochain et de GET /api/recus.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class RecuViewModelTests
 {
     private static readonly Guid IdRecu = Guid.NewGuid();
@@ -123,5 +125,13 @@ public class RecuViewModelTests
             SessionUtilisateur.Fermer();
             ContexteRecu.Prochain = null;
         }
+    }
+
+    [AvaloniaFact]
+    public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
+    {
+        var vm = new RecuViewModel();
+
+        Assert.NotNull(vm);
     }
 }

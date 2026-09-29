@@ -3,7 +3,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Auth;
 
@@ -25,7 +27,8 @@ public partial class PremiereConnexionViewModel : ViewModelBase
     private readonly IUtilisateurRepository _serviceUtilisateurs;
     private readonly string _motDePasseActuel;
 
-    public PremiereConnexionViewModel() : this(new ServiceUtilisateurs())
+    public PremiereConnexionViewModel()
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>())
     {
     }
 

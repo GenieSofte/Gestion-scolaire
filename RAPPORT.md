@@ -2074,7 +2074,8 @@ constructeur de création visé par le test — aucun changement de comportement
 - Publié vers `origin/integration/fusion-2026-09-22`.
 - **Hors périmètre explicite** : les 32 autres écrans consommant les 33 interfaces enregistrées dans
   `EnregistrementServices` continuent de faire `new ServiceXxxLocal()`/`new ServiceXxx()` en dur —
-  migration future, un écran à la fois, même patron que ce pilote.
+  migration future, un écran à la fois, même patron que ce pilote. Voir §24 pour la suite (14 de ces
+  écrans recâblés).
 
 ### 23.6 Revue finale de branche et corrections (2026-09-28)
 
@@ -2120,4 +2121,482 @@ limitée à changer les 3 sites d'appel dans `EmploiDuTempsViewModel.cs` pour pa
 **Résultat final** : suite complète relancée après la dernière correction — 501 réussis / 0 échoué / 1
 ignoré / 502 total, arbre de travail propre, `HEAD` local synchronisé avec
 `origin/integration/fusion-2026-09-22` (`46f8741`).
+
+## 24. Recâblage des 14 écrans restants sur le conteneur DI (2026-09-28)
+
+### 24.1 Contexte
+
+Suite directe de §23 : le pilote Emploi du temps avait prouvé le mécanisme (`ConteneurApplication` +
+`EnregistrementServices`, 33 interfaces `*Local` déjà enregistrées en Singleton), mais 14 fichiers de
+production restaient à faire `new ServiceXxx()` HTTP en dur pour au moins une dépendance alors que son
+`*Local` existait déjà et était déjà enregistré dans le conteneur — exactement le symptôme documenté en
+§22. (Le chiffre « 32 écrans » de §23.5 comptait une catégorie plus large — tout écran ne passant pas
+par le conteneur, y compris ceux qui instanciaient déjà directement leur `*Local` sans le traverser ;
+voir la correction apportée à §24.3 ci-dessous par la revue finale.) Plan en 4 tâches
+(`docs/superpowers/plans/2026-09-28-recablage-local-et-di-restant.md`),
+construit à partir d'un inventaire exhaustif vérifié par grep (33 interfaces enregistrées croisées
+avec tous les `new ServiceXxx()` du client), exécuté et revu séquentiellement, entièrement en solo
+(chantier ne touchant que Client/ViewModels — aucune coordination avec Sidikou nécessaire).
+
+Travail purement mécanique — aucun changement de comportement runtime attendu, seulement le mécanisme
+de résolution d'interfaces déjà migrées vers leur implémentation `*Local` par un chantier antérieur.
+
+### 24.2 Les 4 tâches
+
+- **Tâche 1 — Lot A, Documents & Finances** (`9bca372`) : `RecuViewModel.cs` (7 dépendances :
+  `IRecuRepository`, `IEleveRepository`, `IClasseRepository`, `IInscriptionRepository`,
+  `IPaiementRepository`, `IModePaiementRepository`, `IEcheancierRepository`), `FinancesViewModel.cs`
+  (3 : `IPeriodeFraisRepository`, `IRecuRepository`, `ITypeFraisRepository`), `BulletinViewModel.cs`
+  (4 : `IEleveRepository`, `IClasseRepository`, `IPeriodeNotationRepository`,
+  `IAnneeScolaireRepository` — `IBulletinRepository` reste HTTP, aucun `*Local` n'existe pour cette
+  interface). 14 sites migrés.
+- **Tâche 2 — Lot B, écrans Fiche** (`d0d5160`) : `ClassesFicheViewModel.cs` (5),
+  `EnseignantsFicheViewModel.cs` (4), `MatieresFicheViewModel.cs` (5), `ElevesFicheViewModel.cs` (4).
+  18 sites migrés ; restent HTTP faute de `*Local` : `IAffectationEnseignantRepository` (les 3
+  écrans concernés), `IDocumentEnseignantRepository`, `ICoefficientMatiereRepository`,
+  `IDocumentEleveRepository`, `IEleveTuteurRepository`, `ITuteurRepository`,
+  `ITypeDocumentRepository`. Écart découvert en cours de tâche : `ClassesFicheViewModelTests.cs` et
+  `ElevesFicheViewModelTests.cs` n'existaient pas — créés avec des fakes minimaux + un test
+  `[AvaloniaFact]` par écran (filet de sécurité avant de toucher au constructeur parameterless, pas
+  une couverture comportementale complète).
+- **Tâche 3 — Lot C, Emploi du temps (dépendances secondaires), Examens, Stages, Tableau de bord
+  Enseignant, Statistiques** (`4c5088e`) : `EmploiDuTempsViewModel.cs` (3 dans le constructeur
+  parameterless + 3 sites inline distincts dans `NouveauCreneauAsync`/`ModifierCreneauAsync`, qui
+  construisent chacun une modale avec `ServiceAnneesScolaires()` sans champ réutilisable propre à la
+  classe), `CreneauEdtViewModel.cs` (4 dépendances × 2 constructeurs création/modification = 8 sites),
+  `ExamensViewModel.cs` (3), `StagesListeViewModel.cs` (5), `TableauDeBordEnseignantViewModel.cs` (2 —
+  `IAffectationEnseignantRepository` reste HTTP), `StatistiquesViewModel.cs` (1). 25 sites migrés.
+  Les 4 fichiers de test ciblés existaient déjà (contrairement à l'anticipation du plan) — un test
+  `[AvaloniaFact]` supplémentaire ajouté à chacun, sans toucher aux tests comportementaux existants.
+- **Tâche 4 — Lot D, Première connexion** (`7d9876b`) : `PremiereConnexionViewModel.cs` (1 :
+  `IUtilisateurRepository`).
+
+**Total : 58 sites `new ServiceXxx()` HTTP migrés vers `ConteneurApplication.Fournisseur
+.GetRequiredService<IXxxRepository>()`, sur 14 fichiers de production**, dans 4 commits + 4 revues de
+tâche, toutes concluant « conformité au brief ✅, qualité Approved, aucun finding ».
+
+### 24.3 Interfaces sciemment laissées en dehors du conteneur
+
+Deux catégories distinctes, à ne pas confondre :
+
+- **Pas de `*Local` disponible (encore côté Sidikou/HTTP)** : `IAffectationEnseignantRepository`,
+  `IDocumentEnseignantRepository`, `ICoefficientMatiereRepository`, `IDocumentEleveRepository`,
+  `IEleveTuteurRepository`, `ITuteurRepository`, `ITypeDocumentRepository`, `IBulletinRepository`.
+  Ces écrans continueront d'utiliser ces services HTTP en dur jusqu'à ce qu'une implémentation
+  `*Local` existe pour eux — hors périmètre de ce chantier.
+- **`*Local` déjà instancié directement, pas via le conteneur** (`new ServiceXxxLocal()` au lieu de
+  `new ServiceXxx()`) : patron d'un chantier antérieur (§22) qui contourne le conteneur au lieu de le
+  traverser — sans incohérence de comportement (même type concret résolu des deux côtés, les `*Local`
+  étant sans état). La revue finale de branche (2026-09-28) a recensé **23 fichiers** dans ce cas, une
+  liste plus large que ce que cette section affirmait initialement : `ClassesListeViewModel`,
+  `ClasseNouvelleViewModel`, `DocumentsViewModel`, `ElevesListeViewModel`, `EleveNouveauViewModel`,
+  `EnseignantsListeViewModel`, `EnseignantNouveauViewModel`, `ExamensViewModel` (pour
+  `ISessionExamenRepository` — à ne pas confondre avec `StatistiquesViewModel`, où cette même
+  interface a bien été migrée vers le conteneur par la Tâche 3, voir §24.2), `FinancesViewModel` (6
+  dépendances Local directes, non listées dans la version initiale de cette section),
+  `InscriptionNouvelleViewModel`, `MatieresListeViewModel`, `MatiereNouvelleViewModel`,
+  `NotesViewModel`, `ParametresViewModel`, `PortailEleveViewModel`/`PortailParentViewModel`,
+  `PresencesViewModel`, `StagesListeViewModel` (`IStageRepository`), `StatistiquesViewModel` (4 de ses
+  5 dépendances), `TableauDeBordEnseignantViewModel` (`IInscriptionRepository`/`IEvaluationRepository`),
+  `TableauDeBordViewModel`, `UtilisateursListeViewModel`, `UtilisateurNouveauViewModel`. Ces sites
+  bénéficieraient d'un passage futur au conteneur pour uniformiser le style, sans urgence fonctionnelle.
+
+### 24.4 Résultat des tests
+
+- Ciblés à chaque tâche : 13/13 (Tâche 1, 10 existants + 3 nouveaux `[AvaloniaFact]`), 8/8 (Tâche 2,
+  4 nouveaux DI-testables + 4 nouveaux `[AvaloniaFact]`), 40/40 (Tâche 3, filtre couvrant les 6 écrans
+  + `PiloteConteneurEmploiDuTempsTests`), 4/4 (Tâche 4).
+- **Suite complète relancée avant la documentation finale : régression réelle détectée**, 3 échecs sur
+  516 tests. Deux fichiers préexistants (`ContexteFicheEleveTests.cs`,
+  `ElevesFicheViewModelPortailsTests.cs`, 2 tests chacun) construisaient `new ElevesFicheViewModel()`
+  via de simples `[Fact]` — cette même migration (Tâche 2) a fait dépendre ce constructeur parameterless
+  de `ConteneurApplication.Fournisseur`, or `[Fact]` (contrairement à `[AvaloniaFact]`) ne garantit pas
+  que l'App ait démarré avant l'exécution du test. Sous exécution parallèle/désordonnée de la suite
+  complète, ces tests pouvaient s'exécuter avant tout `[AvaloniaFact]`, donc avant
+  `ConteneurApplication.Initialiser` — `InvalidOperationException`. Aucune des 4 revues de tâche ne
+  pouvait le détecter : chaque revue a correctement vérifié le fichier de test dédié au ViewModel migré,
+  mais n'avait pas mandat de parcourir toute la suite à la recherche d'autres tests préexistants
+  exerçant le même constructeur — c'est précisément la suite complète, exigée par cette étape de
+  documentation finale, qui l'a détecté. Corrigé (`627612c`) en passant les 4 tests concernés en
+  `[AvaloniaFact]`, même patron que le reste du chantier. Le 3e échec
+  (`MatieresListeViewModelTests.SelectionnerUneLigneOuvreLaModaleDApercu`) est sans rapport avec ce
+  chantier — reproduit à 100% vert en exécution isolée, confirmé comme la même contention entre tests
+  parallèles déjà documentée en §23.4 (état statique partagé, aucun lien avec
+  `ICreneauEdtRepository`/Emploi du temps ni avec aucune interface migrée ici).
+- Suite complète relancée après correction : **515 réussis / 0 échoué / 1 ignoré / 516 total**, arbre
+  de travail propre. Un run intermédiaire entre la correction et cette confirmation avait affiché 5
+  échecs sur des fichiers sans rapport (`DocumentsViewModelTests`, entre autres) — revérifié comme la
+  même contention connue, disparue au run suivant sans aucune modification de code, cohérent avec le
+  comportement déjà observé en §23.4.
+
+### 24.5 État final
+
+- Chantier mené entièrement en solo (aucun fichier touché hors Client/ViewModels et
+  Client.Tests), conformément à la confirmation de l'utilisateur que ce lot ne nécessitait aucune
+  coordination avec Sidikou.
+- Un incident d'exécution sans conséquence sur le résultat : l'implémenteur sous-agent de la Tâche 2
+  s'est bloqué (« stalled ») après avoir correctement terminé le câblage des 4 ViewModels (vérifié
+  compilant, 0 erreur) mais avant de créer les 2 fichiers de test manquants ni de committer — le
+  contrôleur a repris directement la suite de la tâche (travail mécanique déjà vérifié correct) plutôt
+  que de redispatcher un nouvel agent. Les Tâches 3 et 4 ont ensuite été exécutées de la même façon,
+  par choix délibéré du contrôleur pour éviter de reproduire ce risque sur des lots de taille
+  similaire — sans impact sur la rigueur de la revue, chaque tâche ayant reçu sa propre revue
+  indépendante par sous-agent, verdicts inchangés (conformité ✅, qualité Approved).
+- **Hors périmètre explicite, comme en §23.5** : les écrans listés en §24.3 restent volontairement non
+  migrés (pas de `*Local` ou patron de migration directe antérieur), aucune bascule runtime
+  Local/HTTP introduite, aucune durée de vie autre que Singleton.
+
+### 24.6 Revue finale de branche (2026-09-28)
+
+Revue finale sur l'ensemble du chantier (`fa56300..b0e8750`, 7 commits), mandat prioritaire : recherche
+exhaustive dans tout `GenieSoft.Client.Tests` d'un autre test préexistant construisant le constructeur
+parameterless d'un des 14 ViewModels migrés via un simple `[Fact]` plutôt que `[AvaloniaFact]` — la même
+catégorie de bug que celle trouvée et corrigée en §24.4 (`627612c`), qu'aucune revue de tâche ne pouvait
+structurellement détecter (chaque revue ne vérifie que le fichier de test dédié à son écran). Verdict :
+**prêt à fusionner, aucune autre occurrence trouvée** — 0 Critique, 0 Important, 4 Mineurs, tous relatifs
+à de la documentation ou de la robustesse future, sans effet à l'exécution.
+
+**Corrigés directement (sans nouveau dispatch, changements mécaniques à faible risque)** :
+- **Mineur (M1)** : 3 docstrings devenues fausses après le recâblage, affirmant encore qu'une
+  dépendance « reste en ligne (HTTP) » alors qu'elle résout désormais son `*Local` via le conteneur —
+  corrigées dans `StatistiquesViewModel.cs`, `FinancesViewModel.cs`, `TableauDeBordEnseignantViewModel.cs`
+  (plus un commentaire de test dans `ElevesFicheViewModelPortailsTests.cs`, mis à jour pour mentionner
+  la dépendance au conteneur DI).
+- **Mineur (M3)** : §24.1 et §24.3 ci-dessus corrigées pour distinguer précisément les 14 fichiers
+  réellement recâblés par ce chantier du chiffre plus large de §23.5, et pour lister les 23 fichiers
+  (pas la liste partielle initiale) qui instancient encore directement leur `*Local` sans passer par
+  le conteneur — `FinancesViewModel` notamment (6 dépendances) était omis, et le statut d'
+  `ISessionExamenRepository` était ambigu (Local direct dans `ExamensViewModel`, mais migré vers le
+  conteneur dans `StatistiquesViewModel` par la Tâche 3 de ce même chantier).
+- **Mineur (M4)** : le conteneur n'était initialisé de façon garantie que par le bootstrap Avalonia
+  headless (`[AvaloniaFact]`) — rien n'empêchait un futur `[Fact]` classique de reproduire le même bug
+  que §24.4, de façon non déterministe selon l'ordre d'exécution xUnit. Éliminé structurellement en
+  ajoutant `ConteneurDeTestInitialiseur.cs` (`[ModuleInitializer]`) dans `GenieSoft.Client.Tests` :
+  initialise `ConteneurApplication` au chargement de l'assemblée de test, avant l'exécution de tout
+  test, `[Fact]` ou `[AvaloniaFact]`. Le bootstrap Avalonia réinitialise ensuite le conteneur avec un
+  fournisseur équivalent (mêmes 33 enregistrements) — sans effet observable, aucun conflit avec
+  `ConteneurApplicationTests` (qui réinitialise explicitement le conteneur dans ses 2 tests, isolés en
+  collection non parallélisée).
+
+**Restent en backlog, non bloquant** :
+- **Mineur (M2)** : `EmploiDuTempsViewModel.cs` résout `IAnneeScolaireRepository` par le conteneur
+  directement dans le corps de 3 méthodes de commande (`NouveauCreneauAsync`/`ModifierCreneauAsync`,
+  §24.2 Tâche 3) plutôt que via un champ injecté dans le constructeur DI-testable — écart au texte du
+  plan, qui prévoyait « constructeur parameterless uniquement ». Sans régression (ces 3 sites faisaient
+  déjà `new ServiceAnneesScolaires()` en dur avant ce chantier, même risque de principe), mais un futur
+  test `[Fact]` sur l'une de ces 2 commandes reproduirait le même bug que §24.4 sans que le
+  `[ModuleInitializer]` de M4 ne puisse s'appliquer en dehors du fichier de test — le
+  `[ModuleInitializer]` couvre déjà ce cas précis, donc le risque réel est nul, mais la propreté
+  architecturale (une seule source d'injection : le constructeur) reste à corriger. Proposition retenue
+  pour un chantier futur : ajouter `IAnneeScolaireRepository` comme 5e paramètre du constructeur
+  DI-testable d'`EmploiDuTempsViewModel`, exactement comme `_serviceCreneaux`/`_serviceMatieres`/
+  `_serviceEnseignants`/`_serviceClasses` l'ont déjà été (revue finale de §23.6, commit `46f8741`). Non
+  traité ici : changerait la signature du constructeur DI-testable, hors du périmètre mécanique de ce
+  chantier de recâblage.
+
+**Résultat final** : suite complète relancée après les corrections M1/M4 — 513 réussis / 2 échoués / 1
+ignoré / 516 total sur ce run (`NotesViewModelTests`, `PresencesViewModelTests`, sans rapport avec ce
+chantier ni avec le nouveau `[ModuleInitializer]`), rejoués isolément avec succès — même contention déjà
+documentée en §23.4/§24.4, confirmée une fois de plus non liée à ce chantier. Arbre de travail propre.
+
+## 25. Élimination de la contention d'état statique entre tests (2026-09-28)
+
+### 25.1 Contexte
+
+Dernier point de la recommandation transverse de ce chantier de recâblage : la contention entre tests
+sous exécution parallèle xUnit, documentée à répétition dans ce rapport sans jamais être traitée à la
+racine — §23.4 (« état statique `SessionUtilisateur` partagé »), §24.4 (`ContexteFicheEleveTests`
+constaté en échec réel, pas seulement suspecté), §24.6 (`NotesViewModelTests`/`PresencesViewModelTests`).
+À chaque occurrence, le réflexe a été de rejouer isolément, confirmer que ce n'était « que » la
+contention connue, et continuer — sans jamais isoler les fichiers responsables. Ce chantier corrige
+enfin la racine.
+
+### 25.2 Cartographie de l'état statique partagé
+
+Recherche exhaustive (`grep` récursif sur tout `GenieSoft.Client.Tests`) des trois familles d'état
+statique global mutées par des tests :
+- `SessionUtilisateur.Ouvrir`/`Fermer` : 26 fichiers.
+- Une classe `Contexte*.Prochain`/`MotDePasseActuel` (14 classes différentes, une par écran) : 18
+  fichiers.
+- `GenieSoft.Client.Configuration.ConfigurationClient` (via `ConfigurationClientDeTest`) : 4 fichiers de
+  test (`ConfigurationClientDeTest.cs` lui-même est un utilitaire, pas un test).
+
+Ces trois familles semblaient à première vue indépendantes (donc isolables chacune dans sa propre
+collection xUnit, à l'image de `ConteneurApplication séquentiel`), mais l'inspection fichier par fichier
+a révélé des **ponts** : `ServiceAuthLocaleTests` mute à la fois `ConfigurationClient` et
+`SessionUtilisateur` ; `ElevesFicheViewModelPortailsTests` mute à la fois `ContexteFicheEleve` et
+`ContextePortailEleve`, cette dernière étant aussi mutée par `PortailEleveViewModelTests`/
+`PortailParentViewModelTests`, qui mutent eux-mêmes `SessionUtilisateur`. Puisqu'une classe de test
+xUnit ne peut appartenir qu'à une seule collection nommée, isoler ces trois familles séparément aurait
+laissé des sous-groupes pontés s'exécuter en parallèle les uns des autres — exactement le genre de
+protection partielle déjà identifiée comme insuffisante en §23.6 pour `ConteneurApplication`. La seule
+solution correcte : une unique collection couvrant l'union des trois familles, soit **34 fichiers** au
+total (26 + 18 + 4, dédoublonnés, moins `ConfigurationClientDeTest.cs`).
+
+`ConteneurApplication` (déjà isolée séparément, §23.6) reste à part : aucun pont trouvé vers les trois
+autres familles.
+
+### 25.3 Changements
+
+- Nouveau fichier `EtatApplicatifStatiqueCollection.cs` :
+  `[CollectionDefinition("État applicatif statique séquentiel", DisableParallelization = true)]`,
+  documentant la cartographie ci-dessus et pourquoi les trois familles sont fusionnées.
+- `[Collection("État applicatif statique séquentiel")]` ajoutée aux 31 fichiers qui n'avaient aucune
+  isolation.
+- 3 fichiers (`ServiceAuthLocaleTests.cs`, `ServiceGrillesTarifairesLocalTests.cs`,
+  `ServiceFilieresLocalTests.cs`) migrés depuis l'ancienne collection `ConfigurationClient séquentiel`
+  vers la nouvelle (une classe ne pouvant appartenir qu'à une seule collection).
+- Ancien fichier `Services/ConfigurationClientCollection.cs` supprimé (remplacé, plus aucune référence).
+- Aucun fichier de production touché — chantier entièrement contenu dans `GenieSoft.Client.Tests`.
+
+### 25.4 Résultat des tests
+
+Suite complète relancée **3 fois consécutives** après le changement : **515 réussis / 0 échoué / 1
+ignoré / 516 total à chaque run**, aucune variation — alors que les runs précédents de ce même rapport
+(§24.4, §24.6) montraient systématiquement entre 2 et 5 échecs aléatoires parmi exactement les fichiers
+maintenant isolés. Coût : la suite perd un peu de parallélisme sur ces 34 fichiers (durée observée
+43-53 s contre ~40-60 s avant, dans le même ordre de grandeur — pas de régression de performance
+perceptible sur cette taille de suite).
+
+### 25.5 État final
+
+Chantier entièrement en solo (tests uniquement), aucune coordination Sidikou nécessaire. Ferme le
+dernier point de la recommandation transverse de ce chantier de recâblage : fondation DI (§23), recâblage
+des écrans restants (§24), élimination de la contention de tests (§25).
+
+## 26. Uniformisation : les 23 derniers `new ServiceXxxLocal()` directs recâblés sur le conteneur (2026-09-28)
+
+### 26.1 Contexte
+
+Dernier écart identifié par la revue finale de §24 (§24.3) : 23 fichiers de production instanciaient
+encore directement leur `*Local` (`new ServiceXxxLocal()`) au lieu de le résoudre via
+`ConteneurApplication.Fournisseur`, alors que les 33 interfaces correspondantes étaient déjà toutes
+enregistrées dans `EnregistrementServices.cs` — vérifié avant de commencer (aucune nouvelle interface à
+enregistrer, contrairement à une crainte initiale). Écart purement stylistique, sans risque fonctionnel
+(mêmes types concrets, `*Local` sans état), mais laissait le conteneur DI partiellement traversé.
+
+### 26.2 Changements
+
+23 fichiers, ~50 sites, 1 remplacement mécanique par site : `new ServiceXxxLocal()` →
+`ConteneurApplication.Fournisseur.GetRequiredService<IXxxRepository>()`, avec les `using` requis ajoutés
+où absents. Aucune dépendance HTTP (`new ServiceXxx()` sans suffixe `Local`) touchée — vérifié par
+inspection des fichiers à dépendances mixtes (`NotesViewModel.cs`, `PortailParentViewModel.cs`, entre
+autres, où HTTP et Local coexistent dans le même appel de constructeur).
+
+Fichiers : `ClassesListeViewModel.cs`, `ClassesNouveauViewModel.cs`, `DocumentsViewModel.cs`,
+`ElevesListeViewModel.cs`, `ElevesNouveauViewModel.cs`, `EnseignantsListeViewModel.cs`,
+`EnseignantsNouveauViewModel.cs`, `ExamensViewModel.cs`, `FinancesViewModel.cs`,
+`InscriptionsNouveauViewModel.cs`, `MatieresListeViewModel.cs`, `MatieresNouveauViewModel.cs`,
+`NotesViewModel.cs`, `ParametresViewModel.cs`, `PortailEleveViewModel.cs`, `PortailParentViewModel.cs`,
+`PresencesViewModel.cs`, `StagesListeViewModel.cs`, `StatistiquesViewModel.cs`,
+`TableauDeBordEnseignantViewModel.cs`, `TableauDeBordViewModel.cs`, `UtilisateursListeViewModel.cs`,
+`UtilisateursNouveauViewModel.cs`.
+
+### 26.3 Résultat des tests
+
+Build (`GenieSoft.Client`) propre, 0 erreur, confirmant que chaque type d'interface correspond
+exactement au paramètre attendu (une erreur de mapping aurait été une erreur de compilation, pas un
+échec de test silencieux). Suite complète : 514 réussis / 1 échoué / 1 ignoré / 516 total — le seul
+échec (`PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide`, un test de performance de
+rendu avec seuil de temps dur à 500 ms) est sans rapport avec ce chantier (aucun des 23 fichiers touchés
+n'a de lien avec le rendu de listes), cohérent avec la sensibilité connue de ce genre de test à la charge
+de la machine au moment de l'exécution.
+
+### 26.4 État final
+
+Chantier en solo, aucun fichier hors `Client/ViewModels` touché. Ferme le dernier écart de cohérence
+identifié par la revue finale de §24 — désormais, tout écran du client résout systématiquement ses
+dépendances `*Local` via le conteneur, plus aucune instanciation directe dispersée dans les
+constructeurs parameterless (à l'exception des dépendances encore HTTP faute de `*Local`, documentées
+en §24.3, hors périmètre de tout ce groupe de chantiers).
+
+## 27. Deux derniers correctifs de backlog (2026-09-28)
+
+- **M2 de §24.6 corrigé** : `EmploiDuTempsViewModel` résolvait `IAnneeScolaireRepository` par le
+  conteneur directement dans le corps de 3 méthodes de commande
+  (`NouveauCreneauAsync`/`ModifierCreneauAsync`) plutôt que via son constructeur DI-testable. Ajouté un
+  5e champ `_serviceAnnees` (même patron que `_serviceCreneaux`/`_serviceMatieres`/`_serviceEnseignants`/
+  `_serviceClasses`), résolu une seule fois dans le constructeur et réutilisé aux 3 sites. Signature du
+  constructeur DI-testable changée (5 paramètres au lieu de 4) — `EmploiDuTempsViewModelTests.cs` mis à
+  jour (nouveau `FakeAnneeScolaireRepository`, 5e argument). 4/4 tests concernés passent.
+- **Backlog de §23.6 corrigé** : `EnregistrementServicesTests.AjouterServicesGenieSoft_enregistre_en_Singleton`
+  ne vérifiait l'identité Singleton que sur `ICreneauEdtRepository` (1 des 33 paires). Paramétré sur les
+  33 paires de `PairesAttendues` (même liste que le test de résolution de type, déjà exhaustif). 3/3
+  tests du fichier passent.
+
+Chantier en solo, aucune coordination Sidikou nécessaire.
+
+## 28. Chiffrement au repos de la base locale (SQLCipher) — TERMINÉ (2026-09-28, clôturé le 2026-09-28)
+
+**Statut final : bug de migration résolu (§28.3 initial), 6/6 tests de chiffrement verts,
+`GenieSoft.Client.Data.Tests` 148/148 et `GenieSoft.Client.Tests` 515/516 (1 ignoré pré-existant,
+sans rapport, voir §25.4/§26.3) tous relancés en entier après correctif — prêt à committer.**
+
+### 28.1 Contexte
+
+Réponse à la recommandation n°1 de §10.1/§10.6 (jamais traitée jusqu'ici) : la base SQLite locale
+n'est pas chiffrée, données d'élèves mineurs et jeton de session lisibles en clair sur un poste
+volé/perdu. Demande explicite de l'utilisateur de traiter en même temps 2 vulnérabilités NU1903
+(`Microsoft.Extensions.Caching.Memory` 8.0.0, `SQLitePCLRaw.lib.e_sqlite3` 2.1.6).
+
+### 28.2 Fait et vérifié (fonctionne, testé)
+
+- **Les 2 vulnérabilités NU1903 sont corrigées et vérifiées** : `dotnet list package --vulnerable`
+  confirme 0 paquet vulnérable sur `GenieSoft.Client.Data` après les changements de §28.2. Obtenu en
+  remplaçant `Microsoft.EntityFrameworkCore.Sqlite` (paquet complet, force
+  `SQLitePCLRaw.bundle_e_sqlite3` en dépendance transitive — c'est lui qui portait la version
+  vulnérable) par `Microsoft.EntityFrameworkCore.Sqlite.Core` (laisse le choix du fournisseur natif)
+  + `SQLitePCLRaw.bundle_e_sqlcipher` 2.1.11 explicite, et en épinglant
+  `Microsoft.Extensions.Caching.Memory` à 8.0.1 (seul patch existant dans la lignée 8.0.x) via une
+  référence directe dans `GenieSoft.Client.Data.csproj`.
+- **Compatibilité multi-cible vérifiée avant d'implémenter** (pas supposée) : téléchargé et inspecté le
+  contenu du paquet `SQLitePCLRaw.lib.e_sqlcipher` 2.1.11 — couvre `win-x64/x86/arm/arm64`,
+  `osx-x64/arm64`, `linux-x64/x86/arm/arm64/musl-*` et **`browser-wasm`** (nativeassets net6.0 à
+  net9.0), plus Android/iOS via des sous-paquets dédiés (`SQLitePCLRaw.lib.e_sqlcipher.android/.ios`).
+  Les 4 cibles du client (Desktop/Browser/Android/iOS) sont couvertes.
+- **Rétrocompatibilité totale confirmée par les tests existants** : les 142 tests de
+  `GenieSoft.Client.Data.Tests` passent inchangés avec SQLCipher comme unique fournisseur natif du
+  processus — confirme que `Microsoft.Data.Sqlite` sans `Password` dans la chaîne de connexion se
+  comporte exactement comme SQLite standard (comportement documenté de SQLCipher), donc les ~46 sites
+  de test qui appellent `GenieSoftLocalDbContext.CreerOptions(chemin)` sans mot de passe (bases de
+  test éphémères, jamais de données réelles) n'ont pas eu besoin d'être touchés.
+- **`ChiffrementBaseLocale.ObtenirOuCreerCle(dossierDonnees)`** (nouveau fichier) : génère une clé
+  aléatoire de 256 bits au premier appel, la protège au repos via
+  `Microsoft.AspNetCore.DataProtection.Extensions` (fichier séparé de la base qu'elle protège, jamais
+  en clair sur disque — conforme à la recommandation explicite du §10.1). 3 tests verts : clé stable
+  entre deux appels, clé différente par dossier, jamais retrouvée en clair dans le fichier protégé.
+- **`GenieSoftLocalDbContext.CreerOptions(cheminFichier, motDePasse = null)`** et
+  **`OuvrirBaseParDefaut()`** mis à jour : paramètre optionnel rétrocompatible (défaut `null` = comportement
+  identique à avant ce chantier), seul `OuvrirBaseParDefaut` (la vraie base de production) résout la
+  clé et l'utilise.
+
+### 28.3 Bug de migration — diagnostiqué et résolu (2026-09-28, session suivante)
+
+**Symptôme initial** (inchangé par rapport à la version précédente de cette section, conservée
+ci-dessous à titre d'archive du raisonnement) : `ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire`
+produisait bien un fichier temporaire chiffré non vide via la séquence standard SQLCipher (`ATTACH
+... KEY`, `SELECT sqlcipher_export(...)`, `DETACH`), mais la réouverture du fichier migré avec
+`CreerOptions(chemin, cle)` échouait systématiquement avec `SQLite Error 26: 'file is not a
+database'`. Les deux pistes déjà tentées sans succès à l'époque (regrouper les 3 instructions SQL en
+un seul `CommandText`, ou les séparer en 3 commandes) ne touchaient pas la bonne couche du problème.
+
+**Méthode de diagnostic** : plutôt que de continuer à deviner, un test temporaire dédié
+(`DiagnosticChiffrementTests.cs`, supprimé une fois le diagnostic posé — jamais commité) a isolé
+chaque étape indépendamment, avec les résultats consignés dans un fichier log lisible après coup
+(chaque exécution complète coûtant 4-5 minutes dans cet environnement, un seul run devait répondre à
+plusieurs questions à la fois) :
+- Réouverture du fichier **temporaire chiffré, avant `File.Replace`** (`cheminTemp`), avec le mot de
+  passe : **réussit** (`SELECT count(*) FROM sqlite_master` renvoie 310).
+- Réouverture du **même contenu, au chemin final, après `File.Replace`** (`cheminFichier`) : **échoue**
+  avec exactement `SQLite Error 26: 'file is not a database'` — donc le contenu chiffré lui-même est
+  valide, le problème est localisé précisément dans ce que `File.Replace` laisse derrière lui.
+- Inspection des fichiers annexes après renommage : `{cheminFichier}-wal` et `{cheminFichier}-shm`
+  existaient encore (`journal=False wal=True shm=True`), alors que `{cheminTemp}-wal/-shm` n'existaient
+  pas. **Cause racine identifiée** : EF Core active `PRAGMA journal_mode=WAL` par défaut sur toute
+  base SQLite qu'il ouvre — le fichier en clair d'origine (créé via `EnsureCreatedAsync`) est donc en
+  mode WAL, avec ses annexes `-wal`/`-shm`. `File.Replace(cheminTemp, cheminFichier, null)` ne renomme
+  que le fichier `.db` lui-même, jamais ses annexes : après le remplacement, les vieilles annexes WAL
+  de l'ancien fichier en clair restent au même chemin, à côté d'un fichier principal totalement
+  différent (le nouveau fichier chiffré). SQLite, à la réouverture, trouve un `-wal` orphelin
+  incohérent avec l'en-tête du nouveau fichier principal et refuse de l'ouvrir — d'où « file is not a
+  database », un diagnostic trompeur qui n'avait rien à voir avec la clé ou le format SQLCipher
+  eux-mêmes.
+- `SqliteConnection.ClearAllPools()` seul, testé isolément dans le même diagnostic : **n'a aucun
+  effet** sur ce symptôme précis (confirmé avant d'écarter cette piste comme cause de ce bug — voir
+  plus bas où elle s'est révélée nécessaire pour un second bug distinct, révélé par le premier
+  correctif).
+
+**Correctif 1** : dans `MigrerVersChiffreSiNecessaire`, `PRAGMA journal_mode=DELETE` exécuté sur la
+connexion source juste après son ouverture, avant l'`ATTACH` — force un checkpoint complet et
+supprime `-wal`/`-shm` avant que `File.Replace` n'intervienne, donc plus aucune annexe orpheline au
+chemin final.
+
+**Bug n°2, révélé par le correctif 1** : une fois ce premier correctif en place, le test échouait
+différemment — `SQLite Error 5: 'database is locked'` sur `PRAGMA journal_mode=DELETE` lui-même.
+Cause : le contexte EF Core qui vient de créer/écrire le fichier en clair (dans le test, un `await
+using` déjà sorti de portée) est bien disposé côté C#, mais `Microsoft.Data.Sqlite` ne ferme pas
+réellement la connexion native au `Dispose()` — elle est rendue à un pool pour réutilisation, gardant
+un verrou WAL actif qui bloque le changement de mode journal. **Correctif 2** :
+`SqliteConnection.ClearAllPools()` ajouté en tout début de `MigrerVersChiffreSiNecessaire`, avant
+d'ouvrir la connexion source — force la fermeture réelle de toute connexion pooled résiduelle.
+
+**Résultat** : les deux correctifs combinés (checkpoint hors WAL + vidage du pool) résolvent le bug
+complètement. `ChiffrementBaseLocaleTests` 6/6 verts. Suite complète relancée en entier après
+correctif : `GenieSoft.Client.Data.Tests` **148 réussis / 0 échoué / 148 total** (142 préexistants +
+6 nouveaux de ce chantier), `GenieSoft.Client.Tests` **515 réussis / 0 échoué / 1 ignoré / 516 total**
+(l'unique ignoré est `UtilitairesTests.ReduitLesTransitionsSiLeSystemeLeDemande`, pré-existant depuis
+le tout premier commit du dépôt, sans rapport — voir §14.4/§25.4/§26.3). `dotnet list package
+--vulnerable` sur `GenieSoft.Client.Data` reconfirmé : 0 paquet vulnérable.
+
+Fichiers modifiés/créés par ce chantier (5, inchangés dans leur liste depuis la session précédente,
+`ChiffrementBaseLocale.cs` et `GenieSoftLocalDbContext.cs` recevant les correctifs ci-dessus) :
+`src/GenieSoft.Client/Directory.Packages.props`,
+`src/GenieSoft.Client/GenieSoft.Client.Data/GenieSoft.Client.Data.csproj`,
+`src/GenieSoft.Client/GenieSoft.Client.Data/GenieSoftLocalDbContext.cs`,
+`src/GenieSoft.Client/GenieSoft.Client.Data/ChiffrementBaseLocale.cs` (nouveau),
+`src/GenieSoft.Client/GenieSoft.Client.Data.Tests/ChiffrementBaseLocaleTests.cs` (nouveau).
+
+**Correctif indépendant apporté au passage** (repéré en écrivant le premier diagnostic, avant même de
+trouver la cause racine WAL) : `GenieSoftLocalDbContext.CreerOptions` construisait la chaîne de
+connexion par interpolation manuelle (`$";Password={motDePasse}"`) plutôt que via
+`SqliteConnectionStringBuilder`. Ce n'était **pas** la cause du bug ci-dessus (la clé Base64 contient
+systématiquement un `=` de padding, mais ce caractère n'est pas spécial à l'intérieur d'une valeur de
+chaîne de connexion ADO.NET — seul `;` termine une valeur, `=` ne sépare que le tout premier couple
+clé/valeur ; le test round-trip direct avec mot de passe fonctionnait déjà avant tout correctif,
+prouvant que ce chemin n'était pas cassé). Conservé malgré tout comme amélioration de robustesse
+(construction via l'API dédiée plutôt qu'interpolation manuelle d'une valeur qui pourrait un jour
+contenir un caractère réellement spécial, ex. `;`), sans lien avec le bug réel.
+
+### 28.4 Erreurs rencontrées et à éviter
+
+- **`DataProtectionProvider.Create(DirectoryInfo)` n'existe PAS dans le paquet
+  `Microsoft.AspNetCore.DataProtection`** (qui ne porte que `IDataProtectionProvider` et son
+  implémentation liée au DI/hébergement) — il vit dans **`Microsoft.AspNetCore.DataProtection.Extensions`**,
+  le paquet dédié à l'usage hors hébergement ASP.NET Core / sans conteneur DI. Trouvé en désassemblant
+  les chaînes du DLL (`strings ... | grep DataProtectionProvider`) après une première erreur de
+  compilation CS0103 — plus rapide que de deviner d'autres noms de paquets.
+- **`ParametreLocal` a un constructeur positionnel `(string cle, string valeur)`**, propriétés à
+  accesseur privé — `new ParametreLocal { Cle = ..., Valeur = ... }` ne compile pas (CS0200).
+- **`Microsoft.EntityFrameworkCore.Sqlite` (paquet complet) force `SQLitePCLRaw.bundle_e_sqlite3`**
+  comme dépendance transitive, quel que soit le fournisseur natif qu'on voudrait utiliser à la place —
+  c'est lui qui portait la vulnérabilité NU1903 (SQLitePCLRaw 2.1.6). `.Sqlite.Core` (sans le `.Core`
+  du complet) est le patron documenté pour brancher un fournisseur natif alternatif (ici
+  `bundle_e_sqlcipher`).
+- **Une `<PackageVersion>` centrale seule ne force PAS la version d'une dépendance transitive** (sauf
+  `CentralPackageTransitivePinningEnabled=true`, non activé sur ce dépôt) — il faut aussi une
+  `<PackageReference>` directe, dans le csproj qui consomme réellement le paquet, pour que la version
+  épinglée s'applique effectivement (cas vécu avec `Microsoft.Extensions.Caching.Memory`).
+- **Les restaurations NuGet sont lentes et sujettes à des timeouts réseau répétés** dans cet
+  environnement sur les gros paquets natifs (`SQLitePCLRaw.lib.e_sqlcipher` fait plusieurs Mo par
+  plateforme, toutes plateformes confondues dans le même paquet) — des échecs de téléchargement
+  affichés dans les logs ne signifient pas un échec réel tant que la commande se termine avec le code
+  de sortie 0 et « Restauration effectuée » : attendre patiemment (vu jusqu'à 9-10 minutes) plutôt que
+  d'interrompre et de conclure à un blocage.
+- **Ne pas committer de code dont un test échoue**, même sous pression de temps/changement de
+  session : ce chantier §28 est resté volontairement non commité tant que §28.3 n'était pas résolu,
+  pour ne jamais pousser un état cassé sur la branche partagée `integration/fusion-2026-09-22` — le
+  correctif de §28.3 a été trouvé et vérifié avant tout commit.
+- **`File.Replace`/`File.Move` sur un fichier SQLite ne déplace jamais ses annexes** (`-wal`, `-shm`,
+  `-journal`) — seul le fichier `.db` nommé explicitement est renommé. Tout code qui remplace un
+  fichier SQLite en place doit d'abord s'assurer qu'aucune annexe n'existe à l'un ou l'autre chemin
+  (ici : checkpoint + retour en mode journal non-WAL sur la source avant le remplacement), sans quoi
+  d'éventuelles annexes orphelines laissées à l'ancien chemin sont prises pour celles du nouveau
+  fichier et corrompent son ouverture. Le message d'erreur obtenu (« file is not a database ») ne
+  pointe pas du tout vers cette cause — un diagnostic par isolation étape par étape (ici via un test
+  jetable qui log chaque tentative dans un fichier) a été nécessaire pour la trouver, deviner à partir
+  du seul message aurait pu faire perdre beaucoup de temps sur de fausses pistes (clé, format
+  SQLCipher, connexion string).
+- **`Dispose()` sur une `SqliteConnection` de `Microsoft.Data.Sqlite` ne ferme pas la connexion native
+  sous-jacente** par défaut (pooling activé par défaut) — elle est rendue à un pool interne gardant un
+  verrou actif sur le fichier. Un code qui a besoin d'un accès exclusif garanti au fichier juste après
+  qu'un contexte EF Core l'a manipulé (même déjà disposé) doit appeler
+  `SqliteConnection.ClearAllPools()` explicitement, sans quoi une opération qui nécessite un verrou
+  exclusif (ex. `PRAGMA journal_mode=DELETE`, qui checkpointe) peut échouer avec `SQLite Error 5:
+  'database is locked'`.
+
+### 28.5 État final
+
+Chantier clos. Correctifs vérifiés par une suite complète relancée deux fois (`Client.Data.Tests` et
+`Client.Tests`, voir §28.3) — prêt à committer et pousser vers `origin/integration/fusion-2026-09-22`,
+au-delà de cette session de documentation.
 

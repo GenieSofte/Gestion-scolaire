@@ -6,9 +6,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Enseignants;
 
@@ -79,8 +81,12 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
     public partial string? ErreurDocument { get; set; }
 
     public EnseignantsFicheViewModel()
-        : this(new ServiceAffectationsEnseignants(), new ServiceMatieres(), new ServiceClasses(),
-               new ServiceStatutsEnseignants(), new ServiceDocumentsEnseignant(), new ServiceEnseignants())
+        : this(new ServiceAffectationsEnseignants(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IStatutEnseignantRepository>(),
+               new ServiceDocumentsEnseignant(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>())
     {
     }
 

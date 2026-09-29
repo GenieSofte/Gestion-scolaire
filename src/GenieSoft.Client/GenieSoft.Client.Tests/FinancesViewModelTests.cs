@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Finances;
 using Xunit;
@@ -18,6 +19,7 @@ namespace GenieSoft.Client.Tests;
 /// GET /api/syntheses-financieres, une synthèse mise en cache qui peut
 /// être absente ou périmée).
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class FinancesViewModelTests
 {
     private static readonly Guid IdEtablissement = Guid.NewGuid();
@@ -289,5 +291,13 @@ public class FinancesViewModelTests
         {
             SessionUtilisateur.Fermer();
         }
+    }
+
+    [AvaloniaFact]
+    public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
+    {
+        var vm = new FinancesViewModel();
+
+        Assert.NotNull(vm);
     }
 }

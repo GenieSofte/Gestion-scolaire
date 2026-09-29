@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels;
 using GenieSoft.Client.ViewModels.Enseignants;
@@ -9,6 +10,7 @@ using Xunit;
 
 namespace GenieSoft.Client.Tests;
 
+[Collection("État applicatif statique séquentiel")]
 public class TableauDeBordEnseignantViewModelTests
 {
     private static readonly Guid EnseignantId = Guid.NewGuid();
@@ -389,5 +391,13 @@ public class TableauDeBordEnseignantViewModelTests
     {
         var classe = new ClasseEnseignantLigne(Guid.NewGuid(), "3ème A", "Salle 7", 10, false);
         Assert.Equal(" · Salle 7", classe.SalleAffichee);
+    }
+
+    [AvaloniaFact]
+    public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
+    {
+        var vm = new TableauDeBordEnseignantViewModel();
+
+        Assert.NotNull(vm);
     }
 }

@@ -8,6 +8,9 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Domain.Exceptions;
 
+using GenieSoft.Client.Composition;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace GenieSoft.Client.ViewModels.Utilisateurs;
 
 /// <summary>
@@ -64,7 +67,7 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
         }
     }
 
-    public UtilisateursListeViewModel() : this(new ServiceUtilisateursLocal())
+    public UtilisateursListeViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>())
     {
     }
 

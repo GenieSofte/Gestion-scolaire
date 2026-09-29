@@ -12,6 +12,7 @@ namespace GenieSoft.Client.Tests;
 /// <summary>Couvre AnomaliesSynchronisationViewModel — nouvel écran, jamais
 /// construit avant ce lot (voir
 /// docs/superpowers/specs/2026-09-24-anomalies-synchronisation-design.md).</summary>
+[Collection("État applicatif statique séquentiel")]
 public class AnomaliesSynchronisationViewModelTests
 {
     private sealed class FakeJournalConflitRepository : IJournalConflitRepository

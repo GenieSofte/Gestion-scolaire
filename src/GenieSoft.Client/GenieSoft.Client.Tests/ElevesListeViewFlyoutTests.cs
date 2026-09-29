@@ -34,6 +34,7 @@ namespace GenieSoft.Client.Tests;
 /// contient expose bien, une fois résolue, LA MÊME instance de commande que
 /// ElevesListeViewModel.ArchiverCommand.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class ElevesListeViewFlyoutTests
 {
     private sealed class FakeEleveRepository : IEleveRepository

@@ -1,0 +1,152 @@
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Data.Sqlite;
+
+namespace GenieSoft.Client.Data;
+
+/// <summary>
+/// Chiffrement au repos de la base locale SQLite (RAPPORT.md §28,
+/// recommandation §10.1 : « un poste volé, un ordinateur oublié... n'importe
+/// qui avec ce fichier .db en lecture accède en clair à tous les élèves »).
+/// Le moteur natif SQLCipher (<c>SQLitePCLRaw.bundle_e_sqlcipher</c>, voir
+/// <c>App.axaml.cs</c> pour l'initialisation) chiffre le fichier dès qu'une
+/// connexion fournit un mot de passe — sans mot de passe, il se comporte
+/// exactement comme SQLite standard (c'est pourquoi les ~46 sites de test
+/// qui appellent <see cref="GenieSoftLocalDbContext.CreerOptions"/> sans mot
+/// de passe continuent de fonctionner en clair, sans aucun changement : ce
+/// sont des bases éphémères de test, jamais de données réelles).
+///
+/// Cette classe répond à deux questions distinctes :
+/// 1. Quelle est la clé de chiffrement de ce poste, et où vit-elle ? Jamais
+///    à côté du fichier qu'elle protège (recommandation explicite du
+///    §10.1) — protégée au repos par <c>Microsoft.AspNetCore.DataProtection</c>
+///    dans un fichier séparé.
+/// 2. Que faire d'une base locale déjà créée avant ce chantier, donc encore
+///    en clair ? La migrer en place vers un fichier chiffré via le mécanisme
+///    d'export natif de SQLCipher (<c>sqlcipher_export</c>), sans perte de
+///    données et sans jamais supprimer l'original avant que la copie
+///    chiffrée soit confirmée complète.
+/// </summary>
+public static class ChiffrementBaseLocale
+{
+    private const string NomFichierCle = "cle-base-locale.dat";
+    private const string NomDossierProtection = "cles-protection";
+    private const string ObjectifProtection = "GenieSoft.Client.Data.ChiffrementBaseLocale.v1";
+
+    /// <summary>Lit la clé de chiffrement de ce poste, ou en génère une
+    /// nouvelle (256 bits aléatoires) au premier appel. La clé elle-même
+    /// n'est jamais écrite en clair sur disque : seule sa forme protégée par
+    /// Data Protection l'est, dans <see cref="NomDossierProtection"/> (trousseau
+    /// de clés de protection) + <see cref="NomFichierCle"/> (secret protégé).
+    /// Aucune dépendance à un stockage sécurisé natif de l'OS pour l'instant
+    /// (DPAPI Windows/Keychain macOS/Secret Service Linux) : Data Protection
+    /// est la seule option testable sur les 3 OS desktop depuis cet
+    /// environnement de développement (Linux) — voir RAPPORT.md §28 pour la
+    /// portée exacte de cette décision.</summary>
+    public static string ObtenirOuCreerCle(string dossierDonnees)
+    {
+        var dossierCles = Path.Combine(dossierDonnees, NomDossierProtection);
+        Directory.CreateDirectory(dossierCles);
+        var protecteur = DataProtectionProvider.Create(new DirectoryInfo(dossierCles)).CreateProtector(ObjectifProtection);
+
+        var cheminCle = Path.Combine(dossierDonnees, NomFichierCle);
+        if (File.Exists(cheminCle))
+        {
+            return protecteur.Unprotect(File.ReadAllText(cheminCle));
+        }
+
+        var cleBrute = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        File.WriteAllText(cheminCle, protecteur.Protect(cleBrute));
+        return cleBrute;
+    }
+
+    /// <summary>Migre en place un fichier de base locale existant, encore en
+    /// clair (créé par une version antérieure à ce chantier), vers un
+    /// fichier chiffré avec <paramref name="cle"/>. Ne fait rien si le
+    /// fichier n'existe pas encore (première ouverture : sera créé
+    /// directement chiffré) ou s'il l'est déjà. Jamais destructif avant
+    /// confirmation : la copie chiffrée est écrite dans un fichier
+    /// temporaire, et ne remplace l'original qu'une fois l'export terminé
+    /// avec succès.</summary>
+    public static void MigrerVersChiffreSiNecessaire(string cheminFichier, string cle)
+    {
+        if (!File.Exists(cheminFichier) || !EstEnClair(cheminFichier)) return;
+
+        var cheminTemp = cheminFichier + ".chiffrement-tmp";
+        File.Delete(cheminTemp);
+
+        // Le contexte EF Core qui vient de créer/écrire cheminFichier (en
+        // clair) est déjà disposé côté appelant, mais Microsoft.Data.Sqlite
+        // garde sa connexion native au pool (Dispose() ne ferme pas
+        // vraiment le descripteur, pour réutilisation) — cette connexion
+        // pooled retient un verrou WAL qui fait échouer PRAGMA
+        // journal_mode=DELETE ci-dessous avec "database is locked".
+        // ClearAllPools() force la fermeture réelle de toute connexion
+        // pooled avant d'ouvrir la nôtre.
+        SqliteConnection.ClearAllPools();
+
+        using (var source = new SqliteConnection($"Data Source={cheminFichier}"))
+        {
+            source.Open();
+            // EF Core active PRAGMA journal_mode=WAL par défaut sur toute
+            // base SQLite qu'il ouvre — le fichier en clair migré ici en
+            // porte donc les annexes {cheminFichier}-wal/-shm. Basculer en
+            // DELETE checkpointe et supprime ces deux fichiers : sans cette
+            // étape, ils survivent au File.Replace ci-dessous (qui ne
+            // renomme que le fichier .db lui-même) et la réouverture du
+            // fichier chiffré échoue avec "file is not a database", SQLite
+            // tentant de réconcilier un WAL désormais orphelin avec un
+            // fichier principal totalement différent (diagnostiqué en
+            // isolant : le fichier temporaire chiffré s'ouvrait très bien
+            // avant renommage, seul le chemin final échouait après).
+            ExecuterNonQuery(source, "PRAGMA journal_mode=DELETE");
+            ExecuterNonQuery(source, $"ATTACH DATABASE '{EchapperLitteralSql(cheminTemp)}' AS chiffree KEY '{EchapperLitteralSql(cle)}'");
+            ExecuterNonQuery(source, "SELECT sqlcipher_export('chiffree')");
+            ExecuterNonQuery(source, "DETACH DATABASE chiffree");
+        }
+
+        if (!File.Exists(cheminTemp) || new FileInfo(cheminTemp).Length == 0)
+        {
+            throw new InvalidOperationException(
+                $"La migration vers un fichier chiffré a échoué silencieusement pour '{cheminFichier}' : " +
+                $"'{cheminTemp}' n'a pas été produit. Fichier original laissé intact, aucune donnée perdue.");
+        }
+
+        File.Replace(cheminTemp, cheminFichier, destinationBackupFileName: null);
+    }
+
+    private static void ExecuterNonQuery(SqliteConnection connexion, string sql)
+    {
+        using var commande = connexion.CreateCommand();
+        commande.CommandText = sql;
+        commande.ExecuteNonQuery();
+    }
+
+    /// <summary>Un fichier SQLite non chiffré commence toujours par la chaîne
+    /// magique "SQLite format 3\0" (16 octets) — un fichier chiffré par
+    /// SQLCipher est indiscernable de données aléatoires dès le premier
+    /// octet. Un fichier trop court pour porter cet en-tête (vide ou
+    /// tronqué) est traité comme "pas en clair" : rien à migrer, laissé tel
+    /// quel pour que l'ouverture normale échoue avec une erreur explicite
+    /// plutôt que cette fonction n'invente un comportement.</summary>
+    private static bool EstEnClair(string cheminFichier)
+    {
+        using var flux = File.OpenRead(cheminFichier);
+        if (flux.Length < 16) return false;
+
+        Span<byte> entete = stackalloc byte[16];
+        flux.ReadExactly(entete);
+        return System.Text.Encoding.ASCII.GetString(entete) == "SQLite format 3\0";
+    }
+
+    /// <summary>Échappe un littéral SQL entre apostrophes (double les
+    /// apostrophes internes) — <c>ATTACH DATABASE</c> n'accepte pas de
+    /// paramètres liés pour le chemin/la clé, contrairement à une requête
+    /// normale. Le chemin vient de <see cref="DossierDonneesLocal"/> (jamais
+    /// saisi par l'utilisateur) et la clé est générée par
+    /// <see cref="ObtenirOuCreerCle"/> (alphabet Base64, sans apostrophe) :
+    /// aucune des deux ne devrait jamais contenir d'apostrophe en pratique,
+    /// cet échappement est une défense en profondeur, pas une réponse à un
+    /// cas réel observé.</summary>
+    private static string EchapperLitteralSql(string valeur) => valeur.Replace("'", "''");
+}
