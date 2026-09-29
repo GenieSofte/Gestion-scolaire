@@ -83,5 +83,16 @@ public static class EntitesSynchronisables
     private static readonly Dictionary<string, Type> ParNomTable =
         Types.ToDictionary(t => t.Name.ToLowerInvariant());
 
+    /// <summary>Position de chaque table dans <see cref="Types"/> — reflète l'ordre de
+    /// dépendance entre entités (ex. Recu avant Paiement, que Paiement référence via
+    /// RecuId). Utilisé par MoteurSynchronisation.PousserAsync pour trier l'envoi des
+    /// changements en attente sans dépendre de l'horodatage d'enregistrement seul, qui
+    /// peut être identique pour plusieurs entités créées dans le même SaveChanges.</summary>
+    private static readonly Dictionary<string, int> OrdreParNomTable =
+        Types.Select((t, i) => (Nom: t.Name.ToLowerInvariant(), Ordre: i))
+            .ToDictionary(x => x.Nom, x => x.Ordre);
+
     public static Type? ObtenirType(string nomTable) => ParNomTable.GetValueOrDefault(nomTable);
+
+    public static int ObtenirOrdre(string nomTable) => OrdreParNomTable.GetValueOrDefault(nomTable, int.MaxValue);
 }

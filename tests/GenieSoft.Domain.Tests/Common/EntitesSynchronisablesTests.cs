@@ -64,4 +64,16 @@ public class EntitesSynchronisablesTests
     {
         Assert.NotNull(EntitesSynchronisables.ObtenirType("candidatexamen"));
     }
+
+    [Fact]
+    public void ObtenirOrdre_place_Recu_avant_Paiement_qui_le_reference_par_RecuId()
+    {
+        Assert.True(EntitesSynchronisables.ObtenirOrdre("recu") < EntitesSynchronisables.ObtenirOrdre("paiement"));
+    }
+
+    [Fact]
+    public void ObtenirOrdre_retourne_int_MaxValue_pour_une_table_non_synchronisable()
+    {
+        Assert.Equal(int.MaxValue, EntitesSynchronisables.ObtenirOrdre("changementserveur"));
+    }
 }

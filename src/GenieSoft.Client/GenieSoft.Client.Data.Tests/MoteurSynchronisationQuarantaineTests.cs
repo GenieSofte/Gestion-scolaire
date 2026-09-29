@@ -208,6 +208,28 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
     }
 
     [Fact]
+    public async Task Un_paiement_enregistre_avant_le_recu_qu_il_reference_est_quand_meme_pousse_apres_lui()
+    {
+        // Reproduit le bug réel (RAPPORT.md / journal du 2026-09-29, fix-wave pagination) :
+        // OutboxSaveChangesInterceptor.Enfiler peut enregistrer "paiement" avant "recu"
+        // dans le même SaveChanges (même horodatage ou horodatage antérieur), alors que
+        // Paiement.RecuId référence ce Recu — un tri par seule DateEnregistrement pousse
+        // alors le paiement avant que le reçu n'existe côté serveur (violation FK).
+        var contexte = CreerBase();
+        var maintenant = DateTime.UtcNow;
+        var changementPaiement = new ChangementSortant("paiement", Guid.NewGuid(), "Creation", "{}", "{}", maintenant);
+        var changementRecu = new ChangementSortant("recu", Guid.NewGuid(), "Creation", "{}", "{}", maintenant);
+        contexte.ChangementsSortants.AddRange(changementPaiement, changementRecu);
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice();
+
+        await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        var tables = serveur.Pushes.Single().Changements.Select(c => c.NomTable).ToList();
+        Assert.Equal(new[] { "recu", "paiement" }, tables);
+    }
+
+    [Fact]
     public async Task Un_id_de_resultat_inattendu_est_ignore_sans_exception()
     {
         var contexte = CreerBase();

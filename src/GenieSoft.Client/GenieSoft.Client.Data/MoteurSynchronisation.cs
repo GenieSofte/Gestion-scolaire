@@ -91,10 +91,18 @@ public sealed class MoteurSynchronisation
 
     private async Task<(int EnvoyesAvecSucces, int Conflits, int Rejetes)> PousserAsync(Guid appareilId, HttpClient client, CancellationToken ct)
     {
-        var enAttente = await _contexte.ChangementsSortants
+        // Tri en deux passes : d'abord chronologique (date d'enregistrement), puis par
+        // ordre de dépendance entre tables (EntitesSynchronisables.ObtenirOrdre) — un tri
+        // stable préserve l'ordre chronologique au sein d'une même table. Nécessaire car
+        // plusieurs entités créées dans le même SaveChanges (ex. Paiement + Recu qu'il
+        // référence via RecuId) peuvent partager le même DateEnregistrement, et l'ordre
+        // seul ne garantit pas que Recu soit poussé avant Paiement.
+        var enAttente = (await _contexte.ChangementsSortants
             .Where(c => !c.EstEnvoye && !c.EnQuarantaine)
             .OrderBy(c => c.DateEnregistrement)
-            .ToListAsync(ct);
+            .ToListAsync(ct))
+            .OrderBy(c => EntitesSynchronisables.ObtenirOrdre(c.NomTable))
+            .ToList();
         var envoyesAvecSucces = 0;
         var conflits = 0;
         var rejetes = 0;
