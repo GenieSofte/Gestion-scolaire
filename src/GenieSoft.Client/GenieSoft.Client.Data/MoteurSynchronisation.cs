@@ -49,22 +49,44 @@ public sealed class MoteurSynchronisation
             erreurEnvoi = ex;
         }
 
-        var reponsePull = await client.GetFromJsonAsync<TirerChangementsReponseDto>($"api/sync/pull?curseur={curseurActuel}", ct)
-            ?? throw new InvalidOperationException("Réponse de /api/sync/pull vide.");
+        var totalRecus = 0;
+        var totalIgnores = 0;
+        var curseur = curseurActuel;
+        var continuer = true;
 
-        var ignores = await AppliquerReceptionAsync(reponsePull.Changements, ct);
+        while (continuer)
+        {
+            var reponsePull = await client.GetFromJsonAsync<TirerChangementsReponseDto>($"api/sync/pull?curseur={curseur}", ct)
+                ?? throw new InvalidOperationException("Réponse de /api/sync/pull vide.");
+
+            var ignores = await AppliquerReceptionAsync(reponsePull.Changements, ct);
+            totalRecus += reponsePull.Changements.Count;
+            totalIgnores += ignores;
+
+            // Si tout un lot non vide a échoué, le curseur n'avance pas pour cette page :
+            // le lot sera retenté au prochain cycle programmé. La boucle doit s'arrêter
+            // immédiatement ici plutôt que retenter la même page indéfiniment dans le
+            // même cycle (reponsePull.PlusDeChangements resterait vrai sinon).
+            var toutIgnore = reponsePull.Changements.Count > 0 && ignores == reponsePull.Changements.Count;
+            if (toutIgnore)
+            {
+                continuer = false;
+            }
+            else
+            {
+                var curseurPrecedent = curseur;
+                curseur = reponsePull.NouveauCurseur;
+                continuer = reponsePull.PlusDeChangements && curseur > curseurPrecedent;
+            }
+        }
 
         if (erreurEnvoi is not null)
         {
             ExceptionDispatchInfo.Capture(erreurEnvoi).Throw();
         }
 
-        // Si tout un lot non vide a échoué, le curseur n'avance pas : le lot sera retenté au prochain cycle.
-        var toutIgnore = reponsePull.Changements.Count > 0 && ignores == reponsePull.Changements.Count;
-        var curseur = toutIgnore ? curseurActuel : reponsePull.NouveauCurseur;
-
         return new ResultatSynchronisation(
-            envoyesAvecSucces, reponsePull.Changements.Count, conflits, curseur, rejetes, ignores);
+            envoyesAvecSucces, totalRecus, conflits, curseur, rejetes, totalIgnores);
     }
 
     private async Task<(int EnvoyesAvecSucces, int Conflits, int Rejetes)> PousserAsync(Guid appareilId, HttpClient client, CancellationToken ct)
@@ -127,6 +149,7 @@ public sealed class MoteurSynchronisation
             }
 
             await SauvegarderReceptionAsync(ct);
+            _contexte.ChangeTracker.Clear();
             return 0;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

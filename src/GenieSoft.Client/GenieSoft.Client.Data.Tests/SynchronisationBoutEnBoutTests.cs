@@ -1388,4 +1388,53 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminA);
         File.Delete(cheminB);
     }
+
+    [Fact]
+    public async Task Plus_de_500_changements_en_attente_arrivent_en_un_seul_appel_a_SynchroniserAsync()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseStatut = await client.PostAsJsonAsync("/api/statuts-eleves", new CreerStatutEleveRequeteApi($"ACTIF-{suffixe}", "Actif"), TestContext.Current.CancellationToken);
+        reponseStatut.EnsureSuccessStatusCode();
+        var statutEleveId = await reponseStatut.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        // Appareil A : crée 501 élèves hors-ligne (un de plus que la taille de page
+        // serveur, 500), synchronise en un seul appel à SynchroniserAsync.
+        const int nombreEleves = 501;
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+        for (var i = 0; i < nombreEleves; i++)
+        {
+            contexteA.Eleves.Add(new GenieSoft.Domain.Entities.Eleve(
+                etablissementId, $"NE-PAGE-{suffixe}-{i}", "Test", $"Pagination{i}", new DateTime(2012, 1, 1), statutEleveId));
+        }
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(nombreEleves, resultatA.EnvoyesAvecSucces);
+
+        // Appareil B : un seul appel à SynchroniserAsync doit recevoir les 501 élèves
+        // (plusieurs pages internes de 500, jamais visibles de l'appelant).
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        var resultatB = await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        // resultatB.Recus compte TOUTES les entités reçues (toutes tables confondues) :
+        // ce curseur=0 embarque aussi les entités créées côté serveur pendant l'amorçage
+        // et la création du statut ACTIF (utilisateur admin, rôle, statut...), donc
+        // strictement supérieur à nombreEleves plutôt qu'égal — vérifié empiriquement
+        // (506 reçus au total pour 501 élèves). La preuve de pagination proprement dite
+        // porte sur le comptage ciblé des élèves ci-dessous.
+        Assert.True(resultatB.Recus >= nombreEleves, $"Attendu au moins {nombreEleves} changements reçus, obtenu {resultatB.Recus}.");
+        var nombreRecu = await contexteB.Eleves.CountAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(nombreEleves, nombreRecu);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
 }

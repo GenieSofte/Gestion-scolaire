@@ -375,6 +375,38 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-29 17:24** (`eed29cd`, branche `worktree-pagination-sync-pull`,
+  suite du lot pagination `/api/sync/pull` — `6c74e4d`, `ff545a4`) — Applique
+  les deux correctifs "Important" (I1, I2) demandés par la revue finale du
+  lot (`.superpowers/sdd/2026-09-29-pagination-sync-pull/final-review-report.md`) :
+  dans `MoteurSynchronisation.cs`, la boucle de pull "jusqu'à épuisement" ne
+  continue plus que si le curseur a réellement avancé (`curseur >
+  curseurPrecedent`), en plus de `PlusDeChangements` — évite une boucle
+  infinie si le serveur renvoie un jour `PlusDeChangements = true` sans
+  faire progresser le curseur ; et `ChangeTracker.Clear()` après application
+  réussie d'un lot reçu, pour ne pas laisser grossir sans borne les entités
+  suivies sur un cycle à plusieurs pages. Nouveau test couvrant I1
+  (`La_boucle_s_arrete_si_le_curseur_n_avance_plus_meme_quand_PlusDeChangements_reste_vrai`).
+  `MoteurSynchronisationQuarantaineTests` + `SynchronisationBoutEnBoutTests`
+  relancés une fois : 36/37 — le seul échec est **encore**
+  `Un_paiement_et_son_echeancier_crees_via_le_repository_local_...` (voir
+  les entrées plus bas, flake déjà connu et documenté plusieurs fois). Cette
+  fois-ci j'ai creusé la vraie cause plutôt que de simplement la constater :
+  ce n'est pas aléatoire au sens propre, c'est un défaut d'ordonnancement de
+  l'Outbox — `OutboxSaveChangesInterceptor.Enfiler` capture un seul
+  `DateTime.UtcNow` pour tout un `SaveChanges`, donc échéancier/paiement/
+  reçu/synthèse créés ensemble partagent le même `DateEnregistrement` ;
+  `PousserAsync` trie avec `OrderBy(DateEnregistrement)` seul, un tri
+  instable sur ces égalités, donc `recu` peut se retrouver poussé après
+  `paiement` qui le référence par FK → rejet serveur
+  (`FK_paiement_recu_recu_id`), d'où `Actual: 3` au lieu de `4`. Confirmé
+  indépendant de I1/I2 par bissection stricte (revert temporaire vers
+  `HEAD^`, 3 exécutions isolées du même test : passé/échoué/passé — même
+  erreur FK dans le cas échoué). Piste de correctif pour qui reprend ce
+  flake : horodater chaque ligne d'Outbox individuellement dans la boucle
+  `Enfiler`, ou trier le push par dépendances plutôt que par timestamp.
+  Rapport complet :
+  `.superpowers/sdd/2026-09-29-pagination-sync-pull/fix-wave-final-review-report.md`.
 - **2026-09-29** (`d490f98`, spec seule — **chantier abandonné avant toute
   implémentation**) — Spec écrite pour chiffrer au repos la base SQLite
   locale (SQLCipher, recommandation `RAPPORT.md` §10.6) :
