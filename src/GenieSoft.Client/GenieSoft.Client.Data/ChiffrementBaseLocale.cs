@@ -60,6 +60,19 @@ public static class ChiffrementBaseLocale
         return cleBrute;
     }
 
+    /// <summary>Sérialise toute cette méthode : appelée indépendamment par une
+    /// trentaine de Service*Local, chacun ouvrant son propre contexte via
+    /// GenieSoftLocalDbContext.OuvrirBaseParDefaut() — sans ce verrou, plusieurs
+    /// appels concurrents au tout premier démarrage après ce chantier tentent
+    /// tous de migrer le même fichier en même temps, chacun avec sa propre
+    /// connexion SQLite sur le même fichier source, d'où un blocage définitif
+    /// (constaté en production le 2026-09-30 : processus en état D, CPU ~0%,
+    /// fichiers .chiffrement-tmp/.chiffrement-tmp-journal orphelins). Un verrou
+    /// process-wide suffit (un seul fichier de base locale par poste) ; après
+    /// la première migration réussie, EstEnClair devient faux et les appels
+    /// suivants ressortent immédiatement du verrou sans rien faire.</summary>
+    private static readonly object VerrouMigration = new();
+
     /// <summary>Migre en place un fichier de base locale existant, encore en
     /// clair (créé par une version antérieure à ce chantier), vers un
     /// fichier chiffré avec <paramref name="cle"/>. Ne fait rien si le
@@ -70,10 +83,24 @@ public static class ChiffrementBaseLocale
     /// avec succès.</summary>
     public static void MigrerVersChiffreSiNecessaire(string cheminFichier, string cle)
     {
+        lock (VerrouMigration)
+        {
+            MigrerVersChiffreSiNecessaireSansVerrou(cheminFichier, cle);
+        }
+    }
+
+    private static void MigrerVersChiffreSiNecessaireSansVerrou(string cheminFichier, string cle)
+    {
         if (!File.Exists(cheminFichier) || !EstEnClair(cheminFichier)) return;
 
         var cheminTemp = cheminFichier + ".chiffrement-tmp";
+        // Nettoie aussi le journal d'une tentative précédente interrompue (ex.
+        // processus tué en plein milieu d'une migration bloquée) — sans ça, un
+        // fichier ".chiffrement-tmp-journal" orphelin peut subsister à côté
+        // d'un nouveau ".chiffrement-tmp" fraîchement créé, un état que SQLite
+        // n'a aucune raison de gérer correctement.
         File.Delete(cheminTemp);
+        File.Delete(cheminTemp + "-journal");
 
         // Le contexte EF Core qui vient de créer/écrire cheminFichier (en
         // clair) est déjà disposé côté appelant, mais Microsoft.Data.Sqlite
@@ -101,6 +128,16 @@ public static class ChiffrementBaseLocale
             // avant renommage, seul le chemin final échouait après).
             ExecuterNonQuery(source, "PRAGMA journal_mode=DELETE");
             ExecuterNonQuery(source, $"ATTACH DATABASE '{EchapperLitteralSql(cheminTemp)}' AS chiffree KEY '{EchapperLitteralSql(cle)}'");
+            // Sans ceci, sqlcipher_export fsync each après chaque table créée sur
+            // la base attachée (synchronous=FULL par défaut) — avec les ~70 tables
+            // du schéma, mesuré à 54 secondes en pratique (2026-09-30, cause réelle
+            // du gel signalé en production) contre <1 seconde avec ce PRAGMA. Sûr
+            // ici : cheminTemp est un fichier jetable tant que File.Replace
+            // ci-dessous n'a pas eu lieu — une coupure de courant pendant l'export
+            // ne corromprait qu'un fichier temporaire déjà destiné à être
+            // retenté, jamais cheminFichier (l'original, jamais touché avant le
+            // remplacement final confirmé).
+            ExecuterNonQuery(source, "PRAGMA chiffree.synchronous=OFF");
             ExecuterNonQuery(source, "SELECT sqlcipher_export('chiffree')");
             ExecuterNonQuery(source, "DETACH DATABASE chiffree");
         }

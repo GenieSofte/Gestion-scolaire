@@ -125,6 +125,45 @@ public class ChiffrementBaseLocaleTests
     }
 
     [Fact]
+    public async Task MigrerVersChiffreSiNecessaire_appelee_en_concurrence_ne_bloque_jamais_et_ne_corrompt_rien()
+    {
+        // Reproduit le gel réel constaté en production (2026-09-30) : au premier lancement
+        // après ce chantier, une trentaine de Service*Local différents appellent chacun
+        // GenieSoftLocalDbContext.OuvrirBaseParDefaut() indépendamment au démarrage — sans
+        // verrou, plusieurs appels concurrents tentaient tous de migrer le même fichier en
+        // clair vers le chiffré en même temps, chacun avec sa propre connexion SQLite sur
+        // le même fichier source, d'où un blocage définitif (processus en état D, CPU ~0%,
+        // fichiers .chiffrement-tmp/.chiffrement-tmp-journal orphelins retrouvés sur disque).
+        var dossier = CreerDossierTemporaire();
+        var chemin = Path.Combine(dossier, "geniesoft-local.db");
+        try
+        {
+            await using (var contexteEnClair = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+            {
+                await contexteEnClair.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+                contexteEnClair.ParametresLocaux.Add(new ParametreLocal("test-cle", "test-valeur"));
+                await contexteEnClair.SaveChangesAsync(TestContext.Current.CancellationToken);
+            }
+
+            var cle = ChiffrementBaseLocale.ObtenirOuCreerCle(dossier);
+
+            var appelsConcurrents = Enumerable.Range(0, 8)
+                .Select(_ => Task.Run(() => ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire(chemin, cle)))
+                .ToArray();
+
+            await Task.WhenAll(appelsConcurrents).WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+
+            await using var contexteChiffre = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin, cle));
+            var parametre = await contexteChiffre.ParametresLocaux.SingleAsync(TestContext.Current.CancellationToken);
+            Assert.Equal("test-valeur", parametre.Valeur);
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task MigrerVersChiffreSiNecessaire_est_sans_effet_si_deja_chiffre()
     {
         var dossier = CreerDossierTemporaire();
