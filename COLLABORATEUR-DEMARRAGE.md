@@ -375,6 +375,23 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-29** (`fa75f33`, branche `worktree-fix-ordre-outbox-finances`) —
+  Corrige le flake `Un_paiement_et_son_echeancier_crees_via_le_repository_local_...`
+  identifié et root-causé pendant le fix-wave de la revue finale pagination
+  (`d5263ef`) : `OutboxSaveChangesInterceptor.Enfiler` donne le même
+  `DateEnregistrement` à toutes les lignes créées dans un même `SaveChanges`,
+  donc `PousserAsync` (tri par cette seule date) pouvait pousser `Paiement`
+  avant `Recu` qu'il référence via `RecuId` → rejet FK côté serveur. Ajoute
+  `EntitesSynchronisables.ObtenirOrdre(nomTable)` (position dans la liste
+  canonique, déjà dans l'ordre de dépendance — `Recu` avant `Paiement`) et
+  trie désormais `PousserAsync` en deux passes : date (stable), puis ordre
+  de dépendance. Nouveau test déterministe dans
+  `MoteurSynchronisationQuarantaineTests` qui reproduit le bug exactement
+  (deux `ChangementSortant` au même horodatage, "paiement" inséré avant
+  "recu") sans dépendre du hasard. `Client.Data.Tests` : 40/40 (le test
+  bout-en-bout auparavant flaky est maintenant stable) ; `Domain.Tests`
+  (`EntitesSynchronisablesTests`) : 15/15. Pas de migration, pas de
+  changement de schéma.
 - **2026-09-29 17:24** (`eed29cd`, branche `worktree-pagination-sync-pull`,
   suite du lot pagination `/api/sync/pull` — `6c74e4d`, `ff545a4`) — Applique
   les deux correctifs "Important" (I1, I2) demandés par la revue finale du
