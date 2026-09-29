@@ -415,6 +415,28 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-30** (`08ad2ff`, `20002d5`, branche `worktree-fix-concurrence-chiffrement-base-locale`) —
+  Corrige un gel définitif au premier lancement du client suivant la fusion du
+  chiffrement SQLCipher (RAPPORT.md §28), signalé en production sur mon propre
+  poste et diagnostiqué en direct (process en état `D`, CPU ~0%, fichiers
+  `.chiffrement-tmp`/`.chiffrement-tmp-journal` orphelins sur disque). Root
+  cause mesurée par instrumentation (pas supposée) : `sqlcipher_export`
+  (`ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire`) fait un `fsync`
+  après chaque table créée sur la base temporaire attachée
+  (`synchronous=FULL` par défaut) — 54,6 secondes mesurées pour les ~70
+  tables du schéma, contre 0,8 seconde avec `PRAGMA chiffree.synchronous=OFF`
+  juste avant l'export (sûr : le fichier temporaire est jetable tant que
+  `File.Replace` n'a pas eu lieu, aucune donnée réelle n'est jamais exposée
+  en clair). Ajoute aussi un verrou (`VerrouChiffrement`) car
+  `GenieSoftLocalDbContext.OuvrirBaseParDefaut()` est appelée indépendamment
+  par une trentaine de `Service*Local`, chacun pouvant migrer/générer une clé
+  en même temps au tout premier démarrage — une revue indépendante a trouvé
+  un second point non protégé (`ObtenirOuCreerCle`, course check-then-write
+  sur la génération de la clé), corrigé dans le même lot en étendant le même
+  verrou. `ChiffrementBaseLocaleTests` : 8/8, ~10 secondes (contre plus d'une
+  minute avant le correctif du fsync). Si tu touches un jour
+  `ChiffrementBaseLocale.cs` : les deux méthodes publiques sont maintenant
+  protégées par le même verrou process-wide, à conserver.
 - **2026-09-29** (`fa75f33`, branche `worktree-fix-ordre-outbox-finances`) —
   Corrige le flake `Un_paiement_et_son_echeancier_crees_via_le_repository_local_...`
   identifié et root-causé pendant le fix-wave de la revue finale pagination
