@@ -173,6 +173,23 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
     }
 
     [Fact]
+    public async Task La_boucle_s_arrete_si_le_curseur_n_avance_plus_meme_quand_PlusDeChangements_reste_vrai()
+    {
+        var contexte = CreerBase();
+        var serveur = new ServeurFactice
+        {
+            ReponsePull = new TirerChangementsReponseDto(new List<ChangementEntrantDto>(), 5, PlusDeChangements: true)
+        };
+        using var garde = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        garde.CancelAfter(TimeSpan.FromSeconds(10));
+
+        var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, garde.Token);
+
+        Assert.Equal(2, serveur.NbPulls);
+        Assert.Equal(5, resultat.NouveauCurseur);
+    }
+
+    [Fact]
     public async Task Les_changements_sont_envoyes_tries_par_date_d_enregistrement()
     {
         var contexte = CreerBase();

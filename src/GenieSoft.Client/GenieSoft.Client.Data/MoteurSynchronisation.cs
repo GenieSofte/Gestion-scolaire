@@ -74,8 +74,9 @@ public sealed class MoteurSynchronisation
             }
             else
             {
+                var curseurPrecedent = curseur;
                 curseur = reponsePull.NouveauCurseur;
-                continuer = reponsePull.PlusDeChangements;
+                continuer = reponsePull.PlusDeChangements && curseur > curseurPrecedent;
             }
         }
 
@@ -148,6 +149,7 @@ public sealed class MoteurSynchronisation
             }
 
             await SauvegarderReceptionAsync(ct);
+            _contexte.ChangeTracker.Clear();
             return 0;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
