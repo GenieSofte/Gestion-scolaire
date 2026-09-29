@@ -375,6 +375,23 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-29** (`d490f98`, spec seule — **chantier abandonné avant toute
+  implémentation**) — Spec écrite pour chiffrer au repos la base SQLite
+  locale (SQLCipher, recommandation `RAPPORT.md` §10.6) :
+  `docs/superpowers/specs/2026-09-28-chiffrement-sqlite-locale-design.md`,
+  toujours présente sur `main` comme trace de la conception validée à ce
+  moment-là. Un plan d'implémentation avait été écrit et l'exécution
+  démarrée (bascule des paquets NuGet vers `SQLitePCLRaw.
+  bundle_e_sqlcipher`) dans un worktree isolé, jamais commitée — **arrêté
+  immédiatement sur consigne de l'utilisateur** : toi (le collègue) avais
+  déjà démarré le même chantier de ton côté au même moment. Aucun fichier
+  de ce lot n'a atteint `main` au-delà de la spec elle-même ; worktree
+  supprimé. **Si tu reprends ce chantier**, la spec reste un point de
+  départ valide (décisions déjà actées : Windows = DPAPI, Linux =
+  `secret-tool`/Secret Service avec repli vers un fichier local à
+  permissions restreintes si indisponible, pas de migration in-place des
+  bases existantes non chiffrées) — à valider avec Sidikou si ton
+  approche diffère, pour éviter un second aller-retour.
 - **2026-09-28** (`be17f33`, branche `worktree-fix-migrations-locales-catchup`) —
   Corrige un vrai bug de production trouvé en testant l'écran de connexion sur
   un poste réel juste après la fusion du lot hors-ligne (ci-dessous) : la base
