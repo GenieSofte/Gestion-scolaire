@@ -392,6 +392,18 @@ date/heure réelle du commit. Le plus récent en premier.
   bout-en-bout auparavant flaky est maintenant stable) ; `Domain.Tests`
   (`EntitesSynchronisablesTests`) : 15/15. Pas de migration, pas de
   changement de schéma.
+- **2026-09-29** (`5a63635`, branche `worktree-fix-ordre-outbox-finances`,
+  suite de `fa75f33`) — Une revue indépendante du correctif Paiement/Recu a
+  trouvé la même classe de bug ailleurs dans `EntitesSynchronisables.Types` :
+  `Etablissement` était déclaré quasiment en fin de liste alors que des
+  dizaines d'entités le référencent par FK (`EntiteEtablissement.EtablissementId`)
+  — exploitable via `AmorcerEtablissementHandler` (Etablissement + Utilisateur +
+  UtilisateurRole dans un même `SaveChanges`, donc reproductible en offline via
+  `LocalUnitOfWork`). Déplacé en tête de liste. Deux autres paires inversées
+  corrigées au passage : `TypeDocument` avant `DocumentEleve`, `Appareil` avant
+  `JournalSynchronisation`/`JournalConflit`. 3 nouveaux tests de régression
+  dans `EntitesSynchronisablesTests` (une assertion d'ordre par paire).
+  `Domain.Tests` : 18/18 ; `AmorcerEtablissementHandlerTests` : 3/3.
 - **2026-09-29 17:24** (`eed29cd`, branche `worktree-pagination-sync-pull`,
   suite du lot pagination `/api/sync/pull` — `6c74e4d`, `ff545a4`) — Applique
   les deux correctifs "Important" (I1, I2) demandés par la revue finale du
