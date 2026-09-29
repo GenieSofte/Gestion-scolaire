@@ -55,6 +55,31 @@ public class ChiffrementBaseLocaleTests
     }
 
     [Fact]
+    public async Task ObtenirOuCreerCle_appelee_en_concurrence_sur_un_dossier_neuf_renvoie_toujours_la_meme_cle()
+    {
+        // Reproduit la course trouvée en revue du correctif du gel de migration (2026-09-30) :
+        // sans verrou, plusieurs appels concurrents au tout premier démarrage (avant qu'aucune
+        // clé n'existe encore) peuvent chacun générer leur propre clé aléatoire et l'écrire —
+        // un appelant migrerait/ouvrirait alors avec une clé différente de celle réellement
+        // persistée par un autre thread ("file is not a database" au prochain accès).
+        var dossier = CreerDossierTemporaire();
+        try
+        {
+            var appelsConcurrents = Enumerable.Range(0, 8)
+                .Select(_ => Task.Run(() => ChiffrementBaseLocale.ObtenirOuCreerCle(dossier)))
+                .ToArray();
+
+            var cles = await Task.WhenAll(appelsConcurrents).WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+
+            Assert.All(cles, c => Assert.Equal(cles[0], c));
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ObtenirOuCreerCle_ne_stocke_jamais_la_cle_en_clair_sur_disque()
     {
         var dossier = CreerDossierTemporaire();

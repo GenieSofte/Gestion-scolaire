@@ -33,6 +33,23 @@ public static class ChiffrementBaseLocale
     private const string NomDossierProtection = "cles-protection";
     private const string ObjectifProtection = "GenieSoft.Client.Data.ChiffrementBaseLocale.v1";
 
+    /// <summary>Sérialise <see cref="ObtenirOuCreerCle"/> et
+    /// <see cref="MigrerVersChiffreSiNecessaire"/> : toutes deux appelées depuis
+    /// GenieSoftLocalDbContext.OuvrirBaseParDefaut(), elle-même invoquée
+    /// indépendamment par une trentaine de Service*Local différents, chacun
+    /// ouvrant son propre contexte — sans ce verrou, plusieurs appels
+    /// concurrents au tout premier démarrage pourraient (a) migrer le même
+    /// fichier en même temps (constaté en production le 2026-09-30 : process
+    /// en état D, fichiers .chiffrement-tmp/-journal orphelins) ou (b) générer
+    /// chacun sa propre clé aléatoire en parallèle avant qu'aucune n'existe
+    /// encore sur disque (check-then-write non protégé sur cheminCle),
+    /// laissant un appelant migrer/ouvrir avec une clé différente de celle
+    /// écrite en dernier par un autre thread. Un verrou process-wide suffit
+    /// (un seul fichier de base locale par poste) ; après le premier appel
+    /// réussi de chaque méthode, les suivants ressortent immédiatement sans
+    /// rien faire (clé déjà écrite, EstEnClair devient faux).</summary>
+    private static readonly object VerrouChiffrement = new();
+
     /// <summary>Lit la clé de chiffrement de ce poste, ou en génère une
     /// nouvelle (256 bits aléatoires) au premier appel. La clé elle-même
     /// n'est jamais écrite en clair sur disque : seule sa forme protégée par
@@ -45,33 +62,23 @@ public static class ChiffrementBaseLocale
     /// portée exacte de cette décision.</summary>
     public static string ObtenirOuCreerCle(string dossierDonnees)
     {
-        var dossierCles = Path.Combine(dossierDonnees, NomDossierProtection);
-        Directory.CreateDirectory(dossierCles);
-        var protecteur = DataProtectionProvider.Create(new DirectoryInfo(dossierCles)).CreateProtector(ObjectifProtection);
-
-        var cheminCle = Path.Combine(dossierDonnees, NomFichierCle);
-        if (File.Exists(cheminCle))
+        lock (VerrouChiffrement)
         {
-            return protecteur.Unprotect(File.ReadAllText(cheminCle));
+            var dossierCles = Path.Combine(dossierDonnees, NomDossierProtection);
+            Directory.CreateDirectory(dossierCles);
+            var protecteur = DataProtectionProvider.Create(new DirectoryInfo(dossierCles)).CreateProtector(ObjectifProtection);
+
+            var cheminCle = Path.Combine(dossierDonnees, NomFichierCle);
+            if (File.Exists(cheminCle))
+            {
+                return protecteur.Unprotect(File.ReadAllText(cheminCle));
+            }
+
+            var cleBrute = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+            File.WriteAllText(cheminCle, protecteur.Protect(cleBrute));
+            return cleBrute;
         }
-
-        var cleBrute = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        File.WriteAllText(cheminCle, protecteur.Protect(cleBrute));
-        return cleBrute;
     }
-
-    /// <summary>Sérialise toute cette méthode : appelée indépendamment par une
-    /// trentaine de Service*Local, chacun ouvrant son propre contexte via
-    /// GenieSoftLocalDbContext.OuvrirBaseParDefaut() — sans ce verrou, plusieurs
-    /// appels concurrents au tout premier démarrage après ce chantier tentent
-    /// tous de migrer le même fichier en même temps, chacun avec sa propre
-    /// connexion SQLite sur le même fichier source, d'où un blocage définitif
-    /// (constaté en production le 2026-09-30 : processus en état D, CPU ~0%,
-    /// fichiers .chiffrement-tmp/.chiffrement-tmp-journal orphelins). Un verrou
-    /// process-wide suffit (un seul fichier de base locale par poste) ; après
-    /// la première migration réussie, EstEnClair devient faux et les appels
-    /// suivants ressortent immédiatement du verrou sans rien faire.</summary>
-    private static readonly object VerrouMigration = new();
 
     /// <summary>Migre en place un fichier de base locale existant, encore en
     /// clair (créé par une version antérieure à ce chantier), vers un
@@ -83,7 +90,7 @@ public static class ChiffrementBaseLocale
     /// avec succès.</summary>
     public static void MigrerVersChiffreSiNecessaire(string cheminFichier, string cle)
     {
-        lock (VerrouMigration)
+        lock (VerrouChiffrement)
         {
             MigrerVersChiffreSiNecessaireSansVerrou(cheminFichier, cle);
         }
