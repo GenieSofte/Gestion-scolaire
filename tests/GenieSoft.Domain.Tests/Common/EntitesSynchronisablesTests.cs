@@ -72,6 +72,33 @@ public class EntitesSynchronisablesTests
     }
 
     [Fact]
+    public void ObtenirOrdre_place_Etablissement_avant_toute_entite_qui_le_reference()
+    {
+        // Etablissement est le tenant racine (EntiteEtablissement.EtablissementId) —
+        // aucune autre entité de la liste ne le référence en amont. Un amorçage
+        // offline (AmorcerEtablissementHandler) crée Etablissement + Utilisateur +
+        // UtilisateurRole dans un même SaveChanges : Etablissement doit sortir en tête.
+        var ordreEtablissement = EntitesSynchronisables.ObtenirOrdre("etablissement");
+        Assert.True(ordreEtablissement < EntitesSynchronisables.ObtenirOrdre("utilisateur"));
+        Assert.True(ordreEtablissement < EntitesSynchronisables.ObtenirOrdre("utilisateurrole"));
+        Assert.True(ordreEtablissement < EntitesSynchronisables.ObtenirOrdre("anneescolaire"));
+    }
+
+    [Fact]
+    public void ObtenirOrdre_place_TypeDocument_avant_DocumentEleve_qui_le_reference()
+    {
+        Assert.True(EntitesSynchronisables.ObtenirOrdre("typedocument") < EntitesSynchronisables.ObtenirOrdre("documenteleve"));
+    }
+
+    [Fact]
+    public void ObtenirOrdre_place_Appareil_avant_JournalSynchronisation_et_JournalConflit_qui_le_referencent()
+    {
+        var ordreAppareil = EntitesSynchronisables.ObtenirOrdre("appareil");
+        Assert.True(ordreAppareil < EntitesSynchronisables.ObtenirOrdre("journalsynchronisation"));
+        Assert.True(ordreAppareil < EntitesSynchronisables.ObtenirOrdre("journalconflit"));
+    }
+
+    [Fact]
     public void ObtenirOrdre_retourne_int_MaxValue_pour_une_table_non_synchronisable()
     {
         Assert.Equal(int.MaxValue, EntitesSynchronisables.ObtenirOrdre("changementserveur"));

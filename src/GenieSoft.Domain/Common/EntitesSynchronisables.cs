@@ -15,6 +15,13 @@ public static class EntitesSynchronisables
 {
     private static readonly Type[] Types =
     [
+        // Etablissement est le tenant racine : rien d'autre dans cette liste ne le
+        // référence par FK, alors que des dizaines d'entités le référencent (via
+        // EntiteEtablissement.EtablissementId) — doit rester en tête pour que
+        // MoteurSynchronisation.PousserAsync (ObtenirOrdre) le pousse toujours avant
+        // ce qui en dépend, y compris dans un amorçage offline qui crée Etablissement
+        // + Utilisateur + UtilisateurRole dans un même SaveChanges (voir 2026-09-29).
+        typeof(Etablissement),
         typeof(Eleve),
         typeof(Utilisateur),
         typeof(Role),
@@ -35,6 +42,7 @@ public static class EntitesSynchronisables
         typeof(Inscription),
         typeof(Tuteur),
         typeof(EleveTuteur),
+        typeof(TypeDocument),
         typeof(DocumentEleve),
         typeof(HistoriqueScolaire),
         typeof(HistoriqueStatutEleve),
@@ -46,7 +54,6 @@ public static class EntitesSynchronisables
         typeof(IncidentDisciplinaire),
         typeof(TypeSanction),
         typeof(Sanction),
-        typeof(TypeDocument),
         typeof(PeriodeNotation),
         typeof(CoefficientMatiere),
         typeof(BaremeNotation),
@@ -69,13 +76,12 @@ public static class EntitesSynchronisables
         typeof(CreneauEdt),
         typeof(DocumentGenere),
         typeof(JournalAudit),
+        typeof(Appareil),
         typeof(JournalSynchronisation),
         typeof(JournalConflit),
-        typeof(Appareil),
         typeof(Stage),
         typeof(EtablissementTypeEnseignementActif),
         typeof(GrilleTarifaire),
-        typeof(Etablissement),
         typeof(SessionExamen),
         typeof(CandidatExamen),
     ];
