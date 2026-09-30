@@ -390,11 +390,26 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         if (enregistre == true) await RechargerDonneesAsync();
     }
 
-    /// <summary>"Assigner des frais" du menu d'une ligne.</summary>
+    /// <summary>"Assigner des frais" du menu d'une ligne : élève déjà connu,
+    /// préselectionné dans la modale.</summary>
     [RelayCommand]
-    private async Task AssignerFraisPourLigneAsync(PaiementLigne ligne)
+    private async Task AssignerFraisPourLigneAsync(PaiementLigne ligne) =>
+        await OuvrirModaleAssignerFraisAsync(_eleves.FirstOrDefault(e => e.Id == ligne.EleveId));
+
+    /// <summary>"Assigner des frais" du bandeau d'en-tête et de l'état vide
+    /// (2026-09-30, corrige une impasse réelle) : jusqu'ici, "Assigner des
+    /// frais" n'existait QUE dans le menu "…" d'une ligne du tableau — un
+    /// élève sans aucun échéancier n'a encore aucune ligne, donc aucun moyen
+    /// d'atteindre cette action pour la toute première fois (le message de
+    /// l'état vide promettait ce parcours sans qu'il existe réellement).
+    /// Même patron que EnregistrerPaiementAsync/EnregistrerPaiementPourLigneAsync
+    /// juste au-dessus : élève à choisir dans la modale plutôt que
+    /// préselectionné.</summary>
+    [RelayCommand]
+    private async Task AssignerFraisAsync() => await OuvrirModaleAssignerFraisAsync(null);
+
+    private async Task OuvrirModaleAssignerFraisAsync(EleveApiDto? eleveInitial)
     {
-        var eleveInitial = _eleves.FirstOrDefault(e => e.Id == ligne.EleveId);
         var vm = new AssignerFraisViewModel(
             eleveInitial, _eleves, _typesFrais, _periodesFrais, _serviceTypesFrais, _servicePeriodesFrais, _serviceEcheanciers);
         var assigne = await ServiceModal.Instance.OuvrirAsync(vm);
