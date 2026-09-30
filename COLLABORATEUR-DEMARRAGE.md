@@ -80,19 +80,49 @@ deux.
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
-**EXCEPTION PONCTUELLE EN COURS (2026-09-30, autorisée explicitement par
-Sidikou) : je corrige aussi des bugs UI sur le domaine Élèves**, trouvés en
-testant l'appli à la main écran par écran. Périmètre exact (branche
-`worktree-bugs-eleves-1-a-6`) : `ElevesFicheView.axaml`/ViewModel (tuteur/
-adresse/situation financière/historique figés en dur), `ClassesFicheView`/
-ViewModel ou `ClassesNouveauViewModel` (niveau de classe qui affiche le
-mauvais niveau), l'écran Emploi du temps (créneaux 7h-17h au lieu de 8h-18h,
-matière visible seulement sur l'heure de fin d'une plage), le bouton
-d'inscription après création d'un élève, et la barre de recherche Élèves.
-Si tu as des modifications en cours sur l'un de ces écrans précis, dis-le
-vite — sinon je committe et je préviens ici une fois fait, comme d'habitude.
-Ça reste une exception : je repasse sur données/synchro uniquement après ce
-lot, sauf nouvel accord explicite.
+**EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
+j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
+l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
+Branche `worktree-bugs-eleves-1-a-6`. Statut par point :
+
+- **#1 (Fiche Élève : adresse "Quartier Boukoki" figée)** et **#7 (Situation
+  financière/Historique de scolarité figés)** : PAS corrigés — ce n'est pas
+  un oubli, c'est documenté de longue date dans le commentaire de tête
+  d'`ElevesFicheViewModel.cs` ("Eleve ne porte aucun de ces champs côté
+  backend"). Sidikou a choisi de laisser tel quel pour l'instant plutôt que
+  d'ouvrir un vrai chantier (ajout de champs à `Eleve`, migration, sync).
+  "Tuteur absent" (reste de #1) fonctionne déjà correctement (vrai état vide
+  relié aux vraies données).
+- **#2 (Fiche Classe : niveau "3ème" figé, affichait le mauvais niveau)** :
+  corrigé (commit `c51e175`). `ClasseCarte` gagne `NiveauClasseId`,
+  `ClassesFicheViewModel` résout le vrai niveau/année via
+  `INiveauClasseRepository`/`IAnneeScolaireRepository`.
+- **#3 (grille EDT partant de 7h au lieu de 8h)** : corrigé (commit
+  `176e6b1`), plancher `heureMin` était figé à 7h, jamais resserré.
+  **Seconde moitié non résolue** : "la matière n'est visible que sur la
+  dernière heure d'un créneau de plusieurs heures d'affilée" (confirmé par
+  Sidikou : un seul créneau, pas plusieurs créneaux consécutifs). Vérifié en
+  lecture de code (calcul de Height, alignement du StackPanel dans le bloc,
+  ordre des calques Reperes/blocs) sans trouver de cause certaine — aucun
+  outil GUI disponible dans ce sandbox pour vérifier le rendu réel. À
+  reproduire avec toi ou le collègue devant l'écran.
+- **#4 (crash à l'ouverture du journal d'audit)** : PAS corrigé, mis de côté
+  sur décision de Sidikou. Ce n'est PAS un bug de notre code : la trace
+  complète est entièrement interne à Avalonia (aucune ligne du projet) —
+  voir le journal ci-dessous pour la trace complète et l'analyse.
+- **#5 (bouton "Inscrire un élève" caché dans le menu "…")** : corrigé
+  (commit `7919cc2`), sorti en bouton visible à côté de "Nouvel élève".
+- **#6 (élève inscriptible plusieurs fois)** : corrigé (commit `4082c8f`),
+  `CreerInscriptionHandler`/`ServiceInscriptionsLocal` vérifient maintenant
+  qu'aucune inscription n'existe déjà pour ce couple (élève, année scolaire).
+- **#8 (barre de recherche Élèves) et #9 (impossible de désactiver un
+  élève)** : hors du périmètre choisi par Sidikou pour ce lot (il a dit
+  "1 à 6"), pas traités. #9 n'est probablement pas un bug : aucun statut de
+  code "INACTIF" n'existe encore sur cette base fraîchement re-seedée — il
+  suffit d'en créer un comme les autres.
+
+Ça reste une exception ponctuelle : je repasse sur données/synchro
+uniquement après ce lot, sauf nouvel accord explicite.
 
 État actuel : l'étape 6 de la feuille de route de synchronisation
 offline-first est découpée en 3 sous-projets indépendants. Le sous-projet 1
@@ -428,6 +458,54 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-09-30** (`4082c8f`, `c51e175`, `7919cc2`, `176e6b1`, branche
+  `worktree-bugs-eleves-1-a-6`) — Lot de correctifs UI/données trouvés en
+  testant l'appli à la main sur le domaine Élèves (9 points, détail complet
+  et statut de chacun en section 3 ci-dessus, exception ponctuelle autorisée
+  par Sidikou). Corrigés : #6 doublons d'inscription (`4082c8f`), #2 niveau
+  de classe figé en dur (`c51e175`), #5 bouton "Inscrire" caché dans le menu
+  "…" (`7919cc2`), #3 plancher EDT à 7h au lieu de 8h (`176e6b1`, partiel).
+
+  **#4 (journal audit), laissé de côté sur décision de Sidikou — trace
+  complète pour qui reprend ce point plus tard :**
+  ```
+  Unhandled exception. System.NullReferenceException: Object reference not set to an instance of an object.
+     at Avalonia.Animation.TransitionInstance.TimerTick(TimeSpan t)
+     at Avalonia.Reactive.LightweightObservableBase`1.PublishNext(T value)
+     at Avalonia.Animation.ClockBase.Pulse(TimeSpan systemTime)
+     at Avalonia.Media.MediaContext.RenderCore()
+     at Avalonia.Media.MediaContext.Render()
+     at Avalonia.Threading.DispatcherOperation.InvokeCore()
+     at Avalonia.Threading.DispatcherOperation.Execute()
+     at Avalonia.Threading.Dispatcher.ExecuteJobsCore(Boolean fromExplicitBackgroundProcessingCallback)
+     at Avalonia.X11.X11PlatformThreading.RunLoop(CancellationToken cancellationToken)
+     at Avalonia.Threading.DispatcherFrame.Run(IControlledDispatcherImpl impl)
+     at Avalonia.Threading.Dispatcher.PushFrame(DispatcherFrame frame)
+     at Avalonia.Threading.Dispatcher.MainLoop(CancellationToken cancellationToken)
+     at Avalonia.Controls.ApplicationLifetimes.ClassicDesktopStyleApplicationLifetime.StartCore(String[] args)
+  ```
+  Aucune ligne du projet dans la trace — bug interne au pipeline de rendu/
+  animation d'Avalonia (l'horloge d'une transition continue de "tick" après
+  la destruction de son contrôle cible), pas notre code. Reproduit en cliquant
+  "Consulter journal d'audit" mais pourrait théoriquement survenir sur
+  n'importe quel écran utilisant une transition (styles partagés
+  `Resources/Controls/*.axaml`, pas quelque chose de spécifique à
+  `JournalAuditView`). Pistes pour qui reprend ce point : vérifier si une
+  version plus récente d'Avalonia corrige ce bug connu, ou identifier quelle
+  transition précise est en cause et la désactiver ciblée.
+
+  **Seconde moitié de #3 non résolue** : sur un créneau EDT unique qui dure
+  plusieurs heures d'affilée, la matière ne serait visible que sur la
+  dernière heure (confirmé par Sidikou : un seul créneau, pas plusieurs
+  créneaux consécutifs). Vérifié en lecture de code
+  (`EmploiDuTempsViewModel.ReprojeterGrille` : un seul `BlocCreneauEdt` par
+  créneau, Height calculée sur la durée complète ; `EmploiDuTempsView.axaml` :
+  `StackPanel` avec Matiere en premier enfant, `VerticalContentAlignment=
+  Stretch` sur le bouton, repères d'heure dans une colonne séparée donc pas
+  de superposition) sans trouver de cause certaine. Pas de correctif tenté à
+  l'aveugle — besoin d'un outil GUI ou d'une session devant l'écran pour
+  vraiment reproduire.
 
 - **2026-09-30** (`08ad2ff`, `20002d5`, branche `worktree-fix-concurrence-chiffrement-base-locale`) —
   Corrige un gel définitif au premier lancement du client suivant la fusion du
