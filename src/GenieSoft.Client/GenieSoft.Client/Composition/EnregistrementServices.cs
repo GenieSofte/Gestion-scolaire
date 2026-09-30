@@ -38,6 +38,7 @@ public static class EnregistrementServices
         services.AddSingleton<IFiliereRepository, ServiceFilieresLocal>();
         services.AddSingleton<IGrilleTarifaireRepository, ServiceGrillesTarifairesLocal>();
         services.AddSingleton<IInscriptionRepository, ServiceInscriptionsLocal>();
+        services.AddSingleton<IJournalAuditRepository, ServiceJournalAuditLocal>();
         services.AddSingleton<IMatiereRepository, ServiceMatieresLocal>();
         services.AddSingleton<IModePaiementRepository, ServiceModesPaiementLocal>();
         services.AddSingleton<INiveauClasseRepository, ServiceNiveauxClassesLocal>();

@@ -34,7 +34,7 @@
              action primaire (page-actions ne contient qu'un seul <a> ici,
              contrairement à eleves.html qui en a deux — pas besoin du
              StackPanel horizontal intermédiaire d'ElevesListeView.axaml). -->
-        <controls:PageHeader Title="Bonjour, Halima">
+        <controls:PageHeader Title="{Binding Salutation}">
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <controls:Icon Data="{DynamicResource IconMapPin}" Size="{DynamicResource IconSm}" />
@@ -63,20 +63,20 @@
              cohérent avec les Grid à colonnes explicites de .dash-charts/
              .dash-columns plus bas. -->
         <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="{DynamicResource Space4}">
-          <!-- Valeur réellement branchée sur GET /api/eleves ; Delta laissé
-               en dur ("+18 cette semaine") : aucun historique d'inscriptions
-               n'existe côté Api pour calculer une vraie évolution. -->
+          <!-- Valeur réelle GET /api/eleves ; Delta réel GET /api/inscriptions
+               (Inscription.DateCreation, 7 derniers jours). -->
           <controls:StatCard Grid.Column="0"
                               Label="Élèves inscrits"
                               Icon="{DynamicResource IconUsers}"
                               Valeur="{Binding TexteElevesInscrits}"
-                              Delta="+18 cette semaine"
+                              Delta="{Binding DeltaElevesInscrits}"
                               DeltaVariante="up" />
+          <!-- Réel GET /api/presences, filtré sur la date du jour. -->
           <controls:StatCard Grid.Column="1"
                               Label="Présence aujourd'hui"
                               Icon="{DynamicResource IconAttendance}"
-                              Valeur="96,4 %"
-                              Delta="1 238 sur 1 284 élèves" />
+                              Valeur="{Binding TextePresenceAujourdhui}"
+                              Delta="{Binding DeltaPresenceAujourdhui}" />
           <!-- stat-card suivi de deux tirets puis attention en CSS (:127) :
                fond+bordure honey via Classes="attention" (ControlTheme,
                StatCard.axaml). Icône honey (:119, style pose color:honey-ink
@@ -85,20 +85,24 @@
                donnant HoneyInkBrush au Foreground de l'INSTANCE — voir le
                commentaire de tête de StatCard.cs. Delta en honey via
                DeltaVariante="honey" depuis la prise en charge de cette
-               variante. -->
+               variante.
+               NombreEnRetard reste à 0 tant que le calcul backend
+               (SyntheseFinanciereCalculateur) ne compare pas Echeancier.Echeance
+               à aujourd'hui — voir le commentaire de tête du ViewModel. -->
           <controls:StatCard Grid.Column="2"
                               Classes="attention"
                               Foreground="{DynamicResource HoneyInkBrush}"
                               Label="Paiements en retard"
                               Icon="{DynamicResource IconWallet}"
-                              Valeur="47 élèves"
-                              Delta="3,2 M FCFA en attente"
+                              Valeur="{Binding NombreEnRetard, StringFormat='{}{0} élèves'}"
+                              Delta="{Binding TexteMontantEnRetard}"
                               DeltaVariante="honey" />
+          <!-- Réel GET /api/bulletins + /api/periodes-notation (période EnCours). -->
           <controls:StatCard Grid.Column="3"
-                              Label="Bulletins T1 générés"
+                              Label="{Binding LibellePeriodeBulletins, StringFormat='Bulletins {0} générés'}"
                               Icon="{DynamicResource IconFileText}"
-                              Valeur="1 / 1 284"
-                              Delta="Trimestre en cours" />
+                              Valeur="{Binding TexteBulletinsGeneres}"
+                              Delta="{Binding LibellePeriodeBulletins}" />
         </Grid>
 
         <!-- .dash-charts (design-system.css:390, grid-template-columns: 3fr
@@ -122,14 +126,12 @@
             <StackPanel Spacing="{DynamicResource Space4}">
               <TextBlock Text="Évolution des inscriptions" Classes="section-title" />
               <controls:MiniCourbe Points="{Binding Points}"
-                                    EtiquetteDebut="3 août"
+                                    EtiquetteDebut="{Binding EtiquetteDebutCourbe}"
                                     EtiquetteFin="Aujourd'hui" />
-              <!-- .chart-summary (:148). -->
-              <TextBlock Classes="small">
-                <Run Text="1 122 → 1 284" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                <Run Text=" élèves depuis début août · " />
-                <Run Text="+162" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource Sage600Brush}" />
-              </TextBlock>
+              <!-- .chart-summary (:148) : cumul GET /api/inscriptions (Inscription.DateCreation),
+                   phrase complète composée côté ViewModel (pas de vrai découpage gras/normal
+                   fiable sans re-parser la chaîne — voir ResumeCourbeInscriptions). -->
+              <TextBlock Classes="small" Text="{Binding ResumeCourbeInscriptions}" />
             </StackPanel>
           </Border>
 
@@ -220,12 +222,14 @@
                     <!-- <strong> sans classe : gras par défaut du navigateur
                          (weight-bold=700), pas weight-semibold — à ne pas
                          confondre avec .chart-summary-delta ci-dessus qui,
-                         lui, pose explicitement weight-semibold en CSS. -->
+                         lui, pose explicitement weight-semibold en CSS.
+                         NombreEnRetard reste à 0 tant que le calcul backend
+                         des retards n'est pas corrigé côté Sidikou. -->
                     <TextBlock Classes="body">
-                      <Run Text="47 élèves" FontWeight="{DynamicResource WeightBold}" />
-                      <Run Text=" ont un paiement en retard de plus de 30 jours" />
+                      <Run Text="{Binding NombreEnRetard, StringFormat='{}{0} élèves'}" FontWeight="{DynamicResource WeightBold}" />
+                      <Run Text=" ont un paiement en retard" />
                     </TextBlock>
-                    <TextBlock Classes="xs" Text="Le blocage du bulletin s'applique automatiquement en fin de trimestre" />
+                    <TextBlock Classes="xs" Text="{Binding TexteMontantEnRetard}" />
                   </StackPanel>
                   <!-- .attention-item .btn (:441, margin-top:2px, littéral
                        non tokenisé) ; cible finances.html, hors périmètre. -->
@@ -244,10 +248,10 @@
                   </Border>
                   <StackPanel Grid.Column="1" Spacing="0">
                     <TextBlock Classes="body">
-                      <Run Text="4 absences et retards" FontWeight="{DynamicResource WeightBold}" />
+                      <Run Text="{Binding NombreAbsencesEnAttente, StringFormat='{}{0} absences et retards'}" FontWeight="{DynamicResource WeightBold}" />
                       <Run Text=" en attente de justification" />
                     </TextBlock>
-                    <TextBlock Classes="xs" Text="Délai de justification : 5 jours" />
+                    <TextBlock Classes="xs" Text="Sur les 5 derniers jours" />
                   </StackPanel>
                   <!-- Cible presences.html#registre, hors périmètre. -->
                   <Button Grid.Column="2" Classes="secondary sm" Content="Traiter"
@@ -266,10 +270,10 @@
                   <StackPanel Grid.Column="1" Spacing="0">
                     <TextBlock Classes="body">
                       <Run Text="Génération des " />
-                      <Run Text="bulletins T1" FontWeight="{DynamicResource WeightBold}" />
-                      <Run Text=" commencée — 1 sur 1 284" />
+                      <Run Text="{Binding LibellePeriodeBulletins, StringFormat='bulletins {0}'}" FontWeight="{DynamicResource WeightBold}" />
+                      <Run Text="{Binding TexteBulletinsGeneres, StringFormat=' — {0}'}" />
                     </TextBlock>
-                    <TextBlock Classes="xs" Text="Échéance dans 14 semaines" />
+                    <TextBlock Classes="xs" Text="{Binding LibellePeriodeBulletins}" />
                   </StackPanel>
                   <!-- Cible notes.html#bulletins, hors périmètre. -->
                   <Button Grid.Column="2" Classes="secondary sm" Content="Continuer"
@@ -280,69 +284,43 @@
           </Border>
 
           <!-- "Activité récente" (.activity-list/.activity-item,
-               tableau-de-bord.css:16-21) : seul patron propre à cet écran,
-               aucun autre écran n'en a encore besoin (voir le commentaire de
-               tête de tableau-de-bord.css). -->
+               tableau-de-bord.css:16-21) : réel GET /api/journal-audit (via
+               LocalJournalAuditRepository), les 4 entrées les plus récentes
+               de l'établissement. Converti en ItemsControl (contrairement
+               aux 4 Grid statiques d'origine) car le nombre de champs réels
+               par entrée (Action/Module/NomUtilisateur/Horodatage) ne varie
+               plus par cas comme dans la maquette — plus de dot coloré par
+               catégorie (is-success/is-warn) faute de signal fiable dans
+               JournalAudit pour le déduire honnêtement (voir le commentaire
+               de tête du ViewModel), dot neutre LineStrongBrush partout. -->
           <Border Grid.Column="1" Classes="card card-pad" VerticalAlignment="Top">
             <StackPanel Spacing="{DynamicResource Space4}">
               <TextBlock Text="Activité récente" Classes="section-title" />
 
+              <TextBlock Classes="small" Text="Aucune activité récente." IsVisible="{Binding ActiviteRecenteVide}" />
+
               <!-- .activity-list (:16, gap:space-4). -->
-              <StackPanel Spacing="{DynamicResource Space4}">
-                <!-- .activity-item 1/4, is-success (Grid auto,auto,1fr :17). -->
-                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{DynamicResource Space2}">
-                  <!-- .activity-time (:18, littéral padding-top:2px, non
-                       tokenisé — Foreground=InkFaintBrush plutôt que
-                       Classes="xs" seule, qui poserait InkMutedBrush). -->
-                  <TextBlock Grid.Column="0" Classes="xs" Text="08:14"
-                             Foreground="{DynamicResource InkFaintBrush}" Margin="0,2,0,0" />
-                  <!-- .activity-dot (:19-21, 8px littéral, non tokenisé,
-                       margin-top:6px). is-success -> Sage600Brush. -->
-                  <Ellipse Grid.Column="1" Width="8" Height="8" Margin="0,6,0,0"
-                           VerticalAlignment="Top" Fill="{DynamicResource Sage600Brush}" />
-                  <StackPanel Grid.Column="2" Spacing="0">
-                    <TextBlock Classes="body" Text="Paiement enregistré" FontWeight="{DynamicResource WeightBold}" />
-                    <TextBlock Classes="small" Text="Ibrahim Moussa · Terminale A · 60 000 FCFA" />
-                  </StackPanel>
-                </Grid>
-
-                <!-- .activity-item 2/4, neutre (pas de classe is-*, dot
-                     LineStrongBrush par défaut). -->
-                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{DynamicResource Space2}">
-                  <TextBlock Grid.Column="0" Classes="xs" Text="07:58"
-                             Foreground="{DynamicResource InkFaintBrush}" Margin="0,2,0,0" />
-                  <Ellipse Grid.Column="1" Width="8" Height="8" Margin="0,6,0,0"
-                           VerticalAlignment="Top" Fill="{DynamicResource LineStrongBrush}" />
-                  <StackPanel Grid.Column="2" Spacing="0">
-                    <TextBlock Classes="body" Text="Notes ajoutées" FontWeight="{DynamicResource WeightBold}" />
-                    <TextBlock Classes="small" Text="Mathématiques · 3ème A · Moussa Illiassou" />
-                  </StackPanel>
-                </Grid>
-
-                <!-- .activity-item 3/4, neutre. -->
-                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{DynamicResource Space2}">
-                  <TextBlock Grid.Column="0" Classes="xs" Text="07:42"
-                             Foreground="{DynamicResource InkFaintBrush}" Margin="0,2,0,0" />
-                  <Ellipse Grid.Column="1" Width="8" Height="8" Margin="0,6,0,0"
-                           VerticalAlignment="Top" Fill="{DynamicResource LineStrongBrush}" />
-                  <StackPanel Grid.Column="2" Spacing="0">
-                    <TextBlock Classes="body" Text="Synchronisation" FontWeight="{DynamicResource WeightBold}" />
-                    <TextBlock Classes="small" Text="12 fiches transmises au serveur central" />
-                  </StackPanel>
-                </Grid>
-
-                <!-- .activity-item 4/4, is-warn -> HoneyBrush (:21). -->
-                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{DynamicResource Space2}">
-                  <TextBlock Grid.Column="0" Classes="xs" Text="07:30"
-                             Foreground="{DynamicResource InkFaintBrush}" Margin="0,2,0,0" />
-                  <Ellipse Grid.Column="1" Width="8" Height="8" Margin="0,6,0,0"
-                           VerticalAlignment="Top" Fill="{DynamicResource HoneyBrush}" />
-                  <StackPanel Grid.Column="2" Spacing="0">
-                    <TextBlock Classes="body" Text="Nouvelle inscription" FontWeight="{DynamicResource WeightBold}" />
-                    <TextBlock Classes="small" Text="Rakia Halidou · 3ème A · dossier incomplet" />
-                  </StackPanel>
-                </Grid>
-              </StackPanel>
+              <ItemsControl ItemsSource="{Binding ActivitesRecentes}" IsVisible="{Binding !ActiviteRecenteVide}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="{DynamicResource Space4}" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ActiviteRecenteLigne">
+                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{DynamicResource Space2}">
+                      <TextBlock Grid.Column="0" Classes="xs" Text="{Binding Heure}"
+                                 Foreground="{DynamicResource InkFaintBrush}" Margin="0,2,0,0" />
+                      <Ellipse Grid.Column="1" Width="8" Height="8" Margin="0,6,0,0"
+                               VerticalAlignment="Top" Fill="{DynamicResource LineStrongBrush}" />
+                      <StackPanel Grid.Column="2" Spacing="0">
+                        <TextBlock Classes="body" Text="{Binding Titre}" FontWeight="{DynamicResource WeightBold}" />
+                        <TextBlock Classes="small" Text="{Binding SousTitre}" />
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </StackPanel>
           </Border>
         </Grid>

@@ -3066,3 +3066,83 @@ listée en §24.3, reste hors périmètre (jamais intégrée au registre de sync
   à la Phase 2 qui pouvait se faire entièrement seul.
 - **Vérification interactive : non faite**, même réserve que tous les lots précédents de cette session.
 
+## 35. Tableau de bord principal : 6 des 7 éléments encore en dur rendus réels (2026-09-30)
+
+### 35.1 Contexte
+
+Avant de lancer la Phase 3 (Tableau de bord 100% réel), vérification entité par entité de
+chacun des 7 éléments encore codés en dur (§34.5) plutôt que de supposer qu'ils nécessitent
+tous un nouvel endpoint Sidikou. Résultat : 6 sur 7 avaient déjà toute la donnée nécessaire
+côté serveur (entité + endpoint existants), seul le câblage Client manquait — même famille
+de travail que la Phase 2, pas une vraie Phase 3.
+
+### 35.2 Ce qui s'est avéré solo-faisable (aucun endpoint nouveau)
+
+- **Présence aujourd'hui** + **absences en attente de justification** : `GET /api/presences`
+  et `Presence` existaient déjà et étaient déjà synchronisés (`LocalPresenceRepository`,
+  `ServicePresencesLocal` déjà en place, juste jamais consommés par ce ViewModel).
+- **Bulletins générés** : réutilise `LocalBulletinRepository` (§33) + `IPeriodeNotationRepository`
+  (déjà là, `EnCours` déjà exposé) — trouve la période active, compte les élèves distincts
+  avec un bulletin sur cette période, sur le total d'élèves actifs.
+- **Évolution des inscriptions** + **delta "+N cette semaine"** : `Inscription.DateCreation`
+  (héritée d'`EntiteBase`) sert de date d'inscription — jamais restituée par
+  `InscriptionApiDto` jusqu'ici. Champ ajouté en fin de record (`DateTime? DateCreation = null`,
+  même convention que Sexe/DateNaissance sur EleveApiDto, 2026-09-20), peuplé uniquement par
+  `ServiceInscriptionsLocal` — `ServiceInscriptions` (HTTP) ne le peuple pas encore côté serveur
+  (`InscriptionDto` applicatif ne l'expose pas), sans impact puisque le client tourne toujours
+  en local-first (EnregistrementServices n'enregistre que les `*Local`). Courbe = cumul du
+  nombre d'inscriptions (tous statuts) par semaine sur 6 points — approximation assumée et
+  documentée en tête de ViewModel, pas un décompte d'élèves actifs distincts à l'instant T.
+- **Activité récente** : `JournalAudit` existait déjà côté serveur, déjà dans
+  `EntitesSynchronisables`, mais aucun `LocalJournalAuditRepository` ni `ServiceJournalAuditLocal`
+  n'existaient — créés en reproduisant exactement la jointure de `ObtenirJournalAuditHandler`
+  (Application) : lecture locale de `JournalAudit` + `Utilisateur`, résolution du nom par
+  dictionnaire, "Utilisateur inconnu" en repli. Bénéfice collatéral : `JournalAuditViewModel`
+  (écran Paramètres › Journal d'audit) tournait encore en HTTP dur (`new ServiceJournalAudit()`
+  dans son constructeur sans paramètre) — corrigé pour résoudre via `ConteneurApplication`,
+  donc cet écran aussi fonctionne maintenant hors ligne.
+- Plus de dot coloré par catégorie sur "Activité récente" (is-success/is-warn de la maquette) :
+  aucun signal fiable dans `JournalAudit` pour le déduire honnêtement, dot neutre partout.
+  Item "Attention requise" 1 (paiements) : la phrase "de plus de 30 jours" et "le blocage du
+  bulletin s'applique automatiquement" de la maquette ont été retirées — non vérifiées comme
+  vraies dans le domaine, remplacées par une formulation qui ne dit que ce qui est calculé.
+
+### 35.3 Le seul point qui reste réellement bloqué sur Sidikou
+
+**Paiements en retard** (`NombreEnRetard`/`TexteMontantEnRetard`) : `SyntheseFinanciereCalculateur.Calculer`
+(Application) ne compare jamais `Echeancier.Echeance` à aujourd'hui, donc
+`StatutPaiementEleve.EnRetard` n'est jamais produit — la donnée brute existe
+(`Echeancier.Echeance` est déjà en base), c'est un pur bug de logique dans une fonction
+statique. Le ViewModel affiche honnêtement 0 / "Aucun paiement en retard" tant que ce n'est
+pas corrigé côté Sidikou ; aucun changement de DTO n'est nécessaire (`SoldeRestant` déjà
+exposé) — demande transmise en conversation, pas encore faite par Sidikou à la fin de cette
+session.
+
+### 35.4 Fichiers concernés
+
+- Créés : `LocalJournalAuditRepository.cs` (Client.Data), `ServiceJournalAuditLocal.cs`
+  (Client.Services), `LocalJournalAuditRepositoryTests.cs`, `TableauDeBordViewModelTests.cs`
+  (7 tests).
+- Modifiés : `TableauDeBordViewModel.cs` (réécrit, 7 dépendances au lieu de 2),
+  `TableauDeBordView.axaml` (StatCards 2/3/4, courbe, 3 items Attention requise, Activité
+  récente convertie en `ItemsControl`), `ServiceInscriptions.cs` (`DateCreation` sur
+  `InscriptionApiDto`), `ServiceInscriptionsLocal.cs`, `JournalAuditViewModel.cs` (câblage DI),
+  `EnregistrementServices.cs` (`IJournalAuditRepository → ServiceJournalAuditLocal`).
+
+### 35.5 Résultat des tests
+
+- `LocalJournalAuditRepositoryTests` : 1/1.
+- `TableauDeBordViewModelTests` (nouveau) : 7/7.
+- Build `GenieSoft.Client` et `GenieSoft.Client.Data.Tests` : 0 erreur.
+- Suite complète `Client.Tests` : 535/536 (1 ignoré, préexistant, sans rapport avec ce lot).
+- Suite complète `Client.Data.Tests` : 167/167.
+
+### 35.6 État final
+
+- 6 des 7 éléments du Tableau de bord principal sont maintenant réels. Seul "Paiements en
+  retard" reste à 0 en attendant la correction de `SyntheseFinanciereCalculateur` par Sidikou.
+  Une fois ce correctif fait côté Application, aucun changement Client supplémentaire n'est
+  nécessaire — le StatCard et l'item "Attention requise" correspondant lisent déjà la vraie
+  donnée.
+- **Vérification interactive : non faite**, même réserve que tous les lots précédents.
+

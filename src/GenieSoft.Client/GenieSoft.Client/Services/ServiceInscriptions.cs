@@ -20,10 +20,14 @@ public enum StatutInscriptionApi
     Definitive,
 }
 
-/// <summary>Une inscription telle que renvoyée par GET /api/inscriptions (voir backend/README.md, section Inscriptions).</summary>
+/// <summary>Une inscription telle que renvoyée par GET /api/inscriptions (voir backend/README.md, section Inscriptions).
+/// DateCreation (trainante, défaut null) porte la date réelle d'inscription — jamais restituée par l'Api HTTP
+/// aujourd'hui (EleveDto/InscriptionDto d'Application ne l'exposent pas), seul ServiceInscriptionsLocal la peuple
+/// depuis Inscription.DateCreation (EntiteBase) : suffisant puisque le client tourne toujours en local-first
+/// (voir EnregistrementServices), mais à signaler à Sidikou si un jour le chemin HTTP redevient actif.</summary>
 public sealed record InscriptionApiDto(
     Guid Id, Guid EleveId, Guid AnneeScolaireId, Guid ClasseId,
-    TypeInscriptionApi TypeInscription, StatutInscriptionApi StatutInscription);
+    TypeInscriptionApi TypeInscription, StatutInscriptionApi StatutInscription, DateTime? DateCreation = null);
 
 /// <summary>Corps de la requête POST /api/inscriptions (voir backend/README.md, section Inscriptions).</summary>
 public sealed record CreerInscriptionApiRequest(Guid EleveId, Guid AnneeScolaireId, Guid ClasseId, TypeInscriptionApi TypeInscription);

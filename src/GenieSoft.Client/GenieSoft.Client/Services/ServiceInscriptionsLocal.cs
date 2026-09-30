@@ -21,7 +21,8 @@ public sealed class ServiceInscriptionsLocal : IInscriptionRepository
         var inscriptions = await repository.ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
         return inscriptions.Select(i => new InscriptionApiDto(
-            i.Id, i.EleveId, i.AnneeScolaireId, i.ClasseId, (TypeInscriptionApi)i.TypeInscription, (StatutInscriptionApi)i.StatutInscription)).ToList();
+            i.Id, i.EleveId, i.AnneeScolaireId, i.ClasseId, (TypeInscriptionApi)i.TypeInscription, (StatutInscriptionApi)i.StatutInscription,
+            i.DateCreation)).ToList();
     }
 
     public async Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct)

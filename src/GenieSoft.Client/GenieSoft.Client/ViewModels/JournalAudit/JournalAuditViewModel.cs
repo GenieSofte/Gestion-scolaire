@@ -5,8 +5,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.JournalAudit;
 
@@ -58,7 +60,7 @@ public partial class JournalAuditViewModel : ViewModelBase
     [RelayCommand]
     private void RetirerFiltreDate() => FiltreDateVisible = false;
 
-    public JournalAuditViewModel() : this(new ServiceJournalAudit())
+    public JournalAuditViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IJournalAuditRepository>())
     {
     }
 
