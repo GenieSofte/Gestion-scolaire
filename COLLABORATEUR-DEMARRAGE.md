@@ -478,6 +478,15 @@ date/heure réelle du commit. Le plus récent en premier.
   (fichiers hors de mon périmètre, non compilable dans ce sandbox net8.0
   seulement, XML bien formé confirmé sur les 5 fichiers).
 
+  **Complément suite à revue indépendante** (`70849c7`, même branche) : la
+  revue a trouvé un vrai trou — `Button.Transitions`/`Border.Transitions`
+  posés **directement sur l'instance** (voile + volet de consultation
+  d'`ElevesListeView.axaml`/`ClassesListeView.axaml`) échappent totalement
+  au correctif de base, une valeur locale XAML l'emportant toujours sur un
+  `Setter` de `ControlTheme`/`Style`. Corrigé (même traitement, `Transitions`
+  vide). Ces 2 fichiers sont dans mon périmètre habituel (Élèves/Classes),
+  pas une exception.
+
 - **2026-09-30** (`f98fe1b`, branche
   `worktree-fix-crash-navbar-transitions`) — Correctif urgent, signalé par
   l'utilisateur : clic sur un item de la sidebar (Élèves, Finances au
