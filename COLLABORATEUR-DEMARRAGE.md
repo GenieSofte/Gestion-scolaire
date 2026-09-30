@@ -459,6 +459,36 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-30** (`f98fe1b`, branche
+  `worktree-fix-crash-navbar-transitions`) — Correctif urgent, signalé par
+  l'utilisateur : clic sur un item de la sidebar (Élèves, Finances au
+  minimum) → délai puis, parfois, l'app entière se fermait
+  (`NullReferenceException` dans `Avalonia.Animation.TransitionInstance.
+  TimerTick`, stack trace fournie par l'utilisateur via `dotnet run`).
+  Cause : chaque clic de nav-item détruit et reconstruit tout l'`AppShell`
+  (comportement assumé, voir `AppShell.cs`), mais tous les `Button`
+  (dont les nav-items) ont une `Transitions` par défaut
+  (`Button.axaml:80-86`) qui démarre au clic — le bouton est détruit
+  avant la fin de cette transition, bug connu d'Avalonia (horloge
+  d'animation qui continue de tourner sur un Visual devenu nul),
+  exception hors de portée de tout `try/catch` applicatif. Correctif :
+  `Transitions` vide sur `Button.nav-item`
+  (`Resources/Controls/AppShellStyles.axaml`). **Fichier hors de mon
+  périmètre habituel** (`Resources/Controls/`, coquille de navigation
+  partagée, pas un écran Élèves/Classes/Finances/Paramètres) — corrigé
+  avec l'accord explicite de l'utilisateur vu la sévérité (crash complet
+  de l'app). Non vérifié par compilation réelle (sandbox limité au SDK
+  .NET 8) : XML bien formé confirmé, mécanisme de surcharge Style >
+  ControlTheme déjà utilisé juste à côté pour `:pointerover`/`.actif`. À
+  confirmer par un lancement réel avec des clics rapides répétés sur
+  plusieurs items de sidebar.
+
+  **Complément** (`41f94fa`, même branche) : revue indépendante a relevé
+  que `Button.sidebar-search` et `Button.org-switcher`, dans le même
+  fichier, vivent dans la même `AppShell` détruite au clic et héritent de
+  la même `Transitions` par défaut — même risque (survol juste avant un
+  clic de nav-item), même correctif appliqué aux deux.
+
 - **2026-09-30** (`e909f6c` + `069a3d8`, branche
   `worktree-verrouille-numero-agrement`) — À la demande de l'utilisateur
   (question de conception sur les champs établissement qui ne devraient
