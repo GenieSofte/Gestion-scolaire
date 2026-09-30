@@ -2917,3 +2917,86 @@ Sidikou — le point le plus sûr de la Phase 2 pour démarrer.
   trop longue) et confirmer qu'il apparaît bien sous l'onglet Quarantaine après 3 tentatives.
 - Non commité au moment de la rédaction de cette section — committé dans la foulée avec §31.
 
+## 33. LocalBulletinRepository : Documents et Bulletin fonctionnent enfin hors ligne (2026-09-30)
+
+### 33.1 Contexte
+
+Troisième point de la Phase 2 : `LocalBulletinRepository`, dernier morceau qui gardait l'écran Documents
+partiellement dépendant du réseau (§12.2, §24.3) et bloquait toute lecture de bulletin hors ligne
+(`Documents/BulletinViewModel.cs`, `Notes/NotesViewModel.cs`). Vérifié avant de commencer : `Bulletin`
+est déjà dans `EntitesSynchronisables`, déjà présent en base locale, et deux autres entités liées
+(`LigneBulletin`, `SyntheseBulletin`) le sont également — les trois tables existaient déjà, seuls les
+repositories de lecture manquaient.
+
+### 33.2 Décisions de conception
+
+- 3 repositories Local créés en miroir exact des 3 repositories serveur (`EfBulletinRepository`,
+  `EfLigneBulletinRepository`, `EfSyntheseBulletinRepository`) — même contrat `Domain.Interfaces`, même
+  comportement, patron déjà répété ~30 fois.
+- `ServiceBulletinsLocal.ObtenirBulletinsAsync` reproduit **exactement** la logique de regroupement
+  d'`ObtenirBulletinsHandler` (Application, serveur) : mêmes 3 filtres optionnels (classe/période/élève),
+  même `GroupBy`/`ToDictionary` pour associer lignes et synthèse à chaque bulletin — vérifié ligne à ligne
+  contre le handler serveur avant d'écrire, pas reconstruit de mémoire.
+- **Décision structurante, à documenter clairement** : `PublierBulletinAsync` est implémenté **localement**
+  (même patron que `ServiceEvaluationsLocal.SoumettreEvaluationAsync`/`ValiderEvaluationAsync` : charge
+  l'entité, appelle sa méthode de domaine `Bulletin.Publier()`, `SaveChangesAsync` qui met la mutation en
+  file d'attente Outbox) — publier est une simple transition d'état sur un bulletin déjà généré et déjà
+  connu du poste, aucun calcul d'agrégat requis. **`GenererBulletinsAsync` reste volontairement HTTP**,
+  délégué à une instance interne de `ServiceBulletins` : générer un bulletin calcule une moyenne de
+  classe et un rang, un agrégat qui a besoin des notes de **tous** les élèves de la classe — des notes
+  potentiellement saisies sur d'autres postes, jamais garanties synchronisées localement à cet instant.
+  Reproduire ce calcul côté client dupliquerait une logique métier qui doit garder une seule source de
+  vérité (le serveur). Décision tranchée seule (équipe pluridisciplinaire virtuelle), pas soumise à
+  validation — cohérence de principe avec la distinction déjà actée en §30.2 pour le gel SQLCipher
+  (traiter différemment une transition d'état locale et un calcul d'agrégat serveur).
+- 3 ViewModels consommateurs (`NotesViewModel`, `DocumentsViewModel`, `BulletinViewModel`) recâblés sur
+  le conteneur DI (`ConteneurApplication.Fournisseur.GetRequiredService<IBulletinRepository>()`) au lieu
+  de `new ServiceBulletins()` en dur — dernière dépendance HTTP directe de ces 3 écrans pour cette
+  interface, cohérent avec le reste du client depuis §23-26.
+
+### 33.3 Fichiers concernés
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client.Data/LocalBulletinRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Data/LocalLigneBulletinRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Data/LocalSyntheseBulletinRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Data.Tests/LocalBulletinRepositoryTests.cs` (2 tests)
+- `src/GenieSoft.Client/GenieSoft.Client.Data.Tests/LocalLigneBulletinRepositoryTests.cs` (1 test)
+- `src/GenieSoft.Client/GenieSoft.Client.Data.Tests/LocalSyntheseBulletinRepositoryTests.cs` (2 tests)
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceBulletinsLocal.cs`
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/Composition/EnregistrementServices.cs` (35e entrée)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Notes/NotesViewModel.cs`,
+  `Documents/DocumentsViewModel.cs` (+ commentaire de tête corrigé, obsolète depuis ce lot),
+  `Documents/BulletinViewModel.cs` — `new ServiceBulletins()` → résolution conteneur
+
+**Aucun test dédié à `ServiceBulletinsLocal` lui-même** : vérifié qu'aucun `Service*Local` composeur
+n'est jamais testé directement dans ce projet (`ServiceRecusLocal`, `ServiceEvaluationsLocal` compris,
+recherche exhaustive avant d'écrire) — leur correctness est couverte par les tests des `Local*Repository`
+qu'ils composent, convention existante respectée plutôt qu'une nouvelle inventée pour ce lot.
+
+### 33.4 Résultat des tests
+
+- `dotnet build src/GenieSoft.Client/GenieSoft.Client` : propre, 0 erreur, 0 avertissement (premier
+  essai).
+- Les 5 nouveaux tests `Local*BulletinRepositoryTests` : 5/5.
+- `Client.Tests` complet : **521 réussis / 0 échoué / 1 ignoré / 522 total** — identique au total de fin
+  de §32 (aucun nouveau test côté `Client.Tests`, seulement `Client.Data.Tests`), aucune régression sur
+  les 3 ViewModels recâblés.
+
+### 33.5 État final
+
+- Referme le 3e point de la Phase 2. Reste : 6 interfaces Local des écrans Fiche
+  (`AffectationEnseignant`, `CoefficientMatiere`, `DocumentEleve`, `EleveTuteur`, `Tuteur`,
+  `TypeDocument`) — même patron mécanique attendu, déjà tous dans le registre de synchro et déjà en base
+  locale (vérifié en §32.1). `DocumentEnseignant` reste hors périmètre (jamais intégré au registre de
+  synchro).
+- Documents fonctionne désormais hors ligne pour ses 8 sources en entier (aucune dépendance HTTP directe
+  restante sur cet écran). `BulletinViewModel` (impression/consultation d'un bulletin) et la publication
+  d'un bulletin depuis `NotesViewModel` fonctionnent hors ligne ; seule la génération initiale d'un
+  bulletin reste — et doit rester — en ligne.
+- **Vérification interactive : non faite**, même réserve que tous les lots précédents. À faire
+  manuellement : consulter un bulletin déjà généré réseau coupé, publier un bulletin réseau coupé et
+  confirmer qu'il remonte au serveur au retour réseau (via l'Outbox, comme une note ou une évaluation).
+

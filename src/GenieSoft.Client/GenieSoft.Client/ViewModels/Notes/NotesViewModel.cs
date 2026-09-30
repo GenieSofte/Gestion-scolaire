@@ -162,7 +162,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation
     public NotesViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), new ServiceAffectationsEnseignants(),
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<INoteRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<ITypeEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(), new ServiceBulletins(), new ServiceSynthesesPeriode())
+               ConteneurApplication.Fournisseur.GetRequiredService<ITypeEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IBulletinRepository>(), new ServiceSynthesesPeriode())
     {
     }
 
