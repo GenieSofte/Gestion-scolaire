@@ -459,6 +459,104 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-30** (`024b7f3`, même branche) — Bug signalé par l'utilisateur,
+  précisé après clarification (« Documents » ou « Finances » ?) : l'onglet
+  **Finances** de la fiche élève restait 100% démonstratif (3 "Versement X
+  sur 3" codés en dur, "Voir le reçu" affiché sans jamais naviguer nulle
+  part). `VersementLigne.AvecRecu` (bool) remplacé par un vrai `RecuId`
+  (`Guid?`, calculé), `ConstruireVersements` construit chaque ligne depuis
+  les vrais échéanciers + `IPaiementRepository` (ajouté) : échéancier soldé
+  → "Réglé le {date du dernier paiement}" + reçu de ce paiement ;
+  échéancier non soldé → badge "À venir" + échéance. Nouvelle commande
+  `VoirRecuCommand` : `ContexteRecu.Prochain` + navigation "recu", **même
+  patron exact que `FinancesViewModel.VoirRecuCommand`**. En-tête de
+  l'onglet recablé sur les mêmes propriétés que la carte "Situation
+  financière" (`1b373d7` ci-dessous) — une seule source de vérité entre les
+  deux emplacements. 4 tests mis à jour/ajoutés, dont un qui vérifie que
+  `VoirRecuCommand` navigue réellement. Non vérifiable par compilation
+  (sandbox .NET 8 seulement) — à confirmer par un vrai lancement.
+
+- **2026-09-30** (`1b373d7`, même branche) — Bug signalé par l'utilisateur :
+  la carte "Situation financière" de la fiche élève affichait les mêmes
+  chiffres codés en dur pour tous les élèves (déjà documenté comme
+  démonstratif dans le commentaire de tête d'`ElevesFicheViewModel`, jamais
+  corrigé depuis). Câblée sur les échéanciers réels (`GET /api/echeanciers`,
+  filtré par `EleveId`, même repository que `FinancesViewModel`) : montant
+  dû, barre de progression réelle (réutilise le converter
+  `PourcentageEnColonneProgression` déjà utilisé par
+  `ClassesListeView`/`StatistiquesView`), résumé de règlement, prochaine
+  échéance, statut (mêmes seuils que `PaiementLigne.Statut`, à garder
+  synchronisé). État vide ajouté (aucun échéancier). `Mode=OneWay`
+  d'emblée sur les 2 nouveaux `Run` liés. 3 nouveaux tests (état vide,
+  calcul complet, preuve directe que deux élèves différents affichent
+  maintenant des valeurs différentes). Non vérifiable par compilation
+  (sandbox .NET 8 seulement) — à confirmer par un vrai lancement.
+
+- **2026-09-30** (`e53db44`, même branche) — Préventif, sur demande
+  explicite de l'utilisateur, suite à la revue indépendante de `f8cc3e3`
+  ci-dessous : le même motif à risque (`<Run Text="{Binding ...}">` sans
+  `Mode` explicite) existe aussi dans `ClassesFicheView.axaml`
+  (`CycleAffiche`/`EffectifAffiche`/`SalleAffichee`, 3 `Run`) et
+  `ElevesFicheView.axaml` (`MatriculeAffiche`/`ClasseAffichee`, 2 `Run`) —
+  ces 2 fichiers sont dans mon périmètre habituel (Classes/Élèves). Même
+  correctif (`Mode=OneWay`), avant qu'un vrai plantage ne se produise sur
+  ces écrans. **5 autres fichiers signalés par la revue restent hors de ce
+  correctif** (hors de mon périmètre) : `TableauDeBordEnseignantView.axaml`,
+  `RecuView.axaml`, `CertificatView.axaml`, `PortailParentView.axaml`,
+  `PortailEleveView.axaml` — à signaler au collègue, même motif latent.
+
+- **2026-09-30** (`f8cc3e3`, branche `worktree-fix-boucle-tableau-bord`,
+  base `integration/fusion-2026-09-22` @ `95feb0a`) — Bug **différent** des
+  correctifs de transition ci-dessous : plantage systématique juste après
+  une connexion réussie, en arrivant sur le Tableau de bord (stack trace
+  fournie par l'utilisateur). Cause : `Avalonia.Data.Core.
+  BindingExpression.WriteValueToSource` en boucle infinie jusqu'au
+  débordement de pile — 5 `<Run Text="{Binding ..., StringFormat=...}">`
+  dans `TableauDeBordView.axaml` sans `Mode` explicite ; `Run.Text` se
+  comporte en liaison bidirectionnelle par défaut dans cette version
+  d'Avalonia, et la cascade d'héritage de propriétés déclenchée par
+  `InlineCollection.Add` (quand le `Run` rejoint l'arbre logique) écrit la
+  valeur déjà formatée ("42 élèves") en retour vers la propriété source
+  (un `int`), ce qui notifie un changement, relit, réécrit — boucle
+  infinie. Correctif : `Mode=OneWay` explicite sur les 5 bindings.
+  **`TableauDeBordView.axaml` n'est ni mon périmètre habituel
+  (Élèves/Classes/Finances/Paramètres) ni une exception déjà accordée** —
+  c'est du code neuf du collègue (Tableau de bord), jamais encore fusionné
+  dans `main` à cette date. Corrigé avec l'accord explicite de
+  l'utilisateur vu la sévérité (bloque tout accès à l'app après
+  connexion). Non vérifiable par compilation (sandbox .NET 8 seulement) ni
+  par test automatisé (comportement du moteur de binding Avalonia au
+  runtime, pas une logique métier testable via les ViewModels) — XML bien
+  formé confirmé, à valider par un vrai lancement.
+
+- **2026-09-30** (`1de7769`, branche
+  `worktree-fix-crash-navbar-transitions-v2`) — Le correctif précédent
+  (`f98fe1b`/`41f94fa`, entrée juste en dessous) **était insuffisant** :
+  l'utilisateur a reproduit un second crash réel identique en cliquant
+  "Élèves" juste après avoir visité Paramètres (stack trace à l'identique,
+  cette fois via `TextBox`). Correctif cette fois à la source : `Transitions`
+  vide directement dans chaque `ControlTheme` partagé (plus de 3
+  boutons précis mais TOUS les `Button` de l'app, `TextBox`, `ComboBox`,
+  `ToggleSwitch`, `Button.skip-link`) — `Button.axaml`, `Champs.axaml`,
+  `Selection.axaml`, `Utilitaires.axaml`. Les 3 surcharges devenues
+  redondantes dans `AppShellStyles.axaml` (correctif précédent) retirées.
+  **Risque résiduel connu et délibérément non traité** : quelques
+  transitions locales à des écrans de liste précis (ex.
+  `Border.row-actions` d'`ElevesListeView.axaml`), surface de déclenchement
+  beaucoup plus étroite — à corriger en suivi si un crash concret les
+  implique. Même avertissement de vérification que le correctif précédent
+  (fichiers hors de mon périmètre, non compilable dans ce sandbox net8.0
+  seulement, XML bien formé confirmé sur les 5 fichiers).
+
+  **Complément suite à revue indépendante** (`70849c7`, même branche) : la
+  revue a trouvé un vrai trou — `Button.Transitions`/`Border.Transitions`
+  posés **directement sur l'instance** (voile + volet de consultation
+  d'`ElevesListeView.axaml`/`ClassesListeView.axaml`) échappent totalement
+  au correctif de base, une valeur locale XAML l'emportant toujours sur un
+  `Setter` de `ControlTheme`/`Style`. Corrigé (même traitement, `Transitions`
+  vide). Ces 2 fichiers sont dans mon périmètre habituel (Élèves/Classes),
+  pas une exception.
+
 - **2026-09-30** (`f98fe1b`, branche
   `worktree-fix-crash-navbar-transitions`) — Correctif urgent, signalé par
   l'utilisateur : clic sur un item de la sidebar (Élèves, Finances au

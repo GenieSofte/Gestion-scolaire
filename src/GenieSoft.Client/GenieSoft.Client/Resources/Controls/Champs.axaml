@@ -111,10 +111,12 @@
         </FocusAdornerTemplate>
       </Setter.Value>
     </Setter>
+    <!-- Transitions désactivées (2026-09-30, crash confirmé en production :
+         clic sur un nav-item de la sidebar pendant qu'un TextBox de
+         Paramètres transitionnait encore — voir le commentaire détaillé sur
+         la même désactivation dans Button.axaml). -->
     <Setter Property="Transitions">
-      <Transitions>
-        <BrushTransition Property="BorderBrush" Duration="{DynamicResource DurationFast}" Easing="{DynamicResource EaseStandard}" />
-      </Transitions>
+      <Transitions />
     </Setter>
     <Setter Property="Template">
       <ControlTemplate>
@@ -206,10 +208,9 @@
         </FocusAdornerTemplate>
       </Setter.Value>
     </Setter>
+    <!-- Transitions désactivées, même raison que TextBox ci-dessus. -->
     <Setter Property="Transitions">
-      <Transitions>
-        <BrushTransition Property="BorderBrush" Duration="{DynamicResource DurationFast}" Easing="{DynamicResource EaseStandard}" />
-      </Transitions>
+      <Transitions />
     </Setter>
     <Setter Property="Template">
       <ControlTemplate>

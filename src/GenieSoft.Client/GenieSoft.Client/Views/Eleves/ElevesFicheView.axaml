@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:conv="using:GenieSoft.Client.Converters"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Eleves"
              x:Class="GenieSoft.Client.Views.Eleves.ElevesFicheView"
              x:DataType="vm:ElevesFicheViewModel">
@@ -13,6 +14,14 @@
   <UserControl.DataContext>
     <vm:ElevesFicheViewModel />
   </UserControl.DataContext>
+
+  <UserControl.Resources>
+    <!-- Voir le commentaire de tête de ProgressionConverters.cs — même
+         instance partagée que ClassesListeView.axaml/StatistiquesView.axaml,
+         nécessaire depuis que "Situation financière" affiche un pourcentage
+         réel par élève (2026-09-30) plutôt qu'un ratio "66*,34*" en dur. -->
+    <conv:PourcentageEnColonneProgression x:Key="PourcentageEnColonneProgression" />
+  </UserControl.Resources>
 
   <ScrollViewer>
     <!-- Contrairement à .page d'origine (largeur maximale ContentMax,
@@ -79,10 +88,15 @@
                  affichée en toutes lettres dans "Informations
                  personnelles" plus bas, pas besoin d'un second calcul dérivé
                  dans l'en-tête). -->
+            <!-- Mode=OneWay explicite sur les 2 Run liés (2026-09-30) :
+                 meme classe de plantage que TableauDeBordView.axaml
+                 (StackOverflowException, boucle WriteValueToSource au
+                 rattachement du Run a l'arbre logique), texte
+                 d'affichage pur, jamais modifiable par l'utilisateur. -->
             <TextBlock Classes="small">
-              <Run Text="{Binding MatriculeAffiche}" />
+              <Run Text="{Binding MatriculeAffiche, Mode=OneWay}" />
               <Run Text=" · " />
-              <Run Text="{Binding ClasseAffichee}" />
+              <Run Text="{Binding ClasseAffichee, Mode=OneWay}" />
             </TextBlock>
           </StackPanel>
 
@@ -399,50 +413,20 @@
               <!-- .fiche-side (:645). -->
               <StackPanel Grid.Column="1" Spacing="{DynamicResource Space4}">
 
-                <!-- "Situation financière" (:175-186). -->
+                <!-- "Situation financière" (:175-186). Câblée sur les
+                     échéanciers réels (GET /api/echeanciers, croisés par
+                     EleveId — voir ElevesFicheViewModel.AppliquerSituationFinanciere)
+                     le 2026-09-30 : signalée par l'utilisateur comme
+                     statique (mêmes chiffres pour tous les élèves). -->
                 <Border Classes="card card-pad">
                   <StackPanel>
                     <TextBlock Classes="card-title" Text="Situation financière" />
 
-                    <!-- .side-stat (design-system.css:661, margin-top:space-2,
-                         align-items:baseline -> VerticalAlignment="Bottom",
-                         approximation usuelle pour du texte de tailles
-                         différentes, voir le brief). -->
-                    <Grid ColumnDefinitions="*,Auto">
-                      <Grid.Margin>
-                        <Binding RelativeSource="{RelativeSource Self}"
-                                 Converter="{StaticResource RessourceEnMargeHaute}"
-                                 ConverterParameter="Space2" />
-                      </Grid.Margin>
-                      <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Bottom">
-                        <TextBlock Classes="stat" Text="180 000" />
-                        <TextBlock Classes="small" Text=" FCFA / an" VerticalAlignment="Bottom" />
-                      </StackPanel>
-                      <controls:Badge Grid.Column="1" Classes="success" Content="À jour" VerticalAlignment="Center" />
-                    </Grid>
-
-                    <!-- .progress-track/.progress-fill (design-system.css:662-663).
-                         margin:space-3 0 space-2 (CSS) reporté en Margin haut
-                         Space3 ici + Margin haut Space2 sur le texte-xs qui
-                         suit (aucun converter n'assemble top≠bottom en une
-                         seule fois ; Avalonia ne collationne de toute façon
-                         jamais les marges verticales comme CSS, donc répartir
-                         le même espace total entre les deux éléments voisins
-                         produit un rendu identique). Largeur du remplissage
-                         posée par deux colonnes proportionnées (66/34), comme
-                         suggéré par le brief : pas de jeton pour un
-                         pourcentage d'instance. -->
-                    <Border Height="6" CornerRadius="{DynamicResource RadiusPill}" Background="{DynamicResource SurfaceSunkenBrush}" ClipToBounds="True">
-                      <Border.Margin>
-                        <Binding RelativeSource="{RelativeSource Self}"
-                                 Converter="{StaticResource RessourceEnMargeHaute}"
-                                 ConverterParameter="Space3" />
-                      </Border.Margin>
-                      <Grid ColumnDefinitions="66*,34*">
-                        <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
-                      </Grid>
-                    </Border>
-                    <TextBlock Classes="xs" Text="120 000 FCFA réglés sur 180 000 FCFA · 2 versements sur 3">
+                    <!-- Élève sans aucun échéancier assigné : même
+                         convention d'état vide que la carte "Documents"
+                         juste en dessous. -->
+                    <TextBlock Classes="xs muted" Text="Aucun échéancier enregistré pour cet élève."
+                               IsVisible="{Binding AucuneSituationFinanciere}">
                       <TextBlock.Margin>
                         <Binding RelativeSource="{RelativeSource Self}"
                                  Converter="{StaticResource RessourceEnMargeHaute}"
@@ -450,22 +434,84 @@
                       </TextBlock.Margin>
                     </TextBlock>
 
-                    <!-- .side-divider (design-system.css:664, margin:space-4 0,
-                         symétrique -> RessourceEnMargeVerticale, seul
-                         converter qui pose la même valeur en haut ET en bas). -->
-                    <Border Height="1" Background="{DynamicResource LineBrush}">
-                      <Border.Margin>
-                        <Binding RelativeSource="{RelativeSource Self}"
-                                 Converter="{StaticResource RessourceEnMargeVerticale}"
-                                 ConverterParameter="Space4" />
-                      </Border.Margin>
-                    </Border>
+                    <StackPanel IsVisible="{Binding !AucuneSituationFinanciere}">
+                      <!-- .side-stat (design-system.css:661, margin-top:space-2,
+                           align-items:baseline -> VerticalAlignment="Bottom",
+                           approximation usuelle pour du texte de tailles
+                           différentes, voir le brief). -->
+                      <Grid ColumnDefinitions="*,Auto">
+                        <Grid.Margin>
+                          <Binding RelativeSource="{RelativeSource Self}"
+                                   Converter="{StaticResource RessourceEnMargeHaute}"
+                                   ConverterParameter="Space2" />
+                        </Grid.Margin>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Bottom">
+                          <TextBlock Classes="stat" Text="{Binding MontantDuAnnuelAffiche}" />
+                          <TextBlock Classes="small" Text=" FCFA / an" VerticalAlignment="Bottom" />
+                        </StackPanel>
+                        <controls:Badge Grid.Column="1" VerticalAlignment="Center"
+                                        Classes.success="{Binding EstFinancesAJour}"
+                                        Classes.warn="{Binding EstFinancesEnRetard}"
+                                        Classes.danger="{Binding EstFinancesImpaye}"
+                                        Content="{Binding StatutFinancierLibelle}" />
+                      </Grid>
 
-                    <TextBlock Classes="small" Text="Prochaine échéance" />
-                    <TextBlock Classes="body">
-                      <Run Text="60 000 FCFA" FontWeight="{DynamicResource WeightSemibold}" />
-                      <Run Text=" — 15 décembre 2026" />
-                    </TextBlock>
+                      <!-- .progress-track/.progress-fill (design-system.css:662-663).
+                           margin:space-3 0 space-2 (CSS) reporté en Margin haut
+                           Space3 ici + Margin haut Space2 sur le texte-xs qui
+                           suit (aucun converter n'assemble top≠bottom en une
+                           seule fois ; Avalonia ne collationne de toute façon
+                           jamais les marges verticales comme CSS, donc répartir
+                           le même espace total entre les deux éléments voisins
+                           produit un rendu identique). Largeur du remplissage
+                           posée par PourcentageEnColonneProgression (même
+                           converter que ClassesListeView/StatistiquesView) :
+                           pourcentage RÉEL par élève, plus le "66*,34*" en
+                           dur d'avant ce câblage. -->
+                      <Border Height="6" CornerRadius="{DynamicResource RadiusPill}" Background="{DynamicResource SurfaceSunkenBrush}" ClipToBounds="True">
+                        <Border.Margin>
+                          <Binding RelativeSource="{RelativeSource Self}"
+                                   Converter="{StaticResource RessourceEnMargeHaute}"
+                                   ConverterParameter="Space3" />
+                        </Border.Margin>
+                        <Grid>
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{Binding PourcentagePaye, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=remplissage}" />
+                            <ColumnDefinition Width="{Binding PourcentagePaye, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=reste}" />
+                          </Grid.ColumnDefinitions>
+                          <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
+                        </Grid>
+                      </Border>
+                      <TextBlock Classes="xs" Text="{Binding TexteResumePaiement}">
+                        <TextBlock.Margin>
+                          <Binding RelativeSource="{RelativeSource Self}"
+                                   Converter="{StaticResource RessourceEnMargeHaute}"
+                                   ConverterParameter="Space2" />
+                        </TextBlock.Margin>
+                      </TextBlock>
+
+                      <!-- .side-divider (design-system.css:664, margin:space-4 0,
+                           symétrique -> RessourceEnMargeVerticale, seul
+                           converter qui pose la même valeur en haut ET en bas). -->
+                      <Border Height="1" Background="{DynamicResource LineBrush}">
+                        <Border.Margin>
+                          <Binding RelativeSource="{RelativeSource Self}"
+                                   Converter="{StaticResource RessourceEnMargeVerticale}"
+                                   ConverterParameter="Space4" />
+                        </Border.Margin>
+                      </Border>
+
+                      <TextBlock Classes="small" Text="Prochaine échéance" />
+                      <!-- Mode=OneWay explicite (2026-09-30) sur les 2 Run
+                           liés : même classe de plantage que
+                           TableauDeBordView.axaml (StackOverflowException,
+                           boucle WriteValueToSource au rattachement du Run
+                           à l'arbre logique). -->
+                      <TextBlock Classes="body">
+                        <Run Text="{Binding MontantProchaineEcheanceAffiche, Mode=OneWay}" FontWeight="{DynamicResource WeightSemibold}" />
+                        <Run Text="{Binding TexteProchaineEcheanceSuffixe, Mode=OneWay}" />
+                      </TextBlock>
+                    </StackPanel>
                   </StackPanel>
                 </Border>
 
@@ -755,7 +801,12 @@
             </Border>
           </TabItem>
 
-          <!-- data-tab-panel="finances" (eleves-fiche.html:274-311). -->
+          <!-- data-tab-panel="finances" (eleves-fiche.html:274-311). En-tête
+               (stat + badge + barre) câblé sur les MÊMES propriétés que la
+               carte "Situation financière" de la vue d'ensemble
+               (ElevesFicheViewModel.AppliquerSituationFinanciere) : une
+               seule source de vérité, jamais deux calculs qui pourraient
+               diverger entre les deux emplacements. -->
           <TabItem Header="Finances">
             <Border Classes="card card-pad">
               <StackPanel>
@@ -768,10 +819,17 @@
                              ConverterParameter="Space2" />
                   </Grid.Margin>
                   <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Bottom">
-                    <TextBlock Classes="stat" Text="120 000" />
-                    <TextBlock Classes="small" Text=" FCFA réglés sur 180 000" VerticalAlignment="Bottom" />
+                    <TextBlock Classes="stat" Text="{Binding MontantPayeAnnuelAffiche}" />
+                    <TextBlock Classes="small" VerticalAlignment="Bottom">
+                      <Run Text=" FCFA réglés sur " />
+                      <Run Text="{Binding MontantDuAnnuelAffiche, Mode=OneWay}" />
+                    </TextBlock>
                   </StackPanel>
-                  <controls:Badge Grid.Column="1" Classes="success" Content="À jour" VerticalAlignment="Center" />
+                  <controls:Badge Grid.Column="1" VerticalAlignment="Center"
+                                  Classes.success="{Binding EstFinancesAJour}"
+                                  Classes.warn="{Binding EstFinancesEnRetard}"
+                                  Classes.danger="{Binding EstFinancesImpaye}"
+                                  Content="{Binding StatutFinancierLibelle}" />
                 </Grid>
 
                 <!-- Pas de side-divider ni de texte d'échéance ici : le HTML
@@ -783,17 +841,31 @@
                              Converter="{StaticResource RessourceEnMargeHaute}"
                              ConverterParameter="Space3" />
                   </Border.Margin>
-                  <Grid ColumnDefinitions="66*,34*">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="{Binding PourcentagePaye, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=remplissage}" />
+                      <ColumnDefinition Width="{Binding PourcentagePaye, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=reste}" />
+                    </Grid.ColumnDefinitions>
                     <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
                   </Grid>
                 </Border>
+
+                <TextBlock Classes="xs muted" Text="Aucun échéancier enregistré pour cet élève."
+                           IsVisible="{Binding AucuneSituationFinanciere}">
+                  <TextBlock.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space4" />
+                  </TextBlock.Margin>
+                </TextBlock>
 
                 <!-- .table-scroll style="margin-top:space-4" (:282). -->
                 <Border Background="{DynamicResource SurfaceBrush}"
                         BorderBrush="{DynamicResource LineBrush}"
                         BorderThickness="1"
                         CornerRadius="{DynamicResource RadiusCard}"
-                        ClipToBounds="True">
+                        ClipToBounds="True"
+                        IsVisible="{Binding !AucuneSituationFinanciere}">
                   <Border.Margin>
                     <Binding RelativeSource="{RelativeSource Self}"
                              Converter="{StaticResource RessourceEnMargeHaute}"
@@ -849,7 +921,21 @@
                                   <TextBlock Text="{Binding StatutTexte}"
                                              IsVisible="{Binding StatutTexte, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                   <TextBlock Text="·" Foreground="{DynamicResource InkMutedBrush}" IsVisible="{Binding AvecRecu}" />
-                                  <TextBlock Text="Voir le reçu" Foreground="{DynamicResource Sage600Brush}" IsVisible="{Binding AvecRecu}" />
+                                  <!-- Button plutôt qu'un TextBlock nu
+                                       (2026-09-30, bug signalé par
+                                       l'utilisateur : "Voir le reçu"
+                                       restait affiché sans jamais rien
+                                       faire au clic, données de démo) —
+                                       chrome neutralisé (Padding=0,
+                                       Background transparent, Height=NaN)
+                                       pour garder le même rendu texte-lien
+                                       que l'ancien TextBlock. -->
+                                  <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0" Height="NaN"
+                                          IsVisible="{Binding AvecRecu}"
+                                          Command="{Binding $parent[UserControl].((vm:ElevesFicheViewModel)DataContext).VoirRecuCommand}"
+                                          CommandParameter="{Binding}">
+                                    <TextBlock Text="Voir le reçu" Foreground="{DynamicResource Sage600Brush}" />
+                                  </Button>
                                   <controls:Badge Classes="neutral" Content="À venir" IsVisible="{Binding AVenir}" />
                                   <TextBlock Text="{Binding Echeance}" IsVisible="{Binding AVenir}" />
                                 </StackPanel>
