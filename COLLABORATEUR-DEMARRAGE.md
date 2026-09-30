@@ -459,6 +459,23 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-30** (`2298057`, même branche) — **URGENT, build cassé en
+  production** : `024b7f3` (entrée juste en dessous) a changé la signature
+  de `VersementLigne` sans vérifier tous ses consommateurs dans le reste du
+  client — `CalculsPortail.cs` (domaine Portails, jamais touché par ce
+  commit, logique de portail parent en libre-service quasi identique à
+  celle que je venais d'écrire) construisait encore `VersementLigne` avec
+  l'ancien paramètre `AvecRecu`. Confirmé par l'utilisateur via `dotnet
+  run` (2 erreurs `CS1739`) **après avoir déjà mergé et poussé sur `main`
+  ET `integration/fusion-2026-09-22`**. Corrigé les 2 sites d'appel
+  concernés. Vérifié cette fois de façon exhaustive
+  (`grep -rn "new VersementLigne("` sur tout `src/GenieSoft.Client/`, pas
+  seulement le fichier édité) — leçon retenue pour tout futur changement de
+  signature d'un type partagé entre domaines. **Pas de revue indépendante
+  cette fois** (correctif mécanique de 2 lignes, urgence de build cassé en
+  prod, vérification exhaustive déjà faite) — à repasser en revue a
+  posteriori si besoin.
+
 - **2026-09-30** (`024b7f3`, même branche) — Bug signalé par l'utilisateur,
   précisé après clarification (« Documents » ou « Finances » ?) : l'onglet
   **Finances** de la fiche élève restait 100% démonstratif (3 "Versement X
