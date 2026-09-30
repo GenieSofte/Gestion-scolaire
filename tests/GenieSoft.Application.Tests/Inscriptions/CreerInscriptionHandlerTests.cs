@@ -15,9 +15,12 @@ public class CreerInscriptionHandlerTests
 
     private static (CreerInscriptionHandler handler, Mock<IInscriptionRepository> inscriptions) CreerHandler(
         Guid etablissementId, Guid eleveId, Guid anneeScolaireId, Guid classeId,
-        bool eleveTrouve = true, bool anneeScolaireTrouvee = true, bool classeTrouvee = true)
+        bool eleveTrouve = true, bool anneeScolaireTrouvee = true, bool classeTrouvee = true,
+        bool inscriptionExistanteDeja = false)
     {
         var inscriptions = new Mock<IInscriptionRepository>();
+        inscriptions.Setup(r => r.ExisteInscriptionPourAnneeAsync(eleveId, anneeScolaireId, etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(inscriptionExistanteDeja);
 
         var eleves = new Mock<IEleveRepository>();
         eleves.Setup(r => r.ObtenirParIdAsync(eleveId, etablissementId, It.IsAny<CancellationToken>()))
@@ -90,6 +93,19 @@ public class CreerInscriptionHandlerTests
         var (handler, inscriptions) = CreerHandler(etablissementId, eleveId, anneeScolaireId, classeId, classeTrouvee: false);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
+            new CreerInscriptionCommand(etablissementId, eleveId, anneeScolaireId, classeId, TypeInscription.Nouvelle),
+            CancellationToken.None));
+
+        inscriptions.Verify(r => r.Ajouter(It.IsAny<Inscription>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_leve_InscriptionDejaExistanteException_si_leleve_a_deja_une_inscription_pour_cette_annee()
+    {
+        var (etablissementId, eleveId, anneeScolaireId, classeId) = NouveauxIdentifiants();
+        var (handler, inscriptions) = CreerHandler(etablissementId, eleveId, anneeScolaireId, classeId, inscriptionExistanteDeja: true);
+
+        await Assert.ThrowsAsync<InscriptionDejaExistanteException>(() => handler.Handle(
             new CreerInscriptionCommand(etablissementId, eleveId, anneeScolaireId, classeId, TypeInscription.Nouvelle),
             CancellationToken.None));
 

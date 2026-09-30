@@ -41,6 +41,9 @@ public sealed class CreerInscriptionHandler : IRequestHandler<CreerInscriptionCo
         if (classe is null)
             throw new RessourceReferenceeIntrouvableException("classe");
 
+        if (await _inscriptions.ExisteInscriptionPourAnneeAsync(request.EleveId, request.AnneeScolaireId, request.EtablissementId, ct))
+            throw new InscriptionDejaExistanteException();
+
         var inscription = new Inscription(request.EtablissementId, request.EleveId, request.AnneeScolaireId, request.ClasseId, request.TypeInscription);
 
         _inscriptions.Ajouter(inscription);
