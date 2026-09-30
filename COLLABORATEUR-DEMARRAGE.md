@@ -459,6 +459,19 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-30** (`e53db44`, même branche) — Préventif, sur demande
+  explicite de l'utilisateur, suite à la revue indépendante de `f8cc3e3`
+  ci-dessous : le même motif à risque (`<Run Text="{Binding ...}">` sans
+  `Mode` explicite) existe aussi dans `ClassesFicheView.axaml`
+  (`CycleAffiche`/`EffectifAffiche`/`SalleAffichee`, 3 `Run`) et
+  `ElevesFicheView.axaml` (`MatriculeAffiche`/`ClasseAffichee`, 2 `Run`) —
+  ces 2 fichiers sont dans mon périmètre habituel (Classes/Élèves). Même
+  correctif (`Mode=OneWay`), avant qu'un vrai plantage ne se produise sur
+  ces écrans. **5 autres fichiers signalés par la revue restent hors de ce
+  correctif** (hors de mon périmètre) : `TableauDeBordEnseignantView.axaml`,
+  `RecuView.axaml`, `CertificatView.axaml`, `PortailParentView.axaml`,
+  `PortailEleveView.axaml` — à signaler au collègue, même motif latent.
+
 - **2026-09-30** (`f8cc3e3`, branche `worktree-fix-boucle-tableau-bord`,
   base `integration/fusion-2026-09-22` @ `95feb0a`) — Bug **différent** des
   correctifs de transition ci-dessous : plantage systématique juste après
