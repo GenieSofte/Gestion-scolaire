@@ -459,6 +459,22 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-30** (`6b3e8b0`, branche `worktree-fix-assigner-frais`) —
+  Corrige une vraie impasse sur Finances, trouvée en testant l'appli à la
+  main : "Assigner des frais" (créer le premier échéancier d'un élève)
+  n'existait QUE dans le menu "…" d'une ligne déjà existante du tableau —
+  or les lignes sont reconstruites uniquement à partir des échéanciers déjà
+  existants, donc un élève sans aucun échéancier n'a aucune ligne et donc
+  aucun moyen d'atteindre cette action pour la première fois, malgré le
+  message d'état vide qui promettait ce parcours. Nouveau
+  `AssignerFraisCommand` (bandeau d'en-tête + bouton direct dans l'état
+  vide) qui ouvre la même modale avec `eleveInitial=null` — le ComboBox
+  élève de la modale existait déjà et devient visible automatiquement dans
+  ce cas (`EleveModifiable`), aucune modification de la modale elle-même
+  nécessaire. Exception ponctuelle UI toujours en vigueur (section 3) : ce
+  commit touche `FinancesViewModel.cs`/`FinancesView.axaml`. Revue
+  indépendante : Approved sans réserve.
+
 - **2026-09-30** (`137bc39`, branche `worktree-fix-recherche-eleves`) —
   Corrige #8 (barre de recherche Élèves), resté hors périmètre du lot
   précédent. `ElevesListeViewModel.TermeRecherche` était déjà liée au
