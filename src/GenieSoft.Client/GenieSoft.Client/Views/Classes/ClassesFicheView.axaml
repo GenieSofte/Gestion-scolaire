@@ -72,12 +72,17 @@
               <TextBlock Classes="page-title" Text="{Binding NomAffiche}" VerticalAlignment="Center" />
               <controls:Badge Classes="neutral" Content="{Binding TypeAffiche}" VerticalAlignment="Center" />
             </StackPanel>
+            <!-- Mode=OneWay explicite sur les 3 Run liés (2026-09-30) :
+                 meme classe de plantage que TableauDeBordView.axaml
+                 (StackOverflowException, boucle WriteValueToSource au
+                 rattachement du Run a l'arbre logique), texte
+                 d'affichage pur, jamais modifiable par l'utilisateur. -->
             <TextBlock Classes="small">
-              <Run Text="{Binding CycleAffiche}" />
+              <Run Text="{Binding CycleAffiche, Mode=OneWay}" />
               <Run Text=" · " />
-              <Run Text="{Binding EffectifAffiche}" />
+              <Run Text="{Binding EffectifAffiche, Mode=OneWay}" />
               <Run Text=" · " />
-              <Run Text="{Binding SalleAffichee}" />
+              <Run Text="{Binding SalleAffichee, Mode=OneWay}" />
             </TextBlock>
           </StackPanel>
 

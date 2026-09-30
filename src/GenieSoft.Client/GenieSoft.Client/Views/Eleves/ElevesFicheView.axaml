@@ -79,10 +79,15 @@
                  affichée en toutes lettres dans "Informations
                  personnelles" plus bas, pas besoin d'un second calcul dérivé
                  dans l'en-tête). -->
+            <!-- Mode=OneWay explicite sur les 2 Run liés (2026-09-30) :
+                 meme classe de plantage que TableauDeBordView.axaml
+                 (StackOverflowException, boucle WriteValueToSource au
+                 rattachement du Run a l'arbre logique), texte
+                 d'affichage pur, jamais modifiable par l'utilisateur. -->
             <TextBlock Classes="small">
-              <Run Text="{Binding MatriculeAffiche}" />
+              <Run Text="{Binding MatriculeAffiche, Mode=OneWay}" />
               <Run Text=" · " />
-              <Run Text="{Binding ClasseAffichee}" />
+              <Run Text="{Binding ClasseAffichee, Mode=OneWay}" />
             </TextBlock>
           </StackPanel>
 
