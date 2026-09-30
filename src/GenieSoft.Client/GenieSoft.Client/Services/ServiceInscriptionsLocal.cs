@@ -7,6 +7,7 @@ using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.Services;
 
@@ -27,6 +28,10 @@ public sealed class ServiceInscriptionsLocal : IInscriptionRepository
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalInscriptionRepository(contexte);
+
+        if (await repository.ExisteInscriptionPourAnneeAsync(requete.EleveId, requete.AnneeScolaireId, ConfigurationClient.Actuelle.EtablissementId, ct))
+            throw new DomainException("Cet élève a déjà une inscription pour cette année scolaire.");
+
         var inscription = new Inscription(
             ConfigurationClient.Actuelle.EtablissementId,
             requete.EleveId, requete.AnneeScolaireId, requete.ClasseId, (TypeInscription)requete.TypeInscription);

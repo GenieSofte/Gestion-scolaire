@@ -80,6 +80,50 @@ deux.
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
+**EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
+j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
+l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
+Branche `worktree-bugs-eleves-1-a-6`. Statut par point :
+
+- **#1 (Fiche Élève : adresse "Quartier Boukoki" figée)** et **#7 (Situation
+  financière/Historique de scolarité figés)** : PAS corrigés — ce n'est pas
+  un oubli, c'est documenté de longue date dans le commentaire de tête
+  d'`ElevesFicheViewModel.cs` ("Eleve ne porte aucun de ces champs côté
+  backend"). Sidikou a choisi de laisser tel quel pour l'instant plutôt que
+  d'ouvrir un vrai chantier (ajout de champs à `Eleve`, migration, sync).
+  "Tuteur absent" (reste de #1) fonctionne déjà correctement (vrai état vide
+  relié aux vraies données).
+- **#2 (Fiche Classe : niveau "3ème" figé, affichait le mauvais niveau)** :
+  corrigé (commit `c51e175`). `ClasseCarte` gagne `NiveauClasseId`,
+  `ClassesFicheViewModel` résout le vrai niveau/année via
+  `INiveauClasseRepository`/`IAnneeScolaireRepository`.
+- **#3 (grille EDT partant de 7h au lieu de 8h)** : corrigé (commit
+  `176e6b1`), plancher `heureMin` était figé à 7h, jamais resserré.
+  **Seconde moitié non résolue** : "la matière n'est visible que sur la
+  dernière heure d'un créneau de plusieurs heures d'affilée" (confirmé par
+  Sidikou : un seul créneau, pas plusieurs créneaux consécutifs). Vérifié en
+  lecture de code (calcul de Height, alignement du StackPanel dans le bloc,
+  ordre des calques Reperes/blocs) sans trouver de cause certaine — aucun
+  outil GUI disponible dans ce sandbox pour vérifier le rendu réel. À
+  reproduire avec toi ou le collègue devant l'écran.
+- **#4 (crash à l'ouverture du journal d'audit)** : PAS corrigé, mis de côté
+  sur décision de Sidikou. Ce n'est PAS un bug de notre code : la trace
+  complète est entièrement interne à Avalonia (aucune ligne du projet) —
+  voir le journal ci-dessous pour la trace complète et l'analyse.
+- **#5 (bouton "Inscrire un élève" caché dans le menu "…")** : corrigé
+  (commit `7919cc2`), sorti en bouton visible à côté de "Nouvel élève".
+- **#6 (élève inscriptible plusieurs fois)** : corrigé (commit `4082c8f`),
+  `CreerInscriptionHandler`/`ServiceInscriptionsLocal` vérifient maintenant
+  qu'aucune inscription n'existe déjà pour ce couple (élève, année scolaire).
+- **#8 (barre de recherche Élèves) et #9 (impossible de désactiver un
+  élève)** : hors du périmètre choisi par Sidikou pour ce lot (il a dit
+  "1 à 6"), pas traités. #9 n'est probablement pas un bug : aucun statut de
+  code "INACTIF" n'existe encore sur cette base fraîchement re-seedée — il
+  suffit d'en créer un comme les autres.
+
+Ça reste une exception ponctuelle : je repasse sur données/synchro
+uniquement après ce lot, sauf nouvel accord explicite.
+
 État actuel : l'étape 6 de la feuille de route de synchronisation
 offline-first est découpée en 3 sous-projets indépendants. Le sous-projet 1
 (journaliser les écritures serveur) est **terminé et fusionné**. Le
@@ -240,6 +284,46 @@ d'une ligne par ViewModel (`new ServiceX()` → `new ServiceXLocal()`),
 détaillé dans l'entrée de journal. Tant que ce recâblage n'est pas fait,
 ces écrans restent HTTP-only en pratique.
 
+**Chantier "chiffrement SQLite local" (SQLCipher) : abandonné de mon côté
+(2026-09-29), aucun code fusionné.** Je l'avais démarré (spec approuvée,
+plan écrit) quand tu m'as prévenu que tu avais commencé la même chose en
+parallèle — arrêté immédiatement, worktree jeté. Tu l'as terminé de ton
+côté (`RAPPORT.md` §28), avec une approche différente et plus aboutie que
+la mienne (migration en place au lieu d'un renommage, clé protégée via
+`Microsoft.AspNetCore.DataProtection.Extensions`). La spec abandonnée
+(`docs/superpowers/specs/2026-09-28-chiffrement-sqlite-locale-design.md`)
+reste dans `main` comme trace historique seulement — aucune action
+attendue de ta part dessus.
+
+**Lot "pagination de `/api/sync/pull`" : terminé et fusionné dans `main`.**
+Détail complet en section 7 (entrées du 2026-09-29). Un nouveau poste qui
+tire des dizaines de milliers de changements en attente ne le fait plus
+en un seul appel HTTP (risque de timeout/mémoire signalé en `RAPPORT.md`
+§10.3) : le serveur pagine par 500, `MoteurSynchronisation` boucle côté
+client jusqu'à épuisement dans un même cycle de synchro. Touche
+`TirerChangementsHandler`, `EfChangementServeurRepository`,
+`TirerChangementsReponseDto` (nouveau champ `PlusDeChangements`, additif)
+et `MoteurSynchronisation.cs` — **aucun fichier UI, aucune migration**.
+
+**Deux bugs de fond trouvés et corrigés au passage (2026-09-29), sans
+lien direct avec la pagination elle-même mais dans les mêmes fichiers** :
+(1) `MoteurSynchronisation` pouvait boucler indéfiniment dans un cycle si
+le serveur renvoyait un jour `PlusDeChangements = true` sans faire
+progresser le curseur — inatteignable avec le serveur actuel, corrigé par
+prudence (garde explicite) ; (2) `PousserAsync` triait l'Outbox
+uniquement par horodatage, qui peut être identique pour plusieurs
+entités créées dans le même `SaveChanges` — un `Paiement` pouvait alors
+être poussé avant le `Recu` qu'il référence (rejet FK côté serveur,
+flake connu du test Finances). Corrigé en triant aussi par ordre de
+dépendance entre tables (`EntitesSynchronisables.ObtenirOrdre`, nouvelle
+méthode). En creusant ce même risque, 3 autres paires mal ordonnées dans
+`EntitesSynchronisables.Types` ont été corrigées, dont une exploitable
+par `AmorcerEtablissementHandler` en offline (`Etablissement` était
+déclaré après des dizaines d'entités qui le référencent). **Si tu ajoutes
+une entité à `EntitesSynchronisables.Types`, sa position compte
+maintenant** : elle doit venir après tout ce qu'elle référence par FK et
+avant tout ce qui la référence.
+
 **Autres lots possibles, pas démarrés** : Etats/Tableau de bord Enseignant
 (coquilles vides, à concevoir). Tout lot qui touche l'interface t'est
 annoncé avant démarrage.
@@ -375,6 +459,154 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-30** (`4082c8f`, `c51e175`, `7919cc2`, `176e6b1`, branche
+  `worktree-bugs-eleves-1-a-6`) — Lot de correctifs UI/données trouvés en
+  testant l'appli à la main sur le domaine Élèves (9 points, détail complet
+  et statut de chacun en section 3 ci-dessus, exception ponctuelle autorisée
+  par Sidikou). Corrigés : #6 doublons d'inscription (`4082c8f`), #2 niveau
+  de classe figé en dur (`c51e175`), #5 bouton "Inscrire" caché dans le menu
+  "…" (`7919cc2`), #3 plancher EDT à 7h au lieu de 8h (`176e6b1`, partiel).
+
+  **#4 (journal audit), laissé de côté sur décision de Sidikou — trace
+  complète pour qui reprend ce point plus tard :**
+  ```
+  Unhandled exception. System.NullReferenceException: Object reference not set to an instance of an object.
+     at Avalonia.Animation.TransitionInstance.TimerTick(TimeSpan t)
+     at Avalonia.Reactive.LightweightObservableBase`1.PublishNext(T value)
+     at Avalonia.Animation.ClockBase.Pulse(TimeSpan systemTime)
+     at Avalonia.Media.MediaContext.RenderCore()
+     at Avalonia.Media.MediaContext.Render()
+     at Avalonia.Threading.DispatcherOperation.InvokeCore()
+     at Avalonia.Threading.DispatcherOperation.Execute()
+     at Avalonia.Threading.Dispatcher.ExecuteJobsCore(Boolean fromExplicitBackgroundProcessingCallback)
+     at Avalonia.X11.X11PlatformThreading.RunLoop(CancellationToken cancellationToken)
+     at Avalonia.Threading.DispatcherFrame.Run(IControlledDispatcherImpl impl)
+     at Avalonia.Threading.Dispatcher.PushFrame(DispatcherFrame frame)
+     at Avalonia.Threading.Dispatcher.MainLoop(CancellationToken cancellationToken)
+     at Avalonia.Controls.ApplicationLifetimes.ClassicDesktopStyleApplicationLifetime.StartCore(String[] args)
+  ```
+  Aucune ligne du projet dans la trace — bug interne au pipeline de rendu/
+  animation d'Avalonia (l'horloge d'une transition continue de "tick" après
+  la destruction de son contrôle cible), pas notre code. Reproduit en cliquant
+  "Consulter journal d'audit" mais pourrait théoriquement survenir sur
+  n'importe quel écran utilisant une transition (styles partagés
+  `Resources/Controls/*.axaml`, pas quelque chose de spécifique à
+  `JournalAuditView`). Pistes pour qui reprend ce point : vérifier si une
+  version plus récente d'Avalonia corrige ce bug connu, ou identifier quelle
+  transition précise est en cause et la désactiver ciblée.
+
+  **Seconde moitié de #3 non résolue** : sur un créneau EDT unique qui dure
+  plusieurs heures d'affilée, la matière ne serait visible que sur la
+  dernière heure (confirmé par Sidikou : un seul créneau, pas plusieurs
+  créneaux consécutifs). Vérifié en lecture de code
+  (`EmploiDuTempsViewModel.ReprojeterGrille` : un seul `BlocCreneauEdt` par
+  créneau, Height calculée sur la durée complète ; `EmploiDuTempsView.axaml` :
+  `StackPanel` avec Matiere en premier enfant, `VerticalContentAlignment=
+  Stretch` sur le bouton, repères d'heure dans une colonne séparée donc pas
+  de superposition) sans trouver de cause certaine. Pas de correctif tenté à
+  l'aveugle — besoin d'un outil GUI ou d'une session devant l'écran pour
+  vraiment reproduire.
+
+- **2026-09-30** (`08ad2ff`, `20002d5`, branche `worktree-fix-concurrence-chiffrement-base-locale`) —
+  Corrige un gel définitif au premier lancement du client suivant la fusion du
+  chiffrement SQLCipher (RAPPORT.md §28), signalé en production sur mon propre
+  poste et diagnostiqué en direct (process en état `D`, CPU ~0%, fichiers
+  `.chiffrement-tmp`/`.chiffrement-tmp-journal` orphelins sur disque). Root
+  cause mesurée par instrumentation (pas supposée) : `sqlcipher_export`
+  (`ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire`) fait un `fsync`
+  après chaque table créée sur la base temporaire attachée
+  (`synchronous=FULL` par défaut) — 54,6 secondes mesurées pour les ~70
+  tables du schéma, contre 0,8 seconde avec `PRAGMA chiffree.synchronous=OFF`
+  juste avant l'export (sûr : le fichier temporaire est jetable tant que
+  `File.Replace` n'a pas eu lieu, aucune donnée réelle n'est jamais exposée
+  en clair). Ajoute aussi un verrou (`VerrouChiffrement`) car
+  `GenieSoftLocalDbContext.OuvrirBaseParDefaut()` est appelée indépendamment
+  par une trentaine de `Service*Local`, chacun pouvant migrer/générer une clé
+  en même temps au tout premier démarrage — une revue indépendante a trouvé
+  un second point non protégé (`ObtenirOuCreerCle`, course check-then-write
+  sur la génération de la clé), corrigé dans le même lot en étendant le même
+  verrou. `ChiffrementBaseLocaleTests` : 8/8, ~10 secondes (contre plus d'une
+  minute avant le correctif du fsync). Si tu touches un jour
+  `ChiffrementBaseLocale.cs` : les deux méthodes publiques sont maintenant
+  protégées par le même verrou process-wide, à conserver.
+- **2026-09-29** (`fa75f33`, branche `worktree-fix-ordre-outbox-finances`) —
+  Corrige le flake `Un_paiement_et_son_echeancier_crees_via_le_repository_local_...`
+  identifié et root-causé pendant le fix-wave de la revue finale pagination
+  (`d5263ef`) : `OutboxSaveChangesInterceptor.Enfiler` donne le même
+  `DateEnregistrement` à toutes les lignes créées dans un même `SaveChanges`,
+  donc `PousserAsync` (tri par cette seule date) pouvait pousser `Paiement`
+  avant `Recu` qu'il référence via `RecuId` → rejet FK côté serveur. Ajoute
+  `EntitesSynchronisables.ObtenirOrdre(nomTable)` (position dans la liste
+  canonique, déjà dans l'ordre de dépendance — `Recu` avant `Paiement`) et
+  trie désormais `PousserAsync` en deux passes : date (stable), puis ordre
+  de dépendance. Nouveau test déterministe dans
+  `MoteurSynchronisationQuarantaineTests` qui reproduit le bug exactement
+  (deux `ChangementSortant` au même horodatage, "paiement" inséré avant
+  "recu") sans dépendre du hasard. `Client.Data.Tests` : 40/40 (le test
+  bout-en-bout auparavant flaky est maintenant stable) ; `Domain.Tests`
+  (`EntitesSynchronisablesTests`) : 15/15. Pas de migration, pas de
+  changement de schéma.
+- **2026-09-29** (`5a63635`, branche `worktree-fix-ordre-outbox-finances`,
+  suite de `fa75f33`) — Une revue indépendante du correctif Paiement/Recu a
+  trouvé la même classe de bug ailleurs dans `EntitesSynchronisables.Types` :
+  `Etablissement` était déclaré quasiment en fin de liste alors que des
+  dizaines d'entités le référencent par FK (`EntiteEtablissement.EtablissementId`)
+  — exploitable via `AmorcerEtablissementHandler` (Etablissement + Utilisateur +
+  UtilisateurRole dans un même `SaveChanges`, donc reproductible en offline via
+  `LocalUnitOfWork`). Déplacé en tête de liste. Deux autres paires inversées
+  corrigées au passage : `TypeDocument` avant `DocumentEleve`, `Appareil` avant
+  `JournalSynchronisation`/`JournalConflit`. 3 nouveaux tests de régression
+  dans `EntitesSynchronisablesTests` (une assertion d'ordre par paire).
+  `Domain.Tests` : 18/18 ; `AmorcerEtablissementHandlerTests` : 3/3.
+- **2026-09-29 17:24** (`eed29cd`, branche `worktree-pagination-sync-pull`,
+  suite du lot pagination `/api/sync/pull` — `6c74e4d`, `ff545a4`) — Applique
+  les deux correctifs "Important" (I1, I2) demandés par la revue finale du
+  lot (`.superpowers/sdd/2026-09-29-pagination-sync-pull/final-review-report.md`) :
+  dans `MoteurSynchronisation.cs`, la boucle de pull "jusqu'à épuisement" ne
+  continue plus que si le curseur a réellement avancé (`curseur >
+  curseurPrecedent`), en plus de `PlusDeChangements` — évite une boucle
+  infinie si le serveur renvoie un jour `PlusDeChangements = true` sans
+  faire progresser le curseur ; et `ChangeTracker.Clear()` après application
+  réussie d'un lot reçu, pour ne pas laisser grossir sans borne les entités
+  suivies sur un cycle à plusieurs pages. Nouveau test couvrant I1
+  (`La_boucle_s_arrete_si_le_curseur_n_avance_plus_meme_quand_PlusDeChangements_reste_vrai`).
+  `MoteurSynchronisationQuarantaineTests` + `SynchronisationBoutEnBoutTests`
+  relancés une fois : 36/37 — le seul échec est **encore**
+  `Un_paiement_et_son_echeancier_crees_via_le_repository_local_...` (voir
+  les entrées plus bas, flake déjà connu et documenté plusieurs fois). Cette
+  fois-ci j'ai creusé la vraie cause plutôt que de simplement la constater :
+  ce n'est pas aléatoire au sens propre, c'est un défaut d'ordonnancement de
+  l'Outbox — `OutboxSaveChangesInterceptor.Enfiler` capture un seul
+  `DateTime.UtcNow` pour tout un `SaveChanges`, donc échéancier/paiement/
+  reçu/synthèse créés ensemble partagent le même `DateEnregistrement` ;
+  `PousserAsync` trie avec `OrderBy(DateEnregistrement)` seul, un tri
+  instable sur ces égalités, donc `recu` peut se retrouver poussé après
+  `paiement` qui le référence par FK → rejet serveur
+  (`FK_paiement_recu_recu_id`), d'où `Actual: 3` au lieu de `4`. Confirmé
+  indépendant de I1/I2 par bissection stricte (revert temporaire vers
+  `HEAD^`, 3 exécutions isolées du même test : passé/échoué/passé — même
+  erreur FK dans le cas échoué). Piste de correctif pour qui reprend ce
+  flake : horodater chaque ligne d'Outbox individuellement dans la boucle
+  `Enfiler`, ou trier le push par dépendances plutôt que par timestamp.
+  Rapport complet :
+  `.superpowers/sdd/2026-09-29-pagination-sync-pull/fix-wave-final-review-report.md`.
+- **2026-09-29** (`d490f98`, spec seule — **chantier abandonné avant toute
+  implémentation**) — Spec écrite pour chiffrer au repos la base SQLite
+  locale (SQLCipher, recommandation `RAPPORT.md` §10.6) :
+  `docs/superpowers/specs/2026-09-28-chiffrement-sqlite-locale-design.md`,
+  toujours présente sur `main` comme trace de la conception validée à ce
+  moment-là. Un plan d'implémentation avait été écrit et l'exécution
+  démarrée (bascule des paquets NuGet vers `SQLitePCLRaw.
+  bundle_e_sqlcipher`) dans un worktree isolé, jamais commitée — **arrêté
+  immédiatement sur consigne de l'utilisateur** : toi (le collègue) avais
+  déjà démarré le même chantier de ton côté au même moment. Aucun fichier
+  de ce lot n'a atteint `main` au-delà de la spec elle-même ; worktree
+  supprimé. **Si tu reprends ce chantier**, la spec reste un point de
+  départ valide (décisions déjà actées : Windows = DPAPI, Linux =
+  `secret-tool`/Secret Service avec repli vers un fichier local à
+  permissions restreintes si indisponible, pas de migration in-place des
+  bases existantes non chiffrées) — à valider avec Sidikou si ton
+  approche diffère, pour éviter un second aller-retour.
 - **2026-09-28** (`be17f33`, branche `worktree-fix-migrations-locales-catchup`) —
   Corrige un vrai bug de production trouvé en testant l'écran de connexion sur
   un poste réel juste après la fusion du lot hors-ligne (ci-dessous) : la base

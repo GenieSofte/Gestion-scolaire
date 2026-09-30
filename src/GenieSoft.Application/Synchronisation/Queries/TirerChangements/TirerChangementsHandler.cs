@@ -18,7 +18,15 @@ public sealed class TirerChangementsHandler : IRequestHandler<TirerChangementsQu
 
     public async Task<TirerChangementsReponseDto> Handle(TirerChangementsQuery request, CancellationToken ct)
     {
-        var changementsServeur = await _changementsServeur.ObtenirDepuisAsync(request.EtablissementId, request.Curseur, ct);
+        const int tailleMax = 500;
+
+        var changementsServeur = await _changementsServeur.ObtenirDepuisAsync(request.EtablissementId, request.Curseur, tailleMax + 1, ct);
+        var plusDeChangements = changementsServeur.Count > tailleMax;
+        if (plusDeChangements)
+        {
+            changementsServeur = changementsServeur.Take(tailleMax).ToList();
+        }
+
         var changementsSortants = new List<ChangementEntrantDto>();
 
         foreach (var changementServeur in changementsServeur)
@@ -42,6 +50,6 @@ public sealed class TirerChangementsHandler : IRequestHandler<TirerChangementsQu
         }
 
         var nouveauCurseur = changementsServeur.Count > 0 ? changementsServeur[^1].NumeroSequence : request.Curseur;
-        return new TirerChangementsReponseDto(changementsSortants, nouveauCurseur);
+        return new TirerChangementsReponseDto(changementsSortants, nouveauCurseur, plusDeChangements);
     }
 }

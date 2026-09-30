@@ -152,15 +152,19 @@
                           <TextBlock Text="Importer" />
                         </StackPanel>
                       </Button>
-                      <Button Classes="dropdown-item" Command="{Binding NaviguerVersNouvelleInscriptionCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                          <controls:Icon Data="{DynamicResource IconLayers}" />
-                          <TextBlock Text="Inscrire un élève" />
-                        </StackPanel>
-                      </Button>
                     </StackPanel>
                   </Flyout>
                 </Button.Flyout>
+              </Button>
+              <!-- Sortie du menu "…" (2026-09-30) : inscrire un élève dans une classe
+                   est une action aussi importante que "Nouvel élève" (créer sa fiche),
+                   pas une action secondaire à chercher — bouton visible au même
+                   endroit, "secondary" pour rester en retrait du "primary". -->
+              <Button Classes="secondary" Command="{Binding NaviguerVersNouvelleInscriptionCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconLayers}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Inscrire un élève" />
+                </StackPanel>
               </Button>
               <Button Classes="primary" Command="{Binding NaviguerVersNouvelEleveCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">

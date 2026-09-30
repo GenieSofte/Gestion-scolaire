@@ -16,9 +16,10 @@ public sealed class EfChangementServeurRepository : IChangementServeurRepository
         _contexte.ChangementsServeur.AnyAsync(
             c => c.EtablissementId == etablissementId && c.IdChangementClient == idChangementClient, ct);
 
-    public async Task<IReadOnlyList<ChangementServeur>> ObtenirDepuisAsync(Guid etablissementId, long curseur, CancellationToken ct) =>
+    public async Task<IReadOnlyList<ChangementServeur>> ObtenirDepuisAsync(Guid etablissementId, long curseur, int tailleMax, CancellationToken ct) =>
         await _contexte.ChangementsServeur
             .Where(c => c.EtablissementId == etablissementId && c.NumeroSequence > curseur)
             .OrderBy(c => c.NumeroSequence)
+            .Take(tailleMax)
             .ToListAsync(ct);
 }

@@ -55,6 +55,31 @@ public class ChiffrementBaseLocaleTests
     }
 
     [Fact]
+    public async Task ObtenirOuCreerCle_appelee_en_concurrence_sur_un_dossier_neuf_renvoie_toujours_la_meme_cle()
+    {
+        // Reproduit la course trouvée en revue du correctif du gel de migration (2026-09-30) :
+        // sans verrou, plusieurs appels concurrents au tout premier démarrage (avant qu'aucune
+        // clé n'existe encore) peuvent chacun générer leur propre clé aléatoire et l'écrire —
+        // un appelant migrerait/ouvrirait alors avec une clé différente de celle réellement
+        // persistée par un autre thread ("file is not a database" au prochain accès).
+        var dossier = CreerDossierTemporaire();
+        try
+        {
+            var appelsConcurrents = Enumerable.Range(0, 8)
+                .Select(_ => Task.Run(() => ChiffrementBaseLocale.ObtenirOuCreerCle(dossier)))
+                .ToArray();
+
+            var cles = await Task.WhenAll(appelsConcurrents).WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+
+            Assert.All(cles, c => Assert.Equal(cles[0], c));
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ObtenirOuCreerCle_ne_stocke_jamais_la_cle_en_clair_sur_disque()
     {
         var dossier = CreerDossierTemporaire();
@@ -117,6 +142,45 @@ public class ChiffrementBaseLocaleTests
             ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire(chemin, "peu-importe");
 
             Assert.False(File.Exists(chemin));
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task MigrerVersChiffreSiNecessaire_appelee_en_concurrence_ne_bloque_jamais_et_ne_corrompt_rien()
+    {
+        // Reproduit le gel réel constaté en production (2026-09-30) : au premier lancement
+        // après ce chantier, une trentaine de Service*Local différents appellent chacun
+        // GenieSoftLocalDbContext.OuvrirBaseParDefaut() indépendamment au démarrage — sans
+        // verrou, plusieurs appels concurrents tentaient tous de migrer le même fichier en
+        // clair vers le chiffré en même temps, chacun avec sa propre connexion SQLite sur
+        // le même fichier source, d'où un blocage définitif (processus en état D, CPU ~0%,
+        // fichiers .chiffrement-tmp/.chiffrement-tmp-journal orphelins retrouvés sur disque).
+        var dossier = CreerDossierTemporaire();
+        var chemin = Path.Combine(dossier, "geniesoft-local.db");
+        try
+        {
+            await using (var contexteEnClair = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+            {
+                await contexteEnClair.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+                contexteEnClair.ParametresLocaux.Add(new ParametreLocal("test-cle", "test-valeur"));
+                await contexteEnClair.SaveChangesAsync(TestContext.Current.CancellationToken);
+            }
+
+            var cle = ChiffrementBaseLocale.ObtenirOuCreerCle(dossier);
+
+            var appelsConcurrents = Enumerable.Range(0, 8)
+                .Select(_ => Task.Run(() => ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire(chemin, cle)))
+                .ToArray();
+
+            await Task.WhenAll(appelsConcurrents).WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+
+            await using var contexteChiffre = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin, cle));
+            var parametre = await contexteChiffre.ParametresLocaux.SingleAsync(TestContext.Current.CancellationToken);
+            Assert.Equal("test-valeur", parametre.Valeur);
         }
         finally
         {

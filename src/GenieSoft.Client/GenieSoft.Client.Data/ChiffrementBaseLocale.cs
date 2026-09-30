@@ -33,6 +33,23 @@ public static class ChiffrementBaseLocale
     private const string NomDossierProtection = "cles-protection";
     private const string ObjectifProtection = "GenieSoft.Client.Data.ChiffrementBaseLocale.v1";
 
+    /// <summary>Sérialise <see cref="ObtenirOuCreerCle"/> et
+    /// <see cref="MigrerVersChiffreSiNecessaire"/> : toutes deux appelées depuis
+    /// GenieSoftLocalDbContext.OuvrirBaseParDefaut(), elle-même invoquée
+    /// indépendamment par une trentaine de Service*Local différents, chacun
+    /// ouvrant son propre contexte — sans ce verrou, plusieurs appels
+    /// concurrents au tout premier démarrage pourraient (a) migrer le même
+    /// fichier en même temps (constaté en production le 2026-09-30 : process
+    /// en état D, fichiers .chiffrement-tmp/-journal orphelins) ou (b) générer
+    /// chacun sa propre clé aléatoire en parallèle avant qu'aucune n'existe
+    /// encore sur disque (check-then-write non protégé sur cheminCle),
+    /// laissant un appelant migrer/ouvrir avec une clé différente de celle
+    /// écrite en dernier par un autre thread. Un verrou process-wide suffit
+    /// (un seul fichier de base locale par poste) ; après le premier appel
+    /// réussi de chaque méthode, les suivants ressortent immédiatement sans
+    /// rien faire (clé déjà écrite, EstEnClair devient faux).</summary>
+    private static readonly object VerrouChiffrement = new();
+
     /// <summary>Lit la clé de chiffrement de ce poste, ou en génère une
     /// nouvelle (256 bits aléatoires) au premier appel. La clé elle-même
     /// n'est jamais écrite en clair sur disque : seule sa forme protégée par
@@ -45,19 +62,22 @@ public static class ChiffrementBaseLocale
     /// portée exacte de cette décision.</summary>
     public static string ObtenirOuCreerCle(string dossierDonnees)
     {
-        var dossierCles = Path.Combine(dossierDonnees, NomDossierProtection);
-        Directory.CreateDirectory(dossierCles);
-        var protecteur = DataProtectionProvider.Create(new DirectoryInfo(dossierCles)).CreateProtector(ObjectifProtection);
-
-        var cheminCle = Path.Combine(dossierDonnees, NomFichierCle);
-        if (File.Exists(cheminCle))
+        lock (VerrouChiffrement)
         {
-            return protecteur.Unprotect(File.ReadAllText(cheminCle));
-        }
+            var dossierCles = Path.Combine(dossierDonnees, NomDossierProtection);
+            Directory.CreateDirectory(dossierCles);
+            var protecteur = DataProtectionProvider.Create(new DirectoryInfo(dossierCles)).CreateProtector(ObjectifProtection);
 
-        var cleBrute = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        File.WriteAllText(cheminCle, protecteur.Protect(cleBrute));
-        return cleBrute;
+            var cheminCle = Path.Combine(dossierDonnees, NomFichierCle);
+            if (File.Exists(cheminCle))
+            {
+                return protecteur.Unprotect(File.ReadAllText(cheminCle));
+            }
+
+            var cleBrute = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+            File.WriteAllText(cheminCle, protecteur.Protect(cleBrute));
+            return cleBrute;
+        }
     }
 
     /// <summary>Migre en place un fichier de base locale existant, encore en
@@ -70,10 +90,24 @@ public static class ChiffrementBaseLocale
     /// avec succès.</summary>
     public static void MigrerVersChiffreSiNecessaire(string cheminFichier, string cle)
     {
+        lock (VerrouChiffrement)
+        {
+            MigrerVersChiffreSiNecessaireSansVerrou(cheminFichier, cle);
+        }
+    }
+
+    private static void MigrerVersChiffreSiNecessaireSansVerrou(string cheminFichier, string cle)
+    {
         if (!File.Exists(cheminFichier) || !EstEnClair(cheminFichier)) return;
 
         var cheminTemp = cheminFichier + ".chiffrement-tmp";
+        // Nettoie aussi le journal d'une tentative précédente interrompue (ex.
+        // processus tué en plein milieu d'une migration bloquée) — sans ça, un
+        // fichier ".chiffrement-tmp-journal" orphelin peut subsister à côté
+        // d'un nouveau ".chiffrement-tmp" fraîchement créé, un état que SQLite
+        // n'a aucune raison de gérer correctement.
         File.Delete(cheminTemp);
+        File.Delete(cheminTemp + "-journal");
 
         // Le contexte EF Core qui vient de créer/écrire cheminFichier (en
         // clair) est déjà disposé côté appelant, mais Microsoft.Data.Sqlite
@@ -101,6 +135,16 @@ public static class ChiffrementBaseLocale
             // avant renommage, seul le chemin final échouait après).
             ExecuterNonQuery(source, "PRAGMA journal_mode=DELETE");
             ExecuterNonQuery(source, $"ATTACH DATABASE '{EchapperLitteralSql(cheminTemp)}' AS chiffree KEY '{EchapperLitteralSql(cle)}'");
+            // Sans ceci, sqlcipher_export fsync each après chaque table créée sur
+            // la base attachée (synchronous=FULL par défaut) — avec les ~70 tables
+            // du schéma, mesuré à 54 secondes en pratique (2026-09-30, cause réelle
+            // du gel signalé en production) contre <1 seconde avec ce PRAGMA. Sûr
+            // ici : cheminTemp est un fichier jetable tant que File.Replace
+            // ci-dessous n'a pas eu lieu — une coupure de courant pendant l'export
+            // ne corromprait qu'un fichier temporaire déjà destiné à être
+            // retenté, jamais cheminFichier (l'original, jamais touché avant le
+            // remplacement final confirmé).
+            ExecuterNonQuery(source, "PRAGMA chiffree.synchronous=OFF");
             ExecuterNonQuery(source, "SELECT sqlcipher_export('chiffree')");
             ExecuterNonQuery(source, "DETACH DATABASE chiffree");
         }

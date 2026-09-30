@@ -43,7 +43,7 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
         public int NbPulls { get; private set; }
         public Func<PousserChangementsRequeteDto, PousserChangementsReponseDto> RepondrePush { get; set; } =
             r => new PousserChangementsReponseDto(r.Changements.Select(c => new ResultatChangementDto(c.IdChangementClient, "Applique", null)).ToList());
-        public TirerChangementsReponseDto ReponsePull { get; set; } = new(new List<ChangementEntrantDto>(), 5);
+        public TirerChangementsReponseDto ReponsePull { get; set; } = new(new List<ChangementEntrantDto>(), 5, PlusDeChangements: false);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
         {
@@ -164,12 +164,29 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
         await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
         var d1 = DtoDepuis(c => c.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "h1", "D1")));
         var d2 = DtoDepuis(c => c.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "h2", "D2")));
-        var serveur = new ServeurFactice { ReponsePull = new TirerChangementsReponseDto(new[] { d1, d2 }, 42) };
+        var serveur = new ServeurFactice { ReponsePull = new TirerChangementsReponseDto(new[] { d1, d2 }, 42, PlusDeChangements: false) };
 
         var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 7, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, resultat.Ignores);
         Assert.Equal(7, resultat.NouveauCurseur);
+    }
+
+    [Fact]
+    public async Task La_boucle_s_arrete_si_le_curseur_n_avance_plus_meme_quand_PlusDeChangements_reste_vrai()
+    {
+        var contexte = CreerBase();
+        var serveur = new ServeurFactice
+        {
+            ReponsePull = new TirerChangementsReponseDto(new List<ChangementEntrantDto>(), 5, PlusDeChangements: true)
+        };
+        using var garde = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        garde.CancelAfter(TimeSpan.FromSeconds(10));
+
+        var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, garde.Token);
+
+        Assert.Equal(2, serveur.NbPulls);
+        Assert.Equal(5, resultat.NouveauCurseur);
     }
 
     [Fact]
@@ -188,6 +205,28 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
 
         var ids = serveur.Pushes.Single().Changements.Select(c => c.IdChangementClient).ToList();
         Assert.Equal(new[] { ancienne.Id, milieu.Id, recente.Id }, ids);
+    }
+
+    [Fact]
+    public async Task Un_paiement_enregistre_avant_le_recu_qu_il_reference_est_quand_meme_pousse_apres_lui()
+    {
+        // Reproduit le bug réel (RAPPORT.md / journal du 2026-09-29, fix-wave pagination) :
+        // OutboxSaveChangesInterceptor.Enfiler peut enregistrer "paiement" avant "recu"
+        // dans le même SaveChanges (même horodatage ou horodatage antérieur), alors que
+        // Paiement.RecuId référence ce Recu — un tri par seule DateEnregistrement pousse
+        // alors le paiement avant que le reçu n'existe côté serveur (violation FK).
+        var contexte = CreerBase();
+        var maintenant = DateTime.UtcNow;
+        var changementPaiement = new ChangementSortant("paiement", Guid.NewGuid(), "Creation", "{}", "{}", maintenant);
+        var changementRecu = new ChangementSortant("recu", Guid.NewGuid(), "Creation", "{}", "{}", maintenant);
+        contexte.ChangementsSortants.AddRange(changementPaiement, changementRecu);
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice();
+
+        await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        var tables = serveur.Pushes.Single().Changements.Select(c => c.NomTable).ToList();
+        Assert.Equal(new[] { "recu", "paiement" }, tables);
     }
 
     [Fact]
@@ -240,7 +279,7 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
         var doublon = DtoDepuis(c => c.Utilisateurs.Add(new GenieSoft.Domain.Entities.Utilisateur(etablissementId, "dup", "hash2", "Distant")));
         var statut = new GenieSoft.Domain.Entities.StatutEleve("OK-QUAR", "Valide", systeme: false, etablissementId);
         var valide = DtoDepuis(c => c.StatutsEleves.Add(statut));
-        var serveur = new ServeurFactice { ReponsePull = new TirerChangementsReponseDto(new[] { doublon, valide }, 42) };
+        var serveur = new ServeurFactice { ReponsePull = new TirerChangementsReponseDto(new[] { doublon, valide }, 42, PlusDeChangements: false) };
 
         var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
 
