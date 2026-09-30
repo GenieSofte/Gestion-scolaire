@@ -459,6 +459,30 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-30** (`e909f6c` + `069a3d8`, branche
+  `worktree-verrouille-numero-agrement`) — À la demande de l'utilisateur
+  (question de conception sur les champs établissement qui ne devraient
+  plus être modifiables après coup, pour éviter des données incohérentes) :
+  investigation puis correctif. Secteur (immuable depuis la construction)
+  et types d'enseignement actifs (activation définitive) étaient déjà
+  correctement verrouillés — aucun changement nécessaire là. Le vrai trou
+  était `NumeroAgrement`, librement modifiable via `ModifierIdentite`.
+  - `e909f6c` (serveur, Domain/Application/Api) : garde dans
+    `Etablissement.ModifierIdentite` qui refuse tout changement de numéro
+    une fois défini (première définition et resoumission de la même
+    valeur toujours acceptées). Tests Domain 78/78, Application 3/3, Api
+    12/12 (intégration HTTP complète) verts. Bonus : corrige un bug
+    préexistant sans rapport qui empêchait `GenieSoft.Api.Tests` de
+    compiler (`UtilisateursControllerTests` référençait un type
+    inexistant `ChangerMotDePasseRequeteApi`, confirmé absent du code,
+    déjà présent sur `main`/`integration` avant ce worktree).
+  - `069a3d8` (client, `ViewModels/Parametres/` + `Views/Parametres/`,
+    exception ponctuelle) : `NumeroAgrementDejaDefini` (même patron que
+    `TypeGeneralActif`), verrouille le `TextBox` côté UI. Tests ViewModel
+    14/14 verts. **Non vérifié par compilation réelle** (sandbox limité
+    au SDK .NET 8, `GenieSoft.Client` cible net10.0) — relecture ligne à
+    ligne uniquement, à confirmer via `dotnet run` sur ta machine.
+
 - **2026-09-30** (`cfacb06`, branche `worktree-fix-build-financesview`) —
   Correctif urgent : `6b3e8b0` ("Assigner des frais") cassait le build réel
   (Avalonia AVLN3000, `PageHeader.Actions` n'accepte qu'un seul enfant),
