@@ -2600,3 +2600,100 @@ Chantier clos. Correctifs vérifiés par une suite complète relancée deux fois
 `Client.Tests`, voir §28.3) — prêt à committer et pousser vers `origin/integration/fusion-2026-09-22`,
 au-delà de cette session de documentation.
 
+---
+
+## 29. Cause racine trouvée : le conteneur Postgres de dev s'arrête et ne revient jamais seul (2026-09-29)
+
+### 29.1 Contexte
+
+L'utilisateur a commencé à exécuter lui-même la feuille de route de recette manuelle (§28, artefact
+« Recette GenieSoft ») et a buté dès la toute première étape : connexion refusée avec les identifiants
+de dev connus (`admin` / `MotDePasseSolide123!`), message générique « identifiant ou mot de passe
+incorrect ».
+
+### 29.2 Diagnostic
+
+- `docker ps -a` : `geniesoft-postgres-dev` arrêté depuis 41h (`Exited (255)`), alors que
+  `GenieSoft.Api` tournait normalement (port 5139 à l'écoute) — exactement le symptôme déjà rencontré
+  et documenté en §4.4, puis relaissé comme point de vigilance non résolu en §7 (« cause non
+  identifiée ») et de nouveau en §21.5 sans qu'on cherche plus loin à l'époque.
+- Logs du conteneur (`docker logs`) : arrêt propre (« received fast shutdown request », pas un crash)
+  — cohérent avec un arrêt Docker normal (redémarrage machine, mise en veille redémarrant le démon
+  Docker, ou `docker stop` explicite un jour donné), pas une panne de la base elle-même.
+- **Cause racine trouvée cette fois** : `docker-compose.yml` ne déclare aucune clé `restart:` sur le
+  service `postgres` — politique par défaut `no`, vérifiée directement (`docker inspect
+  --format '{{.HostConfig.RestartPolicy.Name}}'` → `no`). Le conteneur n'a donc **jamais** de raison de
+  redémarrer tout seul, quelle que soit la cause de son arrêt initial : c'est ça, et seulement ça, qui
+  transformait un arrêt ponctuel en blocage permanent jusqu'à intervention manuelle.
+- Base revérifiée après redémarrage (`docker start`) : l'utilisateur `admin` existe bien pour
+  l'établissement de dev (`23b1a2e9-f845-4b19-b685-805914962d52`), actif, 0 tentative d'échec, aucun
+  verrou — la connexion aurait fonctionné dès le départ si le conteneur avait été debout.
+
+### 29.3 Correctif
+
+- `docker-compose.yml` : ajout de `restart: unless-stopped` sur le service `postgres` — redémarre
+  automatiquement avec le démon Docker (donc après un reboot de la machine), sauf arrêt explicite
+  (`docker stop`) par l'utilisateur.
+- Conteneur déjà en cours appliqué à chaud (`docker update --restart=unless-stopped
+  geniesoft-postgres-dev`, vérifié par `docker inspect` : `unless-stopped`) — pas besoin d'attendre une
+  recréation du conteneur pour que ça prenne effet.
+
+### 29.4 État final (avant le second blocage trouvé en 29.5)
+
+- Point de vigilance des §7/§21.5 (« à surveiller si le problème se reproduit ») : cause racine trouvée
+  et corrigée, plus un simple symptôme à surveiller.
+- Si le problème revient malgré tout (le conteneur ne redémarre pas après un reboot), commande de
+  secours à disposition de l'utilisateur : `docker start geniesoft-postgres-dev` (ou `docker compose up
+  -d` depuis la racine du dépôt).
+- `docker-compose.yml` modifié, pas encore commité au moment de l'écriture de cette section — à
+  committer avec le reste des changements de cette session.
+
+### 29.5 Second blocage, plus sérieux, trouvé en vérifiant tout le chemin de connexion
+
+L'utilisateur a demandé explicitement de vérifier *tout* ce qui pouvait bloquer l'écran de connexion,
+pas seulement le symptôme déjà corrigé. Vérification systématique (pas seulement « ça marche
+maintenant ») : `client.settings.json` correct (`EtablissementId` cohérent avec le compte `admin`
+trouvé en base), mais **comparaison directe migrations sur disque vs `__EFMigrationsHistory`** a
+révélé que la base de dev avait **11 migrations de retard** — bien plus grave que le simple conteneur
+arrêté, et responsable, à lui seul, de l'échec de connexion même conteneur relancé.
+
+**Diagnostic précis** : parmi les 11 migrations manquantes, `20260922002234_AjouterDoitChangerMotDePasse`
+ajoute la colonne que l'API interroge à *chaque* tentative de connexion
+(`u.doit_changer_mot_de_passe`) — confirmé dans les logs Postgres eux-mêmes (`column
+u.doit_changer_mot_de_passe does not exist`, horodaté du 24/09, jamais traité depuis). C'est la vraie
+cause de « identifiant ou mot de passe incorrect » : pas des identifiants faux, une colonne absente
+faisant échouer la requête SQL en 500, traduit en message générique côté client.
+
+**Complication rencontrée en corrigeant** : `dotnet ef database update` a échoué dès la première
+migration manquante (`GeneraliserSynchronisationNotesEvaluations`) avec `column "est_supprime" of
+relation "type_evaluation" already exists` — le même message que Sidikou avait déjà rencontré et
+documenté en détail dans le commentaire de tête de
+`20260923173959_RattrapageColonnesSynchronisation.cs` (diagnostiqué sur un environnement
+Testcontainers : un ancien snapshot de modèle faussé par une fusion Git avait fait croire à EF qu'il
+manquait des colonnes déjà présentes partout). **Différence importante ici** : sur CETTE base de dev
+locale précise, la situation n'était pas identique à ce que Sidikou avait trouvé — vérifié colonne par
+colonne (`information_schema.columns`) plutôt que supposé la même cause : seulement 2 des 32 colonnes
+de cette migration existaient réellement (`type_evaluation.est_supprime`,
+`periode_notation.est_supprime`, probablement un essai antérieur interrompu, jamais enregistré dans
+l'historique). Corrigé par un script SQL ciblé (`ALTER TABLE ... ADD COLUMN IF NOT EXISTS` pour les 30
+colonnes manquantes, exécuté dans une transaction, puis `INSERT` de la ligne d'historique
+correspondante) — jamais de modification du fichier de migration lui-même (partagé avec Sidikou, déjà
+appliqué ailleurs). Les 10 migrations suivantes se sont ensuite appliquées sans aucune erreur.
+
+**Vérification finale** : 38/38 migrations désormais dans `__EFMigrationsHistory` (comptage exact des
+fichiers sur disque). Connexion testée par un vrai appel `POST /api/auth/login` (`admin` /
+`MotDePasseSolide123!`, établissement `23b1a2e9-f845-4b19-b685-805914962d52`) : **200, jeton JWT valide
+retourné**, pas seulement supposé réparé.
+
+### 29.6 État final
+
+- Les deux causes cumulées (conteneur arrêté + 11 migrations de retard) sont corrigées et vérifiées par
+  un appel API réel, pas par supposition.
+- **Leçon retenue, à ajouter au réflexe de diagnostic** : après tout redémarrage du conteneur Postgres
+  de dev (que ce soit après un arrêt inopiné comme ici, ou après un `git pull` ramenant de nouvelles
+  migrations — déjà noté en §7), toujours vérifier `dotnet ef database update` en plus de vérifier que
+  le conteneur tourne. Un conteneur « up » ne veut pas dire une base à jour.
+- `docker-compose.yml` (§29.3) reste à committer ; aucun fichier de code n'a été modifié par le
+  correctif de migrations lui-même (uniquement l'état de la base de dev locale, via SQL direct et
+  `dotnet ef database update` — rien à committer côté migrations, les fichiers `.cs` existaient déjà).
+
