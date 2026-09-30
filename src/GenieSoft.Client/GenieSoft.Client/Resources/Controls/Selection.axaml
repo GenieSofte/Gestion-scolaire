@@ -136,15 +136,15 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Panel>
+          <!-- Border.Transitions retiré (2026-09-30), même raison que
+               Button.axaml/Champs.axaml : un ToggleSwitch manipulé juste
+               avant un clic de nav-item exposait la même
+               NullReferenceException (Avalonia.Animation.
+               TransitionInstance.TimerTick) que les autres contrôles
+               transitionnables de l'app. -->
           <Border Name="PART_Rail"
                   Background="{DynamicResource LineStrongBrush}"
-                  CornerRadius="{DynamicResource RadiusPill}">
-            <Border.Transitions>
-              <Transitions>
-                <BrushTransition Property="Background" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
-              </Transitions>
-            </Border.Transitions>
-          </Border>
+                  CornerRadius="{DynamicResource RadiusPill}" />
 
           <!-- Parties exigées par ToggleSwitch.cs, voir le commentaire de
                tête ci-dessus (point de vérification 3). Sans rendu propre :
@@ -166,6 +166,8 @@
                rester un commentaire XML valide) — calcul, pas un jeton non
                plus : 3 (repos) + 16 = 19 (coché). -->
           <Canvas>
+            <!-- Border.Transitions retiré (2026-09-30), même raison que
+                 PART_Rail ci-dessus. -->
             <Border Name="PART_Pouce"
                     Width="{DynamicResource SwitchThumb}"
                     Height="{DynamicResource SwitchThumb}"
@@ -174,13 +176,7 @@
                     BoxShadow="{DynamicResource ShadowFloat}"
                     Canvas.Left="3"
                     Canvas.Top="3"
-                    IsHitTestVisible="False">
-              <Border.Transitions>
-                <Transitions>
-                  <DoubleTransition Property="Canvas.Left" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
-                </Transitions>
-              </Border.Transitions>
-            </Border>
+                    IsHitTestVisible="False" />
           </Canvas>
         </Panel>
       </ControlTemplate>
