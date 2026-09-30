@@ -459,6 +459,23 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-30** (`024b7f3`, même branche) — Bug signalé par l'utilisateur,
+  précisé après clarification (« Documents » ou « Finances » ?) : l'onglet
+  **Finances** de la fiche élève restait 100% démonstratif (3 "Versement X
+  sur 3" codés en dur, "Voir le reçu" affiché sans jamais naviguer nulle
+  part). `VersementLigne.AvecRecu` (bool) remplacé par un vrai `RecuId`
+  (`Guid?`, calculé), `ConstruireVersements` construit chaque ligne depuis
+  les vrais échéanciers + `IPaiementRepository` (ajouté) : échéancier soldé
+  → "Réglé le {date du dernier paiement}" + reçu de ce paiement ;
+  échéancier non soldé → badge "À venir" + échéance. Nouvelle commande
+  `VoirRecuCommand` : `ContexteRecu.Prochain` + navigation "recu", **même
+  patron exact que `FinancesViewModel.VoirRecuCommand`**. En-tête de
+  l'onglet recablé sur les mêmes propriétés que la carte "Situation
+  financière" (`1b373d7` ci-dessous) — une seule source de vérité entre les
+  deux emplacements. 4 tests mis à jour/ajoutés, dont un qui vérifie que
+  `VoirRecuCommand` navigue réellement. Non vérifiable par compilation
+  (sandbox .NET 8 seulement) — à confirmer par un vrai lancement.
+
 - **2026-09-30** (`1b373d7`, même branche) — Bug signalé par l'utilisateur :
   la carte "Situation financière" de la fiche élève affichait les mêmes
   chiffres codés en dur pour tous les élèves (déjà documenté comme
