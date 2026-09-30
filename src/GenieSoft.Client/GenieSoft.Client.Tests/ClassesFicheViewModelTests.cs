@@ -17,6 +17,7 @@ namespace GenieSoft.Client.Tests;
 /// constructeur parameterless (résolu via ConteneurApplication) se
 /// construisent sans exception.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class ClassesFicheViewModelTests
 {
     private sealed class FakeAffectationRepository : IAffectationEnseignantRepository
@@ -81,12 +82,39 @@ public class ClassesFicheViewModelTests
             => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
+    private sealed class FakeNiveauClasseRepository(IReadOnlyList<NiveauClasseApiDto> valeurs) : INiveauClasseRepository
+    {
+        public FakeNiveauClasseRepository() : this([]) { }
+        public Task<IReadOnlyList<NiveauClasseApiDto>> ObtenirNiveauxClassesAsync(CancellationToken ct)
+            => Task.FromResult(valeurs);
+        public Task<Guid> CreerNiveauClasseAsync(CreerNiveauClasseApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ModifierNiveauClasseAsync(Guid niveauClasseId, ModifierNiveauClasseApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ArchiverNiveauClasseAsync(Guid niveauClasseId, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
+    private sealed class FakeAnneeScolaireRepository(IReadOnlyList<AnneeScolaireApiDto> valeurs) : IAnneeScolaireRepository
+    {
+        public FakeAnneeScolaireRepository() : this([]) { }
+        public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct)
+            => Task.FromResult(valeurs);
+        public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
     [Fact]
     public void ConstructeurDiTestable_se_construit_sans_exception()
     {
         var vm = new ClassesFicheViewModel(
             new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
-            new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository());
+            new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
+            new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository());
 
         Assert.NotNull(vm);
     }
@@ -97,5 +125,38 @@ public class ClassesFicheViewModelTests
         var vm = new ClassesFicheViewModel();
 
         Assert.NotNull(vm);
+    }
+
+    [Fact]
+    public void NiveauEtAnneeScolaireAffiches_sont_resolus_depuis_les_vrais_referentiels_pas_figes_en_dur()
+    {
+        // Reproduit le bug réel (2026-09-30) : une classe créée avec le niveau
+        // "4ème" affichait "3ème" sur sa fiche, car ce champ était figé en dur
+        // ("3ème") indépendamment de la classe réellement consultée.
+        var idNiveau4eme = Guid.NewGuid();
+        var carte = new ClasseCarte(
+            Guid.NewGuid(), "4ème B", CycleApi.College, TypeEnseignementApi.General, null, null,
+            idNiveau4eme, Guid.NewGuid(), null, null, null, null, 0);
+
+        SessionUtilisateur.Fermer();
+        ContexteFicheClasse.Prochain = carte;
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+
+            var vm = new ClassesFicheViewModel(
+                new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
+                new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
+                new FakeNiveauClasseRepository([new NiveauClasseApiDto(idNiveau4eme, "4ème", CycleApi.College)]),
+                new FakeAnneeScolaireRepository([]));
+
+            Assert.Equal("4ème", vm.NiveauAffiche);
+            Assert.NotEqual("3ème", vm.NiveauAffiche);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteFicheClasse.Prochain = null;
+        }
     }
 }

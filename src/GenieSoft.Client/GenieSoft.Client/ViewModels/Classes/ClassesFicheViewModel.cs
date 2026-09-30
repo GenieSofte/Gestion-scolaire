@@ -35,12 +35,14 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// commandes que ClassesListeViewModel, dupliquées ici : cette fiche est une
 /// destination de navigation à part entière, pas un sous-état de la liste).
 ///
-/// Niveau ("3ème") et Année scolaire ("2026-2027") du panneau "Informations
-/// générales" restent démonstratifs : ni l'un ni l'autre n'est résolu par
-/// cet écran (NiveauClasseId/AnneeScolaireId ne sont pas croisés avec leurs
-/// référentiels ici), seule la salle/le titulaire/l'effectif/le cycle le
-/// sont. Présence aujourd'hui reste également démonstrative — aucune donnée
-/// de présence n'est chargée par cette tâche.
+/// Niveau et Année scolaire du panneau "Informations générales" sont résolus
+/// (2026-09-30, corrige un niveau figé en dur affichant "3ème" quelle que
+/// soit la classe réelle) via ClasseCarte.NiveauClasseId/AnneeScolaireId,
+/// croisés avec INiveauClasseRepository/IAnneeScolaireRepository dans
+/// ChargerAsync — même patron asynchrone que Matieres/Eleves ci-dessous, donc
+/// affichés une fois le chargement terminé plutôt que dans le constructeur.
+/// Présence aujourd'hui reste démonstrative — aucune donnée de présence n'est
+/// chargée par cette tâche.
 /// </summary>
 public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -50,6 +52,8 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     private readonly IEnseignantRepository _serviceEnseignants;
     private readonly IEleveRepository _serviceEleves;
     private readonly IClasseRepository _serviceClasses;
+    private readonly INiveauClasseRepository _serviceNiveauxClasses;
+    private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
     private readonly ClasseCarte? _classe;
 
     private IReadOnlyList<EnseignantApiDto> _enseignantsDisponibles = [];
@@ -61,6 +65,12 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     public string SalleAffichee { get; }
     public string CycleAffiche { get; }
     public string TitulaireAffiche { get; }
+
+    [ObservableProperty]
+    public partial string NiveauAffiche { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string AnneeScolaireAffichee { get; set; } = "—";
 
     /// <summary>Fil d'Ariane (classes-fiche.html:78-82). Le premier maillon
     /// ("Classes") navigue vers classes.html dans la maquette ; la vraie
@@ -84,7 +94,9 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
                ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>())
+               ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<INiveauClasseRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
     {
     }
 
@@ -94,7 +106,9 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
         IMatiereRepository serviceMatieres,
         IEnseignantRepository serviceEnseignants,
         IEleveRepository serviceEleves,
-        IClasseRepository serviceClasses)
+        IClasseRepository serviceClasses,
+        INiveauClasseRepository serviceNiveauxClasses,
+        IAnneeScolaireRepository serviceAnneesScolaires)
     {
         _serviceAffectations = serviceAffectations;
         _serviceInscriptions = serviceInscriptions;
@@ -102,6 +116,8 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
         _serviceEnseignants = serviceEnseignants;
         _serviceEleves = serviceEleves;
         _serviceClasses = serviceClasses;
+        _serviceNiveauxClasses = serviceNiveauxClasses;
+        _serviceAnneesScolaires = serviceAnneesScolaires;
 
         _classe = ContexteFicheClasse.Prochain;
         ContexteFicheClasse.Prochain = null;
@@ -142,7 +158,12 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
             var tacheEnseignants = _serviceEnseignants.ObtenirEnseignantsAsync(ct);
             var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
             var tacheEleves = _serviceEleves.ObtenirElevesAsync(ct);
-            await Task.WhenAll(tacheAffectations, tacheMatieres, tacheEnseignants, tacheInscriptions, tacheEleves);
+            var tacheNiveaux = _serviceNiveauxClasses.ObtenirNiveauxClassesAsync(ct);
+            var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
+            await Task.WhenAll(tacheAffectations, tacheMatieres, tacheEnseignants, tacheInscriptions, tacheEleves, tacheNiveaux, tacheAnnees);
+
+            NiveauAffiche = tacheNiveaux.Result.FirstOrDefault(n => n.Id == _classe.NiveauClasseId)?.Nom ?? "—";
+            AnneeScolaireAffichee = tacheAnnees.Result.FirstOrDefault(a => a.Id == _classe.AnneeScolaireId)?.Libelle ?? "—";
 
             _enseignantsDisponibles = tacheEnseignants.Result;
             _matieresDisponibles = tacheMatieres.Result;

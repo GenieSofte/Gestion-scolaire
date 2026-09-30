@@ -250,7 +250,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
                 var effectif = effectifsParClasse.GetValueOrDefault(classe.Id, 0);
 
                 var carte = new ClasseCarte(classe.Id, classe.Nom, classe.Cycle, classe.TypeEnseignement, classe.Capacite, classe.Salle,
-                    classe.AnneeScolaireId, titulaireEnseignantId, titulaireNom, titulaireMatiereId, titulaireMatiere, effectif);
+                    classe.NiveauClasseId, classe.AnneeScolaireId, titulaireEnseignantId, titulaireNom, titulaireMatiereId, titulaireMatiere, effectif);
                 switch (classe.Cycle)
                 {
                     case CycleApi.Primaire: ClassesPrimaire.Add(carte); break;

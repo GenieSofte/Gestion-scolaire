@@ -66,6 +66,30 @@ public class ClassesListeViewModelVoletTests
         public Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
+    private sealed class FakeNiveauClasseRepository : INiveauClasseRepository
+    {
+        public Task<IReadOnlyList<NiveauClasseApiDto>> ObtenirNiveauxClassesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<NiveauClasseApiDto>>([]);
+        public Task<Guid> CreerNiveauClasseAsync(CreerNiveauClasseApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ModifierNiveauClasseAsync(Guid niveauClasseId, ModifierNiveauClasseApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ArchiverNiveauClasseAsync(Guid niveauClasseId, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
+    private sealed class FakeAnneeScolaireRepository : IAnneeScolaireRepository
+    {
+        public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>([]);
+        public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
     private sealed class FakeInscriptionRepository : IInscriptionRepository
     {
         public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct)
@@ -168,7 +192,8 @@ public class ClassesListeViewModelVoletTests
 
             var ficheVm = new ClassesFicheViewModel(
                 new FakeAffectationRepository(), new FakeInscriptionRepository(), new FakeMatiereRepository(),
-                new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository());
+                new FakeEnseignantRepository(), new FakeEleveRepository(), new FakeClasseRepository(),
+                new FakeNiveauClasseRepository(), new FakeAnneeScolaireRepository());
             Assert.Equal(carte.Nom, ficheVm.NomAffiche);
             Assert.Equal(carte.TypeEnseignementLibelle, ficheVm.TypeAffiche);
             Assert.Equal(carte.TexteEffectif, ficheVm.EffectifAffiche);

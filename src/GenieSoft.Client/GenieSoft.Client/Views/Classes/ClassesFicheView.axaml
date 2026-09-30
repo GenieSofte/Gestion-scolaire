@@ -147,8 +147,8 @@
                  info-grid à 6 paires (3 rangées de 2, contre 2 rangées de 2
                  pour ElevesFicheView/EnseignantsFicheView) : Cycle/Effectif/
                  Salle/Professeure principale réels (2026-09-20) ; Niveau et
-                 Année scolaire restent démonstratifs (voir le commentaire de
-                 tête du ViewModel — ni l'un ni l'autre n'est résolu ici). -->
+                 Année scolaire résolus depuis 2026-09-30 (voir le commentaire
+                 de tête du ViewModel). -->
             <Border Classes="card card-pad">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="Informations générales" />
@@ -165,7 +165,7 @@
                   </StackPanel>
                   <StackPanel Grid.Column="1" Grid.Row="0" Spacing="0">
                     <TextBlock Classes="xs" Text="Niveau" />
-                    <TextBlock Classes="body" Text="3ème" />
+                    <TextBlock Classes="body" Text="{Binding NiveauAffiche}" />
                   </StackPanel>
                   <StackPanel Grid.Column="0" Grid.Row="1" Spacing="0">
                     <TextBlock Classes="xs" Text="Effectif" />
@@ -181,7 +181,7 @@
                   </StackPanel>
                   <StackPanel Grid.Column="1" Grid.Row="2" Spacing="0">
                     <TextBlock Classes="xs" Text="Année scolaire" />
-                    <TextBlock Classes="body" Text="2026-2027" />
+                    <TextBlock Classes="body" Text="{Binding AnneeScolaireAffichee}" />
                   </StackPanel>
                 </Grid>
               </StackPanel>

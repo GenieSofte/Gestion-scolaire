@@ -35,6 +35,7 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// <param name="TypeEnseignement">Type d'enseignement (général/professionnel).</param>
 /// <param name="Capacite">Capacité maximale, si renseignée.</param>
 /// <param name="Salle">Salle habituelle de la classe, si renseignée.</param>
+/// <param name="NiveauClasseId">Niveau de la classe — résolu par ClassesFicheViewModel pour l'affichage réel (2026-09-30, corrige un niveau figé en dur).</param>
 /// <param name="AnneeScolaireId">Année scolaire de la classe — nécessaire pour créer une affectation de titulaire (AffectationEnseignant l'exige).</param>
 /// <param name="TitulaireEnseignantId">Identifiant de l'enseignant professeur principal, ou null si aucun.</param>
 /// <param name="TitulaireNom">Nom complet du professeur principal de la classe, ou null si aucune affectation ProfesseurPrincipal=true n'existe pour elle.</param>
@@ -43,7 +44,7 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// <param name="EffectifActuel">Nombre d'élèves actuellement inscrits dans la classe (toute inscription confondue, provisoire ou définitive).</param>
 public sealed record ClasseCarte(
     Guid Id, string Nom, CycleApi Cycle, TypeEnseignementApi TypeEnseignement, int? Capacite, string? Salle,
-    Guid AnneeScolaireId, Guid? TitulaireEnseignantId, string? TitulaireNom, Guid? TitulaireMatiereId,
+    Guid NiveauClasseId, Guid AnneeScolaireId, Guid? TitulaireEnseignantId, string? TitulaireNom, Guid? TitulaireMatiereId,
     string? TitulaireMatiere, int EffectifActuel)
 {
     public string TypeEnseignementLibelle => TypeEnseignement switch
