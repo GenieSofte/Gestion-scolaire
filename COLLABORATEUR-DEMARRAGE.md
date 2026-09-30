@@ -459,6 +459,22 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-30** (`1b373d7`, même branche) — Bug signalé par l'utilisateur :
+  la carte "Situation financière" de la fiche élève affichait les mêmes
+  chiffres codés en dur pour tous les élèves (déjà documenté comme
+  démonstratif dans le commentaire de tête d'`ElevesFicheViewModel`, jamais
+  corrigé depuis). Câblée sur les échéanciers réels (`GET /api/echeanciers`,
+  filtré par `EleveId`, même repository que `FinancesViewModel`) : montant
+  dû, barre de progression réelle (réutilise le converter
+  `PourcentageEnColonneProgression` déjà utilisé par
+  `ClassesListeView`/`StatistiquesView`), résumé de règlement, prochaine
+  échéance, statut (mêmes seuils que `PaiementLigne.Statut`, à garder
+  synchronisé). État vide ajouté (aucun échéancier). `Mode=OneWay`
+  d'emblée sur les 2 nouveaux `Run` liés. 3 nouveaux tests (état vide,
+  calcul complet, preuve directe que deux élèves différents affichent
+  maintenant des valeurs différentes). Non vérifiable par compilation
+  (sandbox .NET 8 seulement) — à confirmer par un vrai lancement.
+
 - **2026-09-30** (`e53db44`, même branche) — Préventif, sur demande
   explicite de l'utilisateur, suite à la revue indépendante de `f8cc3e3`
   ci-dessous : le même motif à risque (`<Run Text="{Binding ...}">` sans
