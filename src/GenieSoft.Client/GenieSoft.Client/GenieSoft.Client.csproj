@@ -23,5 +23,9 @@
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <!-- ServiceSessionPersistante.cs : même choix que Client.Data/ChiffrementBaseLocale.cs
+         (RAPPORT.md §28) pour protéger la session persistée au repos, référencé ici
+         explicitement plutôt que de compter sur le flux transitif via Client.Data. -->
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.Extensions" />
   </ItemGroup>
 </Project>

@@ -67,17 +67,23 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Border>
               <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="Complexe Scolaire Le Sahel" FontSize="{DynamicResource TextSm}"
+                <!-- Réel GET /api/etablissement (ServiceEtablissementLocal). -->
+                <TextBlock Text="{Binding NomEtablissement}" FontSize="{DynamicResource TextSm}"
                            FontWeight="{DynamicResource WeightMedium}" />
-                <!-- .auth-org-detail (:736) : rgba(251,250,247,0.7). -->
-                <TextBlock Text="Niamey, Niger · Année scolaire 2026–2027"
+                <!-- .auth-org-detail (:736) : rgba(251,250,247,0.7). Ville/Région
+                     réelles ; année scolaire calculée par plage de dates
+                     (AnneeScolaire n'a pas de champ "active" — voir le
+                     commentaire de tête du ViewModel). -->
+                <TextBlock Text="{Binding LocalisationEtablissement}"
                            FontSize="{DynamicResource TextXs}" Foreground="#B3FBFAF7" />
               </StackPanel>
             </StackPanel>
           </Border>
-          <!-- .auth-brand-foot (:737) : rgba(251,250,247,0.6). -->
+          <!-- .auth-brand-foot (:737) : rgba(251,250,247,0.6). Réel GET JournalSynchronisation
+               local (ServiceJournalSynchronisationLocal) — "Poste enregistré" de la maquette
+               d'origine retiré : rien ne permet de le vérifier honnêtement côté client. -->
           <TextBlock Classes="xs" Foreground="#99FBFAF7"
-                     Text="Poste enregistré · dernière synchronisation aujourd'hui 07:42" />
+                     Text="{Binding TexteDerniereSynchronisation}" />
         </StackPanel>
       </Grid>
     </Border>
@@ -168,22 +174,30 @@
             <CheckBox Grid.Column="0" IsChecked="{Binding ResterConnecte}">
               <TextBlock Classes="small" Text="Rester connecté sur ce poste" />
             </CheckBox>
-            <!-- connexion.html:89 : "a.text-small" — la classe posée
-                 directement sur le lien l'emporte sur la couleur sage-600 de
-                 la règle "a" (spécificité de classe supérieure au sélecteur
-                 de type), d'où l'encre atténuée plutôt que le vert. -->
-            <TextBlock Grid.Column="1" Classes="small" Text="Mot de passe oublié ?" VerticalAlignment="Center" />
+            <!-- Devenu un vrai bouton (RAPPORT.md §36) : la maquette d'origine
+                 (connexion.html:89, "a.text-small") n'était qu'un TextBlock
+                 non cliquable. Pas de formulaire "code envoyé" (voir
+                 MotDePasseOublieView, resté hors de ce lien intentionnellement) :
+                 aucune réinitialisation en libre-service n'existe côté serveur
+                 — ReinitialiserMotDePasseCommand exige un administrateur déjà
+                 authentifié. Contenu honnête dans un Flyout plutôt qu'un flux
+                 qui simule un envoi de code. -->
+            <Button Grid.Column="1" Classes="ghost sm" Padding="0" VerticalAlignment="Center">
+              <TextBlock Classes="small" Text="Mot de passe oublié ?" />
+              <Button.Flyout>
+                <Flyout Placement="Top">
+                  <StackPanel MaxWidth="260" Spacing="{DynamicResource Space2}">
+                    <TextBlock Classes="body" Text="Mot de passe oublié ?" FontWeight="{DynamicResource WeightBold}" />
+                    <TextBlock Classes="small" TextWrapping="Wrap"
+                               Text="Pour des raisons de sécurité, la réinitialisation se fait par votre administrateur d'établissement. Contactez-le avec votre identifiant pour obtenir un nouveau mot de passe temporaire." />
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
           </Grid>
 
           <Button Classes="primary" Content="Se connecter" Command="{Binding SeConnecterCommand}"
                   IsEnabled="{Binding !ConnexionEnCours}" IsDefault="True">
-            <Button.Margin>
-              <Binding RelativeSource="{RelativeSource Self}"
-                       Converter="{StaticResource RessourceEnMargeHaute}"
-                       ConverterParameter="Space1" />
-            </Button.Margin>
-          </Button>
-          <Button Classes="ghost" Content="Voir l'état d'erreur (démo)" Command="{Binding AfficherErreurDemoCommand}">
             <Button.Margin>
               <Binding RelativeSource="{RelativeSource Self}"
                        Converter="{StaticResource RessourceEnMargeHaute}"

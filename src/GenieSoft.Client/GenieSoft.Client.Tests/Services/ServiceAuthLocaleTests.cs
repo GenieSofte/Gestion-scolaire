@@ -157,4 +157,99 @@ public class ServiceAuthLocaleTests
             File.Delete(chemin);
         }
     }
+
+    [Fact]
+    public async Task RestaurerAsync_ouvre_la_session_pour_un_compte_valide()
+    {
+        var (contexte, chemin) = CreerContexte();
+        try
+        {
+            var (utilisateur, etablissementId) = await CreerUtilisateurAvecRoleAdministrateurAsync(contexte, "MotDePasseSolide123!");
+            ConfigurationClientDeTest.DefinirEtablissement(etablissementId);
+            SessionUtilisateur.Fermer();
+
+            var resultat = await CreerService(contexte).RestaurerAsync(utilisateur.Id, TestContext.Current.CancellationToken);
+
+            Assert.Equal(ResultatRestaurationSession.SessionRestauree, resultat);
+            Assert.True(SessionUtilisateur.EstConnecte);
+            Assert.Equal(utilisateur.Id, SessionUtilisateur.UtilisateurId);
+            Assert.NotEmpty(SessionUtilisateur.Permissions);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+
+    [Fact]
+    public async Task RestaurerAsync_refuse_un_compte_desactive_sans_ouvrir_de_session()
+    {
+        var (contexte, chemin) = CreerContexte();
+        try
+        {
+            var (utilisateur, etablissementId) = await CreerUtilisateurAvecRoleAdministrateurAsync(contexte, "MotDePasseSolide123!", actif: false);
+            ConfigurationClientDeTest.DefinirEtablissement(etablissementId);
+            SessionUtilisateur.Fermer();
+
+            var resultat = await CreerService(contexte).RestaurerAsync(utilisateur.Id, TestContext.Current.CancellationToken);
+
+            Assert.Equal(ResultatRestaurationSession.CompteDesactive, resultat);
+            Assert.False(SessionUtilisateur.EstConnecte);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+
+    [Fact]
+    public async Task RestaurerAsync_refuse_un_utilisateur_introuvable()
+    {
+        var (contexte, chemin) = CreerContexte();
+        try
+        {
+            ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+            SessionUtilisateur.Fermer();
+
+            var resultat = await CreerService(contexte).RestaurerAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+            Assert.Equal(ResultatRestaurationSession.SessionInvalide, resultat);
+            Assert.False(SessionUtilisateur.EstConnecte);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+
+    [Fact]
+    public async Task RestaurerAsync_refuse_un_compte_qui_doit_encore_changer_son_mot_de_passe()
+    {
+        var (contexte, chemin) = CreerContexte();
+        try
+        {
+            var (utilisateur, etablissementId) = await CreerUtilisateurAvecRoleAdministrateurAsync(contexte, "MotDePasseSolide123!");
+            utilisateur.ReinitialiserMotDePasse(new LocalPasswordHasher().Hacher("MotDePasseSolide123!"), DateTime.UtcNow);
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+            ConfigurationClientDeTest.DefinirEtablissement(etablissementId);
+            SessionUtilisateur.Fermer();
+
+            var resultat = await CreerService(contexte).RestaurerAsync(utilisateur.Id, TestContext.Current.CancellationToken);
+
+            Assert.Equal(ResultatRestaurationSession.SessionInvalide, resultat);
+            Assert.False(SessionUtilisateur.EstConnecte);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
 }

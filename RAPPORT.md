@@ -3146,3 +3146,105 @@ session.
   donnée.
 - **Vérification interactive : non faite**, même réserve que tous les lots précédents.
 
+## 36. Écran de connexion : les 5 éléments statiques ou sans effet rendus réels (2026-09-30)
+
+### 36.1 Contexte
+
+Avant de dynamiser, inventaire complet de l'écran de connexion. Deux découvertes ont guidé
+toutes les décisions ci-dessous : (1) aucune réinitialisation de mot de passe en libre-service
+n'existe côté serveur — `ReinitialiserMotDePasseCommand` exige un administrateur déjà
+authentifié, l'écran `MotDePasseOublieView` déjà présent dans le projet simule un flux "code
+envoyé" qui n'appelle aucune API ; (2) aucune session ne survit au redémarrage de l'app
+aujourd'hui — `SessionUtilisateur` est un état mémoire pur, la case "Rester connecté" n'avait
+donc strictement aucun effet.
+
+### 36.2 Décisions
+
+- **"Voir l'état d'erreur (démo)"** : bouton et `AfficherErreurDemoCommand` supprimés purement
+  et simplement — reliquat de maquette sans place en production.
+- **"Mot de passe oublié ?"** : devient un vrai `Button` (c'était un `TextBlock`, littéralement
+  pas cliquable) avec un `Flyout` au contenu honnête ("la réinitialisation se fait par votre
+  administrateur d'établissement") plutôt que de brancher le faux flux à deux étapes de
+  `MotDePasseOublieView`. Cet écran reste dans le projet mais n'est plus référencé nulle part
+  depuis la connexion — signalé comme reliquat à traiter séparément, hors périmètre ici.
+- **Panneau établissement** (nom/ville/année scolaire) : lu depuis `IEtablissementRepository`
+  (déjà enregistré) ; année scolaire calculée par plage de dates (`AnneeScolaire` n'a pas de
+  champ "active", même idiome que `PeriodeNotation.EnCours` ailleurs mais ici sans équivalent
+  — calcul par `DateDebut <= aujourd'hui <= DateFin`). Repli "Établissement" si pas encore
+  synchronisé localement (poste tout neuf) — jamais un bandeau d'erreur, purement informatif.
+- **"Poste enregistré · dernière synchronisation"** : l'affirmation "Poste enregistré" a été
+  retirée — rien ne permet de la vérifier honnêtement (aucun flux d'enregistrement d'`Appareil`
+  n'existe côté client). Remplacée par la dernière synchronisation réellement terminée, lue
+  depuis `JournalSynchronisation` local (nouveau `LocalJournalSynchronisationRepository` +
+  `ServiceJournalSynchronisationLocal`, Local-only comme `IChangementsSortantsRepository` §32 —
+  aucun HTTP n'a de sens pour lire l'état de CE poste). Même format que la liste "Postes
+  synchronisés" déjà existante dans Paramètres (`"Synchronisé le {0:dd/MM/yyyy HH:mm}"`),
+  cohérence plutôt qu'un nouveau format inventé pour cet écran seul.
+- **"Rester connecté sur ce poste"** : persiste réellement la session (RAPPORT.md §36.3).
+
+### 36.3 Session persistante — conception
+
+Deux responsabilités séparées, pour rester testable sans base de données pour la partie
+cryptographique :
+
+- **`ServiceSessionPersistante`** (nouveau, `Client.Services`) : persiste uniquement
+  l'identifiant utilisateur (jamais le mot de passe, jamais le jeton JWT — durée de vie courte,
+  pensé pour des appels serveur, pas pour restaurer une identité), protégé au repos par
+  `Microsoft.AspNetCore.DataProtection` — même stratégie que `ChiffrementBaseLocale.cs` (§28)
+  mais **trousseau de clés séparé** (`cles-session`, pas `cles-protection`) : chiffrer un
+  fichier SQLite et persister une identité de session sont deux préoccupations indépendantes,
+  pas de raison de les coupler. Expiration glissante de 30 jours, effacement silencieux si le
+  fichier est corrompu, expiré, ou d'un autre établissement. Constructeur à un paramètre
+  (`dossierDonnees`) pour rester testable en isolation, comme `ChiffrementBaseLocale`.
+- **`IServiceRestaurationSessionLocale`** (nouvelle interface, implémentée par
+  `ServiceAuthLocale`) : revalide l'identifiant persisté contre l'état réel de la base locale
+  avant d'ouvrir la session — jamais de confiance aveugle au seul fait qu'un identifiant a été
+  persisté. `SeConnecterAsync` et `RestaurerAsync` partagent désormais `OuvrirSessionAsync`
+  (même construction de rôles/permissions, factorisée). Résultats distincts :
+  `SessionRestauree`, `CompteDesactive` (seul cas avec un message visible : *"Votre compte a
+  été désactivé. Contactez l'administrateur de votre établissement."*), `SessionInvalide`
+  (utilisateur introuvable, verrouillé, ou `DoitChangerMotDePasse` — repli silencieux, aucun
+  message : ce sont des états techniques, pas des erreurs de l'utilisateur).
+- `ConnexionViewModel` tente la restauration dès le constructeur (fire-and-forget, comme
+  `ChargerAsync` ailleurs dans le projet) — sûr vis-à-vis de l'abonnement `MainViewModel` à
+  `ConnexionReussie` car c'est toujours `MainViewModel` qui s'abonne en premier (même ordre
+  d'initialisation que le flux de connexion manuel existant).
+- Jamais persisté si `SessionUtilisateur.DoitChangerMotDePasse` est vrai à la connexion : cet
+  état est transitoire par construction (première connexion), le persister n'aurait aucun sens
+  et créerait un cas limite inutile avec `ContextePremiereConnexion.MotDePasseActuel`.
+- Aucune fonctionnalité de déconnexion n'existe encore dans l'app (vérifié : aucune référence à
+  "déconnexion"/"logout" nulle part côté client) — hors périmètre de ce lot, noté pour plus
+  tard. En pratique la session persistée reste valide jusqu'à expiration (30 jours) ou jusqu'à
+  une connexion explicite sans cocher la case (qui l'efface).
+
+### 36.4 Fichiers concernés
+
+- Créés : `IServiceSessionPersistante.cs`, `ServiceSessionPersistante.cs`,
+  `IServiceRestaurationSessionLocale.cs` (Client.Services) ; `LocalJournalSynchronisationRepository.cs`
+  (Client.Data) ; `IJournalSynchronisationRepository.cs`, `ServiceJournalSynchronisationLocal.cs`
+  (Client.Services) ; `LocalJournalSynchronisationRepositoryTests.cs`,
+  `ServiceSessionPersistanteTests.cs`.
+- Modifiés : `ConnexionViewModel.cs` (réécrit, 7 dépendances au lieu de 2), `ConnexionView.axaml`
+  (bouton démo retiré, "Mot de passe oublié" en Flyout, panneau établissement + synchro liés),
+  `ServiceAuthLocale.cs` (implémente `IServiceRestaurationSessionLocale`), `ServiceAuthLocaleTests.cs`
+  (4 tests `RestaurerAsync`), `ConnexionViewModelTests.cs` (existait déjà — étendu, constructeur
+  mis à jour, 11 nouveaux tests), `EnregistrementServices.cs` (`IJournalSynchronisationRepository`),
+  `GenieSoft.Client.csproj` (référence explicite à `Microsoft.AspNetCore.DataProtection.Extensions`,
+  déjà utilisée transitivement via Client.Data mais rendue explicite — bonne pratique).
+
+### 36.5 Résultat des tests
+
+- Suite complète `Client.Tests` : 554/555 (1 ignoré, préexistant, sans rapport).
+- Suite complète `Client.Data.Tests` : 168/168.
+- Build `GenieSoft.Client` : 0 erreur, 0 avertissement.
+
+### 36.6 État final
+
+Les 5 éléments statiques ou sans effet de l'écran de connexion sont maintenant réels ou
+honnêtement retirés. Le seul reliquat non traité : `MotDePasseOublieView`/`ViewModel`, toujours
+dans le projet, toujours un flux simulé — signalé, pas corrigé (aucune infrastructure d'envoi
+de code n'existe, ni n'a été demandée).
+
+- **Vérification interactive : non faite**, même réserve que tous les lots précédents de cette
+  session.
+

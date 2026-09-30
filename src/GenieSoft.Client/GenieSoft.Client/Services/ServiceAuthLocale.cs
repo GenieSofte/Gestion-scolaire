@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
+using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 
 namespace GenieSoft.Client.Services;
@@ -17,7 +18,7 @@ namespace GenieSoft.Client.Services;
 /// signalés par ConnexionEchoueeException plutôt que par les exceptions
 /// d'GenieSoft.Application (ce service ne référence pas cette couche).
 /// </summary>
-public sealed class ServiceAuthLocale : IServiceAuthentification
+public sealed class ServiceAuthLocale : IServiceAuthentification, IServiceRestaurationSessionLocale
 {
     private const int SeuilTentatives = 5;
     private static readonly TimeSpan DureeVerrouillage = TimeSpan.FromMinutes(15);
@@ -94,6 +95,32 @@ public sealed class ServiceAuthLocale : IServiceAuthentification
         utilisateur.EnregistrerConnexionReussie(maintenant);
         await _uow.EnregistrerAsync(ct);
 
+        await OuvrirSessionAsync(utilisateur, ct);
+    }
+
+    /// <summary>Restaure une session persistée par ServiceSessionPersistante ("Rester
+    /// connecté sur ce poste") : revalide le compte en base locale (actif, non verrouillé,
+    /// mot de passe pas en attente de changement) avant d'ouvrir la session — ne fait
+    /// jamais confiance au seul fait qu'un identifiant utilisateur a été persisté.</summary>
+    public async Task<ResultatRestaurationSession> RestaurerAsync(Guid utilisateurId, CancellationToken ct)
+    {
+        var utilisateur = await _utilisateurs.ObtenirParIdAsync(utilisateurId, ConfigurationClient.Actuelle.EtablissementId, ct);
+        if (utilisateur is null || utilisateur.EstVerrouille(_horloge.Maintenant) || utilisateur.DoitChangerMotDePasse)
+        {
+            return ResultatRestaurationSession.SessionInvalide;
+        }
+
+        if (!utilisateur.Actif)
+        {
+            return ResultatRestaurationSession.CompteDesactive;
+        }
+
+        await OuvrirSessionAsync(utilisateur, ct);
+        return ResultatRestaurationSession.SessionRestauree;
+    }
+
+    private async Task OuvrirSessionAsync(Utilisateur utilisateur, CancellationToken ct)
+    {
         var rolesUtilisateur = await _utilisateurRoles.ObtenirParUtilisateurAsync(utilisateur.Id, ct);
         var roleIds = rolesUtilisateur.Select(r => r.RoleId).Distinct().ToList();
         var permissions = await _permissions.ObtenirParRolesAsync(roleIds, ct);
