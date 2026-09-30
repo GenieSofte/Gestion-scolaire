@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -50,10 +51,12 @@ public sealed record DocumentEleveLigne(Guid Id, string Type, bool Fourni)
 /// portail self-service parent/élève n'existe côté Avalonia (chantier
 /// séparé, hors périmètre).
 ///
-/// Adresse/Régime du panneau "Informations personnelles", "Historique de
-/// scolarité" et "Situation financière" restent démonstratifs : Eleve ne
-/// porte aucun de ces champs côté backend, et Notes/Versements restent hors
-/// périmètre de ce chantier (onglets Notes &amp; Finances).
+/// Adresse/Régime du panneau "Informations personnelles" et "Historique de
+/// scolarité" restent démonstratifs : Eleve ne porte aucun de ces champs
+/// côté backend. "Situation financière" câblée sur les échéanciers réels
+/// depuis le 2026-09-30 (voir AppliquerSituationFinanciere) — corrige un
+/// bug signalé par l'utilisateur (mêmes chiffres pour tous les élèves).
+/// L'onglet Notes reste hors périmètre de ce chantier.
 /// </summary>
 public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -65,6 +68,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     private readonly IEleveTuteurRepository _serviceElevesTuteurs;
     private readonly IDocumentEleveRepository _serviceDocuments;
     private readonly ITypeDocumentRepository _serviceTypesDocument;
+    private readonly IEcheancierRepository _serviceEcheanciers;
     private readonly EleveLigne? _eleve;
 
     /// <summary>Classe résolue via l'inscription la plus récente de l'élève
@@ -95,12 +99,55 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
 
     public ObservableCollection<DocumentEleveLigne> Documents { get; } = [];
 
+    // ---------- Situation financière (carte "fiche-side") ----------
+    //
+    // Corrige un vrai bug signalé par l'utilisateur (2026-09-30) : cette
+    // carte restait 100% démonstrative (mêmes chiffres pour tous les
+    // élèves), alors que GET /api/echeanciers (déjà utilisé par
+    // FinancesViewModel) porte les vraies données par élève. Statut
+    // calculé EN DIRECT avec les MÊMES seuils que PaiementLigne.Statut
+    // (ViewModels/Finances/PaiementLigne.cs) — à garder synchronisé si
+    // cette définition change là-bas : À jour tant que rien n'est dû ou
+    // que l'échéance n'est pas dépassée, En retard si un paiement partiel
+    // existe malgré une échéance dépassée, Impayé sinon.
+
+    [ObservableProperty]
+    public partial bool AucuneSituationFinanciere { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string MontantDuAnnuelAffiche { get; set; } = "0";
+
+    [ObservableProperty]
+    public partial double PourcentagePaye { get; set; }
+
+    [ObservableProperty]
+    public partial string TexteResumePaiement { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string StatutFinancierLibelle { get; set; } = "À jour";
+
+    [ObservableProperty]
+    public partial bool EstFinancesAJour { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool EstFinancesEnRetard { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstFinancesImpaye { get; set; }
+
+    [ObservableProperty]
+    public partial string MontantProchaineEcheanceAffiche { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string TexteProchaineEcheanceSuffixe { get; set; } = string.Empty;
+
     public ElevesFicheViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<ITuteurRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEleveTuteurRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IDocumentEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeDocumentRepository>())
+               ConteneurApplication.Fournisseur.GetRequiredService<ITuteurRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEleveTuteurRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IDocumentEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeDocumentRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>())
     {
     }
 
@@ -112,7 +159,8 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         ITuteurRepository serviceTuteurs,
         IEleveTuteurRepository serviceElevesTuteurs,
         IDocumentEleveRepository serviceDocuments,
-        ITypeDocumentRepository serviceTypesDocument)
+        ITypeDocumentRepository serviceTypesDocument,
+        IEcheancierRepository serviceEcheanciers)
     {
         _serviceEleves = serviceEleves;
         _serviceStatutsEleves = serviceStatutsEleves;
@@ -122,6 +170,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         _serviceElevesTuteurs = serviceElevesTuteurs;
         _serviceDocuments = serviceDocuments;
         _serviceTypesDocument = serviceTypesDocument;
+        _serviceEcheanciers = serviceEcheanciers;
 
         _eleve = ContexteFicheEleve.Prochain;
         ContexteFicheEleve.Prochain = null;
@@ -162,7 +211,10 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
             var tacheTuteurs = _serviceTuteurs.ObtenirTuteursAsync(ct);
             var tacheDocuments = _serviceDocuments.ObtenirDocumentsEleveAsync(ct);
             var tacheTypesDocument = _serviceTypesDocument.ObtenirTypesDocumentAsync(ct);
-            await Task.WhenAll(tacheInscriptions, tacheClasses, tacheTuteursLiens, tacheTuteurs, tacheDocuments, tacheTypesDocument);
+            var tacheEcheanciers = _serviceEcheanciers.ObtenirEcheanciersAsync(ct);
+            await Task.WhenAll(tacheInscriptions, tacheClasses, tacheTuteursLiens, tacheTuteurs, tacheDocuments, tacheTypesDocument, tacheEcheanciers);
+
+            AppliquerSituationFinanciere(tacheEcheanciers.Result.Where(e => e.EleveId == _eleve.Id).ToList());
 
             // Classe résolue via la DERNIÈRE inscription trouvée pour cet
             // élève (l'Api ne distingue pas explicitement une inscription
@@ -216,6 +268,54 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         var seconde = nom.Length > 0 ? char.ToUpperInvariant(nom[0]) : '?';
         return $"{premiere}{seconde}";
     }
+
+    /// <summary>Remplit les propriétés de la carte "Situation financière" à
+    /// partir des échéanciers réels de CET élève (déjà filtrés par
+    /// EleveId par l'appelant). Voir le commentaire de tête de la section
+    /// "Situation financière" pour la définition du statut.</summary>
+    private void AppliquerSituationFinanciere(IReadOnlyList<EcheancierApiDto> echeanciersEleve)
+    {
+        AucuneSituationFinanciere = echeanciersEleve.Count == 0;
+        if (AucuneSituationFinanciere) return;
+
+        var totalDu = echeanciersEleve.Sum(e => e.MontantTotal);
+        var totalPaye = echeanciersEleve.Sum(e => e.MontantPaye);
+        var solde = Math.Max(0m, totalDu - totalPaye);
+        var nombreSoldes = echeanciersEleve.Count(e => e.Solde <= 0);
+        var echeanceProchaine = echeanciersEleve
+            .Where(e => e.Solde > 0 && e.Echeance.HasValue)
+            .OrderBy(e => e.Echeance)
+            .FirstOrDefault();
+
+        MontantDuAnnuelAffiche = FormaterFcfa(totalDu);
+        PourcentagePaye = totalDu > 0 ? (double)Math.Clamp(totalPaye / totalDu * 100m, 0m, 100m) : 0d;
+        TexteResumePaiement =
+            $"{FormaterFcfa(totalPaye)} FCFA réglés sur {FormaterFcfa(totalDu)} FCFA · " +
+            $"{nombreSoldes} versement{(nombreSoldes > 1 ? "s" : string.Empty)} sur {echeanciersEleve.Count}";
+
+        var echeanceDepassee = solde > 0 && echeanceProchaine?.Echeance is { } date && date.Date < DateTime.Today;
+        StatutFinancierLibelle = (solde <= 0 || !echeanceDepassee) ? "À jour" : totalPaye > 0 ? "En retard" : "Impayé";
+        EstFinancesAJour = StatutFinancierLibelle == "À jour";
+        EstFinancesEnRetard = StatutFinancierLibelle == "En retard";
+        EstFinancesImpaye = StatutFinancierLibelle == "Impayé";
+
+        if (echeanceProchaine is not null)
+        {
+            MontantProchaineEcheanceAffiche = $"{FormaterFcfa(echeanceProchaine.Solde)} FCFA";
+            TexteProchaineEcheanceSuffixe = echeanceProchaine.Echeance is { } d
+                ? $" — {d.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fr-FR"))}"
+                : string.Empty;
+        }
+        else
+        {
+            MontantProchaineEcheanceAffiche = string.Empty;
+            TexteProchaineEcheanceSuffixe = "Aucune échéance en attente.";
+        }
+    }
+
+    /// <summary>Espace normal (U+0020) comme séparateur de milliers, même
+    /// convention que PaiementLigne.FormaterFcfa (ViewModels/Finances).</summary>
+    private static string FormaterFcfa(decimal montant) => montant.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ");
 
     /// <inheritdoc />
     public event EventHandler<string>? NavigationDemandee;
