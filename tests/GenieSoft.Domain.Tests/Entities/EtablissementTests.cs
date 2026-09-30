@@ -168,6 +168,48 @@ public class EtablissementTests
     }
 
     [Fact]
+    public void ModifierIdentite_accepte_de_definir_le_numero_dagrement_la_premiere_fois()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);
+
+        etablissement.ModifierIdentite("CS Le Sahel", null, null, null, null, null, null, null, "AG-2026-001", DateTime.UtcNow);
+
+        Assert.Equal("AG-2026-001", etablissement.NumeroAgrement);
+    }
+
+    [Fact]
+    public void ModifierIdentite_refuse_de_changer_un_numero_dagrement_deja_defini()
+    {
+        // Corrige un vrai trou signalé par l'utilisateur (2026-09-30) : le
+        // numéro d'agrément est une référence légale/officielle — le changer
+        // après coup rendrait incohérents tous les documents déjà émis
+        // (bulletins, reçus, certificats) qui s'y réfèrent implicitement.
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);
+        etablissement.ModifierIdentite("CS Le Sahel", null, null, null, null, null, null, null, "AG-2026-001", DateTime.UtcNow);
+
+        Assert.Throws<DomainException>(() =>
+            etablissement.ModifierIdentite("CS Le Sahel", null, null, null, null, null, null, null, "AG-2027-999", DateTime.UtcNow));
+
+        Assert.Equal("AG-2026-001", etablissement.NumeroAgrement);
+    }
+
+    [Fact]
+    public void ModifierIdentite_accepte_de_renvoyer_le_meme_numero_dagrement_deja_defini()
+    {
+        // Le formulaire de Paramètres renvoie systématiquement la valeur déjà
+        // chargée pour les champs non touchés par l'utilisateur — resoumettre
+        // la même valeur ne doit jamais être bloqué, seul un vrai changement
+        // doit l'être.
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);
+        etablissement.ModifierIdentite("CS Le Sahel", null, null, null, null, null, null, null, "AG-2026-001", DateTime.UtcNow);
+
+        etablissement.ModifierIdentite("Nouveau nom", null, null, null, null, null, null, null, "AG-2026-001", DateTime.UtcNow);
+
+        Assert.Equal("Nouveau nom", etablissement.Nom);
+        Assert.Equal("AG-2026-001", etablissement.NumeroAgrement);
+    }
+
+    [Fact]
     public void ModifierIdentite_ne_change_jamais_le_secteur()
     {
         var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Public);

@@ -2,6 +2,7 @@ using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Application.Etablissements.Commands.ModifierIdentiteEtablissement;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
+using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Interfaces;
 using Moq;
 using Xunit;
@@ -31,6 +32,27 @@ public class ModifierIdentiteEtablissementHandlerTests
         Assert.Equal("AG-2026-001", etablissement.NumeroAgrement);
         Assert.Equal(Secteur.Public, etablissement.Secteur);
         uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_de_changer_un_numero_dagrement_deja_defini()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Public);
+        etablissement.ModifierIdentite("Complexe Scolaire Le Sahel", null, null, null, null, null, null, null, "AG-2026-001", DateTime.UtcNow);
+        var repo = new Mock<IEtablissementRepository>();
+        repo.Setup(r => r.ObtenirParIdAsync(etablissement.Id, It.IsAny<CancellationToken>())).ReturnsAsync(etablissement);
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.SetupGet(h => h.Maintenant).Returns(DateTime.UtcNow);
+        var uow = new Mock<IUnitOfWork>();
+        var handler = new ModifierIdentiteEtablissementHandler(repo.Object, horloge.Object, uow.Object);
+
+        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(
+            new ModifierIdentiteEtablissementCommand(
+                etablissement.Id, "Complexe Scolaire Le Sahel", null, null, null, null, null, null, null, "AG-2027-999"),
+            CancellationToken.None));
+
+        Assert.Equal("AG-2026-001", etablissement.NumeroAgrement);
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

@@ -114,7 +114,7 @@ public class UtilisateursControllerTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", resultatLoginInitial!.Token);
 
         var reponse = await client.PostAsJsonAsync("/api/utilisateurs/moi/mot-de-passe",
-            new ChangerMotDePasseRequeteApi("MotDePasseSolide123!", "NouveauMotDePasseSolide456!"));
+            new ChangerMonMotDePasseRequeteApi("MotDePasseSolide123!", "NouveauMotDePasseSolide456!"));
         Assert.Equal(HttpStatusCode.NoContent, reponse.StatusCode);
 
         // Le nouveau mot de passe permet une vraie connexion.
@@ -132,7 +132,7 @@ public class UtilisateursControllerTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jeton);
 
         var reponse = await client.PostAsJsonAsync("/api/utilisateurs/moi/mot-de-passe",
-            new ChangerMotDePasseRequeteApi("MauvaisMotDePasse123!", "NouveauMotDePasseSolide456!"));
+            new ChangerMonMotDePasseRequeteApi("MauvaisMotDePasse123!", "NouveauMotDePasseSolide456!"));
 
         Assert.Equal(HttpStatusCode.Unauthorized, reponse.StatusCode);
     }
@@ -143,7 +143,7 @@ public class UtilisateursControllerTests
         var client = _fabrique.CreateClient();
 
         var reponse = await client.PostAsJsonAsync("/api/utilisateurs/moi/mot-de-passe",
-            new ChangerMotDePasseRequeteApi("Actuel123456789!", "Nouveau123456789!"));
+            new ChangerMonMotDePasseRequeteApi("Actuel123456789!", "Nouveau123456789!"));
 
         Assert.Equal(HttpStatusCode.Unauthorized, reponse.StatusCode);
     }

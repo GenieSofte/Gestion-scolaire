@@ -67,6 +67,22 @@ public class EtablissementControllerTests
     }
 
     [Fact]
+    public async Task ModifierIdentite_refuse_de_changer_un_numero_dagrement_deja_defini()
+    {
+        var client = await ObtenirClientAuthentifieAsync("etab5");
+        var premiere = await client.PutAsJsonAsync("/api/etablissement/identite", new ModifierIdentiteEtablissementRequeteApi(
+            "CS Le Sahel", null, null, null, null, null, null, null, "AG-2026-001"));
+        Assert.Equal(HttpStatusCode.NoContent, premiere.StatusCode);
+
+        var seconde = await client.PutAsJsonAsync("/api/etablissement/identite", new ModifierIdentiteEtablissementRequeteApi(
+            "CS Le Sahel", null, null, null, null, null, null, null, "AG-2027-999"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, seconde.StatusCode);
+        var dto = await client.GetFromJsonAsync<EtablissementDto>("/api/etablissement");
+        Assert.Equal("AG-2026-001", dto!.NumeroAgrement);
+    }
+
+    [Fact]
     public async Task ModifierParametresAcademiques_met_a_jour_les_champs()
     {
         var client = await ObtenirClientAuthentifieAsync("etab3");

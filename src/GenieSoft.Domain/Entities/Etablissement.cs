@@ -61,6 +61,8 @@ public sealed class Etablissement : EntiteBase
         Garde.Longueur(nomSignataire, 200, "Le nom du signataire");
         Garde.Longueur(fonctionSignataire, 200, "La fonction du signataire");
         Garde.Longueur(numeroAgrement, 100, "Le numéro d'agrément");
+        if (!string.IsNullOrWhiteSpace(NumeroAgrement) && numeroAgrement != NumeroAgrement)
+            throw new DomainException("Le numéro d'agrément est déjà défini et ne peut plus être modifié.");
 
         Nom = nom;
         Ville = ville;
