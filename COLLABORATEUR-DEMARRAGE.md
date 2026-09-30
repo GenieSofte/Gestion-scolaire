@@ -483,6 +483,12 @@ date/heure réelle du commit. Le plus récent en premier.
   confirmer par un lancement réel avec des clics rapides répétés sur
   plusieurs items de sidebar.
 
+  **Complément** (`41f94fa`, même branche) : revue indépendante a relevé
+  que `Button.sidebar-search` et `Button.org-switcher`, dans le même
+  fichier, vivent dans la même `AppShell` détruite au clic et héritent de
+  la même `Transitions` par défaut — même risque (survol juste avant un
+  clic de nav-item), même correctif appliqué aux deux.
+
 - **2026-09-30** (`e909f6c` + `069a3d8`, branche
   `worktree-verrouille-numero-agrement`) — À la demande de l'utilisateur
   (question de conception sur les champs établissement qui ne devraient
