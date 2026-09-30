@@ -129,6 +129,14 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Cursor" Value="Hand" />
+    <!-- Transitions désactivées, même raison que Button.nav-item ci-dessus :
+         ce bouton vit dans la même AppShell détruite au clic sur un
+         nav-item — le survoler juste avant ce clic laisse sa transition de
+         couleur en vol au moment où toute la coquille est retirée de
+         l'arbre visuel. -->
+    <Setter Property="Transitions">
+      <Transitions />
+    </Setter>
   </Style>
   <Style Selector="Button.sidebar-search:pointerover">
     <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
@@ -167,6 +175,11 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Cursor" Value="Hand" />
+    <!-- Transitions désactivées, même raison que Button.nav-item/
+         Button.sidebar-search ci-dessus. -->
+    <Setter Property="Transitions">
+      <Transitions />
+    </Setter>
   </Style>
   <Style Selector="Button.org-switcher:pointerover">
     <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
