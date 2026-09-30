@@ -93,6 +93,74 @@ public class ElevesListeViewModelFiltreTests
     }
 
     [Fact]
+    public void TermeRechercheFiltreParNomOuPrenomInsensibleALaCasse()
+    {
+        // Reproduit le bug réel signalé (#8, 2026-09-30) : la barre de recherche
+        // était liée au champ de texte mais ne filtrait jamais rien
+        // ("aucun endpoint de recherche encore" — alors qu'un filtre client sur
+        // Lignes, déjà chargée en entier, ne demande aucun endpoint).
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var vm = CreerViewModelConnecte();
+
+            vm.TermeRecherche = "hadiza";
+
+            Assert.Single(vm.LignesAffichees);
+            Assert.Equal("Hadiza Rabo", vm.LignesAffichees[0].Nom);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void TermeRechercheFiltreParMatricule()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var vm = CreerViewModelConnecte();
+
+            vm.TermeRecherche = "M-0002";
+
+            Assert.Single(vm.LignesAffichees);
+            Assert.Equal("Oumarou Sani", vm.LignesAffichees[0].Nom);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void TermeRechercheVideNeFiltreRien()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var vm = CreerViewModelConnecte();
+
+            vm.TermeRecherche = "hadiza";
+            vm.TermeRecherche = string.Empty;
+
+            Assert.Equal(2, vm.LignesAffichees.Count);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void TermeRechercheSeCombineAvecFiltreStatut()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var vm = CreerViewModelConnecte();
+
+            vm.FiltreStatut = FiltreStatutEleve.Actifs;
+            vm.TermeRecherche = "oumarou";
+
+            Assert.Empty(vm.LignesAffichees);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
     public void LeBlocAttentionMontreLesInactifsQuelQueSoitLeFiltreActif()
     {
         SessionUtilisateur.Fermer();
