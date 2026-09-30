@@ -3,6 +3,7 @@
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Auth"
              xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             xmlns:conv="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Auth.MotDePasseOublieView"
              x:DataType="vm:MotDePasseOublieViewModel">
   <!-- Transcrit mot-de-passe-oublie.html (design-system.css §16, :708-753). -->
@@ -160,7 +161,7 @@
               <controls:Field Label="Nouveau mot de passe" Error="{Binding NouveauMotDePasseErreur}">
                 <Grid>
                   <TextBox Text="{Binding NouveauMotDePasse}" PlaceholderText="••••••••••"
-                           PasswordChar="•" RevealPassword="{Binding NouveauMotDePasseVisible}">
+                           PasswordChar="{Binding NouveauMotDePasseVisible, Converter={x:Static conv:VisibiliteMotDePasseEnCaractereConverter.Instance}}">
                     <TextBox.Padding>
                       <Binding RelativeSource="{RelativeSource Self}"
                                Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
@@ -207,7 +208,7 @@
             <controls:Field Label="Confirmer le mot de passe" Error="{Binding ConfirmerMotDePasseErreur}">
               <Grid>
                 <TextBox Text="{Binding ConfirmerMotDePasse}" PlaceholderText="••••••••••"
-                         PasswordChar="•" RevealPassword="{Binding ConfirmerMotDePasseVisible}">
+                         PasswordChar="{Binding ConfirmerMotDePasseVisible, Converter={x:Static conv:VisibiliteMotDePasseEnCaractereConverter.Instance}}">
                   <TextBox.Padding>
                     <Binding RelativeSource="{RelativeSource Self}"
                              Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"

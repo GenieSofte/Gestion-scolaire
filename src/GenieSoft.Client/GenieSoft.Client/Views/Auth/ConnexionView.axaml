@@ -3,6 +3,7 @@
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Auth"
              xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             xmlns:conv="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Auth.ConnexionView"
              x:DataType="vm:ConnexionViewModel">
   <!-- Transcrit connexion.html (design-system.css §16, :708-753). Pas de
@@ -137,7 +138,7 @@
           <controls:Field Label="Mot de passe" Error="{Binding MotDePasseErreur}">
             <Grid>
               <TextBox Text="{Binding MotDePasse}" PlaceholderText="••••••••••"
-                       PasswordChar="•" RevealPassword="{Binding MotDePasseVisible}">
+                       PasswordChar="{Binding MotDePasseVisible, Converter={x:Static conv:VisibiliteMotDePasseEnCaractereConverter.Instance}}">
                 <TextBox.Padding>
                   <Binding RelativeSource="{RelativeSource Self}"
                            Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
@@ -197,6 +198,7 @@
           </Grid>
 
           <Button Classes="primary" Content="Se connecter" Command="{Binding SeConnecterCommand}"
+                  Classes.loading="{Binding ConnexionEnCours}"
                   IsEnabled="{Binding !ConnexionEnCours}" IsDefault="True">
             <Button.Margin>
               <Binding RelativeSource="{RelativeSource Self}"

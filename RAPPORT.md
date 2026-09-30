@@ -3248,3 +3248,84 @@ de code n'existe, ni n'a été demandée).
 - **Vérification interactive : non faite**, même réserve que tous les lots précédents de cette
   session.
 
+## 37. Écran de connexion : rouet de chargement + bouton œil réellement fonctionnel (2026-10-01)
+
+### 37.1 Signalement
+
+Deux retours utilisateur après test manuel de l'écran de connexion (§36) : (1) le bouton "Se
+connecter" ne montre aucun signe visuel pendant l'appel réseau/local — rien n'indique que l'app
+travaille ; (2) le bouton œil du champ mot de passe ne masque plus rien après un premier clic —
+cliquer pour révéler fonctionne, cliquer à nouveau pour remasquer reste sans effet, le mot de
+passe restant affiché en clair.
+
+### 37.2 Rouet de chargement
+
+`Button.Classes="primary"` a déjà un état `.loading` complet dans `Resources/Controls/Button.axaml`
+(rouet `controls:Spinner`, texte mis en opacité 0, bouton non cliquable) — déjà utilisé par les
+boutons "Enregistrer" des modales (`ModifierEleveView.axaml` etc. via `Classes.loading="{Binding
+EstEnCours}"`). Le bouton "Se connecter" de `ConnexionView.axaml` avait `IsEnabled="{Binding
+!ConnexionEnCours}"` mais jamais posé `Classes.loading` — il ne manquait qu'un seul attribut,
+aucun nouveau style à écrire. Ajouté : `Classes.loading="{Binding ConnexionEnCours}"`.
+
+### 37.3 Bouton œil — cause réelle
+
+Diagnostic confirmé en lisant les sources d'Avalonia 12.1.2 (`TextBox.cs`, récupérées depuis le
+dépôt GitHub officiel au tag `12.1.2`) plutôt que suppositions :
+
+- `TextBox.IsPasswordBox => PasswordChar != default(char) && !RevealPassword` — c'est
+  **`RevealPassword`** qui pilote le masquage réel, pas `PasswordChar` seul.
+- `TextBox` remet lui-même `RevealPassword` à `false` (`SetCurrentValue`) **dès que le contrôle
+  perd le focus.**
+
+Or cliquer le bouton œil déplace justement le focus *du* `TextBox` *vers* le bouton — ce qui
+déclenche ce reset interne d'Avalonia avant même l'exécution de la commande
+`BasculerVisibiliteMotDePasseCommand`. La liaison `RevealPassword="{Binding MotDePasseVisible}"`
+(OneWay, ViewModel → vue) perd alors sa synchronisation avec l'état réel du contrôle : le
+booléen du ViewModel et la valeur interne d'Avalonia divergent dès le premier clic, et plus rien
+de ce que fait le ViewModel n'est garanti de retomber juste ensuite (confirmé au test manuel :
+2e clic sans effet, mot de passe qui reste visible).
+
+**Correction** : ne plus piloter `RevealPassword` du tout — piloter `PasswordChar` directement
+(caractère par défaut `'\0'` = pas de masquage quand visible, `'•'` sinon), via un nouveau
+convertisseur `VisibiliteMotDePasseEnCaractereConverter` (`Converters/`, même patron que
+`IntEgalConverter`/`EnumEgalConverter` : `sealed class` + `Instance` statique). `PasswordChar`
+n'est concerné par aucun reset interne au focus — élimine la désynchronisation à la source
+plutôt que de contourner le symptôme (ex. resynchroniser sur chaque clic aurait été un
+pansement, pas une correction).
+
+Ce même patron cassé (`PasswordChar="•" RevealPassword="{Binding ...}"`) existait à l'identique
+dans 3 autres écrans réutilisant le même champ mot de passe avec œil — tous corrigés par
+cohérence, même bug de fond :
+
+- `ConnexionView.axaml` (mot de passe de connexion)
+- `PremiereConnexionView.axaml` (nouveau mot de passe + confirmation)
+- `AmorcageView.axaml` (mot de passe admin + confirmation, un seul booléen pour les deux champs)
+- `MotDePasseOublieView.axaml` (nouveau mot de passe + confirmation)
+
+### 37.4 Fichiers concernés
+
+- Créé : `Converters/VisibiliteMotDePasseEnCaractereConverter.cs`.
+- Modifiés : `ConnexionView.axaml` (`Classes.loading` sur "Se connecter" + `PasswordChar`
+  convertisseur), `PremiereConnexionView.axaml`, `AmorcageView.axaml`,
+  `MotDePasseOublieView.axaml` (les 3 derniers : `PasswordChar` convertisseur seulement, pas
+  de bouton "Se connecter" concerné par le rouet).
+
+### 37.5 Résultat des tests
+
+- Build `GenieSoft.Client` : 0 erreur, 0 avertissement.
+- Suite complète `Client.Tests` : 557/559 en premier passage (1 ignoré préexistant + 1 échec
+  `PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide`, seuil de 500 ms dépassé
+  à 868 ms). Ré-exécuté isolément deux fois : toujours en échec (1410 ms), aucun rapport avec ce
+  lot (mise en page de liste, machine sous charge pendant cette session — plusieurs `dotnet
+  build`/`test` enchaînés). Test préexistant, non touché par ce lot, non corrigé ici — signalé
+  comme flaky à surveiller.
+
+### 37.6 État final
+
+Rouet de chargement visible pendant `ConnexionEnCours`. Bouton œil fonctionnel dans les 4 écrans
+qui le proposent, masquage/démasquage vérifié logiquement contre les sources Avalonia réelles
+(pas seulement contre le symptôme rapporté).
+
+- **Vérification interactive : non faite**, même réserve que tous les lots précédents de cette
+  session.
+

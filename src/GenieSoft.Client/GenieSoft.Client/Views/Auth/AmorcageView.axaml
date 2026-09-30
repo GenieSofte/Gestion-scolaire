@@ -3,6 +3,7 @@
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Auth"
              xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             xmlns:conv="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Auth.AmorcageView"
              x:DataType="vm:AmorcageViewModel">
   <!-- Outil de provisionnement interne GénieSoft (pas une auto-inscription
@@ -138,7 +139,7 @@
                             Help="12 caractères minimum.">
               <Grid>
                 <TextBox Text="{Binding MotDePasseAdmin}" PlaceholderText="••••••••••••"
-                         PasswordChar="•" RevealPassword="{Binding MotDePasseVisible}">
+                         PasswordChar="{Binding MotDePasseVisible, Converter={x:Static conv:VisibiliteMotDePasseEnCaractereConverter.Instance}}">
                   <TextBox.Padding>
                     <Binding RelativeSource="{RelativeSource Self}"
                              Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
@@ -164,7 +165,7 @@
 
             <controls:Field Label="Confirmer le mot de passe" IsRequired="True" Error="{Binding ConfirmationMotDePasseAdminErreur}">
               <TextBox Text="{Binding ConfirmationMotDePasseAdmin}" PlaceholderText="••••••••••••"
-                       PasswordChar="•" RevealPassword="{Binding MotDePasseVisible}" />
+                       PasswordChar="{Binding MotDePasseVisible, Converter={x:Static conv:VisibiliteMotDePasseEnCaractereConverter.Instance}}" />
             </controls:Field>
 
             <Button Classes="primary" Content="Créer l'établissement" Command="{Binding AmorcerCommand}"
