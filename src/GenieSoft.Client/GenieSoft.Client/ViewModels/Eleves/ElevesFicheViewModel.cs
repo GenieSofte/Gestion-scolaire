@@ -198,6 +198,12 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
             // l'affichage du reste de la fiche (identité déjà connue via
             // ContexteFicheEleve) — même tolérance qu'EnseignantsFicheViewModel.
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            // Les listes détaillées restent vides plutôt que de bloquer
+            // l'affichage du reste de la fiche (identité déjà connue via
+            // ContexteFicheEleve) — même tolérance qu'EnseignantsFicheViewModel.
+        }
         finally
         {
             EstChargement = false;

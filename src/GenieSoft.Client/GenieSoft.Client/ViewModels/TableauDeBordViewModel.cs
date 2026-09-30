@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -108,6 +109,10 @@ public partial class TableauDeBordViewModel : ViewModelBase
         {
             TexteElevesInscrits = "—";
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            TexteElevesInscrits = "—";
+        }
 
         try
         {
@@ -137,6 +142,10 @@ public partial class TableauDeBordViewModel : ViewModelBase
             TexteCentreDonut = "—";
         }
         catch (DomainException)
+        {
+            TexteCentreDonut = "—";
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
             TexteCentreDonut = "—";
         }

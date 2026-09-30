@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -98,6 +99,10 @@ public partial class MatieresNouveauViewModel : ViewModelBase
         catch (DomainException ex)
         {
             StatutFormulaire = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            StatutFormulaire = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

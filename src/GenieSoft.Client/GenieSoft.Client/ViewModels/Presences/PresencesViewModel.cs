@@ -241,6 +241,13 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
             EstChargementAppel = false;
             EstChargementRegistre = false;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurChargementAppel = TraducteurErreurs.VersMessageHumain(ex);
+            ErreurChargementRegistre = TraducteurErreurs.VersMessageHumain(ex);
+            EstChargementAppel = false;
+            EstChargementRegistre = false;
+        }
     }
 
     /// <summary>Reconstruit LignesAppel à partir des caches déjà chargés :
@@ -498,6 +505,10 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
         {
             StatutEnregistrementAppel = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            StatutEnregistrementAppel = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstEnregistrementAppelEnCours = false;
@@ -519,6 +530,10 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
         catch (AppelApiEchoueException ex)
         {
             StatutActionRegistre = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            StatutActionRegistre = TraducteurErreurs.VersMessageHumain(ex);
         }
     }
 
@@ -543,6 +558,10 @@ public partial class PresencesViewModel : ViewModelBase, IDemandeNavigation
         catch (AppelApiEchoueException ex)
         {
             StatutActionRegistre = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            StatutActionRegistre = TraducteurErreurs.VersMessageHumain(ex);
         }
     }
 

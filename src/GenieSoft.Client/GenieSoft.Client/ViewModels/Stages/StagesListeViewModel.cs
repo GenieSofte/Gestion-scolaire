@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -140,6 +141,10 @@ public sealed partial class StagesListeViewModel : ViewModelBase
         catch (AppelApiEchoueException ex)
         {
             ErreurChargement = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurChargement = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

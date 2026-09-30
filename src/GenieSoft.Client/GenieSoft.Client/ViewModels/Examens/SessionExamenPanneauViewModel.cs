@@ -161,6 +161,10 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
         {
             Erreur = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            Erreur = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstChargement = false;
@@ -238,6 +242,10 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
         {
             Erreur = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            Erreur = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstEnCoursAction = false;
@@ -279,6 +287,10 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
         catch (AppelApiEchoueException ex)
         {
             Erreur = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            Erreur = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

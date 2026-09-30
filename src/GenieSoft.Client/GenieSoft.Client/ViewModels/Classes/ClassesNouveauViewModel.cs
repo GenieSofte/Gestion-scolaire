@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -187,6 +188,10 @@ public partial class ClassesNouveauViewModel : ViewModelBase
         {
             StatutFormulaire = $"Impossible de charger les données de référence : {ex.Message}";
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            StatutFormulaire = $"Impossible de charger les données de référence : {TraducteurErreurs.VersMessageHumain(ex)}";
+        }
         finally
         {
             EstChargementReferences = false;
@@ -249,6 +254,10 @@ public partial class ClassesNouveauViewModel : ViewModelBase
         catch (DomainException ex)
         {
             StatutFormulaire = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            StatutFormulaire = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

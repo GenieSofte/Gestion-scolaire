@@ -124,6 +124,10 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
         {
             ErreurType = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurType = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstEnCoursAjoutType = false;
@@ -156,6 +160,10 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
         {
             ErreurPeriode = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurPeriode = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstEnCoursAjoutPeriode = false;
@@ -186,6 +194,10 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
         catch (AppelApiEchoueException ex)
         {
             MessageErreur = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

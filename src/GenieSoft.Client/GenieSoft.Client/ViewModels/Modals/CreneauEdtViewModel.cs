@@ -232,6 +232,10 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
         {
             MessageErreur = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstChargement = false;
@@ -318,6 +322,10 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
         catch (AppelApiEchoueException ex)
         {
             MessageErreur = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

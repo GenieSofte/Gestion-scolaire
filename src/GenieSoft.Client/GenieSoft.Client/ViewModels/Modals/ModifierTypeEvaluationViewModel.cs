@@ -61,6 +61,10 @@ public sealed partial class ModifierTypeEvaluationViewModel : ModalViewModelBase
         {
             MessageErreur = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstEnCours = false;

@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -69,6 +70,10 @@ public sealed partial class ModifierMatiereViewModel : ModalViewModelBase<bool>
         catch (AppelApiEchoueException ex)
         {
             MessageErreur = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

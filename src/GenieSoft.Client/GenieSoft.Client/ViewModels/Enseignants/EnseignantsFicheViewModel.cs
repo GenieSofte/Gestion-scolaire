@@ -167,6 +167,12 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
             // l'affichage du reste de la fiche (identité déjà connue via
             // ContexteFicheEnseignant) — même tolérance que ClassesFicheViewModel.
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            // Les listes détaillées restent vides plutôt que de bloquer
+            // l'affichage du reste de la fiche (identité déjà connue via
+            // ContexteFicheEnseignant) — même tolérance que ClassesFicheViewModel.
+        }
         finally
         {
             EstChargement = false;
@@ -215,6 +221,10 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
         {
             ErreurDocument = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurDocument = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstEnCoursDepot = false;
@@ -235,6 +245,11 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
         catch (AppelApiEchoueException ex)
         {
             ErreurDocument = ex.Message;
+            return null;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurDocument = TraducteurErreurs.VersMessageHumain(ex);
             return null;
         }
     }

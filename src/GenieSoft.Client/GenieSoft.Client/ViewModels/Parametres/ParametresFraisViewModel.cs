@@ -1,3 +1,4 @@
+using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
@@ -97,6 +98,10 @@ public partial class ParametresFraisViewModel : ViewModelBase
         {
             ErreurGrilleTarifaire = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurGrilleTarifaire = TraducteurErreurs.VersMessageHumain(ex);
+        }
     }
 
     private static GrilleTarifaireLigne ProjeterGrilleTarifaire(GrilleTarifaireApiDto grille) => new(
@@ -135,6 +140,10 @@ public partial class ParametresFraisViewModel : ViewModelBase
         catch (AppelApiEchoueException ex)
         {
             ErreurGrilleTarifaire = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurGrilleTarifaire = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

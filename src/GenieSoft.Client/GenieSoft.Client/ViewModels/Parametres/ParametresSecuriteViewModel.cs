@@ -1,3 +1,4 @@
+using System;
 using System.Collections.ObjectModel;
 using System.Threading;
 using System.Threading.Tasks;
@@ -84,6 +85,10 @@ public partial class ParametresSecuriteViewModel : ViewModelBase
         {
             MessageMotDePasse = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageMotDePasse = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstEnCoursChangementMotDePasse = false;
@@ -115,6 +120,10 @@ public partial class ParametresSecuriteViewModel : ViewModelBase
         catch (AppelApiEchoueException ex)
         {
             ErreurPostesSynchronises = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurPostesSynchronises = TraducteurErreurs.VersMessageHumain(ex);
         }
     }
 }

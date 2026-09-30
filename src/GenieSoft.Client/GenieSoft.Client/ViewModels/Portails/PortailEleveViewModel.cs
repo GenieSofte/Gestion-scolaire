@@ -132,6 +132,11 @@ public sealed partial class PortailEleveViewModel : ViewModelBase, IDemandeNavig
             // Les listes détaillées restent vides plutôt que de bloquer
             // l'affichage du reste du portail — même tolérance qu'ElevesFicheViewModel.
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            // Les listes détaillées restent vides plutôt que de bloquer
+            // l'affichage du reste du portail — même tolérance qu'ElevesFicheViewModel.
+        }
         finally
         {
             EstChargement = false;

@@ -2697,3 +2697,144 @@ retourné**, pas seulement supposé réparé.
   correctif de migrations lui-même (uniquement l'état de la base de dev locale, via SQL direct et
   `dotnet ef database update` — rien à committer côté migrations, les fichiers `.cs` existaient déjà).
 
+## 30. Fusion du travail de Sidikou (26 commits) — pagination, quarantaine, bugs Élèves, chiffrement (2026-09-30)
+
+### 30.1 Contexte
+
+`git fetch` a révélé `origin/main` avancé de 26 commits (`6ab7c50..e0aa812`) — non détecté avant, jamais
+poussé côté utilisateur entre-temps. Fusionné dans `integration/fusion-2026-09-22` (`git merge
+origin/main`, commit `d667dd6`) : **aucun conflit**, la divergence portait sur des fichiers distincts de
+part et d'autre (seuls 2 commits locaux en avance, tous deux sur `RAPPORT.md`/`docker-compose.yml`,
+jamais touchés par Sidikou depuis le point de divergence).
+
+### 30.2 Découverte critique : collision réelle sur le chiffrement SQLCipher, avec 2 bugs de production trouvés dans MON code
+
+Sidikou avait démarré le même chantier de chiffrement de son côté, en parallèle, sans le savoir (spec
+`docs/superpowers/specs/2026-09-28-chiffrement-sqlite-locale-design.md`, commit `d490f98`) —
+**abandonné immédiatement sur consigne de l'utilisateur dès qu'informé de la collision**, avant toute
+implémentation commitée (voir `COLLABORATEUR-DEMARRAGE.md`, entrée du 2026-09-29). Aucune perte de
+travail de son côté.
+
+**Ce qui a suivi est plus important** : Sidikou a ensuite continué sur MON implémentation déjà fusionnée
+(`ChiffrementBaseLocale.cs`, §28) et trouvé, en la testant à l'échelle réelle de production (~70 tables,
+pas les 6-8 tables du schéma de test), **deux bugs réels que ma propre revue n'avait pas attrapés** :
+
+- **Gel au premier lancement** (`08ad2ff`) : `sqlcipher_export` fsync après chaque table créée
+  (`synchronous=FULL` par défaut) — 54,6 secondes mesurées pour les ~70 tables du vrai schéma, contre
+  0,8 seconde avec `PRAGMA chiffree.synchronous=OFF` avant l'export. Mon propre test (`§28.3`) ne
+  portait que sur `ParametreLocal`, une poignée de tables — jamais assez pour révéler ce coût. Corrigé
+  en une ligne (`PRAGMA chiffree.synchronous=OFF`), sûr car `cheminTemp` reste jetable jusqu'à
+  `File.Replace`.
+- **Course de concurrence sur tout le mécanisme** (`08ad2ff` + `20002d5`) : `OuvrirBaseParDefaut()` est
+  appelée indépendamment par une trentaine de `Service*Local` différents au démarrage — sans verrou,
+  plusieurs appels concurrents pouvaient (a) migrer le même fichier en même temps (blocage définitif
+  constaté en production : processus en état D, fichiers `.chiffrement-tmp`/`-journal` orphelins) ou
+  (b) générer chacun leur propre clé aléatoire avant qu'aucune n'existe encore sur disque (course
+  check-then-write sur `ObtenirOuCreerCle`, trouvée en revue du premier correctif). Corrigé par un
+  verrou process-wide (`VerrouChiffrement`) couvrant les deux méthodes, plus le nettoyage d'un
+  `.chiffrement-tmp-journal` orphelin d'une tentative interrompue.
+
+**Leçon retenue, directement applicable à tout chantier futur touchant `Client.Data`** : un test unitaire
+sur un schéma réduit (quelques tables) ne représente pas le coût réel à l'échelle de production (~70
+tables) — le gel n'était détectable qu'en conditions réelles. De même, toute méthode statique appelée
+depuis un point d'entrée unique (`OuvrirBaseParDefaut`, lui-même invoqué par ~30 services indépendants)
+doit être pensée comme intrinsèquement concurrente dès l'écriture, pas seulement après un incident en
+production.
+
+Les deux correctifs sont accompagnés de tests RED/GREEN reproduisant fidèlement les incidents (8 appels
+concurrents, timeout de 15 s) — revus et jugés solides à la lecture, aucune réserve.
+
+### 30.3 Autre travail fusionné
+
+- **Pagination `/api/sync/pull`** (`6c74e4d`, `ff545a4`, `eed29cd`, `5a63635`, `fa75f33`) : paginée côté
+  serveur (500 par page, `PlusDeChangements`), le client boucle jusqu'à épuisement dans un même cycle,
+  garde de curseur + purge du `ChangeTracker`, ordre de dépendances corrigé sur plusieurs paires
+  d'entités (push Outbox). Referme un point du backlog transverse (§10.6 priorité 6, repris en Phase 2
+  de la feuille de route de dynamisation §31) — **déjà fait, à retirer de tout futur planning**.
+- **9 bugs Élèves diagnostiqués et documentés**, 4 déjà corrigés : grille EDT ne partant plus
+  systématiquement de 7h (partiel), réordonnancement du menu « … » sur la liste Élèves, résolution du
+  vrai niveau/année sur la fiche Classe, blocage des doubles inscriptions.
+- **9 tests + 1 correctif** sur `EntitesSynchronisables`/`EfChangementServeurRepository` (ordre de push).
+
+### 30.4 Vérification post-fusion
+
+- `dotnet build GenieSoft.slnx` : propre, 0 erreur.
+- `Domain.Tests` 621/621, `Application.Tests` 348/348, `Infrastructure.Tests` 46/46 (intégration réelle
+  via Testcontainers), tous relancés après fusion.
+- `Client.Data.Tests` : 3 tentatives nécessaires pour un résultat propre et interprétable — 1er run
+  (`27 échecs/153`) capturé seulement sur ses 20 dernières lignes par erreur de manipulation (impossible
+  d'identifier les tests réellement en cause) ; 2e run complet, **153/153, 0 échec** ; 3e run de
+  confirmation planté avant même de démarrer (« Test process did not return valid JSON » — crash du
+  process hôte xUnit à la découverte, aucun test exécuté, symptôme d'environnement/outillage, pas de
+  code). Le run complet et propre (153/153) reste la seule mesure interprétable obtenue ; cohérent avec
+  le motif de contention déjà documenté à répétition dans ce rapport pour ce projet de tests, désormais
+  également observé au niveau du process hôte lui-même, pas seulement entre tests.
+- `Client.Tests` : reporté à la fusion du lot suivant (§31), lancé une fois les deux lots réunis pour
+  éviter une double mesure.
+
+## 31. Interception réseau uniforme dans les ~51 derniers ViewModels HTTP (2026-09-30)
+
+### 31.1 Contexte
+
+Premier point de la feuille de route de dynamisation complète validée avec l'utilisateur (Phase 1) :
+`TraducteurErreurs` (posé en §14, jamais appelé par aucun écran — décision de portée actée à l'époque)
+devait finir par être branché avant que d'autres écrans dynamiques ne s'ajoutent, pour éviter que chacun
+reproduise le même trou (`HttpRequestException`/`TaskCanceledException` non interceptées, déjà trouvé et
+corrigé au cas par cas sur Anomalies de synchronisation §19.6 et Portails, jamais généralisé).
+
+### 31.2 Méthode
+
+Inventaire exhaustif par script (pas à la main) : 53 ViewModels catchaient déjà `AppelApiEchoueException`
+et/ou `DomainException` sans jamais catcher `HttpRequestException`/`TaskCanceledException` — vérifié par
+recherche exhaustive puis exclusion de ceux référençant déjà `HttpRequestException`. 106 sites de catch
+au total (96 `AppelApiEchoueException` + 10 `DomainException`, souvent pairés sous le même `try`).
+
+**Décision de conception** : ajouter un nouveau `catch (Exception ex) when (ex is
+System.Net.Http.HttpRequestException or TaskCanceledException)` juste après chaque paire/site existant,
+plutôt que de réécrire les catches existants — strictement additif, zéro ligne existante modifiée, risque
+de régression minimal. Le corps du nouveau catch reprend celui du dernier catch du groupe, avec
+`ex.Message` remplacé par `TraducteurErreurs.VersMessageHumain(ex)` (identique pour
+`AppelApiEchoueException`/`DomainException`, mais bascule vers le message générique rassurant pour une
+vraie panne réseau plutôt que de laisser fuiter un message technique brut). Même patron déjà établi et
+éprouvé sur Anomalies de synchronisation (§19.6).
+
+Transformation faite par script (96 sites, 53 fichiers) après audit manuel préalable de tous les corps de
+catch pour repérer d'éventuelles logiques non triviales (2 trouvées — un `return null;` après l'assignation
+dans `EnseignantsFicheViewModel.TelechargerDocumentAsync`, un fallback de liste vide dans
+`StatistiquesViewModel` — toutes deux compatibles avec la même transformation, aucune divergence de
+traitement nécessaire). Diffs relus par échantillonnage avant compilation, pas seulement générés puis
+committés aveuglément.
+
+### 31.3 Bug révélé par la compilation, pas deviné
+
+23 erreurs `CS0246 : le type 'Exception' est introuvable` sur 13 fichiers — ces fichiers n'avaient jamais
+eu besoin d'un `using System;` explicite (seulement des sous-espaces comme `System.Collections.Generic`,
+`System.Linq`), le projet n'ayant pas `ImplicitUsings` activé. Corrigé en ajoutant `using System;` en tête
+des 13 fichiers concernés (`ClassesNouveauViewModel`, `EnseignantsNouveauViewModel`,
+`InscriptionsNouveauViewModel`, `MatieresNouveauViewModel`, `GenererDocumentViewModel`,
+`ModifierClasseViewModel`, `ModifierEnseignantViewModel`, `ModifierMatiereViewModel`,
+`ParametresFraisViewModel`, `ParametresGeneralViewModel`, `ParametresSecuriteViewModel`,
+`StagesListeViewModel`, `TableauDeBordViewModel`).
+
+### 31.4 Résultat des tests
+
+- `dotnet build src/GenieSoft.Client/GenieSoft.Client` : propre, 0 erreur, 0 avertissement.
+- `Client.Tests` (fusionné avec §30, une seule mesure) : **517 réussis / 0 échoué / 1 ignoré / 518
+  total** — le seul ignoré (`UtilitairesTests.ReduitLesTransitionsSiLeSystemeLeDemande`) pré-existe
+  depuis le premier commit du dépôt, sans rapport. Aucune régression sur les tests déjà présents
+  (`ClassesFicheViewModelTests`/`ClassesListeViewModelVoletTests`/`EmploiDuTempsViewModelTests`, modifiés
+  par la fusion de §30, restent verts).
+
+### 31.5 État final
+
+- 53 fichiers modifiés, 414 lignes ajoutées, **aucune ligne existante modifiée ou supprimée** — chantier
+  strictement additif comme prévu.
+- Referme le premier point de la Phase 1 de la feuille de route de dynamisation. Reste en Phase 1 :
+  filtrage sur l'année scolaire courante (EDT/Stages/Affectations/Tableau de bord enseignant) et le test
+  structurel des gardes de longueur (zone Sidikou).
+- Pas de test dédié ajouté pour ces 96 nouveaux catch : même convention que le reste du client pour de la
+  gestion d'erreur défensive pure (voir §19.6 pour le précédent équivalent) — le filtre `when` lui-même
+  n'a pas de logique métier propre à vérifier.
+- **Non commité au moment de la rédaction de cette section** — à committer avec la fusion de Sidikou
+  (§30) dans la foulée, dans cet ordre : fusion d'abord (déjà faite), ce lot ensuite.
+
