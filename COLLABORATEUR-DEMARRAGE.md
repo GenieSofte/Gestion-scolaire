@@ -459,6 +459,30 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-30** (`f8cc3e3`, branche `worktree-fix-boucle-tableau-bord`,
+  base `integration/fusion-2026-09-22` @ `95feb0a`) — Bug **différent** des
+  correctifs de transition ci-dessous : plantage systématique juste après
+  une connexion réussie, en arrivant sur le Tableau de bord (stack trace
+  fournie par l'utilisateur). Cause : `Avalonia.Data.Core.
+  BindingExpression.WriteValueToSource` en boucle infinie jusqu'au
+  débordement de pile — 5 `<Run Text="{Binding ..., StringFormat=...}">`
+  dans `TableauDeBordView.axaml` sans `Mode` explicite ; `Run.Text` se
+  comporte en liaison bidirectionnelle par défaut dans cette version
+  d'Avalonia, et la cascade d'héritage de propriétés déclenchée par
+  `InlineCollection.Add` (quand le `Run` rejoint l'arbre logique) écrit la
+  valeur déjà formatée ("42 élèves") en retour vers la propriété source
+  (un `int`), ce qui notifie un changement, relit, réécrit — boucle
+  infinie. Correctif : `Mode=OneWay` explicite sur les 5 bindings.
+  **`TableauDeBordView.axaml` n'est ni mon périmètre habituel
+  (Élèves/Classes/Finances/Paramètres) ni une exception déjà accordée** —
+  c'est du code neuf du collègue (Tableau de bord), jamais encore fusionné
+  dans `main` à cette date. Corrigé avec l'accord explicite de
+  l'utilisateur vu la sévérité (bloque tout accès à l'app après
+  connexion). Non vérifiable par compilation (sandbox .NET 8 seulement) ni
+  par test automatisé (comportement du moteur de binding Avalonia au
+  runtime, pas une logique métier testable via les ViewModels) — XML bien
+  formé confirmé, à valider par un vrai lancement.
+
 - **2026-09-30** (`1de7769`, branche
   `worktree-fix-crash-navbar-transitions-v2`) — Le correctif précédent
   (`f98fe1b`/`41f94fa`, entrée juste en dessous) **était insuffisant** :
