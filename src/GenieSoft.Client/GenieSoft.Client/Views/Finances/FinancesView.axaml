@@ -73,6 +73,18 @@
             </StackPanel>
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
+            <!-- "Assigner des frais" (2026-09-30) : avant, cette action
+                 n'existait que dans le menu "…" d'une ligne déjà existante —
+                 aucun moyen d'assigner les tout premiers frais d'un élève,
+                 malgré le message de l'état vide ci-dessous qui promettait ce
+                 parcours. Bouton visible ici, comme "Enregistrer un
+                 paiement". -->
+            <Button Classes="secondary" Command="{Binding AssignerFraisCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="Assigner des frais" />
+              </StackPanel>
+            </Button>
             <Button Classes="primary" Command="{Binding EnregistrerPaiementCommand}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
@@ -163,7 +175,11 @@
 
         <controls:EmptyState IsVisible="{Binding EstVide}" Icon="{DynamicResource IconWallet}"
                               Title="Aucun frais assigné pour le moment"
-                              Text="Utilisez « Enregistrer un paiement » puis « Assigner des frais » pour donner à un élève son premier échéancier." />
+                              Text="Assignez des frais à un élève pour lui donner son premier échéancier.">
+          <controls:EmptyState.Actions>
+            <Button Classes="primary sm" Content="Assigner des frais" Command="{Binding AssignerFraisCommand}" />
+          </controls:EmptyState.Actions>
+        </controls:EmptyState>
 
         <Border IsVisible="{Binding TableauVisible}"
                 MinWidth="{DynamicResource TableMinW}"

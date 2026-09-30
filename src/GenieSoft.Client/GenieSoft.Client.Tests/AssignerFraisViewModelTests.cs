@@ -84,6 +84,38 @@ public class AssignerFraisViewModelTests
     }
 
     [Fact]
+    public void ConstructeurSansEleveInitial_neSelectionneAucunEleveMaisListeLesDisponibles()
+    {
+        // Reproduit le correctif réel (2026-09-30) : "Assigner des frais" n'était
+        // ouvrable qu'avec un élève déjà préselectionné (menu "…" d'une ligne
+        // existante) — un élève sans aucun échéancier n'avait encore aucune
+        // ligne, donc aucun moyen d'atteindre cette modale pour la toute
+        // première fois. Le bouton global l'ouvre désormais avec eleveInitial
+        // = null : l'utilisateur doit choisir l'élève dans la modale elle-même.
+        var autreEleve = new EleveApiDto(Guid.NewGuid(), "NE-0002", "Boubacar", "Sani", Guid.NewGuid(), true);
+        var vm = new AssignerFraisViewModel(
+            null, [Eleve, autreEleve], [], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+
+        Assert.Null(vm.EleveSelectionne);
+        Assert.Equal(2, vm.ElevesDisponibles.Count);
+        Assert.Contains(Eleve, vm.ElevesDisponibles);
+        Assert.Contains(autreEleve, vm.ElevesDisponibles);
+    }
+
+    [Fact]
+    public async Task AssignerAsync_refuse_sans_eleve_selectionne()
+    {
+        var echeanciers = new FakeEcheancierRepository();
+        var vm = new AssignerFraisViewModel(
+            null, [Eleve], [], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers);
+
+        await vm.AssignerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Sélectionnez un élève.", vm.ErreurEleve);
+        Assert.Null(echeanciers.DernierEcheancier);
+    }
+
+    [Fact]
     public async Task AssignerAsync_refuse_sans_montant()
     {
         var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
