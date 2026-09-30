@@ -109,6 +109,13 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
             visibles = visibles.Where(l => elevesDeLaClasse.Contains(l.Id));
         }
 
+        if (!string.IsNullOrWhiteSpace(TermeRecherche))
+        {
+            visibles = visibles.Where(l =>
+                l.Nom.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase) ||
+                l.Matricule.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase));
+        }
+
         LignesAffichees.Clear();
         foreach (var ligne in visibles) LignesAffichees.Add(ligne);
 
@@ -209,11 +216,16 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     /// <summary>Vrai quand le chargement a échoué — condition d'affichage du message d'erreur.</summary>
     public bool AErreur => ErreurChargement is not null;
 
-    /// <summary>Champ de recherche de la barre d'outils : lié pour que la
-    /// saisie fonctionne comme un champ de texte ordinaire, mais ne filtre
-    /// aucune ligne (aucun endpoint de recherche encore).</summary>
+    /// <summary>Champ de recherche de la barre d'outils : filtre
+    /// <see cref="LignesAffichees"/> par nom/prénom (<see cref="EleveLigne.Nom"/>,
+    /// déjà "Prenom Nom" combiné) ou matricule, insensible à la casse — pas
+    /// d'aller-retour Api, <see cref="Lignes"/> est déjà chargée en entier
+    /// (2026-09-30, corrige #8 : la saisie fonctionnait déjà comme un champ de
+    /// texte ordinaire, mais ne filtrait jamais rien).</summary>
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
+
+    partial void OnTermeRechercheChanged(string value) => AppliquerFiltre();
 
     /// <summary>Nombre de lignes actuellement cochées. Recalculé par
     /// <see cref="RecalculerSelection"/> à chaque changement de
