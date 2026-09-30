@@ -629,19 +629,18 @@
            sur VerticalAlignment="Stretch", qui ne s'applique que si Height
            reste Auto/NaN. Sans ce reset, le voile ne couvrait qu'une bande
            de 38px au lieu de tout le tableau (trouvé au contrôle visuel). -->
+      <!-- Transitions retiree (2026-09-30) : valeur locale sur l'instance,
+           donc jamais atteinte par le Transitions vide pose sur le
+           ControlTheme Button de base (Resources/Controls/Button.axaml),
+           meme classe de crash que celui-ci corrige (NullReferenceException
+           dans Avalonia.Animation.TransitionInstance.TimerTick). -->
       <Button IsVisible="{Binding LigneConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
               Command="{Binding FermerConsultationCommand}"
               Background="{DynamicResource OverlayScrimBrush}"
               BorderThickness="0" CornerRadius="0" Padding="0"
               Height="NaN"
               HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-        <Button.Transitions>
-          <Transitions>
-            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
-          </Transitions>
-        </Button.Transitions>
-      </Button>
+              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
 
       <!-- Volet de consultation (Task 6, restructuré en overlay flottant le
            2026-09-19 : ancré à droite par-dessus le tableau plutôt que dans
@@ -665,11 +664,7 @@
         <Border.KeyBindings>
           <KeyBinding Gesture="Escape" Command="{Binding FermerConsultationCommand}" />
         </Border.KeyBindings>
-        <Border.Transitions>
-          <Transitions>
-            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
-          </Transitions>
-        </Border.Transitions>
+        <!-- Border.Transitions retiree, meme raison que le voile ci-dessus. -->
         <Border.Padding>
           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space5,Space4" />
         </Border.Padding>

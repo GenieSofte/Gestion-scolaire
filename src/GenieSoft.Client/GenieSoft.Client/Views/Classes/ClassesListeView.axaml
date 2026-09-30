@@ -342,19 +342,16 @@
            Height="NaN" indispensable pour la même raison (le ControlTheme
            implicite de Button impose Height=ControlH=38px, qui l'emporterait
            sinon sur VerticalAlignment="Stretch"). -->
+      <!-- Transitions retiree (2026-09-30), meme raison que le voile
+           d'ElevesListeView.axaml : valeur locale sur l'instance, jamais
+           atteinte par le Transitions vide du ControlTheme Button de base. -->
       <Button IsVisible="{Binding CarteConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
               Command="{Binding FermerConsultationCommand}"
               Background="{DynamicResource OverlayScrimBrush}"
               BorderThickness="0" CornerRadius="0" Padding="0"
               Height="NaN"
               HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-        <Button.Transitions>
-          <Transitions>
-            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
-          </Transitions>
-        </Button.Transitions>
-      </Button>
+              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
 
       <!-- Volet de consultation, même patron qu'Élèves/Enseignants : ancré à
            droite par-dessus la page. S'ouvre au clic sur une carte (voir
@@ -376,11 +373,7 @@
         <Border.KeyBindings>
           <KeyBinding Gesture="Escape" Command="{Binding FermerConsultationCommand}" />
         </Border.KeyBindings>
-        <Border.Transitions>
-          <Transitions>
-            <DoubleTransition Property="Opacity" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
-          </Transitions>
-        </Border.Transitions>
+        <!-- Border.Transitions retiree, meme raison que le voile ci-dessus. -->
         <Border.Padding>
           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space5,Space4" />
         </Border.Padding>
