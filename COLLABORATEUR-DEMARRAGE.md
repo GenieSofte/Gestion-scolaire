@@ -459,6 +459,17 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-30** (`cfacb06`, branche `worktree-fix-build-financesview`) —
+  Correctif urgent : `6b3e8b0` ("Assigner des frais") cassait le build réel
+  (Avalonia AVLN3000, `PageHeader.Actions` n'accepte qu'un seul enfant),
+  jamais détecté dans mon sandbox faute de SDK .NET 10 pour compiler
+  `GenieSoft.Client`. Les 2 boutons enveloppés dans un `StackPanel`, même
+  patron que partout ailleurs. **Point de vigilance pour moi (et pour toi
+  si jamais tu passes derrière mes commits UI de ce lot) : toute édition de
+  `PageHeader.Actions` avec plus d'un enfant DOIT être enveloppée dans un
+  conteneur (`StackPanel` habituellement) — sinon build cassé, invisible
+  sans un vrai SDK .NET 10 pour compiler.**
+
 - **2026-09-30** (`6b3e8b0`, branche `worktree-fix-assigner-frais`) —
   Corrige une vraie impasse sur Finances, trouvée en testant l'appli à la
   main : "Assigner des frais" (créer le premier échéancier d'un élève)
