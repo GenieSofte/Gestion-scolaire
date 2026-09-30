@@ -80,6 +80,20 @@ deux.
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-09-30, autorisée explicitement par
+Sidikou) : je corrige aussi des bugs UI sur le domaine Élèves**, trouvés en
+testant l'appli à la main écran par écran. Périmètre exact (branche
+`worktree-bugs-eleves-1-a-6`) : `ElevesFicheView.axaml`/ViewModel (tuteur/
+adresse/situation financière/historique figés en dur), `ClassesFicheView`/
+ViewModel ou `ClassesNouveauViewModel` (niveau de classe qui affiche le
+mauvais niveau), l'écran Emploi du temps (créneaux 7h-17h au lieu de 8h-18h,
+matière visible seulement sur l'heure de fin d'une plage), le bouton
+d'inscription après création d'un élève, et la barre de recherche Élèves.
+Si tu as des modifications en cours sur l'un de ces écrans précis, dis-le
+vite — sinon je committe et je préviens ici une fois fait, comme d'habitude.
+Ça reste une exception : je repasse sur données/synchro uniquement après ce
+lot, sauf nouvel accord explicite.
+
 État actuel : l'étape 6 de la feuille de route de synchronisation
 offline-first est découpée en 3 sous-projets indépendants. Le sous-projet 1
 (journaliser les écritures serveur) est **terminé et fusionné**. Le
