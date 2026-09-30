@@ -94,14 +94,14 @@ public static class CalculsPortail
                 var statutTexte = dernierPaiement is not null
                     ? $"Réglé le {dernierPaiement.DatePaiement.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("fr-FR"))}"
                     : "Réglé";
-                resultat.Add(new VersementLigne(libelle, montant, statutTexte, AvecRecu: dernierPaiement?.RecuId is not null, AVenir: false, Echeance: null));
+                resultat.Add(new VersementLigne(libelle, montant, statutTexte, AVenir: false, Echeance: null, RecuId: dernierPaiement?.RecuId));
             }
             else
             {
                 var echeance = echeancier.Echeance is { } date
                     ? $"échéance {date.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("fr-FR"))}"
                     : null;
-                resultat.Add(new VersementLigne(libelle, montant, "", AvecRecu: false, AVenir: true, Echeance: echeance));
+                resultat.Add(new VersementLigne(libelle, montant, "", AVenir: true, Echeance: echeance, RecuId: null));
             }
         }
 
