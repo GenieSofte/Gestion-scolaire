@@ -46,7 +46,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
     /// <summary>Échelle de la grille : 1.4 px/minute, soit 84px par heure —
     /// assez pour loger matière + sous-titre + salle sur un créneau d'une
     /// heure sans les tasser, sans non plus rendre la grille démesurément
-    /// haute pour une journée de 7h-18h (924px, confortable dans le
+    /// haute pour une journée de 8h-18h (840px, confortable dans le
     /// ScrollViewer qui enveloppe déjà tout l'écran).</summary>
     private const double PixelsParMinute = 1.4;
 
@@ -221,7 +221,13 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
 
         ADesCreneaux = creneauxPertinents.Count > 0;
 
-        var heureMin = TimeSpan.FromHours(7);
+        // Plancher/plafond par défaut de la journée scolaire (8h-18h, RAPPORT.md
+        // et retours utilisateur) — élargis seulement si un créneau réel déborde
+        // (jamais resserrés en dessous, un créneau isolé à 10h ne doit pas faire
+        // disparaître les heures creuses avant/après). Était à tort 7h en
+        // plancher (2026-09-30) : la grille affichait une heure creuse
+        // supplémentaire dès le premier chargement, jamais demandée.
+        var heureMin = TimeSpan.FromHours(8);
         var heureMax = TimeSpan.FromHours(18);
         foreach (var creneau in creneauxPertinents)
         {

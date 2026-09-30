@@ -16,14 +16,15 @@ namespace GenieSoft.Client.Tests;
 [Collection("État applicatif statique séquentiel")]
 public class EmploiDuTempsViewModelTests
 {
-    private sealed class FakeCreneauEdtRepository : ICreneauEdtRepository
+    private sealed class FakeCreneauEdtRepository(IReadOnlyList<CreneauEdtApiDto> creneaux) : ICreneauEdtRepository
     {
+        public FakeCreneauEdtRepository() : this([]) { }
         public bool ObtenirCreneauxAppele { get; private set; }
 
         public Task<IReadOnlyList<CreneauEdtApiDto>> ObtenirCreneauxAsync(Guid? classeId, Guid? enseignantId, CancellationToken ct)
         {
             ObtenirCreneauxAppele = true;
-            return Task.FromResult<IReadOnlyList<CreneauEdtApiDto>>([]);
+            return Task.FromResult(creneaux);
         }
 
         public Task<Guid> CreerCreneauAsync(CreerCreneauApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
@@ -46,9 +47,10 @@ public class EmploiDuTempsViewModelTests
         public Task ChangerStatutActifEnseignantAsync(Guid enseignantId, bool actif, CancellationToken ct) => throw new NotSupportedException();
     }
 
-    private sealed class FakeClasseRepository : IClasseRepository
+    private sealed class FakeClasseRepository(IReadOnlyList<ClasseApiDto> classes) : IClasseRepository
     {
-        public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ClasseApiDto>>([]);
+        public FakeClasseRepository() : this([]) { }
+        public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct) => Task.FromResult(classes);
         public Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
@@ -74,6 +76,43 @@ public class EmploiDuTempsViewModelTests
 
             Assert.True(creneaux.ObtenirCreneauxAppele);
             Assert.Null(vm.ErreurChargement);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task LaGrilleCommenceA8hEtNonA7hQuandTousLesCreneauxYTiennent()
+    {
+        // Reproduit le bug réel (2026-09-30) : un créneau créé à 8h-9h faisait
+        // quand même apparaître une heure creuse à 7h en haut de la grille,
+        // un plancher figé en dur jamais resserré à la plage réellement utilisée.
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test Utilisateur", []);
+        try
+        {
+            var classeId = Guid.NewGuid();
+            var classes = new List<ClasseApiDto>
+            {
+                new(classeId, "6ème A", Guid.NewGuid(), null, Guid.NewGuid(), null, CycleApi.College, TypeEnseignementApi.General, null),
+            };
+            var creneaux = new List<CreneauEdtApiDto>
+            {
+                new(Guid.NewGuid(), classeId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+                    1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null),
+            };
+            var repositoryCreneaux = new FakeCreneauEdtRepository(creneaux);
+
+            var vm = new EmploiDuTempsViewModel(
+                repositoryCreneaux, new FakeMatiereRepository(), new FakeEnseignantRepository(),
+                new FakeClasseRepository(classes), new FakeAnneeScolaireRepository());
+
+            for (var i = 0; i < 100 && !repositoryCreneaux.ObtenirCreneauxAppele; i++) await Task.Delay(10);
+            for (var i = 0; i < 100 && vm.Reperes.Count == 0; i++) await Task.Delay(10);
+
+            Assert.Equal("8h", vm.Reperes[0].Libelle);
+            Assert.DoesNotContain(vm.Reperes, r => r.Libelle == "7h");
         }
         finally
         {
