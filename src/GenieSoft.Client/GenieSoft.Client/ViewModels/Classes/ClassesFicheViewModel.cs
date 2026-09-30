@@ -204,6 +204,13 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
             // ContexteFicheClasse) — même tolérance que le reste de cette
             // fiche, entièrement démonstratif hors de ces deux listes.
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            // Les listes détaillées restent vides plutôt que de bloquer
+            // l'affichage du reste de la fiche (identité déjà connue via
+            // ContexteFicheClasse) — même tolérance que le reste de cette
+            // fiche, entièrement démonstratif hors de ces deux listes.
+        }
         finally
         {
             EstChargement = false;

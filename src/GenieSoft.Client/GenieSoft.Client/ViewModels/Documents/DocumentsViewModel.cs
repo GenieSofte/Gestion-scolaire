@@ -146,15 +146,14 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
-    /// <summary>Câblage local (2026-09-22, Phase 1 de la feuille de route hors-ligne) : Élèves, Classes,
-    /// Inscriptions, Périodes de notation, Années scolaires et Documents générés passent par SQLite local — tous
-    /// ont déjà leur repository local. Bulletins reste HTTP (ServiceBulletins) : aucun LocalBulletinRepository
-    /// n'existe encore côté Client.Data (hors de ma zone, voir RAPPORT.md §9.1) — cet écran redevient donc
-    /// partiellement indisponible hors ligne tant que ce repository n'est pas posé.</summary>
+    /// <summary>Câblage local (2026-09-22, Phase 1 de la feuille de route hors-ligne ; complété 2026-09-30,
+    /// RAPPORT.md §33) : Élèves, Classes, Inscriptions, Reçus, Bulletins, Périodes de notation, Années scolaires et
+    /// Documents générés passent tous désormais par SQLite local — les 8 dépendances de cet écran ont chacune leur
+    /// repository local, plus aucune dépendance HTTP directe ici.</summary>
     public DocumentsViewModel()
         : this(
             ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IRecuRepository>(),
-            new ServiceBulletins(), ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IDocumentGenereRepository>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IBulletinRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IDocumentGenereRepository>())
     {
     }
 
@@ -216,6 +215,10 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
         catch (AppelApiEchoueException ex)
         {
             ErreurChargement = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurChargement = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

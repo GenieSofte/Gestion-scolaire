@@ -88,6 +88,10 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
         {
             MessageErreur = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstEnCours = false;

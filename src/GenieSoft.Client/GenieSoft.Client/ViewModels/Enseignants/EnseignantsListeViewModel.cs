@@ -210,6 +210,10 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
         {
             ErreurChargement = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurChargement = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstChargement = false;

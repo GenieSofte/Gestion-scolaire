@@ -126,6 +126,10 @@ public partial class ExamensViewModel : ViewModelBase, IDemandeNavigation
         {
             Erreur = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            Erreur = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstChargement = false;

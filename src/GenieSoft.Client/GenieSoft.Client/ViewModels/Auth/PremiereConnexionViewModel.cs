@@ -97,6 +97,10 @@ public partial class PremiereConnexionViewModel : ViewModelBase
         {
             ErreurServeur = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurServeur = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstEnCours = false;

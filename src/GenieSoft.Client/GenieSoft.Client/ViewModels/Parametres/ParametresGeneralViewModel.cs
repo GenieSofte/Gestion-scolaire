@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -95,6 +96,10 @@ public partial class ParametresGeneralViewModel : ViewModelBase
         {
             MessageIdentite = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageIdentite = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstEnCoursChargementIdentite = false;
@@ -117,6 +122,10 @@ public partial class ParametresGeneralViewModel : ViewModelBase
         catch (AppelApiEchoueException ex)
         {
             MessageIdentite = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageIdentite = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {
@@ -185,6 +194,10 @@ public partial class ParametresGeneralViewModel : ViewModelBase
         {
             ErreurTypeEnseignement = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurTypeEnseignement = TraducteurErreurs.VersMessageHumain(ex);
+        }
     }
 
     [RelayCommand]
@@ -209,6 +222,10 @@ public partial class ParametresGeneralViewModel : ViewModelBase
         catch (AppelApiEchoueException ex)
         {
             ErreurTypeEnseignement = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurTypeEnseignement = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

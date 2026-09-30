@@ -232,6 +232,10 @@ public partial class StatistiquesViewModel : ViewModelBase
         {
             ErreurChargement = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurChargement = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstChargement = false;
@@ -383,6 +387,10 @@ public partial class StatistiquesViewModel : ViewModelBase
                 _candidatsParSession[session.Id] = await _serviceSessionsExamen.ObtenirCandidatsAsync(session.Id, CancellationToken.None);
             }
             catch (AppelApiEchoueException)
+            {
+                _candidatsParSession[session.Id] = [];
+            }
+            catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
             {
                 _candidatsParSession[session.Id] = [];
             }

@@ -100,7 +100,7 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
     public partial bool EstEnCoursPublication { get; set; }
 
     public BulletinViewModel()
-        : this(new ServiceBulletins(),
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IBulletinRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(),
@@ -202,6 +202,10 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
         catch (AppelApiEchoueException ex)
         {
             ErreurChargement = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurChargement = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

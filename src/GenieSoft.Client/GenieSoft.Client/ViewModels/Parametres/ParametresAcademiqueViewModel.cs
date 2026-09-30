@@ -94,6 +94,10 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurAnneeScolaire = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurAnneeScolaire = TraducteurErreurs.VersMessageHumain(ex);
+        }
     }
 
     [RelayCommand]
@@ -123,6 +127,10 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         catch (AppelApiEchoueException ex)
         {
             ErreurAnneeScolaire = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurAnneeScolaire = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {
@@ -202,6 +210,10 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurTrimestre = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurTrimestre = TraducteurErreurs.VersMessageHumain(ex);
+        }
     }
 
     [RelayCommand]
@@ -238,6 +250,10 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         catch (AppelApiEchoueException ex)
         {
             ErreurTrimestre = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurTrimestre = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {
@@ -324,6 +340,10 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             MessageParametresAcademiques = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageParametresAcademiques = TraducteurErreurs.VersMessageHumain(ex);
+        }
     }
 
     [RelayCommand]
@@ -348,6 +368,10 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         catch (AppelApiEchoueException ex)
         {
             MessageParametresAcademiques = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageParametresAcademiques = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {
@@ -403,6 +427,10 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurNiveauClasse = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurNiveauClasse = TraducteurErreurs.VersMessageHumain(ex);
+        }
     }
 
     private void NotifierNiveauxParCycle()
@@ -430,6 +458,10 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         catch (AppelApiEchoueException ex)
         {
             ErreurNiveauClasse = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurNiveauClasse = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {
@@ -502,6 +534,10 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurTypeEvaluation = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurTypeEvaluation = TraducteurErreurs.VersMessageHumain(ex);
+        }
     }
 
     [RelayCommand]
@@ -525,6 +561,10 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         catch (AppelApiEchoueException ex)
         {
             ErreurTypeEvaluation = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurTypeEvaluation = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {
@@ -616,6 +656,10 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurFiliere = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurFiliere = TraducteurErreurs.VersMessageHumain(ex);
+        }
     }
 
     [RelayCommand]
@@ -645,6 +689,10 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurTypeFiliere = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurTypeFiliere = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstEnCoursAjoutTypeFiliere = false;
@@ -670,6 +718,10 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         catch (AppelApiEchoueException ex)
         {
             ErreurFiliere = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurFiliere = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

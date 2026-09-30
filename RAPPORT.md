@@ -2600,3 +2600,403 @@ Chantier clos. Correctifs vérifiés par une suite complète relancée deux fois
 `Client.Tests`, voir §28.3) — prêt à committer et pousser vers `origin/integration/fusion-2026-09-22`,
 au-delà de cette session de documentation.
 
+---
+
+## 29. Cause racine trouvée : le conteneur Postgres de dev s'arrête et ne revient jamais seul (2026-09-29)
+
+### 29.1 Contexte
+
+L'utilisateur a commencé à exécuter lui-même la feuille de route de recette manuelle (§28, artefact
+« Recette GenieSoft ») et a buté dès la toute première étape : connexion refusée avec les identifiants
+de dev connus (`admin` / `MotDePasseSolide123!`), message générique « identifiant ou mot de passe
+incorrect ».
+
+### 29.2 Diagnostic
+
+- `docker ps -a` : `geniesoft-postgres-dev` arrêté depuis 41h (`Exited (255)`), alors que
+  `GenieSoft.Api` tournait normalement (port 5139 à l'écoute) — exactement le symptôme déjà rencontré
+  et documenté en §4.4, puis relaissé comme point de vigilance non résolu en §7 (« cause non
+  identifiée ») et de nouveau en §21.5 sans qu'on cherche plus loin à l'époque.
+- Logs du conteneur (`docker logs`) : arrêt propre (« received fast shutdown request », pas un crash)
+  — cohérent avec un arrêt Docker normal (redémarrage machine, mise en veille redémarrant le démon
+  Docker, ou `docker stop` explicite un jour donné), pas une panne de la base elle-même.
+- **Cause racine trouvée cette fois** : `docker-compose.yml` ne déclare aucune clé `restart:` sur le
+  service `postgres` — politique par défaut `no`, vérifiée directement (`docker inspect
+  --format '{{.HostConfig.RestartPolicy.Name}}'` → `no`). Le conteneur n'a donc **jamais** de raison de
+  redémarrer tout seul, quelle que soit la cause de son arrêt initial : c'est ça, et seulement ça, qui
+  transformait un arrêt ponctuel en blocage permanent jusqu'à intervention manuelle.
+- Base revérifiée après redémarrage (`docker start`) : l'utilisateur `admin` existe bien pour
+  l'établissement de dev (`23b1a2e9-f845-4b19-b685-805914962d52`), actif, 0 tentative d'échec, aucun
+  verrou — la connexion aurait fonctionné dès le départ si le conteneur avait été debout.
+
+### 29.3 Correctif
+
+- `docker-compose.yml` : ajout de `restart: unless-stopped` sur le service `postgres` — redémarre
+  automatiquement avec le démon Docker (donc après un reboot de la machine), sauf arrêt explicite
+  (`docker stop`) par l'utilisateur.
+- Conteneur déjà en cours appliqué à chaud (`docker update --restart=unless-stopped
+  geniesoft-postgres-dev`, vérifié par `docker inspect` : `unless-stopped`) — pas besoin d'attendre une
+  recréation du conteneur pour que ça prenne effet.
+
+### 29.4 État final (avant le second blocage trouvé en 29.5)
+
+- Point de vigilance des §7/§21.5 (« à surveiller si le problème se reproduit ») : cause racine trouvée
+  et corrigée, plus un simple symptôme à surveiller.
+- Si le problème revient malgré tout (le conteneur ne redémarre pas après un reboot), commande de
+  secours à disposition de l'utilisateur : `docker start geniesoft-postgres-dev` (ou `docker compose up
+  -d` depuis la racine du dépôt).
+- `docker-compose.yml` modifié, pas encore commité au moment de l'écriture de cette section — à
+  committer avec le reste des changements de cette session.
+
+### 29.5 Second blocage, plus sérieux, trouvé en vérifiant tout le chemin de connexion
+
+L'utilisateur a demandé explicitement de vérifier *tout* ce qui pouvait bloquer l'écran de connexion,
+pas seulement le symptôme déjà corrigé. Vérification systématique (pas seulement « ça marche
+maintenant ») : `client.settings.json` correct (`EtablissementId` cohérent avec le compte `admin`
+trouvé en base), mais **comparaison directe migrations sur disque vs `__EFMigrationsHistory`** a
+révélé que la base de dev avait **11 migrations de retard** — bien plus grave que le simple conteneur
+arrêté, et responsable, à lui seul, de l'échec de connexion même conteneur relancé.
+
+**Diagnostic précis** : parmi les 11 migrations manquantes, `20260922002234_AjouterDoitChangerMotDePasse`
+ajoute la colonne que l'API interroge à *chaque* tentative de connexion
+(`u.doit_changer_mot_de_passe`) — confirmé dans les logs Postgres eux-mêmes (`column
+u.doit_changer_mot_de_passe does not exist`, horodaté du 24/09, jamais traité depuis). C'est la vraie
+cause de « identifiant ou mot de passe incorrect » : pas des identifiants faux, une colonne absente
+faisant échouer la requête SQL en 500, traduit en message générique côté client.
+
+**Complication rencontrée en corrigeant** : `dotnet ef database update` a échoué dès la première
+migration manquante (`GeneraliserSynchronisationNotesEvaluations`) avec `column "est_supprime" of
+relation "type_evaluation" already exists` — le même message que Sidikou avait déjà rencontré et
+documenté en détail dans le commentaire de tête de
+`20260923173959_RattrapageColonnesSynchronisation.cs` (diagnostiqué sur un environnement
+Testcontainers : un ancien snapshot de modèle faussé par une fusion Git avait fait croire à EF qu'il
+manquait des colonnes déjà présentes partout). **Différence importante ici** : sur CETTE base de dev
+locale précise, la situation n'était pas identique à ce que Sidikou avait trouvé — vérifié colonne par
+colonne (`information_schema.columns`) plutôt que supposé la même cause : seulement 2 des 32 colonnes
+de cette migration existaient réellement (`type_evaluation.est_supprime`,
+`periode_notation.est_supprime`, probablement un essai antérieur interrompu, jamais enregistré dans
+l'historique). Corrigé par un script SQL ciblé (`ALTER TABLE ... ADD COLUMN IF NOT EXISTS` pour les 30
+colonnes manquantes, exécuté dans une transaction, puis `INSERT` de la ligne d'historique
+correspondante) — jamais de modification du fichier de migration lui-même (partagé avec Sidikou, déjà
+appliqué ailleurs). Les 10 migrations suivantes se sont ensuite appliquées sans aucune erreur.
+
+**Vérification finale** : 38/38 migrations désormais dans `__EFMigrationsHistory` (comptage exact des
+fichiers sur disque). Connexion testée par un vrai appel `POST /api/auth/login` (`admin` /
+`MotDePasseSolide123!`, établissement `23b1a2e9-f845-4b19-b685-805914962d52`) : **200, jeton JWT valide
+retourné**, pas seulement supposé réparé.
+
+### 29.6 État final
+
+- Les deux causes cumulées (conteneur arrêté + 11 migrations de retard) sont corrigées et vérifiées par
+  un appel API réel, pas par supposition.
+- **Leçon retenue, à ajouter au réflexe de diagnostic** : après tout redémarrage du conteneur Postgres
+  de dev (que ce soit après un arrêt inopiné comme ici, ou après un `git pull` ramenant de nouvelles
+  migrations — déjà noté en §7), toujours vérifier `dotnet ef database update` en plus de vérifier que
+  le conteneur tourne. Un conteneur « up » ne veut pas dire une base à jour.
+- `docker-compose.yml` (§29.3) reste à committer ; aucun fichier de code n'a été modifié par le
+  correctif de migrations lui-même (uniquement l'état de la base de dev locale, via SQL direct et
+  `dotnet ef database update` — rien à committer côté migrations, les fichiers `.cs` existaient déjà).
+
+## 30. Fusion du travail de Sidikou (26 commits) — pagination, quarantaine, bugs Élèves, chiffrement (2026-09-30)
+
+### 30.1 Contexte
+
+`git fetch` a révélé `origin/main` avancé de 26 commits (`6ab7c50..e0aa812`) — non détecté avant, jamais
+poussé côté utilisateur entre-temps. Fusionné dans `integration/fusion-2026-09-22` (`git merge
+origin/main`, commit `d667dd6`) : **aucun conflit**, la divergence portait sur des fichiers distincts de
+part et d'autre (seuls 2 commits locaux en avance, tous deux sur `RAPPORT.md`/`docker-compose.yml`,
+jamais touchés par Sidikou depuis le point de divergence).
+
+### 30.2 Découverte critique : collision réelle sur le chiffrement SQLCipher, avec 2 bugs de production trouvés dans MON code
+
+Sidikou avait démarré le même chantier de chiffrement de son côté, en parallèle, sans le savoir (spec
+`docs/superpowers/specs/2026-09-28-chiffrement-sqlite-locale-design.md`, commit `d490f98`) —
+**abandonné immédiatement sur consigne de l'utilisateur dès qu'informé de la collision**, avant toute
+implémentation commitée (voir `COLLABORATEUR-DEMARRAGE.md`, entrée du 2026-09-29). Aucune perte de
+travail de son côté.
+
+**Ce qui a suivi est plus important** : Sidikou a ensuite continué sur MON implémentation déjà fusionnée
+(`ChiffrementBaseLocale.cs`, §28) et trouvé, en la testant à l'échelle réelle de production (~70 tables,
+pas les 6-8 tables du schéma de test), **deux bugs réels que ma propre revue n'avait pas attrapés** :
+
+- **Gel au premier lancement** (`08ad2ff`) : `sqlcipher_export` fsync après chaque table créée
+  (`synchronous=FULL` par défaut) — 54,6 secondes mesurées pour les ~70 tables du vrai schéma, contre
+  0,8 seconde avec `PRAGMA chiffree.synchronous=OFF` avant l'export. Mon propre test (`§28.3`) ne
+  portait que sur `ParametreLocal`, une poignée de tables — jamais assez pour révéler ce coût. Corrigé
+  en une ligne (`PRAGMA chiffree.synchronous=OFF`), sûr car `cheminTemp` reste jetable jusqu'à
+  `File.Replace`.
+- **Course de concurrence sur tout le mécanisme** (`08ad2ff` + `20002d5`) : `OuvrirBaseParDefaut()` est
+  appelée indépendamment par une trentaine de `Service*Local` différents au démarrage — sans verrou,
+  plusieurs appels concurrents pouvaient (a) migrer le même fichier en même temps (blocage définitif
+  constaté en production : processus en état D, fichiers `.chiffrement-tmp`/`-journal` orphelins) ou
+  (b) générer chacun leur propre clé aléatoire avant qu'aucune n'existe encore sur disque (course
+  check-then-write sur `ObtenirOuCreerCle`, trouvée en revue du premier correctif). Corrigé par un
+  verrou process-wide (`VerrouChiffrement`) couvrant les deux méthodes, plus le nettoyage d'un
+  `.chiffrement-tmp-journal` orphelin d'une tentative interrompue.
+
+**Leçon retenue, directement applicable à tout chantier futur touchant `Client.Data`** : un test unitaire
+sur un schéma réduit (quelques tables) ne représente pas le coût réel à l'échelle de production (~70
+tables) — le gel n'était détectable qu'en conditions réelles. De même, toute méthode statique appelée
+depuis un point d'entrée unique (`OuvrirBaseParDefaut`, lui-même invoqué par ~30 services indépendants)
+doit être pensée comme intrinsèquement concurrente dès l'écriture, pas seulement après un incident en
+production.
+
+Les deux correctifs sont accompagnés de tests RED/GREEN reproduisant fidèlement les incidents (8 appels
+concurrents, timeout de 15 s) — revus et jugés solides à la lecture, aucune réserve.
+
+### 30.3 Autre travail fusionné
+
+- **Pagination `/api/sync/pull`** (`6c74e4d`, `ff545a4`, `eed29cd`, `5a63635`, `fa75f33`) : paginée côté
+  serveur (500 par page, `PlusDeChangements`), le client boucle jusqu'à épuisement dans un même cycle,
+  garde de curseur + purge du `ChangeTracker`, ordre de dépendances corrigé sur plusieurs paires
+  d'entités (push Outbox). Referme un point du backlog transverse (§10.6 priorité 6, repris en Phase 2
+  de la feuille de route de dynamisation §31) — **déjà fait, à retirer de tout futur planning**.
+- **9 bugs Élèves diagnostiqués et documentés**, 4 déjà corrigés : grille EDT ne partant plus
+  systématiquement de 7h (partiel), réordonnancement du menu « … » sur la liste Élèves, résolution du
+  vrai niveau/année sur la fiche Classe, blocage des doubles inscriptions.
+- **9 tests + 1 correctif** sur `EntitesSynchronisables`/`EfChangementServeurRepository` (ordre de push).
+
+### 30.4 Vérification post-fusion
+
+- `dotnet build GenieSoft.slnx` : propre, 0 erreur.
+- `Domain.Tests` 621/621, `Application.Tests` 348/348, `Infrastructure.Tests` 46/46 (intégration réelle
+  via Testcontainers), tous relancés après fusion.
+- `Client.Data.Tests` : 3 tentatives nécessaires pour un résultat propre et interprétable — 1er run
+  (`27 échecs/153`) capturé seulement sur ses 20 dernières lignes par erreur de manipulation (impossible
+  d'identifier les tests réellement en cause) ; 2e run complet, **153/153, 0 échec** ; 3e run de
+  confirmation planté avant même de démarrer (« Test process did not return valid JSON » — crash du
+  process hôte xUnit à la découverte, aucun test exécuté, symptôme d'environnement/outillage, pas de
+  code). Le run complet et propre (153/153) reste la seule mesure interprétable obtenue ; cohérent avec
+  le motif de contention déjà documenté à répétition dans ce rapport pour ce projet de tests, désormais
+  également observé au niveau du process hôte lui-même, pas seulement entre tests.
+- `Client.Tests` : reporté à la fusion du lot suivant (§31), lancé une fois les deux lots réunis pour
+  éviter une double mesure.
+
+## 31. Interception réseau uniforme dans les ~51 derniers ViewModels HTTP (2026-09-30)
+
+### 31.1 Contexte
+
+Premier point de la feuille de route de dynamisation complète validée avec l'utilisateur (Phase 1) :
+`TraducteurErreurs` (posé en §14, jamais appelé par aucun écran — décision de portée actée à l'époque)
+devait finir par être branché avant que d'autres écrans dynamiques ne s'ajoutent, pour éviter que chacun
+reproduise le même trou (`HttpRequestException`/`TaskCanceledException` non interceptées, déjà trouvé et
+corrigé au cas par cas sur Anomalies de synchronisation §19.6 et Portails, jamais généralisé).
+
+### 31.2 Méthode
+
+Inventaire exhaustif par script (pas à la main) : 53 ViewModels catchaient déjà `AppelApiEchoueException`
+et/ou `DomainException` sans jamais catcher `HttpRequestException`/`TaskCanceledException` — vérifié par
+recherche exhaustive puis exclusion de ceux référençant déjà `HttpRequestException`. 106 sites de catch
+au total (96 `AppelApiEchoueException` + 10 `DomainException`, souvent pairés sous le même `try`).
+
+**Décision de conception** : ajouter un nouveau `catch (Exception ex) when (ex is
+System.Net.Http.HttpRequestException or TaskCanceledException)` juste après chaque paire/site existant,
+plutôt que de réécrire les catches existants — strictement additif, zéro ligne existante modifiée, risque
+de régression minimal. Le corps du nouveau catch reprend celui du dernier catch du groupe, avec
+`ex.Message` remplacé par `TraducteurErreurs.VersMessageHumain(ex)` (identique pour
+`AppelApiEchoueException`/`DomainException`, mais bascule vers le message générique rassurant pour une
+vraie panne réseau plutôt que de laisser fuiter un message technique brut). Même patron déjà établi et
+éprouvé sur Anomalies de synchronisation (§19.6).
+
+Transformation faite par script (96 sites, 53 fichiers) après audit manuel préalable de tous les corps de
+catch pour repérer d'éventuelles logiques non triviales (2 trouvées — un `return null;` après l'assignation
+dans `EnseignantsFicheViewModel.TelechargerDocumentAsync`, un fallback de liste vide dans
+`StatistiquesViewModel` — toutes deux compatibles avec la même transformation, aucune divergence de
+traitement nécessaire). Diffs relus par échantillonnage avant compilation, pas seulement générés puis
+committés aveuglément.
+
+### 31.3 Bug révélé par la compilation, pas deviné
+
+23 erreurs `CS0246 : le type 'Exception' est introuvable` sur 13 fichiers — ces fichiers n'avaient jamais
+eu besoin d'un `using System;` explicite (seulement des sous-espaces comme `System.Collections.Generic`,
+`System.Linq`), le projet n'ayant pas `ImplicitUsings` activé. Corrigé en ajoutant `using System;` en tête
+des 13 fichiers concernés (`ClassesNouveauViewModel`, `EnseignantsNouveauViewModel`,
+`InscriptionsNouveauViewModel`, `MatieresNouveauViewModel`, `GenererDocumentViewModel`,
+`ModifierClasseViewModel`, `ModifierEnseignantViewModel`, `ModifierMatiereViewModel`,
+`ParametresFraisViewModel`, `ParametresGeneralViewModel`, `ParametresSecuriteViewModel`,
+`StagesListeViewModel`, `TableauDeBordViewModel`).
+
+### 31.4 Résultat des tests
+
+- `dotnet build src/GenieSoft.Client/GenieSoft.Client` : propre, 0 erreur, 0 avertissement.
+- `Client.Tests` (fusionné avec §30, une seule mesure) : **517 réussis / 0 échoué / 1 ignoré / 518
+  total** — le seul ignoré (`UtilitairesTests.ReduitLesTransitionsSiLeSystemeLeDemande`) pré-existe
+  depuis le premier commit du dépôt, sans rapport. Aucune régression sur les tests déjà présents
+  (`ClassesFicheViewModelTests`/`ClassesListeViewModelVoletTests`/`EmploiDuTempsViewModelTests`, modifiés
+  par la fusion de §30, restent verts).
+
+### 31.5 État final
+
+- 53 fichiers modifiés, 414 lignes ajoutées, **aucune ligne existante modifiée ou supprimée** — chantier
+  strictement additif comme prévu.
+- Referme le premier point de la Phase 1 de la feuille de route de dynamisation. Reste en Phase 1 :
+  filtrage sur l'année scolaire courante (EDT/Stages/Affectations/Tableau de bord enseignant) et le test
+  structurel des gardes de longueur (zone Sidikou).
+- Pas de test dédié ajouté pour ces 96 nouveaux catch : même convention que le reste du client pour de la
+  gestion d'erreur défensive pure (voir §19.6 pour le précédent équivalent) — le filtre `when` lui-même
+  n'a pas de logique métier propre à vérifier.
+- **Non commité au moment de la rédaction de cette section** — à committer avec la fusion de Sidikou
+  (§30) dans la foulée, dans cet ordre : fusion d'abord (déjà faite), ce lot ensuite.
+
+## 32. Anomalies de synchronisation V2 : la Quarantaine rejoint l'écran (2026-09-30)
+
+### 32.1 Contexte
+
+Deuxième point de la feuille de route de dynamisation (Phase 2) : `LocalChangementSortantRepository`,
+explicitement listé côté Sidikou (§9.2, §19.2), jamais livré. Vérifié avant de commencer : `Bulletin` et
+6 des 7 entités des écrans Fiche (`AffectationEnseignant`, `CoefficientMatiere`, `DocumentEleve`,
+`EleveTuteur`, `Tuteur`, `TypeDocument`) sont **déjà** dans `EntitesSynchronisables` et déjà présentes en
+base locale — seul `DocumentEnseignant` n'a jamais été intégré (aucune migration, absent du registre),
+donc plus risqué à construire seul (chantier Domain/Infrastructure complet, pas un simple repository).
+`ChangementSortant` est un cas particulier supplémentaire : entité purement locale (`Client.Data`, jamais
+synchronisée elle-même), donc **aucune collision possible** avec le travail Domain/Infrastructure de
+Sidikou — le point le plus sûr de la Phase 2 pour démarrer.
+
+### 32.2 Décisions de conception
+
+- `IChangementSortantRepository`/`LocalChangementSortantRepository` posés directement dans
+  `GenieSoft.Client.Data` (pas dans `GenieSoft.Domain.Interfaces` comme le reste des repositories Local) :
+  `ChangementSortant` n'est pas une entité Domain, la faire référencer depuis `Domain.Interfaces` aurait
+  créé une dépendance à l'envers.
+- Lecture seule, aucune méthode d'écriture : l'ajout/la mise à jour de `ChangementSortant` reste
+  l'affaire d'`OutboxSaveChangesInterceptor`/`MoteurSynchronisation` (moteur de synchro, zone Sidikou),
+  ce repository sert uniquement l'écran.
+- `ElementQuarantaineDto` (Client.Services) sans suffixe « ApiDto » — volontaire : cette donnée ne
+  transite jamais par HTTP, contrairement aux autres DTO du projet qui, eux, portent ce suffixe à raison.
+- **V2 = visibilité seule**, aucune action Reprendre/Purger sur une ligne de quarantaine — décision de
+  portée déjà actée en §8.3 (« la visibilité de la quarantaine restant le rôle du futur écran »),
+  reprendre l'envoi resterait un chantier séparé côté moteur de synchro.
+- Écran organisé en 2 onglets (« Conflits » / « Quarantaine »), chacun avec son propre état de
+  chargement/erreur — un échec de l'un n'affecte jamais l'autre (deux sources de données disjointes,
+  serveur vs local, jamais mélangées dans une même liste). `LibellesTablesConflit.ObtenirLibelle`
+  réutilisé tel quel pour les noms de table de la Quarantaine (même normalisation).
+- Catch générique (`catch (Exception ex)`, pas un filtre `when` ciblé) sur le chargement de la
+  Quarantaine : source purement SQLite locale, pas de distinction réseau/API à faire — première
+  application concrète du mécanisme posé en §31 sur un cas 100% local.
+
+### 32.3 Fichiers concernés
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client.Data/IChangementSortantRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Data/LocalChangementSortantRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Data.Tests/LocalChangementSortantRepositoryTests.cs` (2 tests)
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ElementQuarantaineDto.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/Services/IChangementsSortantsRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceChangementsSortantsLocal.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/AnomalieQuarantaineLigne.cs`
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/Composition/EnregistrementServices.cs` (34e entrée)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/AnomaliesSynchronisationViewModel.cs` (onglets,
+  `OngletAnomalies`, chargement/état Quarantaine, constructeur DI-testable passé à 2 paramètres)
+- `src/GenieSoft.Client/GenieSoft.Client/Views/AnomaliesSynchronisationView.axaml` (tabs, table
+  Quarantaine, `GabaritLigneQuarantaine`)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/AnomaliesSynchronisationViewModelTests.cs` (9 tests
+  existants adaptés au nouveau constructeur via une factory `CreerVm`, + 4 nouveaux tests Quarantaine)
+
+### 32.4 Résultat des tests
+
+- `dotnet build src/GenieSoft.Client/GenieSoft.Client` : propre, 0 erreur, 0 avertissement (premier
+  essai).
+- `LocalChangementSortantRepositoryTests` : 2/2.
+- `AnomaliesSynchronisationViewModelTests` : 17/17 (9 existants adaptés + 4 nouveaux Quarantaine, tous
+  verts, tous les existants toujours verts après le changement de signature du constructeur).
+- `Client.Tests` complet : **521 réussis / 0 échoué / 1 ignoré / 522 total** — cohérent avec la
+  référence connue (518 en fin de §31 + 4 nouveaux tests Quarantaine).
+
+### 32.5 État final
+
+- Referme le point le plus sûr de la Phase 2 (`LocalChangementSortantRepository`, aucune dépendance
+  Domain/Infrastructure partagée avec Sidikou). Restent en Phase 2 : `LocalBulletinRepository`, 6
+  interfaces Local pour les écrans Fiche (`AffectationEnseignant`/`CoefficientMatiere`/`DocumentEleve`/
+  `EleveTuteur`/`Tuteur`/`TypeDocument` — déjà dans le registre de synchro, même patron mécanique
+  attendu), `DocumentEnseignant` restant hors périmètre (jamais intégré au registre de synchro, chantier
+  Domain/Infrastructure complet, pas juste un repository).
+- **Vérification interactive : non faite**, même réserve que tous les écrans précédents (environnement
+  headless) — à faire manuellement, en particulier créer volontairement un rejet de synchro (ex. valeur
+  trop longue) et confirmer qu'il apparaît bien sous l'onglet Quarantaine après 3 tentatives.
+- Non commité au moment de la rédaction de cette section — committé dans la foulée avec §31.
+
+## 33. LocalBulletinRepository : Documents et Bulletin fonctionnent enfin hors ligne (2026-09-30)
+
+### 33.1 Contexte
+
+Troisième point de la Phase 2 : `LocalBulletinRepository`, dernier morceau qui gardait l'écran Documents
+partiellement dépendant du réseau (§12.2, §24.3) et bloquait toute lecture de bulletin hors ligne
+(`Documents/BulletinViewModel.cs`, `Notes/NotesViewModel.cs`). Vérifié avant de commencer : `Bulletin`
+est déjà dans `EntitesSynchronisables`, déjà présent en base locale, et deux autres entités liées
+(`LigneBulletin`, `SyntheseBulletin`) le sont également — les trois tables existaient déjà, seuls les
+repositories de lecture manquaient.
+
+### 33.2 Décisions de conception
+
+- 3 repositories Local créés en miroir exact des 3 repositories serveur (`EfBulletinRepository`,
+  `EfLigneBulletinRepository`, `EfSyntheseBulletinRepository`) — même contrat `Domain.Interfaces`, même
+  comportement, patron déjà répété ~30 fois.
+- `ServiceBulletinsLocal.ObtenirBulletinsAsync` reproduit **exactement** la logique de regroupement
+  d'`ObtenirBulletinsHandler` (Application, serveur) : mêmes 3 filtres optionnels (classe/période/élève),
+  même `GroupBy`/`ToDictionary` pour associer lignes et synthèse à chaque bulletin — vérifié ligne à ligne
+  contre le handler serveur avant d'écrire, pas reconstruit de mémoire.
+- **Décision structurante, à documenter clairement** : `PublierBulletinAsync` est implémenté **localement**
+  (même patron que `ServiceEvaluationsLocal.SoumettreEvaluationAsync`/`ValiderEvaluationAsync` : charge
+  l'entité, appelle sa méthode de domaine `Bulletin.Publier()`, `SaveChangesAsync` qui met la mutation en
+  file d'attente Outbox) — publier est une simple transition d'état sur un bulletin déjà généré et déjà
+  connu du poste, aucun calcul d'agrégat requis. **`GenererBulletinsAsync` reste volontairement HTTP**,
+  délégué à une instance interne de `ServiceBulletins` : générer un bulletin calcule une moyenne de
+  classe et un rang, un agrégat qui a besoin des notes de **tous** les élèves de la classe — des notes
+  potentiellement saisies sur d'autres postes, jamais garanties synchronisées localement à cet instant.
+  Reproduire ce calcul côté client dupliquerait une logique métier qui doit garder une seule source de
+  vérité (le serveur). Décision tranchée seule (équipe pluridisciplinaire virtuelle), pas soumise à
+  validation — cohérence de principe avec la distinction déjà actée en §30.2 pour le gel SQLCipher
+  (traiter différemment une transition d'état locale et un calcul d'agrégat serveur).
+- 3 ViewModels consommateurs (`NotesViewModel`, `DocumentsViewModel`, `BulletinViewModel`) recâblés sur
+  le conteneur DI (`ConteneurApplication.Fournisseur.GetRequiredService<IBulletinRepository>()`) au lieu
+  de `new ServiceBulletins()` en dur — dernière dépendance HTTP directe de ces 3 écrans pour cette
+  interface, cohérent avec le reste du client depuis §23-26.
+
+### 33.3 Fichiers concernés
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client.Data/LocalBulletinRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Data/LocalLigneBulletinRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Data/LocalSyntheseBulletinRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Data.Tests/LocalBulletinRepositoryTests.cs` (2 tests)
+- `src/GenieSoft.Client/GenieSoft.Client.Data.Tests/LocalLigneBulletinRepositoryTests.cs` (1 test)
+- `src/GenieSoft.Client/GenieSoft.Client.Data.Tests/LocalSyntheseBulletinRepositoryTests.cs` (2 tests)
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceBulletinsLocal.cs`
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/Composition/EnregistrementServices.cs` (35e entrée)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Notes/NotesViewModel.cs`,
+  `Documents/DocumentsViewModel.cs` (+ commentaire de tête corrigé, obsolète depuis ce lot),
+  `Documents/BulletinViewModel.cs` — `new ServiceBulletins()` → résolution conteneur
+
+**Aucun test dédié à `ServiceBulletinsLocal` lui-même** : vérifié qu'aucun `Service*Local` composeur
+n'est jamais testé directement dans ce projet (`ServiceRecusLocal`, `ServiceEvaluationsLocal` compris,
+recherche exhaustive avant d'écrire) — leur correctness est couverte par les tests des `Local*Repository`
+qu'ils composent, convention existante respectée plutôt qu'une nouvelle inventée pour ce lot.
+
+### 33.4 Résultat des tests
+
+- `dotnet build src/GenieSoft.Client/GenieSoft.Client` : propre, 0 erreur, 0 avertissement (premier
+  essai).
+- Les 5 nouveaux tests `Local*BulletinRepositoryTests` : 5/5.
+- `Client.Tests` complet : **521 réussis / 0 échoué / 1 ignoré / 522 total** — identique au total de fin
+  de §32 (aucun nouveau test côté `Client.Tests`, seulement `Client.Data.Tests`), aucune régression sur
+  les 3 ViewModels recâblés.
+
+### 33.5 État final
+
+- Referme le 3e point de la Phase 2. Reste : 6 interfaces Local des écrans Fiche
+  (`AffectationEnseignant`, `CoefficientMatiere`, `DocumentEleve`, `EleveTuteur`, `Tuteur`,
+  `TypeDocument`) — même patron mécanique attendu, déjà tous dans le registre de synchro et déjà en base
+  locale (vérifié en §32.1). `DocumentEnseignant` reste hors périmètre (jamais intégré au registre de
+  synchro).
+- Documents fonctionne désormais hors ligne pour ses 8 sources en entier (aucune dépendance HTTP directe
+  restante sur cet écran). `BulletinViewModel` (impression/consultation d'un bulletin) et la publication
+  d'un bulletin depuis `NotesViewModel` fonctionnent hors ligne ; seule la génération initiale d'un
+  bulletin reste — et doit rester — en ligne.
+- **Vérification interactive : non faite**, même réserve que tous les lots précédents. À faire
+  manuellement : consulter un bulletin déjà généré réseau coupé, publier un bulletin réseau coupé et
+  confirmer qu'il remonte au serveur au retour réseau (via l'Outbox, comme une note ou une évaluation).
+

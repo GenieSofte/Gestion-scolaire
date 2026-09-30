@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
@@ -184,6 +185,10 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
         {
             StatutFormulaire = $"Impossible de charger les statuts d'enseignant : {ex.Message}";
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            StatutFormulaire = $"Impossible de charger les statuts d'enseignant : {TraducteurErreurs.VersMessageHumain(ex)}";
+        }
         finally
         {
             EstChargementStatuts = false;
@@ -212,6 +217,10 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
             foreach (var matiere in matieres) MatieresDisponibles.Add(matiere);
         }
         catch (AppelApiEchoueException)
+        {
+            // Facultatif : une erreur ici ne bloque pas le formulaire, voir le commentaire ci-dessus.
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
             // Facultatif : une erreur ici ne bloque pas le formulaire, voir le commentaire ci-dessus.
         }
@@ -274,6 +283,10 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
         catch (DomainException ex)
         {
             StatutFormulaire = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            StatutFormulaire = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

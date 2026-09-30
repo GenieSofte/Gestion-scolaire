@@ -249,6 +249,12 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
             // l'affichage du reste de la fiche (identité déjà connue via
             // ContexteFicheMatiere) — même tolérance qu'EnseignantsFicheViewModel.
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            // Les cartes détaillées restent vides plutôt que de bloquer
+            // l'affichage du reste de la fiche (identité déjà connue via
+            // ContexteFicheMatiere) — même tolérance qu'EnseignantsFicheViewModel.
+        }
         finally
         {
             EstChargement = false;
@@ -315,6 +321,10 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
         catch (AppelApiEchoueException ex)
         {
             ErreurCoefficient = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurCoefficient = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

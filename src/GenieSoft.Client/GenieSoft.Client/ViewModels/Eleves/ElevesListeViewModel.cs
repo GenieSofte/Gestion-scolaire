@@ -319,6 +319,10 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         {
             ErreurChargement = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurChargement = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstChargement = false;
@@ -433,6 +437,10 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         catch (AppelApiEchoueException ex)
         {
             ErreurChargement = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurChargement = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

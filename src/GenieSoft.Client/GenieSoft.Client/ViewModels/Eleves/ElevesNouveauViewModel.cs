@@ -213,6 +213,10 @@ public partial class ElevesNouveauViewModel : ViewModelBase
         {
             StatutFormulaire = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            StatutFormulaire = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstChargementStatuts = false;
@@ -280,6 +284,10 @@ public partial class ElevesNouveauViewModel : ViewModelBase
         catch (DomainException ex)
         {
             StatutFormulaire = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            StatutFormulaire = TraducteurErreurs.VersMessageHumain(ex);
         }
         catch (DbUpdateException)
         {

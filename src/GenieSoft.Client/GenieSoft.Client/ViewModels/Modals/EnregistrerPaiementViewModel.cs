@@ -172,6 +172,10 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
         {
             ErreurMode = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurMode = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstEnCoursAjoutMode = false;
@@ -210,6 +214,10 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
         catch (AppelApiEchoueException ex)
         {
             MessageErreur = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

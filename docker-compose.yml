@@ -2,6 +2,7 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: geniesoft-postgres-dev
+    restart: unless-stopped
     environment:
       POSTGRES_DB: geniesoft_dev
       POSTGRES_USER: geniesoft

@@ -8,13 +8,12 @@
              x:DataType="vm:AnomaliesSynchronisationViewModel">
   <!-- Nouvel écran (2026-09-24, voir
        docs/superpowers/specs/2026-09-24-anomalies-synchronisation-design.md) :
-       visibilité des conflits de synchronisation (JournalConflit), V1
-       "Conflits" seulement — la Quarantaine (ChangementSortant) attend un
-       repository local côté Sidikou, hors périmètre. DonneesConflit/
-       AppareilSourceXId ne sont jamais affichés (pas d'écran de comparaison
-       en V1). Faite pour être enveloppée dans un AppShell
-       NavActif="anomalies-synchronisation" (voir MainViewModel.Ecrans),
-       jamais affichée seule. -->
+       visibilité des conflits de synchronisation (JournalConflit). Depuis
+       RAPPORT.md §32 : V2, second onglet Quarantaine (ChangementSortant,
+       local, lecture seule). DonneesConflit/AppareilSourceXId ne sont jamais
+       affichés (pas d'écran de comparaison). Faite pour être enveloppée dans
+       un AppShell NavActif="anomalies-synchronisation" (voir
+       MainViewModel.Ecrans), jamais affichée seule. -->
   <UserControl.DataContext>
     <vm:AnomaliesSynchronisationViewModel />
   </UserControl.DataContext>
@@ -93,6 +92,66 @@
         </Grid>
       </Border>
     </DataTemplate>
+
+    <!-- Ligne de quarantaine — pas d'actions (visibilité seule en V2, voir
+         AnomalieQuarantaineLigne). -->
+    <DataTemplate x:Key="GabaritLigneQuarantaine" DataType="vm:AnomalieQuarantaineLigne">
+      <Border Height="{DynamicResource RowHeightComfortable}"
+              BorderBrush="{DynamicResource LineBrush}"
+              BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="1.4*,1.8*,1.1*,1.3*,0.9*,2*,1.5*">
+
+          <Border Grid.Column="0" VerticalAlignment="Center">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+            </Border.Padding>
+            <TextBlock Classes="truncate" Text="{Binding TableAffichee}" FontWeight="{DynamicResource WeightMedium}" />
+          </Border>
+
+          <Border Grid.Column="1" VerticalAlignment="Center">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+            </Border.Padding>
+            <TextBlock Classes="truncate" Text="{Binding EnregistrementIdAffiche}" Foreground="{DynamicResource InkMutedBrush}" />
+          </Border>
+
+          <Border Grid.Column="2" VerticalAlignment="Center">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+            </Border.Padding>
+            <TextBlock Classes="truncate" Text="{Binding TypeOperationAffiche}" />
+          </Border>
+
+          <Border Grid.Column="3" VerticalAlignment="Center">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+            </Border.Padding>
+            <TextBlock Classes="truncate" Text="{Binding DateEnregistrementAffichee}" Foreground="{DynamicResource InkMutedBrush}" />
+          </Border>
+
+          <Border Grid.Column="4" VerticalAlignment="Center">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+            </Border.Padding>
+            <controls:Badge Classes="danger" Content="{Binding NbTentatives}" />
+          </Border>
+
+          <Border Grid.Column="5" VerticalAlignment="Center">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+            </Border.Padding>
+            <TextBlock Classes="truncate" Text="{Binding DerniereErreurAffichee}" Foreground="{DynamicResource InkMutedBrush}" ToolTip.Tip="{Binding DerniereErreurAffichee}" />
+          </Border>
+
+          <Border Grid.Column="6" VerticalAlignment="Center">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+            </Border.Padding>
+            <TextBlock Classes="truncate" Text="{Binding DateQuarantaineAffichee}" Foreground="{DynamicResource InkMutedBrush}" />
+          </Border>
+        </Grid>
+      </Border>
+    </DataTemplate>
   </UserControl.Resources>
 
   <ScrollViewer>
@@ -116,10 +175,17 @@
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <controls:Icon Data="{DynamicResource IconAlertTriangle}" Size="{DynamicResource IconSm}" />
-              <TextBlock VerticalAlignment="Center">
+              <TextBlock VerticalAlignment="Center" IsVisible="{Binding EstOngletConflits}">
                 <TextBlock.Text>
                   <MultiBinding StringFormat="{}{0} conflit(s)">
                     <Binding Path="Lignes.Count" />
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
+              <TextBlock VerticalAlignment="Center" IsVisible="{Binding EstOngletQuarantaine}">
+                <TextBlock.Text>
+                  <MultiBinding StringFormat="{}{0} élément(s) en quarantaine">
+                    <Binding Path="LignesQuarantaine.Count" />
                   </MultiBinding>
                 </TextBlock.Text>
               </TextBlock>
@@ -127,112 +193,216 @@
           </controls:PageHeader.Eyebrow>
         </controls:PageHeader>
 
-        <controls:Banner Classes="danger"
-                          IsVisible="{Binding ErreurChargement, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
-                          Icon="{DynamicResource IconAlertCircle}"
-                          Text="{Binding ErreurChargement}">
-          <controls:Banner.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space4" />
-          </controls:Banner.Margin>
-        </controls:Banner>
-
-        <controls:Banner Classes="danger"
-                          IsVisible="{Binding ErreurAction, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
-                          Icon="{DynamicResource IconAlertCircle}"
-                          Text="{Binding ErreurAction}">
-          <controls:Banner.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space4" />
-          </controls:Banner.Margin>
-        </controls:Banner>
-
-        <!-- Chips de filtre par statut — RadioButton.segment, même patron que
-             ElevesListeView.axaml (FiltreStatutEleve/EnumEgalConverter). -->
+        <!-- Onglets Conflits/Quarantaine — deux sources de données disjointes
+             (serveur vs local), jamais mélangées dans une même liste. -->
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
           <StackPanel.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"
                      ConverterParameter="Space4" />
           </StackPanel.Margin>
-          <RadioButton GroupName="FiltreStatutConflit" Classes="segment" Content="Tous"
-                       IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutConflit.Tous}}" />
-          <RadioButton GroupName="FiltreStatutConflit" Classes="segment" Content="Détectés"
-                       IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutConflit.Detecte}}" />
-          <RadioButton GroupName="FiltreStatutConflit" Classes="segment" Content="En analyse"
-                       IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutConflit.EnAnalyse}}" />
-          <RadioButton GroupName="FiltreStatutConflit" Classes="segment" Content="Résolus"
-                       IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutConflit.Resolu}}" />
-          <RadioButton GroupName="FiltreStatutConflit" Classes="segment" Content="Ignorés"
-                       IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutConflit.Ignore}}" />
+          <RadioButton GroupName="OngletAnomalies" Classes="segment" Content="Conflits"
+                       IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletAnomalies.Conflits}}" />
+          <RadioButton GroupName="OngletAnomalies" Classes="segment" Content="Quarantaine"
+                       IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletAnomalies.Quarantaine}}" />
         </StackPanel>
 
-        <TextBlock Classes="small" Text="Aucune anomalie de synchronisation." IsVisible="{Binding EstVide}">
-          <TextBlock.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space4" />
-          </TextBlock.Margin>
-        </TextBlock>
+        <!-- ===== Onglet Conflits ===== -->
+        <StackPanel IsVisible="{Binding EstOngletConflits}">
 
-        <Border MinWidth="{DynamicResource TableMinW}"
-                Background="{DynamicResource SurfaceBrush}"
-                BorderBrush="{DynamicResource LineBrush}"
-                BorderThickness="1"
-                CornerRadius="{DynamicResource RadiusCard}"
-                ClipToBounds="True"
-                IsVisible="{Binding EstPret}">
-          <StackPanel>
+          <controls:Banner Classes="danger"
+                            IsVisible="{Binding ErreurChargement, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                            Icon="{DynamicResource IconAlertCircle}"
+                            Text="{Binding ErreurChargement}">
+            <controls:Banner.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnMargeBasse}"
+                       ConverterParameter="Space4" />
+            </controls:Banner.Margin>
+          </controls:Banner>
 
-            <Border Background="{DynamicResource SurfaceSunkenBrush}"
-                    BorderBrush="{DynamicResource LineBrush}"
-                    BorderThickness="0,0,0,1"
-                    Height="{DynamicResource RowHeightHeader}">
-              <Grid ColumnDefinitions="1.6*,2*,1.3*,1.4*,1.4*,1.6*">
-                <Border Grid.Column="0" VerticalAlignment="Center">
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
-                  <TextBlock Text="Table" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                </Border>
-                <Border Grid.Column="1" VerticalAlignment="Center">
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
-                  <TextBlock Text="Enregistrement" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                </Border>
-                <Border Grid.Column="2" VerticalAlignment="Center">
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
-                  <TextBlock Text="Statut" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                </Border>
-                <Border Grid.Column="3" VerticalAlignment="Center">
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
-                  <TextBlock Text="Détecté le" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                </Border>
-                <Border Grid.Column="4" VerticalAlignment="Center">
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
-                  <TextBlock Text="Résolu le" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                </Border>
-                <Border Grid.Column="5" VerticalAlignment="Center" HorizontalAlignment="Right">
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
-                  <TextBlock Text="Actions" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                </Border>
-              </Grid>
-            </Border>
+          <controls:Banner Classes="danger"
+                            IsVisible="{Binding ErreurAction, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                            Icon="{DynamicResource IconAlertCircle}"
+                            Text="{Binding ErreurAction}">
+            <controls:Banner.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnMargeBasse}"
+                       ConverterParameter="Space4" />
+            </controls:Banner.Margin>
+          </controls:Banner>
 
-            <ItemsControl x:Name="ListeConflits" ItemsSource="{Binding Lignes}" ItemTemplate="{StaticResource GabaritLigneConflit}" />
+          <!-- Chips de filtre par statut — RadioButton.segment, même patron
+               que ElevesListeView.axaml (FiltreStatutEleve/EnumEgalConverter). -->
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <StackPanel.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnMargeBasse}"
+                       ConverterParameter="Space4" />
+            </StackPanel.Margin>
+            <RadioButton GroupName="FiltreStatutConflit" Classes="segment" Content="Tous"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutConflit.Tous}}" />
+            <RadioButton GroupName="FiltreStatutConflit" Classes="segment" Content="Détectés"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutConflit.Detecte}}" />
+            <RadioButton GroupName="FiltreStatutConflit" Classes="segment" Content="En analyse"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutConflit.EnAnalyse}}" />
+            <RadioButton GroupName="FiltreStatutConflit" Classes="segment" Content="Résolus"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutConflit.Resolu}}" />
+            <RadioButton GroupName="FiltreStatutConflit" Classes="segment" Content="Ignorés"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutConflit.Ignore}}" />
           </StackPanel>
-        </Border>
+
+          <TextBlock Classes="small" Text="Aucune anomalie de synchronisation." IsVisible="{Binding EstVide}">
+            <TextBlock.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnMargeBasse}"
+                       ConverterParameter="Space4" />
+            </TextBlock.Margin>
+          </TextBlock>
+
+          <Border MinWidth="{DynamicResource TableMinW}"
+                  Background="{DynamicResource SurfaceBrush}"
+                  BorderBrush="{DynamicResource LineBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{DynamicResource RadiusCard}"
+                  ClipToBounds="True"
+                  IsVisible="{Binding EstPret}">
+            <StackPanel>
+
+              <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                      BorderBrush="{DynamicResource LineBrush}"
+                      BorderThickness="0,0,0,1"
+                      Height="{DynamicResource RowHeightHeader}">
+                <Grid ColumnDefinitions="1.6*,2*,1.3*,1.4*,1.4*,1.6*">
+                  <Border Grid.Column="0" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Table" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="1" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Enregistrement" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="2" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Statut" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="3" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Détecté le" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="4" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Résolu le" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="5" VerticalAlignment="Center" HorizontalAlignment="Right">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Actions" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                </Grid>
+              </Border>
+
+              <ItemsControl x:Name="ListeConflits" ItemsSource="{Binding Lignes}" ItemTemplate="{StaticResource GabaritLigneConflit}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- ===== Onglet Quarantaine ===== -->
+        <StackPanel IsVisible="{Binding EstOngletQuarantaine}">
+
+          <controls:Banner Classes="danger"
+                            IsVisible="{Binding ErreurQuarantaine, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                            Icon="{DynamicResource IconAlertCircle}"
+                            Text="{Binding ErreurQuarantaine}">
+            <controls:Banner.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnMargeBasse}"
+                       ConverterParameter="Space4" />
+            </controls:Banner.Margin>
+          </controls:Banner>
+
+          <TextBlock Classes="small" Text="Aucun élément en quarantaine." IsVisible="{Binding EstQuarantaineVide}">
+            <TextBlock.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnMargeBasse}"
+                       ConverterParameter="Space4" />
+            </TextBlock.Margin>
+          </TextBlock>
+
+          <Border MinWidth="{DynamicResource TableMinW}"
+                  Background="{DynamicResource SurfaceBrush}"
+                  BorderBrush="{DynamicResource LineBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{DynamicResource RadiusCard}"
+                  ClipToBounds="True"
+                  IsVisible="{Binding EstQuarantainePrete}">
+            <StackPanel>
+
+              <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                      BorderBrush="{DynamicResource LineBrush}"
+                      BorderThickness="0,0,0,1"
+                      Height="{DynamicResource RowHeightHeader}">
+                <Grid ColumnDefinitions="1.4*,1.8*,1.1*,1.3*,0.9*,2*,1.5*">
+                  <Border Grid.Column="0" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Table" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="1" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Enregistrement" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="2" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Opération" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="3" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Enregistré le" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="4" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Tentatives" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="5" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Dernière erreur" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                  <Border Grid.Column="6" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Mis en quarantaine le" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                </Grid>
+              </Border>
+
+              <ItemsControl ItemsSource="{Binding LignesQuarantaine}" ItemTemplate="{StaticResource GabaritLigneQuarantaine}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
 
       </StackPanel>
     </Border>

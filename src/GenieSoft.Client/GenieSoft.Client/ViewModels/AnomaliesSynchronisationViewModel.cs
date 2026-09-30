@@ -10,28 +10,48 @@ using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels;
 
+/// <summary>Onglet actif de l'écran — Conflits (JournalConflit, serveur) ou
+/// Quarantaine (ChangementSortant, local uniquement). Deux sources de
+/// données disjointes, chacune avec son propre état de chargement/erreur :
+/// un échec sur l'une n'affecte jamais l'autre.</summary>
+public enum OngletAnomalies { Conflits, Quarantaine }
+
 /// <summary>
 /// Alimente AnomaliesSynchronisationView : la visibilité des conflits de
 /// synchronisation (JournalConflit, GET/POST api/journaux-conflit) — nouvel
 /// écran, coquille jamais construite avant ce lot (voir
 /// docs/superpowers/specs/2026-09-24-anomalies-synchronisation-design.md).
-/// V1 "Conflits" seulement : la Quarantaine (ChangementSortant) attend un
-/// LocalChangementSortantRepository côté Sidikou, hors périmètre explicite.
-/// Écran sidebar direct (groupe "Système"), sans navigation paramétrée
-/// entrante — même patron double constructeur/chargement asynchrone au
-/// constructeur que TableauDeBordEnseignantViewModel. Le changement de filtre
+/// Depuis RAPPORT.md §32 : V2, la Quarantaine (ChangementSortant, local
+/// uniquement, jamais synchronisée elle-même) rejoint l'écran comme second
+/// onglet — LocalChangementSortantRepository livré, plus hors périmètre.
+/// Visibilité seule en V2 (aucune action Reprendre/Purger sur une ligne de
+/// quarantaine — décision de portée actée en §8.3, ce serait un chantier
+/// séparé côté moteur de synchro). Écran sidebar direct (groupe "Système"),
+/// sans navigation paramétrée entrante — même patron double
+/// constructeur/chargement asynchrone au constructeur que
+/// TableauDeBordEnseignantViewModel. Le changement de filtre Conflits
 /// redemande à l'Api (le paramètre ?statut= existe précisément pour ça)
-/// plutôt que de filtrer localement une liste déjà chargée.
+/// plutôt que de filtrer localement une liste déjà chargée ; la Quarantaine,
+/// elle, n'a pas de filtre (liste unique, généralement courte).
 /// </summary>
 public partial class AnomaliesSynchronisationViewModel : ViewModelBase
 {
     private readonly IJournalConflitRepository _serviceJournauxConflit;
+    private readonly IChangementsSortantsRepository _serviceChangementsSortants;
 
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
     [
         new("Système", false),
         new("Anomalies de synchronisation", true),
     ];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstOngletConflits))]
+    [NotifyPropertyChangedFor(nameof(EstOngletQuarantaine))]
+    public partial OngletAnomalies OngletActif { get; set; } = OngletAnomalies.Conflits;
+
+    public bool EstOngletConflits => OngletActif == OngletAnomalies.Conflits;
+    public bool EstOngletQuarantaine => OngletActif == OngletAnomalies.Quarantaine;
 
     public ObservableCollection<AnomalieConflitLigne> Lignes { get; } = [];
 
@@ -57,15 +77,34 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
     [ObservableProperty]
     public partial FiltreStatutConflit FiltreStatut { get; set; } = FiltreStatutConflit.Tous;
 
-    public AnomaliesSynchronisationViewModel() : this(new ServiceJournauxConflit())
+    public ObservableCollection<AnomalieQuarantaineLigne> LignesQuarantaine { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstQuarantainePrete))]
+    [NotifyPropertyChangedFor(nameof(EstQuarantaineVide))]
+    public partial bool EstChargementQuarantaine { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstQuarantainePrete))]
+    [NotifyPropertyChangedFor(nameof(EstQuarantaineVide))]
+    public partial string? ErreurQuarantaine { get; set; }
+
+    public bool EstQuarantainePrete => !EstChargementQuarantaine && ErreurQuarantaine is null;
+    public bool EstQuarantaineVide => EstQuarantainePrete && LignesQuarantaine.Count == 0;
+
+    public AnomaliesSynchronisationViewModel() : this(new ServiceJournauxConflit(), new ServiceChangementsSortantsLocal())
     {
     }
 
-    public AnomaliesSynchronisationViewModel(IJournalConflitRepository serviceJournauxConflit)
+    public AnomaliesSynchronisationViewModel(
+        IJournalConflitRepository serviceJournauxConflit,
+        IChangementsSortantsRepository serviceChangementsSortants)
     {
         _serviceJournauxConflit = serviceJournauxConflit;
+        _serviceChangementsSortants = serviceChangementsSortants;
 
         _ = ChargerConflitsAsync();
+        _ = ChargerQuarantaineAsync();
     }
 
     partial void OnFiltreStatutChanged(FiltreStatutConflit value) => _ = ChargerConflitsAsync();
@@ -102,6 +141,44 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
             EstChargement = false;
         }
     }
+
+    private async Task ChargerQuarantaineAsync()
+    {
+        EstChargementQuarantaine = true;
+        ErreurQuarantaine = null;
+
+        if (!SessionUtilisateur.EstConnecte)
+        {
+            ErreurQuarantaine = "Vous devez être connecté pour consulter la quarantaine.";
+            EstChargementQuarantaine = false;
+            return;
+        }
+
+        try
+        {
+            var elements = await _serviceChangementsSortants.ObtenirEnQuarantaineAsync(CancellationToken.None);
+            LignesQuarantaine.Clear();
+            foreach (var element in elements) LignesQuarantaine.Add(Projeter(element));
+        }
+        catch (Exception ex)
+        {
+            // Source purement locale (SQLite) : pas de distinction
+            // réseau/API à faire ici, TraducteurErreurs couvre déjà tous les
+            // cas (RAPPORT.md §31).
+            ErreurQuarantaine = TraducteurErreurs.VersMessageHumain(ex);
+            LignesQuarantaine.Clear();
+        }
+        finally
+        {
+            EstChargementQuarantaine = false;
+        }
+    }
+
+    private static AnomalieQuarantaineLigne Projeter(ElementQuarantaineDto dto) => new(
+        dto.Id, LibellesTablesConflit.ObtenirLibelle(dto.NomTable), dto.EnregistrementId.ToString(),
+        dto.TypeOperation == "Creation" ? "Création" : "Modification", FormaterDate(dto.DateEnregistrement),
+        dto.NbTentatives, dto.DerniereErreur ?? "—",
+        dto.DateQuarantaine is { } dateQuarantaine ? FormaterDate(dateQuarantaine) : "—");
 
     private static StatutConflitApi? VersFiltreApi(FiltreStatutConflit filtre) => filtre switch
     {

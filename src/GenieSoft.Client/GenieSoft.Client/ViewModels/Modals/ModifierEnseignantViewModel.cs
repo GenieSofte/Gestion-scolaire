@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -108,6 +109,10 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
         catch (AppelApiEchoueException ex)
         {
             MessageErreur = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

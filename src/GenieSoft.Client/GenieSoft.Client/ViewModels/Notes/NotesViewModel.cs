@@ -162,7 +162,7 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation
     public NotesViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), new ServiceAffectationsEnseignants(),
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<INoteRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<ITypeEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(), new ServiceBulletins(), new ServiceSynthesesPeriode())
+               ConteneurApplication.Fournisseur.GetRequiredService<ITypeEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IBulletinRepository>(), new ServiceSynthesesPeriode())
     {
     }
 
@@ -232,6 +232,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation
         catch (AppelApiEchoueException ex)
         {
             ErreurReferentiels = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurReferentiels = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {
@@ -352,6 +356,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation
         {
             ErreurGrille = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurGrille = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstChargementGrille = false;
@@ -454,6 +462,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation
         {
             StatutEnregistrement = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            StatutEnregistrement = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstEnCoursEnregistrement = false;
@@ -513,6 +525,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation
         {
             ErreurBulletins = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurBulletins = TraducteurErreurs.VersMessageHumain(ex);
+        }
         finally
         {
             EstChargementBulletins = false;
@@ -543,6 +559,11 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation
             ErreurBulletins = ex.Message;
             EstChargementBulletins = false;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurBulletins = TraducteurErreurs.VersMessageHumain(ex);
+            EstChargementBulletins = false;
+        }
     }
 
     /// <inheritdoc />
@@ -570,6 +591,10 @@ public partial class NotesViewModel : ViewModelBase, IDemandeNavigation
         catch (AppelApiEchoueException ex)
         {
             ErreurBulletins = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurBulletins = TraducteurErreurs.VersMessageHumain(ex);
         }
     }
 }

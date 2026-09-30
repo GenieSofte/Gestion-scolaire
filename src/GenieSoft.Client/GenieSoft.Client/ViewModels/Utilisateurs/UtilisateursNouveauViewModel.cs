@@ -381,6 +381,10 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase
         {
             StatutFormulaire = ex.Message;
         }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            StatutFormulaire = TraducteurErreurs.VersMessageHumain(ex);
+        }
         catch (Microsoft.EntityFrameworkCore.DbUpdateException)
         {
             StatutFormulaire = "Ce nom d'utilisateur est déjà utilisé.";
