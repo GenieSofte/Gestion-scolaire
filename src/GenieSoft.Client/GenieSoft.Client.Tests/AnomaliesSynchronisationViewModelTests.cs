@@ -41,6 +41,20 @@ public class AnomaliesSynchronisationViewModelTests
         }
     }
 
+    private sealed class FakeChangementsSortantsRepository : IChangementsSortantsRepository
+    {
+        public IReadOnlyList<ElementQuarantaineDto> Elements { get; set; } = [];
+        public Exception? EchecChargement { get; set; }
+
+        public Task<IReadOnlyList<ElementQuarantaineDto>> ObtenirEnQuarantaineAsync(CancellationToken ct) =>
+            EchecChargement is not null ? throw EchecChargement : Task.FromResult(Elements);
+    }
+
+    private static AnomaliesSynchronisationViewModel CreerVm(
+        IJournalConflitRepository serviceJournauxConflit,
+        IChangementsSortantsRepository? serviceChangementsSortants = null) =>
+        new(serviceJournauxConflit, serviceChangementsSortants ?? new FakeChangementsSortantsRepository());
+
     private static async Task AttendreChargementAsync(AnomaliesSynchronisationViewModel vm)
     {
         for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
@@ -59,7 +73,7 @@ public class AnomaliesSynchronisationViewModelTests
             {
                 Conflits = [new JournalConflitApiDto(idConflit, "eleve", idEnregistrement, StatutConflitApi.Detecte, DateTime.UtcNow, null)],
             };
-            var vm = new AnomaliesSynchronisationViewModel(service);
+            var vm = CreerVm(service);
             await AttendreChargementAsync(vm);
 
             Assert.Null(vm.ErreurChargement);
@@ -83,7 +97,7 @@ public class AnomaliesSynchronisationViewModelTests
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
             var service = new FakeJournalConflitRepository();
-            var vm = new AnomaliesSynchronisationViewModel(service);
+            var vm = CreerVm(service);
             await AttendreChargementAsync(vm);
 
             vm.FiltreStatut = FiltreStatutConflit.Resolu;
@@ -109,7 +123,7 @@ public class AnomaliesSynchronisationViewModelTests
             {
                 Conflits = [new JournalConflitApiDto(id, "note", Guid.NewGuid(), StatutConflitApi.Detecte, DateTime.UtcNow, null)],
             };
-            var vm = new AnomaliesSynchronisationViewModel(service);
+            var vm = CreerVm(service);
             await AttendreChargementAsync(vm);
             var ligne = vm.Lignes[0];
 
@@ -140,7 +154,7 @@ public class AnomaliesSynchronisationViewModelTests
                 Conflits = [new JournalConflitApiDto(id, "note", Guid.NewGuid(), StatutConflitApi.EnAnalyse, DateTime.UtcNow, null)],
                 EchecChangementStatut = new AppelApiEchoueException("Vous n'avez pas la permission nécessaire pour cette action."),
             };
-            var vm = new AnomaliesSynchronisationViewModel(service);
+            var vm = CreerVm(service);
             await AttendreChargementAsync(vm);
             var ligne = vm.Lignes[0];
 
@@ -163,7 +177,7 @@ public class AnomaliesSynchronisationViewModelTests
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
             var service = new FakeJournalConflitRepository { EchecChargement = new AppelApiEchoueException("Session expirée.") };
-            var vm = new AnomaliesSynchronisationViewModel(service);
+            var vm = CreerVm(service);
             await AttendreChargementAsync(vm);
 
             Assert.Equal("Session expirée.", vm.ErreurChargement);
@@ -183,7 +197,7 @@ public class AnomaliesSynchronisationViewModelTests
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
             var service = new FakeJournalConflitRepository { EchecChargement = new System.Net.Http.HttpRequestException() };
-            var vm = new AnomaliesSynchronisationViewModel(service);
+            var vm = CreerVm(service);
             await AttendreChargementAsync(vm);
 
             Assert.Equal("Serveur injoignable — les conflits ne peuvent pas être consultés hors connexion.", vm.ErreurChargement);
@@ -208,7 +222,7 @@ public class AnomaliesSynchronisationViewModelTests
                 Conflits = [new JournalConflitApiDto(id, "note", Guid.NewGuid(), StatutConflitApi.EnAnalyse, DateTime.UtcNow, null)],
                 EchecChangementStatut = new System.Net.Http.HttpRequestException(),
             };
-            var vm = new AnomaliesSynchronisationViewModel(service);
+            var vm = CreerVm(service);
             await AttendreChargementAsync(vm);
             var ligne = vm.Lignes[0];
 
@@ -236,7 +250,7 @@ public class AnomaliesSynchronisationViewModelTests
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
             var service = new FakeJournalConflitRepository();
-            var vm = new AnomaliesSynchronisationViewModel(service);
+            var vm = CreerVm(service);
             await AttendreChargementAsync(vm);
 
             // FiltreStatutConflit.Tous est la valeur par défaut du constructeur :
@@ -264,10 +278,120 @@ public class AnomaliesSynchronisationViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            var vm = new AnomaliesSynchronisationViewModel(new FakeJournalConflitRepository());
+            var vm = CreerVm(new FakeJournalConflitRepository());
             await AttendreChargementAsync(vm);
 
             Assert.Equal("Vous devez être connecté pour consulter les anomalies de synchronisation.", vm.ErreurChargement);
+            Assert.Equal("Vous devez être connecté pour consulter la quarantaine.", vm.ErreurQuarantaine);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    private static async Task AttendreChargementQuarantaineAsync(AnomaliesSynchronisationViewModel vm)
+    {
+        for (var i = 0; i < 100 && vm.EstChargementQuarantaine; i++) await Task.Delay(10);
+    }
+
+    [Fact]
+    public void Onglet_conflits_est_longlet_par_defaut()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var vm = CreerVm(new FakeJournalConflitRepository());
+
+            Assert.True(vm.EstOngletConflits);
+            Assert.False(vm.EstOngletQuarantaine);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Constructeur_charge_la_quarantaine_reelle()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var id = Guid.NewGuid();
+            var idEnregistrement = Guid.NewGuid();
+            var dateEnregistrement = new DateTime(2026, 9, 28, 10, 0, 0, DateTimeKind.Utc);
+            var dateQuarantaine = new DateTime(2026, 9, 29, 8, 0, 0, DateTimeKind.Utc);
+            var serviceQuarantaine = new FakeChangementsSortantsRepository
+            {
+                Elements = [new ElementQuarantaineDto(
+                    id, "eleve", idEnregistrement, "Modification", dateEnregistrement, 5,
+                    "42701: colonne inconnue", dateQuarantaine)],
+            };
+            var vm = CreerVm(new FakeJournalConflitRepository(), serviceQuarantaine);
+            await AttendreChargementQuarantaineAsync(vm);
+
+            Assert.Null(vm.ErreurQuarantaine);
+            Assert.Single(vm.LignesQuarantaine);
+            var ligne = vm.LignesQuarantaine[0];
+            Assert.Equal("Élève", ligne.TableAffichee);
+            Assert.Equal(idEnregistrement.ToString(), ligne.EnregistrementIdAffiche);
+            Assert.Equal("Modification", ligne.TypeOperationAffiche);
+            Assert.Equal(5, ligne.NbTentatives);
+            Assert.Equal("42701: colonne inconnue", ligne.DerniereErreurAffichee);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Constructeur_affiche_un_message_generique_pour_un_echec_de_quarantaine()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var serviceQuarantaine = new FakeChangementsSortantsRepository
+            {
+                EchecChargement = new InvalidOperationException("SQLite Error 26: 'file is not a database'."),
+            };
+            var vm = CreerVm(new FakeJournalConflitRepository(), serviceQuarantaine);
+            await AttendreChargementQuarantaineAsync(vm);
+
+            Assert.Equal(
+                "Une erreur inattendue est survenue. Vos données locales restent en sécurité — réessayez dans quelques instants.",
+                vm.ErreurQuarantaine);
+            Assert.Empty(vm.LignesQuarantaine);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Un_echec_de_quarantaine_naffecte_pas_laffichage_des_conflits()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var serviceConflits = new FakeJournalConflitRepository
+            {
+                Conflits = [new JournalConflitApiDto(Guid.NewGuid(), "eleve", Guid.NewGuid(), StatutConflitApi.Detecte, DateTime.UtcNow, null)],
+            };
+            var serviceQuarantaine = new FakeChangementsSortantsRepository { EchecChargement = new InvalidOperationException() };
+            var vm = CreerVm(serviceConflits, serviceQuarantaine);
+            await AttendreChargementAsync(vm);
+            await AttendreChargementQuarantaineAsync(vm);
+
+            Assert.Null(vm.ErreurChargement);
+            Assert.Single(vm.Lignes);
+            Assert.NotNull(vm.ErreurQuarantaine);
+            Assert.Empty(vm.LignesQuarantaine);
         }
         finally
         {

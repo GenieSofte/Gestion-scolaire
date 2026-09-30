@@ -2838,3 +2838,82 @@ des 13 fichiers concernés (`ClassesNouveauViewModel`, `EnseignantsNouveauViewMo
 - **Non commité au moment de la rédaction de cette section** — à committer avec la fusion de Sidikou
   (§30) dans la foulée, dans cet ordre : fusion d'abord (déjà faite), ce lot ensuite.
 
+## 32. Anomalies de synchronisation V2 : la Quarantaine rejoint l'écran (2026-09-30)
+
+### 32.1 Contexte
+
+Deuxième point de la feuille de route de dynamisation (Phase 2) : `LocalChangementSortantRepository`,
+explicitement listé côté Sidikou (§9.2, §19.2), jamais livré. Vérifié avant de commencer : `Bulletin` et
+6 des 7 entités des écrans Fiche (`AffectationEnseignant`, `CoefficientMatiere`, `DocumentEleve`,
+`EleveTuteur`, `Tuteur`, `TypeDocument`) sont **déjà** dans `EntitesSynchronisables` et déjà présentes en
+base locale — seul `DocumentEnseignant` n'a jamais été intégré (aucune migration, absent du registre),
+donc plus risqué à construire seul (chantier Domain/Infrastructure complet, pas un simple repository).
+`ChangementSortant` est un cas particulier supplémentaire : entité purement locale (`Client.Data`, jamais
+synchronisée elle-même), donc **aucune collision possible** avec le travail Domain/Infrastructure de
+Sidikou — le point le plus sûr de la Phase 2 pour démarrer.
+
+### 32.2 Décisions de conception
+
+- `IChangementSortantRepository`/`LocalChangementSortantRepository` posés directement dans
+  `GenieSoft.Client.Data` (pas dans `GenieSoft.Domain.Interfaces` comme le reste des repositories Local) :
+  `ChangementSortant` n'est pas une entité Domain, la faire référencer depuis `Domain.Interfaces` aurait
+  créé une dépendance à l'envers.
+- Lecture seule, aucune méthode d'écriture : l'ajout/la mise à jour de `ChangementSortant` reste
+  l'affaire d'`OutboxSaveChangesInterceptor`/`MoteurSynchronisation` (moteur de synchro, zone Sidikou),
+  ce repository sert uniquement l'écran.
+- `ElementQuarantaineDto` (Client.Services) sans suffixe « ApiDto » — volontaire : cette donnée ne
+  transite jamais par HTTP, contrairement aux autres DTO du projet qui, eux, portent ce suffixe à raison.
+- **V2 = visibilité seule**, aucune action Reprendre/Purger sur une ligne de quarantaine — décision de
+  portée déjà actée en §8.3 (« la visibilité de la quarantaine restant le rôle du futur écran »),
+  reprendre l'envoi resterait un chantier séparé côté moteur de synchro.
+- Écran organisé en 2 onglets (« Conflits » / « Quarantaine »), chacun avec son propre état de
+  chargement/erreur — un échec de l'un n'affecte jamais l'autre (deux sources de données disjointes,
+  serveur vs local, jamais mélangées dans une même liste). `LibellesTablesConflit.ObtenirLibelle`
+  réutilisé tel quel pour les noms de table de la Quarantaine (même normalisation).
+- Catch générique (`catch (Exception ex)`, pas un filtre `when` ciblé) sur le chargement de la
+  Quarantaine : source purement SQLite locale, pas de distinction réseau/API à faire — première
+  application concrète du mécanisme posé en §31 sur un cas 100% local.
+
+### 32.3 Fichiers concernés
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client.Data/IChangementSortantRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Data/LocalChangementSortantRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client.Data.Tests/LocalChangementSortantRepositoryTests.cs` (2 tests)
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ElementQuarantaineDto.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/Services/IChangementsSortantsRepository.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceChangementsSortantsLocal.cs`
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/AnomalieQuarantaineLigne.cs`
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/Composition/EnregistrementServices.cs` (34e entrée)
+- `src/GenieSoft.Client/GenieSoft.Client/ViewModels/AnomaliesSynchronisationViewModel.cs` (onglets,
+  `OngletAnomalies`, chargement/état Quarantaine, constructeur DI-testable passé à 2 paramètres)
+- `src/GenieSoft.Client/GenieSoft.Client/Views/AnomaliesSynchronisationView.axaml` (tabs, table
+  Quarantaine, `GabaritLigneQuarantaine`)
+- `src/GenieSoft.Client/GenieSoft.Client.Tests/AnomaliesSynchronisationViewModelTests.cs` (9 tests
+  existants adaptés au nouveau constructeur via une factory `CreerVm`, + 4 nouveaux tests Quarantaine)
+
+### 32.4 Résultat des tests
+
+- `dotnet build src/GenieSoft.Client/GenieSoft.Client` : propre, 0 erreur, 0 avertissement (premier
+  essai).
+- `LocalChangementSortantRepositoryTests` : 2/2.
+- `AnomaliesSynchronisationViewModelTests` : 17/17 (9 existants adaptés + 4 nouveaux Quarantaine, tous
+  verts, tous les existants toujours verts après le changement de signature du constructeur).
+- `Client.Tests` complet : **521 réussis / 0 échoué / 1 ignoré / 522 total** — cohérent avec la
+  référence connue (518 en fin de §31 + 4 nouveaux tests Quarantaine).
+
+### 32.5 État final
+
+- Referme le point le plus sûr de la Phase 2 (`LocalChangementSortantRepository`, aucune dépendance
+  Domain/Infrastructure partagée avec Sidikou). Restent en Phase 2 : `LocalBulletinRepository`, 6
+  interfaces Local pour les écrans Fiche (`AffectationEnseignant`/`CoefficientMatiere`/`DocumentEleve`/
+  `EleveTuteur`/`Tuteur`/`TypeDocument` — déjà dans le registre de synchro, même patron mécanique
+  attendu), `DocumentEnseignant` restant hors périmètre (jamais intégré au registre de synchro, chantier
+  Domain/Infrastructure complet, pas juste un repository).
+- **Vérification interactive : non faite**, même réserve que tous les écrans précédents (environnement
+  headless) — à faire manuellement, en particulier créer volontairement un rejet de synchro (ex. valeur
+  trop longue) et confirmer qu'il apparaît bien sous l'onglet Quarantaine après 3 tentatives.
+- Non commité au moment de la rédaction de cette section — committé dans la foulée avec §31.
+

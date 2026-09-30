@@ -20,6 +20,7 @@ public static class EnregistrementServices
         services.AddSingleton<IAnneeScolaireRepository, ServiceAnneesScolairesLocal>();
         services.AddSingleton<IAppareilRepository, ServiceAppareilsLocal>();
         services.AddSingleton<IClasseRepository, ServiceClassesLocal>();
+        services.AddSingleton<IChangementsSortantsRepository, ServiceChangementsSortantsLocal>();
         services.AddSingleton<ICreneauEdtRepository, ServiceCreneauxEdtLocal>();
         services.AddSingleton<IDocumentGenereRepository, ServiceDocumentsGeneresLocal>();
         services.AddSingleton<IEcheancierRepository, ServiceEcheanciersLocal>();
