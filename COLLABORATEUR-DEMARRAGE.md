@@ -459,6 +459,34 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-30** (`1de7769`, branche
+  `worktree-fix-crash-navbar-transitions-v2`) — Le correctif précédent
+  (`f98fe1b`/`41f94fa`, entrée juste en dessous) **était insuffisant** :
+  l'utilisateur a reproduit un second crash réel identique en cliquant
+  "Élèves" juste après avoir visité Paramètres (stack trace à l'identique,
+  cette fois via `TextBox`). Correctif cette fois à la source : `Transitions`
+  vide directement dans chaque `ControlTheme` partagé (plus de 3
+  boutons précis mais TOUS les `Button` de l'app, `TextBox`, `ComboBox`,
+  `ToggleSwitch`, `Button.skip-link`) — `Button.axaml`, `Champs.axaml`,
+  `Selection.axaml`, `Utilitaires.axaml`. Les 3 surcharges devenues
+  redondantes dans `AppShellStyles.axaml` (correctif précédent) retirées.
+  **Risque résiduel connu et délibérément non traité** : quelques
+  transitions locales à des écrans de liste précis (ex.
+  `Border.row-actions` d'`ElevesListeView.axaml`), surface de déclenchement
+  beaucoup plus étroite — à corriger en suivi si un crash concret les
+  implique. Même avertissement de vérification que le correctif précédent
+  (fichiers hors de mon périmètre, non compilable dans ce sandbox net8.0
+  seulement, XML bien formé confirmé sur les 5 fichiers).
+
+  **Complément suite à revue indépendante** (`70849c7`, même branche) : la
+  revue a trouvé un vrai trou — `Button.Transitions`/`Border.Transitions`
+  posés **directement sur l'instance** (voile + volet de consultation
+  d'`ElevesListeView.axaml`/`ClassesListeView.axaml`) échappent totalement
+  au correctif de base, une valeur locale XAML l'emportant toujours sur un
+  `Setter` de `ControlTheme`/`Style`. Corrigé (même traitement, `Transitions`
+  vide). Ces 2 fichiers sont dans mon périmètre habituel (Élèves/Classes),
+  pas une exception.
+
 - **2026-09-30** (`f98fe1b`, branche
   `worktree-fix-crash-navbar-transitions`) — Correctif urgent, signalé par
   l'utilisateur : clic sur un item de la sidebar (Élèves, Finances au

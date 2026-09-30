@@ -72,17 +72,29 @@
         </Border>
       </ControlTemplate>
     </Setter>
-    <!-- Transition posée sur le Bouton lui-même, pas sur le Border du
-         gabarit : ce sont Background/BorderBrush/Foreground DU BOUTON que
-         les Style Selectors de variante (^.primary:pointerover, etc.)
-         modifient ; le Border ne fait que les relayer par TemplateBinding,
-         et suit donc automatiquement la valeur déjà interpolée. -->
+    <!-- Transitions désactivées (2026-09-30, crash confirmé en production
+         par l'utilisateur, stack trace : NullReferenceException dans
+         Avalonia.Animation.TransitionInstance.TimerTick). Ce ControlTheme
+         s'applique à TOUS les Button de l'app par défaut : chaque écran
+         (Élèves, Finances, Paramètres, etc.) vit dans une AppShell détruite
+         et reconstruite à neuf au clic sur un nav-item (voir Controls/
+         AppShell.cs, "une nouvelle instance d'AppShell est créée à chaque
+         navigation") ; si un Button transitionnait encore (hover/clic
+         récent) au moment de ce clic, son horloge d'animation continuait de
+         tourner sur un Visual devenu nul — bug connu d'Avalonia, exception
+         hors de portée de tout try/catch applicatif. Corrigé ici, à la
+         source, plutôt que boutique par boutique via des surcharges
+         Style > ControlTheme sur chaque variante (Resources/Controls/
+         AppShellStyles.axaml, correctif initial insuffisant : ne couvrait
+         que 3 boutons de la sidebar, pas ceux du contenu de page —
+         confirmé par un second crash réel déclenché par un TextBox de
+         Paramètres, voir Champs.axaml). Transition posée sur le Bouton
+         lui-même, pas sur le Border du gabarit : ce sont Background/
+         BorderBrush/Foreground DU BOUTON que les Style Selectors de
+         variante (^.primary:pointerover, etc.) modifient ; le Border ne
+         fait que les relayer par TemplateBinding. -->
     <Setter Property="Transitions">
-      <Transitions>
-        <BrushTransition Property="Background" Duration="{DynamicResource DurationFast}" Easing="{DynamicResource EaseStandard}" />
-        <BrushTransition Property="BorderBrush" Duration="{DynamicResource DurationFast}" Easing="{DynamicResource EaseStandard}" />
-        <BrushTransition Property="Foreground" Duration="{DynamicResource DurationFast}" Easing="{DynamicResource EaseStandard}" />
-      </Transitions>
+      <Transitions />
     </Setter>
 
     <Style Selector="^.sm">

@@ -139,10 +139,12 @@
                Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
                ConverterParameter="Space4,Space2" />
     </Setter>
+    <!-- Transitions désactivées (2026-09-30), même raison que Button.axaml :
+         même bug de classe (NullReferenceException dans Avalonia.Animation.
+         TransitionInstance.TimerTick si ce bouton est détruit avec le reste
+         de l'AppShell pendant que cette transition tourne encore). -->
     <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Canvas.Top" Duration="{DynamicResource DurationBase}" Easing="{DynamicResource EaseStandard}" />
-      </Transitions>
+      <Transitions />
     </Setter>
   </Style>
   <Style Selector="Button.skip-link:focus-visible">
