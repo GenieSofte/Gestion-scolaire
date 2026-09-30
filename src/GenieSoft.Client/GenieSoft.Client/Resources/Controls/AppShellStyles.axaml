@@ -47,6 +47,23 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Cursor" Value="Hand" />
+    <!-- Transitions désactivées (surcharge du ControlTheme Button par
+         défaut, Resources/Controls/Button.axaml:80-86, qui anime
+         Background/BorderBrush/Foreground) : un clic sur un nav-item
+         détruit immédiatement toute la coquille AppShell (voir le
+         commentaire de tête d'AppShell.cs, "une nouvelle instance
+         d'AppShell est créée à chaque navigation") pendant que l'horloge de
+         cette transition tourne encore sur le bouton — bug connu d'Avalonia
+         (System.NullReferenceException dans Avalonia.Animation.
+         TransitionInstance.TimerTick quand le Visual animé quitte l'arbre
+         visuel avant la fin de sa transition), qui plantait l'app entière à
+         la sortie du processus. Transitions vide plutôt qu'un Selector
+         :pointerover/.actif court-circuité : c'est la transition
+         elle-même (l'horloge), pas la valeur finale de la couleur, qui
+         posait problème. -->
+    <Setter Property="Transitions">
+      <Transitions />
+    </Setter>
   </Style>
   <Style Selector="Button.nav-item:pointerover">
     <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
