@@ -45,6 +45,16 @@ public partial class ParametresGeneralViewModel : ViewModelBase
     [ObservableProperty]
     public partial string NumeroAgrement { get; set; } = string.Empty;
 
+    /// <summary>Vrai dès que le numéro d'agrément a été enregistré une
+    /// première fois (valeur chargée depuis le serveur, pas la saisie en
+    /// cours) — pilote le verrouillage du champ (2026-09-30) : c'est une
+    /// référence légale/officielle, la changer après coup rendrait
+    /// incohérents les documents déjà émis qui s'y réfèrent implicitement.
+    /// Même patron que TypeGeneralActif/TypeProfessionnelActif ci-dessous
+    /// (verrou définitif une fois posé, jamais une case à décocher).</summary>
+    [ObservableProperty]
+    public partial bool NumeroAgrementDejaDefini { get; set; }
+
     [ObservableProperty]
     public partial string NomEtablissement { get; set; } = string.Empty;
 
@@ -80,6 +90,7 @@ public partial class ParametresGeneralViewModel : ViewModelBase
         {
             var etablissement = await _serviceEtablissement.ObtenirEtablissementAsync(CancellationToken.None);
             NumeroAgrement = etablissement.NumeroAgrement ?? string.Empty;
+            NumeroAgrementDejaDefini = !string.IsNullOrWhiteSpace(etablissement.NumeroAgrement);
             NomEtablissement = etablissement.Nom;
             Ville = etablissement.Ville ?? string.Empty;
             Telephone = etablissement.Telephone ?? string.Empty;
@@ -117,6 +128,7 @@ public partial class ParametresGeneralViewModel : ViewModelBase
                 new ModifierIdentiteEtablissementApiRequest(
                     NomEtablissement, Ville, null, Telephone, Email, _logoUrlCharge, Signataire, FonctionSignataire, NumeroAgrement),
                 CancellationToken.None);
+            NumeroAgrementDejaDefini = !string.IsNullOrWhiteSpace(NumeroAgrement);
             MessageIdentite = "Identité enregistrée.";
         }
         catch (AppelApiEchoueException ex)

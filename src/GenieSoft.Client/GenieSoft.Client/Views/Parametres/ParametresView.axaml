@@ -317,9 +317,14 @@
                     </StackPanel>
                   </StackPanel>
 
-                  <!-- Numéro d'agrément (:121). -->
+                  <!-- Numéro d'agrément (:121). Verrouillé une fois défini
+                       (2026-09-30) : référence légale/officielle, même
+                       patron que TypeGeneralActif/TypeProfessionnelActif
+                       plus bas (IsEnabled sur la négation d'un indicateur
+                       "déjà posé"). -->
                   <controls:Field Label="Numéro d'agrément">
-                    <TextBox Text="{Binding NumeroAgrement}" PlaceholderText="ex. MEP/A-2019-00214" />
+                    <TextBox Text="{Binding NumeroAgrement}" PlaceholderText="ex. MEP/A-2019-00214"
+                             IsEnabled="{Binding !NumeroAgrementDejaDefini}" />
                   </controls:Field>
                 </StackPanel>
 

@@ -74,8 +74,30 @@ public class ParametresGeneralViewModelTests
 
         Assert.Equal("Complexe Scolaire Le Sahel", vm.NomEtablissement);
         Assert.Equal("AG-2026-001", vm.NumeroAgrement);
+        Assert.True(vm.NumeroAgrementDejaDefini);
         Assert.False(vm.SecteurEstPublic);
         Assert.Equal("Privé", vm.SecteurLibelle);
+    }
+
+    [Fact]
+    public async Task NumeroAgrementDejaDefini_reste_faux_tant_quaucun_numero_nest_enregistre_puis_se_verrouille_apres_enregistrement()
+    {
+        // Corrige un vrai trou signalé par l'utilisateur (2026-09-30) : le
+        // numéro d'agrément est une référence légale/officielle qui ne
+        // devrait plus être modifiable une fois définie — même patron que
+        // TypeGeneralActif (ActiverTypeGeneral_active_reellement_puis_devient_non_reactivable
+        // ci-dessus) : verrou posé côté ViewModel dès l'enregistrement
+        // réussi, sans attendre un rechargement complet de l'écran.
+        var etab = new FakeEtablissementRepository { Etablissement = new FakeEtablissementRepository().Etablissement with { NumeroAgrement = null } };
+        var vm = new ParametresGeneralViewModel(etab, new FakeTypeEnseignementRepository());
+        await AttendreAsync(() => vm.NomEtablissement.Length > 0);
+
+        Assert.False(vm.NumeroAgrementDejaDefini);
+
+        vm.NumeroAgrement = "AG-2026-001";
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+
+        Assert.True(vm.NumeroAgrementDejaDefini);
     }
 
     [Fact]
