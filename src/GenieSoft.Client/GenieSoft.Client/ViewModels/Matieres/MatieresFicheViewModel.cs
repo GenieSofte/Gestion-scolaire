@@ -135,10 +135,10 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
 
     public MatieresFicheViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
-               new ServiceCoefficientsMatiere(),
+               ConteneurApplication.Fournisseur.GetRequiredService<ICoefficientMatiereRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<INiveauClasseRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
-               new ServiceAffectationsEnseignants(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>())
     {

@@ -76,7 +76,7 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
     public partial int EvaluationsEnBrouillonCount { get; set; }
 
     public TableauDeBordEnseignantViewModel()
-        : this(new ServiceAffectationsEnseignants(),
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),

@@ -174,7 +174,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     /// d'équivalent SQLite local pour ce domaine — écart connu (voir la même
     /// remarque sur FinancesViewModel).</summary>
     public ClassesListeViewModel()
-        : this(ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), new ServiceAffectationsEnseignants(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>())
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>())
     {
     }
 

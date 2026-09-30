@@ -150,7 +150,7 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
     /// ligne (HTTP) : pas encore d'équivalent SQLite local pour ces deux domaines
     /// — écart connu (voir la même remarque sur FinancesViewModel).</summary>
     public MatieresListeViewModel()
-        : this(ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(), new ServiceCoefficientsMatiere(), ConteneurApplication.Fournisseur.GetRequiredService<INiveauClasseRepository>(), new ServiceAffectationsEnseignants())
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ICoefficientMatiereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<INiveauClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>())
     {
     }
 

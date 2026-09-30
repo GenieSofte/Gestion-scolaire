@@ -17,15 +17,19 @@ public static class EnregistrementServices
 {
     public static IServiceCollection AjouterServicesGenieSoft(this IServiceCollection services)
     {
+        services.AddSingleton<IAffectationEnseignantRepository, ServiceAffectationsEnseignantsLocal>();
         services.AddSingleton<IAnneeScolaireRepository, ServiceAnneesScolairesLocal>();
         services.AddSingleton<IAppareilRepository, ServiceAppareilsLocal>();
         services.AddSingleton<IBulletinRepository, ServiceBulletinsLocal>();
         services.AddSingleton<IClasseRepository, ServiceClassesLocal>();
+        services.AddSingleton<ICoefficientMatiereRepository, ServiceCoefficientsMatiereLocal>();
         services.AddSingleton<IChangementsSortantsRepository, ServiceChangementsSortantsLocal>();
         services.AddSingleton<ICreneauEdtRepository, ServiceCreneauxEdtLocal>();
+        services.AddSingleton<IDocumentEleveRepository, ServiceDocumentsEleveLocal>();
         services.AddSingleton<IDocumentGenereRepository, ServiceDocumentsGeneresLocal>();
         services.AddSingleton<IEcheancierRepository, ServiceEcheanciersLocal>();
         services.AddSingleton<IEleveRepository, ServiceElevesLocal>();
+        services.AddSingleton<IEleveTuteurRepository, ServiceElevesTuteursLocal>();
         services.AddSingleton<IEnseignantRepository, ServiceEnseignantsLocal>();
         services.AddSingleton<IEtablissementRepository, ServiceEtablissementLocal>();
         services.AddSingleton<IEtablissementCycleActifRepository, ServiceEtablissementsCyclesActifsLocal>();
@@ -48,6 +52,8 @@ public static class EnregistrementServices
         services.AddSingleton<IStatutEleveRepository, ServiceStatutsElevesLocal>();
         services.AddSingleton<IStatutEnseignantRepository, ServiceStatutsEnseignantsLocal>();
         services.AddSingleton<ISyntheseFinanciereRepository, ServiceSynthesesFinancieresLocal>();
+        services.AddSingleton<ITuteurRepository, ServiceTuteursLocal>();
+        services.AddSingleton<ITypeDocumentRepository, ServiceTypesDocumentLocal>();
         services.AddSingleton<ITypeEvaluationRepository, ServiceTypesEvaluationLocal>();
         services.AddSingleton<ITypeFiliereRepository, ServiceTypesFilieresLocal>();
         services.AddSingleton<ITypeFraisRepository, ServiceTypesFraisLocal>();

@@ -100,7 +100,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
                ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
-               new ServiceTuteurs(), new ServiceElevesTuteurs(), new ServiceDocumentsEleve(), new ServiceTypesDocument())
+               ConteneurApplication.Fournisseur.GetRequiredService<ITuteurRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEleveTuteurRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IDocumentEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeDocumentRepository>())
     {
     }
 

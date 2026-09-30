@@ -89,7 +89,7 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     public partial string TexteAffichageEleves { get; set; } = string.Empty;
 
     public ClassesFicheViewModel()
-        : this(new ServiceAffectationsEnseignants(),
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),

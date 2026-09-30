@@ -3000,3 +3000,69 @@ qu'ils composent, convention existante respectée plutôt qu'une nouvelle invent
   manuellement : consulter un bulletin déjà généré réseau coupé, publier un bulletin réseau coupé et
   confirmer qu'il remonte au serveur au retour réseau (via l'Outbox, comme une note ou une évaluation).
 
+## 34. Les 6 dernières interfaces Local des écrans Fiche — Phase 2 close (2026-09-30)
+
+### 34.1 Contexte
+
+Dernier point de la Phase 2 : 6 interfaces encore en HTTP direct sur les écrans Fiche
+(`AffectationEnseignant`, `CoefficientMatiere`, `DocumentEleve`, `EleveTuteur`, `Tuteur`,
+`TypeDocument`) — les 6 tables existaient déjà en base locale (`EntitesSynchronisables`, vérifié en
+§32.1), seuls les repositories de lecture/écriture manquaient. `DocumentEnseignant`, la 7e interface
+listée en §24.3, reste hors périmètre (jamais intégrée au registre de synchro).
+
+### 34.2 Décisions de conception
+
+- 6 repositories Local en miroir exact des 6 repositories serveur (`Ef*Repository`) — même contrat
+  `Domain.Interfaces`, même comportement, patron répété ~36 fois maintenant. `LocalTypeDocumentRepository`
+  reproduit fidèlement le filtre nullable d'`EfTypeDocumentRepository`
+  (`t.EtablissementId == null || t.EtablissementId == etablissementId` — types système visibles par
+  tous, types personnalisés visibles seulement par leur établissement), vérifié contre le code serveur
+  avant d'écrire, pas deviné.
+- 6 `Service*Local` (Client.Services) en miroir des `Service*` HTTP existants — mêmes DTO, mêmes
+  signatures, `CreerXxxAsync` quand l'écran en a besoin (4 des 6 : Affectation, Coefficient, EleveTuteur,
+  Tuteur), lecture seule pour les 2 restantes (DocumentEleve, TypeDocument — aucun écran n'en crée
+  aujourd'hui, cohérent avec le commentaire déjà présent sur l'interface HTTP correspondante).
+- 9 fichiers de ViewModels recâblés sur le conteneur DI (`TableauDeBordEnseignantViewModel`,
+  `MatieresListeViewModel`, `MatieresFicheViewModel`, `NotesViewModel`, `ElevesFicheViewModel`,
+  `ClassesFicheViewModel`, `EnseignantsFicheViewModel`, `PortailParentViewModel`,
+  `ClassesListeViewModel`) — remplacement mécanique de chaque `new ServiceXxx()` HTTP par
+  `ConteneurApplication.Fournisseur.GetRequiredService<IXxxRepository>()`, aucune autre modification.
+
+### 34.3 Fichiers concernés
+
+**Créés**
+- `src/GenieSoft.Client/GenieSoft.Client.Data/Local{AffectationEnseignant,CoefficientMatiere,
+  DocumentEleve,EleveTuteur,Tuteur,TypeDocument}Repository.cs` (6 fichiers)
+- `src/GenieSoft.Client/GenieSoft.Client.Data.Tests/Local{AffectationEnseignant,CoefficientMatiere,
+  DocumentEleve,EleveTuteur,Tuteur,TypeDocument}RepositoryTests.cs` (6 fichiers, 6 tests)
+- `src/GenieSoft.Client/GenieSoft.Client/Services/Service{AffectationsEnseignants,CoefficientsMatiere,
+  DocumentsEleve,ElevesTuteurs,Tuteurs,TypesDocument}Local.cs` (6 fichiers)
+
+**Modifiés**
+- `src/GenieSoft.Client/GenieSoft.Client/Composition/EnregistrementServices.cs` (36e à 41e entrées)
+- Les 9 ViewModels listés en §34.2
+
+### 34.4 Résultat des tests
+
+- `dotnet build src/GenieSoft.Client/GenieSoft.Client` : propre, 0 erreur, 0 avertissement (premier
+  essai, comme les 3 lots précédents de cette session).
+- Les 6 nouveaux tests `Local*RepositoryTests` : 6/6.
+- `Client.Tests` complet : **521 réussis / 0 échoué / 1 ignoré / 522 total** — identique au total de fin
+  de §33 (aucun nouveau test côté `Client.Tests`), aucune régression sur les 9 écrans recâblés.
+
+### 34.5 État final — Phase 2 de la feuille de route de dynamisation close
+
+- Les 4 livrables de la Phase 2 (§9.2 / artefact « Dynamisation complète GenieSoft ») sont désormais
+  tous faits : pagination `/api/sync/pull` (Sidikou, fusionnée en §30), `LocalChangementSortantRepository`
+  (§32), `LocalBulletinRepository` (§33), les 6 interfaces Local des écrans Fiche (§34, cette section).
+  Tout ce lot a été réalisé en solo (Client uniquement), aucune dépendance Domain/Infrastructure
+  partagée avec Sidikou n'a eu besoin d'être touchée — vérifié entité par entité avant de commencer
+  (§32.1) précisément pour éviter une collision comme celle rencontrée sur le chiffrement (§30.2).
+- Seule dépendance Sidikou restante identifiée dans tout ce périmètre : `DocumentEnseignant`, jamais
+  intégrée au registre de synchro — nécessite une vraie migration EF, hors périmètre de ce lot.
+- Prochaine étape (Phase 3 de la feuille de route) : le Tableau de bord principal, 100% réel — nécessite
+  de nouveaux endpoints côté Sidikou (présence du jour, paiements en retard réels, avancement bulletins,
+  historique inscriptions, flux d'activité), donc une vraie coordination avant de commencer, contrairement
+  à la Phase 2 qui pouvait se faire entièrement seul.
+- **Vérification interactive : non faite**, même réserve que tous les lots précédents de cette session.
+

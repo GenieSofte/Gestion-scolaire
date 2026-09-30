@@ -81,7 +81,7 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
     public partial string? ErreurDocument { get; set; }
 
     public EnseignantsFicheViewModel()
-        : this(new ServiceAffectationsEnseignants(),
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IStatutEnseignantRepository>(),
