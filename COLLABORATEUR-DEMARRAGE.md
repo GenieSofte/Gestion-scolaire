@@ -459,6 +459,20 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-09-30** (`137bc39`, branche `worktree-fix-recherche-eleves`) —
+  Corrige #8 (barre de recherche Élèves), resté hors périmètre du lot
+  précédent. `ElevesListeViewModel.TermeRecherche` était déjà liée au
+  `TextBox` mais ne filtrait jamais rien (documenté ainsi dans le code :
+  "aucun endpoint de recherche encore") — en réalité `AppliquerFiltre()`
+  filtre déjà entièrement côté client sur `Lignes` (chargée en entier),
+  donc pas besoin d'endpoint : ajout d'un troisième `Where()` (nom/prénom ou
+  matricule, insensible à la casse) au pipeline déjà existant
+  (statut → classe → texte), combiné en ET avec les filtres précédents.
+  Exception ponctuelle UI toujours en vigueur (section 3) : ce commit touche
+  `ElevesListeViewModel.cs`. 4 nouveaux tests dans
+  `ElevesListeViewModelFiltreTests.cs`. Revue indépendante : Approved sans
+  réserve bloquante.
+
 - **2026-09-30** (`4082c8f`, `c51e175`, `7919cc2`, `176e6b1`, branche
   `worktree-bugs-eleves-1-a-6`) — Lot de correctifs UI/données trouvés en
   testant l'appli à la main sur le domaine Élèves (9 points, détail complet
