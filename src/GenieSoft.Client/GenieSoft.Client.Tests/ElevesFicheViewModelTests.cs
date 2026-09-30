@@ -101,25 +101,39 @@ public class ElevesFicheViewModelTests
             => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
+    private sealed class FakePaiementRepository : IPaiementRepository
+    {
+        public IReadOnlyList<PaiementApiDto> Paiements { get; set; } = [];
+
+        public Task<IReadOnlyList<PaiementApiDto>> ObtenirPaiementsAsync(CancellationToken ct)
+            => Task.FromResult(Paiements);
+
+        public Task<Guid> CreerPaiementAsync(CreerPaiementApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
+    }
+
     [Fact]
     public void ConstructeurDiTestable_se_construit_sans_exception()
     {
         var vm = new ElevesFicheViewModel(
             new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository(),
             new FakeClasseRepository(), new FakeTuteurRepository(), new FakeEleveTuteurRepository(),
-            new FakeDocumentEleveRepository(), new FakeTypeDocumentRepository(), new FakeEcheancierRepository());
+            new FakeDocumentEleveRepository(), new FakeTypeDocumentRepository(), new FakeEcheancierRepository(),
+            new FakePaiementRepository());
 
         Assert.NotNull(vm);
     }
 
-    private static ElevesFicheViewModel CreerViewModel(EleveLigne eleve, IReadOnlyList<EcheancierApiDto> echeanciers)
+    private static ElevesFicheViewModel CreerViewModel(
+        EleveLigne eleve, IReadOnlyList<EcheancierApiDto> echeanciers, IReadOnlyList<PaiementApiDto> paiements)
     {
         ContexteFicheEleve.Prochain = eleve;
         return new ElevesFicheViewModel(
             new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository(),
             new FakeClasseRepository(), new FakeTuteurRepository(), new FakeEleveTuteurRepository(),
             new FakeDocumentEleveRepository(), new FakeTypeDocumentRepository(),
-            new FakeEcheancierRepository { Echeanciers = echeanciers });
+            new FakeEcheancierRepository { Echeanciers = echeanciers },
+            new FakePaiementRepository { Paiements = paiements });
     }
 
     private static async Task AttendreChargementAsync(ElevesFicheViewModel vm)
@@ -135,10 +149,11 @@ public class ElevesFicheViewModelTests
         {
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
             var eleve = new EleveLigne(Guid.NewGuid(), "Awa", "Kader", "M-0001", true);
-            var vm = CreerViewModel(eleve, []);
+            var vm = CreerViewModel(eleve, [], []);
             await AttendreChargementAsync(vm);
 
             Assert.True(vm.AucuneSituationFinanciere);
+            Assert.Empty(vm.Versements);
         }
         finally
         {
@@ -167,11 +182,12 @@ public class ElevesFicheViewModelTests
                 new(Guid.NewGuid(), eleve.Id, Guid.NewGuid(), Guid.NewGuid(), 120_000m, DateTime.Today.AddMonths(-1), 120_000m, 0m, StatutEcheancierApi.Solde),
                 new(Guid.NewGuid(), eleve.Id, Guid.NewGuid(), Guid.NewGuid(), 60_000m, echeanceFuture, 0m, 60_000m, StatutEcheancierApi.Actif),
             };
-            var vm = CreerViewModel(eleve, echeanciers);
+            var vm = CreerViewModel(eleve, echeanciers, []);
             await AttendreChargementAsync(vm);
 
             Assert.False(vm.AucuneSituationFinanciere);
             Assert.Equal("180 000", vm.MontantDuAnnuelAffiche);
+            Assert.Equal("120 000", vm.MontantPayeAnnuelAffiche);
             Assert.Equal("120 000 FCFA réglés sur 180 000 FCFA · 1 versement sur 2", vm.TexteResumePaiement);
             Assert.Equal("À jour", vm.StatutFinancierLibelle);
             Assert.True(vm.EstFinancesAJour);
@@ -201,14 +217,14 @@ public class ElevesFicheViewModelTests
             var vm1 = CreerViewModel(eleve1,
             [
                 new(Guid.NewGuid(), eleve1.Id, Guid.NewGuid(), Guid.NewGuid(), 100_000m, null, 100_000m, 0m, StatutEcheancierApi.Solde),
-            ]);
+            ], []);
             await AttendreChargementAsync(vm1);
 
             var eleve2 = new EleveLigne(Guid.NewGuid(), "Boubacar", "Diallo", "M-0002", true);
             var vm2 = CreerViewModel(eleve2,
             [
                 new(Guid.NewGuid(), eleve2.Id, Guid.NewGuid(), Guid.NewGuid(), 200_000m, DateTime.Today.AddDays(30), 0m, 200_000m, StatutEcheancierApi.Actif),
-            ]);
+            ], []);
             await AttendreChargementAsync(vm2);
 
             Assert.Equal("100 000", vm1.MontantDuAnnuelAffiche);
@@ -218,6 +234,69 @@ public class ElevesFicheViewModelTests
         }
         finally
         {
+            ContexteFicheEleve.Prochain = null;
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>Corrige le bug signalé par l'utilisateur (2026-09-30) :
+    /// l'onglet Finances ("Voir le reçu") restait 100% démonstratif — le
+    /// lien s'affichait même sans aucun paiement réel et ne naviguait
+    /// jamais nulle part. Vérifie la construction des lignes (échéancier
+    /// soldé -> "Réglé le ..." + reçu, échéancier non soldé -> "À venir" +
+    /// échéance) ET que VoirRecuCommand navigue réellement, même patron que
+    /// FinancesViewModel.VoirRecuCommand.</summary>
+    [Fact]
+    public async Task EcheanciersEtPaiementsReels_alimentent_lecheancier_et_le_recu_navigue()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var eleve = new EleveLigne(Guid.NewGuid(), "Awa", "Kader", "M-0001", true);
+            var echeancierSoldeId = Guid.NewGuid();
+            var recuId = Guid.NewGuid();
+            var datePaiement = DateTime.Today.AddMonths(-1);
+            var echeanceAVenir = DateTime.Today.AddMonths(1);
+            var echeanciers = new List<EcheancierApiDto>
+            {
+                new(echeancierSoldeId, eleve.Id, Guid.NewGuid(), Guid.NewGuid(), 60_000m, DateTime.Today.AddMonths(-2), 60_000m, 0m, StatutEcheancierApi.Solde),
+                new(Guid.NewGuid(), eleve.Id, Guid.NewGuid(), Guid.NewGuid(), 120_000m, echeanceAVenir, 0m, 120_000m, StatutEcheancierApi.Actif),
+            };
+            var paiements = new List<PaiementApiDto>
+            {
+                new(Guid.NewGuid(), eleve.Id, echeancierSoldeId, 60_000m, datePaiement, Guid.NewGuid(), null, recuId, null),
+            };
+            var vm = CreerViewModel(eleve, echeanciers, paiements);
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal(2, vm.Versements.Count);
+
+            var ligneSoldee = vm.Versements[0];
+            Assert.Equal("Versement 1 sur 2", ligneSoldee.Versement);
+            Assert.Equal("60 000 FCFA", ligneSoldee.Montant);
+            Assert.Equal($"Réglé le {datePaiement.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))}", ligneSoldee.StatutTexte);
+            Assert.False(ligneSoldee.AVenir);
+            Assert.True(ligneSoldee.AvecRecu);
+            Assert.Equal(recuId, ligneSoldee.RecuId);
+
+            var ligneAVenir = vm.Versements[1];
+            Assert.Equal("Versement 2 sur 2", ligneAVenir.Versement);
+            Assert.True(ligneAVenir.AVenir);
+            Assert.False(ligneAVenir.AvecRecu);
+            Assert.Equal($"échéance {echeanceAVenir.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))}", ligneAVenir.Echeance);
+
+            string? cleDemandee = null;
+            vm.NavigationDemandee += (_, cle) => cleDemandee = cle;
+
+            vm.VoirRecuCommand.Execute(ligneSoldee);
+
+            Assert.Equal(recuId, ContexteRecu.Prochain);
+            Assert.Equal("recu", cleDemandee);
+        }
+        finally
+        {
+            ContexteRecu.Prochain = null;
             ContexteFicheEleve.Prochain = null;
             SessionUtilisateur.Fermer();
         }

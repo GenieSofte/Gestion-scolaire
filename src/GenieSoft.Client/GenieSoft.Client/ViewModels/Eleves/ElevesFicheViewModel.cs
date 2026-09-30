@@ -56,7 +56,10 @@ public sealed record DocumentEleveLigne(Guid Id, string Type, bool Fourni)
 /// côté backend. "Situation financière" câblée sur les échéanciers réels
 /// depuis le 2026-09-30 (voir AppliquerSituationFinanciere) — corrige un
 /// bug signalé par l'utilisateur (mêmes chiffres pour tous les élèves).
-/// L'onglet Notes reste hors périmètre de ce chantier.
+/// L'onglet Finances (échéancier + "Voir le reçu") câblé le même jour, même
+/// raison (voir ConstruireVersements) — le lien "Voir le reçu" restait
+/// affiché même sans aucun paiement réel. L'onglet Notes reste hors
+/// périmètre de ce chantier.
 /// </summary>
 public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -69,6 +72,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     private readonly IDocumentEleveRepository _serviceDocuments;
     private readonly ITypeDocumentRepository _serviceTypesDocument;
     private readonly IEcheancierRepository _serviceEcheanciers;
+    private readonly IPaiementRepository _servicePaiements;
     private readonly EleveLigne? _eleve;
 
     /// <summary>Classe résolue via l'inscription la plus récente de l'élève
@@ -117,6 +121,13 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     [ObservableProperty]
     public partial string MontantDuAnnuelAffiche { get; set; } = "0";
 
+    /// <summary>Montant réglé, formaté — alimente le grand chiffre de
+    /// l'en-tête de l'onglet Finances (ElevesFicheView.axaml), qui montre
+    /// le "payé" en avant plutôt que le "dû" comme la carte de la vue
+    /// d'ensemble.</summary>
+    [ObservableProperty]
+    public partial string MontantPayeAnnuelAffiche { get; set; } = "0";
+
     [ObservableProperty]
     public partial double PourcentagePaye { get; set; }
 
@@ -147,7 +158,8 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<ITuteurRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEleveTuteurRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IDocumentEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeDocumentRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>())
+               ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IPaiementRepository>())
     {
     }
 
@@ -160,7 +172,8 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         IEleveTuteurRepository serviceElevesTuteurs,
         IDocumentEleveRepository serviceDocuments,
         ITypeDocumentRepository serviceTypesDocument,
-        IEcheancierRepository serviceEcheanciers)
+        IEcheancierRepository serviceEcheanciers,
+        IPaiementRepository servicePaiements)
     {
         _serviceEleves = serviceEleves;
         _serviceStatutsEleves = serviceStatutsEleves;
@@ -171,6 +184,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         _serviceDocuments = serviceDocuments;
         _serviceTypesDocument = serviceTypesDocument;
         _serviceEcheanciers = serviceEcheanciers;
+        _servicePaiements = servicePaiements;
 
         _eleve = ContexteFicheEleve.Prochain;
         ContexteFicheEleve.Prochain = null;
@@ -212,9 +226,12 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
             var tacheDocuments = _serviceDocuments.ObtenirDocumentsEleveAsync(ct);
             var tacheTypesDocument = _serviceTypesDocument.ObtenirTypesDocumentAsync(ct);
             var tacheEcheanciers = _serviceEcheanciers.ObtenirEcheanciersAsync(ct);
-            await Task.WhenAll(tacheInscriptions, tacheClasses, tacheTuteursLiens, tacheTuteurs, tacheDocuments, tacheTypesDocument, tacheEcheanciers);
+            var tachePaiements = _servicePaiements.ObtenirPaiementsAsync(ct);
+            await Task.WhenAll(tacheInscriptions, tacheClasses, tacheTuteursLiens, tacheTuteurs, tacheDocuments, tacheTypesDocument, tacheEcheanciers, tachePaiements);
 
-            AppliquerSituationFinanciere(tacheEcheanciers.Result.Where(e => e.EleveId == _eleve.Id).ToList());
+            var echeanciersEleve = tacheEcheanciers.Result.Where(e => e.EleveId == _eleve.Id).ToList();
+            AppliquerSituationFinanciere(echeanciersEleve);
+            ConstruireVersements(echeanciersEleve, tachePaiements.Result.Where(p => p.EleveId == _eleve.Id).ToList());
 
             // Classe résolue via la DERNIÈRE inscription trouvée pour cet
             // élève (l'Api ne distingue pas explicitement une inscription
@@ -288,6 +305,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
             .FirstOrDefault();
 
         MontantDuAnnuelAffiche = FormaterFcfa(totalDu);
+        MontantPayeAnnuelAffiche = FormaterFcfa(totalPaye);
         PourcentagePaye = totalDu > 0 ? (double)Math.Clamp(totalPaye / totalDu * 100m, 0m, 100m) : 0d;
         TexteResumePaiement =
             $"{FormaterFcfa(totalPaye)} FCFA réglés sur {FormaterFcfa(totalDu)} FCFA · " +
@@ -467,14 +485,66 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         new("Éducation islamique", "1", "17", "Excellents résultats"),
     ];
 
-    /// <summary>Les 3 lignes de démonstration de l'échéancier
-    /// (eleves-fiche.html:292-306), dans le même ordre. Aucune donnée
-    /// inventée — hors périmètre du chantier "Documents/Tuteurs/Actions"
-    /// (onglet Finances).</summary>
-    public IReadOnlyList<VersementLigne> Versements { get; } =
-    [
-        new("Versement 1 sur 3", "60 000 FCFA", "Réglé le 20 août 2026", AvecRecu: false, AVenir: false, Echeance: null),
-        new("Versement 2 sur 3", "60 000 FCFA", "Réglé le 2 sept. 2026", AvecRecu: true, AVenir: false, Echeance: null),
-        new("Versement 3 sur 3", "60 000 FCFA", "", AvecRecu: false, AVenir: true, Echeance: "échéance 15 déc. 2026"),
-    ];
+    /// <summary>L'échéancier de l'onglet Finances (eleves-fiche.html:
+    /// 292-306), une ligne par échéancier réel de l'élève — corrige un bug
+    /// signalé par l'utilisateur (2026-09-30) : "Voir le reçu" restait
+    /// affiché même sans aucun paiement réel, les 3 lignes étant une pure
+    /// démonstration codée en dur. Voir ConstruireVersements.</summary>
+    public ObservableCollection<VersementLigne> Versements { get; } = [];
+
+    /// <summary>Reconstruit <see cref="Versements"/> à partir des
+    /// échéanciers et paiements réels de CET élève (déjà filtrés par
+    /// EleveId par l'appelant), triés par échéance croissante (nulls en
+    /// dernier). Un échéancier soldé (Solde &lt;= 0) affiche la date du
+    /// DERNIER paiement qui lui est associé ("Réglé le ...") et, si ce
+    /// paiement porte un reçu, le lien "Voir le reçu" (RecuId non nul) —
+    /// même source que PaiementLigne.DernierRecuId/FinancesViewModel.
+    /// VoirRecuCommand. Un échéancier non soldé (partiellement payé ou pas
+    /// du tout) affiche le badge "À venir" avec son échéance.</summary>
+    private void ConstruireVersements(IReadOnlyList<EcheancierApiDto> echeanciersEleve, IReadOnlyList<PaiementApiDto> paiementsEleve)
+    {
+        Versements.Clear();
+
+        var echeanciersTries = echeanciersEleve
+            .OrderBy(e => e.Echeance.HasValue ? 0 : 1)
+            .ThenBy(e => e.Echeance)
+            .ToList();
+
+        for (var i = 0; i < echeanciersTries.Count; i++)
+        {
+            var echeancier = echeanciersTries[i];
+            var libelle = $"Versement {i + 1} sur {echeanciersTries.Count}";
+            var montant = $"{FormaterFcfa(echeancier.MontantTotal)} FCFA";
+
+            if (echeancier.Solde <= 0)
+            {
+                var dernierPaiement = paiementsEleve
+                    .Where(p => p.EcheancierId == echeancier.Id)
+                    .OrderByDescending(p => p.DatePaiement)
+                    .FirstOrDefault();
+                var texteStatut = dernierPaiement is not null
+                    ? $"Réglé le {dernierPaiement.DatePaiement.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fr-FR"))}"
+                    : "Réglé";
+                Versements.Add(new VersementLigne(libelle, montant, texteStatut, AVenir: false, Echeance: null, dernierPaiement?.RecuId));
+            }
+            else
+            {
+                var texteEcheance = echeancier.Echeance is { } date
+                    ? $"échéance {date.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fr-FR"))}"
+                    : "échéance non définie";
+                Versements.Add(new VersementLigne(libelle, montant, string.Empty, AVenir: true, texteEcheance, RecuId: null));
+            }
+        }
+    }
+
+    /// <summary>"Voir le reçu" d'une ligne de l'onglet Finances : navigue
+    /// vers le document Reçu du paiement associé — même patron que
+    /// FinancesViewModel.VoirRecuCommand.</summary>
+    [RelayCommand]
+    private void VoirRecu(VersementLigne ligne)
+    {
+        if (ligne.RecuId is not { } recuId) return;
+        ContexteRecu.Prochain = recuId;
+        NavigationDemandee?.Invoke(this, "recu");
+    }
 }

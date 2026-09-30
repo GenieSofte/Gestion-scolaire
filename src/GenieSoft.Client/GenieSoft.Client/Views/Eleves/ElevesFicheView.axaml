@@ -801,7 +801,12 @@
             </Border>
           </TabItem>
 
-          <!-- data-tab-panel="finances" (eleves-fiche.html:274-311). -->
+          <!-- data-tab-panel="finances" (eleves-fiche.html:274-311). En-tête
+               (stat + badge + barre) câblé sur les MÊMES propriétés que la
+               carte "Situation financière" de la vue d'ensemble
+               (ElevesFicheViewModel.AppliquerSituationFinanciere) : une
+               seule source de vérité, jamais deux calculs qui pourraient
+               diverger entre les deux emplacements. -->
           <TabItem Header="Finances">
             <Border Classes="card card-pad">
               <StackPanel>
@@ -814,10 +819,17 @@
                              ConverterParameter="Space2" />
                   </Grid.Margin>
                   <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Bottom">
-                    <TextBlock Classes="stat" Text="120 000" />
-                    <TextBlock Classes="small" Text=" FCFA réglés sur 180 000" VerticalAlignment="Bottom" />
+                    <TextBlock Classes="stat" Text="{Binding MontantPayeAnnuelAffiche}" />
+                    <TextBlock Classes="small" VerticalAlignment="Bottom">
+                      <Run Text=" FCFA réglés sur " />
+                      <Run Text="{Binding MontantDuAnnuelAffiche, Mode=OneWay}" />
+                    </TextBlock>
                   </StackPanel>
-                  <controls:Badge Grid.Column="1" Classes="success" Content="À jour" VerticalAlignment="Center" />
+                  <controls:Badge Grid.Column="1" VerticalAlignment="Center"
+                                  Classes.success="{Binding EstFinancesAJour}"
+                                  Classes.warn="{Binding EstFinancesEnRetard}"
+                                  Classes.danger="{Binding EstFinancesImpaye}"
+                                  Content="{Binding StatutFinancierLibelle}" />
                 </Grid>
 
                 <!-- Pas de side-divider ni de texte d'échéance ici : le HTML
@@ -829,17 +841,31 @@
                              Converter="{StaticResource RessourceEnMargeHaute}"
                              ConverterParameter="Space3" />
                   </Border.Margin>
-                  <Grid ColumnDefinitions="66*,34*">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="{Binding PourcentagePaye, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=remplissage}" />
+                      <ColumnDefinition Width="{Binding PourcentagePaye, Converter={StaticResource PourcentageEnColonneProgression}, ConverterParameter=reste}" />
+                    </Grid.ColumnDefinitions>
                     <Border Grid.Column="0" Background="{DynamicResource Sage600Brush}" CornerRadius="{DynamicResource RadiusPill}" />
                   </Grid>
                 </Border>
+
+                <TextBlock Classes="xs muted" Text="Aucun échéancier enregistré pour cet élève."
+                           IsVisible="{Binding AucuneSituationFinanciere}">
+                  <TextBlock.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space4" />
+                  </TextBlock.Margin>
+                </TextBlock>
 
                 <!-- .table-scroll style="margin-top:space-4" (:282). -->
                 <Border Background="{DynamicResource SurfaceBrush}"
                         BorderBrush="{DynamicResource LineBrush}"
                         BorderThickness="1"
                         CornerRadius="{DynamicResource RadiusCard}"
-                        ClipToBounds="True">
+                        ClipToBounds="True"
+                        IsVisible="{Binding !AucuneSituationFinanciere}">
                   <Border.Margin>
                     <Binding RelativeSource="{RelativeSource Self}"
                              Converter="{StaticResource RessourceEnMargeHaute}"
@@ -895,7 +921,21 @@
                                   <TextBlock Text="{Binding StatutTexte}"
                                              IsVisible="{Binding StatutTexte, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                   <TextBlock Text="·" Foreground="{DynamicResource InkMutedBrush}" IsVisible="{Binding AvecRecu}" />
-                                  <TextBlock Text="Voir le reçu" Foreground="{DynamicResource Sage600Brush}" IsVisible="{Binding AvecRecu}" />
+                                  <!-- Button plutôt qu'un TextBlock nu
+                                       (2026-09-30, bug signalé par
+                                       l'utilisateur : "Voir le reçu"
+                                       restait affiché sans jamais rien
+                                       faire au clic, données de démo) —
+                                       chrome neutralisé (Padding=0,
+                                       Background transparent, Height=NaN)
+                                       pour garder le même rendu texte-lien
+                                       que l'ancien TextBlock. -->
+                                  <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0" Height="NaN"
+                                          IsVisible="{Binding AvecRecu}"
+                                          Command="{Binding $parent[UserControl].((vm:ElevesFicheViewModel)DataContext).VoirRecuCommand}"
+                                          CommandParameter="{Binding}">
+                                    <TextBlock Text="Voir le reçu" Foreground="{DynamicResource Sage600Brush}" />
+                                  </Button>
                                   <controls:Badge Classes="neutral" Content="À venir" IsVisible="{Binding AVenir}" />
                                   <TextBlock Text="{Binding Echeance}" IsVisible="{Binding AVenir}" />
                                 </StackPanel>
