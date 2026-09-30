@@ -226,7 +226,7 @@
                          NombreEnRetard reste à 0 tant que le calcul backend
                          des retards n'est pas corrigé côté Sidikou. -->
                     <TextBlock Classes="body">
-                      <Run Text="{Binding NombreEnRetard, StringFormat='{}{0} élèves'}" FontWeight="{DynamicResource WeightBold}" />
+                      <Run Text="{Binding NombreEnRetard, StringFormat='{}{0} élèves', Mode=OneWay}" FontWeight="{DynamicResource WeightBold}" />
                       <Run Text=" ont un paiement en retard" />
                     </TextBlock>
                     <TextBlock Classes="xs" Text="{Binding TexteMontantEnRetard}" />
@@ -248,7 +248,7 @@
                   </Border>
                   <StackPanel Grid.Column="1" Spacing="0">
                     <TextBlock Classes="body">
-                      <Run Text="{Binding NombreAbsencesEnAttente, StringFormat='{}{0} absences et retards'}" FontWeight="{DynamicResource WeightBold}" />
+                      <Run Text="{Binding NombreAbsencesEnAttente, StringFormat='{}{0} absences et retards', Mode=OneWay}" FontWeight="{DynamicResource WeightBold}" />
                       <Run Text=" en attente de justification" />
                     </TextBlock>
                     <TextBlock Classes="xs" Text="Sur les 5 derniers jours" />
@@ -270,8 +270,8 @@
                   <StackPanel Grid.Column="1" Spacing="0">
                     <TextBlock Classes="body">
                       <Run Text="Génération des " />
-                      <Run Text="{Binding LibellePeriodeBulletins, StringFormat='bulletins {0}'}" FontWeight="{DynamicResource WeightBold}" />
-                      <Run Text="{Binding TexteBulletinsGeneres, StringFormat=' — {0}'}" />
+                      <Run Text="{Binding LibellePeriodeBulletins, StringFormat='bulletins {0}', Mode=OneWay}" FontWeight="{DynamicResource WeightBold}" />
+                      <Run Text="{Binding TexteBulletinsGeneres, StringFormat=' — {0}', Mode=OneWay}" />
                     </TextBlock>
                     <TextBlock Classes="xs" Text="{Binding LibellePeriodeBulletins}" />
                   </StackPanel>
