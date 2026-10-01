@@ -69,10 +69,16 @@ public class EnregistrerPaiementViewModelTests
         Assert.NotNull(vm.EcheancierSelectionne);
         Assert.Equal(40000m, vm.Montant);
         Assert.False(vm.AucunEcheancier);
+        Assert.Equal("Reste à payer sur cet échéancier : 40 000 FCFA", vm.TexteSoldeEcheancierSelectionne);
     }
 
+    /// <summary>Corrige un bug signalé par l'utilisateur (2026-10-01) : le
+    /// solde restant de l'échéancier n'était visible que noyé dans le
+    /// libellé du menu déroulant, jamais en texte clair — incohérence avec
+    /// le reçu d'un paiement (RecuView.axaml, "Solde restant sur l'année
+    /// scolaire", affiché en gras et bien visible).</summary>
     [Fact]
-    public void ChangerEleve_vers_un_eleve_sans_echeancier_declenche_AucunEcheancier()
+    public void ChangerEleve_vers_un_eleve_sans_echeancier_vide_le_texte_de_solde()
     {
         var vm = CreerViewModel(null, new FakePaiementRepository(), out _);
 
@@ -80,6 +86,8 @@ public class EnregistrerPaiementViewModelTests
 
         Assert.True(vm.AucunEcheancier);
         Assert.Empty(vm.EcheanciersDisponibles);
+        Assert.Null(vm.EcheancierSelectionne);
+        Assert.Equal(string.Empty, vm.TexteSoldeEcheancierSelectionne);
     }
 
     [Fact]

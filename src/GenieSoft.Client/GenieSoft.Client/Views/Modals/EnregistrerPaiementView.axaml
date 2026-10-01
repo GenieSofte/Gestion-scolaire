@@ -74,6 +74,19 @@
           </ComboBox>
         </controls:Field>
 
+        <!-- Reste à payer, en clair (2026-10-01, bug signalé par
+             l'utilisateur) : avant ce correctif, le solde n'était visible
+             que noyé dans le libellé du menu déroulant ci-dessus, alors que
+             le reçu d'un paiement (RecuView.axaml) l'affiche en gras et
+             bien visible — incohérence remontée directement. -->
+        <TextBlock Classes="small" Foreground="{DynamicResource InkMutedBrush}" FontWeight="{DynamicResource WeightSemibold}"
+                   Text="{Binding TexteSoldeEcheancierSelectionne}"
+                   IsVisible="{Binding EcheancierSelectionne, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </TextBlock.Margin>
+        </TextBlock>
+
         <!-- Grid statique 2 colonnes (corrigé le 2026-09-21, bug remonté
              par l'utilisateur — "modal bizarre") : Classes="form-grid"
              (GrilleFormulaire) mesure la largeur du Grid lui-même, pas

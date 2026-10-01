@@ -58,6 +58,17 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
     [ObservableProperty]
     public partial string? ErreurEcheancier { get; set; }
 
+    /// <summary>Solde restant de l'échéancier sélectionné, affiché en texte
+    /// clair juste sous le sélecteur — corrige un bug signalé par
+    /// l'utilisateur (2026-10-01) : le solde n'était visible que noyé dans
+    /// le libellé du menu déroulant (ex. "Frais de scolarité — Trimestre 1
+    /// — Solde 60 000 FCFA"), alors que le reçu d'un paiement (RecuView.axaml,
+    /// "Solde restant sur l'année scolaire") l'affiche en gras et bien
+    /// visible — incohérence remontée directement. Vide si aucun échéancier
+    /// n'est sélectionné (IsVisible le masque alors côté vue).</summary>
+    [ObservableProperty]
+    public partial string TexteSoldeEcheancierSelectionne { get; set; } = string.Empty;
+
     public bool AucunEcheancier => EleveSelectionne is not null && EcheanciersDisponibles.Count == 0;
 
     public ObservableCollection<ModePaiementApiDto> ModesDisponibles { get; }
@@ -125,7 +136,10 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
 
     partial void OnEcheancierSelectionneChanged(EcheancierOptionLigne? value)
     {
-        if (value is not null) Montant = value.Solde;
+        Montant = value?.Solde;
+        TexteSoldeEcheancierSelectionne = value is not null
+            ? $"Reste à payer sur cet échéancier : {FormaterFcfa(value.Solde)} FCFA"
+            : string.Empty;
     }
 
     private void RafraichirEcheanciers()
@@ -137,14 +151,17 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
             {
                 var typeNom = _nomsTypeFrais.GetValueOrDefault(echeancier.TypeFraisId, "Frais");
                 var periodeLibelle = _libellesPeriodeFrais.GetValueOrDefault(echeancier.PeriodeFraisId, "—");
-                var solde = echeancier.Solde.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ");
-                EcheanciersDisponibles.Add(new EcheancierOptionLigne(echeancier.Id, $"{typeNom} — {periodeLibelle} — Solde {solde} FCFA", echeancier.Solde));
+                EcheanciersDisponibles.Add(new EcheancierOptionLigne(echeancier.Id, $"{typeNom} — {periodeLibelle} — Solde {FormaterFcfa(echeancier.Solde)} FCFA", echeancier.Solde));
             }
         }
 
         EcheancierSelectionne = EcheanciersDisponibles.FirstOrDefault();
         OnPropertyChanged(nameof(AucunEcheancier));
     }
+
+    /// <summary>Espace normal (U+0020) comme séparateur de milliers, même
+    /// convention que PaiementLigne.FormaterFcfa (ViewModels/Finances).</summary>
+    private static string FormaterFcfa(decimal montant) => montant.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ");
 
     [RelayCommand]
     private async Task AjouterModeAsync()
