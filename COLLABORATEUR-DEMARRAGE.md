@@ -464,6 +464,24 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-01** (`2967c3f`, branche `worktree-fix-doublon-grille-tarifaire`,
+  base `main` @ `4406f56`) — **Suite directe de la nouvelle consigne de
+  l'utilisateur** : « après un bug corrigé, balayer tout le projet pour la
+  même classe de bug ». Appliqué juste après le correctif des coefficients
+  (`521d4e2` ci-dessous) : `grep` sur toutes les méthodes client qui lèvent
+  `DomainException`, croisé avec leurs ViewModels appelants. Trouvé le même
+  trou, deux fois, dans le même domaine (Paramètres > Frais de scolarité) :
+  `ParametresFraisViewModel.AjouterGrilleTarifaireAsync` (doublon de grille
+  tarifaire) et `ModifierGrilleTarifaireViewModel.EnregistrerAsync` (grille
+  introuvable). Vérifié que le chemin "Archiver" (`ConfirmationViewModel`,
+  utilisé par toutes les confirmations de l'app) a déjà un `catch
+  (Exception ex)` générique — aucun trou là. Même correctif que les
+  coefficients (`catch (DomainException ex)` ajouté). 4 tests
+  nouveaux/étendus, dont un nouveau fichier pour une modale qui n'avait
+  aucune couverture. Suite complète : 1 seul échec, un test de performance
+  déjà documenté comme flaky par le collègue (RAPPORT.md §38), sans
+  rapport avec ce correctif.
+
 - **2026-10-01** (`521d4e2`, branche `worktree-fix-doublon-coefficient-matiere`,
   base `main` @ `8738b0f`) — Bug signalé par l'utilisateur : depuis la fiche
   matière, assigner un coefficient pour une combinaison matière+niveau+année
