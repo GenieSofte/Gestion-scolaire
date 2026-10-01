@@ -13,7 +13,7 @@ public sealed class ObtenirStatutsElevesHandler : IRequestHandler<ObtenirStatuts
     {
         var statuts = await _statutsEleves.ObtenirTousAsync(request.EtablissementId, ct);
         return statuts
-            .Select(s => new StatutEleveDto(s.Id, s.Code, s.Libelle, s.Systeme))
+            .Select(s => new StatutEleveDto(s.Id, s.Code, s.Libelle, s.Systeme, s.CompteCommeActif))
             .ToList();
     }
 }

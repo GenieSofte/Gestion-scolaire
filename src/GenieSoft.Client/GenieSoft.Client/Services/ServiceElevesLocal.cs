@@ -25,7 +25,8 @@ public sealed class ServiceElevesLocal : IEleveRepository
         var eleves = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
         return eleves
-            .Select(e => new EleveApiDto(e.Id, e.NumeroMatricule, e.Prenom, e.Nom, e.StatutEleveId, e.Actif, e.Sexe, e.DateNaissance))
+            .Select(e => new EleveApiDto(e.Id, e.NumeroMatricule, e.Prenom, e.Nom, e.StatutEleveId, e.Actif, e.Sexe, e.DateNaissance,
+                e.LieuNaissance, e.EtablissementPrecedent, e.PhotoNomFichier))
             .ToList();
     }
 
@@ -36,7 +37,8 @@ public sealed class ServiceElevesLocal : IEleveRepository
         var eleve = new Eleve(
             ConfigurationClient.Actuelle.EtablissementId,
             requete.NumeroMatricule, requete.Prenom, requete.Nom,
-            requete.DateNaissance, requete.StatutEleveId, requete.Sexe);
+            requete.DateNaissance, requete.StatutEleveId, requete.Sexe,
+            requete.LieuNaissance, requete.EtablissementPrecedent, requete.PhotoNomFichier);
 
         repository.Ajouter(eleve);
         await contexte.SaveChangesAsync(ct);
@@ -64,7 +66,7 @@ public sealed class ServiceElevesLocal : IEleveRepository
             ?? throw new DomainException("Statut introuvable.");
 
         var maintenant = DateTime.UtcNow;
-        eleve.ChangerStatut(nouveauStatutId, maintenant);
+        eleve.ChangerStatut(nouveauStatutId, nouveau.CompteCommeActif, maintenant);
         contexte.HistoriquesStatutsEleves.Add(new HistoriqueStatutEleve(
             etablissementId, eleveId, ancien.Code, nouveau.Code, maintenant, SessionUtilisateur.UtilisateurId));
         await contexte.SaveChangesAsync(ct);

@@ -3452,3 +3452,138 @@ informe directement.
 - **Vérification interactive : non faite** (le Desktop build mais n'a pas été relancé à l'écran
   dans cette session) — même réserve que tous les lots précédents.
 
+## 39. Interface « Nouvel élève » : tous les champs non-dynamiques rendus réels (2026-10-01)
+
+### 39.1 Contexte et décision
+
+Après l'unification .NET 10 (§38), l'utilisateur a demandé l'inventaire complet des éléments
+non-dynamiques/non-fonctionnels de l'écran "Inscrire un nouvel élève", puis a posé une question
+de fond sur l'utilité réelle des champs Statut et Régime, en signalant lui-même des doublons de
+statuts et l'absence d'un statut "Abandonné". J'ai ensuite soumis une recommandation structurée
+(équipe d'experts virtuelle : direction d'école, UI/UX, sécurité, architecture .NET, ergonomie
+cognitive) couvrant chaque élément non-fonctionnel de l'écran, en respectant l'architecture
+offline-first (SQLite + synchro Outbox générique en arrière-plan), la sécurité, la validation
+exhaustive et une gestion d'erreurs par message spécifique.
+
+Décision de l'utilisateur, intégrale sauf un point : **"oui je valide cette recommandation...
+implémente ça tres tres tres tres tres bien. Mais ne supprime pas Photo de profil + 'Choisir une
+photo' il faut le rendre fonctionnelle... on a besoin de ça pour la carte scolaire et bien
+autre."** J'avais initialement recommandé de **supprimer** la fonctionnalité photo (scope jugé
+disproportionné pour une synchro binaire offline) — l'utilisateur a rejeté explicitement cette
+suppression et demandé une vraie implémentation, en vue de la future carte scolaire. J'ai donc
+revu la conception : photo stockée localement sur disque, seul le **nom de fichier** synchronisé
+(la synchro binaire cross-device reste un chantier séparé, non couvert ici — limitation
+transparente, pas un abandon silencieux).
+
+### 39.2 Décisions par champ
+
+- **Statut** : conservé en création (champ qui a du sens dès l'inscription — un élève peut déjà
+  être "Abandonné" l'année précédente et se réinscrire). Doublons de statuts corrigés à la racine
+  par un index unique `(EtablissementId, Code)` sur `StatutEleve` plutôt qu'une simple validation
+  applicative — empêche la récurrence au niveau base de données.
+- **Régime** (interne/externe) : conservé, mais le bug réel trouvé en cours d'investigation
+  — `Eleve.ChangerStatut()` ne mettait jamais à jour `Eleve.Actif`, rendant "Désactiver cet
+  élève" silencieusement inopérant — a été corrigé à la racine via un nouveau
+  `StatutEleve.CompteCommeActif` (bool, `true` par défaut), sur le même modèle déjà correct
+  d'`Enseignant.Desactiver()/Activer()`.
+- **Lieu de naissance / Établissement précédent** : rendus persistés (nouveaux champs `string?`
+  sur `Eleve`, validés en longueur maximale — 100/150 caractères).
+- **Photo de profil / "Choisir une photo"** : rendue réellement fonctionnelle (voir §39.3),
+  conformément à la correction explicite de l'utilisateur.
+- **Bloc Tuteur** : scindé en `TuteurPrenom`/`TuteurNom` (au lieu d'un seul champ `TuteurNom`
+  fourre-tout), `TuteurEmail` supprimé (jamais utilisé nulle part dans la chaîne tuteur), ajout de
+  `TuteurEstPayeur`/`TuteurContactUrgence`, validation conditionnelle : le bloc n'est exigé que si
+  au moins un de ses champs est rempli (`BlocTuteurEstRempli()`), pour ne pas forcer la saisie
+  d'un tuteur à l'inscription si l'information n'est pas encore disponible.
+- **Fil d'Ariane (Breadcrumb)** : rendu cliquable (`MaillonClique`, curseur main) — jusque là
+  purement visuel.
+
+### 39.3 Fonctionnalité photo — conception
+
+- Sélection de fichier côté Vue (`ElevesNouveauView.axaml.cs`), jamais côté ViewModel — pattern
+  identique à `EnseignantsFicheView.axaml.cs` (`IStorageProvider`/`OpenFilePickerAsync`/
+  `FilePickerFileTypes.ImageJpg`/`ImagePng`).
+- Nouveau `IServicePhotoEleve`/`ServicePhotoEleve` (Client) : validation du format **par
+  signature d'octets magiques** (JPEG `FF D8 FF`, PNG `89 50 4E 47 0D 0A 1A 0A`), jamais par
+  extension de fichier (principe de sécurité — une extension renommée ne trompe pas la
+  validation). Taille maximale 5 Mo, message d'erreur spécifique par cas (format invalide,
+  fichier trop volumineux), nom de fichier généré en `{Guid.NewGuid():N}{ext}` pour éviter toute
+  collision ou traversée de chemin.
+- `PhotoNomFichier` (nouveau champ `string?` sur `Eleve`, 260 caractères max) est ce qui
+  transite dans la synchro Outbox générique — seul le nom, jamais le contenu binaire.
+- `CheminFichierEnBitmapConverter` (nouveau) pour l'aperçu dans la Vue, tolérant à un fichier
+  manquant ou corrompu (try/catch `IOException`/`NotSupportedException`/`ArgumentException`,
+  retourne `null` plutôt que de planter le rendu XAML).
+- 7 tests dédiés (`ServicePhotoEleveTests`) : JPEG valide, PNG valide, non-image rejetée (message
+  contenant le nom du fichier et "JPG ou PNG"), fichier > 5 Mo rejeté (message contenant "5 Mo"),
+  et les 4 cas de `ResoudreChemin` (null/vide/inexistant/existant).
+
+### 39.4 Fichiers touchés
+
+Domain : `Eleve.cs` (+`LieuNaissance`/`EtablissementPrecedent`/`PhotoNomFichier`, constructeurs
+étendus en paramètres optionnels finaux, `ChangerStatut` change de signature pour recevoir
+`compteCommeActif`), `StatutEleve.cs` (+`CompteCommeActif`).
+
+Application : `CreerEleveCommand`/`Handler`/`Validator`, `ChangerStatutEleveHandler`,
+`CreerStatutEleveCommand`/`Handler`, `ObtenirStatutsElevesHandler`/`StatutEleveDto` — tous étendus
+en paramètres optionnels finaux, grep exhaustif effectué sur chaque site d'appel avant
+modification.
+
+Api : `ElevesController`/`StatutsElevesController` — DTOs de requête étendus à l'identique.
+
+Persistence.Commun : `EleveConfiguration.cs` (3 nouvelles colonnes), `StatutEleveConfiguration.cs`
+(`compte_comme_actif` + index unique `(EtablissementId, Code)`, avec commentaire sur la
+limitation connue du cas Système/`EtablissementId` null, où l'unicité Postgres standard ne
+s'applique pas entre deux lignes NULL).
+
+Infrastructure : migration EF `20261001171532_AjoutChampsEleveEtStatutCompteCommeActif` générée
+et relue intégralement.
+
+Client : `EnregistrementServices.cs` (DI du nouveau service photo), `Breadcrumb.cs` (clic),
+`ServiceEleves.cs`/`ServiceElevesLocal.cs` (DTOs/mapping étendus, bug `ChangerStatut` corrigé côté
+local aussi), `ElevesNouveauViewModel.cs` (réécriture complète), `ElevesNouveauView.axaml`/
+`.axaml.cs` (édition majeure), nouveaux `IServicePhotoEleve.cs`/`ServicePhotoEleve.cs`/
+`CheminFichierEnBitmapConverter.cs`.
+
+Tests : `ChangerStatutEleveHandlerTests.cs`/`EleveTests.cs` étendus (nouveaux cas
+`CompteCommeActif`), nouveau `ServicePhotoEleveTests.cs` (7 tests).
+
+### 39.5 Limitations transparentes
+
+- **Lieu de naissance / Établissement précédent / Photo** : modifiables uniquement à la
+  **création** pour l'instant — `ModifierEleveCommand`/`Handler`/`ModifierEleveView` n'ont pas été
+  étendus dans ce lot (discipline de scope : la demande portait explicitement sur "Interface
+  nouvel élève"). À couvrir dans un lot séparé si besoin de les modifier après coup.
+- **Synchro binaire de la photo entre appareils** : différée. Ce qui synchronise aujourd'hui est
+  le nom de fichier ; si l'élève est créé sur un poste puis consulté sur un autre, la photo ne
+  suit pas automatiquement — seul le nom de fichier (orphelin sur l'autre poste) traverse.
+  Nécessaire pour la carte scolaire si celle-ci est imprimée depuis un poste différent de celui
+  de la prise de la photo ; à traiter comme chantier séparé (ex. stockage objet partagé) si ce
+  cas se présente.
+- **Index unique `(EtablissementId, Code)`** : ne bloque pas les doublons de statuts "Système"
+  dont `EtablissementId` serait `null` sur plusieurs lignes (limitation Postgres standard sur
+  NULL) — cas jugé marginal (statuts Système rares et déjà en nombre fixe), non traité.
+
+### 39.6 Résultat des tests
+
+- `GenieSoft.Domain.Tests` : 626/626.
+- `GenieSoft.Application.Tests` : 350/350.
+- `GenieSoft.Persistence.Commun.Tests` : 3/3.
+- `GenieSoft.Infrastructure.Tests` (Testcontainers PostgreSQL réel) : 46/46.
+- `GenieSoft.Api.Tests` (Testcontainers PostgreSQL réel) : 69/69.
+- `GenieSoft.Client.Tests` : 565/566 (1 ignoré préexistant, sans rapport).
+- `GenieSoft.Client.Data.Tests` : 168/168.
+
+Builds Api/Client/Client.Tests tous à 0 erreur, 0 avertissement nouveau.
+
+### 39.7 État final
+
+Tous les éléments listés comme non-dynamiques dans l'inventaire initial de l'écran "Nouvel
+élève" sont désormais réels et persistés, y compris la photo (conservée à la demande explicite de
+l'utilisateur, avec synchro de nom de fichier seulement). `COLLABORATEUR-DEMARRAGE.md` touche la
+zone de Sidikou (Domain/Application/Infrastructure/Persistence.Commun/Api) — même arrangement que
+pour §38 : c'est l'utilisateur qui gère la coordination avec Sidikou, pas ce rapport.
+
+- **Vérification interactive : non faite** (écran non rouvert manuellement dans cette session) —
+  même réserve que tous les lots précédents.
+

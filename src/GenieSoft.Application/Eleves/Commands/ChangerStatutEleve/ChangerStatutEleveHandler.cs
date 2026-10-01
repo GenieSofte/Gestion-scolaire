@@ -43,7 +43,7 @@ public sealed class ChangerStatutEleveHandler : IRequestHandler<ChangerStatutEle
 
         var maintenant = _horloge.Maintenant;
 
-        eleve.ChangerStatut(request.NouveauStatutId, maintenant);
+        eleve.ChangerStatut(request.NouveauStatutId, nouveauStatut.CompteCommeActif, maintenant);
 
         var entree = new HistoriqueStatutEleve(request.EtablissementId, request.EleveId, ancienStatutCode, nouveauStatut.Code, maintenant, request.ChangePar);
 

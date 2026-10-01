@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
@@ -38,6 +40,13 @@ public class Breadcrumb : TemplatedControl
         set => SetValue(ItemsProperty, value);
     }
 
+    /// <summary>Levé quand un maillon NON courant (classe "lien", déjà stylé
+    /// comme cliquable au survol) est cliqué — jamais pour le maillon
+    /// courant. Ajouté sans toucher aux 17 écrans existants qui posent déjà
+    /// Breadcrumb.Items : un évènement en plus ne change rien pour qui ne
+    /// s'y abonne pas.</summary>
+    public event EventHandler<BreadcrumbItem>? MaillonClique;
+
     static Breadcrumb()
     {
         ItemsProperty.Changed.AddClassHandler<Breadcrumb>((fil, _) => fil.Reconstruire());
@@ -62,7 +71,7 @@ public class Breadcrumb : TemplatedControl
         var maillons = Items?.ToList() ?? new List<BreadcrumbItem>();
         for (var i = 0; i < maillons.Count; i++)
         {
-            _hote.Children.Add(CreerMaillon(maillons[i]));
+            _hote.Children.Add(CreerMaillon(maillons[i], this));
 
             // n-1 séparateurs pour n maillons : jamais un après le dernier.
             if (i < maillons.Count - 1)
@@ -72,7 +81,7 @@ public class Breadcrumb : TemplatedControl
         }
     }
 
-    private static Border CreerMaillon(BreadcrumbItem maillon)
+    private static Border CreerMaillon(BreadcrumbItem maillon, Breadcrumb proprietaire)
     {
         var texte = new TextBlock
         {
@@ -84,8 +93,15 @@ public class Breadcrumb : TemplatedControl
         {
             Background = Brushes.Transparent,
             Child = texte,
+            Cursor = maillon.EstCourant ? Cursor.Default : new Cursor(StandardCursorType.Hand),
         };
         enveloppe.Classes.Add(maillon.EstCourant ? "courant" : "lien");
+
+        if (!maillon.EstCourant)
+        {
+            enveloppe.PointerPressed += (_, _) => proprietaire.MaillonClique?.Invoke(proprietaire, maillon);
+        }
+
         return enveloppe;
     }
 

@@ -10,11 +10,20 @@ public sealed class StatutEleve : EntiteBase, IEntiteHybrideEtablissement
     public bool Systeme { get; private set; }
     public Guid? EtablissementId { get; private set; }
 
+    /// <summary>Si vrai (par défaut), un élève portant ce statut compte
+    /// comme actif (Eleve.Actif, via Eleve.ChangerStatut) — faux pour les
+    /// statuts de sortie ("Transféré", "Diplômé", "Abandonné", "Inactif"...).
+    /// Remplace le codage en dur des seuls codes "ACTIF"/"INACTIF" qui
+    /// existait avant (RAPPORT.md §39) : n'importe quel statut personnalisé
+    /// peut désormais désactiver correctement un élève, pas seulement
+    /// "INACTIF" au sens strict.</summary>
+    public bool CompteCommeActif { get; private set; }
+
     private StatutEleve()
     {
     }
 
-    public StatutEleve(string code, string libelle, bool systeme, Guid? etablissementId)
+    public StatutEleve(string code, string libelle, bool systeme, Guid? etablissementId, bool compteCommeActif = true)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new DomainException("Le code du statut élève est obligatoire.");
@@ -32,6 +41,7 @@ public sealed class StatutEleve : EntiteBase, IEntiteHybrideEtablissement
         Libelle = libelle;
         Systeme = systeme;
         EtablissementId = etablissementId;
+        CompteCommeActif = compteCommeActif;
         DateCreation = DateTime.UtcNow;
     }
 }

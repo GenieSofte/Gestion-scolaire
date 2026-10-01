@@ -2,6 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Eleves"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             xmlns:conv="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Eleves.ElevesNouveauView"
              x:DataType="vm:ElevesNouveauViewModel">
   <!-- Transcrit eleves-nouveau.html (408 lignes, main.main-content) : fil
@@ -49,9 +51,10 @@
         <TextBlock Grid.Column="0" Classes="small" Text="{Binding StatutFormulaire}" VerticalAlignment="Center" />
         <!-- .form-actionbar-actions (:217, gap:space-2). -->
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-          <!-- "Annuler" (:218) cible eleves.html : inerte, comme le permet
-               explicitement le brief (navigation réelle différée). -->
-          <Button Classes="ghost" Content="Annuler" IsEnabled="{Binding !EstEnvoiEnCours}" />
+          <!-- "Annuler" (:218) : ramène réellement à la liste des élèves
+               depuis RAPPORT.md §39 (IDemandeNavigation, même contrat que le
+               reste du projet) — inerte avant cette revue. -->
+          <Button Classes="ghost" Content="Annuler" Command="{Binding AnnulerCommand}" IsEnabled="{Binding !EstEnvoiEnCours}" />
           <Button Classes="primary" Content="Inscrire l'élève" Command="{Binding InscrireCommand}"
                   IsEnabled="{Binding !EstEnvoiEnCours}" />
         </StackPanel>
@@ -79,8 +82,12 @@
              grid, gap:space-4. -->
         <StackPanel Spacing="{DynamicResource Space4}">
 
-          <!-- .breadcrumb (:78-82). -->
-          <controls:Breadcrumb Items="{Binding FilAriane}" />
+          <!-- .breadcrumb (:78-82). MaillonClique (code-behind) ramène
+               réellement à la liste des élèves au clic sur "Élèves" —
+               RAPPORT.md §39, le maillon n'était qu'un habillage visuel
+               avant cette revue (Controls/Breadcrumb.cs n'avait aucun
+               gestionnaire de clic du tout). -->
+          <controls:Breadcrumb x:Name="FilArianeControle" Items="{Binding FilAriane}" />
 
           <!-- .page-header (:83-88) : ici seulement le texte, aucune action
                (le HTML n'en pose pas non plus sur cet écran). -->
@@ -124,29 +131,43 @@
                        align-items:center, gap:space-4). -->
                   <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{DynamicResource Space4}">
                     <!-- avatar suivi de deux tirets consécutifs puis 2xl
-                         (Resources/Controls/Avatar.axaml:78-81, 96px). Contient
-                         IconUserCircle (comme #i-user-circle du HTML, :95) —
-                         pas des initiales, cet élève n'a pas encore de nom
-                         saisi au moment où le placeholder est visible (brief
-                         C4). Upload réel hors périmètre : ce placeholder ne
-                         change jamais. -->
+                         (Resources/Controls/Avatar.axaml:78-81, 96px). Réel
+                         depuis RAPPORT.md §39 : IServicePhotoEleve stocke la
+                         photo localement (jamais en base, seul le nom de
+                         fichier l'est), l'icône de repli (IconUserCircle)
+                         reste visible tant qu'aucune photo valide n'a été
+                         choisie. -->
                     <Border Classes="avatar avatar-2xl">
-                      <controls:Icon Data="{DynamicResource IconUserCircle}" Size="{DynamicResource Icon2Xl}" />
+                      <Panel>
+                        <controls:Icon Data="{DynamicResource IconUserCircle}" Size="{DynamicResource Icon2Xl}"
+                                       IsVisible="{Binding PhotoCheminApercu, Converter={x:Static convBase:ObjectConverters.IsNull}}" />
+                        <Image Source="{Binding PhotoCheminApercu, Converter={x:Static conv:CheminFichierEnBitmapConverter.Instance}}"
+                               IsVisible="{Binding PhotoCheminApercu, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                               Stretch="UniformToFill" />
+                      </Panel>
                     </Border>
 
                     <!-- .avatar-upload-actions (design-system.css:323-324 :
                          grid, gap:space-2, align-content:start -> VerticalAlignment
                          Top sur la StackPanel puisqu'elle est déjà dans une ligne
-                         de hauteur Auto). Bouton + texte inertes (upload réel
-                         hors périmètre, brief C4). -->
+                         de hauteur Auto). Réel depuis RAPPORT.md §39 : ouvre
+                         le sélecteur de fichiers du système (code-behind,
+                         même séparation que EnseignantsFicheView pour le
+                         dépôt de documents — la dépendance de plateforme n'a
+                         rien à faire dans le ViewModel), valide taille/format
+                         réellement (IServicePhotoEleve, 5 Mo, JPG/PNG par
+                         signature binaire, jamais par l'extension). -->
                     <StackPanel Spacing="{DynamicResource Space2}" VerticalAlignment="Top">
-                      <Button Classes="secondary sm" HorizontalAlignment="Left">
+                      <Button Classes="secondary sm" HorizontalAlignment="Left" Click="SurClicChoisirPhoto">
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                           <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
                           <TextBlock Text="Choisir une photo" />
                         </StackPanel>
                       </Button>
                       <TextBlock Classes="xs" Text="JPG ou PNG, 5 Mo maximum" />
+                      <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}"
+                                 IsVisible="{Binding PhotoErreur, Converter={x:Static convBase:StringConverters.IsNotNullOrEmpty}}"
+                                 Text="{Binding PhotoErreur}" TextWrapping="Wrap" />
                     </StackPanel>
                   </StackPanel>
 
@@ -213,19 +234,6 @@
                     <ComboBoxItem Content="Masculin" />
                   </ComboBox>
                 </controls:Field>
-                <!-- Régime (:142-152) : pas d'option vide dans le HTML
-                     ("Externe" est le premier <option>, déjà sélectionné par
-                     défaut par un navigateur) -> SelectedIndex initial 0
-                     côté ViewModel, pas de PlaceholderText ici. Purement
-                     local (aucun endpoint n'en a besoin aujourd'hui). -->
-                <controls:Field Grid.Column="1" Grid.Row="2" Label="Régime">
-                  <ComboBox SelectedIndex="{Binding RegimeIndex}" HorizontalAlignment="Stretch">
-                    <ComboBoxItem Content="Externe" />
-                    <ComboBoxItem Content="Demi-pensionnaire" />
-                    <ComboBoxItem Content="Interne" />
-                  </ComboBox>
-                </controls:Field>
-
                 <!-- Statut : remplace "Classe" de la maquette d'origine —
                      l'affectation à une classe est un appel Api distinct
                      (inscription), non orchestré ici (voir le commentaire de
@@ -248,12 +256,15 @@
               </Grid>
           </StackPanel>
 
-          <!-- Section "Tuteur principal" (:181-209). Conservée visible et
-               saisissable pour la fidélité de l'écran (voir le commentaire de
-               tête du ViewModel) — mais la création/liaison d'un tuteur est
-               un appel Api distinct, pas encore orchestré : le texte d'aide
-               ci-dessous le signale, ces champs ne sont ni validés ni envoyés
-               au submit. -->
+          <!-- Section "Tuteur principal" (:181-209). Réellement orchestré
+               depuis RAPPORT.md §39 (POST /api/tuteurs puis POST
+               /api/eleves-tuteurs, après la création de l'élève) — même
+               patron que AjouterTuteurViewModel (Views/Modals) : "Nom
+               complet" scindé en Prénom/Nom, "Email" retiré (Tuteur ne
+               porte aucun champ Email côté backend), Responsable du
+               paiement/Contact d'urgence ajoutés. Bloc entièrement
+               optionnel : vide, aucun tuteur créé ; rempli, Prénom/Nom/
+               Téléphone deviennent obligatoires (texte d'aide ci-dessous). -->
           <StackPanel>
             <!-- .panel-title-row (design-system.css:365, margin-bottom:
                  space-4). Classes="section-title" (au lieu de "card-title")
@@ -266,16 +277,18 @@
                          ConverterParameter="Space4" />
               </Grid.Margin>
               <TextBlock Grid.Column="0" Classes="section-title" Text="Tuteur principal" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="1" Classes="xs" Text="Sera enregistré séparément (à venir)" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Classes="xs" Text="Facultatif — remplissez pour l'enregistrer avec l'élève" VerticalAlignment="Center" />
             </Grid>
             <Grid Classes="form-grid" controls:GrilleFormulaire.ColonnesMax="4">
-              <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom complet">
-                <TextBox Text="{Binding TuteurNom}" PlaceholderText="ex. Abdou Rabiou" />
+              <controls:Field Grid.Column="0" Grid.Row="0" Label="Prénom" Error="{Binding TuteurPrenomErreur}">
+                <TextBox Text="{Binding TuteurPrenom}" PlaceholderText="ex. Abdou" />
+              </controls:Field>
+              <controls:Field Grid.Column="1" Grid.Row="0" Label="Nom" Error="{Binding TuteurNomErreur}">
+                <TextBox Text="{Binding TuteurNom}" PlaceholderText="ex. Rabiou" />
               </controls:Field>
               <!-- Lien avec l'élève (:189-197) : pas d'option vide, "Père"
-                   déjà sélectionné par défaut -> SelectedIndex initial 0,
-                   même raisonnement que Régime ci-dessus. -->
-              <controls:Field Grid.Column="1" Grid.Row="0" Label="Lien avec l'élève">
+                   déjà sélectionné par défaut -> SelectedIndex initial 0. -->
+              <controls:Field Grid.Column="0" Grid.Row="1" Label="Lien avec l'élève">
                 <ComboBox SelectedIndex="{Binding TuteurRelationIndex}" HorizontalAlignment="Stretch">
                   <ComboBoxItem Content="Père" />
                   <ComboBoxItem Content="Mère" />
@@ -283,13 +296,27 @@
                   <ComboBoxItem Content="Autre" />
                 </ComboBox>
               </controls:Field>
-              <controls:Field Grid.Column="0" Grid.Row="1" Label="Téléphone">
+              <controls:Field Grid.Column="1" Grid.Row="1" Label="Téléphone" Error="{Binding TuteurTelErreur}">
                 <TextBox Text="{Binding TuteurTel}" PlaceholderText="+227 90 00 00 00" />
               </controls:Field>
-              <controls:Field Grid.Column="1" Grid.Row="1" Label="Email">
-                <TextBox Text="{Binding TuteurEmail}" PlaceholderText="Facultatif" />
-              </controls:Field>
             </Grid>
+            <!-- Réels côté Api (Tuteur.EstPayeur / EleveTuteur.ContactUrgence)
+                 mais absents de la maquette d'origine — ajoutés car l'Api les
+                 expose et les rendre éditables coûte 2 cases à cocher, même
+                 raisonnement que AjouterTuteurViewModel. -->
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space6}">
+              <StackPanel.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnMargeHaute}"
+                         ConverterParameter="Space3" />
+              </StackPanel.Margin>
+              <CheckBox IsChecked="{Binding TuteurEstPayeur}">
+                <TextBlock Classes="small" Text="Responsable du paiement" />
+              </CheckBox>
+              <CheckBox IsChecked="{Binding TuteurContactUrgence}">
+                <TextBlock Classes="small" Text="Contact d'urgence" />
+              </CheckBox>
+            </StackPanel>
           </StackPanel>
 
         </StackPanel>

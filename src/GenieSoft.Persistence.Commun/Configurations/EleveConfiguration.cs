@@ -19,6 +19,9 @@ public sealed class EleveConfiguration : IEntityTypeConfiguration<Eleve>
         builder.Property(e => e.Sexe).HasColumnName("sexe").HasMaxLength(10);
         builder.Property(e => e.StatutEleveId).HasColumnName("statut_eleve_id").IsRequired();
         builder.Property(e => e.Actif).HasColumnName("actif").IsRequired();
+        builder.Property(e => e.LieuNaissance).HasColumnName("lieu_naissance").HasMaxLength(100);
+        builder.Property(e => e.EtablissementPrecedent).HasColumnName("etablissement_precedent").HasMaxLength(150);
+        builder.Property(e => e.PhotoNomFichier).HasColumnName("photo_nom_fichier").HasMaxLength(260);
         builder.Property(e => e.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(e => e.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();

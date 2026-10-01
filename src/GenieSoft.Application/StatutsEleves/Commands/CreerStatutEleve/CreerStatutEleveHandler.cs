@@ -17,7 +17,7 @@ public sealed class CreerStatutEleveHandler : IRequestHandler<CreerStatutEleveCo
 
     public async Task<Guid> Handle(CreerStatutEleveCommand request, CancellationToken ct)
     {
-        var statut = new StatutEleve(request.Code, request.Libelle, request.Systeme, request.EtablissementId);
+        var statut = new StatutEleve(request.Code, request.Libelle, request.Systeme, request.EtablissementId, request.CompteCommeActif);
 
         _statutsEleves.Ajouter(statut);
         await _uow.EnregistrerAsync(ct);

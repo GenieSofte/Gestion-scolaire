@@ -12,7 +12,7 @@ public class ChangerStatutEleveHandlerTests
     private static readonly DateTime Maintenant = new(2026, 9, 6, 10, 0, 0, DateTimeKind.Utc);
 
     private static (ChangerStatutEleveHandler handler, Mock<IHistoriqueStatutEleveRepository> journal, Eleve eleve, Guid ancienStatutId, Guid nouveauStatutId)
-        CreerHandler(bool eleveTrouve = true, bool nouveauStatutTrouve = true, bool nouveauStatutSysteme = true, Guid? nouveauStatutAutreEtablissement = null)
+        CreerHandler(bool eleveTrouve = true, bool nouveauStatutTrouve = true, bool nouveauStatutSysteme = true, Guid? nouveauStatutAutreEtablissement = null, bool nouveauStatutCompteCommeActif = true)
     {
         var eleves = new Mock<IEleveRepository>();
         var statuts = new Mock<IStatutEleveRepository>();
@@ -31,7 +31,7 @@ public class ChangerStatutEleveHandlerTests
             .ReturnsAsync(new StatutEleve("INSCRIT", "Inscrit", true, null));
         statuts.Setup(r => r.ObtenirParIdAsync(nouveauStatutId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(nouveauStatutTrouve
-                ? new StatutEleve("SUSPENDU", "Suspendu", nouveauStatutSysteme, nouveauStatutSysteme ? null : (nouveauStatutAutreEtablissement ?? Guid.NewGuid()))
+                ? new StatutEleve("SUSPENDU", "Suspendu", nouveauStatutSysteme, nouveauStatutSysteme ? null : (nouveauStatutAutreEtablissement ?? Guid.NewGuid()), nouveauStatutCompteCommeActif)
                 : null);
 
         var handler = new ChangerStatutEleveHandler(eleves.Object, statuts.Object, journal.Object, horloge.Object, uow.Object);
@@ -52,6 +52,21 @@ public class ChangerStatutEleveHandlerTests
         Assert.Equal(nouveauStatutId, eleve.StatutEleveId);
         journal.Verify(r => r.Ajouter(It.Is<HistoriqueStatutEleve>(h =>
             h.AncienStatut == "INSCRIT" && h.NouveauStatut == "SUSPENDU" && h.ChangePar == changePar && h.DateCreation == Maintenant)), Times.Once);
+    }
+
+    /// <summary>Corrige un bug réel trouvé en revue (RAPPORT.md §39) : avant,
+    /// ce handler ne touchait jamais Eleve.Actif, qui restait figé à true
+    /// pour toujours quel que soit le nouveau statut.</summary>
+    [Fact]
+    public async Task Handle_desactive_leleve_si_le_nouveau_statut_ne_compte_pas_comme_actif()
+    {
+        var (handler, _, eleve, _, nouveauStatutId) = CreerHandler(nouveauStatutCompteCommeActif: false);
+        var commande = new ChangerStatutEleveCommand(Guid.NewGuid(), Guid.NewGuid(), nouveauStatutId, Guid.NewGuid());
+
+        Assert.True(eleve.Actif);
+        await handler.Handle(commande, CancellationToken.None);
+
+        Assert.False(eleve.Actif);
     }
 
     [Fact]

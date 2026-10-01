@@ -12,6 +12,17 @@ public sealed class Eleve : EntiteEtablissement
     public string? Sexe { get; private set; }
     public Guid StatutEleveId { get; private set; }
     public bool Actif { get; private set; }
+    public string? LieuNaissance { get; private set; }
+    public string? EtablissementPrecedent { get; private set; }
+
+    /// <summary>Nom du fichier photo dans le dossier local "photos" (jamais
+    /// un chemin complet — voir IServicePhotoEleve) : synchronisé comme
+    /// n'importe quel autre champ scalaire (HorodatageChampsInterceptor,
+    /// PousserChangementsHandler sont génériques, voir RAPPORT.md §39),
+    /// mais le FICHIER lui-même ne l'est pas encore — seul cet appareil
+    /// affiche la vraie photo tant que la synchronisation de fichiers
+    /// n'existe pas.</summary>
+    public string? PhotoNomFichier { get; private set; }
 
     private Eleve()
     {
@@ -24,7 +35,10 @@ public sealed class Eleve : EntiteEtablissement
         string nom,
         DateTime dateNaissance,
         Guid statutEleveId,
-        string? sexe = null)
+        string? sexe = null,
+        string? lieuNaissance = null,
+        string? etablissementPrecedent = null,
+        string? photoNomFichier = null)
     {
         if (string.IsNullOrWhiteSpace(numeroMatricule))
             throw new DomainException("Le numéro matricule de l'élève est obligatoire.");
@@ -42,6 +56,9 @@ public sealed class Eleve : EntiteEtablissement
             throw new DomainException("Le statut de l'élève est obligatoire.");
         if (sexe is { Length: > 10 })
             throw new DomainException("Le sexe de l'élève ne doit pas dépasser 10 caractères.");
+        Garde.Longueur(lieuNaissance, 100, "Le lieu de naissance de l'élève");
+        Garde.Longueur(etablissementPrecedent, 150, "L'établissement précédent de l'élève");
+        Garde.Longueur(photoNomFichier, 260, "Le nom du fichier photo de l'élève");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;
@@ -51,6 +68,9 @@ public sealed class Eleve : EntiteEtablissement
         DateNaissance = DateTime.SpecifyKind(dateNaissance, DateTimeKind.Utc);
         StatutEleveId = statutEleveId;
         Sexe = sexe;
+        LieuNaissance = lieuNaissance;
+        EtablissementPrecedent = etablissementPrecedent;
+        PhotoNomFichier = photoNomFichier;
         Actif = true;
         DateCreation = DateTime.UtcNow;
     }
@@ -68,8 +88,11 @@ public sealed class Eleve : EntiteEtablissement
         string nom,
         DateTime dateNaissance,
         Guid statutEleveId,
-        string? sexe = null)
-        : this(etablissementId, numeroMatricule, prenom, nom, dateNaissance, statutEleveId, sexe)
+        string? sexe = null,
+        string? lieuNaissance = null,
+        string? etablissementPrecedent = null,
+        string? photoNomFichier = null)
+        : this(etablissementId, numeroMatricule, prenom, nom, dateNaissance, statutEleveId, sexe, lieuNaissance, etablissementPrecedent, photoNomFichier)
     {
         Id = id;
     }
@@ -93,12 +116,20 @@ public sealed class Eleve : EntiteEtablissement
         MarquerModifie(maintenant);
     }
 
-    public void ChangerStatut(Guid nouveauStatutId, DateTime maintenant)
+    /// <summary><paramref name="compteCommeActif"/> vient de
+    /// StatutEleve.CompteCommeActif du NOUVEAU statut (l'appelant le
+    /// récupère avant d'appeler cette méthode — le Domaine ne va pas
+    /// chercher le statut lui-même, il reste persistance-agnostique).
+    /// Corrige un bug réel (RAPPORT.md §39) : avant cette méthode ne
+    /// touchait jamais Actif, qui restait figé à true pour toujours quel
+    /// que soit le nouveau statut.</summary>
+    public void ChangerStatut(Guid nouveauStatutId, bool compteCommeActif, DateTime maintenant)
     {
         if (nouveauStatutId == Guid.Empty)
             throw new DomainException("Le nouveau statut de l'élève est obligatoire.");
 
         StatutEleveId = nouveauStatutId;
+        Actif = compteCommeActif;
         MarquerModifie(maintenant);
     }
 }

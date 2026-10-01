@@ -14,10 +14,13 @@ namespace GenieSoft.Client.Services;
 /// déjà capturés à la création mais jamais relus).</summary>
 public sealed record EleveApiDto(
     Guid Id, string NumeroMatricule, string Prenom, string Nom, Guid StatutEleveId, bool Actif,
-    string? Sexe = null, DateTime? DateNaissance = null);
+    string? Sexe = null, DateTime? DateNaissance = null,
+    string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null);
 
 /// <summary>Corps de la requête POST /api/eleves (voir backend/README.md, section Élèves).</summary>
-public sealed record CreerEleveApiRequest(string NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe);
+public sealed record CreerEleveApiRequest(
+    string NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe,
+    string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null);
 
 /// <summary>Corps de la requête POST /api/eleves/{id}/changer-statut.</summary>
 public sealed record ChangerStatutEleveApiRequest(Guid NouveauStatutId);

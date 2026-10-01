@@ -41,13 +41,17 @@ public sealed class StatutsElevesController : ControllerBase
     [RequierPermission("statut_eleve.creer")]
     public async Task<ActionResult<Guid>> Creer(CreerStatutEleveRequeteApi requete, CancellationToken ct)
     {
-        var commande = new CreerStatutEleveCommand(requete.Code, requete.Libelle, Systeme: false, _utilisateurCourant.EtablissementId);
+        var commande = new CreerStatutEleveCommand(requete.Code, requete.Libelle, Systeme: false, _utilisateurCourant.EtablissementId, requete.CompteCommeActif);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
 }
 
 /// <summary>Corps de la requête pour créer un statut d'élève.</summary>
-/// <param name="Code">Code unique identifiant le statut d'élève.</param>
+/// <param name="Code">Code unique identifiant le statut d'élève (un index unique
+/// (EtablissementId, Code) rejette les doublons avec une 409).</param>
 /// <param name="Libelle">Libellé lisible du statut d'élève.</param>
-public sealed record CreerStatutEleveRequeteApi(string Code, string Libelle);
+/// <param name="CompteCommeActif">Vrai (par défaut) si un élève portant ce statut
+/// doit compter comme actif — faux pour un statut de sortie ("Transféré",
+/// "Diplômé", "Abandonné"...).</param>
+public sealed record CreerStatutEleveRequeteApi(string Code, string Libelle, bool CompteCommeActif = true);

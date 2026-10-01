@@ -117,9 +117,15 @@ Branche `worktree-bugs-eleves-1-a-6`. Statut par point :
   qu'aucune inscription n'existe déjà pour ce couple (élève, année scolaire).
 - **#8 (barre de recherche Élèves) et #9 (impossible de désactiver un
   élève)** : hors du périmètre choisi par Sidikou pour ce lot (il a dit
-  "1 à 6"), pas traités. #9 n'est probablement pas un bug : aucun statut de
-  code "INACTIF" n'existe encore sur cette base fraîchement re-seedée — il
-  suffit d'en créer un comme les autres.
+  "1 à 6"), pas traités à l'époque. #9 **mis à jour (2026-10-01, RAPPORT.md
+  §39.2)** : l'hypothèse ci-dessus ("il suffit de créer un statut INACTIF")
+  était incomplète — il y avait un vrai bug derrière, trouvé en lecture de
+  code pendant un lot séparé (Interface Nouvel Élève) : `Eleve.ChangerStatut()`
+  ne mettait jamais à jour `Eleve.Actif`, quel que soit le statut choisi.
+  Corrigé à la racine par un nouveau `StatutEleve.CompteCommeActif` (bool),
+  sur le modèle déjà correct d'`Enseignant.Desactiver()/Activer()`. "Désactiver
+  cet élève" fonctionne réellement désormais, à condition que le statut
+  choisi ait `CompteCommeActif = false`.
 
 Ça reste une exception ponctuelle : je repasse sur données/synchro
 uniquement après ce lot, sauf nouvel accord explicite.

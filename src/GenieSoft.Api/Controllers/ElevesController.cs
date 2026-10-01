@@ -45,7 +45,8 @@ public sealed class ElevesController : ControllerBase
     public async Task<ActionResult<Guid>> Creer(CreerEleveRequeteApi requete, CancellationToken ct)
     {
         var commande = new CreerEleveCommand(_utilisateurCourant.EtablissementId!.Value, requete.NumeroMatricule,
-            requete.Prenom, requete.Nom, requete.DateNaissance, requete.StatutEleveId, requete.Sexe);
+            requete.Prenom, requete.Nom, requete.DateNaissance, requete.StatutEleveId, requete.Sexe,
+            requete.LieuNaissance, requete.EtablissementPrecedent, requete.PhotoNomFichier);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
@@ -99,7 +100,12 @@ public sealed class ElevesController : ControllerBase
 /// <param name="DateNaissance">Date de naissance de l'élève.</param>
 /// <param name="StatutEleveId">Identifiant du statut initial de l'élève.</param>
 /// <param name="Sexe">Sexe de l'élève (optionnel).</param>
-public sealed record CreerEleveRequeteApi(string NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe);
+/// <param name="LieuNaissance">Lieu de naissance de l'élève (optionnel).</param>
+/// <param name="EtablissementPrecedent">Établissement fréquenté avant celui-ci (optionnel).</param>
+/// <param name="PhotoNomFichier">Nom du fichier photo déjà déposé localement par le client (optionnel) — jamais un chemin complet, voir IServicePhotoEleve côté client.</param>
+public sealed record CreerEleveRequeteApi(
+    string NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe,
+    string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null);
 
 /// <summary>Corps de la requête pour modifier l'identité d'un élève.</summary>
 /// <param name="Prenom">Prénom de l'élève.</param>

@@ -17,7 +17,7 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.8")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1250,12 +1250,22 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("etablissement_id");
 
+                    b.Property<string>("EtablissementPrecedent")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("etablissement_precedent");
+
                     b.Property<string>("HorodatagesChamps")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text")
                         .HasDefaultValue("{}")
                         .HasColumnName("horodatages_champs");
+
+                    b.Property<string>("LieuNaissance")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("lieu_naissance");
 
                     b.Property<string>("Nom")
                         .IsRequired()
@@ -1268,6 +1278,11 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("numero_matricule");
+
+                    b.Property<string>("PhotoNomFichier")
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)")
+                        .HasColumnName("photo_nom_fichier");
 
                     b.Property<string>("Prenom")
                         .IsRequired()
@@ -6821,6 +6836,12 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("code");
 
+                    b.Property<bool>("CompteCommeActif")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("compte_comme_actif");
+
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_creation");
@@ -6866,7 +6887,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EtablissementId");
+                    b.HasIndex("EtablissementId", "Code")
+                        .IsUnique();
 
                     b.ToTable("statut_eleve", (string)null);
                 });

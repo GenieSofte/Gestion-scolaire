@@ -140,7 +140,7 @@ public class EleveChangerStatutTests
         var eleve = new Eleve(Guid.NewGuid(), "MAT-001", "Fatima", "Souley", new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc), ancienStatutId);
         var maintenant = new DateTime(2026, 9, 6, 10, 0, 0, DateTimeKind.Utc);
 
-        eleve.ChangerStatut(nouveauStatutId, maintenant);
+        eleve.ChangerStatut(nouveauStatutId, compteCommeActif: true, maintenant);
 
         Assert.Equal(nouveauStatutId, eleve.StatutEleveId);
         Assert.Equal(maintenant, eleve.DateModification);
@@ -151,6 +151,25 @@ public class EleveChangerStatutTests
     {
         var eleve = new Eleve(Guid.NewGuid(), "MAT-001", "Fatima", "Souley", new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc), Guid.NewGuid());
 
-        Assert.Throws<DomainException>(() => eleve.ChangerStatut(Guid.Empty, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => eleve.ChangerStatut(Guid.Empty, compteCommeActif: true, DateTime.UtcNow));
+    }
+
+    /// <summary>Corrige un bug réel trouvé en revue (RAPPORT.md §39) :
+    /// ChangerStatut ne touchait jamais Actif, qui restait figé à true pour
+    /// toujours — un élève "désactivé" restait "Actif" dans toutes les
+    /// listes. Actif doit désormais suivre CompteCommeActif du NOUVEAU
+    /// statut, dans les deux sens (vers faux ET de retour vers vrai).</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ChangerStatut_met_a_jour_Actif_selon_compteCommeActif(bool actifInitial, bool compteCommeActifDuNouveauStatut)
+    {
+        var eleve = new Eleve(Guid.NewGuid(), "MAT-001", "Fatima", "Souley", new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc), Guid.NewGuid());
+        if (!actifInitial)
+            eleve.ChangerStatut(Guid.NewGuid(), compteCommeActif: false, DateTime.UtcNow);
+
+        eleve.ChangerStatut(Guid.NewGuid(), compteCommeActifDuNouveauStatut, DateTime.UtcNow);
+
+        Assert.Equal(compteCommeActifDuNouveauStatut, eleve.Actif);
     }
 }

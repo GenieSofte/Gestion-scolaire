@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,31 +23,42 @@ namespace GenieSoft.Client.ViewModels.Eleves;
 /// l'ami avec la fidélité de transcription d'origine (eleves-nouveau.html,
 /// 408 lignes).
 ///
-/// Ce que l'Api ajoute de réel par rapport à la maquette d'origine :
-/// Matricule (saisi ici, l'Api ne le génère pas automatiquement — contraire
-/// à l'hypothèse initiale de la tâche C4) et Statut (ComboBox chargé
-/// depuis GET /api/statuts-eleves, remplace le ComboBox Classe qui n'a pas
-/// d'équivalent direct côté Api aujourd'hui).
-///
-/// Ce qui a été RESTAURÉ après le premier câblage de l'ami (qui les avait
-/// retirés) : LieuNaissance/RegimeIndex/EtablissementPrecedent — aucun de
-/// ces 3 champs ne dépend d'un endpoint manquant, rien ne justifiait de les
-/// retirer en même temps que les données en dur. Le bloc "Tuteur principal"
-/// EST bien lié à un endpoint qui n'existe pas encore (création/liaison
-/// d'un tuteur, appel Api distinct de la création de l'élève) : conservé
-/// VISIBLE et saisissable (fidélité de l'écran), mais explicitement non
-/// envoyé ni validé au submit — voir la note sur la carte "Tuteur
-/// principal" plus bas et dans la vue.
+/// Revue d'équipe du 2026-10-01 (RAPPORT.md §39) qui rend dynamiques les
+/// derniers éléments statiques de cet écran :
+/// - Photo : réellement capturée et stockée localement (IServicePhotoEleve,
+///   jamais en base — seul le NOM de fichier l'est, voir Eleve.PhotoNomFichier).
+///   Le FICHIER ne quitte pas cet appareil tant que la synchronisation de
+///   fichiers n'existe pas ; le nom, lui, se synchronise comme un champ
+///   scalaire ordinaire (mécanisme générique, aucune modification requise).
+/// - Lieu de naissance / Établissement précédent : réellement envoyés et
+///   persistés désormais (ils ne l'étaient pas avant cette revue).
+/// - Régime : RETIRÉ (décision d'équipe) — aucun module ne le consomme
+///   nulle part dans la base de code (ni Finances, ni aucun autre), le
+///   garder aurait menti à l'utilisateur sur ce qui est vraiment enregistré.
+/// - Tuteur principal : désormais réellement orchestré (POST /api/tuteurs
+///   puis POST /api/eleves-tuteurs), même patron que AjouterTuteurViewModel
+///   (Nom complet scindé en Prénom/Nom, Email retiré — TuteurDto ne porte
+///   aucun champ Email côté backend —, Responsable du paiement/Contact
+///   d'urgence ajoutés). Bloc entièrement optionnel : vide, aucun tuteur
+///   n'est créé ; rempli, Prénom/Nom/Téléphone deviennent obligatoires.
+/// - "Annuler" et le maillon "Élèves" du fil d'Ariane ramènent réellement à
+///   la liste (IDemandeNavigation, même contrat que le reste du projet).
 /// </summary>
-public partial class ElevesNouveauViewModel : ViewModelBase
+public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
 {
-    /// <summary>eleves-nouveau.html:385 : format d'email simple, repris tel
-    /// quel (pas de validation RFC complète, la maquette n'en fait pas
-    /// non plus).</summary>
-    private static readonly Regex FormatEmailSimple = new(@"^\S+@\S+\.\S+$", RegexOptions.Compiled);
+    /// <summary>Format tolérant (chiffres, espaces, "+", parenthèses, tirets,
+    /// 6 à 20 caractères — même borne que Tuteur.TelephonePrincipal côté
+    /// backend) : rejette un texte manifestement non numérique, sans imposer
+    /// une forme précise (indicatifs internationaux variables).</summary>
+    private static readonly Regex FormatTelephone = new(@"^[0-9+()\s.-]{6,20}$", RegexOptions.Compiled);
 
     private readonly IEleveRepository _serviceEleves;
     private readonly IStatutEleveRepository _serviceStatutsEleves;
+    private readonly ITuteurRepository _serviceTuteurs;
+    private readonly IEleveTuteurRepository _serviceElevesTuteurs;
+    private readonly IServicePhotoEleve _servicePhoto;
+
+    public event EventHandler<string>? NavigationDemandee;
 
     /// <summary>Fil d'Ariane (eleves-nouveau.html:78-82).</summary>
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
@@ -62,6 +74,22 @@ public partial class ElevesNouveauViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial bool EstEnvoiEnCours { get; set; }
+
+    // ---------- Photo (eleves-nouveau.html:92-99) ----------
+
+    /// <summary>Nom du fichier déjà enregistré par IServicePhotoEleve — ce qui
+    /// part réellement dans CreerEleveApiRequest.PhotoNomFichier.</summary>
+    [ObservableProperty]
+    public partial string? PhotoNomFichier { get; set; }
+
+    /// <summary>Chemin local complet pour l'aperçu (CheminFichierEnBitmapConverter,
+    /// ElevesNouveauView.axaml) — distinct de PhotoNomFichier : jamais stocké
+    /// nulle part, recalculé à chaque capture.</summary>
+    [ObservableProperty]
+    public partial string? PhotoCheminApercu { get; set; }
+
+    [ObservableProperty]
+    public partial string? PhotoErreur { get; set; }
 
     // ---------- Identité (eleves-nouveau.html:91-154) ----------
 
@@ -92,6 +120,8 @@ public partial class ElevesNouveauViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? DateNaissanceErreur { get; set; }
 
+    /// <summary>Réellement envoyé et persisté depuis la revue du 2026-10-01
+    /// (RAPPORT.md §39) — Eleve.LieuNaissance existe désormais côté Domain.</summary>
     [ObservableProperty]
     public partial string LieuNaissance { get; set; } = string.Empty;
 
@@ -104,14 +134,6 @@ public partial class ElevesNouveauViewModel : ViewModelBase
     [ObservableProperty]
     public partial int SexeIndex { get; set; } = -1;
 
-    /// <summary>Index du ComboBox Régime. "Externe" est le premier
-    /// &lt;option&gt; du HTML (:145-149), déjà sélectionné par défaut par un
-    /// navigateur — index initial 0. Purement local (n'est pas envoyé à
-    /// l'Api aujourd'hui, aucun endpoint n'en a besoin), donc restauré tel
-    /// quel plutôt que retiré.</summary>
-    [ObservableProperty]
-    public partial int RegimeIndex { get; set; }
-
     // ---------- Scolarité ----------
 
     /// <summary>Remplace "Classe" de la maquette d'origine — l'affectation à
@@ -123,21 +145,37 @@ public partial class ElevesNouveauViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? StatutErreur { get; set; }
 
+    /// <summary>Réellement envoyé et persisté depuis la revue du 2026-10-01
+    /// (RAPPORT.md §39) — Eleve.EtablissementPrecedent existe désormais
+    /// côté Domain. "Régime" de la maquette d'origine est RETIRÉ (décision
+    /// d'équipe, même revue) : aucun module ne le consomme nulle part.</summary>
     [ObservableProperty]
     public partial string EtablissementPrecedent { get; set; } = string.Empty;
 
     // ---------- Tuteur principal (eleves-nouveau.html:181-209) ----------
     //
-    // Conservé visible et saisissable (fidélité de l'écran) mais NON envoyé
-    // à l'Api et NON validé au submit : la création/liaison d'un tuteur est
-    // un appel Api distinct (POST /api/tuteurs + POST /api/eleves-tuteurs),
-    // pas encore orchestré depuis cet écran. Un texte d'aide dans la vue le
-    // signale explicitement à l'utilisateur plutôt que de faire disparaître
-    // toute la carte.
+    // Réellement orchestré depuis la revue du 2026-10-01 (RAPPORT.md §39),
+    // même patron que AjouterTuteurViewModel (Views/Modals) : POST
+    // /api/tuteurs puis POST /api/eleves-tuteurs, séquentiellement, APRÈS
+    // la création de l'élève (qui fournit l'EleveId requis par le second
+    // appel). Bloc entièrement optionnel — voir BlocTuteurEstRempli.
+
+    [ObservableProperty]
+    public partial string TuteurPrenom { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? TuteurPrenomErreur { get; set; }
 
     [ObservableProperty]
     public partial string TuteurNom { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial string? TuteurNomErreur { get; set; }
+
+    /// <summary>Lien avec l'élève (:189-197) : pas d'option vide, "Père"
+    /// déjà sélectionné par défaut -> SelectedIndex initial 0 — ne compte
+    /// donc jamais seul pour décider si le bloc tuteur est "rempli" (voir
+    /// BlocTuteurEstRempli, basé sur Prénom/Nom/Téléphone uniquement).</summary>
     [ObservableProperty]
     public partial int TuteurRelationIndex { get; set; }
 
@@ -145,7 +183,18 @@ public partial class ElevesNouveauViewModel : ViewModelBase
     public partial string TuteurTel { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string TuteurEmail { get; set; } = string.Empty;
+    public partial string? TuteurTelErreur { get; set; }
+
+    /// <summary>Réel côté Api (Tuteur.EstPayeur) mais absent de la maquette
+    /// d'origine — ajouté car l'Api l'expose et le rendre éditable coûte une
+    /// case à cocher (même raisonnement que AjouterTuteurViewModel).</summary>
+    [ObservableProperty]
+    public partial bool TuteurEstPayeur { get; set; }
+
+    /// <summary>Réel côté Api (EleveTuteur.ContactUrgence), même raisonnement
+    /// que TuteurEstPayeur.</summary>
+    [ObservableProperty]
+    public partial bool TuteurContactUrgence { get; set; }
 
     // ---------- Barre d'action ----------
 
@@ -158,7 +207,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase
     // propriétés d'erreur ni StatutFormulaire lui-même) — même patron que
     // ConnexionViewModel/MainViewModel. Le bloc Tuteur marque aussi le
     // formulaire modifié (l'utilisateur voit "Modifications non
-    // enregistrées" dès qu'il y touche), même s'il n'est pas envoyé : la
+    // enregistrées" dès qu'il y touche), même s'il reste optionnel : la
     // barre de statut reflète la saisie, pas seulement ce qui sera transmis.
 
     partial void OnMatriculeChanged(string value) => MarquerModifie();
@@ -167,24 +216,36 @@ public partial class ElevesNouveauViewModel : ViewModelBase
     partial void OnDateNaissanceChanged(DateTimeOffset? value) => MarquerModifie();
     partial void OnLieuNaissanceChanged(string value) => MarquerModifie();
     partial void OnSexeIndexChanged(int value) => MarquerModifie();
-    partial void OnRegimeIndexChanged(int value) => MarquerModifie();
     partial void OnStatutSelectionneChanged(StatutEleveApiDto? value) => MarquerModifie();
     partial void OnEtablissementPrecedentChanged(string value) => MarquerModifie();
+    partial void OnTuteurPrenomChanged(string value) => MarquerModifie();
     partial void OnTuteurNomChanged(string value) => MarquerModifie();
     partial void OnTuteurRelationIndexChanged(int value) => MarquerModifie();
     partial void OnTuteurTelChanged(string value) => MarquerModifie();
-    partial void OnTuteurEmailChanged(string value) => MarquerModifie();
+    partial void OnTuteurEstPayeurChanged(bool value) => MarquerModifie();
+    partial void OnTuteurContactUrgenceChanged(bool value) => MarquerModifie();
 
     private void MarquerModifie() => StatutFormulaire = "Modifications non enregistrées";
 
-    public ElevesNouveauViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>())
+    public ElevesNouveauViewModel() : this(
+        ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
+        ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>(),
+        ConteneurApplication.Fournisseur.GetRequiredService<ITuteurRepository>(),
+        ConteneurApplication.Fournisseur.GetRequiredService<IEleveTuteurRepository>(),
+        ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>())
     {
     }
 
-    public ElevesNouveauViewModel(IEleveRepository serviceEleves, IStatutEleveRepository serviceStatutsEleves)
+    public ElevesNouveauViewModel(
+        IEleveRepository serviceEleves, IStatutEleveRepository serviceStatutsEleves,
+        ITuteurRepository serviceTuteurs, IEleveTuteurRepository serviceElevesTuteurs,
+        IServicePhotoEleve servicePhoto)
     {
         _serviceEleves = serviceEleves;
         _serviceStatutsEleves = serviceStatutsEleves;
+        _serviceTuteurs = serviceTuteurs;
+        _serviceElevesTuteurs = serviceElevesTuteurs;
+        _servicePhoto = servicePhoto;
         _ = ChargerStatutsAsync();
     }
 
@@ -223,14 +284,62 @@ public partial class ElevesNouveauViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Appelé par le code-behind de la vue après que l'utilisateur a
+    /// choisi un fichier (le sélecteur de fichiers Avalonia.Platform.Storage
+    /// est une dépendance de plateforme, elle n'a rien à faire ici — même
+    /// séparation que EnseignantsFicheView/EnseignantsFicheViewModel pour le
+    /// dépôt de documents).</summary>
+    public async Task DefinirPhotoAsync(string nomFichierOriginal, byte[] contenu)
+    {
+        PhotoErreur = null;
+        try
+        {
+            using var flux = new MemoryStream(contenu);
+            var nomFichier = await _servicePhoto.EnregistrerAsync(flux, nomFichierOriginal, CancellationToken.None);
+            PhotoNomFichier = nomFichier;
+            PhotoCheminApercu = _servicePhoto.ResoudreChemin(nomFichier);
+            MarquerModifie();
+        }
+        catch (PhotoInvalideException ex)
+        {
+            PhotoErreur = ex.Message;
+        }
+    }
+
+    /// <summary>Vide seulement si Prénom, Nom ET Téléphone sont tous vides —
+    /// TuteurRelationIndex (toujours 0 par défaut) ne compte jamais seul.</summary>
+    private bool BlocTuteurEstRempli() =>
+        !string.IsNullOrWhiteSpace(TuteurPrenom) || !string.IsNullOrWhiteSpace(TuteurNom) || !string.IsNullOrWhiteSpace(TuteurTel);
+
+    private static string TuteurRelationTexte(int index) => index switch
+    {
+        0 => "Père",
+        1 => "Mère",
+        2 => "Tuteur légal",
+        _ => "Autre",
+    };
+
+    [RelayCommand]
+    private void Annuler()
+    {
+        if (!EstEnvoiEnCours) NavigationDemandee?.Invoke(this, "eleves");
+    }
+
+    /// <summary>Appelé par le code-behind de la vue sur Breadcrumb.MaillonClique
+    /// (le maillon "Élèves", jamais le maillon courant "Nouvel élève").</summary>
+    public void RetournerVersListe()
+    {
+        if (!EstEnvoiEnCours) NavigationDemandee?.Invoke(this, "eleves");
+    }
+
     /// <summary>
     /// eleves-nouveau.html:372-389 (submit du formulaire) : vide toutes les
     /// erreurs, les recalcule champ par champ, puis appelle réellement
     /// POST /api/eleves si tout est valide. Seuls les champs que l'Api
-    /// accepte aujourd'hui (Matricule/Prenom/Nom/DateNaissance/Statut/Sexe)
-    /// sont validés et envoyés — LieuNaissance/Régime/EtablissementPrecedent/
-    /// Tuteur restent saisissables pour la fidélité de l'écran mais ne
-    /// bloquent jamais la soumission et ne partent jamais dans la requête.
+    /// accepte aujourd'hui (Matricule/Prenom/Nom/DateNaissance/Statut/Sexe/
+    /// LieuNaissance/EtablissementPrecedent/PhotoNomFichier) sont envoyés.
+    /// Le bloc Tuteur, optionnel, est orchestré APRÈS la création de
+    /// l'élève — voir la gestion d'erreur dédiée ci-dessous.
     /// </summary>
     [RelayCommand]
     private async Task Inscrire()
@@ -241,8 +350,25 @@ public partial class ElevesNouveauViewModel : ViewModelBase
         DateNaissanceErreur = DateNaissance is null ? "La date de naissance est obligatoire." : null;
         StatutErreur = StatutSelectionne is null ? "Choisissez un statut." : null;
 
+        var tuteurRempli = BlocTuteurEstRempli();
+        if (tuteurRempli)
+        {
+            TuteurPrenomErreur = string.IsNullOrWhiteSpace(TuteurPrenom) ? "Le prénom du tuteur est obligatoire dès qu'un champ tuteur est renseigné." : null;
+            TuteurNomErreur = string.IsNullOrWhiteSpace(TuteurNom) ? "Le nom du tuteur est obligatoire dès qu'un champ tuteur est renseigné." : null;
+            TuteurTelErreur = string.IsNullOrWhiteSpace(TuteurTel)
+                ? "Le téléphone du tuteur est obligatoire dès qu'un champ tuteur est renseigné."
+                : !FormatTelephone.IsMatch(TuteurTel) ? "Ce numéro de téléphone n'est pas valide." : null;
+        }
+        else
+        {
+            TuteurPrenomErreur = null;
+            TuteurNomErreur = null;
+            TuteurTelErreur = null;
+        }
+
         if (MatriculeErreur is not null || PrenomErreur is not null || NomErreur is not null
-            || DateNaissanceErreur is not null || StatutErreur is not null)
+            || DateNaissanceErreur is not null || StatutErreur is not null
+            || TuteurPrenomErreur is not null || TuteurNomErreur is not null || TuteurTelErreur is not null)
         {
             StatutFormulaire = "Corrigez les champs en rouge avant d’enregistrer";
             return;
@@ -257,45 +383,96 @@ public partial class ElevesNouveauViewModel : ViewModelBase
 
         EstEnvoiEnCours = true;
         StatutFormulaire = "Enregistrement…";
+        Guid eleveId;
         try
         {
-            var requete = new CreerEleveApiRequest(Matricule, Prenom, Nom, DateNaissance!.Value.Date, StatutSelectionne!.Id, sexe);
-            await _serviceEleves.CreerEleveAsync(requete, CancellationToken.None);
-
-            Matricule = string.Empty;
-            Prenom = string.Empty;
-            Nom = string.Empty;
-            DateNaissance = null;
-            LieuNaissance = string.Empty;
-            SexeIndex = -1;
-            RegimeIndex = 0;
-            StatutSelectionne = null;
-            EtablissementPrecedent = string.Empty;
-            TuteurNom = string.Empty;
-            TuteurRelationIndex = 0;
-            TuteurTel = string.Empty;
-            TuteurEmail = string.Empty;
-            StatutFormulaire = "Élève inscrit avec succès.";
+            var requete = new CreerEleveApiRequest(
+                Matricule, Prenom, Nom, DateNaissance!.Value.Date, StatutSelectionne!.Id, sexe,
+                string.IsNullOrWhiteSpace(LieuNaissance) ? null : LieuNaissance,
+                string.IsNullOrWhiteSpace(EtablissementPrecedent) ? null : EtablissementPrecedent,
+                PhotoNomFichier);
+            eleveId = await _serviceEleves.CreerEleveAsync(requete, CancellationToken.None);
         }
         catch (AppelApiEchoueException ex)
         {
             StatutFormulaire = ex.Message;
+            return;
         }
         catch (DomainException ex)
         {
             StatutFormulaire = ex.Message;
+            return;
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
             StatutFormulaire = TraducteurErreurs.VersMessageHumain(ex);
+            return;
         }
         catch (DbUpdateException)
         {
             StatutFormulaire = "Ce numéro matricule est déjà utilisé.";
+            return;
         }
         finally
         {
             EstEnvoiEnCours = false;
+        }
+
+        // L'élève est créé à partir d'ici : jamais revenir en arrière ni
+        // effacer cette confirmation, même si le tuteur échoue ensuite —
+        // sinon l'utilisateur, croyant que rien n'a été enregistré,
+        // soumettrait le même matricule une seconde fois.
+        Matricule = string.Empty;
+        Prenom = string.Empty;
+        Nom = string.Empty;
+        DateNaissance = null;
+        LieuNaissance = string.Empty;
+        SexeIndex = -1;
+        StatutSelectionne = null;
+        EtablissementPrecedent = string.Empty;
+        PhotoNomFichier = null;
+        PhotoCheminApercu = null;
+        PhotoErreur = null;
+
+        if (!tuteurRempli)
+        {
+            StatutFormulaire = "Élève inscrit avec succès.";
+            return;
+        }
+
+        try
+        {
+            var tuteurId = await _serviceTuteurs.CreerTuteurAsync(
+                new CreerTuteurApiRequest(
+                    TuteurPrenom, TuteurNom, TuteurTel,
+                    TuteurRelationTexte(TuteurRelationIndex),
+                    TelephoneSecondaire: null,
+                    TuteurEstPayeur),
+                CancellationToken.None);
+
+            await _serviceElevesTuteurs.CreerEleveTuteurAsync(
+                new CreerEleveTuteurApiRequest(eleveId, tuteurId, TuteurContactUrgence, OrdrePriorite: null),
+                CancellationToken.None);
+
+            TuteurPrenom = string.Empty;
+            TuteurNom = string.Empty;
+            TuteurRelationIndex = 0;
+            TuteurTel = string.Empty;
+            TuteurEstPayeur = false;
+            TuteurContactUrgence = false;
+            StatutFormulaire = "Élève inscrit avec succès.";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            StatutFormulaire = $"Élève inscrit avec succès. Le tuteur n'a pas pu être enregistré : {ex.Message} — ajoutez-le depuis la fiche de l'élève.";
+        }
+        catch (DomainException ex)
+        {
+            StatutFormulaire = $"Élève inscrit avec succès. Le tuteur n'a pas pu être enregistré : {ex.Message} — ajoutez-le depuis la fiche de l'élève.";
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            StatutFormulaire = $"Élève inscrit avec succès. Le tuteur n'a pas pu être enregistré : {TraducteurErreurs.VersMessageHumain(ex)} — ajoutez-le depuis la fiche de l'élève.";
         }
     }
 }
