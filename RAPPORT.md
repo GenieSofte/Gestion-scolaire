@@ -3329,3 +3329,126 @@ qui le proposent, masquage/démasquage vérifié logiquement contre les sources 
 - **Vérification interactive : non faite**, même réserve que tous les lots précédents de cette
   session.
 
+## 38. Unification de toute la solution sur .NET 10 (2026-10-01)
+
+### 38.1 Contexte et décision
+
+En testant manuellement, l'utilisateur a remarqué deux `TargetFramework` différents dans la
+sortie de `dotnet build` (`net8.0`/`net10.0`) et a demandé pourquoi, puis explicitement demandé
+d'unifier sur la version la plus récente (confirmé : SDK 10.0.112 installé, EF Core/ASP.NET Core
+10.0.12 déjà en cache local — .NET 10 est la LTS actuelle).
+
+Le clivage retrouvé était documenté et délibéré, pas un oubli :
+`COLLABORATEUR-DEMARRAGE.md` (écrit par Sidikou) décrivait explicitement "Frontend Avalonia
+UI/.NET 10, backend Clean Architecture .NET 8" comme l'état assumé du projet, avec une section
+dédiée ("Autre piste indépendante : vérifier la cible .NET du backend") notant que la question
+de repasser le backend en .NET 10 n'avait **jamais été tranchée**. Cette unification touche donc
+directement la zone exclusive de Sidikou (`Domain`/`Application`/`Infrastructure`/
+`Persistence.Commun`/`Api`), activement en plein milieu de son sous-projet 3 — point signalé
+explicitement à l'utilisateur avant d'agir (choix entre : agir maintenant et l'utilisateur
+prévient Sidikou lui-même / le prévenir via le journal avant d'agir / se limiter au Client déjà
+sur net10). L'utilisateur a choisi "j'agis maintenant, je gère la coordination avec Sidikou
+moi-même" — exécuté sur cette base, `COLLABORATEUR-DEMARRAGE.md` mis à jour pour refléter le
+nouvel état (sections 1/2/4), mais **aucune entrée ajoutée à sa section 7** ("Journal des
+commits (mis à jour à chaque commit sur mon côté)") : c'est son journal personnel, pas le mien à
+écrire dedans.
+
+### 38.2 Périmètre
+
+Tous les projets ciblant `net8.0` repassés en `net10.0` :
+
+- **Backend** : `GenieSoft.Domain`, `GenieSoft.Application`, `GenieSoft.Infrastructure`,
+  `GenieSoft.Persistence.Commun`, `GenieSoft.Api`.
+- **Client** : `GenieSoft.Client.Data`, `GenieSoft.Client.Data.Tests` (le Client Avalonia
+  lui-même, `Client`/`Client.Desktop`/`Client.Tests`, ainsi que les cibles mobiles
+  `Client.Android`/`Client.iOS`/`Client.Browser`, étaient déjà en `net10.0` — rien à faire là).
+- **Tests backend** (`tests/`, hors `src/`) : `GenieSoft.Domain.Tests`,
+  `GenieSoft.Application.Tests`, `GenieSoft.Infrastructure.Tests`,
+  `GenieSoft.Persistence.Commun.Tests`, `GenieSoft.Api.Tests`.
+- **Non touché, délibérément** : `GenieSoft.Contracts` reste `netstandard2.0` — ce n'est pas une
+  version "en retard", c'est une cible de compatibilité portable différente, et ses deux seuls
+  consommateurs (`Application`, `Client.Data`) passent tous les deux en `net10.0` de toute façon
+  (netstandard2.0 reste consommable depuis net10.0 sans aucun problème).
+
+Packages liés à l'exécution bumpés de la lignée 8.0.x vers la dernière version stable 10.x
+(vérifiée sur l'API NuGet, pas devinée) : `Microsoft.EntityFrameworkCore{,.Design,.Relational,
+.Sqlite.Core,.InMemory}` (10.0.12), `Microsoft.Extensions.Identity.Core`/`Options.
+ConfigurationExtensions`/`Logging.Abstractions`/`Caching.Memory` (10.0.12),
+`Microsoft.AspNetCore.Authentication.JwtBearer`/`DataProtection.Extensions`/`Mvc.Testing`
+(10.0.12), `Npgsql.EntityFrameworkCore.PostgreSQL` (10.0.3 — Npgsql ne suit pas exactement le
+numéro de patch d'EF Core), `System.IdentityModel.Tokens.Jwt` (8.23.0), `Swashbuckle.AspNetCore`
+(6.7.3 → 10.2.3). Packages de test non liés au runtime (`xunit` 2.5.3, `Moq`, `coverlet.collector`,
+`Testcontainers.PostgreSql`, `Microsoft.NET.Test.Sdk` 17.8.0) laissés tels quels — fonctionnent
+sans changement sur net10, et les migrer vers xunit.v3 (comme `Client.Tests`) est un chantier
+séparé, non demandé.
+
+### 38.3 Cassure réelle rencontrée : Swashbuckle.AspNetCore 10.x / Microsoft.OpenApi 2.x
+
+Seule vraie cassure de code (pas juste un numéro de version) : Swashbuckle.AspNetCore 10.x
+dépend de Microsoft.OpenApi 2.x, qui a déplacé tous les types (`OpenApiInfo`,
+`OpenApiSecurityScheme`, `SecuritySchemeType`, `ParameterLocation`, `ReferenceType`...) du
+namespace `Microsoft.OpenApi.Models` vers `Microsoft.OpenApi` directement — confirmé par
+décompilation (`ilspycmd`, déjà installé) plutôt que supposé. Deux changements réels dans
+`GenieSoft.Api/Program.cs` :
+
+- `using Microsoft.OpenApi.Models;` → `using Microsoft.OpenApi;`.
+- La clé d'un `OpenApiSecurityRequirement` n'est plus un `OpenApiSecurityScheme` muni d'un
+  `Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }`,
+  mais directement un `OpenApiSecuritySchemeReference("Bearer", doc)` (vérifié par
+  décompilation du constructeur). `SwaggerGenOptionsExtensions.AddSecurityRequirement` a aussi
+  changé de signature : il attend désormais une fabrique
+  `Func<OpenApiDocument, OpenApiSecurityRequirement>` plutôt qu'un objet déjà construit
+  (résolution tardive contre le document hôte), d'où le `doc =>` ajouté.
+
+Diagnostiqué par 3 itérations de build successives (chaque erreur de compilation a guidé la
+suivante), jamais par supposition — chaque étape vérifiée par décompilation réelle du type ou de
+la méthode en cause plutôt que par recherche de blog/changelog.
+
+### 38.4 Autres ajustements
+
+- `Directory.Packages.props` (`src/GenieSoft.Client/`) : versions centrales bumpées, commentaires
+  expliquant l'ancien clivage 8/10 (`Microsoft.EntityFrameworkCore.Sqlite.Core` etc.) corrigés
+  pour refléter l'unification — y compris le commentaire sur `Microsoft.Extensions.Caching.Memory`
+  (épinglage à l'origine pour corriger NU1903/GHSA-qj66-m88j-hmgj spécifique à la lignée 8.0.x,
+  déjà résolu en amont dans la lignée 10.x, gardé épinglé par cohérence plutôt que retiré).
+- Migrations EF Core existantes (`src/GenieSoft.Infrastructure/Persistence/Migrations/*.Designer.cs`,
+  `GenieSoftDbContextModelSnapshot.cs`) **non touchées** : leur annotation `ProductVersion`
+  ("8.0.8") est un simple horodatage informatif de la version d'EF Core qui a produit chaque
+  migration, jamais vérifié/appliqué au runtime — les régénérer à la main n'aurait eu aucun
+  effet et aurait ajouté du bruit dans des fichiers générés que Sidikou régénère normalement via
+  `dotnet ef migrations add`.
+- Avertissement NuGet préexistant, sans rapport (`SSH.NET` 2023.0.0, NU1903, dépendance
+  transitive de `Testcontainers.PostgreSql`) : apparu pendant la restauration de plusieurs
+  projets touchés par ce lot, mais déjà présent avant — non corrigé, hors périmètre.
+
+### 38.5 Résultat des tests — intégralité de la solution
+
+Chaque projet rebuild individuellement avant son passage de tests (conflits de verrou de
+fichier `obj/` transitoires rencontrés et résolus par `dotnet build-server shutdown` +
+nouvelle tentative — processus MSBuild résiduel, pas une vraie régression) :
+
+- `GenieSoft.Domain.Tests` : 624/624.
+- `GenieSoft.Application.Tests` : 349/349.
+- `GenieSoft.Persistence.Commun.Tests` : 3/3.
+- `GenieSoft.Infrastructure.Tests` (Testcontainers PostgreSQL réel) : 46/46.
+- `GenieSoft.Api.Tests` (Testcontainers PostgreSQL réel) : 69/69.
+- `GenieSoft.Client.Tests` : 557/559 (1 ignoré préexistant + le même test flaky qu'au §37.5,
+  `PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide`, encore pire sous la
+  charge machine de cette session : 3735 ms contre un seuil de 500 ms — confirmé sans rapport
+  avec ce lot).
+- `GenieSoft.Client.Data.Tests` : 168/168.
+
+Build complet de `GenieSoft.Client.Desktop` également vérifié (0 erreur, 0 avertissement) —
+l'exécutable que l'utilisateur lance avec `dotnet run`.
+
+### 38.6 État final
+
+Toute la solution (hors `GenieSoft.Contracts`, délibérément `netstandard2.0`) cible désormais
+`net10.0` avec des versions de packages cohérentes. `COLLABORATEUR-DEMARRAGE.md` mis à jour
+(sections 1, 2, et la piste "cible .NET du backend" marquée tranchée) pour que Sidikou retrouve
+un état exact à sa prochaine lecture — mais c'est l'utilisateur, pas ce rapport, qui l'en
+informe directement.
+
+- **Vérification interactive : non faite** (le Desktop build mais n'a pas été relancé à l'écran
+  dans cette session) — même réserve que tous les lots précédents.
+

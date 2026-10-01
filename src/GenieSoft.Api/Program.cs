@@ -6,7 +6,7 @@ using GenieSoft.Infrastructure;
 using GenieSoft.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -63,15 +63,17 @@ builder.Services.AddSwaggerGen(options =>
         Description = "Jeton JWT obtenu via POST /api/auth/login (sans le préfixe \"Bearer \")."
     });
 
-    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    // Microsoft.OpenApi 2.x / Swashbuckle 10.x (RAPPORT.md §38, unification
+    // net10) : la clé de OpenApiSecurityRequirement est désormais une
+    // OpenApiSecuritySchemeReference (plus un OpenApiSecurityScheme muni
+    // d'un Reference — plus besoin de ReferenceType/OpenApiReference, le
+    // constructeur prend l'id directement), et AddSecurityRequirement
+    // attend une fabrique Func<OpenApiDocument, OpenApiSecurityRequirement>
+    // plutôt qu'un objet déjà construit (résolution tardive contre le
+    // document hôte).
+    options.AddSecurityRequirement(doc => new OpenApiSecurityRequirement
     {
-        {
-            new OpenApiSecurityScheme
-            {
-                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
-            },
-            Array.Empty<string>()
-        }
+        { new OpenApiSecuritySchemeReference("Bearer", doc), [] }
     });
 
     var xmlFile = $"{System.Reflection.Assembly.GetExecutingAssembly().GetName().Name}.xml";

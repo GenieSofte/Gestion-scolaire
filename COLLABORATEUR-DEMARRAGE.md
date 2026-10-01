@@ -14,21 +14,21 @@ en entier avant d'écrire la moindre ligne de code : il t'évitera de refaire
 des erreurs déjà identifiées (SDK .NET, conventions de test, etc.).
 
 Résumé ultra-rapide de GenieSoft : SIS/ERP scolaire offline-first pour le
-Niger. Frontend Avalonia UI/.NET 10, backend Clean Architecture .NET 8
-(Domain/Application/Infrastructure/Api), EF Core + PostgreSQL. Le client
-doit pouvoir fonctionner sans réseau continu — c'est pour ça qu'il y a un
-mécanisme de synchronisation entre une base locale SQLite et le serveur.
+Niger. Frontend Avalonia UI et backend Clean Architecture
+(Domain/Application/Infrastructure/Api) unifiés sur .NET 10 depuis le
+2026-10-01 (RAPPORT.md §38 — avant ça, le backend était sur .NET 8), EF Core
++ PostgreSQL. Le client doit pouvoir fonctionner sans réseau continu — c'est
+pour ça qu'il y a un mécanisme de synchronisation entre une base locale
+SQLite et le serveur.
 
 ## 2. Mise en route locale
 
 Aucun README n'existe encore pour ça — voici les étapes concrètes pour
 avoir le projet qui tourne chez toi, dans l'ordre.
 
-**Prérequis** : SDK .NET 10 installé. Si tu as aussi une version plus
-ancienne du SDK sur ta machine, vérifie avec `dotnet --version` lequel est
-résolu par défaut — les projets `net10.0` (le client Avalonia) ont besoin
-du SDK 10, les projets `net8.0` (tout le backend) fonctionnent avec les
-deux.
+**Prérequis** : SDK .NET 10 installé. Tous les projets de la solution
+ciblent `net10.0` depuis le 2026-10-01 (RAPPORT.md §38) — plus de mélange
+8/10, le SDK 10 seul suffit désormais partout.
 
 1. **PostgreSQL** — `docker compose up -d` à la racine du dépôt (ou
    `docker-compose up -d` selon ta version de Docker). Le
@@ -400,13 +400,18 @@ client), pas un simple câblage.
 Ignore `GalerieTokensViewModel.cs` et `PrimitivesGraphiquesDemoViewModel.cs`
 — ce sont des démos internes du design system, pas des écrans métier.
 
-### Autre piste indépendante : vérifier la cible .NET du backend
+### Cible .NET du backend — TRANCHÉ ET FAIT (2026-10-01)
 
-Le backend a été entièrement refait par toi en .NET 8, alors que le client
-Avalonia cible .NET 10. Le document d'état note que ce point n'a jamais été
-tranché explicitement (repasser le backend en .NET 10, ou rester en .NET 8
-délibérément). Une vérification + décision documentée serait utile et ne
-touche aucun fichier du travail en cours sur l'étape 6.
+Ce point, resté en suspens, est maintenant réglé : tout le backend
+(Domain/Application/Infrastructure/Persistence.Commun/Api) et
+Client.Data/.Tests sont repassés en `net10.0`, EF Core/ASP.NET Core/Npgsql
+bumpés en version 10.x — plus de mélange 8/10 dans toute la solution.
+Détail complet (fichiers touchés, cassure OpenApi/Swashbuckle 10.x
+corrigée, résultats de test) dans RAPPORT.md §38. Décidé et exécuté côté
+Claude/utilisateur sans attendre un accord préalable de ta part — voir le
+§38 pour vérifier qu'aucune collision réelle n'affecte ton travail en
+cours sur l'étape 6 (aucune n'a été trouvée : les 5 projets backend
+compilent et leurs suites de tests passent intégralement après migration).
 
 ### Stretch goal : étape 7 (écran "Conflits à résoudre")
 

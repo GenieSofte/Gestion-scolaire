@@ -18,8 +18,8 @@
         <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 
         <!-- Conteneur DI côté client (RAPPORT.md §10.2) : version alignée sur
-             net10.0 (TFM de GenieSoft.Client), pas 8.0.x comme les paquets
-             EF Core de GenieSoft.Client.Data qui ciblent net8.0. -->
+             net10.0 (TFM de GenieSoft.Client, et de tout le reste de la
+             solution depuis RAPPORT.md §38). -->
         <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
 
         <PackageVersion Include="Xamarin.AndroidX.Core.SplashScreen" Version="1.0.1.15" />
@@ -34,19 +34,18 @@
         <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.1.2" />
         <PackageVersion Include="Avalonia.Skia" Version="12.1.2" />
 
-        <!-- GenieSoft.Client.Data : cible net8.0 (pas net10.0) pour rester
-             sur la même famille EF Core que GenieSoft.Persistence.Commun,
-             qu'il référence — voir la feuille de route de synchronisation,
-             étape 2. -->
+        <!-- GenieSoft.Client.Data : unifié sur net10.0 avec le reste de la
+             solution (RAPPORT.md §38) — cible désormais la même famille EF
+             Core 10.x que GenieSoft.Persistence.Commun, qu'il référence. -->
         <!-- .Sqlite.Core (pas .Sqlite) : la version complète force
              SQLitePCLRaw.bundle_e_sqlite3 (fournisseur natif non chiffrant,
              vulnérable en 2.1.6 — GHSA-2m69-gcr7-jv3q) comme dépendance
              transitive. .Core laisse le choix du fournisseur natif — voir
              SQLitePCLRaw.bundle_e_sqlcipher ci-dessous (RAPPORT.md §28,
              chiffrement au repos de la base locale). -->
-        <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="8.0.8" />
-        <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.8" />
-        <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="8.0.8" />
+        <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="10.0.12" />
+        <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12" />
+        <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.12" />
 
         <!-- Chiffrement au repos de la base locale SQLite (RAPPORT.md §28,
              §10.1 de la recommandation transverse) : fournisseur natif
@@ -58,21 +57,21 @@
         <!-- .Extensions (pas seulement .DataProtection) : porte la factory
              statique DataProtectionProvider.Create(DirectoryInfo), pour un
              usage hors hébergement ASP.NET Core / sans conteneur DI. -->
-        <PackageVersion Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="8.0.31" />
+        <PackageVersion Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="10.0.12" />
 
-        <!-- Corrige NU1903 (GHSA-qj66-m88j-hmgj, déni de service par
-             croissance mémoire non bornée) — dépendance transitive de
-             Microsoft.EntityFrameworkCore.Relational 8.0.8, seul le patch
-             8.0.1 existe dans la lignée 8.0.x. Épinglé explicitement via
-             une référence directe dans GenieSoft.Client.Data.csproj (la
-             version centrale seule ne force pas une dépendance
-             transitive). -->
-        <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="8.0.1" />
+        <!-- Corrigeait à l'origine NU1903 (GHSA-qj66-m88j-hmgj, déni de
+             service par croissance mémoire non bornée), alors spécifique à
+             la lignée EF Core 8.0.x — corrigé en amont depuis dans la
+             lignée 10.x, mais gardé épinglé explicitement par cohérence
+             avec le reste des versions ci-dessus (même raison : une
+             dépendance transitive n'est pas forcée par la seule présence
+             d'une PackageVersion centrale). -->
+        <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.12" />
 
-        <!-- Preuve bout-en-bout (GenieSoft.Client.Data.Tests) : mêmes
-             versions que tests/GenieSoft.Api.Tests, pas 10.0.12 comme le
-             plan l'écrivait — GenieSoft.Api reste net8.0. -->
-        <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.8" />
+        <!-- Preuve bout-en-bout (GenieSoft.Client.Data.Tests) : même
+             version que tests/GenieSoft.Api.Tests — GenieSoft.Api est
+             maintenant net10.0 aussi (RAPPORT.md §38). -->
+        <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.12" />
         <PackageVersion Include="Testcontainers.PostgreSql" Version="3.10.0" />
     </ItemGroup>
 </Project>
