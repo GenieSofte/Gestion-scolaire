@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Parametres;
 
@@ -139,6 +140,17 @@ public partial class ParametresFraisViewModel : ViewModelBase
         }
         catch (AppelApiEchoueException ex)
         {
+            ErreurGrilleTarifaire = ex.Message;
+        }
+        catch (DomainException ex)
+        {
+            // Corrige un trou du même genre que le bug "coefficient en
+            // double" (2026-10-01, ViewModels/Matieres/MatieresFicheViewModel) :
+            // ServiceGrillesTarifairesLocal.CreerGrilleTarifaireAsync lève
+            // DomainException pour un doublon (type de frais + période +
+            // secteur + type d'enseignement), jamais AppelApiEchoueException
+            // — ce catch manquait, trouvé en balayant le projet pour la même
+            // classe de bug après le correctif des coefficients.
             ErreurGrilleTarifaire = ex.Message;
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
