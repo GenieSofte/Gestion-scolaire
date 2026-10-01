@@ -3584,6 +3584,49 @@ l'utilisateur, avec synchro de nom de fichier seulement). `COLLABORATEUR-DEMARRA
 zone de Sidikou (Domain/Application/Infrastructure/Persistence.Commun/Api) — même arrangement que
 pour §38 : c'est l'utilisateur qui gère la coordination avec Sidikou, pas ce rapport.
 
-- **Vérification interactive : non faite** (écran non rouvert manuellement dans cette session) —
-  même réserve que tous les lots précédents.
+### 39.8 Correctif post-push : crash à l'ouverture de l'écran (2026-10-01)
+
+L'utilisateur a lancé l'application desktop (`dotnet run --project
+src/GenieSoft.Client/GenieSoft.Client.Desktop`) et cliqué "Nouvel élève" — exactement la
+vérification interactive que §39.7 signalait comme non faite — et obtenu un plantage immédiat :
+`NullReferenceException` dans `ElevesNouveauView..ctor()` à la ligne qui abonnait
+`FilArianeControle.MaillonClique`.
+
+**Cause racine** (confirmée par décompilation du type compilé, `ilspycmd`, pas supposée) : cet
+écran est le premier de tout le projet à poser un `x:Name` sur un contrôle ET à accéder au champ
+généré depuis le code-behind (vérifié par un grep exhaustif sur les ~60 autres `.axaml`/`.axaml.cs`
+du Client — aucun autre ne fait les deux). Le paquet `Avalonia.Generators.NameGenerator` génère
+le champ `FilArianeControle` ET une surcharge `InitializeComponent(bool loadXaml = true)` qui le
+remplit via `FindNameScope().Find<Breadcrumb>(...)`. Mais **tous** les écrans du projet (y compris
+celui-ci, par convention établie depuis le début) définissent leur propre
+`InitializeComponent()` **sans paramètre**, qui appelle directement
+`AvaloniaXamlLoader.Load(this)` — et c'est cette surcharge-ci que le compilateur résout pour
+l'appel non paramétré du constructeur (plus spécifique qu'une surcharge à paramètre par défaut).
+La surcharge du générateur, seule à remplir le champ, ne s'exécutait donc jamais : `null` au
+moment de l'abonnement à l'évènement.
+
+**Correctif** : remplacer l'accès direct au champ généré par
+`this.FindControl<Breadcrumb>("FilArianeControle")`, appelé après `InitializeComponent()` — le
+`NameScope` est déjà enregistré pendant `AvaloniaXamlLoader.Load(this)` (l'enregistrement a lieu
+dans le code XAML compilé lui-même, pas dans la surcharge du générateur), donc `FindControl` le
+retrouve correctement sans dépendre du tout du mécanisme de champ du générateur.
+
+**Test de régression ajouté** (`ElevesNouveauViewTests.cs`, `[AvaloniaFact]`) : construit
+réellement la Vue (ce qu'aucun test existant ne faisait — tous testaient le ViewModel seul,
+jamais la construction de la Vue elle-même, donc ce plantage n'avait aucune chance d'être détecté
+avant une vérification manuelle), puis simule un vrai clic pointeur (`Window.MouseDown`/`MouseUp`,
+coordonnées calculées via `TranslatePoint`) sur le maillon "Élèves" du fil d'Ariane et vérifie que
+`NavigationDemandee` se déclenche avec la bonne clé. **Vérifié comme détectant réellement la
+régression** : remis temporairement l'ancien code en place (`git stash`) avant d'écrire le
+correctif → le test échoue avec exactement la même `NullReferenceException` ; correctif restauré
+→ le test passe.
+
+Suite complète relancée après correctif + fusion entretemps des 2 commits de Sidikou (grilles
+tarifaires, doublon coefficient, sans rapport) : `GenieSoft.Client.Tests` 572/573 (1 ignoré
+préexistant).
+
+- **Vérification interactive** : partiellement faite — l'utilisateur a lui-même déclenché et
+  signalé le plantage en ouvrant l'écran, ce qui constitue la toute première vérification
+  interactive réelle de ce lot. Le flux complet du formulaire (remplissage, upload photo réel,
+  soumission) reste non vérifié interactivement au-delà de cette ouverture d'écran.
 

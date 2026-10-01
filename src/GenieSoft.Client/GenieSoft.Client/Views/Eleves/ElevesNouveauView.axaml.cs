@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
+using GenieSoft.Client.Controls;
 using GenieSoft.Client.ViewModels.Eleves;
 
 namespace GenieSoft.Client.Views.Eleves;
@@ -16,10 +17,21 @@ public partial class ElevesNouveauView : UserControl
     public ElevesNouveauView()
     {
         InitializeComponent();
-        FilArianeControle.MaillonClique += (_, _) =>
+
+        // Le champ "FilArianeControle" généré par Avalonia.Generators.NameGenerator
+        // n'est jamais rempli : sa surcharge InitializeComponent(bool loadXaml = true)
+        // est celle qui l'affecte, mais InitializeComponent() ci-dessous (même
+        // convention que tous les autres écrans, appel direct à
+        // AvaloniaXamlLoader.Load) est la surcharge résolue par le compilateur.
+        // L'enregistrement NameScope a bien lieu pendant Load, donc FindControl
+        // le retrouve.
+        if (this.FindControl<Breadcrumb>("FilArianeControle") is { } filAriane)
         {
-            if (DataContext is ElevesNouveauViewModel viewModel) viewModel.RetournerVersListe();
-        };
+            filAriane.MaillonClique += (_, _) =>
+            {
+                if (DataContext is ElevesNouveauViewModel viewModel) viewModel.RetournerVersListe();
+            };
+        }
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
