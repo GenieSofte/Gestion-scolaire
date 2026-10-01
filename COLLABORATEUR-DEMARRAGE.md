@@ -470,6 +470,26 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-01** (`2cac87d`, branche `garde-fou-assigner-frais-sans-inscription`,
+  base `integration/fusion-2026-09-22` @ `8d754f5`) — Pas un bug signalé,
+  une question de l'utilisateur après avoir remarqué qu'on peut assigner des
+  frais ou enregistrer un paiement à un élève jamais inscrit dans aucune
+  classe : « est-ce que c'est une bonne chose ? ». Vérifié dans le code
+  (`CreerEcheancierHandler`, serveur) : confirmé, aucune vérification
+  d'inscription, délibérément — un échéancier reste légitime sans
+  inscription (acompte de préinscription, solde d'une année précédente), un
+  blocage serait trop rigide. Décision (avec l'utilisateur) : garde-fou non
+  bloquant plutôt que validation stricte. `AssignerFraisViewModel` reçoit la
+  liste des inscriptions déjà chargée par `FinancesViewModel` (aucun appel
+  réseau de plus) et affiche un `Banner` "warn" (même idiome que le "Cet
+  élève n'a aucun frais assigné" d'`EnregistrerPaiementViewModel`) quand
+  l'élève choisi n'a aucune inscription — jamais bloquant pour
+  `AssignerCommand`. `EnregistrerPaiementViewModel` n'a pas eu besoin du
+  même traitement : il exige déjà un échéancier au solde non nul, donc le
+  seul chemin réel vers "payer sans inscription" passe par un échéancier
+  créé sans inscription en premier lieu — exactement le point couvert ici.
+  `Client.Tests` : 15/15.
+
 - **2026-10-01** (`9c01590`, branche `fix-colonnes-manquantes-migration`,
   base `integration/fusion-2026-09-22` @ `040d11c`, **PAS `main`**) — Bug
   signalé par l'utilisateur : « je ne vois plus aucun élève », liste vide
