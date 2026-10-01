@@ -80,13 +80,23 @@ public class EnregistrerPaiementViewModelTests
     [Fact]
     public void ChangerEleve_vers_un_eleve_sans_echeancier_vide_le_texte_de_solde()
     {
-        var vm = CreerViewModel(null, new FakePaiementRepository(), out _);
+        // Part explicitement d'un élève AVEC échéancier (pas null) : la
+        // revue de 0731678 a releve que partir de null ne prouve rien (le
+        // setter CommunityToolkit no-op sur null -> null, donc
+        // OnEcheancierSelectionneChanged ne se declenche jamais) -- ce
+        // depart exerce reellement le chemin de nettoyage de Montant/
+        // TexteSoldeEcheancierSelectionne quand on bascule vers un eleve
+        // sans rien a payer.
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _);
+        Assert.Equal(40000m, vm.Montant);
+        Assert.NotEqual(string.Empty, vm.TexteSoldeEcheancierSelectionne);
 
         vm.EleveSelectionne = EleveSansEcheancier;
 
         Assert.True(vm.AucunEcheancier);
         Assert.Empty(vm.EcheanciersDisponibles);
         Assert.Null(vm.EcheancierSelectionne);
+        Assert.Null(vm.Montant);
         Assert.Equal(string.Empty, vm.TexteSoldeEcheancierSelectionne);
     }
 
