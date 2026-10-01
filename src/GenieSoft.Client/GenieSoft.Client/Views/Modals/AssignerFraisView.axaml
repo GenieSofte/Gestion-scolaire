@@ -55,6 +55,18 @@
         </ComboBox>
       </controls:Field>
 
+      <!-- Non bloquant : un échéancier reste légitime sans inscription
+           (acompte de préinscription, solde d'une année précédente) — on
+           avertit plutôt que bloquer. -->
+      <controls:Banner Classes="warn"
+                        IsVisible="{Binding AvertissementEleveNonInscrit, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding AvertissementEleveNonInscrit}">
+        <controls:Banner.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Banner.Margin>
+      </controls:Banner>
+
       <!-- Grid statique 2 colonnes (corrigé le 2026-09-21, bug remonté par
            l'utilisateur — "modal bizarre") : voir le commentaire détaillé
            dans ModifierClasseView.axaml — Classes="form-grid" mesurait la

@@ -23,6 +23,7 @@ namespace GenieSoft.Client.ViewModels.Modals;
 public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
 {
     private readonly bool _eleveVerrouille;
+    private readonly IReadOnlyList<InscriptionApiDto> _inscriptions;
     private readonly ITypeFraisRepository _serviceTypesFrais;
     private readonly IPeriodeFraisRepository _servicePeriodesFrais;
     private readonly IEcheancierRepository _serviceEcheanciers;
@@ -34,6 +35,20 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
 
     [ObservableProperty]
     public partial string? ErreurEleve { get; set; }
+
+    /// <summary>Non bloquant (contrairement à <see cref="ErreurEleve"/>) :
+    /// signale qu'assigner des frais à cet élève est possible mais inhabituel
+    /// — aucune inscription n'existe pour lui, dans aucune classe ni année.
+    /// Un échéancier reste légitime sans inscription (acompte de
+    /// préinscription, solde d'une année précédente) : on avertit plutôt que
+    /// bloquer.</summary>
+    [ObservableProperty]
+    public partial string? AvertissementEleveNonInscrit { get; set; }
+
+    partial void OnEleveSelectionneChanged(EleveApiDto? value) =>
+        AvertissementEleveNonInscrit = value is not null && !_inscriptions.Any(i => i.EleveId == value.Id)
+            ? "Cet élève n'a aucune inscription enregistrée — vérifiez qu'il s'agit bien de l'élève concerné avant de continuer."
+            : null;
 
     public bool EleveModifiable => !_eleveVerrouille;
 
@@ -81,11 +96,12 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     public partial string? MessageErreur { get; set; }
 
     public AssignerFraisViewModel(
-        EleveApiDto? eleveInitial, IReadOnlyList<EleveApiDto> elevesDisponibles,
+        EleveApiDto? eleveInitial, IReadOnlyList<EleveApiDto> elevesDisponibles, IReadOnlyList<InscriptionApiDto> inscriptions,
         IReadOnlyList<TypeFraisApiDto> typesFrais, IReadOnlyList<PeriodeFraisApiDto> periodesFrais,
         ITypeFraisRepository serviceTypesFrais, IPeriodeFraisRepository servicePeriodesFrais, IEcheancierRepository serviceEcheanciers)
     {
         _eleveVerrouille = eleveInitial is not null;
+        _inscriptions = inscriptions;
         _serviceTypesFrais = serviceTypesFrais;
         _servicePeriodesFrais = servicePeriodesFrais;
         _serviceEcheanciers = serviceEcheanciers;

@@ -411,7 +411,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     private async Task OuvrirModaleAssignerFraisAsync(EleveApiDto? eleveInitial)
     {
         var vm = new AssignerFraisViewModel(
-            eleveInitial, _eleves, _typesFrais, _periodesFrais, _serviceTypesFrais, _servicePeriodesFrais, _serviceEcheanciers);
+            eleveInitial, _eleves, _inscriptions, _typesFrais, _periodesFrais, _serviceTypesFrais, _servicePeriodesFrais, _serviceEcheanciers);
         var assigne = await ServiceModal.Instance.OuvrirAsync(vm);
         _typesFrais = vm.TypesDisponibles;
         _periodesFrais = vm.PeriodesDisponibles;
