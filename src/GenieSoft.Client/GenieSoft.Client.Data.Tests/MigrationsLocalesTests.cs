@@ -501,4 +501,84 @@ public class MigrationsLocalesTests
         }
         finally { Nettoyer(chemin); }
     }
+
+    private const string TablesEleveEtStatutElevaAnciennes = """
+        CREATE TABLE "statut_eleve" (
+            "statut_eleve_id" TEXT NOT NULL PRIMARY KEY,
+            "code" TEXT NOT NULL,
+            "libelle" TEXT NOT NULL,
+            "systeme" INTEGER NOT NULL,
+            "etablissement_id" TEXT NULL
+        );
+        CREATE TABLE "eleve" (
+            "eleve_id" TEXT NOT NULL PRIMARY KEY,
+            "statut_eleve_id" TEXT NOT NULL
+        );
+        """;
+
+    /// <summary>
+    /// RAPPORT.md §39.8 : une base locale créée avant ce lot n'a ni les 3
+    /// nouvelles colonnes d'Eleve, ni compte_comme_actif sur StatutEleve, ni
+    /// l'index unique (etablissement_id, code) — EnsureCreated() ne modifie
+    /// jamais un fichier existant. Sans l'étape 8, toute requête EF sur
+    /// "statut_eleve" (qui projette systématiquement compte_comme_actif)
+    /// échouait avec "no such column", laissant le menu Statut de l'écran
+    /// "Nouvel élève" silencieusement vide (bug réel signalé après le push
+    /// de ce lot).
+    /// </summary>
+    [Fact]
+    public void Base_ancienne_recoit_les_colonnes_eleve_et_statut_eleve_et_lindex_unique()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            CreerBaseAncienne(chemin);
+            ExecuterBrut(chemin, TablesEleveEtStatutElevaAnciennes);
+            ExecuterBrut(chemin, "PRAGMA user_version = 7");
+
+            AppliquerSurFichier(chemin);
+
+            Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
+            Assert.Equal(1, CompterColonne(chemin, "eleve", "etablissement_precedent"));
+            Assert.Equal(1, CompterColonne(chemin, "eleve", "photo_nom_fichier"));
+            Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
+            Assert.Equal(1, Scalaire<int>(chemin,
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'IX_statut_eleve_etablissement_id_code'"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>
+    /// Une base locale peut déjà porter, depuis avant ce correctif, deux
+    /// statuts (etablissement_id, code) en double — exactement le défaut
+    /// d'origine que l'index unique corrige (RAPPORT.md §39.2). La création
+    /// de cet index échoue alors (contrainte violée dès la création) ; ce
+    /// doit rester tolérable : les autres colonnes sont tout de même
+    /// ajoutées et l'application démarre normalement plutôt que de planter
+    /// à chaque ouverture.
+    /// </summary>
+    [Fact]
+    public void Base_ancienne_avec_doublons_statut_eleve_ne_leve_pas_et_recoit_les_autres_colonnes()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            CreerBaseAncienne(chemin);
+            ExecuterBrut(chemin, TablesEleveEtStatutElevaAnciennes);
+            ExecuterBrut(chemin, """
+                INSERT INTO "statut_eleve" VALUES ('55555555-5555-5555-5555-555555555555','ACTIF','Actif',0,'66666666-6666-6666-6666-666666666666');
+                INSERT INTO "statut_eleve" VALUES ('77777777-7777-7777-7777-777777777777','ACTIF','Actif (doublon)',0,'66666666-6666-6666-6666-666666666666');
+                """);
+            ExecuterBrut(chemin, "PRAGMA user_version = 7");
+
+            var ex = Record.Exception(() => AppliquerSurFichier(chemin));
+
+            Assert.Null(ex);
+            Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
+            Assert.Equal(2, Scalaire<int>(chemin, "SELECT COUNT(*) FROM statut_eleve"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
 }

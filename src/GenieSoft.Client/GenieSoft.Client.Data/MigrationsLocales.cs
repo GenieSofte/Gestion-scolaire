@@ -27,6 +27,7 @@ public static class MigrationsLocales
         (5, Etape5),
         (6, Etape6),
         (7, Etape7),
+        (8, Etape8),
     };
 
     public static int DerniereVersion => Etapes[^1].Version;
@@ -174,6 +175,55 @@ public static class MigrationsLocales
     {
         CreerTableSiAbsente(cx, scriptCreation, "session_examen");
         CreerTableSiAbsente(cx, scriptCreation, "candidat_examen");
+    }
+
+    /// <summary>RAPPORT.md §39 : Eleve gagne 3 colonnes (lieu de naissance,
+    /// établissement précédent, photo) et StatutEleve gagne
+    /// compte_comme_actif + un index unique (etablissement_id, code) qui
+    /// remplace l'ancien index simple sur etablissement_id — une base locale
+    /// créée avant cette étape n'a aucune des deux (EnsureCreated() ne
+    /// modifie jamais un fichier existant). Sans ce rattrapage, toute requête
+    /// EF sur "statut_eleve" (qui projette systématiquement
+    /// compte_comme_actif) échoue avec "no such column" — exception qui ne
+    /// remonte nulle part puisque ElevesNouveauViewModel appelle
+    /// ChargerStatutsAsync() sans l'attendre (tâche jetée, "_ ="), d'où un
+    /// menu Statut silencieusement vide plutôt qu'un plantage visible.</summary>
+    private static void Etape8(DbConnection cx, string scriptCreation)
+    {
+        // Même garde qu'Etape2 : une base sans ces tables (pas encore créées,
+        // ou représentant un état antérieur à leur introduction) sera
+        // complète à sa création — AjouterColonneSiAbsente suppose la table
+        // existante et échouerait sinon avec "no such table".
+        var eleveExiste = Convert.ToInt64(Scalaire(cx,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'eleve' COLLATE NOCASE")) > 0;
+        if (eleveExiste)
+        {
+            AjouterColonneSiAbsente(cx, "eleve", "lieu_naissance", "TEXT NULL");
+            AjouterColonneSiAbsente(cx, "eleve", "etablissement_precedent", "TEXT NULL");
+            AjouterColonneSiAbsente(cx, "eleve", "photo_nom_fichier", "TEXT NULL");
+        }
+
+        var statutEleveExiste = Convert.ToInt64(Scalaire(cx,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'statut_eleve' COLLATE NOCASE")) > 0;
+        if (statutEleveExiste)
+        {
+            AjouterColonneSiAbsente(cx, "statut_eleve", "compte_comme_actif", "INTEGER NOT NULL DEFAULT 1");
+
+            Executer(cx, "DROP INDEX IF EXISTS \"IX_statut_eleve_etablissement_id\"");
+            try
+            {
+                Executer(cx, "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_statut_eleve_etablissement_id_code\" ON \"statut_eleve\" (\"etablissement_id\", \"code\")");
+            }
+            catch (DbException)
+            {
+                // Une base locale peut déjà porter, depuis avant ce correctif,
+                // des doublons (etablissement_id, code) — exactement le défaut
+                // d'origine que cet index corrige. L'unicité réelle est de toute
+                // façon appliquée côté serveur (409 générique,
+                // GestionnaireExceptionsGlobalMiddleware) : on ne bloque pas le
+                // démarrage de l'application pour un doublon local préexistant.
+            }
+        }
     }
 
     /// <summary>Rejoue, pour UNE table donnée, les instructions DDL (CREATE
