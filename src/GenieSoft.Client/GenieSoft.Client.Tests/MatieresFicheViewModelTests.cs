@@ -44,6 +44,11 @@ public class MatieresFicheViewModelTests
 
     private sealed class FakeCoefficientMatiereRepository : ICoefficientMatiereRepository
     {
+        /// <summary>Simule le refus de ServiceCoefficientsMatiereLocal pour un
+        /// doublon matière/niveau/année (2026-10-01, bug signalé par
+        /// l'utilisateur) : DomainException, jamais AppelApiEchoueException.</summary>
+        public bool DoitRefuserCommeDoublon { get; set; }
+
         public Task<IReadOnlyList<CoefficientMatiereApiDto>> ObtenirCoefficientsAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<CoefficientMatiereApiDto>>(
             [
@@ -51,7 +56,12 @@ public class MatieresFicheViewModelTests
             ]);
 
         public Task<Guid> CreerCoefficientAsync(CreerCoefficientMatiereApiRequest requete, CancellationToken ct)
-            => Task.FromResult(Guid.NewGuid());
+        {
+            if (DoitRefuserCommeDoublon)
+                throw new GenieSoft.Domain.Exceptions.DomainException("Un coefficient existe déjà pour cette matière, ce niveau et cette année scolaire.");
+
+            return Task.FromResult(Guid.NewGuid());
+        }
     }
 
     private sealed class FakeNiveauClasseRepository : INiveauClasseRepository
@@ -124,12 +134,12 @@ public class MatieresFicheViewModelTests
             => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
-    private static MatieresFicheViewModel CreerViewModel(MatiereLigne ligne)
+    private static MatieresFicheViewModel CreerViewModel(MatiereLigne ligne, FakeCoefficientMatiereRepository? coefficients = null)
     {
         ContexteFicheMatiere.Prochain = ligne;
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
         return new MatieresFicheViewModel(
-            new FakeMatiereRepository(), new FakeCoefficientMatiereRepository(), new FakeNiveauClasseRepository(),
+            new FakeMatiereRepository(), coefficients ?? new FakeCoefficientMatiereRepository(), new FakeNiveauClasseRepository(),
             new FakeAnneeScolaireRepository(), new FakeAffectationRepository(), new FakeClasseRepository(), new FakeEnseignantRepository());
     }
 
@@ -171,6 +181,44 @@ public class MatieresFicheViewModelTests
             // L'année couvrant la date du jour est présélectionnée pour le
             // formulaire d'ajout inline, pas la plus ancienne de la liste.
             Assert.Equal(IdAnneeEnCours, vm.AnneeSelectionnee?.Id);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteFicheMatiere.Prochain = null;
+        }
+    }
+
+    /// <summary>Corrige un vrai plantage signalé par l'utilisateur (2026-10-01) :
+    /// assigner le même coefficient (matière + niveau + année) une seconde
+    /// fois faisait planter l'app au lieu d'afficher un message. Cause :
+    /// ServiceCoefficientsMatiereLocal (implémentation locale SQLite) lève
+    /// DomainException pour un doublon, jamais AppelApiEchoueException — le
+    /// seul type que ce ViewModel savait attraper jusqu'ici. Vérifie que le
+    /// message s'affiche proprement (ErreurCoefficient) sans que l'exception
+    /// ne remonte plus loin, ET que le formulaire garde la saisie de
+    /// l'utilisateur (CoefficientSaisi non réinitialisé) pour qu'il puisse
+    /// corriger sans tout retaper.</summary>
+    [Fact]
+    public async Task AjouterCoefficientAsync_affiche_un_message_clair_sur_un_doublon_au_lieu_de_planter()
+    {
+        SessionUtilisateur.Fermer();
+        ContexteFicheMatiere.Prochain = null;
+        try
+        {
+            var ligne = new MatiereLigne(IdMaths, "Mathématiques", "MATH", "Non configuré", "—", 0, 0);
+            var coefficients = new FakeCoefficientMatiereRepository { DoitRefuserCommeDoublon = true };
+            var vm = CreerViewModel(ligne, coefficients);
+            for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+
+            vm.NiveauSelectionne = vm.NiveauxDisponibles[0];
+            vm.CoefficientSaisi = 4m;
+
+            await vm.AjouterCoefficientCommand.ExecuteAsync(null);
+
+            Assert.Equal("Un coefficient existe déjà pour cette matière, ce niveau et cette année scolaire.", vm.ErreurCoefficient);
+            Assert.False(vm.EstEnCoursAjoutCoefficient);
+            Assert.Equal(4m, vm.CoefficientSaisi);
         }
         finally
         {
