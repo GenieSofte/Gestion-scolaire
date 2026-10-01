@@ -470,6 +470,32 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-01** (`9c01590`, branche `fix-colonnes-manquantes-migration`,
+  base `integration/fusion-2026-09-22` @ `040d11c`, **PAS `main`**) — Bug
+  signalé par l'utilisateur : « je ne vois plus aucun élève », liste vide
+  sans aucun message d'erreur. Diagnostiqué directement sur son poste réel
+  (accès disque direct) : `LocalEleveRepository.ObtenirTousAsync` levait
+  `SqliteException` (« no such column: e.etablissement_precedent »), jamais
+  interceptée par `ElevesListeViewModel` (seuls `AppelApiEchoueException`/
+  `HttpRequestException`/`TaskCanceledException` le sont) ni observée par
+  le `_ = ChargerElevesAsync()` fire-and-forget du constructeur — d'où
+  l'absence totale de message. Cause racine : `eleve.lieu_naissance`,
+  `eleve.etablissement_precedent`, `eleve.photo_nom_fichier` (rejoints par
+  `b16ce60`) et `statut_eleve.compte_comme_actif` (RAPPORT.md §39) ont
+  rejoint le modèle EF sans qu'aucune étape de `MigrationsLocales` ne les
+  ajoute aux bases SQLite locales déjà créées avant — `EnsureCreated()` ne
+  modifie jamais un fichier existant. Balayage programmatique (pas un grep)
+  de TOUTES les colonnes du modèle EF contre le schéma SQLite réel du poste :
+  4 colonnes manquantes trouvées sur 2 tables, toutes couvertes par une
+  nouvelle `Etape8`. Vérifié de bout en bout sur une copie jetable de la
+  vraie base locale du poste : 101 élèves chargés sans exception après
+  migration (contre l'exception avant). **Important : ce bug vient de
+  `b16ce60`, qui n'est pas encore un ancêtre de `main`** — j'ai donc basé ce
+  correctif sur `integration/fusion-2026-09-22`, pas sur `main` comme
+  d'habitude ; il rejoindra `main` naturellement à la prochaine fusion
+  d'`integration` dans `main`. `Client.Data.Tests` : 18/18 (16 existants +
+  2 nouveaux pour `Etape8`).
+
 - **2026-10-01** (`2967c3f`, branche `worktree-fix-doublon-grille-tarifaire`,
   base `main` @ `4406f56`) — **Suite directe de la nouvelle consigne de
   l'utilisateur** : « après un bug corrigé, balayer tout le projet pour la
