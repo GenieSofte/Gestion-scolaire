@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.Services;
 
@@ -24,11 +25,18 @@ public sealed class ServiceCoefficientsMatiereLocal : ICoefficientMatiereReposit
 
     public async Task<Guid> CreerCoefficientAsync(CreerCoefficientMatiereApiRequest requete, CancellationToken ct)
     {
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalCoefficientMatiereRepository(contexte);
+
+        var existant = await repository.ObtenirParCombinaisonAsync(
+            etablissementId, requete.MatiereId, requete.NiveauClasseId, requete.AnneeScolaireId, ct);
+        if (existant is not null)
+            throw new DomainException("Un coefficient existe déjà pour cette matière, ce niveau et cette année scolaire.");
+
         var coefficient = new CoefficientMatiere(
-            ConfigurationClient.Actuelle.EtablissementId,
-            requete.MatiereId, requete.NiveauClasseId, requete.AnneeScolaireId, requete.Coefficient);
+            etablissementId, requete.MatiereId, requete.NiveauClasseId, requete.AnneeScolaireId, requete.Coefficient);
 
         repository.Ajouter(coefficient);
         await contexte.SaveChangesAsync(ct);

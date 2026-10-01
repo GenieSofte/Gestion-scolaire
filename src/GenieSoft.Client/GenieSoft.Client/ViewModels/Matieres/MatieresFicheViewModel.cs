@@ -10,6 +10,7 @@ using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using GenieSoft.Domain.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Matieres;
@@ -320,6 +321,17 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
         }
         catch (AppelApiEchoueException ex)
         {
+            ErreurCoefficient = ex.Message;
+        }
+        catch (DomainException ex)
+        {
+            // Corrige un vrai plantage signalé par l'utilisateur (2026-10-01) :
+            // ServiceCoefficientsMatiereLocal (implémentation locale SQLite,
+            // voir EnregistrementServices) lève DomainException pour un
+            // doublon matière/niveau/année, jamais AppelApiEchoueException
+            // (réservée à ServiceCoefficientsMatiere, l'implémentation HTTP
+            // — plus utilisée ici depuis le passage en local). Sans ce catch,
+            // l'exception n'était jamais attrapée.
             ErreurCoefficient = ex.Message;
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)

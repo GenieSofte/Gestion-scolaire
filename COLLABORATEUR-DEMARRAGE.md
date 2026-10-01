@@ -470,6 +470,25 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-01** (`521d4e2`, branche `worktree-fix-doublon-coefficient-matiere`,
+  base `main` @ `8738b0f`) — Bug signalé par l'utilisateur : depuis la fiche
+  matière, assigner un coefficient pour une combinaison matière+niveau+année
+  déjà configurée faisait planter l'app au lieu d'afficher un message.
+  Diagnostic en plusieurs étapes (le premier réflexe — « pas de contrainte
+  unique » — était faux, elle existe bien des deux côtés,
+  `CoefficientMatiereConfiguration` partagée serveur/local) : la vraie
+  cause est que `ServiceCoefficientsMatiereLocal` (SQLite locale) ne
+  traduisait jamais la `DbUpdateException`/`SqliteException` brute en
+  message humain, et que `MatieresFicheViewModel` ne savait attraper que
+  les erreurs HTTP (jamais mis à jour depuis le passage de cet écran au
+  repository local). Corrigé en reproduisant le patron déjà établi pour
+  les grilles tarifaires (`ServiceGrillesTarifairesLocal`) : vérification
+  d'existence avant écriture, `DomainException` avec message clair,
+  `catch (DomainException ex)` ajouté au ViewModel. 5 tests
+  nouveaux/étendus, dont un nouveau fichier avec une vraie base SQLite.
+  Vérifié réellement (build + tests filtrés + suite complète Client.Tests
+  562/563).
+
 - **2026-10-01** (`0731678`, branche `worktree-fix-solde-visible-paiement`,
   base `main` @ `5373538`) — Bug signalé par l'utilisateur : après un
   paiement partiel, rouvrir "Enregistrer un paiement" pour régler le reste
