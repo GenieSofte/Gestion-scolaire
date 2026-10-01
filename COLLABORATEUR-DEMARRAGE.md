@@ -482,6 +482,9 @@ date/heure réelle du commit. Le plus récent en premier.
   EnregistrerPaiementViewModelTests` (5/5) confirmés avant ce commit.
   **À partir de maintenant, j'utilise `/home/sidikou/.dotnet/dotnet` pour
   vérifier réellement tout changement client, plus de relecture seule.**
+  Revue indépendante : approuvée, un seul point faible relevé (le test de
+  nettoyage partait d'un élève `null`, donc ne prouvait rien) — corrigé en
+  suivi (`cad4a13`), re-testé (5/5).
 
 - **2026-09-30** (`2298057`, même branche) — **URGENT, build cassé en
   production** : `024b7f3` (entrée juste en dessous) a changé la signature
