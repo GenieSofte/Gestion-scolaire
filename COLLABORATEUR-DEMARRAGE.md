@@ -464,6 +464,25 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-01** (`0731678`, branche `worktree-fix-solde-visible-paiement`,
+  base `main` @ `5373538`) — Bug signalé par l'utilisateur : après un
+  paiement partiel, rouvrir "Enregistrer un paiement" pour régler le reste
+  ne montre nulle part clairement le solde restant (noyé dans le libellé
+  concaténé du menu déroulant d'échéancier), alors que le reçu du paiement
+  précédent l'affiche en gras et bien visible — incohérence directe.
+  Nouvelle propriété `TexteSoldeEcheancierSelectionne` ("Reste à payer sur
+  cet échéancier : X FCFA"), affichée en texte clair sous le sélecteur.
+  2 tests mis à jour/ajoutés.
+  **Première vérification RÉELLE du côté client de toute cette session** :
+  découverte que le SDK .NET 10 est bel et bien accessible dans ce sandbox
+  via `/home/sidikou/.dotnet/dotnet` (masqué par le SDK 8 du système dans
+  le `PATH` par défaut) — mon hypothèse "sandbox limité au .NET 8",
+  répétée dans tous les avertissements de vérification précédents de cette
+  session, était fausse. `dotnet build` (0 erreur) + `dotnet test --filter
+  EnregistrerPaiementViewModelTests` (5/5) confirmés avant ce commit.
+  **À partir de maintenant, j'utilise `/home/sidikou/.dotnet/dotnet` pour
+  vérifier réellement tout changement client, plus de relecture seule.**
+
 - **2026-09-30** (`2298057`, même branche) — **URGENT, build cassé en
   production** : `024b7f3` (entrée juste en dessous) a changé la signature
   de `VersementLigne` sans vérifier tous ses consommateurs dans le reste du
