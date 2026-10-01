@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Parametres;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
@@ -56,6 +57,16 @@ public sealed partial class ModifierGrilleTarifaireViewModel : ModalViewModelBas
         }
         catch (AppelApiEchoueException ex)
         {
+            MessageErreur = ex.Message;
+        }
+        catch (DomainException ex)
+        {
+            // Même raison que ParametresFraisViewModel.AjouterGrilleTarifaireAsync
+            // (2026-10-01) : ServiceGrillesTarifairesLocal.
+            // ModifierGrilleTarifaireAsync lève DomainException ("Grille
+            // tarifaire introuvable.") si la grille a disparu entre
+            // l'ouverture de cette modale et l'enregistrement — ce catch
+            // manquait.
             MessageErreur = ex.Message;
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)

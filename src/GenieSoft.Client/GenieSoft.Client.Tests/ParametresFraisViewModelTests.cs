@@ -37,11 +37,19 @@ public class ParametresFraisViewModelTests
     {
         public List<GrilleTarifaireApiDto> Grilles { get; } = [];
 
+        /// <summary>Simule le refus de ServiceGrillesTarifairesLocal pour un
+        /// doublon (type de frais + période + secteur + type d'enseignement)
+        /// — DomainException, jamais AppelApiEchoueException.</summary>
+        public bool DoitRefuserCommeDoublon { get; set; }
+
         public Task<IReadOnlyList<GrilleTarifaireApiDto>> ObtenirGrillesTarifairesAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<GrilleTarifaireApiDto>>(Grilles.ToList());
 
         public Task<Guid> CreerGrilleTarifaireAsync(CreerGrilleTarifaireApiRequest requete, CancellationToken ct)
         {
+            if (DoitRefuserCommeDoublon)
+                throw new GenieSoft.Domain.Exceptions.DomainException("Une grille tarifaire existe déjà pour cette combinaison de type de frais, période, secteur et type d'enseignement.");
+
             var dto = new GrilleTarifaireApiDto(Guid.NewGuid(), requete.TypeFraisId, "Scolarité", requete.PeriodeFraisId, "Annuel", requete.Secteur, requete.TypeEnseignement, requete.Montant);
             Grilles.Add(dto);
             return Task.FromResult(dto.Id);
@@ -96,5 +104,28 @@ public class ParametresFraisViewModelTests
         Assert.Equal("Public", ligne.Secteur);
         Assert.Equal(["Général"], ligne.TypesEnseignement);
         Assert.Null(vm.ErreurGrilleTarifaire);
+    }
+
+    /// <summary>Corrige un trou trouvé en balayant le projet pour le même
+    /// bug que "coefficient en double" (2026-10-01, MatieresFicheViewModel) :
+    /// ServiceGrillesTarifairesLocal.CreerGrilleTarifaireAsync lève
+    /// DomainException pour un doublon, jamais AppelApiEchoueException —
+    /// le catch manquait ici aussi.</summary>
+    [Fact]
+    public async Task AjouterGrilleTarifaireAsync_affiche_un_message_clair_sur_un_doublon_au_lieu_de_planter()
+    {
+        var (vm, grilles) = CreerViewModel();
+        await AttendreAsync(() => vm.TypesFraisDisponibles.Count > 0 && vm.PeriodesFraisDisponibles.Count > 0);
+        grilles.DoitRefuserCommeDoublon = true;
+        vm.NouvelleGrilleMontant = 25000m;
+
+        await vm.AjouterGrilleTarifaireCommand.ExecuteAsync(null);
+
+        Assert.Equal(
+            "Une grille tarifaire existe déjà pour cette combinaison de type de frais, période, secteur et type d'enseignement.",
+            vm.ErreurGrilleTarifaire);
+        Assert.False(vm.EstEnCoursAjoutGrilleTarifaire);
+        Assert.Empty(grilles.Grilles);
+        Assert.Equal(25000m, vm.NouvelleGrilleMontant);
     }
 }
