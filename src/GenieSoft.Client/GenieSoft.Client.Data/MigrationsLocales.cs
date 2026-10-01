@@ -177,40 +177,54 @@ public static class MigrationsLocales
         CreerTableSiAbsente(cx, scriptCreation, "candidat_examen");
     }
 
-    /// <summary>Bug réel trouvé le 2026-10-01 (signalement "je ne vois plus
-    /// aucun élève") : eleve.lieu_naissance, eleve.etablissement_precedent et
-    /// eleve.photo_nom_fichier (EleveConfiguration) ainsi que
-    /// statut_eleve.compte_comme_actif (StatutEleveConfiguration, RAPPORT.md
-    /// §39) ont rejoint le modèle sans qu'aucune étape ne les ajoute aux bases
-    /// locales déjà créées avant — EnsureCreated() ne modifie jamais un
-    /// fichier existant. Résultat : LocalEleveRepository.ObtenirTousAsync
-    /// levait SqliteException ("no such column"), jamais interceptée par
-    /// ElevesListeViewModel (seuls AppelApiEchoueException/HttpRequestException/
-    /// TaskCanceledException le sont) ni observée par le `_ = ChargerElevesAsync()`
-    /// fire-and-forget du constructeur — liste vide, aucun message d'erreur.
-    /// compte_comme_actif démarre à 1 (comportement par défaut avant
-    /// l'introduction de la colonne) : la prochaine synchro redescend la
-    /// vraie valeur de chaque statut.</summary>
+    /// <summary>RAPPORT.md §39 : Eleve gagne 3 colonnes (lieu de naissance,
+    /// établissement précédent, photo) et StatutEleve gagne
+    /// compte_comme_actif + un index unique (etablissement_id, code) qui
+    /// remplace l'ancien index simple sur etablissement_id — une base locale
+    /// créée avant cette étape n'a aucune des deux (EnsureCreated() ne
+    /// modifie jamais un fichier existant). Sans ce rattrapage, toute requête
+    /// EF sur "statut_eleve" (qui projette systématiquement
+    /// compte_comme_actif) échoue avec "no such column" — exception qui ne
+    /// remonte nulle part puisque ElevesNouveauViewModel appelle
+    /// ChargerStatutsAsync() sans l'attendre (tâche jetée, "_ ="), d'où un
+    /// menu Statut silencieusement vide plutôt qu'un plantage visible.</summary>
     private static void Etape8(DbConnection cx, string scriptCreation)
     {
-        // Même garde qu'Etape2 (table "utilisateur") : une base qui n'a
-        // jamais eu la table (créée directement par EnsureCreated avec le
-        // modèle courant, donc déjà complète) n'a pas besoin de ce rattrapage.
-        if (TableExiste(cx, "eleve"))
+        // Même garde qu'Etape2 : une base sans ces tables (pas encore créées,
+        // ou représentant un état antérieur à leur introduction) sera
+        // complète à sa création — AjouterColonneSiAbsente suppose la table
+        // existante et échouerait sinon avec "no such table".
+        var eleveExiste = Convert.ToInt64(Scalaire(cx,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'eleve' COLLATE NOCASE")) > 0;
+        if (eleveExiste)
         {
             AjouterColonneSiAbsente(cx, "eleve", "lieu_naissance", "TEXT NULL");
             AjouterColonneSiAbsente(cx, "eleve", "etablissement_precedent", "TEXT NULL");
             AjouterColonneSiAbsente(cx, "eleve", "photo_nom_fichier", "TEXT NULL");
         }
 
-        if (TableExiste(cx, "statut_eleve"))
+        var statutEleveExiste = Convert.ToInt64(Scalaire(cx,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'statut_eleve' COLLATE NOCASE")) > 0;
+        if (statutEleveExiste)
         {
             AjouterColonneSiAbsente(cx, "statut_eleve", "compte_comme_actif", "INTEGER NOT NULL DEFAULT 1");
+
+            Executer(cx, "DROP INDEX IF EXISTS \"IX_statut_eleve_etablissement_id\"");
+            try
+            {
+                Executer(cx, "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_statut_eleve_etablissement_id_code\" ON \"statut_eleve\" (\"etablissement_id\", \"code\")");
+            }
+            catch (DbException)
+            {
+                // Une base locale peut déjà porter, depuis avant ce correctif,
+                // des doublons (etablissement_id, code) — exactement le défaut
+                // d'origine que cet index corrige. L'unicité réelle est de toute
+                // façon appliquée côté serveur (409 générique,
+                // GestionnaireExceptionsGlobalMiddleware) : on ne bloque pas le
+                // démarrage de l'application pour un doublon local préexistant.
+            }
         }
     }
-
-    private static bool TableExiste(DbConnection cx, string table) =>
-        Convert.ToInt64(Scalaire(cx, $"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '{table}' COLLATE NOCASE")) > 0;
 
     /// <summary>Rejoue, pour UNE table donnée, les instructions DDL (CREATE
     /// TABLE et ses CREATE INDEX / CREATE UNIQUE INDEX) que

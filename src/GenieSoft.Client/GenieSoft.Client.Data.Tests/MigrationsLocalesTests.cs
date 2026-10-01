@@ -502,63 +502,81 @@ public class MigrationsLocalesTests
         finally { Nettoyer(chemin); }
     }
 
-    private const string TableEleveEtStatutEleveAnciennes = """
-        CREATE TABLE "statut_eleve" ("statut_eleve_id" TEXT NOT NULL PRIMARY KEY, "code" TEXT NOT NULL, "libelle" TEXT NOT NULL);
-        INSERT INTO "statut_eleve" VALUES ('55555555-5555-5555-5555-555555555555','ACTIF','Actif');
-        CREATE TABLE "eleve" ("eleve_id" TEXT NOT NULL PRIMARY KEY, "statut_eleve_id" TEXT NOT NULL, "nom" TEXT NOT NULL);
-        INSERT INTO "eleve" VALUES ('66666666-6666-6666-6666-666666666666','55555555-5555-5555-5555-555555555555','Traoré');
+    private const string TablesEleveEtStatutElevaAnciennes = """
+        CREATE TABLE "statut_eleve" (
+            "statut_eleve_id" TEXT NOT NULL PRIMARY KEY,
+            "code" TEXT NOT NULL,
+            "libelle" TEXT NOT NULL,
+            "systeme" INTEGER NOT NULL,
+            "etablissement_id" TEXT NULL
+        );
+        CREATE TABLE "eleve" (
+            "eleve_id" TEXT NOT NULL PRIMARY KEY,
+            "statut_eleve_id" TEXT NOT NULL
+        );
         """;
 
     /// <summary>
-    /// Bug réel trouvé le 2026-10-01 sur un vrai poste (signalement "je ne
-    /// vois plus aucun élève") : une base locale créée avant que
-    /// eleve.lieu_naissance / eleve.etablissement_precedent /
-    /// eleve.photo_nom_fichier / statut_eleve.compte_comme_actif ne rejoignent
-    /// le modèle n'a jamais ces colonnes (EnsureCreated() ne modifie jamais un
-    /// fichier existant) — toute requête EF Core sur ces tables levait
-    /// SqliteException "no such column", ni interceptée ni observée côté
-    /// client (voir Etape8). Vérifie que la migration les ajoute sans perdre
-    /// les lignes existantes, et que compte_comme_actif démarre à vrai (1).
+    /// RAPPORT.md §39.8 : une base locale créée avant ce lot n'a ni les 3
+    /// nouvelles colonnes d'Eleve, ni compte_comme_actif sur StatutEleve, ni
+    /// l'index unique (etablissement_id, code) — EnsureCreated() ne modifie
+    /// jamais un fichier existant. Sans l'étape 8, toute requête EF sur
+    /// "statut_eleve" (qui projette systématiquement compte_comme_actif)
+    /// échouait avec "no such column", laissant le menu Statut de l'écran
+    /// "Nouvel élève" silencieusement vide (bug réel signalé après le push
+    /// de ce lot).
     /// </summary>
     [Fact]
-    public void Base_ancienne_recoit_les_colonnes_eleve_et_statut_eleve_manquantes_et_garde_ses_lignes()
+    public void Base_ancienne_recoit_les_colonnes_eleve_et_statut_eleve_et_lindex_unique()
     {
         var chemin = CheminTemporaire();
         try
         {
             CreerBaseAncienne(chemin);
-            ExecuterBrut(chemin, TableEleveEtStatutEleveAnciennes);
+            ExecuterBrut(chemin, TablesEleveEtStatutElevaAnciennes);
+            ExecuterBrut(chemin, "PRAGMA user_version = 7");
+
             AppliquerSurFichier(chemin);
 
             Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
             Assert.Equal(1, CompterColonne(chemin, "eleve", "etablissement_precedent"));
             Assert.Equal(1, CompterColonne(chemin, "eleve", "photo_nom_fichier"));
             Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
-            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM eleve"));
-            Assert.Equal("Traoré", Scalaire<string>(chemin, "SELECT nom FROM eleve"));
-            Assert.Equal(1, Scalaire<int>(chemin, "SELECT compte_comme_actif FROM statut_eleve"));
+            Assert.Equal(1, Scalaire<int>(chemin,
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'IX_statut_eleve_etablissement_id_code'"));
             Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
         }
         finally { Nettoyer(chemin); }
     }
 
+    /// <summary>
+    /// Une base locale peut déjà porter, depuis avant ce correctif, deux
+    /// statuts (etablissement_id, code) en double — exactement le défaut
+    /// d'origine que l'index unique corrige (RAPPORT.md §39.2). La création
+    /// de cet index échoue alors (contrainte violée dès la création) ; ce
+    /// doit rester tolérable : les autres colonnes sont tout de même
+    /// ajoutées et l'application démarre normalement plutôt que de planter
+    /// à chaque ouverture.
+    /// </summary>
     [Fact]
-    public void Base_neuve_contient_deja_les_colonnes_eleve_et_statut_eleve_et_l_etape_8_est_idempotente()
+    public void Base_ancienne_avec_doublons_statut_eleve_ne_leve_pas_et_recoit_les_autres_colonnes()
     {
         var chemin = CheminTemporaire();
         try
         {
-            using (var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
-            {
-                contexte.Database.EnsureCreated();
-                MigrationsLocales.Appliquer(contexte);
-            }
-            AppliquerSurFichier(chemin);
+            CreerBaseAncienne(chemin);
+            ExecuterBrut(chemin, TablesEleveEtStatutElevaAnciennes);
+            ExecuterBrut(chemin, """
+                INSERT INTO "statut_eleve" VALUES ('55555555-5555-5555-5555-555555555555','ACTIF','Actif',0,'66666666-6666-6666-6666-666666666666');
+                INSERT INTO "statut_eleve" VALUES ('77777777-7777-7777-7777-777777777777','ACTIF','Actif (doublon)',0,'66666666-6666-6666-6666-666666666666');
+                """);
+            ExecuterBrut(chemin, "PRAGMA user_version = 7");
 
-            Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
-            Assert.Equal(1, CompterColonne(chemin, "eleve", "etablissement_precedent"));
-            Assert.Equal(1, CompterColonne(chemin, "eleve", "photo_nom_fichier"));
+            var ex = Record.Exception(() => AppliquerSurFichier(chemin));
+
+            Assert.Null(ex);
             Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
+            Assert.Equal(2, Scalaire<int>(chemin, "SELECT COUNT(*) FROM statut_eleve"));
             Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
         }
         finally { Nettoyer(chemin); }

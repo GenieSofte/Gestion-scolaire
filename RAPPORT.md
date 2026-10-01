@@ -3584,6 +3584,106 @@ l'utilisateur, avec synchro de nom de fichier seulement). `COLLABORATEUR-DEMARRA
 zone de Sidikou (Domain/Application/Infrastructure/Persistence.Commun/Api) — même arrangement que
 pour §38 : c'est l'utilisateur qui gère la coordination avec Sidikou, pas ce rapport.
 
-- **Vérification interactive : non faite** (écran non rouvert manuellement dans cette session) —
-  même réserve que tous les lots précédents.
+### 39.8 Correctif post-push : crash à l'ouverture de l'écran (2026-10-01)
+
+L'utilisateur a lancé l'application desktop (`dotnet run --project
+src/GenieSoft.Client/GenieSoft.Client.Desktop`) et cliqué "Nouvel élève" — exactement la
+vérification interactive que §39.7 signalait comme non faite — et obtenu un plantage immédiat :
+`NullReferenceException` dans `ElevesNouveauView..ctor()` à la ligne qui abonnait
+`FilArianeControle.MaillonClique`.
+
+**Cause racine** (confirmée par décompilation du type compilé, `ilspycmd`, pas supposée) : cet
+écran est le premier de tout le projet à poser un `x:Name` sur un contrôle ET à accéder au champ
+généré depuis le code-behind (vérifié par un grep exhaustif sur les ~60 autres `.axaml`/`.axaml.cs`
+du Client — aucun autre ne fait les deux). Le paquet `Avalonia.Generators.NameGenerator` génère
+le champ `FilArianeControle` ET une surcharge `InitializeComponent(bool loadXaml = true)` qui le
+remplit via `FindNameScope().Find<Breadcrumb>(...)`. Mais **tous** les écrans du projet (y compris
+celui-ci, par convention établie depuis le début) définissent leur propre
+`InitializeComponent()` **sans paramètre**, qui appelle directement
+`AvaloniaXamlLoader.Load(this)` — et c'est cette surcharge-ci que le compilateur résout pour
+l'appel non paramétré du constructeur (plus spécifique qu'une surcharge à paramètre par défaut).
+La surcharge du générateur, seule à remplir le champ, ne s'exécutait donc jamais : `null` au
+moment de l'abonnement à l'évènement.
+
+**Correctif** : remplacer l'accès direct au champ généré par
+`this.FindControl<Breadcrumb>("FilArianeControle")`, appelé après `InitializeComponent()` — le
+`NameScope` est déjà enregistré pendant `AvaloniaXamlLoader.Load(this)` (l'enregistrement a lieu
+dans le code XAML compilé lui-même, pas dans la surcharge du générateur), donc `FindControl` le
+retrouve correctement sans dépendre du tout du mécanisme de champ du générateur.
+
+**Test de régression ajouté** (`ElevesNouveauViewTests.cs`, `[AvaloniaFact]`) : construit
+réellement la Vue (ce qu'aucun test existant ne faisait — tous testaient le ViewModel seul,
+jamais la construction de la Vue elle-même, donc ce plantage n'avait aucune chance d'être détecté
+avant une vérification manuelle), puis simule un vrai clic pointeur (`Window.MouseDown`/`MouseUp`,
+coordonnées calculées via `TranslatePoint`) sur le maillon "Élèves" du fil d'Ariane et vérifie que
+`NavigationDemandee` se déclenche avec la bonne clé. **Vérifié comme détectant réellement la
+régression** : remis temporairement l'ancien code en place (`git stash`) avant d'écrire le
+correctif → le test échoue avec exactement la même `NullReferenceException` ; correctif restauré
+→ le test passe.
+
+Suite complète relancée après correctif + fusion entretemps des 2 commits de Sidikou (grilles
+tarifaires, doublon coefficient, sans rapport) : `GenieSoft.Client.Tests` 572/573 (1 ignoré
+préexistant).
+
+- **Vérification interactive** : partiellement faite — l'utilisateur a lui-même déclenché et
+  signalé le plantage en ouvrant l'écran, ce qui constitue la toute première vérification
+  interactive réelle de ce lot. Le flux complet du formulaire (remplissage, upload photo réel,
+  soumission) reste non vérifié interactivement au-delà de cette ouverture d'écran.
+
+### 39.9 Second correctif post-push : le menu Statut restait vide (2026-10-01)
+
+Après le correctif §39.8, l'utilisateur a rouvert l'écran et signalé un second problème : le menu
+déroulant "Statut" ne proposait plus aucune option.
+
+**Cause racine** : `StatutEleveConfiguration.cs`/`EleveConfiguration.cs` (dans
+`GenieSoft.Persistence.Commun`, partagées par les DEUX contextes EF — serveur Postgres ET client
+SQLite, voir §38/architecture) ont gagné, dans ce même lot, la colonne `compte_comme_actif` et
+l'index unique `(EtablissementId, Code)` sur `StatutEleve`, plus 3 colonnes sur `Eleve`. Côté
+serveur, une vraie migration EF (`20261001171532_...`) les a posées. Côté client, **il n'existe
+pas de migrations EF** : la base SQLite locale se construit une fois par
+`Database.EnsureCreated()` puis évolue via `MigrationsLocales.cs`, un mécanisme interne versionné
+par `PRAGMA user_version` — et `EnsureCreated()` ne modifie jamais un fichier déjà existant. La
+base locale déjà créée sur le poste de l'utilisateur (avant ce lot) n'avait donc ni la colonne
+`compte_comme_actif`, ni les 3 colonnes d'`Eleve`. Toute requête EF sur `statut_eleve` (qui
+projette systématiquement `compte_comme_actif`) échouait avec `SqliteException: no such column`
+— exception qui ne remontait nulle part : `ElevesNouveauViewModel` appelle
+`_ = ChargerStatutsAsync();` **sans l'attendre** (tâche jetée), donc l'exception restait une
+"unobserved task exception" silencieuse plutôt qu'un plantage visible. D'où un menu vide, sans la
+moindre erreur à l'écran — strictement le même mécanisme de fond que §39.8 (un défaut qui ne
+pouvait être détecté par aucun test parce que les tests du ViewModel utilisent des faux
+repositories, jamais la vraie base SQLite, et qu'aucune base locale "ancienne" n'a jamais été
+testée contre ce nouveau modèle).
+
+**Correctif** : nouvelle **Étape 8** dans `MigrationsLocales.cs`, suivant exactement le
+mécanisme et la convention déjà en place (`AjouterColonneSiAbsente`, garde "table absente ⇒ sera
+complète à sa création" comme l'Étape 2) :
+- Ajoute `lieu_naissance`, `etablissement_precedent`, `photo_nom_fichier` sur `eleve` si la table
+  existe déjà.
+- Ajoute `compte_comme_actif` (`INTEGER NOT NULL DEFAULT 1`) sur `statut_eleve` si la table existe
+  déjà, supprime l'ancien index simple `IX_statut_eleve_etablissement_id` et tente de créer le
+  nouvel index unique `IX_statut_eleve_etablissement_id_code`.
+- **Cas limite traité explicitement** : une base locale peut déjà porter, depuis avant ce lot,
+  d'authentiques doublons `(EtablissementId, Code)` — c'est précisément le défaut que §39.2
+  corrige. Si c'est le cas, la création de l'index unique échoue (contrainte violée dès la
+  création) ; capturé et toléré (`catch (DbException)`) plutôt que de bloquer tout démarrage de
+  l'application pour un doublon local préexistant — l'unicité réelle reste appliquée côté serveur
+  (409 générique).
+
+**Tests ajoutés** (`MigrationsLocalesTests.cs`) : un cas normal (base ancienne sans les 4
+colonnes ni l'index → toutes rattrapées) et un cas avec doublon préexistant `(EtablissementId,
+Code)` prouvant explicitement que `Appliquer()` ne lève pas et ajoute quand même les autres
+colonnes. Les deux ont d'abord révélé un second bug dans l'Étape 8 elle-même : `eleve` et
+`statut_eleve` n'existent pas dans la quasi-totalité des autres fixtures de test existantes (bases
+"anciennes" minimalistes) — `AjouterColonneSiAbsente` suppose la table présente et lève `no such
+table` sinon. Corrigé en encadrant chaque bloc d'un contrôle d'existence de table, trouvé en
+faisant tourner la suite complète `MigrationsLocalesTests` (9 régressions sur les tests
+préexistants, immédiatement visibles, corrigées avant de recommiter).
+
+Résultat : `GenieSoft.Client.Data.Tests` 170/170 (168 + 2 nouveaux). La base locale déjà créée
+sur le poste de l'utilisateur se rattrape automatiquement au prochain lancement de
+l'application — aucune action manuelle de sa part requise, `OuvrirBaseParDefaut()` appelle
+`MigrationsLocales.Appliquer()` à chaque ouverture.
+
+- **Vérification interactive** : toujours partielle — ce correctif n'a pas encore été confirmé
+  par un nouveau lancement manuel de l'utilisateur après ce second correctif.
 
