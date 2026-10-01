@@ -501,4 +501,66 @@ public class MigrationsLocalesTests
         }
         finally { Nettoyer(chemin); }
     }
+
+    private const string TableEleveEtStatutEleveAnciennes = """
+        CREATE TABLE "statut_eleve" ("statut_eleve_id" TEXT NOT NULL PRIMARY KEY, "code" TEXT NOT NULL, "libelle" TEXT NOT NULL);
+        INSERT INTO "statut_eleve" VALUES ('55555555-5555-5555-5555-555555555555','ACTIF','Actif');
+        CREATE TABLE "eleve" ("eleve_id" TEXT NOT NULL PRIMARY KEY, "statut_eleve_id" TEXT NOT NULL, "nom" TEXT NOT NULL);
+        INSERT INTO "eleve" VALUES ('66666666-6666-6666-6666-666666666666','55555555-5555-5555-5555-555555555555','Traoré');
+        """;
+
+    /// <summary>
+    /// Bug réel trouvé le 2026-10-01 sur un vrai poste (signalement "je ne
+    /// vois plus aucun élève") : une base locale créée avant que
+    /// eleve.lieu_naissance / eleve.etablissement_precedent /
+    /// eleve.photo_nom_fichier / statut_eleve.compte_comme_actif ne rejoignent
+    /// le modèle n'a jamais ces colonnes (EnsureCreated() ne modifie jamais un
+    /// fichier existant) — toute requête EF Core sur ces tables levait
+    /// SqliteException "no such column", ni interceptée ni observée côté
+    /// client (voir Etape8). Vérifie que la migration les ajoute sans perdre
+    /// les lignes existantes, et que compte_comme_actif démarre à vrai (1).
+    /// </summary>
+    [Fact]
+    public void Base_ancienne_recoit_les_colonnes_eleve_et_statut_eleve_manquantes_et_garde_ses_lignes()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            CreerBaseAncienne(chemin);
+            ExecuterBrut(chemin, TableEleveEtStatutEleveAnciennes);
+            AppliquerSurFichier(chemin);
+
+            Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
+            Assert.Equal(1, CompterColonne(chemin, "eleve", "etablissement_precedent"));
+            Assert.Equal(1, CompterColonne(chemin, "eleve", "photo_nom_fichier"));
+            Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
+            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM eleve"));
+            Assert.Equal("Traoré", Scalaire<string>(chemin, "SELECT nom FROM eleve"));
+            Assert.Equal(1, Scalaire<int>(chemin, "SELECT compte_comme_actif FROM statut_eleve"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    [Fact]
+    public void Base_neuve_contient_deja_les_colonnes_eleve_et_statut_eleve_et_l_etape_8_est_idempotente()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using (var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+            {
+                contexte.Database.EnsureCreated();
+                MigrationsLocales.Appliquer(contexte);
+            }
+            AppliquerSurFichier(chemin);
+
+            Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
+            Assert.Equal(1, CompterColonne(chemin, "eleve", "etablissement_precedent"));
+            Assert.Equal(1, CompterColonne(chemin, "eleve", "photo_nom_fichier"));
+            Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
 }

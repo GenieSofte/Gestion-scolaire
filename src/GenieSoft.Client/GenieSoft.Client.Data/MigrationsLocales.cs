@@ -27,6 +27,7 @@ public static class MigrationsLocales
         (5, Etape5),
         (6, Etape6),
         (7, Etape7),
+        (8, Etape8),
     };
 
     public static int DerniereVersion => Etapes[^1].Version;
@@ -175,6 +176,41 @@ public static class MigrationsLocales
         CreerTableSiAbsente(cx, scriptCreation, "session_examen");
         CreerTableSiAbsente(cx, scriptCreation, "candidat_examen");
     }
+
+    /// <summary>Bug réel trouvé le 2026-10-01 (signalement "je ne vois plus
+    /// aucun élève") : eleve.lieu_naissance, eleve.etablissement_precedent et
+    /// eleve.photo_nom_fichier (EleveConfiguration) ainsi que
+    /// statut_eleve.compte_comme_actif (StatutEleveConfiguration, RAPPORT.md
+    /// §39) ont rejoint le modèle sans qu'aucune étape ne les ajoute aux bases
+    /// locales déjà créées avant — EnsureCreated() ne modifie jamais un
+    /// fichier existant. Résultat : LocalEleveRepository.ObtenirTousAsync
+    /// levait SqliteException ("no such column"), jamais interceptée par
+    /// ElevesListeViewModel (seuls AppelApiEchoueException/HttpRequestException/
+    /// TaskCanceledException le sont) ni observée par le `_ = ChargerElevesAsync()`
+    /// fire-and-forget du constructeur — liste vide, aucun message d'erreur.
+    /// compte_comme_actif démarre à 1 (comportement par défaut avant
+    /// l'introduction de la colonne) : la prochaine synchro redescend la
+    /// vraie valeur de chaque statut.</summary>
+    private static void Etape8(DbConnection cx, string scriptCreation)
+    {
+        // Même garde qu'Etape2 (table "utilisateur") : une base qui n'a
+        // jamais eu la table (créée directement par EnsureCreated avec le
+        // modèle courant, donc déjà complète) n'a pas besoin de ce rattrapage.
+        if (TableExiste(cx, "eleve"))
+        {
+            AjouterColonneSiAbsente(cx, "eleve", "lieu_naissance", "TEXT NULL");
+            AjouterColonneSiAbsente(cx, "eleve", "etablissement_precedent", "TEXT NULL");
+            AjouterColonneSiAbsente(cx, "eleve", "photo_nom_fichier", "TEXT NULL");
+        }
+
+        if (TableExiste(cx, "statut_eleve"))
+        {
+            AjouterColonneSiAbsente(cx, "statut_eleve", "compte_comme_actif", "INTEGER NOT NULL DEFAULT 1");
+        }
+    }
+
+    private static bool TableExiste(DbConnection cx, string table) =>
+        Convert.ToInt64(Scalaire(cx, $"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '{table}' COLLATE NOCASE")) > 0;
 
     /// <summary>Rejoue, pour UNE table donnée, les instructions DDL (CREATE
     /// TABLE et ses CREATE INDEX / CREATE UNIQUE INDEX) que
