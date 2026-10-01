@@ -470,13 +470,14 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
-- **2026-10-01** (`9c01590`, branche `fix-colonnes-manquantes-migration`,
-  base `integration/fusion-2026-09-22` @ `040d11c`, **PAS `main`**) — Bug
-  signalé par l'utilisateur : « je ne vois plus aucun élève », liste vide
-  sans aucun message d'erreur. Diagnostiqué directement sur son poste réel
-  (accès disque direct) : `LocalEleveRepository.ObtenirTousAsync` levait
-  `SqliteException` (« no such column: e.etablissement_precedent »), jamais
-  interceptée par `ElevesListeViewModel` (seuls `AppelApiEchoueException`/
+- **2026-10-01** (`9c01590`/`6d32fe6`, branche `fix-colonnes-manquantes-migration`,
+  base `integration/fusion-2026-09-22` @ `040d11c`, **PAS `main`** — SUPERSEDÉ,
+  voir note de fusion ci-dessous) — Bug signalé par l'utilisateur : « je ne
+  vois plus aucun élève », liste vide sans aucun message d'erreur.
+  Diagnostiqué directement sur son poste réel (accès disque direct) :
+  `LocalEleveRepository.ObtenirTousAsync` levait `SqliteException` (« no
+  such column: e.etablissement_precedent »), jamais interceptée par
+  `ElevesListeViewModel` (seuls `AppelApiEchoueException`/
   `HttpRequestException`/`TaskCanceledException` le sont) ni observée par
   le `_ = ChargerElevesAsync()` fire-and-forget du constructeur — d'où
   l'absence totale de message. Cause racine : `eleve.lieu_naissance`,
@@ -492,9 +493,23 @@ date/heure réelle du commit. Le plus récent en premier.
   migration (contre l'exception avant). **Important : ce bug vient de
   `b16ce60`, qui n'est pas encore un ancêtre de `main`** — j'ai donc basé ce
   correctif sur `integration/fusion-2026-09-22`, pas sur `main` comme
-  d'habitude ; il rejoindra `main` naturellement à la prochaine fusion
-  d'`integration` dans `main`. `Client.Data.Tests` : 18/18 (16 existants +
-  2 nouveaux pour `Etape8`).
+  d'habitude. `Client.Data.Tests` : 18/18 (16 existants + 2 nouveaux pour
+  `Etape8`).
+
+  **Note de fusion (même jour, commit de fusion `8d754f5`) :** au moment de
+  pousser ce correctif sur `integration/fusion-2026-09-22`, le collègue
+  (Saino, avec Claude) avait déjà poussé une correction du **même bug**,
+  trouvée indépendamment (`032dbb1`, RAPPORT.md §39.8-39.9) — conflit de
+  fusion sur `MigrationsLocales.cs`/`MigrationsLocalesTests.cs`, les deux
+  ajoutant une `Etape8` pour les mêmes 4 colonnes. Sa version est un
+  sur-ensemble strict de la mienne : elle rattrape EN PLUS un index unique
+  `(etablissement_id, code)` manquant sur `statut_eleve` que mon balayage
+  (colonnes seulement, pas les index) n'avait pas détecté, avec une
+  tolérance aux doublons déjà présents sur une base ancienne. Résolu en
+  prenant intégralement sa version (`git checkout --theirs` sur les deux
+  fichiers) — mes commits restent dans l'historique mais leur contenu texte
+  est remplacé par celui du collègue dans le résultat final. 18/18 toujours
+  après résolution.
 
 - **2026-10-01** (`2967c3f`, branche `worktree-fix-doublon-grille-tarifaire`,
   base `main` @ `4406f56`) — **Suite directe de la nouvelle consigne de
