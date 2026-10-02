@@ -4186,3 +4186,58 @@ tous délibérément inertes) — 21 tests ajoutés :
 - Domain.Tests/Application.Tests non concernés : ce chantier est entièrement côté client, aucun
   fichier serveur n'a été touché.
 
+### 39.18 Correctif : "Archiver cet élève" (et Réactiver/Désactiver) échouait sur tout établissement sans statut de code exactement "ACTIF"/"INACTIF" (2026-10-02)
+
+**Question posée par l'utilisateur** : pourquoi "Archiver cet élève" ne fonctionne-t-il pas ?
+
+**Diagnostic** : `ElevesListeViewModel.ArchiverAsync`/`ReactiverAsync`, `ElevesFicheViewModel.
+BasculerActifAsync` et le tout nouveau `ImporterElevesViewModel` (§39.17) cherchaient chacun un
+statut d'élève dont le `Code` est l'exacte chaîne `"INACTIF"` ou `"ACTIF"`. Or :
+- Aucun seed, aucune migration ni aucune route d'amorçage (`AmorcerEtablissementHandler`) ne crée
+  de statut par défaut pour un nouvel établissement.
+- **Aucun écran du client Avalonia ne permet de créer ou lister les statuts d'élève** — seule
+  `POST /api/statuts-eleves` existe côté serveur (`CreerStatutEleveCommand`), sans point d'entrée
+  dans l'UI de bureau.
+- Le Domaine avait déjà généralisé ce mécanisme AVANT ce correctif (`StatutEleve.
+  CompteCommeActif`, voir son commentaire : "remplace le codage en dur des seuls codes
+  'ACTIF'/'INACTIF'… n'importe quel statut personnalisé peut désormais désactiver correctement un
+  élève") — mais **le client n'avait jamais été mis à jour pour suivre cette généralisation**, et
+  le DTO client (`StatutEleveApiDto`) n'exposait même pas `CompteCommeActif` (silencieusement
+  perdu à la désérialisation JSON, alors que `StatutEleveDto` côté Api le porte déjà).
+
+Concrètement : sur tout établissement dont le statut "sortant" porte un autre code que l'exacte
+chaîne `"INACTIF"` (ex. "Suspendu", "Transféré", "Abandonné"…) — ce qui est le cas général puisque
+rien ne force ni ne suggère ce code précis — Archiver échouait à 100 % des cas avec le message
+"Aucun statut « Inactif » n'est configuré pour cet établissement."
+
+**Corrigé** :
+- `StatutEleveApiDto` (client) : `CompteCommeActif` ajouté (alignement avec `StatutEleveDto`).
+- `ArchiverAsync`/`ReactiverAsync`/`BasculerActifAsync`/`ImporterElevesViewModel.ImporterAsync` :
+  cherchent désormais le code préféré ("INACTIF"/"ACTIF" — intention la plus explicite quand il
+  existe), puis RETOMBENT sur `CompteCommeActif` (`false`/`true` selon le sens) si aucun statut ne
+  porte ce code littéral. Messages d'erreur simplifiés en conséquence (ne mentionnent plus un code
+  particulier, puisque n'importe quel statut adapté convient désormais).
+
+**Limite non résolue par ce correctif, signalée à l'utilisateur** : si un établissement ne possède
+**aucun** statut avec `CompteCommeActif=false` (resp. `true`), Archiver (resp. Réactiver) échoue
+toujours — légitimement, puisqu'il n'existe alors réellement rien à sélectionner. Tant qu'aucun
+écran de gestion des statuts d'élève n'existe côté client, la seule façon de corriger ce cas précis
+est de créer le statut manquant directement via l'Api (`POST /api/statuts-eleves`, ex. via
+Swagger). Construire cet écran de gestion est un chantier distinct, plus large, non entrepris ici
+sans validation explicite.
+
+**Tests** : aucun test n'exerçait le comportement réel (succès/échec) d'`ArchiverAsync` ni de
+`BasculerActifAsync` avant ce correctif (seule la résolution du bouton Flyout vers sa Command était
+prouvée) — 6 tests ajoutés :
+- `ElevesListeViewModelReactivationTests` : 3 nouveaux (`ArchiverAsync` avec code personnalisé,
+  `ArchiverAsync` sans aucun statut inactif, `ReactiverAsync` avec code personnalisé) + le
+  correctif de `FakeStatutEleveRepositorySansActif` (son unique statut "INACTIF" ne portait pas
+  explicitement `CompteCommeActif=false`, ce qui aurait rendu ce fixture incohérent avec le
+  correctif).
+- `ElevesFicheViewModelBasculerActifTests` (nouveau fichier) : 2 nouveaux — premier test jamais
+  écrit pour `BasculerActifAsync`.
+- `ImporterElevesViewModelTests` : message d'erreur mis à jour (texte simplifié, comportement déjà
+  couvert).
+
+- `GenieSoft.Client.Tests` : 632/633, 1 ignoré (préexistant, sans rapport).
+

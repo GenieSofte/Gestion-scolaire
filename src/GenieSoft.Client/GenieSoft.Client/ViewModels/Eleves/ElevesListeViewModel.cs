@@ -559,10 +559,23 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
 
     /// <summary>Archive un élève : demande confirmation (docs/superpowers/specs/
     /// 2026-09-18-modal-host-avalonia-design.md), puis appelle réellement
-    /// POST /api/eleves/{id}/changer-statut vers le statut de code "INACTIF".
-    /// Ces statuts sont des données de référence propres à chaque
-    /// établissement — si aucun n'a ce code, l'action échoue avec un message
-    /// explicite plutôt qu'une supposition silencieuse.</summary>
+    /// POST /api/eleves/{id}/changer-statut vers un statut qui compte comme
+    /// inactif.
+    ///
+    /// Corrigé le 2026-10-02 (bug réel signalé : "archiver ne fonctionne
+    /// pas") — ce code cherchait EXCLUSIVEMENT un statut dont le Code est
+    /// l'exacte chaîne "INACTIF". Le Domaine avait déjà généralisé ce
+    /// mécanisme (voir <see cref="StatutEleveApiDto.CompteCommeActif"/>,
+    /// Eleve.cs) : n'importe quel statut personnalisé ("Transféré",
+    /// "Abandonné", "Suspendu"…) peut désactiver un élève — mais ce client
+    /// n'avait jamais été mis à jour pour le suivre, et il n'existe par
+    /// ailleurs AUCUNE donnée de référence ni écran qui crée un statut de
+    /// code "INACTIF" par défaut (aucun seed, aucune UI de gestion des
+    /// statuts d'élève n'existe encore). Résultat : sur tout établissement
+    /// dont le statut inactif porte un autre code, l'action échouait
+    /// systématiquement. Cherche maintenant "INACTIF" par préférence (code
+    /// explicite, intention la plus claire), sinon n'importe quel statut
+    /// avec CompteCommeActif=false.</summary>
     [RelayCommand]
     private async Task ArchiverAsync(EleveLigne ligne)
     {
@@ -580,11 +593,12 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
             async ct =>
             {
                 var statuts = await _serviceStatutsEleves.ObtenirStatutsElevesAsync(ct);
-                var statutInactif = statuts.FirstOrDefault(s => s.Code == "INACTIF");
+                var statutInactif = statuts.FirstOrDefault(s => s.Code == "INACTIF")
+                    ?? statuts.FirstOrDefault(s => !s.CompteCommeActif);
                 if (statutInactif is null)
                 {
                     throw new AppelApiEchoueException(
-                        "Aucun statut « Inactif » n'est configuré pour cet établissement — impossible d'archiver.");
+                        "Aucun statut inactif n'est configuré pour cet établissement — impossible d'archiver.");
                 }
 
                 await _serviceEleves.ChangerStatutAsync(ligne.Id, statutInactif.Id, ct);
@@ -611,10 +625,11 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         try
         {
             var statuts = await _serviceStatutsEleves.ObtenirStatutsElevesAsync(CancellationToken.None);
-            var statutActif = statuts.FirstOrDefault(s => s.Code == "ACTIF");
+            var statutActif = statuts.FirstOrDefault(s => s.Code == "ACTIF")
+                ?? statuts.FirstOrDefault(s => s.CompteCommeActif);
             if (statutActif is null)
             {
-                ErreurChargement = "Aucun statut « Actif » n'est configuré pour cet établissement — impossible de réactiver.";
+                ErreurChargement = "Aucun statut actif n'est configuré pour cet établissement — impossible de réactiver.";
                 return;
             }
 

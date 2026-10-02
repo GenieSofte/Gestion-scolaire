@@ -458,13 +458,18 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
             titre, message,
             async ct =>
             {
+                // Corrigé le 2026-10-02 (même bug qu'ElevesListeViewModel.
+                // ArchiverAsync/ReactiverAsync) : "INACTIF"/"ACTIF" ne sont
+                // que des codes PRÉFÉRÉS, pas les seuls valides — tout statut
+                // dont CompteCommeActif correspond fait l'affaire.
                 var statuts = await _serviceStatutsEleves.ObtenirStatutsElevesAsync(ct);
                 var code = nouvelActif ? "ACTIF" : "INACTIF";
-                var statut = statuts.FirstOrDefault(s => s.Code == code);
+                var statut = statuts.FirstOrDefault(s => s.Code == code)
+                    ?? statuts.FirstOrDefault(s => s.CompteCommeActif == nouvelActif);
                 if (statut is null)
                 {
                     throw new AppelApiEchoueException(
-                        $"Aucun statut « {(nouvelActif ? "Actif" : "Inactif")} » n'est configuré pour cet établissement.");
+                        $"Aucun statut {(nouvelActif ? "actif" : "inactif")} n'est configuré pour cet établissement.");
                 }
 
                 await _serviceEleves.ChangerStatutAsync(_eleve.Id, statut.Id, ct);

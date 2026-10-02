@@ -118,7 +118,7 @@ public class ImporterElevesViewModelTests
 
         await vm.ImporterAsync(Csv("Fatima;Souley;MAT-01;2012-03-15;Féminin;Niamey;École X"));
 
-        Assert.Equal("Aucun statut « Actif » n'est configuré pour cet établissement — impossible d'importer.", vm.MessageErreurFichier);
+        Assert.Equal("Aucun statut actif n'est configuré pour cet établissement — impossible d'importer.", vm.MessageErreurFichier);
         Assert.Empty(eleves.Creations);
     }
 

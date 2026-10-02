@@ -157,7 +157,12 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
             try
             {
                 var statuts = await _serviceStatutsEleves.ObtenirStatutsElevesAsync(CancellationToken.None);
-                statutActifId = statuts.FirstOrDefault(s => s.Code == "ACTIF")?.Id;
+                // Même correction que ElevesListeViewModel.ReactiverAsync
+                // (2026-10-02, bug réel) : "ACTIF" est un code préféré, pas
+                // le seul valide — tout statut avec CompteCommeActif=true
+                // fait l'affaire.
+                statutActifId = (statuts.FirstOrDefault(s => s.Code == "ACTIF")
+                    ?? statuts.FirstOrDefault(s => s.CompteCommeActif))?.Id;
             }
             catch (AppelApiEchoueException ex)
             {
@@ -167,7 +172,7 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
 
             if (statutActifId is null)
             {
-                MessageErreurFichier = "Aucun statut « Actif » n'est configuré pour cet établissement — impossible d'importer.";
+                MessageErreurFichier = "Aucun statut actif n'est configuré pour cet établissement — impossible d'importer.";
                 return;
             }
 

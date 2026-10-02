@@ -7,8 +7,12 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>Un statut d'élève tel que renvoyé par GET /api/statuts-eleves.</summary>
-public sealed record StatutEleveApiDto(Guid Id, string Code, string Libelle, bool Systeme);
+/// <summary>Un statut d'élève tel que renvoyé par GET /api/statuts-eleves.
+/// CompteCommeActif ajouté le 2026-10-02 (correction d'un bug réel : voir
+/// Eleve/ElevesListeViewModel.ArchiverAsync/ReactiverAsync) — absent jusqu'ici
+/// du DTO client alors que l'Api l'expose déjà (StatutEleveDto), silencieusement
+/// perdu à la désérialisation JSON.</summary>
+public sealed record StatutEleveApiDto(Guid Id, string Code, string Libelle, bool Systeme, bool CompteCommeActif = true);
 
 /// <summary>Appelle les endpoints de gestion des statuts d'élève de l'Api GénieSoft.</summary>
 public sealed class ServiceStatutsEleves : ServiceApiBase, IStatutEleveRepository

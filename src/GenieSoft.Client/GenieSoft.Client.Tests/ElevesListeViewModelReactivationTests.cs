@@ -23,11 +23,16 @@ public class ElevesListeViewModelReactivationTests
         public bool ChangerStatutAppele { get; private set; }
         public Guid? DernierStatutDemande { get; private set; }
 
+        /// <summary>Surchargeable (tests Archiver, qui ont besoin d'un élève
+        /// ACTIF) — par défaut l'unique élève inactif historique de ce
+        /// fichier, pour ne rien changer aux tests Réactiver existants.</summary>
+        public IReadOnlyList<EleveApiDto> Eleves { get; set; } =
+        [
+            new EleveApiDto(Guid.NewGuid(), "M-0002", "Oumarou", "Sani", Guid.NewGuid(), false),
+        ];
+
         public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<EleveApiDto>>(
-            [
-                new EleveApiDto(Guid.NewGuid(), "M-0002", "Oumarou", "Sani", Guid.NewGuid(), false),
-            ]);
+            => Task.FromResult(Eleves);
 
         public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct)
             => throw new NotSupportedException("Non utilisé par ce test.");
@@ -59,7 +64,35 @@ public class ElevesListeViewModelReactivationTests
         public Task<IReadOnlyList<StatutEleveApiDto>> ObtenirStatutsElevesAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<StatutEleveApiDto>>(
             [
-                new StatutEleveApiDto(Guid.NewGuid(), "INACTIF", "Inactif", true),
+                new StatutEleveApiDto(Guid.NewGuid(), "INACTIF", "Inactif", true, CompteCommeActif: false),
+            ]);
+    }
+
+    /// <summary>Établissement dont le statut inactif porte un code
+    /// personnalisé ("SUSPENDU") au lieu de l'exacte chaîne "INACTIF" —
+    /// reproduit le bug réel signalé (2026-10-02, "pourquoi archiver cet
+    /// élève ne fonctionne pas") : aucun seed ni aucune UI ne garantit qu'un
+    /// établissement donné possède un statut de code exactement "INACTIF"
+    /// ou "ACTIF".</summary>
+    private sealed class FakeStatutEleveRepositoryCodePersonnalise : IStatutEleveRepository
+    {
+        public static readonly Guid IdSuspendu = Guid.NewGuid();
+        public static readonly Guid IdAdmis = Guid.NewGuid();
+
+        public Task<IReadOnlyList<StatutEleveApiDto>> ObtenirStatutsElevesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<StatutEleveApiDto>>(
+            [
+                new StatutEleveApiDto(IdAdmis, "ADMIS", "Admis", true, CompteCommeActif: true),
+                new StatutEleveApiDto(IdSuspendu, "SUSPENDU", "Suspendu", true, CompteCommeActif: false),
+            ]);
+    }
+
+    private sealed class FakeStatutEleveRepositoryAucunInactif : IStatutEleveRepository
+    {
+        public Task<IReadOnlyList<StatutEleveApiDto>> ObtenirStatutsElevesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<StatutEleveApiDto>>(
+            [
+                new StatutEleveApiDto(Guid.NewGuid(), "ADMIS", "Admis", true, CompteCommeActif: true),
             ]);
     }
 
@@ -110,6 +143,98 @@ public class ElevesListeViewModelReactivationTests
             Assert.False(ligne.EstEnCoursDeReactivation);
         }
         finally { SessionUtilisateur.Fermer(); }
+    }
+
+    /// <summary>Même bug que ArchiverAsync, symétrique : le statut actif de
+    /// cet établissement s'appelle "Admis" (code "ADMIS"), pas "ACTIF".</summary>
+    [Fact]
+    public async Task ReactiverAsyncAvecUnCodeDeStatutPersonnaliseUtiliseCompteCommeActif()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var repoEleves = new FakeEleveRepository();
+            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepositoryCodePersonnalise(), new FakeInscriptionRepository());
+            var ligne = vm.Lignes.Single();
+
+            await vm.ReactiverCommand.ExecuteAsync(ligne);
+
+            Assert.True(repoEleves.ChangerStatutAppele);
+            Assert.Equal(FakeStatutEleveRepositoryCodePersonnalise.IdAdmis, repoEleves.DernierStatutDemande);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    /// <summary>Reproduit précisément le bug signalé par l'utilisateur
+    /// (2026-10-02, "pourquoi archiver cet élève ne fonctionne pas") :
+    /// le statut inactif de cet établissement s'appelle "Suspendu" (code
+    /// "SUSPENDU"), pas "INACTIF" — avant ce correctif, ArchiverAsync ne
+    /// cherchait QUE le code exact "INACTIF" et échouait donc
+    /// systématiquement dans ce cas, pourtant parfaitement légitime
+    /// (StatutEleve.CompteCommeActif = false). Aucun test n'existait pour
+    /// ArchiverAsync avant cette revue, succès ou échec.</summary>
+    [Fact]
+    public async Task ArchiverAsyncAvecUnCodeDeStatutPersonnaliseUtiliseCompteCommeActif()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var repoEleves = new FakeEleveRepository
+            {
+                Eleves = [new EleveApiDto(Guid.NewGuid(), "M-0003", "Fatima", "Souley", Guid.NewGuid(), true)],
+            };
+            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepositoryCodePersonnalise(), new FakeInscriptionRepository());
+            var ligne = vm.Lignes.Single();
+
+            // ArchiverAsync attend que la modale de confirmation se ferme
+            // (ServiceModal.ConfirmerAsync) : ne pas l'attendre tout de
+            // suite, sous peine de bloquer indéfiniment avant même que la
+            // modale n'ait pu s'ouvrir.
+            var tache = vm.ArchiverCommand.ExecuteAsync(ligne);
+            var confirmation = Assert.IsType<GenieSoft.Client.ViewModels.Modals.ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
+            await confirmation.ConfirmerCommand.ExecuteAsync(null);
+            await tache;
+
+            Assert.True(repoEleves.ChangerStatutAppele);
+            Assert.Equal(FakeStatutEleveRepositoryCodePersonnalise.IdSuspendu, repoEleves.DernierStatutDemande);
+        }
+        finally
+        {
+            if (ServiceModal.Instance.ModalActif is GenieSoft.Client.ViewModels.Modals.ConfirmationViewModel modalRestante)
+                modalRestante.AnnulerCommand.Execute(null);
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task ArchiverAsyncSansAucunStatutInactifSignaleUneErreurSansAppelerLApi()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var repoEleves = new FakeEleveRepository
+            {
+                Eleves = [new EleveApiDto(Guid.NewGuid(), "M-0003", "Fatima", "Souley", Guid.NewGuid(), true)],
+            };
+            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepositoryAucunInactif(), new FakeInscriptionRepository());
+            var ligne = vm.Lignes.Single();
+
+            _ = vm.ArchiverCommand.ExecuteAsync(ligne); // la modale reste ouverte sur un échec : ne jamais attendre cette tâche ici.
+            var confirmation = Assert.IsType<GenieSoft.Client.ViewModels.Modals.ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
+            await confirmation.ConfirmerCommand.ExecuteAsync(null);
+
+            Assert.False(repoEleves.ChangerStatutAppele);
+            Assert.Equal("Aucun statut inactif n'est configuré pour cet établissement — impossible d'archiver.", confirmation.MessageErreur);
+        }
+        finally
+        {
+            if (ServiceModal.Instance.ModalActif is GenieSoft.Client.ViewModels.Modals.ConfirmationViewModel modalRestante)
+                modalRestante.AnnulerCommand.Execute(null);
+            SessionUtilisateur.Fermer();
+        }
     }
 
     /// <summary>
