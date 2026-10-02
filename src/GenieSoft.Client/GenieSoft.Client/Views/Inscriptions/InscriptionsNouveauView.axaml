@@ -30,7 +30,10 @@
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Grid.Column="0" Classes="small" Text="{Binding StatutFormulaire}" VerticalAlignment="Center" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-          <Button Classes="ghost" Content="Annuler" IsEnabled="{Binding !EstEnvoiEnCours}" />
+          <!-- "Annuler" n'avait aucun Command avant le 2026-10-02 (RAPPORT.md
+               §39.14) : clic sans aucun effet. Ramène réellement à la liste
+               des élèves désormais, même contrat que ElevesNouveauView. -->
+          <Button Classes="ghost" Content="Annuler" Command="{Binding AnnulerCommand}" IsEnabled="{Binding !EstEnvoiEnCours}" />
           <Button Classes="primary" Content="Inscrire l'élève" Command="{Binding CreerCommand}"
                   IsEnabled="{Binding !EstEnvoiEnCours}" />
         </StackPanel>
@@ -46,14 +49,32 @@
         </Border.Padding>
         <StackPanel Spacing="{DynamicResource Space4}">
 
-          <controls:Breadcrumb Items="{Binding FilAriane}" />
+          <!-- x:Name + MaillonClique (code-behind) : le fil d'Ariane n'avait
+               aucun abonnement avant le 2026-10-02 (RAPPORT.md §39.14), même
+               correctif que ElevesNouveauView.FilArianeControle. -->
+          <controls:Breadcrumb x:Name="FilArianeControle" Items="{Binding FilAriane}" />
 
           <StackPanel Spacing="{DynamicResource Space1}">
             <TextBlock Classes="page-title" Text="Inscrire un élève dans une classe" />
             <TextBlock Classes="small" Text="Les champs marqués d'un astérisque sont obligatoires." />
           </StackPanel>
 
-          <Border Classes="card card-pad">
+          <!-- Avertissement non bloquant (2026-10-02, RAPPORT.md §39.14) :
+               cet élève a peut-être déjà une inscription pour l'année de la
+               classe choisie, détecté côté client depuis la liste chargée au
+               démarrage de l'écran — le serveur reste seul juge final
+               (InscriptionDejaExistanteException). Même contrôle que
+               ElevesNouveauView pour l'avertissement de matricule. -->
+          <controls:Banner Classes="warn"
+                            IsVisible="{Binding InscriptionAvertissement, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            Icon="{DynamicResource IconAlertCircle}"
+                            Text="{Binding InscriptionAvertissement}" />
+
+          <!-- IsEnabled verrouille toute la carte pendant l'envoi (2026-10-02,
+               RAPPORT.md §39.14) : avant cette revue, seuls les deux boutons
+               de la barre d'action étaient désactivés pendant un POST
+               /api/inscriptions en vol. -->
+          <Border Classes="card card-pad" IsEnabled="{Binding !EstEnvoiEnCours}">
             <StackPanel>
               <TextBlock Classes="card-title" Text="Inscription" />
 
@@ -93,6 +114,14 @@
                   </StackPanel>
                 </controls:Field>
 
+                <!-- Classe : porte déjà sa propre année scolaire
+                     (ClasseApiDto.AnneeScolaireId), reprise directement à
+                     l'envoi (ViewModel.Creer) — le champ "Année scolaire"
+                     séparé a été RETIRÉ le 2026-10-02 (RAPPORT.md §39.14) :
+                     il pouvait diverger silencieusement de la classe choisie
+                     (une classe n'appartient pourtant qu'à une seule année),
+                     ce n'était pas qu'un défaut de validation, mais un champ
+                     qui n'aurait jamais dû exister séparément. -->
                 <controls:Field Grid.Column="1" Grid.Row="0" Label="Classe" Error="{Binding ClasseErreur}" IsRequired="True">
                   <ComboBox ItemsSource="{Binding ClassesDisponibles}"
                             SelectedItem="{Binding ClasseSelectionnee}"
@@ -106,20 +135,11 @@
                   </ComboBox>
                 </controls:Field>
 
-                <controls:Field Grid.Column="0" Grid.Row="1" Label="Année scolaire" Error="{Binding AnneeErreur}" IsRequired="True">
-                  <ComboBox ItemsSource="{Binding AnneesDisponibles}"
-                            SelectedItem="{Binding AnneeSelectionnee}"
-                            PlaceholderText="Sélectionner…"
-                            HorizontalAlignment="Stretch">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate DataType="services:AnneeScolaireApiDto">
-                        <TextBlock Text="{Binding Libelle}" />
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
-                </controls:Field>
-
-                <controls:Field Grid.Column="1" Grid.Row="1" Label="Type d'inscription" IsRequired="True">
+                <!-- Plus d'IsRequired (2026-10-02, RAPPORT.md §39.14) :
+                     SelectedIndex n'a pas d'état "aucun" (0 par défaut),
+                     rien ne peut donc jamais y manquer — l'astérisque ne
+                     décrivait aucune validation réelle. -->
+                <controls:Field Grid.Column="0" Grid.Row="1" Label="Type d'inscription">
                   <ComboBox SelectedIndex="{Binding TypeInscriptionIndex}" HorizontalAlignment="Stretch">
                     <ComboBoxItem Content="Nouvelle" />
                     <ComboBoxItem Content="Réinscription" />

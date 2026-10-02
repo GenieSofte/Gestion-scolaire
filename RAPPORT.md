@@ -3935,3 +3935,59 @@ falsifiés avec séparateurs de chemin).
 génération automatique de matricule restent absents — cet écran reste dédié à la création, pas
 transformé en formulaire double-usage création/édition.
 
+### 39.14 Audit "Inscrire un élève" : navigation morte, redondance structurelle, rigueur (2026-10-02)
+
+**Demande** : même audit/recommandation que §39.13, cette fois sur l'écran "Nouvelle inscription"
+(inscrire un élève dans une classe).
+
+**Audit — constats réels** : cet écran n'a aucun champ libre envoyé au serveur (Élève/Classe/
+Type sont des sélections) — pas d'enjeu de bornes de longueur ici. Les vrais trous :
+1. **"Annuler" n'avait aucun `Command`** — clic sans aucun effet, pas juste un défaut de rigueur.
+2. **Le fil d'Ariane n'avait ni `x:Name` ni abonnement `MaillonClique`** — contrairement à
+   `ElevesNouveauView.FilArianeControle`.
+3. **Le ViewModel n'implémentait pas `IDemandeNavigation`** — aucun chemin de retour programmé.
+4. Validation uniquement au clic sur "Inscrire l'élève", jamais en direct.
+5. **"Type d'inscription" marqué `IsRequired="True"` alors qu'il ne peut JAMAIS être vide**
+   (`SelectedIndex` par défaut = 0, pas d'état "aucun") — l'astérisque ne décrivait aucune
+   validation réelle.
+6. **Champ "Année scolaire" redondant et incohérent avec "Classe"** : `ClasseApiDto` porte déjà
+   `AnneeScolaireId` (une classe appartient à une seule année), mais le formulaire les demandait
+   séparément sans jamais les croiser — on pouvait choisir une classe de 2025-2026 et une Année
+   scolaire 2026-2027 sans le moindre avertissement.
+7. **Aucune pré-vérification de double inscription** — le serveur applique bien la règle
+   (`CreerInscriptionHandler.ExisteInscriptionPourAnneeAsync` → `InscriptionDejaExistanteException`,
+   message déjà clair), mais rien ne le signalait avant l'aller-retour serveur.
+8. Aucun verrouillage des champs pendant l'envoi.
+
+**Implémenté, point par point :**
+- **Navigation réellement câblée** : `InscriptionsNouveauViewModel` adopte `IDemandeNavigation`
+  (`NavigationDemandee`, `RetournerVersListe()`), `Annuler` devient un vrai `[RelayCommand]`, le
+  fil d'Ariane reçoit `x:Name="FilArianeControle"` + son abonnement `MaillonClique` en
+  code-behind — même patron strict que `ElevesNouveauViewModel`/`ElevesNouveauView`. Capté
+  automatiquement par `MainViewModel.OnEcranActuelChanged` (détection générique par
+  `DataContext as IDemandeNavigation`), aucune modification requise là.
+- **Champ "Année scolaire" RETIRÉ, pas seulement validé** : `AnneeSelectionnee`/`AnneeErreur`/
+  `AnneesDisponibles`/`IAnneeScolaireRepository` disparaissent entièrement du ViewModel.
+  `CreerInscriptionApiRequest.AnneeScolaireId` reprend directement `ClasseSelectionnee.
+  AnneeScolaireId` — la divergence devient structurellement impossible plutôt que détectée après
+  coup. Le formulaire passe de 4 à 3 champs.
+- **"Type d'inscription" perd son astérisque** (`IsRequired` retiré de son `controls:Field`) :
+  honnête sur ce qui peut réellement échouer.
+- **Validation vivante** : `ValiderEleve()`/`ValiderClasse()` centralisées, appelées par chaque
+  `On*Changed` ET par `Creer()` — même patron que §39.13.
+- **Avertissement non bloquant de double inscription** (`InscriptionAvertissement`, `Banner`
+  `Classes="warn"`) : `GET /api/inscriptions` chargé une fois au démarrage dans un
+  `HashSet<(Guid EleveId, Guid AnneeScolaireId)>`, recalculé dès qu'Élève OU Classe change. Le
+  serveur reste seul juge final (`InscriptionDejaExistanteException` inchangée).
+- **Verrouillage pendant l'envoi** : `IsEnabled="{Binding !EstEnvoiEnCours}"` posé sur la
+  `Border Classes="card card-pad"` qui enveloppe tout le formulaire.
+- **Après un succès, les erreurs repartent à zéro** : même raisonnement que §39.13 (vider les
+  champs les ferait revalider "en erreur" sinon).
+
+**Tests** : fichier `InscriptionsNouveauViewModelTests.cs` étendu (nouvelle signature de
+constructeur, `FakeAnneeScolaireRepository` retiré) — 9 tests au total (4 existants sur le filtre
+Élève + 5 nouveaux : navigation Annuler/RetournerVersListe, année reprise de la classe à l'envoi,
+avertissement de double inscription qui apparaît/disparaît, erreur Élève qui se dissipe en direct).
+
+- `GenieSoft.Client.Tests` : 597/598 (592 + 5 nouveaux), 1 ignoré (préexistant, sans rapport).
+

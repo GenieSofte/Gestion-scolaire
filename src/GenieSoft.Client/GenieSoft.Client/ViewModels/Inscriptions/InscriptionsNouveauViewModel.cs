@@ -25,8 +25,9 @@ namespace GenieSoft.Client.ViewModels.Inscriptions;
 /// Découvert comme un vrai trou fonctionnel en branchant Présences (l'appel
 /// a besoin d'inscriptions réelles pour lister les élèves d'une classe) :
 /// construit ici à la demande de l'utilisateur, sans maquette de référence —
-/// un formulaire minimal à 4 champs, tous exigés par CreerInscriptionCommand
-/// (Élève, Classe, Année scolaire, Type d'inscription).
+/// un formulaire minimal (Élève, Classe, Type d'inscription — l'année
+/// scolaire exigée par CreerInscriptionCommand part de la classe choisie
+/// depuis le 2026-10-02, voir plus bas).
 ///
 /// Recommandation d'équipe du 2026-10-02 : champ Élève rendu filtrant
 /// (<see cref="TermeRechercheEleve"/>/<see cref="ElevesFiltres"/>) plutôt que
@@ -39,13 +40,40 @@ namespace GenieSoft.Client.ViewModels.Inscriptions;
 /// ne couvrirait qu'1 cas sur 3. Même patron de recherche que
 /// ElevesListeViewModel.AppliquerFiltre (Nom/Prénom/Matricule, insensible à
 /// la casse).
+///
+/// Audit/revue d'équipe du 2026-10-02 (RAPPORT.md §39.14) :
+/// - "Annuler" et le fil d'Ariane ne faisaient RIEN avant cette revue
+///   (aucun Command, aucun abonnement MaillonClique) — corrigé avec le même
+///   patron que ElevesNouveauViewModel (IDemandeNavigation).
+/// - Le champ "Année scolaire", demandé séparément de "Classe", pouvait
+///   diverger silencieusement d'elle (une Classe n'appartient pourtant
+///   qu'à une seule année, voir ClasseApiDto.AnneeScolaireId) : retiré, pas
+///   seulement validé — l'année part désormais TOUJOURS de la classe
+///   choisie, la divergence devient structurellement impossible plutôt que
+///   détectée après coup.
+/// - Validation vivante (ValiderEleve/ValiderClasse, même patron que
+///   ElevesNouveauViewModel) + avertissement non bloquant si l'élève a déjà
+///   une inscription pour l'année de la classe choisie (le serveur reste
+///   seul juge final via InscriptionDejaExistanteException).
+/// - "Type d'inscription" perd son astérisque "obligatoire" : son
+///   ComboBox n'a pas d'état "aucun" (SelectedIndex par défaut = 0), donc
+///   rien ne peut jamais y manquer — le marquer obligatoire ne décrivait
+///   aucune validation réelle.
 /// </summary>
-public partial class InscriptionsNouveauViewModel : ViewModelBase
+public partial class InscriptionsNouveauViewModel : ViewModelBase, IDemandeNavigation
 {
     private readonly IInscriptionRepository _serviceInscriptions;
     private readonly IEleveRepository _serviceEleves;
     private readonly IClasseRepository _serviceClasses;
-    private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
+
+    /// <summary>(ÉlèveId, AnnéeScolaireId) déjà inscrits, chargés une fois au
+    /// démarrage de l'écran (GET /api/inscriptions) — alimente l'avertissement
+    /// non bloquant d'<see cref="InscriptionAvertissement"/>. Jamais la
+    /// source de vérité : seul le serveur tranche réellement
+    /// (InscriptionDejaExistanteException).</summary>
+    private readonly HashSet<(Guid EleveId, Guid AnneeScolaireId)> _inscriptionsExistantes = [];
+
+    public event EventHandler<string>? NavigationDemandee;
 
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
     [
@@ -55,7 +83,6 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase
 
     public ObservableCollection<EleveApiDto> ElevesDisponibles { get; } = [];
     public ObservableCollection<ClasseApiDto> ClassesDisponibles { get; } = [];
-    public ObservableCollection<AnneeScolaireApiDto> AnneesDisponibles { get; } = [];
 
     /// <summary>Vue filtrée d'<see cref="ElevesDisponibles"/>, recalculée
     /// depuis elle à chaque frappe dans <see cref="TermeRechercheEleve"/> —
@@ -99,41 +126,66 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? ClasseErreur { get; set; }
 
+    /// <summary>Non bloquant, contrairement à <see cref="EleveErreur"/>/
+    /// <see cref="ClasseErreur"/> : une inscription existe peut-être déjà
+    /// pour cet élève sur l'année de la classe choisie (collision probable,
+    /// pas certaine tant que le serveur n'a pas tranché).</summary>
     [ObservableProperty]
-    public partial AnneeScolaireApiDto? AnneeSelectionnee { get; set; }
-
-    [ObservableProperty]
-    public partial string? AnneeErreur { get; set; }
+    public partial string? InscriptionAvertissement { get; set; }
 
     /// <summary>Index du ComboBox Type d'inscription (0=Nouvelle,
     /// 1=Réinscription, 2=Transfert — même correspondance directe que
-    /// ClassesNouveauViewModel.CycleIndex avec CycleApi).</summary>
+    /// ClassesNouveauViewModel.CycleIndex avec CycleApi). Jamais "obligatoire"
+    /// au sens validé : SelectedIndex n'a pas d'état "aucun", rien ne peut
+    /// donc jamais y manquer (voir le commentaire de tête).</summary>
     [ObservableProperty]
     public partial int TypeInscriptionIndex { get; set; }
 
     [ObservableProperty]
     public partial string StatutFormulaire { get; set; } = "Aucune modification enregistrée";
 
-    partial void OnEleveSelectionneChanged(EleveApiDto? value) => MarquerModifie();
-    partial void OnClasseSelectionneeChanged(ClasseApiDto? value) => MarquerModifie();
-    partial void OnAnneeSelectionneeChanged(AnneeScolaireApiDto? value) => MarquerModifie();
+    partial void OnEleveSelectionneChanged(EleveApiDto? value)
+    {
+        ValiderEleve();
+        MettreAJourInscriptionAvertissement();
+        MarquerModifie();
+    }
+
+    partial void OnClasseSelectionneeChanged(ClasseApiDto? value)
+    {
+        ValiderClasse();
+        MettreAJourInscriptionAvertissement();
+        MarquerModifie();
+    }
+
     partial void OnTypeInscriptionIndexChanged(int value) => MarquerModifie();
 
     private void MarquerModifie() => StatutFormulaire = "Modifications non enregistrées";
 
+    private void ValiderEleve() =>
+        EleveErreur = EleveSelectionne is null ? "L'élève est obligatoire." : null;
+
+    private void ValiderClasse() =>
+        ClasseErreur = ClasseSelectionnee is null ? "La classe est obligatoire." : null;
+
+    private void MettreAJourInscriptionAvertissement() =>
+        InscriptionAvertissement = EleveSelectionne is not null && ClasseSelectionnee is not null
+            && _inscriptionsExistantes.Contains((EleveSelectionne.Id, ClasseSelectionnee.AnneeScolaireId))
+            ? "Cet élève a déjà une inscription pour l'année scolaire de cette classe — vérifiez avant d'enregistrer."
+            : null;
+
     public InscriptionsNouveauViewModel()
-        : this(ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>())
     {
     }
 
     public InscriptionsNouveauViewModel(
         IInscriptionRepository serviceInscriptions, IEleveRepository serviceEleves,
-        IClasseRepository serviceClasses, IAnneeScolaireRepository serviceAnneesScolaires)
+        IClasseRepository serviceClasses)
     {
         _serviceInscriptions = serviceInscriptions;
         _serviceEleves = serviceEleves;
         _serviceClasses = serviceClasses;
-        _serviceAnneesScolaires = serviceAnneesScolaires;
         _ = ChargerReferencesAsync();
     }
 
@@ -159,9 +211,12 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase
             ClassesDisponibles.Clear();
             foreach (var classe in classes) ClassesDisponibles.Add(classe);
 
-            var annees = await _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None);
-            AnneesDisponibles.Clear();
-            foreach (var annee in annees) AnneesDisponibles.Add(annee);
+            // Avertissement non bloquant de double inscription (RAPPORT.md
+            // §39.14) — voir InscriptionAvertissement. Chargé une seule fois
+            // ici, jamais réinterrogé à chaque changement de sélection.
+            var inscriptions = await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None);
+            _inscriptionsExistantes.Clear();
+            foreach (var inscription in inscriptions) _inscriptionsExistantes.Add((inscription.EleveId, inscription.AnneeScolaireId));
         }
         catch (AppelApiEchoueException ex)
         {
@@ -178,13 +233,26 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void Annuler()
+    {
+        if (!EstEnvoiEnCours) NavigationDemandee?.Invoke(this, "eleves");
+    }
+
+    /// <summary>Appelé par le code-behind de la vue sur Breadcrumb.MaillonClique
+    /// (le maillon "Élèves", jamais le maillon courant "Nouvelle inscription") —
+    /// même contrat que ElevesNouveauViewModel.RetournerVersListe.</summary>
+    public void RetournerVersListe()
+    {
+        if (!EstEnvoiEnCours) NavigationDemandee?.Invoke(this, "eleves");
+    }
+
+    [RelayCommand]
     private async Task Creer()
     {
-        EleveErreur = EleveSelectionne is null ? "L'élève est obligatoire." : null;
-        ClasseErreur = ClasseSelectionnee is null ? "La classe est obligatoire." : null;
-        AnneeErreur = AnneeSelectionnee is null ? "L'année scolaire est obligatoire." : null;
+        ValiderEleve();
+        ValiderClasse();
 
-        if (EleveErreur is not null || ClasseErreur is not null || AnneeErreur is not null)
+        if (EleveErreur is not null || ClasseErreur is not null)
         {
             StatutFormulaire = "Corrigez les champs en rouge avant d’enregistrer";
             return;
@@ -194,14 +262,28 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase
         StatutFormulaire = "Enregistrement…";
         try
         {
+            // L'année scolaire part TOUJOURS de la classe choisie (RAPPORT.md
+            // §39.14) — jamais d'un champ séparé qui pourrait diverger d'elle.
             var requete = new CreerInscriptionApiRequest(
-                EleveSelectionne!.Id, AnneeSelectionnee!.Id, ClasseSelectionnee!.Id, (TypeInscriptionApi)TypeInscriptionIndex);
+                EleveSelectionne!.Id, ClasseSelectionnee!.AnneeScolaireId, ClasseSelectionnee.Id, (TypeInscriptionApi)TypeInscriptionIndex);
             await _serviceInscriptions.CreerInscriptionAsync(requete, CancellationToken.None);
+
+            _inscriptionsExistantes.Add((EleveSelectionne.Id, ClasseSelectionnee.AnneeScolaireId));
 
             EleveSelectionne = null;
             ClasseSelectionnee = null;
-            AnneeSelectionnee = null;
             TypeInscriptionIndex = 0;
+            TermeRechercheEleve = string.Empty;
+
+            // Même raisonnement que ElevesNouveauViewModel.Inscrire (RAPPORT.md
+            // §39.13) : vider les champs vient de les faire revalider "en
+            // erreur" (obligatoires, désormais vides) — un formulaire qu'on
+            // vient de vider après un succès ne doit pas s'afficher en rouge
+            // avant même que l'utilisateur y retouche.
+            EleveErreur = null;
+            ClasseErreur = null;
+            InscriptionAvertissement = null;
+
             StatutFormulaire = "Inscription enregistrée avec succès.";
         }
         catch (AppelApiEchoueException ex)
