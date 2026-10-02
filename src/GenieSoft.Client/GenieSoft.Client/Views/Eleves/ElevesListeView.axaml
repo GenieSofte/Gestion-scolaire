@@ -146,7 +146,10 @@
                 <Button.Flyout>
                   <Flyout Placement="BottomEdgeAlignedRight">
                     <StackPanel>
-                      <Button Classes="dropdown-item">
+                      <!-- Réellement câblé depuis le 2026-10-02 (RAPPORT.md
+                           §39.17) : ouvre la modale d'import CSV (voir
+                           ImporterElevesViewModel/ImporterCommand). -->
+                      <Button Classes="dropdown-item" Command="{Binding ImporterCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                           <controls:Icon Data="{DynamicResource IconUpload}" />
                           <TextBlock Text="Importer" />
@@ -348,18 +351,21 @@
                 <CheckBox Grid.Column="0" MinHeight="0" HorizontalAlignment="Center" VerticalAlignment="Center"
                           IsChecked="{Binding ToutSelectionne}" />
 
-                <!-- Élève (eleves.html:113) : tri visuel actif, chevron-up en
-                     Sage600Brush — aucun vrai tri derrière (permis
-                     explicitement par l'énoncé). -->
-                <Border Grid.Column="1" VerticalAlignment="Center">
-                  <Border.Padding>
+                <!-- Élève (eleves.html:113) : tri réel depuis le 2026-10-02
+                     (RAPPORT.md §39.17, même patron que FinancesViewModel/
+                     DocumentsViewModel.TrierPar) — le chevron change de sens
+                     avec TriDescendant au lieu d'être toujours "chevron-up". -->
+                <Button Grid.Column="1" Classes="ghost" HorizontalContentAlignment="Left"
+                        Command="{Binding TrierParNomCommand}">
+                  <Button.Padding>
                     <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
+                  </Button.Padding>
                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
                     <TextBlock Text="Élève" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                    <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
+                    <controls:Icon Data="{DynamicResource IconChevronUp}" IsVisible="{Binding !TriDescendant}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
+                    <controls:Icon Data="{DynamicResource IconChevronDown}" IsVisible="{Binding TriDescendant}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
                   </StackPanel>
-                </Border>
+                </Button>
 
                 <!-- Statut (actif/inactif) : remplace les colonnes Classe/Tuteur/Paiement/Dernière
                      activité de la maquette d'origine — non fournies par l'Api aujourd'hui
@@ -527,8 +533,13 @@
           </StackPanel>
         </Border>
 
-        <!-- .pagination (eleves.html:377-388). Statique : aucune page
-             réelle derrière (permis explicitement par l'énoncé). -->
+        <!-- .pagination (eleves.html:377-388). Réelle depuis le 2026-10-02
+             (RAPPORT.md §39.17) : découpe en mémoire de LignesAffichees (la
+             liste complète est déjà chargée, offline-first), 20 lignes/page.
+             "Page X sur N" plutôt que la rangée "1 2 3 … 86" d'origine (voir
+             le commentaire de tête d'ElevesListeViewModel.AppliquerFiltre :
+             une pagination numérotée avec ellipses n'aurait rien apporté de
+             plus ici). -->
         <Grid ColumnDefinitions="*,Auto">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
@@ -537,26 +548,19 @@
           </Grid.Margin>
           <TextBlock Grid.Column="0" Classes="small" VerticalAlignment="Center"
                      Text="{Binding TexteAffichage}" />
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-            <Button Classes="ghost icon sm" IsEnabled="False" ToolTip.Tip="Page précédente">
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <Button Classes="ghost icon sm" Command="{Binding PagePrecedenteCommand}" ToolTip.Tip="Page précédente">
               <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
             </Button>
-            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}"
-                    Background="{DynamicResource SageTintBrush}"
-                    Foreground="{DynamicResource Sage700Brush}"
-                    FontWeight="{DynamicResource WeightSemibold}"
-                    Content="1" />
-            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}" Content="2" />
-            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}" Content="3" />
-            <TextBlock Classes="muted" Text="…" VerticalAlignment="Center">
-              <TextBlock.Margin>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourceEnPaddingHorizontal}"
-                         ConverterParameter="Space1" />
-              </TextBlock.Margin>
+            <TextBlock Classes="small" VerticalAlignment="Center">
+              <TextBlock.Text>
+                <MultiBinding StringFormat="Page {0} sur {1}">
+                  <Binding Path="PageActuelle" />
+                  <Binding Path="NombreDePages" />
+                </MultiBinding>
+              </TextBlock.Text>
             </TextBlock>
-            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}" Content="86" />
-            <Button Classes="ghost icon sm" ToolTip.Tip="Page suivante">
+            <Button Classes="ghost icon sm" Command="{Binding PageSuivanteCommand}" ToolTip.Tip="Page suivante">
               <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
             </Button>
           </StackPanel>
@@ -588,16 +592,22 @@
             <!-- .bulk-bar-actions (eleves.html:392) : margin-left:auto en CSS
                  -> la colonne étoile ci-dessus en tient déjà lieu. -->
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <!-- Exporter/Générer les cartes : inertes, comme le permet
-                   explicitement l'énoncé (aucun écran d'export ni de planche
-                   de cartes n'existe encore côté Avalonia). -->
-              <Button Classes="sm">
+              <!-- Exporter : réel depuis le 2026-10-02 (RAPPORT.md §39.17),
+                   même séparation ViewModel/code-behind que FinancesView
+                   pour son propre export CSV (le sélecteur de fichiers
+                   Avalonia n'a rien à faire dans le ViewModel). -->
+              <Button Classes="sm" Click="SurClicExporter">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Exporter" />
                 </StackPanel>
               </Button>
-              <Button Classes="sm">
+              <!-- Générer les cartes : réel depuis le 2026-10-02, mais
+                   seulement avec exactement 1 élève coché — voir
+                   ElevesListeViewModel.PeutGenererCarte/TexteInfoBulleCarte
+                   (aucune capacité d'impression par lot n'existe nulle part
+                   dans ce projet, pas de simulacre ici). -->
+              <Button Classes="sm" Command="{Binding GenererCarteCommand}" ToolTip.Tip="{Binding TexteInfoBulleCarte}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconIdCard}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Générer les cartes" />

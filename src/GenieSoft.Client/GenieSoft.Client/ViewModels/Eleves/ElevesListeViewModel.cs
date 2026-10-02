@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -26,13 +27,7 @@ public enum FiltreStatutEleve { Tous, Actifs, Inactifs }
 /// ne filtrait quoi que ce soit) au profit d'un vrai filtre à 3 positions
 /// (<see cref="FiltreStatut"/>) qui pilote <see cref="LignesAffichees"/>,
 /// la collection réellement liée par la ListBox — <see cref="Lignes"/> reste
-/// la source de vérité complète, jamais filtrée elle-même. Recherche, tri de
-/// colonne, densité et pagination restent VISUELS SEULEMENT : aucun endpoint
-/// ne les prend en charge encore (voir backend/README.md — aucune liste
-/// n'est paginée). Le seul autre comportement câblé de bout en bout, en plus
-/// du chargement et du filtre, est la sélection multiple -> barre de
-/// sélection groupée — et le bouton "Nouvel élève"
-/// (<see cref="IDemandeNavigation"/>, même contrat qu'AppShell.NavigationDemandee).
+/// la source de vérité complète, jamais filtrée elle-même.
 ///
 /// Filtre par classe (2026-09-20) : quand la navigation vient du bouton
 /// "Voir les élèves" d'une classe (ClassesListeView/ClassesFicheView), la
@@ -40,6 +35,34 @@ public enum FiltreStatutEleve { Tous, Actifs, Inactifs }
 /// résolu via Inscriptions croisées avec ClasseId) — se combine avec
 /// <see cref="FiltreStatut"/> plutôt que de le remplacer, et se referme
 /// sans recharger depuis l'Api (<see cref="RetirerFiltreClasseCommand"/>).
+///
+/// Revue d'équipe du 2026-10-02 (RAPPORT.md §39.17) qui rend réels les 5
+/// derniers éléments disclosés comme inertes — tous résolus côté client
+/// uniquement, sans aucun endpoint nouveau (la liste complète est déjà en
+/// mémoire, offline-first) :
+/// - Tri de la colonne "Élève" (<see cref="TrierParNomCommand"/>) : même
+///   patron que FinancesViewModel/DocumentsViewModel.TrierPar.
+/// - Pagination réelle de <see cref="LignesAffichees"/> (20 lignes/page,
+///   <see cref="PageActuelle"/>/<see cref="NombreDePages"/>) — simple découpe
+///   en mémoire, "Page X sur N" plutôt que la fausse rangée "1 2 3 … 86" qui
+///   ne répondait à aucun clic (voir le commentaire de tête d'AppliquerFiltre
+///   sur pourquoi une pagination numérotée avec ellipses aurait été une
+///   complexité superflue ici).
+/// - "Exporter" (barre de sélection groupée) : CSV réel des lignes cochées,
+///   même séparation ViewModel/code-behind que FinancesViewModel/FinancesView
+///   (voir <see cref="ConstruireExportCsv"/>) — durci par rapport à ce patron
+///   (champs échappés si ';'/'"'/retour à la ligne).
+/// - "Générer les cartes" : réutilise l'écran "Carte scolaire" déjà réel
+///   (même <see cref="VoirCarteScolaireCommand"/> que le menu de ligne), mais
+///   seulement si exactement 1 élève est coché — aucune capacité
+///   d'impression par lot n'existe nulle part dans ce projet (même constat
+///   que Bulletin/Reçu/CarteScolaireViewModel), donc pas de simulacre :
+///   bouton désactivé sinon, avec une infobulle qui l'explique
+///   (<see cref="TexteInfoBulleCarte"/>).
+/// - "Importer" (menu "…") : nouvelle modale <see cref="ImporterElevesViewModel"/>,
+///   qui rejoue réellement POST /api/eleves ligne par ligne (aucun endpoint
+///   de lot n'existe, inutile d'en créer un) avec un rapport personnalisé
+///   par ligne.
 /// </summary>
 public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -77,6 +100,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         _filtreClasseId = null;
         _elevesDeLaClasseFiltree = null;
         FiltreClasseActif = false;
+        PageActuelle = 1;
         AppliquerFiltre();
     }
 
@@ -93,8 +117,71 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial FiltreStatutEleve FiltreStatut { get; set; } = FiltreStatutEleve.Tous;
 
-    partial void OnFiltreStatutChanged(FiltreStatutEleve value) => AppliquerFiltre();
+    partial void OnFiltreStatutChanged(FiltreStatutEleve value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltre();
+    }
 
+    /// <summary>Taille de page de <see cref="LignesAffichees"/> (2026-10-02,
+    /// RAPPORT.md §39.17) : la liste complète est déjà chargée en mémoire
+    /// (offline-first), paginer n'est qu'une découpe locale — pas besoin de
+    /// skip/take côté Api.</summary>
+    private const int TaillePage = 20;
+
+    /// <summary>Page courante de <see cref="LignesAffichees"/> (1-based).
+    /// Recalculée/bornée par <see cref="AppliquerFiltre"/> à chaque
+    /// changement de filtre/recherche/tri pour ne jamais pointer au-delà du
+    /// nouveau total.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PagePrecedenteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteCommand))]
+    public partial int PageActuelle { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteCommand))]
+    public partial int NombreDePages { get; set; } = 1;
+
+    /// <summary>Sens du tri de la colonne "Élève" (<see cref="TrierParNomCommand"/>).
+    /// Une seule colonne de contenu existe dans ce tableau (Statut n'est pas
+    /// triable, c'est un indicateur, pas une donnée ordonnable) — inventer un
+    /// second axe de tri n'aurait aucun sens ici.</summary>
+    [ObservableProperty]
+    public partial bool TriDescendant { get; set; }
+
+    [RelayCommand]
+    private void TrierParNom()
+    {
+        TriDescendant = !TriDescendant;
+        PageActuelle = 1;
+        AppliquerFiltre();
+    }
+
+    [RelayCommand(CanExecute = nameof(PeutPagePrecedente))]
+    private void PagePrecedente()
+    {
+        PageActuelle--;
+        AppliquerFiltre();
+    }
+
+    private bool PeutPagePrecedente() => PageActuelle > 1;
+
+    [RelayCommand(CanExecute = nameof(PeutPageSuivante))]
+    private void PageSuivante()
+    {
+        PageActuelle++;
+        AppliquerFiltre();
+    }
+
+    private bool PeutPageSuivante() => PageActuelle < NombreDePages;
+
+    /// <summary>Filtre (statut/classe/recherche), trie, puis pagine —
+    /// reconstruit <see cref="LignesAffichees"/> (la page courante) et les
+    /// textes de compteur. Pagination volontairement "Page X sur N" plutôt
+    /// qu'une rangée de boutons numérotés avec ellipses (1 2 3 … 86) : cette
+    /// dernière n'aurait rien apporté de plus ici (aucun besoin de sauter
+    /// directement à une page lointaine sur une liste d'élèves) pour une
+    /// complexité de génération dynamique bien plus grande.</summary>
     private void AppliquerFiltre()
     {
         var visibles = FiltreStatut switch
@@ -116,8 +203,24 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
                 l.Matricule.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase));
         }
 
+        visibles = TriDescendant
+            ? visibles.OrderByDescending(l => l.Nom, StringComparer.OrdinalIgnoreCase)
+            : visibles.OrderBy(l => l.Nom, StringComparer.OrdinalIgnoreCase);
+
+        var visiblesListe = visibles.ToList();
+        var total = visiblesListe.Count;
+        NombreDePages = Math.Max(1, (int)Math.Ceiling(total / (double)TaillePage));
+        if (PageActuelle > NombreDePages) PageActuelle = NombreDePages;
+        if (PageActuelle < 1) PageActuelle = 1;
+
         LignesAffichees.Clear();
-        foreach (var ligne in visibles) LignesAffichees.Add(ligne);
+        foreach (var ligne in visiblesListe.Skip((PageActuelle - 1) * TaillePage).Take(TaillePage))
+            LignesAffichees.Add(ligne);
+
+        TexteToolbar = $"{total} sur {Lignes.Count}";
+        TexteAffichage = total == 0
+            ? "Aucun élève"
+            : $"Affichage de {(PageActuelle - 1) * TaillePage + 1} à {Math.Min(PageActuelle * TaillePage, total)} sur {total} élève(s)";
 
         // Bloc "Élèves archivés récemment" (Task 5) : INDÉPENDANT de
         // FiltreStatut à dessein — toujours les (jusqu'à 5) derniers élèves
@@ -201,6 +304,72 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         NavigationDemandee?.Invoke(this, "eleves-carte-scolaire");
     }
 
+    /// <summary>"Générer les cartes" (barre de sélection groupée, 2026-10-02,
+    /// RAPPORT.md §39.17) : réutilise le même écran réel que
+    /// <see cref="VoirCarteScolaireCommand"/>, mais seulement avec exactement
+    /// 1 élève coché — aucune capacité d'impression par lot n'existe nulle
+    /// part dans ce projet (même constat que Bulletin/Reçu), inutile de la
+    /// simuler. Voir <see cref="PeutGenererCarte"/>/<see cref="TexteInfoBulleCarte"/>.</summary>
+    [RelayCommand(CanExecute = nameof(PeutGenererCarte))]
+    private void GenererCarte()
+    {
+        var ligne = Lignes.FirstOrDefault(l => l.EstSelectionne);
+        if (ligne is null) return;
+        ContexteDocumentEleve.Prochain = ligne;
+        NavigationDemandee?.Invoke(this, "eleves-carte-scolaire");
+    }
+
+    private bool PeutGenererCarte() => NombreSelectionnes == 1;
+
+    /// <summary>"Importer" (menu "…" de l'en-tête, 2026-10-02, RAPPORT.md
+    /// §39.17) : ouvre la modale réelle d'import CSV (voir
+    /// ImporterElevesViewModel), recharge si au moins 1 ligne a été
+    /// importée.</summary>
+    [RelayCommand]
+    private async Task ImporterAsync()
+    {
+        var vm = new ImporterElevesViewModel(_serviceEleves, _serviceStatutsEleves);
+        var auMoinsUnImporte = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (auMoinsUnImporte == true)
+        {
+            await ChargerElevesAsync();
+        }
+    }
+
+    /// <summary>"Exporter" (barre de sélection groupée, 2026-10-02,
+    /// RAPPORT.md §39.17) : construit un vrai CSV des lignes cochées — même
+    /// séparation que FinancesViewModel/FinancesView (le sélecteur de
+    /// fichiers du système n'a rien à faire ici). Durci par rapport à ce
+    /// patron : chaque champ est échappé s'il contient ';'/'"'/un retour à
+    /// la ligne, pour ne jamais corrompre les colonnes d'un nom qui en
+    /// contiendrait.</summary>
+    public (string NomFichier, byte[] Contenu) ConstruireExportCsv()
+    {
+        var selection = Lignes.Where(l => l.EstSelectionne).ToList();
+        var builder = new StringBuilder();
+        builder.AppendLine("Nom;Prenom;Matricule;DateNaissance;Sexe;LieuNaissance;EtablissementPrecedent;Statut");
+        foreach (var ligne in selection)
+        {
+            builder.AppendLine(string.Join(';',
+                ChamperCsv(ligne.NomFamille),
+                ChamperCsv(ligne.Prenom),
+                ChamperCsv(ligne.Matricule),
+                ligne.DateNaissance == default ? string.Empty : ligne.DateNaissance.ToString("yyyy-MM-dd"),
+                ChamperCsv(ligne.Sexe ?? string.Empty),
+                ChamperCsv(ligne.LieuNaissance ?? string.Empty),
+                ChamperCsv(ligne.EtablissementPrecedent ?? string.Empty),
+                ligne.StatutLibelle));
+        }
+
+        var nomFichier = $"eleves-{DateTime.Today:yyyy-MM-dd}.csv";
+        return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+    }
+
+    private static string ChamperCsv(string valeur) =>
+        valeur.Contains(';') || valeur.Contains('"') || valeur.Contains('\n')
+            ? $"\"{valeur.Replace("\"", "\"\"")}\""
+            : valeur;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
     public partial bool EstChargement { get; set; } = true;
@@ -225,7 +394,11 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
 
-    partial void OnTermeRechercheChanged(string value) => AppliquerFiltre();
+    partial void OnTermeRechercheChanged(string value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltre();
+    }
 
     /// <summary>Nombre de lignes actuellement cochées. Recalculé par
     /// <see cref="RecalculerSelection"/> à chaque changement de
@@ -233,12 +406,22 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BarreSelectionVisible))]
     [NotifyPropertyChangedFor(nameof(TexteSelection))]
+    [NotifyPropertyChangedFor(nameof(TexteInfoBulleCarte))]
+    [NotifyCanExecuteChangedFor(nameof(GenererCarteCommand))]
     public partial int NombreSelectionnes { get; set; }
 
     /// <summary>Visibilité de la barre de sélection groupée : apparaît dès qu'au moins une ligne est cochée.</summary>
     public bool BarreSelectionVisible => NombreSelectionnes > 0;
 
     public string TexteSelection => $"{NombreSelectionnes} élève(s) sélectionné(s)";
+
+    /// <summary>Infobulle du bouton "Générer les cartes" (2026-10-02,
+    /// RAPPORT.md §39.17) : explique pourquoi le bouton est désactivé quand
+    /// ce n'est pas exactement 1 élève coché, plutôt que de laisser un
+    /// bouton muet.</summary>
+    public string TexteInfoBulleCarte => NombreSelectionnes == 1
+        ? "Générer la carte scolaire de cet élève."
+        : "Sélectionnez un seul élève pour générer sa carte — l'impression par lot n'existe pas encore.";
 
     [ObservableProperty]
     public partial string TexteEnTete { get; set; } = "Chargement…";
@@ -334,6 +517,10 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
+    /// <summary>TexteToolbar/TexteAffichage ne sont PLUS calculés ici depuis
+    /// le 2026-10-02 (RAPPORT.md §39.17) : ils dépendent désormais du total
+    /// filtré/paginé, recalculé par AppliquerFiltre (toujours appelée juste
+    /// après cette méthode).</summary>
     private void MettreAJourTextesCompteur()
     {
         var n = Lignes.Count;
@@ -343,8 +530,6 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
             1 => "1 élève inscrit",
             _ => $"{n} élèves inscrits",
         };
-        TexteToolbar = $"{n} sur {n}";
-        TexteAffichage = n == 0 ? "Aucun élève" : $"Affichage de 1 à {n} sur {n} élèves";
     }
 
     private void RecalculerSelection()

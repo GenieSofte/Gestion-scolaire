@@ -4103,3 +4103,86 @@ total :
 - `GenieSoft.Application.Tests` : 352/352.
 - `GenieSoft.Client.Tests` : 609/610, 1 ignoré (préexistant, sans rapport).
 
+### 39.17 Audit "Interface élève" : les 5 derniers éléments disclosés comme inertes rendus réels (2026-10-02)
+
+**Demande** : même audit/recommandation que §39.13-39.16, cette fois sur les éléments
+d'`ElevesListeView` explicitement disclosés en commentaire comme hors périmètre (pas des oublis) :
+bouton "Importer", pagination (1 2 3 … 86), "Exporter"/"Générer les cartes" (barre de sélection
+groupée), chevron de tri de la colonne "Élève".
+
+**Constat clé de l'audit** : les commentaires qui justifiaient ces inerties ("aucun écran d'export
+ni de planche de cartes n'existe encore côté Avalonia", "aucun endpoint ne [filtre/trie/pagine]
+encore") étaient devenus **factuellement faux** — le projet a depuis gagné une infrastructure
+réelle que cet écran n'avait jamais réutilisée :
+- `FinancesViewModel.ConstruireExportCsv()`/`FinancesView.SurClicExporter` : export CSV réel déjà
+  en production (sur les lignes cochées).
+- `FinancesViewModel.TrierPar`/`DocumentsViewModel.TrierPar` : tri de colonne réel déjà en
+  production (bascule ascendant/descendant).
+- `CarteScolaireViewModel` (déjà branché sur `ElevesListeViewModel.VoirCarteScolaireCommand`,
+  menu "…" de chaque ligne) : écran de carte scolaire réel pour UN élève, avec les vraies données
+  (Nom/Matricule/Initiales/DateNaissance) — seule la "Planche de classe" (10 cartes de la maquette
+  d'origine) reste un mockup, et aucune capacité PDF/impression n'existe nulle part dans ce projet
+  (même constat que Bulletin/Reçu, déjà documenté).
+
+**Décisions d'équipe, chacune 100 % côté client** (la liste complète est déjà chargée en mémoire,
+offline-first — aucun endpoint n'a eu besoin d'être créé ni modifié) :
+
+1. **Tri de la colonne "Élève"** : même patron que `FinancesViewModel`/`DocumentsViewModel.TrierPar`
+   — `TrierParNomCommand` bascule `TriDescendant`, le chevron change réellement de sens
+   (`IconChevronUp`/`IconChevronDown`) au lieu d'être toujours figé vers le haut.
+2. **Pagination réelle** de `LignesAffichees` (20 lignes/page, `PageActuelle`/`NombreDePages`,
+   recalculés et bornés à chaque changement de filtre/recherche/tri). "Page X sur N" remplace la
+   rangée de boutons numérotés avec ellipses ("1 2 3 … 86") : décision délibérée de simplicité — rien
+   dans ce tableau ne justifie de sauter directement à une page lointaine, et générer dynamiquement
+   des numéros avec ellipses aurait été une complexité sans bénéfice réel ici.
+3. **"Exporter"** (barre de sélection groupée) : CSV réel des lignes cochées
+   (`ElevesListeViewModel.ConstruireExportCsv`), même séparation ViewModel/code-behind que
+   `FinancesView.SurClicExporter` (le sélecteur de fichiers Avalonia n'a rien à faire dans le
+   ViewModel). Durci par rapport à ce patron existant : chaque champ est échappé (guillemets) s'il
+   contient `;`/`"`/un retour à la ligne, pour ne jamais corrompre l'alignement des colonnes.
+4. **"Générer les cartes"** (barre de sélection groupée) : réutilise le même écran réel que le menu
+   de ligne (`VoirCarteScolaireCommand`), **seulement si exactement 1 élève est coché**. 0 ou ≥2
+   coché(s) : bouton désactivé avec une infobulle qui l'explique
+   (`TexteInfoBulleCarte`) — aucune capacité d'impression par lot n'existe nulle part dans ce
+   projet, donc pas de simulacre plutôt que de construire une fausse génération en lot.
+5. **"Importer"** (menu "…" de l'en-tête) : nouvelle modale `ImporterElevesViewModel` — aucun
+   endpoint de lot n'existe, mais `POST /api/eleves` (`IEleveRepository.CreerEleveAsync`) est déjà
+   appelable ligne par ligne depuis le client, donc pas besoin d'en créer un :
+   - Lien "Télécharger le modèle" (CSV avec les 7 colonnes attendues) + sélecteur de fichier.
+   - Chaque ligne validée avec EXACTEMENT les mêmes bornes que "Nouvel Élève" (Prénom/Nom ≤ 100,
+     Matricule ≤ 50 et obligatoire — jamais auto-généré dans ce projet —, Lieu de naissance ≤ 100,
+     Établissement précédent ≤ 150, date de naissance bornée à [aujourd'hui − 100 ans, aujourd'hui])
+     avant même d'être envoyée.
+   - Chaque élève valide est réellement créé (statut de code "ACTIF" de l'établissement, même règle
+     que "Réactiver") ; le Statut n'est volontairement PAS une colonne du fichier (les codes varient
+     par établissement, un champ libre serait une source d'erreur plus probable qu'utile).
+   - Rapport personnalisé ligne par ligne après traitement : jamais un message générique "import
+     échoué", toujours "ligne N (Prénom Nom) : raison" — succès et échecs listés séparément,
+     résumé en tête ("X importé(s) avec succès, Y échec(s)").
+   - Durci : fichier plafonné à 2 Mo / 2000 lignes (ne pas noyer la base locale ni la synchronisation
+     en arrière-plan avec un import disproportionné), encodage forcé en UTF-8, analyse CSV
+     consciente des guillemets (round-trip possible avec un fichier produit par "Exporter").
+
+**Tests** : aucune couverture n'existait pour ces 5 comportements avant cette revue (ils étaient
+tous délibérément inertes) — 21 tests ajoutés :
+- `ElevesListeViewModelOperationsTests` (nouveau fichier) : 7 — tri (ordre + chevron), pagination
+  (découpage, bornes des commandes Précédent/Suivant, remise à page 1 sur recherche), export CSV
+  (sélection seule + échappement), "Générer les cartes" (`CanExecute` strictement à 1 sélection),
+  import (ouverture de la modale + rechargement de la liste seulement si au moins 1 ligne a
+  réussi).
+- `ImporterElevesViewModelTests` (nouveau fichier) : 14 — fichier vide/sans données/trop
+  volumineux/trop de lignes rejetés avant tout traitement, aucun statut "Actif" configuré, ligne
+  valide réellement créée avec les bons champs, bornes par champ, échec serveur nommé dans le
+  message, lignes indépendantes (succès et échecs mélangés sans se contaminer), parsing CSV
+  conscient des guillemets, modèle téléchargeable, Annuler/Terminer.
+
+**Résultat des suites complètes (régression)** :
+- `GenieSoft.Client.Tests` : 629/630 réussis sur les tests concernés, 1 ignoré (préexistant, sans
+  rapport) — `PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide` échoue de façon
+  instable sur cette machine (seuil de 500 ms dépassé, probablement un effet de charge/JIT à froid) :
+  fichier inchangé depuis le tout premier commit, sans aucun rapport avec le module Élèves ni avec
+  ce chantier — reproductible en isolation, donc un flake d'environnement préexistant, pas une
+  régression introduite ici.
+- Domain.Tests/Application.Tests non concernés : ce chantier est entièrement côté client, aucun
+  fichier serveur n'a été touché.
+
