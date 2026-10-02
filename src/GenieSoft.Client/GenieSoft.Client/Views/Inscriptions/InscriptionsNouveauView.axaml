@@ -64,25 +64,33 @@
                            ConverterParameter="Space4" />
                 </Grid.Margin>
 
+                <!-- Élève : champ Recherche + ComboBox (2026-10-02,
+                     recommandation d'équipe — voir le commentaire de tête du
+                     ViewModel). ElevesFiltres, pas ElevesDisponibles, nourrit
+                     le ComboBox : évite de parcourir toute la liste à plat
+                     dans un établissement de plus de 1000 élèves. -->
                 <controls:Field Grid.Column="0" Grid.Row="0" Label="Élève" Error="{Binding EleveErreur}" IsRequired="True">
-                  <ComboBox ItemsSource="{Binding ElevesDisponibles}"
-                            SelectedItem="{Binding EleveSelectionne}"
-                            PlaceholderText="Sélectionner…"
-                            HorizontalAlignment="Stretch">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate DataType="services:EleveApiDto">
-                        <TextBlock>
-                          <TextBlock.Text>
-                            <MultiBinding StringFormat="{}{0} {1} ({2})">
-                              <Binding Path="Prenom" />
-                              <Binding Path="Nom" />
-                              <Binding Path="NumeroMatricule" />
-                            </MultiBinding>
-                          </TextBlock.Text>
-                        </TextBlock>
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
+                  <StackPanel Spacing="{DynamicResource Space2}">
+                    <TextBox Text="{Binding TermeRechercheEleve}" PlaceholderText="Rechercher par nom ou matricule…" />
+                    <ComboBox ItemsSource="{Binding ElevesFiltres}"
+                              SelectedItem="{Binding EleveSelectionne}"
+                              PlaceholderText="Sélectionner…"
+                              HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate DataType="services:EleveApiDto">
+                          <TextBlock>
+                            <TextBlock.Text>
+                              <MultiBinding StringFormat="{}{0} {1} ({2})">
+                                <Binding Path="Prenom" />
+                                <Binding Path="Nom" />
+                                <Binding Path="NumeroMatricule" />
+                              </MultiBinding>
+                            </TextBlock.Text>
+                          </TextBlock>
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </StackPanel>
                 </controls:Field>
 
                 <controls:Field Grid.Column="1" Grid.Row="0" Label="Classe" Error="{Binding ClasseErreur}" IsRequired="True">

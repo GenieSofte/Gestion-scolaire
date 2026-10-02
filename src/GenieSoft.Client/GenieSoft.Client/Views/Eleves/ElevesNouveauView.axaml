@@ -234,10 +234,7 @@
                     <ComboBoxItem Content="Masculin" />
                   </ComboBox>
                 </controls:Field>
-                <!-- Statut : remplace "Classe" de la maquette d'origine —
-                     l'affectation à une classe est un appel Api distinct
-                     (inscription), non orchestré ici (voir le commentaire de
-                     tête du ViewModel). Chargé depuis GET /api/statuts-eleves. -->
+                <!-- Statut : chargé depuis GET /api/statuts-eleves. -->
                 <controls:Field Grid.Column="0" Grid.Row="3" Label="Statut" Error="{Binding StatutErreur}" IsRequired="True">
                   <ComboBox ItemsSource="{Binding StatutsDisponibles}"
                             SelectedItem="{Binding StatutSelectionne}"
@@ -252,6 +249,25 @@
                 </controls:Field>
                 <controls:Field Grid.Column="1" Grid.Row="3" Label="Établissement précédent">
                   <TextBox Text="{Binding EtablissementPrecedent}" PlaceholderText="Facultatif" />
+                </controls:Field>
+                <!-- Classe : facultative (2026-10-02, recommandation d'équipe
+                     — voir le commentaire de tête du ViewModel). Remplie,
+                     déclenche réellement POST /api/inscriptions juste après
+                     la création de l'élève ; vide, l'élève est créé sans
+                     classe et reste affectable plus tard depuis "Nouvelle
+                     inscription" (écran conservé pour les réinscriptions et
+                     transferts, hors périmètre d'ici). -->
+                <controls:Field Grid.Column="2" Grid.Row="3" Label="Classe">
+                  <ComboBox ItemsSource="{Binding ClassesDisponibles}"
+                            SelectedItem="{Binding ClasseSelectionnee}"
+                            PlaceholderText="Facultatif — sélectionner…"
+                            HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Nom}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
                 </controls:Field>
               </Grid>
           </StackPanel>

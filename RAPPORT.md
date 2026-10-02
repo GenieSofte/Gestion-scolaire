@@ -3819,3 +3819,46 @@ idempotence + écriture réelle post-pont + concurrence 8 tâches × 5 essais) :
 pont — sa suppression n'est pas de ce chantier ; elle ne sera envisageable qu'une fois tous les
 postes passés au moins une fois par le pont.
 
+### 39.12 Nouvel Élève ↔ Nouvelle Inscription : deux recommandations d'équipe validées et implémentées (2026-10-02)
+
+**Question posée** : fallait-il fusionner l'écran "Nouvelle inscription" (inscrire un élève dans
+une classe) dans "Nouvel Élève", au lieu de garder deux écrans séparés ?
+
+**Recommandation 1 — fusion partielle, pas totale.** `InscriptionsNouveauViewModel` a un champ
+Type d'inscription à 3 valeurs (Nouvelle/Réinscription/Transfert) et sert aussi à inscrire un
+élève **déjà existant** (réinscription l'année suivante, transfert en cours d'année) — deux cas
+sans aucun élève à créer. Supprimer l'écran aurait cassé ces deux cas ; seul "Nouvelle" se recoupe
+avec la création d'élève. Décision : garder l'écran, mais ajouter un bloc "Classe" **optionnel**
+dans `ElevesNouveauViewModel`, même patron que le bloc Tuteur déjà en place (POST /api/eleves
+puis, si une classe est choisie, POST /api/inscriptions chaîné, `TypeInscription = Nouvelle`,
+`AnneeScolaireId` repris de `ClasseApiDto.AnneeScolaireId` — une classe appartient toujours à une
+seule année, redemander l'année aurait été redondant). Échec de l'inscription n'annule jamais la
+création de l'élève déjà actée (même principe que l'échec du bloc Tuteur) : un avertissement
+s'ajoute au message de succès, renvoyant vers "Nouvelle inscription" pour terminer l'affectation
+plus tard. `ComposerMessageSucces` centralise la construction du message final (0, 1 ou 2
+avertissements — Classe et/ou Tuteur).
+
+**Recommandation 2 — champ Élève filtrant, pas de filtre par classe.** Idée initiale de
+l'utilisateur pour réduire la fatigue d'un menu à plat (1000+ élèves) : sélectionner la classe
+en premier pour que le champ Élève ne montre que les élèves "de cette classe". Écartée : pour
+"Nouvelle" (le cas dominant), l'élève n'a encore AUCUNE classe — filtrer par la classe cible
+renverrait une liste vide. Pour "Transfert" ce serait sa classe ACTUELLE (celle qu'il quitte)
+qu'il faudrait filtrer, pas celle choisie ici (celle qu'il rejoint) — deux logiques différentes
+pour un seul champ, pour un gain qui ne couvrirait qu'1 cas sur 3. Implémenté à la place :
+`TermeRechercheEleve`/`ElevesFiltres` dans `InscriptionsNouveauViewModel`, même patron de
+recherche que `ElevesListeViewModel.AppliquerFiltre` (Nom/Prénom/Matricule, insensible à la
+casse) — un `TextBox` de recherche au-dessus du `ComboBox` Élève (toujours alimenté par
+`ElevesDisponibles`, jamais modifié), plutôt qu'un nouveau contrôle `AutoCompleteBox` non
+thématisé (seul `ComboBox` a un `ControlTheme` dans `Resources/Controls/Champs.axaml` — en
+introduire un autre aurait détonné visuellement du reste de l'application).
+
+**Fichiers touchés** : `ElevesNouveauViewModel.cs`/`.axaml` (bloc Classe), `InscriptionsNouveauViewModel.cs`/`.axaml`
+(recherche Élève). Deux nouveaux fichiers de tests (aucun test dédié au ViewModel n'existait
+avant pour ces deux écrans — seul un test d'intégration XAML couvrait `ElevesNouveauView`) :
+`ElevesNouveauViewModelTests.cs` (3 tests : classe non choisie, classe choisie, échec de
+l'inscription sans effet sur la création de l'élève) et `InscriptionsNouveauViewModelTests.cs`
+(4 tests : liste complète à vide, filtre par prénom insensible à la casse, filtre par matricule,
+terme sans correspondance).
+
+- `GenieSoft.Client.Tests` : 581/581 (574 + 7 nouveaux), 1 ignoré (préexistant, sans rapport).
+

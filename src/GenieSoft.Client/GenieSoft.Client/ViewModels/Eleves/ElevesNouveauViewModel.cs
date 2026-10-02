@@ -43,6 +43,15 @@ namespace GenieSoft.Client.ViewModels.Eleves;
 ///   n'est créé ; rempli, Prénom/Nom/Téléphone deviennent obligatoires.
 /// - "Annuler" et le maillon "Élèves" du fil d'Ariane ramènent réellement à
 ///   la liste (IDemandeNavigation, même contrat que le reste du projet).
+///
+/// Recommandation d'équipe du 2026-10-02 (fusion partielle avec l'écran
+/// "Nouvelle inscription") : un bloc "Classe" optionnel a été ajouté
+/// ci-dessous. Rempli, il déclenche POST /api/inscriptions (TypeInscription
+/// = Nouvelle) juste après la création de l'élève — même patron que le bloc
+/// Tuteur (appel chaîné, non bloquant pour le reste si lui-même échoue).
+/// L'écran "Nouvelle inscription" reste nécessaire et n'est PAS retiré : il
+/// sert aux réinscriptions et transferts d'élèves déjà existants, deux cas
+/// que cette création ne couvre pas.
 /// </summary>
 public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -56,6 +65,8 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     private readonly IStatutEleveRepository _serviceStatutsEleves;
     private readonly ITuteurRepository _serviceTuteurs;
     private readonly IEleveTuteurRepository _serviceElevesTuteurs;
+    private readonly IClasseRepository _serviceClasses;
+    private readonly IInscriptionRepository _serviceInscriptions;
     private readonly IServicePhotoEleve _servicePhoto;
 
     public event EventHandler<string>? NavigationDemandee;
@@ -68,6 +79,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     ];
 
     public ObservableCollection<StatutEleveApiDto> StatutsDisponibles { get; } = [];
+    public ObservableCollection<ClasseApiDto> ClassesDisponibles { get; } = [];
 
     [ObservableProperty]
     public partial bool EstChargementStatuts { get; set; } = true;
@@ -136,14 +148,23 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
 
     // ---------- Scolarité ----------
 
-    /// <summary>Remplace "Classe" de la maquette d'origine — l'affectation à
-    /// une classe est un appel Api distinct (inscription), non orchestré
-    /// ici. Chargé depuis GET /api/statuts-eleves.</summary>
+    /// <summary>Chargé depuis GET /api/statuts-eleves.</summary>
     [ObservableProperty]
     public partial StatutEleveApiDto? StatutSelectionne { get; set; }
 
     [ObservableProperty]
     public partial string? StatutErreur { get; set; }
+
+    /// <summary>Bloc "Classe" optionnel (2026-10-02, recommandation d'équipe —
+    /// voir le commentaire de tête). Non nul, déclenche POST /api/inscriptions
+    /// juste après la création de l'élève (TypeInscription = Nouvelle,
+    /// AnneeScolaireId repris de ClasseApiDto.AnneeScolaireId — une classe
+    /// appartient toujours à une seule année, demander les deux séparément
+    /// aurait été redondant). Aucune erreur de validation : laisser vide
+    /// est un choix légitime (affecter plus tard depuis "Nouvelle
+    /// inscription"), pas un oubli à signaler.</summary>
+    [ObservableProperty]
+    public partial ClasseApiDto? ClasseSelectionnee { get; set; }
 
     /// <summary>Réellement envoyé et persisté depuis la revue du 2026-10-01
     /// (RAPPORT.md §39) — Eleve.EtablissementPrecedent existe désormais
@@ -218,6 +239,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     partial void OnSexeIndexChanged(int value) => MarquerModifie();
     partial void OnStatutSelectionneChanged(StatutEleveApiDto? value) => MarquerModifie();
     partial void OnEtablissementPrecedentChanged(string value) => MarquerModifie();
+    partial void OnClasseSelectionneeChanged(ClasseApiDto? value) => MarquerModifie();
     partial void OnTuteurPrenomChanged(string value) => MarquerModifie();
     partial void OnTuteurNomChanged(string value) => MarquerModifie();
     partial void OnTuteurRelationIndexChanged(int value) => MarquerModifie();
@@ -232,6 +254,8 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<ITuteurRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IEleveTuteurRepository>(),
+        ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+        ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>())
     {
     }
@@ -239,17 +263,20 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     public ElevesNouveauViewModel(
         IEleveRepository serviceEleves, IStatutEleveRepository serviceStatutsEleves,
         ITuteurRepository serviceTuteurs, IEleveTuteurRepository serviceElevesTuteurs,
+        IClasseRepository serviceClasses, IInscriptionRepository serviceInscriptions,
         IServicePhotoEleve servicePhoto)
     {
         _serviceEleves = serviceEleves;
         _serviceStatutsEleves = serviceStatutsEleves;
         _serviceTuteurs = serviceTuteurs;
         _serviceElevesTuteurs = serviceElevesTuteurs;
+        _serviceClasses = serviceClasses;
+        _serviceInscriptions = serviceInscriptions;
         _servicePhoto = servicePhoto;
-        _ = ChargerStatutsAsync();
+        _ = ChargerReferencesAsync();
     }
 
-    private async Task ChargerStatutsAsync()
+    private async Task ChargerReferencesAsync()
     {
         EstChargementStatuts = true;
 
@@ -265,6 +292,10 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
             var statuts = await _serviceStatutsEleves.ObtenirStatutsElevesAsync(CancellationToken.None);
             StatutsDisponibles.Clear();
             foreach (var statut in statuts) StatutsDisponibles.Add(statut);
+
+            var classes = await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
+            ClassesDisponibles.Clear();
+            foreach (var classe in classes) ClassesDisponibles.Add(classe);
         }
         catch (AppelApiEchoueException ex)
         {
@@ -419,9 +450,11 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         }
 
         // L'élève est créé à partir d'ici : jamais revenir en arrière ni
-        // effacer cette confirmation, même si le tuteur échoue ensuite —
-        // sinon l'utilisateur, croyant que rien n'a été enregistré,
-        // soumettrait le même matricule une seconde fois.
+        // effacer cette confirmation, même si la classe ou le tuteur échoue
+        // ensuite — sinon l'utilisateur, croyant que rien n'a été
+        // enregistré, soumettrait le même matricule une seconde fois.
+        var classeChoisie = ClasseSelectionnee;
+
         Matricule = string.Empty;
         Prenom = string.Empty;
         Nom = string.Empty;
@@ -430,13 +463,38 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         SexeIndex = -1;
         StatutSelectionne = null;
         EtablissementPrecedent = string.Empty;
+        ClasseSelectionnee = null;
         PhotoNomFichier = null;
         PhotoCheminApercu = null;
         PhotoErreur = null;
 
+        var avertissements = new List<string>();
+
+        if (classeChoisie is not null)
+        {
+            try
+            {
+                await _serviceInscriptions.CreerInscriptionAsync(
+                    new CreerInscriptionApiRequest(eleveId, classeChoisie.AnneeScolaireId, classeChoisie.Id, TypeInscriptionApi.Nouvelle),
+                    CancellationToken.None);
+            }
+            catch (AppelApiEchoueException ex)
+            {
+                avertissements.Add($"L'affectation à la classe n'a pas pu être enregistrée : {ex.Message} — faites-le depuis \"Nouvelle inscription\".");
+            }
+            catch (DomainException ex)
+            {
+                avertissements.Add($"L'affectation à la classe n'a pas pu être enregistrée : {ex.Message} — faites-le depuis \"Nouvelle inscription\".");
+            }
+            catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+            {
+                avertissements.Add($"L'affectation à la classe n'a pas pu être enregistrée : {TraducteurErreurs.VersMessageHumain(ex)} — faites-le depuis \"Nouvelle inscription\".");
+            }
+        }
+
         if (!tuteurRempli)
         {
-            StatutFormulaire = "Élève inscrit avec succès.";
+            StatutFormulaire = ComposerMessageSucces(avertissements);
             return;
         }
 
@@ -460,19 +518,29 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
             TuteurTel = string.Empty;
             TuteurEstPayeur = false;
             TuteurContactUrgence = false;
-            StatutFormulaire = "Élève inscrit avec succès.";
         }
         catch (AppelApiEchoueException ex)
         {
-            StatutFormulaire = $"Élève inscrit avec succès. Le tuteur n'a pas pu être enregistré : {ex.Message} — ajoutez-le depuis la fiche de l'élève.";
+            avertissements.Add($"Le tuteur n'a pas pu être enregistré : {ex.Message} — ajoutez-le depuis la fiche de l'élève.");
         }
         catch (DomainException ex)
         {
-            StatutFormulaire = $"Élève inscrit avec succès. Le tuteur n'a pas pu être enregistré : {ex.Message} — ajoutez-le depuis la fiche de l'élève.";
+            avertissements.Add($"Le tuteur n'a pas pu être enregistré : {ex.Message} — ajoutez-le depuis la fiche de l'élève.");
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            StatutFormulaire = $"Élève inscrit avec succès. Le tuteur n'a pas pu être enregistré : {TraducteurErreurs.VersMessageHumain(ex)} — ajoutez-le depuis la fiche de l'élève.";
+            avertissements.Add($"Le tuteur n'a pas pu être enregistré : {TraducteurErreurs.VersMessageHumain(ex)} — ajoutez-le depuis la fiche de l'élève.");
         }
+
+        StatutFormulaire = ComposerMessageSucces(avertissements);
     }
+
+    /// <summary>"Élève inscrit avec succès." suivi, s'il y en a, des
+    /// avertissements des blocs optionnels (Classe, Tuteur) qui ont échoué —
+    /// jamais l'inverse : l'élève existe bel et bien à ce stade, quoi qu'il
+    /// arrive aux deux blocs qui en dépendent.</summary>
+    private static string ComposerMessageSucces(List<string> avertissements) =>
+        avertissements.Count == 0
+            ? "Élève inscrit avec succès."
+            : "Élève inscrit avec succès. " + string.Join(" ", avertissements);
 }

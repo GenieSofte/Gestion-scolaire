@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -26,6 +27,18 @@ namespace GenieSoft.Client.ViewModels.Inscriptions;
 /// construit ici à la demande de l'utilisateur, sans maquette de référence —
 /// un formulaire minimal à 4 champs, tous exigés par CreerInscriptionCommand
 /// (Élève, Classe, Année scolaire, Type d'inscription).
+///
+/// Recommandation d'équipe du 2026-10-02 : champ Élève rendu filtrant
+/// (<see cref="TermeRechercheEleve"/>/<see cref="ElevesFiltres"/>) plutôt que
+/// de filtrer par classe choisie — un établissement de plus de 1000 élèves
+/// rendait le menu déroulant plat impraticable. Filtrer par classe a été
+/// explicitement écarté : à l'inscription "Nouvelle", l'élève n'a encore
+/// AUCUNE classe, et pour "Transfert" ce serait sa classe ACTUELLE (celle
+/// qu'il quitte) qu'il faudrait filtrer, pas celle choisie ici (celle qu'il
+/// rejoint) — deux logiques différentes pour un seul champ, pour un gain qui
+/// ne couvrirait qu'1 cas sur 3. Même patron de recherche que
+/// ElevesListeViewModel.AppliquerFiltre (Nom/Prénom/Matricule, insensible à
+/// la casse).
 /// </summary>
 public partial class InscriptionsNouveauViewModel : ViewModelBase
 {
@@ -43,6 +56,30 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase
     public ObservableCollection<EleveApiDto> ElevesDisponibles { get; } = [];
     public ObservableCollection<ClasseApiDto> ClassesDisponibles { get; } = [];
     public ObservableCollection<AnneeScolaireApiDto> AnneesDisponibles { get; } = [];
+
+    /// <summary>Vue filtrée d'<see cref="ElevesDisponibles"/>, recalculée
+    /// depuis elle à chaque frappe dans <see cref="TermeRechercheEleve"/> —
+    /// jamais l'inverse. C'est elle, pas ElevesDisponibles, que le ComboBox
+    /// Élève affiche.</summary>
+    public ObservableCollection<EleveApiDto> ElevesFiltres { get; } = [];
+
+    [ObservableProperty]
+    public partial string TermeRechercheEleve { get; set; } = string.Empty;
+
+    partial void OnTermeRechercheEleveChanged(string value) => AppliquerFiltreEleves();
+
+    private void AppliquerFiltreEleves()
+    {
+        var visibles = string.IsNullOrWhiteSpace(TermeRechercheEleve)
+            ? ElevesDisponibles.AsEnumerable()
+            : ElevesDisponibles.Where(e =>
+                e.Nom.Contains(TermeRechercheEleve, StringComparison.OrdinalIgnoreCase) ||
+                e.Prenom.Contains(TermeRechercheEleve, StringComparison.OrdinalIgnoreCase) ||
+                e.NumeroMatricule.Contains(TermeRechercheEleve, StringComparison.OrdinalIgnoreCase));
+
+        ElevesFiltres.Clear();
+        foreach (var eleve in visibles) ElevesFiltres.Add(eleve);
+    }
 
     [ObservableProperty]
     public partial bool EstChargementReferences { get; set; } = true;
@@ -116,6 +153,7 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase
             var eleves = await _serviceEleves.ObtenirElevesAsync(CancellationToken.None);
             ElevesDisponibles.Clear();
             foreach (var eleve in eleves) ElevesDisponibles.Add(eleve);
+            AppliquerFiltreEleves();
 
             var classes = await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
             ClassesDisponibles.Clear();
