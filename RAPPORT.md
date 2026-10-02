@@ -3687,3 +3687,79 @@ l'application — aucune action manuelle de sa part requise, `OuvrirBaseParDefau
 - **Vérification interactive** : toujours partielle — ce correctif n'a pas encore été confirmé
   par un nouveau lancement manuel de l'utilisateur après ce second correctif.
 
+### 39.10 Troisième correctif post-push : doublons de statuts visibles + "Abandonné" manquant (2026-10-02)
+
+Après §39.9, l'utilisateur a rouvert l'écran "Nouvel élève" et signalé que le menu Statut
+affichait désormais des doublons réels (2x Diplômé, 2x Transféré, 2x Actif) et toujours aucun
+"Abandonné".
+
+**Cause racine, en deux parties :**
+
+1. **Les doublons existent réellement en base** (pas un artefact d'affichage) : `scripts/
+   seed-demo-data.sh` crée "Actif"/"Transféré"/"Diplômé" par de simples `POST
+   /api/statuts-eleves`, sans aucune vérification d'existence au préalable — relancer ce script
+   plusieurs fois sur le même établissement (ce que son propre commentaire d'en-tête présentait
+   jusqu'ici comme un comportement voulu et sans danger) duplique donc ces 3 statuts à chaque
+   fois. Confirmé en interrogeant directement la base Postgres de dev : établissement principal
+   de l'utilisateur à 5x Actif/4x Transféré/4x Diplômé, établissement secondaire de test à 2x
+   chacun — "Abandonné" absent des deux, le script ne l'ayant jamais créé.
+2. **Découverte plus grave en creusant** : la vraie migration EF du §39 (`compte_comme_actif`,
+   index unique) **n'avait jamais été appliquée à la base Postgres réelle de dev** (seulement aux
+   bases éphémères Testcontainers) — confirmé par `\d statut_eleve` en psql, colonne absente,
+   ancien index non-unique toujours en place. Cohérent avec la convention documentée du projet
+   (`docs/superpowers/plans/.../2026-09-23-...md` : "ne jamais exécuter `dotnet ef database
+   update` toi-même, reste à l'utilisateur") — cette étape attendait simplement d'être faite.
+
+**Pourquoi une correction SQL directe était exclue :** `StatutEleve`/`Eleve` n'ont pas
+d'endpoint Api pour fusionner un doublon ou réaffecter un élève en masse ; une correction SQL
+brute aurait réparé la base serveur sans jamais atteindre les clients déjà connectés. Le pull
+de synchro (`GET /api/sync/pull`) lit le journal `ChangementServeur`, lui-même rempli
+uniquement par `JournalisationServeurInterceptor` au passage d'un vrai `SaveChanges()` EF —
+contourner l'ORM aurait réparé le serveur en silence, sans jamais le signaler à aucun client
+(celui-ci compris). D'où la décision de tout faire passer par un vrai `DbContext`, jamais par
+`ExecuteSqlRaw`.
+
+**Bug latent trouvé au passage, indépendant des doublons** : `EfStatutEleveRepository`/
+`LocalStatutEleveRepository` (`ObtenirTousAsync`/`ObtenirParIdAsync`) ne filtraient PAS
+`EstSupprime` — seul repository de référence du projet dans ce cas (`Matiere`, `NiveauClasse`,
+etc. le font tous via `!x.EstSupprime`). Un statut marqué supprimé via `MarquerSupprime()`
+continuerait donc d'apparaître partout, y compris dans ce même menu. Corrigé dans les deux
+dépôts, avec un test dédié de chaque côté (`LocalStatutEleveRepositoryTests`,
+`EfStatutEleveRepositoryTests`, nouveau fichier).
+
+**Problème opérationnel rencontré en voulant réparer** : la migration unique du §39 pose l'index
+unique et les 3 colonnes `Eleve` dans la MÊME transaction ; or créer l'index unique échoue tant
+que les doublons existent, et dédoublonner nécessite de lire `compte_comme_actif` (donc que la
+migration soit déjà appliquée) — dépendance circulaire. Résolu en **scindant la migration en
+deux** : `AjoutChampsEleveEtStatutCompteCommeActif` (colonnes + index non-unique, sans condition)
+puis `AjoutIndexUniqueStatutEleve` (bascule l'index en unique, à appliquer seulement après
+déduplication). `dotnet ef migrations remove`/`add` (×2) exécutés — aucune base réelle touchée
+par cette étape, seulement des fichiers de migration regénérés.
+
+**Action restant à la charge de l'utilisateur** (hors de portée : la correction de données elle-
+même modifie une base réelle en production-like, et une tentative de suppression SQL directe a
+été explicitement refusée par le mode automatique de l'outil — voir note ci-dessous) : un outil
+ponctuel .NET (`dotnet run`, jamais exécuté par l'agent) a été préparé pour réaffecter les élèves
+des doublons vers le statut le plus ancien, marquer les doublons `EstSupprime` via `SaveChanges`
+(donc correctement journalisé et synchronisé vers tous les clients), et ajouter "Abandonné"
+(`CompteCommeActif = false`) pour chaque établissement. Mode DRY RUN par défaut, `--confirmer`
+pour appliquer réellement.
+
+**Correctif pérenne** : `scripts/seed-demo-data.sh` rendu idempotent sur les statuts
+(`statut_id_ou_creer` : relit l'existant via `GET /api/statuts-eleves` avant de créer), ajoute
+désormais "Abandonné" (`compteCommeActif:false`), et son commentaire d'en-tête mis à jour (il
+annonçait à tort l'absence de toute contrainte d'unicité, plus vrai depuis le §39.2).
+
+**Tests ajoutés** : `LocalStatutEleveRepositoryTests.ObtenirTousAsync_exclut_un_statut_marque_
+supprime`, `EfStatutEleveRepositoryTests` (nouveau fichier, même scénario côté Postgres réel via
+Testcontainers).
+
+- `GenieSoft.Infrastructure.Tests` : 47/47 (46 + 1 nouveau).
+- `GenieSoft.Api.Tests` : 69/69 (inchangé, migration splittée sans effet sur le modèle final).
+- `GenieSoft.Client.Data.Tests` : 171/171 (170 + 1 nouveau).
+
+**État final** : code poussé (filtre `EstSupprime`, migrations scindées, script de seed corrigé).
+La donnée réelle (dédoublonnage + "Abandonné") reste à appliquer par l'utilisateur via la
+séquence à 3 étapes fournie (migration partielle → outil .NET → migration restante) — RAPPORT.md
+documente la séquence exacte, livrée séparément à l'utilisateur.
+

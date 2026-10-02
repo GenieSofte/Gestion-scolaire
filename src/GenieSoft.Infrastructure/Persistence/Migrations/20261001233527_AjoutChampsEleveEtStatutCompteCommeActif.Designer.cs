@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace GenieSoft.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(GenieSoftDbContext))]
-    [Migration("20261001171532_AjoutChampsEleveEtStatutCompteCommeActif")]
+    [Migration("20261001233527_AjoutChampsEleveEtStatutCompteCommeActif")]
     partial class AjoutChampsEleveEtStatutCompteCommeActif
     {
         /// <inheritdoc />
@@ -6890,8 +6890,7 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EtablissementId", "Code")
-                        .IsUnique();
+                    b.HasIndex("EtablissementId", "Code");
 
                     b.ToTable("statut_eleve", (string)null);
                 });

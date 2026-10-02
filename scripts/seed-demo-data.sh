@@ -7,10 +7,13 @@
 # pagination, tri, filtres et défilement réels, plutôt que sur une base vide.
 #
 # Prérequis : PostgreSQL + Api déjà lancés, un établissement déjà amorcé
-# (voir COLLABORATEUR-DEMARRAGE.md section 2). Aucune contrainte d'unicité
-# n'existe sur les codes de référence (statuts, etc.) côté Api : relancer ce
-# script plusieurs fois ajoute simplement plus de données, sans erreur —
-# SAUF les tables à réservation nominative (utilisateurs, ex. "admin",
+# (voir COLLABORATEUR-DEMARRAGE.md section 2). Un index unique
+# (EtablissementId, Code) existe désormais côté Api sur les statuts élèves
+# (RAPPORT.md §39.2) : les statuts de référence sont créés de façon
+# idempotente ci-dessous (statut_id_ou_creer), relancer ce script ne les
+# duplique plus. Pour le reste des données de volume (élèves, classes...),
+# relancer ce script ajoute simplement plus de données, sans erreur — SAUF
+# les tables à réservation nominative (utilisateurs, ex. "admin",
 # "secretaire1") : un second lancement échouera sur ces lignes-là (409), le
 # reste continue.
 #
@@ -88,6 +91,22 @@ rand_of() {
   echo "${arr[$((RANDOM % ${#arr[@]}))]}"
 }
 
+statut_id_ou_creer() {
+  # statut_id_ou_creer <code> <libelle> <compteCommeActif:true|false> ->
+  # affiche l'id existant (relecture de STATUTS_EXISTANTS, capturé une seule
+  # fois avant le premier appel) ou crée le statut s'il n'existe pas encore
+  # — idempotent, contrairement à un simple post_id systématique : relancer
+  # ce script ne duplique plus "Actif"/"Transféré"/"Diplômé"/"Abandonné"
+  # (bug réel rencontré le 2026-10-01, RAPPORT.md §39.2/§39.9).
+  local code="$1" libelle="$2" compte="$3" id
+  id=$(echo "$STATUTS_EXISTANTS" | jq -r --arg c "$code" '[.[] | select(.code == $c)][0].id // empty')
+  if [[ "$id" =~ $GUID_RE ]]; then
+    echo "$id"
+  else
+    post_id /api/statuts-eleves "{\"code\":\"$code\",\"libelle\":\"$libelle\",\"compteCommeActif\":$compte}"
+  fi
+}
+
 date_decalee() {
   # date_decalee <+N|-N jours> -> horodatage Iso8601 Utc à minuit, N jours par rapport à aujourd'hui
   local n="$1"
@@ -95,10 +114,12 @@ date_decalee() {
 }
 
 echo "== Statuts élèves =="
-STATUT_ACTIF=$(post_id /api/statuts-eleves '{"code":"ACTIF","libelle":"Actif"}')
-STATUT_TRANSFERE=$(post_id /api/statuts-eleves '{"code":"TRANSFERE","libelle":"Transféré"}')
-STATUT_DIPLOME=$(post_id /api/statuts-eleves '{"code":"DIPLOME","libelle":"Diplômé"}')
-echo "  Actif=$STATUT_ACTIF Transféré=$STATUT_TRANSFERE Diplômé=$STATUT_DIPLOME"
+STATUTS_EXISTANTS=$(curl -s "$API/api/statuts-eleves" -H "Authorization: Bearer $TOKEN")
+STATUT_ACTIF=$(statut_id_ou_creer "ACTIF" "Actif" true)
+STATUT_TRANSFERE=$(statut_id_ou_creer "TRANSFERE" "Transféré" false)
+STATUT_DIPLOME=$(statut_id_ou_creer "DIPLOME" "Diplômé" false)
+STATUT_ABANDON=$(statut_id_ou_creer "ABANDON" "Abandonné" false)
+echo "  Actif=$STATUT_ACTIF Transféré=$STATUT_TRANSFERE Diplômé=$STATUT_DIPLOME Abandonné=$STATUT_ABANDON"
 
 echo "== Statuts enseignants =="
 STATUT_ENS_ACTIF=$(post_id /api/statuts-enseignants '{"code":"ACTIF","libelle":"Actif"}')

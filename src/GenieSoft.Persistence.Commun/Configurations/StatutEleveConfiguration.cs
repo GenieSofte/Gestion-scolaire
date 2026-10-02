@@ -20,15 +20,22 @@ public sealed class StatutEleveConfiguration : IEntityTypeConfiguration<StatutEl
         builder.Property(s => s.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();
 
-        // RAPPORT.md §39 : rien n'empêchait un doublon avant cet index (le
-        // même code créé plusieurs fois dans le même établissement) — la
-        // 409 "Cette ressource existe déjà." est déjà gérée de façon
-        // générique par GestionnaireExceptionsGlobalMiddleware, aucun code
-        // de contrôleur à écrire en plus. Scope volontairement laissé aux
+
+        // RAPPORT.md §39.2 : rien n'empêchait un doublon avant cet index (le même
+        // code créé plusieurs fois dans le même établissement, bug réel rencontré
+        // via scripts/seed-demo-data.sh relancé sans garde d'idempotence). La 409
+        // "Cette ressource existe déjà." est déjà gérée de façon générique par
+        // GestionnaireExceptionsGlobalMiddleware. Scope volontairement laissé aux
         // statuts d'établissement (EtablissementId non nul) : deux statuts
-        // "Systeme" partagent EtablissementId=null, que Postgres ne traite
-        // jamais comme égal à lui-même dans un index unique — en pratique
-        // sans effet aujourd'hui, aucun code n'émet Systeme=true hors tests.
+        // "Systeme" partagent EtablissementId=null, que Postgres ne traite jamais
+        // comme égal à lui-même dans un index unique.
+        //
+        // Posé dans une migration séparée (AjoutIndexUniqueStatutEleve) de celle
+        // qui ajoute compte_comme_actif/les champs Eleve : la création de cet
+        // index échoue tant que des doublons existent déjà en base, alors que les
+        // autres colonnes, elles, s'ajoutent sans condition — scinder permet
+        // d'appliquer l'un sans attendre que l'autre soit résolu (RAPPORT.md
+        // §39.9/§39.10).
         builder.HasIndex(s => new { s.EtablissementId, s.Code }).IsUnique();
         builder.HasOne<Etablissement>().WithMany().HasForeignKey(s => s.EtablissementId).OnDelete(DeleteBehavior.Restrict);
     }
