@@ -2,6 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
              xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             xmlns:conv="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Modals.ModifierEleveView"
              x:DataType="vm:ModifierEleveViewModel">
   <!-- Modale "Modifier un élève" (2026-09-21, refonte Élèves validée) — même
@@ -9,7 +11,15 @@
        (640), Grid statique 2 colonnes (PAS Classes="form-grid" : voir le
        commentaire détaillé dans ModifierClasseView.axaml — GrilleFormulaire
        mesure la largeur FIXE de la modale, pas celle de la fenêtre, et
-       s'effondre en permanence à 1 colonne). -->
+       s'effondre en permanence à 1 colonne).
+
+       Revue d'équipe du 2026-10-02 (RAPPORT.md §39.16, même rigueur que
+       ElevesNouveauView) : Sexe devient un ComboBox (plus de TextBox
+       libre), MaxLength posé sur chaque TextBox, Lieu de naissance/
+       Établissement précédent/Photo ajoutés (jusqu'alors capturés une
+       seule fois à la création, jamais corrigeables), et tout le
+       formulaire se verrouille pendant l'envoi (IsEnabled, pas seulement
+       les boutons). -->
   <Border Background="{DynamicResource SurfaceRaisedBrush}"
           CornerRadius="{DynamicResource RadiusFloat}"
           BoxShadow="{DynamicResource ShadowModal}"
@@ -30,32 +40,91 @@
         </TextBlock.Margin>
       </TextBlock>
 
-      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
-        <Grid.Margin>
-          <Binding RelativeSource="{RelativeSource Self}"
-                   Converter="{StaticResource RessourceEnMargeBasse}"
-                   ConverterParameter="Space4" />
-        </Grid.Margin>
+      <!-- IsEnabled verrouille tout le formulaire pendant l'envoi
+           (2026-10-02, RAPPORT.md §39.16) : avant cette revue, seul le
+           bouton "Enregistrer" était désactivé pendant un PUT /api/eleves/{id}
+           en vol. -->
+      <StackPanel IsEnabled="{Binding !EstEnCours}">
 
-        <controls:Field Grid.Column="0" Grid.Row="0" Label="Prénom" Error="{Binding PrenomErreur}" IsRequired="True">
-          <TextBox Text="{Binding Prenom}" />
-        </controls:Field>
+        <!-- Photo : même patron que ElevesNouveauView (IServicePhotoEleve,
+             stockage local, jamais en base — seul le nom de fichier l'est).
+             Compact (avatar md, pas 2xl) : la modale a une largeur fixe,
+             pas l'espace d'un écran plein. -->
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space4}">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space4" />
+          </StackPanel.Margin>
+          <Border Classes="avatar avatar-lg">
+            <Panel>
+              <controls:Icon Data="{DynamicResource IconUserCircle}" Size="{DynamicResource IconLg}"
+                             IsVisible="{Binding PhotoCheminApercu, Converter={x:Static convBase:ObjectConverters.IsNull}}" />
+              <Image Source="{Binding PhotoCheminApercu, Converter={x:Static conv:CheminFichierEnBitmapConverter.Instance}}"
+                     IsVisible="{Binding PhotoCheminApercu, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                     Stretch="UniformToFill" />
+            </Panel>
+          </Border>
+          <StackPanel Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
+            <Button Classes="secondary sm" HorizontalAlignment="Left" Click="SurClicChoisirPhoto">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="Changer la photo" />
+              </StackPanel>
+            </Button>
+            <TextBlock Classes="xs" Text="JPG ou PNG, 5 Mo maximum" />
+            <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}"
+                       IsVisible="{Binding PhotoErreur, Converter={x:Static convBase:StringConverters.IsNotNullOrEmpty}}"
+                       Text="{Binding PhotoErreur}" TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
 
-        <controls:Field Grid.Column="1" Grid.Row="0" Label="Nom" Error="{Binding NomErreur}" IsRequired="True">
-          <TextBox Text="{Binding Nom}" />
-        </controls:Field>
+        <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space4" />
+          </Grid.Margin>
 
-        <controls:Field Grid.Column="0" Grid.Row="1" Label="Date de naissance" Error="{Binding DateNaissanceErreur}" IsRequired="True">
-          <DatePicker SelectedDate="{Binding DateNaissance}" HorizontalAlignment="Stretch" />
-        </controls:Field>
+          <controls:Field Grid.Column="0" Grid.Row="0" Label="Prénom" Error="{Binding PrenomErreur}" IsRequired="True">
+            <TextBox Text="{Binding Prenom}" MaxLength="100" />
+          </controls:Field>
 
-        <controls:Field Grid.Column="1" Grid.Row="1" Label="Sexe">
-          <TextBox Text="{Binding Sexe}" PlaceholderText="ex. Féminin" />
-        </controls:Field>
-      </Grid>
+          <controls:Field Grid.Column="1" Grid.Row="0" Label="Nom" Error="{Binding NomErreur}" IsRequired="True">
+            <TextBox Text="{Binding Nom}" MaxLength="100" />
+          </controls:Field>
+
+          <controls:Field Grid.Column="0" Grid.Row="1" Label="Date de naissance" Error="{Binding DateNaissanceErreur}" IsRequired="True">
+            <DatePicker SelectedDate="{Binding DateNaissance}" HorizontalAlignment="Stretch" />
+          </controls:Field>
+
+          <!-- Sexe : ComboBox à 2 choix fixes depuis le 2026-10-02 (RAPPORT.md
+               §39.16), plus un TextBox libre — même raisonnement que
+               ElevesNouveauViewModel.SexeIndex. Réellement optionnel côté
+               Api, aucun astérisque. -->
+          <controls:Field Grid.Column="1" Grid.Row="1" Label="Sexe">
+            <ComboBox SelectedIndex="{Binding SexeIndex}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+              <ComboBoxItem Content="Féminin" />
+              <ComboBoxItem Content="Masculin" />
+            </ComboBox>
+          </controls:Field>
+
+          <!-- Lieu de naissance/Établissement précédent : ajoutés le
+               2026-10-02 (RAPPORT.md §39.16) — capturés une seule fois à la
+               création jusqu'alors, jamais corrigeables depuis cette
+               modale. -->
+          <controls:Field Grid.Column="0" Grid.Row="2" Label="Lieu de naissance" Error="{Binding LieuNaissanceErreur}">
+            <TextBox Text="{Binding LieuNaissance}" MaxLength="100" PlaceholderText="Facultatif" />
+          </controls:Field>
+
+          <controls:Field Grid.Column="1" Grid.Row="2" Label="Établissement précédent" Error="{Binding EtablissementPrecedentErreur}">
+            <TextBox Text="{Binding EtablissementPrecedent}" MaxLength="150" PlaceholderText="Facultatif" />
+          </controls:Field>
+        </Grid>
+      </StackPanel>
 
       <controls:Banner Classes="danger"
-                        IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        IsVisible="{Binding MessageErreur, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
                         Icon="{DynamicResource IconAlertCircle}"
                         Text="{Binding MessageErreur}">
         <controls:Banner.Margin>
@@ -69,6 +138,7 @@
         <Button Content="Annuler"
                 Classes="secondary"
                 Command="{Binding AnnulerCommand}"
+                IsEnabled="{Binding !EstEnCours}"
                 IsCancel="True" />
         <Button Content="Enregistrer les modifications"
                 Classes="primary"

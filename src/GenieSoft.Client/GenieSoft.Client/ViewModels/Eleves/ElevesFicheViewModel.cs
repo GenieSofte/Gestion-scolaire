@@ -349,12 +349,17 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     /// Recharger l'identité affichée en place n'est pas possible ici
     /// (NomAffiche etc. sont en lecture seule, posés une seule fois au
     /// constructeur) — même limite assumée que ClassesFicheViewModel/
-    /// EnseignantsFicheViewModel.ModifierAsync.</summary>
+    /// EnseignantsFicheViewModel.ModifierAsync, non traitée par la revue du
+    /// 2026-10-02 (RAPPORT.md §39.16) qui porte uniquement sur la rigueur de
+    /// la modale elle-même (validation vivante, Lieu de naissance/
+    /// Établissement précédent/Photo désormais éditables) — demandé
+    /// explicitement scopé ainsi, le rafraîchissement de la fiche reste
+    /// hors périmètre.</summary>
     [RelayCommand]
     private async Task ModifierAsync()
     {
         if (_eleve is null) return;
-        var vm = new ModifierEleveViewModel(_eleve, _serviceEleves);
+        var vm = new ModifierEleveViewModel(_eleve, _serviceEleves, ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>());
         await ServiceModal.Instance.OuvrirAsync(vm);
     }
 

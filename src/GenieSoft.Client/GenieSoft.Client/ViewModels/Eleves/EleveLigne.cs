@@ -24,6 +24,13 @@ public partial class EleveLigne : ObservableObject
     public DateTime DateNaissance { get; }
     public string? Sexe { get; }
 
+    /// <summary>Ajoutés le 2026-10-02 (RAPPORT.md §39.16) : nécessaires pour
+    /// préremplir la modale "Modifier l'élève" — jusqu'alors capturés à la
+    /// création mais jamais relus nulle part côté Liste/Fiche.</summary>
+    public string? LieuNaissance { get; }
+    public string? EtablissementPrecedent { get; }
+    public string? PhotoNomFichier { get; }
+
     /// <summary>Initiales affichées dans l'avatar, calculées à partir du prénom et du nom.</summary>
     public string Initiales { get; }
 
@@ -52,7 +59,9 @@ public partial class EleveLigne : ObservableObject
     [ObservableProperty]
     public partial bool EstEnCoursDeReactivation { get; set; }
 
-    public EleveLigne(Guid id, string prenom, string nom, string matricule, bool actif, DateTime dateNaissance = default, string? sexe = null)
+    public EleveLigne(
+        Guid id, string prenom, string nom, string matricule, bool actif, DateTime dateNaissance = default, string? sexe = null,
+        string? lieuNaissance = null, string? etablissementPrecedent = null, string? photoNomFichier = null)
     {
         Id = id;
         Prenom = prenom;
@@ -64,6 +73,9 @@ public partial class EleveLigne : ObservableObject
         Actif = actif;
         DateNaissance = dateNaissance;
         Sexe = sexe;
+        LieuNaissance = lieuNaissance;
+        EtablissementPrecedent = etablissementPrecedent;
+        PhotoNomFichier = photoNomFichier;
     }
 
     private static string CalculerInitiales(string prenom, string nom)

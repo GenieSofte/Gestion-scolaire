@@ -8,4 +8,7 @@ public sealed record ModifierEleveCommand(
     string Prenom,
     string Nom,
     DateTime DateNaissance,
-    string? Sexe) : IRequest<Unit>;
+    string? Sexe,
+    string? LieuNaissance = null,
+    string? EtablissementPrecedent = null,
+    string? PhotoNomFichier = null) : IRequest<Unit>;

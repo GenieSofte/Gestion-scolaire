@@ -98,21 +98,43 @@ public sealed class Eleve : EntiteEtablissement
     }
 
     /// <summary>Modifie l'identité de l'élève (Prénom/Nom/Date de
-    /// naissance/Sexe). Matricule et statut ne changent PAS ici — le
-    /// matricule est immuable après création, et le statut a sa propre
-    /// action dédiée, voir <see cref="ChangerStatut"/> (même distinction
-    /// que Enseignant.Modifier/Desactiver/Activer).</summary>
-    public void Modifier(string prenom, string nom, DateTime dateNaissance, string? sexe, DateTime maintenant)
+    /// naissance/Sexe/Lieu de naissance/Établissement précédent/Photo).
+    /// Matricule et statut ne changent PAS ici — le matricule est immuable
+    /// après création, et le statut a sa propre action dédiée, voir
+    /// <see cref="ChangerStatut"/> (même distinction que
+    /// Enseignant.Modifier/Desactiver/Activer). Lieu de naissance/
+    /// Établissement précédent/Photo ajoutés le 2026-10-02 (RAPPORT.md
+    /// §39.16) : capturés une seule fois à la création jusqu'alors, jamais
+    /// corrigeables — même rigueur de bornes que le constructeur
+    /// (dupliquée ici à dessein, pas seulement côté FluentValidation : voir
+    /// le constructeur pour le même raisonnement de défense en
+    /// profondeur).</summary>
+    public void Modifier(
+        string prenom, string nom, DateTime dateNaissance, string? sexe,
+        string? lieuNaissance, string? etablissementPrecedent, string? photoNomFichier,
+        DateTime maintenant)
     {
         if (string.IsNullOrWhiteSpace(prenom))
             throw new DomainException("Le prénom de l'élève est obligatoire.");
+        if (prenom.Length > 100)
+            throw new DomainException("Le prénom de l'élève ne doit pas dépasser 100 caractères.");
         if (string.IsNullOrWhiteSpace(nom))
             throw new DomainException("Le nom de l'élève est obligatoire.");
+        if (nom.Length > 100)
+            throw new DomainException("Le nom de l'élève ne doit pas dépasser 100 caractères.");
+        if (sexe is { Length: > 10 })
+            throw new DomainException("Le sexe de l'élève ne doit pas dépasser 10 caractères.");
+        Garde.Longueur(lieuNaissance, 100, "Le lieu de naissance de l'élève");
+        Garde.Longueur(etablissementPrecedent, 150, "L'établissement précédent de l'élève");
+        Garde.Longueur(photoNomFichier, 260, "Le nom du fichier photo de l'élève");
 
         Prenom = prenom;
         Nom = nom;
         DateNaissance = DateTime.SpecifyKind(dateNaissance, DateTimeKind.Utc);
         Sexe = sexe;
+        LieuNaissance = lieuNaissance;
+        EtablissementPrecedent = etablissementPrecedent;
+        PhotoNomFichier = photoNomFichier;
         MarquerModifie(maintenant);
     }
 

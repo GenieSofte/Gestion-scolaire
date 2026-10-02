@@ -51,7 +51,7 @@ public sealed class ElevesController : ControllerBase
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
 
-    /// <summary>Modifie l'identité d'un élève (Prénom/Nom/Date de naissance/Sexe). Matricule et statut ne changent pas ici. Retourne 404 si l'élève n'existe pas dans l'établissement courant. Requiert la permission "eleve.modifier".</summary>
+    /// <summary>Modifie l'identité d'un élève (Prénom/Nom/Date de naissance/Sexe/Lieu de naissance/Établissement précédent/Photo). Matricule et statut ne changent pas ici. Retourne 404 si l'élève n'existe pas dans l'établissement courant. Requiert la permission "eleve.modifier".</summary>
     /// <param name="id">Identifiant de l'élève à modifier.</param>
     /// <param name="requete">Les nouvelles données de l'élève.</param>
     /// <param name="ct">Jeton d'annulation.</param>
@@ -61,7 +61,8 @@ public sealed class ElevesController : ControllerBase
     public async Task<IActionResult> Modifier(Guid id, ModifierEleveRequeteApi requete, CancellationToken ct)
     {
         var commande = new ModifierEleveCommand(
-            _utilisateurCourant.EtablissementId!.Value, id, requete.Prenom, requete.Nom, requete.DateNaissance, requete.Sexe);
+            _utilisateurCourant.EtablissementId!.Value, id, requete.Prenom, requete.Nom, requete.DateNaissance, requete.Sexe,
+            requete.LieuNaissance, requete.EtablissementPrecedent, requete.PhotoNomFichier);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
@@ -112,7 +113,12 @@ public sealed record CreerEleveRequeteApi(
 /// <param name="Nom">Nom de famille de l'élève.</param>
 /// <param name="DateNaissance">Date de naissance de l'élève.</param>
 /// <param name="Sexe">Sexe de l'élève (optionnel).</param>
-public sealed record ModifierEleveRequeteApi(string Prenom, string Nom, DateTime DateNaissance, string? Sexe);
+/// <param name="LieuNaissance">Lieu de naissance de l'élève (optionnel).</param>
+/// <param name="EtablissementPrecedent">Établissement fréquenté avant celui-ci (optionnel).</param>
+/// <param name="PhotoNomFichier">Nom du fichier photo déjà déposé localement par le client (optionnel).</param>
+public sealed record ModifierEleveRequeteApi(
+    string Prenom, string Nom, DateTime DateNaissance, string? Sexe,
+    string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null);
 
 /// <summary>Corps de la requête pour changer le statut d'un élève.</summary>
 /// <param name="NouveauStatutId">Identifiant du nouveau statut de l'élève.</param>

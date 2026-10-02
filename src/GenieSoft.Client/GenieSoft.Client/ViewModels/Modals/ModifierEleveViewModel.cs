@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -17,11 +18,33 @@ namespace GenieSoft.Client.ViewModels.Modals;
 /// ModifierEnseignantViewModel. Matricule et statut ne sont PAS éditables
 /// ici : le matricule est immuable après création, et le statut a sa propre
 /// action dédiée (Archiver/Réactiver, voir ElevesListeViewModel).
+///
+/// Revue d'équipe du 2026-10-02 (RAPPORT.md §39.16, même rigueur que
+/// ElevesNouveauViewModel — §39.13) :
+/// - Validation vivante (Valider* centralisés, appelés à la fois par chaque
+///   On*Changed ET par EnregistrerAsync) — avant cette revue, les erreurs
+///   n'étaient recalculées qu'au clic sur "Enregistrer les modifications".
+/// - Bornes alignées sur le Domaine (Prénom/Nom ≤ 100) + MaxLength sur
+///   chaque TextBox, date de naissance bornée à [aujourd'hui − 100 ans,
+///   aujourd'hui] — aucune des deux n'existait avant cette revue.
+/// - "Sexe" devient un ComboBox à 2 choix fixes (Féminin/Masculin/aucun) au
+///   lieu d'un TextBox libre : supprime une surface de validation entière
+///   (une faute de frappe n'était détectée que côté serveur, borne réelle
+///   10 caractères) et aligne cet écran sur "Nouvel Élève". Une valeur
+///   historique qui ne correspond à aucun des deux (saisie libre d'avant
+///   cette revue) retombe sur "aucun" plutôt que de deviner.
+/// - Lieu de naissance/Établissement précédent/Photo AJOUTÉS (recommandation
+///   d'équipe) : capturés une seule fois à la création jusqu'alors, jamais
+///   corrigeables — même service de stockage local que ElevesNouveauViewModel
+///   (IServicePhotoEleve), même validation de bornes (100/150 caractères).
+/// - Message d'échec personnalisé : "Impossible de modifier {Prénom Nom} :
+///   {raison}" au lieu du texte brut de l'exception seul.
 /// </summary>
 public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
 {
     private readonly EleveLigne _eleve;
     private readonly IEleveRepository _serviceEleves;
+    private readonly IServicePhotoEleve _servicePhoto;
 
     [ObservableProperty]
     public partial string Prenom { get; set; }
@@ -41,8 +64,33 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
     [ObservableProperty]
     public partial string? DateNaissanceErreur { get; set; }
 
+    /// <summary>0=Féminin, 1=Masculin, -1=aucun — même correspondance
+    /// directe que ElevesNouveauViewModel.SexeIndex. Réellement optionnel
+    /// côté Api (Eleve.Sexe est nullable) : aucune erreur n'est calculée sur
+    /// ce champ.</summary>
     [ObservableProperty]
-    public partial string Sexe { get; set; }
+    public partial int SexeIndex { get; set; }
+
+    [ObservableProperty]
+    public partial string LieuNaissance { get; set; }
+
+    [ObservableProperty]
+    public partial string? LieuNaissanceErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string EtablissementPrecedent { get; set; }
+
+    [ObservableProperty]
+    public partial string? EtablissementPrecedentErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string? PhotoNomFichier { get; set; }
+
+    [ObservableProperty]
+    public partial string? PhotoCheminApercu { get; set; }
+
+    [ObservableProperty]
+    public partial string? PhotoErreur { get; set; }
 
     [ObservableProperty]
     public partial bool EstEnCours { get; set; }
@@ -50,28 +98,106 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
     [ObservableProperty]
     public partial string? MessageErreur { get; set; }
 
-    public ModifierEleveViewModel(EleveLigne eleve, IEleveRepository serviceEleves)
+    partial void OnPrenomChanged(string value) => ValiderPrenom();
+    partial void OnNomChanged(string value) => ValiderNom();
+    partial void OnDateNaissanceChanged(DateTimeOffset? value) => ValiderDateNaissance();
+    partial void OnLieuNaissanceChanged(string value) => ValiderLieuNaissance();
+    partial void OnEtablissementPrecedentChanged(string value) => ValiderEtablissementPrecedent();
+
+    private void ValiderPrenom() =>
+        PrenomErreur = string.IsNullOrWhiteSpace(Prenom) ? "Le prénom est obligatoire."
+            : Prenom.Trim().Length > 100 ? "Le prénom ne doit pas dépasser 100 caractères."
+            : null;
+
+    private void ValiderNom() =>
+        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom est obligatoire."
+            : Nom.Trim().Length > 100 ? "Le nom ne doit pas dépasser 100 caractères."
+            : null;
+
+    /// <summary>Bornée à [aujourd'hui − 100 ans, aujourd'hui], même
+    /// raisonnement que ElevesNouveauViewModel.ValiderDateNaissance (RAPPORT.md
+    /// §39.13) : le Domaine n'impose aucune borne sur DateNaissance, rien ne
+    /// l'aurait jamais signalé côté serveur non plus.</summary>
+    private void ValiderDateNaissance()
+    {
+        if (DateNaissance is null)
+        {
+            DateNaissanceErreur = "La date de naissance est obligatoire.";
+            return;
+        }
+
+        var date = DateNaissance.Value.Date;
+        var aujourdHui = DateTimeOffset.Now.Date;
+        DateNaissanceErreur = date > aujourdHui
+            ? "La date de naissance ne peut pas être dans le futur."
+            : date < aujourdHui.AddYears(-100)
+                ? "Cette date de naissance semble incorrecte."
+                : null;
+    }
+
+    private void ValiderLieuNaissance() =>
+        LieuNaissanceErreur = LieuNaissance.Trim().Length > 100 ? "Le lieu de naissance ne doit pas dépasser 100 caractères." : null;
+
+    private void ValiderEtablissementPrecedent() =>
+        EtablissementPrecedentErreur = EtablissementPrecedent.Trim().Length > 150 ? "L'établissement précédent ne doit pas dépasser 150 caractères." : null;
+
+    public ModifierEleveViewModel(EleveLigne eleve, IEleveRepository serviceEleves, IServicePhotoEleve servicePhoto)
     {
         _eleve = eleve;
         _serviceEleves = serviceEleves;
+        _servicePhoto = servicePhoto;
 
         Prenom = eleve.Prenom;
         Nom = eleve.NomFamille;
         DateNaissance = eleve.DateNaissance == default ? null : new DateTimeOffset(eleve.DateNaissance);
-        Sexe = eleve.Sexe ?? string.Empty;
+        SexeIndex = eleve.Sexe switch { "Féminin" => 0, "Masculin" => 1, _ => -1 };
+        LieuNaissance = eleve.LieuNaissance ?? string.Empty;
+        EtablissementPrecedent = eleve.EtablissementPrecedent ?? string.Empty;
+        PhotoNomFichier = eleve.PhotoNomFichier;
+        PhotoCheminApercu = servicePhoto.ResoudreChemin(eleve.PhotoNomFichier);
+    }
+
+    /// <summary>Appelé par le code-behind de la vue après que l'utilisateur a
+    /// choisi un fichier — même séparation que ElevesNouveauViewModel.DefinirPhotoAsync
+    /// (la dépendance de plateforme n'a rien à faire ici).</summary>
+    public async Task DefinirPhotoAsync(string nomFichierOriginal, byte[] contenu)
+    {
+        PhotoErreur = null;
+        try
+        {
+            using var flux = new MemoryStream(contenu);
+            var nomFichier = await _servicePhoto.EnregistrerAsync(flux, nomFichierOriginal, CancellationToken.None);
+            PhotoNomFichier = nomFichier;
+            PhotoCheminApercu = _servicePhoto.ResoudreChemin(nomFichier);
+        }
+        catch (PhotoInvalideException ex)
+        {
+            PhotoErreur = ex.Message;
+        }
     }
 
     [RelayCommand]
     private async Task EnregistrerAsync()
     {
-        PrenomErreur = string.IsNullOrWhiteSpace(Prenom) ? "Le prénom est obligatoire." : null;
-        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom est obligatoire." : null;
-        DateNaissanceErreur = DateNaissance is null ? "La date de naissance est obligatoire." : null;
+        ValiderPrenom();
+        ValiderNom();
+        ValiderDateNaissance();
+        ValiderLieuNaissance();
+        ValiderEtablissementPrecedent();
 
-        if (PrenomErreur is not null || NomErreur is not null || DateNaissanceErreur is not null)
+        if (PrenomErreur is not null || NomErreur is not null || DateNaissanceErreur is not null
+            || LieuNaissanceErreur is not null || EtablissementPrecedentErreur is not null)
         {
             return;
         }
+
+        var sexe = SexeIndex switch
+        {
+            0 => "Féminin",
+            1 => "Masculin",
+            _ => null,
+        };
+        var nomComplet = $"{Prenom} {Nom}";
 
         EstEnCours = true;
         MessageErreur = null;
@@ -79,18 +205,22 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
         {
             await _serviceEleves.ModifierEleveAsync(
                 _eleve.Id,
-                new ModifierEleveApiRequest(Prenom, Nom, DateNaissance!.Value.Date, string.IsNullOrWhiteSpace(Sexe) ? null : Sexe),
+                new ModifierEleveApiRequest(
+                    Prenom, Nom, DateNaissance!.Value.Date, sexe,
+                    string.IsNullOrWhiteSpace(LieuNaissance) ? null : LieuNaissance,
+                    string.IsNullOrWhiteSpace(EtablissementPrecedent) ? null : EtablissementPrecedent,
+                    PhotoNomFichier),
                 CancellationToken.None);
 
             Fermer(true);
         }
         catch (AppelApiEchoueException ex)
         {
-            MessageErreur = ex.Message;
+            MessageErreur = $"Impossible de modifier {nomComplet} : {ex.Message}";
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
+            MessageErreur = $"Impossible de modifier {nomComplet} : {TraducteurErreurs.VersMessageHumain(ex)}";
         }
         finally
         {

@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Eleves;
+using GenieSoft.Client.ViewModels.Modals;
+using Xunit;
+
+namespace GenieSoft.Client.Tests;
+
+/// <summary>
+/// Couvre la rigueur ajoutée à ModifierEleveViewModel le 2026-10-02
+/// (RAPPORT.md §39.16, même rigueur que ElevesNouveauViewModel — §39.13) :
+/// validation vivante, bornes alignées sur le Domaine, Sexe en ComboBox
+/// (plus de TextBox libre), Lieu de naissance/Établissement précédent/Photo
+/// désormais éditables, message d'échec personnalisé — aucun test n'existait
+/// pour ce ViewModel avant cette revue.
+/// </summary>
+public class ModifierEleveViewModelTests
+{
+    private sealed class FakeEleveRepository : IEleveRepository
+    {
+        public List<(Guid EleveId, ModifierEleveApiRequest Requete)> Modifications { get; } = [];
+        public Exception? EchecModification { get; set; }
+
+        public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct)
+        {
+            if (EchecModification is not null) throw EchecModification;
+            Modifications.Add((eleveId, requete));
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeServicePhotoEleve : IServicePhotoEleve
+    {
+        public Task<string> EnregistrerAsync(Stream contenu, string nomFichierOriginal, CancellationToken ct)
+            => Task.FromResult("nouvelle-photo.jpg");
+
+        public string? ResoudreChemin(string? nomFichier) => nomFichier is null ? null : $"/photos/{nomFichier}";
+    }
+
+    private static EleveLigne CreerEleveLigne() =>
+        new(Guid.NewGuid(), "Fatima", "Souley", "MAT-001", actif: true,
+            dateNaissance: new DateTime(2012, 3, 15), sexe: "Féminin",
+            lieuNaissance: "Niamey", etablissementPrecedent: "École X", photoNomFichier: "ancienne-photo.jpg");
+
+    [Fact]
+    public void Constructeur_prerempli_tous_les_champs_depuis_leleve()
+    {
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), new FakeEleveRepository(), new FakeServicePhotoEleve());
+
+        Assert.Equal("Fatima", vm.Prenom);
+        Assert.Equal("Souley", vm.Nom);
+        Assert.Equal(0, vm.SexeIndex);
+        Assert.Equal("Niamey", vm.LieuNaissance);
+        Assert.Equal("École X", vm.EtablissementPrecedent);
+        Assert.Equal("ancienne-photo.jpg", vm.PhotoNomFichier);
+        Assert.Equal("/photos/ancienne-photo.jpg", vm.PhotoCheminApercu);
+    }
+
+    /// <summary>RAPPORT.md §39.16 : Sexe est désormais un ComboBox à 2 choix
+    /// fixes — une valeur historique saisie librement avant cette revue ne
+    /// correspond peut-être à aucun des deux.</summary>
+    [Fact]
+    public void Constructeur_retombe_sur_aucun_sexe_si_la_valeur_historique_ne_correspond_a_rien()
+    {
+        var eleve = new EleveLigne(Guid.NewGuid(), "Fatima", "Souley", "MAT-001", true, sexe: "Autre chose");
+        var vm = new ModifierEleveViewModel(eleve, new FakeEleveRepository(), new FakeServicePhotoEleve());
+
+        Assert.Equal(-1, vm.SexeIndex);
+    }
+
+    [Fact]
+    public void Prenom_trop_long_est_signale_en_direct_puis_se_dissipe_une_fois_corrige()
+    {
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), new FakeEleveRepository(), new FakeServicePhotoEleve());
+
+        vm.Prenom = new string('A', 101);
+        Assert.NotNull(vm.PrenomErreur);
+
+        vm.Prenom = "Fatima";
+        Assert.Null(vm.PrenomErreur);
+    }
+
+    [Fact]
+    public void Date_de_naissance_dans_le_futur_est_signalee_en_direct()
+    {
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), new FakeEleveRepository(), new FakeServicePhotoEleve());
+
+        vm.DateNaissance = DateTimeOffset.Now.Date.AddDays(1);
+
+        Assert.Equal("La date de naissance ne peut pas être dans le futur.", vm.DateNaissanceErreur);
+    }
+
+    [Fact]
+    public void Date_de_naissance_vieille_de_plus_de_100_ans_est_signalee_en_direct()
+    {
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), new FakeEleveRepository(), new FakeServicePhotoEleve());
+
+        vm.DateNaissance = DateTimeOffset.Now.Date.AddYears(-101);
+
+        Assert.Equal("Cette date de naissance semble incorrecte.", vm.DateNaissanceErreur);
+    }
+
+    [Fact]
+    public void Lieu_de_naissance_trop_long_est_signale_en_direct()
+    {
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), new FakeEleveRepository(), new FakeServicePhotoEleve());
+
+        vm.LieuNaissance = new string('A', 101);
+
+        Assert.Equal("Le lieu de naissance ne doit pas dépasser 100 caractères.", vm.LieuNaissanceErreur);
+    }
+
+    [Fact]
+    public void Etablissement_precedent_trop_long_est_signale_en_direct()
+    {
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), new FakeEleveRepository(), new FakeServicePhotoEleve());
+
+        vm.EtablissementPrecedent = new string('A', 151);
+
+        Assert.Equal("L'établissement précédent ne doit pas dépasser 150 caractères.", vm.EtablissementPrecedentErreur);
+    }
+
+    /// <summary>RAPPORT.md §39.16 : Lieu de naissance/Établissement
+    /// précédent/Photo sont désormais réellement envoyés — jusqu'alors
+    /// capturés une seule fois à la création, jamais corrigeables.</summary>
+    [Fact]
+    public async Task EnregistrerAsync_envoie_tous_les_champs_puis_ferme_la_modale()
+    {
+        var eleve = CreerEleveLigne();
+        var eleves = new FakeEleveRepository();
+        var vm = new ModifierEleveViewModel(eleve, eleves, new FakeServicePhotoEleve());
+        bool? resultat = null;
+        vm.Rattacher(r => resultat = r);
+
+        vm.LieuNaissance = "Zinder";
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Single(eleves.Modifications);
+        var (eleveId, requete) = eleves.Modifications[0];
+        Assert.Equal(eleve.Id, eleveId);
+        Assert.Equal("Zinder", requete.LieuNaissance);
+        Assert.Equal("École X", requete.EtablissementPrecedent);
+        Assert.Equal("ancienne-photo.jpg", requete.PhotoNomFichier);
+        Assert.True(resultat);
+    }
+
+    [Fact]
+    public async Task Echec_de_lenregistrement_nomme_leleve_dans_le_message()
+    {
+        var eleves = new FakeEleveRepository { EchecModification = new AppelApiEchoueException("Erreur serveur.") };
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), eleves, new FakeServicePhotoEleve());
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Impossible de modifier Fatima Souley : Erreur serveur.", vm.MessageErreur);
+    }
+
+    [Fact]
+    public async Task DefinirPhotoAsync_met_a_jour_le_nom_de_fichier_et_lapercu()
+    {
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), new FakeEleveRepository(), new FakeServicePhotoEleve());
+
+        await vm.DefinirPhotoAsync("photo.jpg", [0xFF, 0xD8, 0xFF]);
+
+        Assert.Equal("nouvelle-photo.jpg", vm.PhotoNomFichier);
+        Assert.Equal("/photos/nouvelle-photo.jpg", vm.PhotoCheminApercu);
+    }
+}

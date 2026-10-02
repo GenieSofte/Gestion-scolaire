@@ -184,7 +184,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     [RelayCommand]
     private async Task ModifierEleveAsync(EleveLigne ligne)
     {
-        var vm = new ModifierEleveViewModel(ligne, _serviceEleves);
+        var vm = new ModifierEleveViewModel(ligne, _serviceEleves, ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>());
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
         if (enregistre == true)
         {
@@ -307,7 +307,9 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
             Lignes.Clear();
             foreach (var eleve in eleves)
             {
-                var ligne = new EleveLigne(eleve.Id, eleve.Prenom, eleve.Nom, eleve.NumeroMatricule, eleve.Actif, eleve.DateNaissance ?? default, eleve.Sexe);
+                var ligne = new EleveLigne(
+                    eleve.Id, eleve.Prenom, eleve.Nom, eleve.NumeroMatricule, eleve.Actif, eleve.DateNaissance ?? default, eleve.Sexe,
+                    eleve.LieuNaissance, eleve.EtablissementPrecedent, eleve.PhotoNomFichier);
                 ligne.PropertyChanged += (_, e) =>
                 {
                     if (e.PropertyName == nameof(EleveLigne.EstSelectionne)) RecalculerSelection();

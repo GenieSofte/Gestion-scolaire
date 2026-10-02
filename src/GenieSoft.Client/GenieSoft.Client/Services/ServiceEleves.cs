@@ -25,8 +25,13 @@ public sealed record CreerEleveApiRequest(
 /// <summary>Corps de la requête POST /api/eleves/{id}/changer-statut.</summary>
 public sealed record ChangerStatutEleveApiRequest(Guid NouveauStatutId);
 
-/// <summary>Corps de la requête PUT /api/eleves/{id}.</summary>
-public sealed record ModifierEleveApiRequest(string Prenom, string Nom, DateTime DateNaissance, string? Sexe);
+/// <summary>Corps de la requête PUT /api/eleves/{id}. LieuNaissance/
+/// EtablissementPrecedent/PhotoNomFichier ajoutés le 2026-10-02 (RAPPORT.md
+/// §39.16) : capturés une seule fois à la création jusqu'alors, jamais
+/// corrigeables depuis la modale "Modifier l'élève".</summary>
+public sealed record ModifierEleveApiRequest(
+    string Prenom, string Nom, DateTime DateNaissance, string? Sexe,
+    string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null);
 
 /// <summary>Appelle les endpoints de gestion des élèves de l'Api GénieSoft.</summary>
 public sealed class ServiceEleves : ServiceApiBase, IEleveRepository

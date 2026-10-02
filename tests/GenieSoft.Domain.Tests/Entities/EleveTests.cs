@@ -173,3 +173,90 @@ public class EleveChangerStatutTests
         Assert.Equal(compteCommeActifDuNouveauStatut, eleve.Actif);
     }
 }
+
+/// <summary>Couvre Lieu de naissance/Établissement précédent/Photo, ajoutés à
+/// Modifier() le 2026-10-02 (RAPPORT.md §39.16) — jusqu'alors capturés une
+/// seule fois au constructeur, jamais corrigeables ensuite. Mêmes bornes que
+/// le constructeur, dupliquées à dessein (défense en profondeur, pas
+/// seulement FluentValidation côté Application).</summary>
+public class EleveModifierTests
+{
+    private static Eleve CreerEleve() =>
+        new(Guid.NewGuid(), "MAT-001", "Fatima", "Souley", new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc), Guid.NewGuid());
+
+    [Fact]
+    public void Modifier_met_a_jour_tous_les_champs_mutables_et_marque_modifie()
+    {
+        var eleve = CreerEleve();
+        var maintenant = new DateTime(2026, 10, 2, 10, 0, 0, DateTimeKind.Utc);
+
+        eleve.Modifier(
+            "Aminata", "Souleymane", new DateTime(2012, 4, 1, 0, 0, 0, DateTimeKind.Utc), "F",
+            "Niamey", "École primaire de Lamordé", "a1b2c3.jpg", maintenant);
+
+        Assert.Equal("Aminata", eleve.Prenom);
+        Assert.Equal("Souleymane", eleve.Nom);
+        Assert.Equal("F", eleve.Sexe);
+        Assert.Equal("Niamey", eleve.LieuNaissance);
+        Assert.Equal("École primaire de Lamordé", eleve.EtablissementPrecedent);
+        Assert.Equal("a1b2c3.jpg", eleve.PhotoNomFichier);
+        Assert.Equal(maintenant, eleve.DateModification);
+    }
+
+    [Fact]
+    public void Modifier_accepte_lieu_naissance_etablissement_precedent_et_photo_nuls()
+    {
+        var eleve = CreerEleve();
+
+        eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, null, null, null, DateTime.UtcNow);
+
+        Assert.Null(eleve.LieuNaissance);
+        Assert.Null(eleve.EtablissementPrecedent);
+        Assert.Null(eleve.PhotoNomFichier);
+    }
+
+    [Fact]
+    public void Modifier_refuse_un_prenom_ou_nom_vide()
+    {
+        var eleve = CreerEleve();
+        Assert.Throws<DomainException>(() => eleve.Modifier("", "Souley", eleve.DateNaissance, null, null, null, null, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "", eleve.DateNaissance, null, null, null, null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Modifier_refuse_un_prenom_ou_nom_de_plus_de_100_caracteres()
+    {
+        var eleve = CreerEleve();
+        var tropLong = new string('A', 101);
+        Assert.Throws<DomainException>(() => eleve.Modifier(tropLong, "Souley", eleve.DateNaissance, null, null, null, null, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", tropLong, eleve.DateNaissance, null, null, null, null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Modifier_refuse_un_sexe_de_plus_de_10_caracteres()
+    {
+        var eleve = CreerEleve();
+        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, new string('A', 11), null, null, null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Modifier_refuse_un_lieu_de_naissance_de_plus_de_100_caracteres()
+    {
+        var eleve = CreerEleve();
+        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, new string('A', 101), null, null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Modifier_refuse_un_etablissement_precedent_de_plus_de_150_caracteres()
+    {
+        var eleve = CreerEleve();
+        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, null, new string('A', 151), null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Modifier_refuse_un_nom_de_fichier_photo_de_plus_de_260_caracteres()
+    {
+        var eleve = CreerEleve();
+        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, null, null, new string('A', 261), DateTime.UtcNow));
+    }
+}

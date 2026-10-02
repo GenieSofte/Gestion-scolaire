@@ -11,5 +11,8 @@ public sealed class ModifierEleveValidator : AbstractValidator<ModifierEleveComm
         RuleFor(x => x.Prenom).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Nom).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Sexe).MaximumLength(10);
+        RuleFor(x => x.LieuNaissance).MaximumLength(100);
+        RuleFor(x => x.EtablissementPrecedent).MaximumLength(150);
+        RuleFor(x => x.PhotoNomFichier).MaximumLength(260);
     }
 }

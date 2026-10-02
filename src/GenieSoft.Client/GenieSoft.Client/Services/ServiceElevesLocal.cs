@@ -79,7 +79,9 @@ public sealed class ServiceElevesLocal : IEleveRepository
         var eleve = await repository.ObtenirParIdAsync(eleveId, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Élève introuvable.");
 
-        eleve.Modifier(requete.Prenom, requete.Nom, requete.DateNaissance, requete.Sexe, DateTime.UtcNow);
+        eleve.Modifier(
+            requete.Prenom, requete.Nom, requete.DateNaissance, requete.Sexe,
+            requete.LieuNaissance, requete.EtablissementPrecedent, requete.PhotoNomFichier, DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);
     }
 }

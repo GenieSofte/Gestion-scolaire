@@ -23,7 +23,9 @@ public sealed class ModifierEleveHandler : IRequestHandler<ModifierEleveCommand,
         if (eleve is null)
             throw new RessourceReferenceeIntrouvableException("élève");
 
-        eleve.Modifier(request.Prenom, request.Nom, request.DateNaissance, request.Sexe, _horloge.Maintenant);
+        eleve.Modifier(
+            request.Prenom, request.Nom, request.DateNaissance, request.Sexe,
+            request.LieuNaissance, request.EtablissementPrecedent, request.PhotoNomFichier, _horloge.Maintenant);
         await _uow.EnregistrerAsync(ct);
 
         return Unit.Value;

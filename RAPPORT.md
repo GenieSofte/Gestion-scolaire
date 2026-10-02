@@ -4024,3 +4024,82 @@ message.
 
 - `GenieSoft.Client.Tests` : 599/600 (597 + 2 nouveaux), 1 ignoré (préexistant, sans rapport).
 
+### 39.16 Audit "Interface élève" : modale "Modifier" — rigueur + nouveaux champs éditables, serveur et client (2026-10-02)
+
+**Demande** : même audit/recommandation que §39.13-39.14, cette fois sur l'écran "élève" dans son
+ensemble (`ElevesListeView`/`ElevesFicheView`). Après l'audit (délégué puis vérifié point par
+point sur les constats les plus engageants : fil d'Ariane mort de `ElevesFicheView`, `EstChargement`
+jamais lié, catch réseau silencieux, fiche figée après "Modifier", aucun message après un succès ;
+plus les boutons de `ElevesListeView` déjà signalés hors-périmètre par l'audit lui-même — Importer,
+pagination, Exporter, "Générer les cartes", chevron de tri), l'équipe a recentré volontairement le
+chantier sur la seule modale "Modifier un élève" : même rigueur que "Nouvel Élève" (validation
+vivante, bornes alignées sur le Domaine, date de naissance bornée à [aujourd'hui − 100 ans,
+aujourd'hui], Sexe en ComboBox), plus une question ouverte — fallait-il aussi permettre d'y modifier
+Lieu de naissance, Statut "et bien d'autres" ?
+
+**Décision de l'équipe sur les champs à ajouter** :
+- **Lieu de naissance, Établissement précédent, Photo** : AJOUTÉS. Ces trois champs sont saisis une
+  seule fois à la création (`ElevesNouveauViewModel`) et n'avaient ensuite aucun moyen d'être
+  corrigés — pas de doublon de workflow, pas de risque de divergence d'état.
+- **Statut** : VOLONTAIREMENT EXCLU. Il dispose déjà d'un circuit dédié et plus sûr
+  (`ChangerStatutEleveCommand`/Archiver/Réactiver, lié à la sémantique `Actif`/
+  `CompteCommeActif`) — le faire doublonner dans "Modifier" ouvrirait deux chemins concurrents vers
+  le même état, source de divergence plutôt que de confort.
+- **Matricule** : resté hors de portée, immuable par conception documentée ailleurs dans le code.
+
+Ce choix touchant un champ exposé côté serveur (`LieuNaissance`/`EtablissementPrecedent`/
+`PhotoNomFichier` n'existaient que sur `CreerEleveCommand`, jamais sur `ModifierEleveCommand`), le
+chantier couvre Domain + Application + Api + Client, pas seulement l'écran.
+
+**Implémenté — serveur** :
+- `Eleve.Modifier(...)` (Domain) : 3 paramètres optionnels ajoutés (`lieuNaissance`,
+  `etablissementPrecedent`, `photoNomFichier`), bornés par `Garde.Longueur` (100/150/260) — mêmes
+  bornes que `Eleve.Creer(...)`.
+- `ModifierEleveCommand`/`ModifierEleveValidator`/`ModifierEleveHandler` (Application) : les 3
+  champs ajoutés à la commande, règles `MaximumLength` correspondantes, transmis à `eleve.Modifier`.
+- `ElevesController.Modifier` + `ModifierEleveRequeteApi` (Api) : étendu à l'identique.
+
+**Implémenté — client** :
+- `ServiceEleves.ModifierEleveApiRequest` (appel HTTP) étendu des 3 mêmes champs.
+- `ServiceElevesLocal.ModifierEleveAsync` (chemin local-first SQLite, second et seul autre appelant
+  réel de `Eleve.Modifier` trouvé par grep) mis à jour à l'identique — sans ce correctif, une
+  modification faite hors-ligne aurait silencieusement perdu les 3 nouveaux champs.
+- `EleveLigne` (modèle de lecture utilisé par la liste et la fiche) : n'exposait pas ces 3 champs
+  jusqu'ici (contrairement à `EleveApiDto`, qui les portait déjà) — ajoutés, 3 paramètres de
+  constructeur optionnels en fin de liste pour ne casser aucun des ~14 appels existants.
+- `ModifierEleveViewModel` réécrit avec la même rigueur que `ElevesNouveauViewModel` :
+  `Valider<Champ>()` centralisés + appelés en direct, `SexeIndex` (ComboBox Féminin/Masculin/aucun)
+  remplace le `TextBox` libre, `LieuNaissance`/`EtablissementPrecedent` nouvellement éditables,
+  photo modifiable via `IServicePhotoEleve` (même service, même validation magic-bytes/5 Mo que
+  "Nouvel Élève" — `ResoudreChemin` réutilisé sans changement, hardening anti-traversée de chemin du
+  §39.13 déjà en place). Formulaire verrouillé (`IsEnabled`) pendant l'envoi. Échec personnalisé :
+  `"Impossible de modifier {Prénom} {Nom} : {message}"`.
+- `ModifierEleveView.axaml`/`.axaml.cs` réécrits en conséquence (bloc photo, Sexe en ComboBox,
+  `MaxLength` sur chaque champ, 2 nouveaux champs, verrouillage du formulaire).
+- Les deux points d'appel (`ElevesListeViewModel.ModifierEleveAsync`,
+  `ElevesFicheViewModel.ModifierAsync`) mis à jour pour injecter `IServicePhotoEleve`
+  (`ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>()`, résolu localement —
+  aucun des deux ViewModels parents n'a par ailleurs besoin de ce service).
+
+**Hors périmètre, délibérément non touché** (narrowing explicite du chantier) : fil d'Ariane mort de
+`ElevesFicheView`, `EstChargement` jamais lié, catch réseau silencieux, absence de rafraîchissement/
+message de succès après "Modifier" sur la fiche (`ElevesListeViewModel`, lui, rechargeait déjà
+correctement après un succès — seule la fiche reste figée), et tous les boutons de `ElevesListeView`
+déjà signalés par l'audit comme hors-périmètre (Importer, pagination, Exporter, "Générer les
+cartes", tri).
+
+**Tests** : aucune couverture n'existait avant cette revue pour `Eleve.Modifier()`,
+`ModifierEleveCommand`/`Handler`/`Validator`, ni `ModifierEleveViewModel` — 21 tests ajoutés au
+total :
+- `EleveTests` (Domain) : 8 nouveaux (bornes des 3 champs, cas limites de date de naissance).
+- `ModifierEleveHandlerTests` (Application, nouveau fichier) : 2 nouveaux.
+- `ModifierEleveViewModelTests` (Client, nouveau fichier) : 10 nouveaux (préremplissage, Sexe
+  retombant sur "aucun" si la valeur historique libre ne correspond à rien, validation vivante,
+  bornes de date, envoi complet observé via `Rattacher`, message d'échec personnalisé, dépôt de
+  photo).
+
+**Résultat des suites complètes (régression, aucun échec)** :
+- `GenieSoft.Domain.Tests` : 634/634.
+- `GenieSoft.Application.Tests` : 352/352.
+- `GenieSoft.Client.Tests` : 609/610, 1 ignoré (préexistant, sans rapport).
+
