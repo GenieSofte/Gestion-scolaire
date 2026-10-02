@@ -3763,3 +3763,59 @@ La donnée réelle (dédoublonnage + "Abandonné") reste à appliquer par l'util
 séquence à 3 étapes fournie (migration partielle → outil .NET → migration restante) — RAPPORT.md
 documente la séquence exacte, livrée séparément à l'utilisateur.
 
+### 39.11 Chantier : migration de `MigrationsLocales.cs` vers de vraies migrations EF Core (2026-10-02)
+
+**Pourquoi** : les deux correctifs §39.9 et §39.10 ont la même cause de fond — la base SQLite
+locale est créée par `EnsureCreated()` (qui ne fait que snapshotter le modèle courant) puis
+rattrapée manuellement par `MigrationsLocales.cs`, un mécanisme maison versionné par `PRAGMA
+user_version` où chaque nouvelle colonne/table doit être ajoutée à la main dans une nouvelle
+"Étape". Deux oublis réels de cette maintenance manuelle en une semaine. Le serveur Postgres,
+lui, utilise déjà de vraies migrations EF (`dotnet ef migrations add`) — l'utilisateur a demandé
+une recommandation d'équipe experte sur l'alignement des deux mécanismes, la réponse a été sans
+ambiguïté : les migrations EF génèrent le DDL automatiquement à partir du modèle (`OnModelCreating`),
+donc une colonne oubliée dans une migration devient littéralement impossible (le build échoue si
+le modèle et la dernière migration divergent) — contrairement à `MigrationsLocales.cs` où rien ne
+force la main. Décision : adopter `Database.Migrate()` côté client SQLite aussi, en gardant
+`MigrationsLocales.cs` comme mécanisme de "pont" pour les postes déjà en service.
+
+**Le problème du pont** : un poste existant a un fichier `.db` déjà créé par l'ancien mécanisme,
+sans table `__EFMigrationsHistory`. Appeler `Database.Migrate()` dessus directement rejouerait
+tout le DDL depuis zéro et échouerait (tables déjà existantes). Il faut donc, à la première
+ouverture suivant la mise à jour : détecter ce cas, rattraper le fichier avec l'ancien mécanisme
+si besoin (un poste très en retard peut toujours exister), puis insérer une ligne dans
+`__EFMigrationsHistory` déclarant la migration `InitialCreate` comme "déjà appliquée" sans
+rejouer son DDL — pattern standard EF pour adopter des migrations sur une base déjà à jour par un
+autre moyen, via les services internes mais publics `IHistoryRepository`/`IMigrationsAssembly`.
+
+**Implémentation** (`GenieSoftLocalDbContext.MigrerOuCreer`, remplace l'appel
+`EnsureCreated()+MigrationsLocales.Appliquer()` dans `OuvrirBaseParDefaut`) — 3 cas :
+1. Fichier neuf (aucune table) → `Database.Migrate()` directement, crée tout depuis la migration
+   `InitialCreate` (générée une fois via `dotnet ef migrations add InitialCreate`, 67 tables).
+2. Fichier ancien sans `__EFMigrationsHistory` → `MigrationsLocales.Appliquer()` (inchangé, gèle
+   ce mécanisme tel quel) pour rattraper un poste en retard, puis marque `InitialCreate` comme
+   déjà appliquée (`MarquerInitialCreateCommeDejaAppliquee`), puis `Database.Migrate()` pour toute
+   migration EF postérieure à `InitialCreate`.
+3. Fichier déjà passé par le pont (`__EFMigrationsHistory` existe) → `Database.Migrate()` seul.
+
+**Concurrence** : une trentaine de `Service*Local` appellent chacun `OuvrirBaseParDefaut()` au
+démarrage, donc potentiellement `MigrerOuCreer` en parallèle sur la même base (scénario déjà
+réel, documenté par `ChiffrementBaseLocaleTests`). SQLite refuse les `BEGIN` imbriqués sur une
+même connexion, ce qui empêche d'envelopper l'appel à `MigrationsLocales.Appliquer()` (qui ouvre
+déjà son propre `BEGIN IMMEDIATE`) dans une transaction SQLite supplémentaire. Protection retenue :
+un verrou .NET en mémoire (`lock (VerrouMigration)`) autour de tout `MigrerOuCreer`, plus un
+`catch (SqliteException { SqliteErrorCode: 19 })` ciblé autour de la seule insertion de ligne
+d'historique (résidu de course inter-process, non couvert par le verrou intra-process).
+
+**`GenieSoft.Client.Data.GenieSoftLocalDbContextFactory`** (nouveau) : implémente
+`IDesignTimeDbContextFactory<GenieSoftLocalDbContext>`, requis par `dotnet ef migrations add` car
+ce projet n'a pas d'hôte générique (contrairement à `GenieSoft.Api`) pour instancier le contexte.
+
+**Tests ajoutés** (`GenieSoftLocalDbContextMigrationTests.cs`, 6 tests, les 3 cas ci-dessus +
+idempotence + écriture réelle post-pont + concurrence 8 tâches × 5 essais) :
+- `GenieSoft.Client.Data.Tests` : 177/177 (171 + 6 nouveaux), y compris `ChiffrementBaseLocaleTests`
+  sans régression.
+
+**`MigrationsLocales.cs` reste en place**, gelé, réutilisé tel quel comme étape de rattrapage du
+pont — sa suppression n'est pas de ce chantier ; elle ne sera envisageable qu'une fois tous les
+postes passés au moins une fois par le pont.
+

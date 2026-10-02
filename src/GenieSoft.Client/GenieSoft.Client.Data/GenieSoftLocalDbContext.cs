@@ -1,8 +1,13 @@
+using System.Data;
+using System.Linq;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Persistence.Commun;
 using GenieSoft.Persistence.Commun.Configurations;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.Data;
 
@@ -184,9 +189,131 @@ public sealed class GenieSoftLocalDbContext : DbContext
         ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire(chemin, cle);
 
         var contexte = new GenieSoftLocalDbContext(CreerOptions(chemin, cle));
-        contexte.Database.EnsureCreated();
-        MigrationsLocales.Appliquer(contexte);
+        MigrerOuCreer(contexte);
         return contexte;
+    }
+
+    private static readonly object VerrouMigration = new();
+
+    /// <summary>
+    /// Remplace l'ancien duo EnsureCreated()+MigrationsLocales.Appliquer() par
+    /// de vraies migrations EF (<see cref="DatabaseFacade.Migrate"/>) —
+    /// RAPPORT.md §39.11. EnsureCreated() ne modifiait jamais un fichier déjà
+    /// existant, obligeant chaque évolution du modèle à être rattrapée à la
+    /// main dans MigrationsLocales.cs ; deux bugs réels de cette session
+    /// (colonnes manquantes trouvées indépendamment par deux agents) viennent
+    /// exactement de cet oubli-là. Migrate() applique désormais tout
+    /// automatiquement, dérivé du modèle — plus d'étape manuelle à écrire.
+    ///
+    /// Trois cas, selon ce que ce fichier portait déjà avant ce chantier :
+    /// - Fichier neuf (aucune table) : Migrate() crée tout depuis la
+    ///   migration InitialCreate, qui couvre l'intégralité du modèle actuel.
+    /// - Fichier déjà créé par EnsureCreated()+MigrationsLocales (table
+    ///   "__EFMigrationsHistory" absente) : MigrationsLocales.Appliquer()
+    ///   (gelé, jamais modifié depuis) le rattrape d'abord vers EXACTEMENT
+    ///   le modèle actuel, qu'il en soit déjà là (cas le plus courant) ou en
+    ///   retard de plusieurs étapes — puis InitialCreate (seule, par son nom,
+    ///   jamais "toutes les migrations existantes au moment du pont" : les
+    ///   migrations plus récentes qu'InitialCreate doivent rester à
+    ///   appliquer normalement) est marquée appliquée sans rejouer son DDL
+    ///   (le schéma y est déjà), avant d'appeler Migrate() pour le reste.
+    /// - Fichier déjà passé par ce pont lors d'une ouverture précédente
+    ///   (table d'historique présente) : Migrate() suffit seul.
+    ///
+    /// Concurrence (RAPPORT.md §28, ChiffrementBaseLocaleTests — une
+    /// trentaine de Service*Local appellent chacun OuvrirBaseParDefaut() au
+    /// démarrage, dans le même processus) : verrouillée par
+    /// <see cref="VerrouMigration"/> pour tout ce bloc. Migrate() et
+    /// MigrationsLocales.Appliquer() se protègent chacun DÉJÀ contre des
+    /// appels concurrents MULTI-PROCESSUS (verrou natif __EFMigrationsLock
+    /// côté EF, BEGIN IMMEDIATE côté MigrationsLocales), mais la pose de la
+    /// ligne d'historique ci-dessous n'a cette garantie que grâce au
+    /// try/catch qui la protège (pas de verrou SQLite supplémentaire
+    /// possible ici : imbriquerait une transaction dans celle, déjà
+    /// ouverte, de MigrationsLocales.Appliquer — SQLite refuse les BEGIN
+    /// imbriqués). Le verrou .NET ci-dessous couvre le cas réel déjà
+    /// rencontré (même processus) ; le try/catch couvre le cas résiduel
+    /// multi-processus. Public pour être testable directement sur un
+    /// fichier jetable, même convention que
+    /// <see cref="MigrationsLocales.Appliquer"/>.
+    /// </summary>
+    public static void MigrerOuCreer(GenieSoftLocalDbContext contexte)
+    {
+        lock (VerrouMigration)
+        {
+            var connexion = contexte.Database.GetDbConnection();
+            var ouverteIci = connexion.State != ConnectionState.Open;
+            if (ouverteIci)
+            {
+                connexion.Open();
+            }
+
+            try
+            {
+                var aDesTables = Convert.ToInt64(ExecuterScalaire(connexion,
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'")) > 0;
+                if (!aDesTables)
+                {
+                    contexte.Database.Migrate();
+                    return;
+                }
+
+                var aHistoriqueMigrations = Convert.ToInt64(ExecuterScalaire(connexion,
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '__EFMigrationsHistory'")) > 0;
+                if (!aHistoriqueMigrations)
+                {
+                    MigrationsLocales.Appliquer(contexte);
+                    MarquerInitialCreateCommeDejaAppliquee(contexte);
+                }
+
+                contexte.Database.Migrate();
+            }
+            finally
+            {
+                if (ouverteIci)
+                {
+                    connexion.Close();
+                }
+            }
+        }
+    }
+
+    /// <summary>Pose la ligne __EFMigrationsHistory d'InitialCreate SANS
+    /// exécuter son Up() (le schéma qu'elle créerait existe déjà, posé par
+    /// MigrationsLocales juste avant) — pattern standard EF Core pour
+    /// adopter de vraies migrations sur une base déjà peuplée autrement.
+    /// Ne cible JAMAIS que "InitialCreate" par son nom (jamais "la seule
+    /// migration existante à cet instant") : voir le commentaire de
+    /// MigrerOuCreer sur pourquoi des migrations plus récentes doivent
+    /// rester à la charge du Migrate() qui suit.</summary>
+    private static void MarquerInitialCreateCommeDejaAppliquee(GenieSoftLocalDbContext contexte)
+    {
+        var fournisseur = ((IInfrastructure<IServiceProvider>)contexte).Instance;
+        var historique = fournisseur.GetRequiredService<IHistoryRepository>();
+        var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
+
+        historique.CreateIfNotExists();
+
+        var migrationInitiale = migrations.Migrations.Keys.Single(id => id.EndsWith("_InitialCreate", StringComparison.Ordinal));
+        try
+        {
+            contexte.Database.ExecuteSqlRaw(historique.GetInsertScript(new HistoryRow(migrationInitiale, "10.0.12")));
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == 19) // SQLITE_CONSTRAINT
+        {
+            // Un autre appel concurrent (même poste, plusieurs Service*Local
+            // ouvrant la base en même temps au démarrage) a déjà posé cette
+            // ligne entre notre vérification et notre insertion — la clé
+            // primaire (MigrationId) refuse le doublon. L'état visé (la
+            // ligne existe) est déjà atteint, rien d'autre à faire.
+        }
+    }
+
+    private static object? ExecuterScalaire(System.Data.Common.DbConnection connexion, string sql)
+    {
+        using var commande = connexion.CreateCommand();
+        commande.CommandText = sql;
+        return commande.ExecuteScalar();
     }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)

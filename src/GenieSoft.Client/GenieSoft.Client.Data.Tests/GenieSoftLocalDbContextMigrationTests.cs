@@ -1,0 +1,244 @@
+using GenieSoft.Domain.Entities;
+using Microsoft.Data.Sqlite;
+using Xunit;
+
+namespace GenieSoft.Client.Data.Tests;
+
+/// <summary>
+/// RAPPORT.md §39.11 : remplace EnsureCreated()+MigrationsLocales.Appliquer()
+/// par de vraies migrations EF (Database.Migrate()), avec un pont pour les
+/// bases déjà créées par l'ancien mécanisme — voir
+/// GenieSoftLocalDbContext.MigrerOuCreer pour le détail des 3 cas couverts
+/// ici.
+/// </summary>
+public class GenieSoftLocalDbContextMigrationTests
+{
+    private static string CheminTemporaire() =>
+        Path.Combine(Path.GetTempPath(), $"geniesoft-migrate-{Guid.NewGuid()}.db");
+
+    private static void Nettoyer(string chemin)
+    {
+        SqliteConnection.ClearAllPools();
+        foreach (var f in new[] { chemin, chemin + "-wal", chemin + "-shm", chemin + "-journal" })
+        {
+            if (File.Exists(f)) File.Delete(f);
+        }
+    }
+
+    private static void ExecuterBrut(string chemin, string sql)
+    {
+        using var cx = new SqliteConnection($"Data Source={chemin}");
+        cx.Open();
+        using var cmd = cx.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.ExecuteNonQuery();
+    }
+
+    private static T Scalaire<T>(string chemin, string sql)
+    {
+        using var cx = new SqliteConnection($"Data Source={chemin}");
+        cx.Open();
+        using var cmd = cx.CreateCommand();
+        cmd.CommandText = sql;
+        return (T)Convert.ChangeType(cmd.ExecuteScalar()!, typeof(T));
+    }
+
+    private static int CompterColonne(string chemin, string table, string colonne) =>
+        Scalaire<int>(chemin, $"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = '{colonne}'");
+
+    private static int CompterTable(string chemin, string table) =>
+        Scalaire<int>(chemin, $"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '{table}' COLLATE NOCASE");
+
+    [Fact]
+    public void Fichier_neuf_est_cree_integralement_par_Migrate()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            GenieSoftLocalDbContext.MigrerOuCreer(contexte);
+
+            Assert.Equal(1, CompterTable(chemin, "eleve"));
+            Assert.Equal(1, CompterTable(chemin, "statut_eleve"));
+            Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
+            Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
+            Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
+            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>Simule une base créée avant ce chantier par
+    /// EnsureCreated()+MigrationsLocales (déjà à l'Étape 8, cas le plus
+    /// courant sur les postes existants) : aucune table d'historique EF,
+    /// mais un schéma déjà strictement identique au modèle actuel.</summary>
+    [Fact]
+    public void Fichier_ancien_deja_a_jour_est_adopte_sans_rejouer_de_ddl()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using (var contexteCreation = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+            {
+                contexteCreation.Database.EnsureCreated();
+                MigrationsLocales.Appliquer(contexteCreation);
+            }
+
+            Assert.Equal(0, CompterTable(chemin, "__EFMigrationsHistory"));
+
+            using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            var ex = Record.Exception(() => GenieSoftLocalDbContext.MigrerOuCreer(contexte));
+
+            Assert.Null(ex);
+            Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
+            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>Base ancienne ET en retard (jamais rattrapée depuis sa
+    /// création, PRAGMA user_version resté à 0 — ni les colonnes de
+    /// quarantaine de l'Étape 1, ni compte_comme_actif de l'Étape 8) :
+    /// MigrerOuCreer doit encore la rattraper via MigrationsLocales avant de
+    /// poser le pont, pas supposer qu'elle est déjà à jour simplement parce
+    /// qu'elle a des tables. "eleve"/"statut_eleve" existent déjà dans leur
+    /// forme la plus ancienne (comme sur un vrai poste : ces deux tables
+    /// n'ont jamais manqué entièrement, seulement certaines colonnes
+    /// récentes), contrairement à "stage" ou "etablissement" (rejointes
+    /// bien plus tard, elles peuvent manquer entièrement sur une base très
+    /// ancienne — hors périmètre de ce test, déjà couvert par
+    /// MigrationsLocalesTests).</summary>
+    [Fact]
+    public void Fichier_ancien_en_retard_est_rattrape_puis_adopte()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            ExecuterBrut(chemin, """
+                CREATE TABLE "changement_sortant" (
+                    "Id" TEXT NOT NULL PRIMARY KEY,
+                    "NomTable" TEXT NOT NULL,
+                    "EnregistrementId" TEXT NOT NULL,
+                    "TypeOperation" TEXT NOT NULL,
+                    "ChampsJson" TEXT NOT NULL,
+                    "HorodatagesChampsJson" TEXT NOT NULL,
+                    "DateEnregistrement" TEXT NOT NULL,
+                    "EstEnvoye" INTEGER NOT NULL
+                );
+                CREATE TABLE "statut_eleve" (
+                    "statut_eleve_id" TEXT NOT NULL PRIMARY KEY,
+                    "code" TEXT NOT NULL,
+                    "libelle" TEXT NOT NULL,
+                    "systeme" INTEGER NOT NULL,
+                    "etablissement_id" TEXT NULL
+                );
+                CREATE TABLE "eleve" (
+                    "eleve_id" TEXT NOT NULL PRIMARY KEY,
+                    "statut_eleve_id" TEXT NOT NULL
+                );
+                """);
+
+            using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            var ex = Record.Exception(() => GenieSoftLocalDbContext.MigrerOuCreer(contexte));
+
+            Assert.Null(ex);
+            Assert.Equal(1, CompterColonne(chemin, "changement_sortant", "NbTentatives"));
+            Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
+            Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
+            Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    [Fact]
+    public void Deux_appels_successifs_le_second_ne_fait_rien_de_plus()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using var contexte1 = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            GenieSoftLocalDbContext.MigrerOuCreer(contexte1);
+
+            using var contexte2 = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            var ex = Record.Exception(() => GenieSoftLocalDbContext.MigrerOuCreer(contexte2));
+
+            Assert.Null(ex);
+            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>Reproduit le scénario réel documenté sur MigrerOuCreer :
+    /// une trentaine de Service*Local appellent chacun
+    /// OuvrirBaseParDefaut() au démarrage, donc MigrerOuCreer en même temps,
+    /// sur une base ancienne jamais encore passée par le pont. Sans le
+    /// verrou .NET (VerrouMigration), plusieurs threads pourraient tenter de
+    /// créer "__EFMigrationsHistory" en même temps (CreateIfNotExists()
+    /// n'est pas lui-même atomique) et planter.</summary>
+    [Fact]
+    public async Task Appels_concurrents_sur_base_ancienne_aboutissent_sans_exception()
+    {
+        for (var essai = 0; essai < 5; essai++)
+        {
+            var chemin = CheminTemporaire();
+            try
+            {
+                using (var contexteCreation = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+                {
+                    contexteCreation.Database.EnsureCreated();
+                    MigrationsLocales.Appliquer(contexteCreation);
+                }
+
+                using var depart = new ManualResetEventSlim(false);
+                var contextes = Enumerable.Range(0, 8)
+                    .Select(_ => new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+                    .ToList();
+                try
+                {
+                    var taches = contextes.Select(c => Task.Run(() =>
+                    {
+                        depart.Wait();
+                        GenieSoftLocalDbContext.MigrerOuCreer(c);
+                    })).ToArray();
+                    depart.Set();
+                    await Task.WhenAll(taches);
+                }
+                finally
+                {
+                    foreach (var c in contextes) await c.DisposeAsync();
+                }
+
+                Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
+                Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            }
+            finally { Nettoyer(chemin); }
+        }
+    }
+
+    /// <summary>Preuve de bout en bout qu'une base rattrapée par le pont se
+    /// comporte ensuite comme un contexte EF ordinaire : écrire une entité
+    /// réelle (pas seulement inspecter le schéma brut) réussit.</summary>
+    [Fact]
+    public async Task Fichier_ancien_adopte_reste_utilisable_pour_de_vraies_ecritures()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using (var contexteCreation = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
+            {
+                contexteCreation.Database.EnsureCreated();
+                MigrationsLocales.Appliquer(contexteCreation);
+            }
+
+            using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            GenieSoftLocalDbContext.MigrerOuCreer(contexte);
+
+            var etablissementId = Guid.NewGuid();
+            contexte.StatutsEleves.Add(new StatutEleve("ACTIF-MIGR", "Actif", systeme: false, etablissementId));
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM statut_eleve WHERE code = 'ACTIF-MIGR'"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+}
