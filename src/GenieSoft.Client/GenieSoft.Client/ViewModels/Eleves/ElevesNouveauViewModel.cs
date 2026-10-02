@@ -72,6 +72,13 @@ namespace GenieSoft.Client.ViewModels.Eleves;
 /// - Tout le formulaire se verrouille pendant l'envoi (IsEnabled des
 ///   sections, pas seulement les boutons) : plus aucune saisie possible
 ///   tant qu'une requête est en vol.
+///
+/// Revue d'équipe du 2026-10-02 (RAPPORT.md §39.15) : messages de succès/
+/// échec personnalisés — "Élève inscrit avec succès." ne nommait jamais
+/// qui, et un échec avant même la création (matricule déjà pris, etc.)
+/// perdait ce contexte encore plus (juste ex.Message). Prénom/Nom sont
+/// capturés AVANT la remise à zéro des champs pour nommer l'élève dans les
+/// deux cas.
 /// </summary>
 public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -660,22 +667,22 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         }
         catch (AppelApiEchoueException ex)
         {
-            StatutFormulaire = ex.Message;
+            StatutFormulaire = $"Impossible d'inscrire {Prenom} {Nom} : {ex.Message}";
             return;
         }
         catch (DomainException ex)
         {
-            StatutFormulaire = ex.Message;
+            StatutFormulaire = $"Impossible d'inscrire {Prenom} {Nom} : {ex.Message}";
             return;
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            StatutFormulaire = TraducteurErreurs.VersMessageHumain(ex);
+            StatutFormulaire = $"Impossible d'inscrire {Prenom} {Nom} : {TraducteurErreurs.VersMessageHumain(ex)}";
             return;
         }
         catch (DbUpdateException)
         {
-            StatutFormulaire = "Ce numéro matricule est déjà utilisé.";
+            StatutFormulaire = $"Impossible d'inscrire {Prenom} {Nom} : ce numéro matricule est déjà utilisé.";
             return;
         }
         finally
@@ -687,7 +694,10 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         // effacer cette confirmation, même si la classe ou le tuteur échoue
         // ensuite — sinon l'utilisateur, croyant que rien n'a été
         // enregistré, soumettrait le même matricule une seconde fois.
+        // nomComplet capturé AVANT la remise à zéro ci-dessous (RAPPORT.md
+        // §39.15) : "Élève inscrit avec succès." ne nommait jamais qui.
         var classeChoisie = ClasseSelectionnee;
+        var nomComplet = $"{Prenom} {Nom}";
         _matriculesExistants.Add(Matricule.Trim());
 
         Matricule = string.Empty;
@@ -746,7 +756,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
 
         if (!tuteurRempli)
         {
-            StatutFormulaire = ComposerMessageSucces(avertissements);
+            StatutFormulaire = ComposerMessageSucces(nomComplet, avertissements);
             return;
         }
 
@@ -784,15 +794,17 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
             avertissements.Add($"Le tuteur n'a pas pu être enregistré : {TraducteurErreurs.VersMessageHumain(ex)} — ajoutez-le depuis la fiche de l'élève.");
         }
 
-        StatutFormulaire = ComposerMessageSucces(avertissements);
+        StatutFormulaire = ComposerMessageSucces(nomComplet, avertissements);
     }
 
-    /// <summary>"Élève inscrit avec succès." suivi, s'il y en a, des
-    /// avertissements des blocs optionnels (Classe, Tuteur) qui ont échoué —
-    /// jamais l'inverse : l'élève existe bel et bien à ce stade, quoi qu'il
-    /// arrive aux deux blocs qui en dépendent.</summary>
-    private static string ComposerMessageSucces(List<string> avertissements) =>
+    /// <summary>"Inscription de {nomComplet} enregistrée avec succès." suivi,
+    /// s'il y en a, des avertissements des blocs optionnels (Classe, Tuteur)
+    /// qui ont échoué — jamais l'inverse : l'élève existe bel et bien à ce
+    /// stade, quoi qu'il arrive aux deux blocs qui en dépendent. Nomme
+    /// l'élève depuis le 2026-10-02 (RAPPORT.md §39.15) : "Élève inscrit
+    /// avec succès." ne le faisait pas.</summary>
+    private static string ComposerMessageSucces(string nomComplet, List<string> avertissements) =>
         avertissements.Count == 0
-            ? "Élève inscrit avec succès."
-            : "Élève inscrit avec succès. " + string.Join(" ", avertissements);
+            ? $"Inscription de {nomComplet} enregistrée avec succès."
+            : $"Inscription de {nomComplet} enregistrée avec succès. " + string.Join(" ", avertissements);
 }

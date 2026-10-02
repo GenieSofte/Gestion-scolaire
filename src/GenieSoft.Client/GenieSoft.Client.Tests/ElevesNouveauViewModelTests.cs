@@ -29,11 +29,17 @@ public class ElevesNouveauViewModelTests
     {
         public List<CreerEleveApiRequest> Creations { get; } = [];
 
+        /// <summary>Non null, CreerEleveAsync lève cette exception au lieu de
+        /// réussir — permet de tester le message d'échec personnalisé sans
+        /// dupliquer le faux (RAPPORT.md §39.15).</summary>
+        public Exception? EchecCreation { get; set; }
+
         public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<EleveApiDto>>(elevesExistants);
 
         public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct)
         {
+            if (EchecCreation is not null) throw EchecCreation;
             Creations.Add(requete);
             return Task.FromResult(IdEleveCree);
         }
@@ -132,7 +138,7 @@ public class ElevesNouveauViewModelTests
 
             Assert.Single(eleves.Creations);
             Assert.Empty(inscriptions.Creations);
-            Assert.Equal("Élève inscrit avec succès.", vm.StatutFormulaire);
+            Assert.Equal("Inscription de Aïcha Boubacar enregistrée avec succès.", vm.StatutFormulaire);
         }
         finally
         {
@@ -157,7 +163,7 @@ public class ElevesNouveauViewModelTests
             Assert.Equal(IdClasse, requete.ClasseId);
             Assert.Equal(IdAnneeDeLaClasse, requete.AnneeScolaireId);
             Assert.Equal(TypeInscriptionApi.Nouvelle, requete.TypeInscription);
-            Assert.Equal("Élève inscrit avec succès.", vm.StatutFormulaire);
+            Assert.Equal("Inscription de Aïcha Boubacar enregistrée avec succès.", vm.StatutFormulaire);
             Assert.Null(vm.ClasseSelectionnee);
         }
         finally
@@ -179,7 +185,7 @@ public class ElevesNouveauViewModelTests
 
             Assert.Single(eleves.Creations);
             Assert.Single(inscriptions.Creations);
-            Assert.Contains("Élève inscrit avec succès.", vm.StatutFormulaire);
+            Assert.Contains("Inscription de Aïcha Boubacar enregistrée avec succès.", vm.StatutFormulaire);
             Assert.Contains("L'affectation à la classe n'a pas pu être enregistrée", vm.StatutFormulaire);
             Assert.Contains("La classe est déjà pleine.", vm.StatutFormulaire);
         }
@@ -325,6 +331,28 @@ public class ElevesNouveauViewModelTests
             vm.StatutSelectionne = new StatutEleveApiDto(IdStatut, "ACTIF", "Actif", true);
 
             Assert.Equal("Tous les champs obligatoires sont remplis.", vm.ChampsObligatoiresRestants);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>RAPPORT.md §39.15 : un échec AVANT même la création de
+    /// l'élève (matricule déjà pris, etc.) nomme désormais l'élève dans le
+    /// message au lieu de se limiter au texte brut de l'exception.</summary>
+    [Fact]
+    public async Task Echec_de_la_creation_nomme_leleve_dans_le_message()
+    {
+        try
+        {
+            var (vm, eleves, _) = await CreerViewModelPretAsync();
+            eleves.EchecCreation = new AppelApiEchoueException("Ce numéro matricule est déjà utilisé.");
+
+            await vm.InscrireCommand.ExecuteAsync(null);
+
+            Assert.Empty(eleves.Creations);
+            Assert.Equal("Impossible d'inscrire Aïcha Boubacar : Ce numéro matricule est déjà utilisé.", vm.StatutFormulaire);
         }
         finally
         {

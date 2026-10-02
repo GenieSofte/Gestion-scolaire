@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Inscriptions;
+using GenieSoft.Domain.Exceptions;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
@@ -28,11 +29,17 @@ public class InscriptionsNouveauViewModelTests
     {
         public List<CreerInscriptionApiRequest> Creations { get; } = [];
 
+        /// <summary>Non null, CreerInscriptionAsync lève cette exception au
+        /// lieu de réussir — permet de tester le message d'échec personnalisé
+        /// sans dupliquer le faux (RAPPORT.md §39.15).</summary>
+        public Exception? EchecCreation { get; set; }
+
         public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<InscriptionApiDto>>(inscriptionsExistantes);
 
         public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct)
         {
+            if (EchecCreation is not null) throw EchecCreation;
             Creations.Add(requete);
             return Task.FromResult(Guid.NewGuid());
         }
@@ -198,7 +205,7 @@ public class InscriptionsNouveauViewModelTests
             Assert.Single(inscriptions.Creations);
             Assert.Equal(IdAnneeDeLaClasse, inscriptions.Creations[0].AnneeScolaireId);
             Assert.Equal(IdClasse, inscriptions.Creations[0].ClasseId);
-            Assert.Equal("Inscription enregistrée avec succès.", vm.StatutFormulaire);
+            Assert.Equal("Inscription de Aïcha Boubacar dans 3ème A (Nouvelle) enregistrée avec succès.", vm.StatutFormulaire);
             Assert.Null(vm.EleveSelectionne);
             Assert.Null(vm.ClasseSelectionnee);
         }
@@ -253,6 +260,32 @@ public class InscriptionsNouveauViewModelTests
 
             vm.EleveSelectionne = eleve;
             Assert.Null(vm.EleveErreur);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>RAPPORT.md §39.15 : un échec nomme désormais l'élève et la
+    /// classe dans le message, au lieu de se limiter au texte brut de
+    /// l'exception serveur.</summary>
+    [Fact]
+    public async Task Echec_de_la_creation_nomme_leleve_et_la_classe_dans_le_message()
+    {
+        try
+        {
+            var (vm, inscriptions) = await CreerViewModelPretAsync();
+            inscriptions.EchecCreation = new DomainException("Cet élève a déjà une inscription pour cette année scolaire.");
+            vm.EleveSelectionne = (await new FakeEleveRepository().ObtenirElevesAsync(TestContext.Current.CancellationToken))[0];
+            vm.ClasseSelectionnee = LaClasse();
+
+            await vm.CreerCommand.ExecuteAsync(null);
+
+            Assert.Empty(inscriptions.Creations);
+            Assert.Equal(
+                "Impossible d'inscrire Aïcha Boubacar dans 3ème A : Cet élève a déjà une inscription pour cette année scolaire.",
+                vm.StatutFormulaire);
         }
         finally
         {

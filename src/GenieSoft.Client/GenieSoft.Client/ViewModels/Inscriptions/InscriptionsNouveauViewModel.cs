@@ -59,6 +59,14 @@ namespace GenieSoft.Client.ViewModels.Inscriptions;
 ///   ComboBox n'a pas d'état "aucun" (SelectedIndex par défaut = 0), donc
 ///   rien ne peut jamais y manquer — le marquer obligatoire ne décrivait
 ///   aucune validation réelle.
+///
+/// Revue d'équipe du 2026-10-02 (RAPPORT.md §39.15) : messages de succès/
+/// échec personnalisés — "Inscription enregistrée avec succès." ne nommait
+/// ni l'élève, ni la classe, ni le type d'inscription, et un échec perdait
+/// ce contexte encore plus (juste ex.Message). Élève/Classe/Type sont
+/// désormais capturés AVANT l'envoi (EleveSelectionne/ClasseSelectionnee
+/// repassent à null après un succès) pour nommer précisément qui et quoi
+/// dans les deux cas.
 /// </summary>
 public partial class InscriptionsNouveauViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -258,6 +266,14 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase, IDemandeNavig
             return;
         }
 
+        // Capturés avant l'envoi : Eleve/ClasseSelectionnee sont remis à null
+        // en cas de succès (voir plus bas), le message — succès OU échec —
+        // doit pourtant nommer précisément qui et quoi, pas rester générique
+        // (RAPPORT.md §39.15).
+        var eleveNom = $"{EleveSelectionne!.Prenom} {EleveSelectionne.Nom}";
+        var classeNom = ClasseSelectionnee!.Nom;
+        var typeTexte = TypeInscriptionTexte(TypeInscriptionIndex);
+
         EstEnvoiEnCours = true;
         StatutFormulaire = "Enregistrement…";
         try
@@ -265,7 +281,7 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase, IDemandeNavig
             // L'année scolaire part TOUJOURS de la classe choisie (RAPPORT.md
             // §39.14) — jamais d'un champ séparé qui pourrait diverger d'elle.
             var requete = new CreerInscriptionApiRequest(
-                EleveSelectionne!.Id, ClasseSelectionnee!.AnneeScolaireId, ClasseSelectionnee.Id, (TypeInscriptionApi)TypeInscriptionIndex);
+                EleveSelectionne.Id, ClasseSelectionnee.AnneeScolaireId, ClasseSelectionnee.Id, (TypeInscriptionApi)TypeInscriptionIndex);
             await _serviceInscriptions.CreerInscriptionAsync(requete, CancellationToken.None);
 
             _inscriptionsExistantes.Add((EleveSelectionne.Id, ClasseSelectionnee.AnneeScolaireId));
@@ -284,23 +300,31 @@ public partial class InscriptionsNouveauViewModel : ViewModelBase, IDemandeNavig
             ClasseErreur = null;
             InscriptionAvertissement = null;
 
-            StatutFormulaire = "Inscription enregistrée avec succès.";
+            StatutFormulaire = $"Inscription de {eleveNom} dans {classeNom} ({typeTexte}) enregistrée avec succès.";
         }
         catch (AppelApiEchoueException ex)
         {
-            StatutFormulaire = ex.Message;
+            StatutFormulaire = $"Impossible d'inscrire {eleveNom} dans {classeNom} : {ex.Message}";
         }
         catch (DomainException ex)
         {
-            StatutFormulaire = ex.Message;
+            StatutFormulaire = $"Impossible d'inscrire {eleveNom} dans {classeNom} : {ex.Message}";
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            StatutFormulaire = TraducteurErreurs.VersMessageHumain(ex);
+            StatutFormulaire = $"Impossible d'inscrire {eleveNom} dans {classeNom} : {TraducteurErreurs.VersMessageHumain(ex)}";
         }
         finally
         {
             EstEnvoiEnCours = false;
         }
     }
+
+    private static string TypeInscriptionTexte(int index) => index switch
+    {
+        0 => "Nouvelle",
+        1 => "Réinscription",
+        2 => "Transfert",
+        _ => "Nouvelle",
+    };
 }

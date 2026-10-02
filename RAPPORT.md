@@ -3991,3 +3991,36 @@ avertissement de double inscription qui apparaît/disparaît, erreur Élève qui
 
 - `GenieSoft.Client.Tests` : 597/598 (592 + 5 nouveaux), 1 ignoré (préexistant, sans rapport).
 
+### 39.15 Messages de succès/échec personnalisés sur "Nouvel Élève" et "Nouvelle inscription" (2026-10-02)
+
+**Question posée** : pourquoi n'y a-t-il pas de message d'inscription personnalisé en cas de
+réussite ou d'échec ?
+
+**Constat** : les deux écrans affichaient des messages génériques qui ne nommaient jamais ce qui
+venait de se passer — "Élève inscrit avec succès." (`ElevesNouveauViewModel`) et "Inscription
+enregistrée avec succès." (`InscriptionsNouveauViewModel`) ne reprenaient ni le nom de l'élève, ni
+la classe, ni le type d'inscription. Un échec perdait ce contexte encore plus : les trois catch
+avant même la création de l'élève (matricule déjà pris, etc.) affichaient directement
+`ex.Message`, sans dire QUI on essayait d'inscrire.
+
+**Corrigé** :
+- `ElevesNouveauViewModel.Inscrire()` : `nomComplet` (Prénom + Nom) capturé juste avant la remise
+  à zéro des champs. Succès : `"Inscription de {nomComplet} enregistrée avec succès."` (suivi des
+  avertissements Classe/Tuteur éventuels, inchangés sinon). Échec avant création (matricule déjà
+  utilisé, etc.) : `"Impossible d'inscrire {Prénom} {Nom} : {message}"` — Prénom/Nom sont encore
+  dans les champs à ce stade, pas besoin de les capturer à part.
+- `InscriptionsNouveauViewModel.Creer()` : `eleveNom`/`classeNom`/`typeTexte` capturés avant
+  l'envoi (Élève/Classe repassent à `null` après un succès). Succès :
+  `"Inscription de {eleveNom} dans {classeNom} ({typeTexte}) enregistrée avec succès."` Échec :
+  `"Impossible d'inscrire {eleveNom} dans {classeNom} : {message}"`. Nouvelle méthode
+  `TypeInscriptionTexte(int)` (même patron que `TuteurRelationTexte`).
+- Accord de genre volontairement évité ("Inscription de X enregistrée", pas "X a été inscrit(e)")
+  : `EleveApiDto.Sexe` est nullable, une formulation sans participe accordé reste correcte dans
+  tous les cas sans deviner.
+
+**Tests** : les assertions existantes sur les anciens messages génériques mises à jour, plus 2
+nouveaux tests (un par écran) vérifiant qu'un échec AVANT la création nomme bien qui/quoi dans le
+message.
+
+- `GenieSoft.Client.Tests` : 599/600 (597 + 2 nouveaux), 1 ignoré (préexistant, sans rapport).
+
