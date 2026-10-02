@@ -1,13 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.ViewModels.Parametres;
 
@@ -28,12 +31,13 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     private readonly ITypeEvaluationRepository _serviceTypesEvaluation;
     private readonly ITypeFiliereRepository _serviceTypesFilieres;
     private readonly IFiliereRepository _serviceFilieres;
+    private readonly IStatutEleveRepository _serviceStatutsEleves;
 
     public ParametresAcademiqueViewModel(
         IEtablissementRepository serviceEtablissement, IAnneeScolaireRepository serviceAnneesScolaires,
         IPeriodeNotationRepository servicePeriodesNotation, INiveauClasseRepository serviceNiveauxClasses,
         ITypeEvaluationRepository serviceTypesEvaluation, ITypeFiliereRepository serviceTypesFilieres,
-        IFiliereRepository serviceFilieres)
+        IFiliereRepository serviceFilieres, IStatutEleveRepository serviceStatutsEleves)
     {
         _serviceEtablissement = serviceEtablissement;
         _serviceAnneesScolaires = serviceAnneesScolaires;
@@ -42,12 +46,14 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         _serviceTypesEvaluation = serviceTypesEvaluation;
         _serviceTypesFilieres = serviceTypesFilieres;
         _serviceFilieres = serviceFilieres;
+        _serviceStatutsEleves = serviceStatutsEleves;
 
         _ = ChargerParametresAcademiquesEtablissementAsync();
         _ = ChargerFilieresAsync();
         _ = ChargerAnneesScolairesAsync();
         _ = ChargerNiveauxClassesAsync();
         _ = ChargerTypesEvaluationAsync();
+        _ = ChargerStatutsElevesAsync();
     }
 
     // ---------- 1. Année scolaire — réel (2026-09-21) ----------
@@ -758,5 +764,131 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             await ChargerFilieresAsync();
         }
+    }
+
+    // ---------- 6. Statuts des élèves (2026-10-02, RAPPORT.md §39.19) ----------
+    //
+    // Nouvel écran — jusqu'ici, AUCUNE UI ne permettait de créer un statut
+    // d'élève (seul GET/POST /api/statuts-eleves existait, jamais appelé
+    // par le client). Conséquence directe d'un bug réel signalé par
+    // l'utilisateur : "Archiver"/"Réactiver" (ElevesListeViewModel) et
+    // "Désactiver" (ElevesFicheViewModel) cherchent un statut adapté, mais
+    // un établissement qui n'en a jamais créé un ne peut tout simplement
+    // pas en faire apparaître. Même constat que Types d'évaluation
+    // ci-dessus : aucun endpoint de modification/suppression n'existe pour
+    // cette ressource (vérifié, StatutsElevesController) — liste en
+    // lecture seule, seul l'ajout est un vrai formulaire.
+    //
+    // Code dérivé automatiquement du libellé (majuscules, accents retirés,
+    // espaces -> "_") plutôt que demandé séparément : un établissement n'a
+    // aucune raison de connaître la notion de "code" distincte du libellé
+    // qu'il tape, et c'est justement une divergence de code qui a causé le
+    // bug ci-dessus — mieux vaut ne jamais exposer ce champ à la saisie
+    // libre.
+
+    public ObservableCollection<StatutEleveApiDto> StatutsEleves { get; } = [];
+
+    [ObservableProperty]
+    public partial string NouveauStatutLibelle { get; set; } = string.Empty;
+
+    /// <summary>Décoché par défaut : le cas d'usage le plus probable de cet
+    /// écran est justement de créer le statut "sortant" qui manque pour
+    /// qu'Archiver fonctionne (voir le commentaire de tête) — un statut qui
+    /// compte comme actif ("Admis", "Redoublant"...) est le cas moins
+    /// fréquent.</summary>
+    [ObservableProperty]
+    public partial bool NouveauStatutCompteCommeActif { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErreurStatutEleve { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursAjoutStatutEleve { get; set; }
+
+    private async Task ChargerStatutsElevesAsync()
+    {
+        try
+        {
+            var statuts = await _serviceStatutsEleves.ObtenirStatutsElevesAsync(CancellationToken.None);
+            StatutsEleves.Clear();
+            foreach (var statut in statuts) StatutsEleves.Add(statut);
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurStatutEleve = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurStatutEleve = TraducteurErreurs.VersMessageHumain(ex);
+        }
+    }
+
+    [RelayCommand]
+    private async Task AjouterStatutEleveAsync()
+    {
+        var libelle = NouveauStatutLibelle.Trim();
+        var code = GenererCodeDepuisLibelle(libelle);
+        ErreurStatutEleve = string.IsNullOrWhiteSpace(libelle) ? "Le libellé est obligatoire (ex. « Transféré »)."
+            : libelle.Length > 100 ? "Le libellé ne doit pas dépasser 100 caractères."
+            : code.Length == 0 ? "Ce libellé doit contenir au moins une lettre ou un chiffre."
+            : StatutsEleves.Any(s => s.Code == code) ? "Un statut équivalent existe déjà."
+            : null;
+        if (ErreurStatutEleve is not null) return;
+
+        EstEnCoursAjoutStatutEleve = true;
+        try
+        {
+            var compteCommeActif = NouveauStatutCompteCommeActif;
+            var id = await _serviceStatutsEleves.CreerStatutEleveAsync(
+                new CreerStatutEleveApiRequest(code, libelle, compteCommeActif), CancellationToken.None);
+
+            StatutsEleves.Add(new StatutEleveApiDto(id, code, libelle, Systeme: false, compteCommeActif));
+            NouveauStatutLibelle = string.Empty;
+            NouveauStatutCompteCommeActif = false;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurStatutEleve = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurStatutEleve = TraducteurErreurs.VersMessageHumain(ex);
+        }
+        catch (DbUpdateException)
+        {
+            ErreurStatutEleve = "Un statut équivalent existe déjà.";
+        }
+        finally
+        {
+            EstEnCoursAjoutStatutEleve = false;
+        }
+    }
+
+    /// <summary>Majuscules, accents retirés, tout caractère non alphanumérique
+    /// remplacé par "_" (sans doublon ni "_" en bout), borné à 50 caractères
+    /// (même borne que StatutEleve.Code côté Domaine).</summary>
+    private static string GenererCodeDepuisLibelle(string libelle)
+    {
+        var normalise = libelle.ToUpperInvariant().Normalize(NormalizationForm.FormD);
+        var sansAccents = new string(normalise.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray());
+
+        var builder = new StringBuilder();
+        var dernierEstUnderscore = false;
+        foreach (var c in sansAccents)
+        {
+            if (char.IsLetterOrDigit(c))
+            {
+                builder.Append(c);
+                dernierEstUnderscore = false;
+            }
+            else if (!dernierEstUnderscore && builder.Length > 0)
+            {
+                builder.Append('_');
+                dernierEstUnderscore = true;
+            }
+        }
+
+        var code = builder.ToString().TrimEnd('_');
+        return code.Length > 50 ? code[..50] : code;
     }
 }

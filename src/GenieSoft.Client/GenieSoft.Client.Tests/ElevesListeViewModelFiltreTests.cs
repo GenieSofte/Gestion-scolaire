@@ -33,6 +33,8 @@ public class ElevesListeViewModelFiltreTests
     {
         public Task<IReadOnlyList<StatutEleveApiDto>> ObtenirStatutsElevesAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<StatutEleveApiDto>>([]);
+
+        public Task<Guid> CreerStatutEleveAsync(CreerStatutEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeInscriptionRepository : IInscriptionRepository

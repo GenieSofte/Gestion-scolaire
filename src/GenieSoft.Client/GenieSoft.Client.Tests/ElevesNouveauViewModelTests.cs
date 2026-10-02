@@ -54,6 +54,8 @@ public class ElevesNouveauViewModelTests
     {
         public Task<IReadOnlyList<StatutEleveApiDto>> ObtenirStatutsElevesAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<StatutEleveApiDto>>([new StatutEleveApiDto(IdStatut, "ACTIF", "Actif", true)]);
+
+        public Task<Guid> CreerStatutEleveAsync(CreerStatutEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeTuteurRepository : ITuteurRepository

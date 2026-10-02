@@ -487,7 +487,7 @@
                  n'existe que là). -->
             <Border IsVisible="{Binding OngletEstAcademique}">
             <Grid DataContext="{Binding Academique}"
-                  ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto"
+                  ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto,Auto"
                   ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
 
               <!-- 1. Année scolaire & trimestres — réel : seule la création
@@ -1043,6 +1043,57 @@
                   <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}"
                              Text="{Binding ErreurTypeFiliere}"
                              IsVisible="{Binding ErreurTypeFiliere, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+              </Border>
+
+              <!-- 6. Statuts des élèves (2026-10-02, RAPPORT.md §39.19) :
+                   nouvel écran — jusqu'ici, aucune UI ne permettait de créer
+                   un statut d'élève, ce qui empêchait "Archiver"/"Réactiver"
+                   de fonctionner sur tout établissement qui n'en avait jamais
+                   créé un (voir le commentaire de tête de
+                   ParametresAcademiqueViewModel, section 6). Lecture seule
+                   + ajout uniquement : aucun endpoint de modification/
+                   suppression n'existe pour cette ressource. Pleine largeur
+                   (ColumnSpan=2), même raisonnement que Filières
+                   professionnelles ci-dessus. -->
+              <Border Grid.Column="0" Grid.Row="3" Grid.ColumnSpan="2" Classes="card card-pad">
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Statuts des élèves" />
+                  <TextBlock Classes="xs" TextWrapping="Wrap" Margin="0,-8,0,8"
+                             Text="Utilisés pour « Nouvel élève » et pour Archiver/Réactiver (liste des élèves). Le code est déduit automatiquement du libellé." />
+
+                  <ItemsControl ItemsSource="{Binding StatutsEleves}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="services:StatutEleveApiDto">
+                        <!-- Pas de menu "…" (contrairement aux autres listes
+                             de cet onglet) : aucune action n'existe derrière,
+                             ni Modifier ni Archiver, pour cette ressource. -->
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                          <controls:Badge Classes="neutral" Content="{Binding Libelle}" />
+                          <TextBlock Classes="xs muted" Text="(ne compte pas comme actif)"
+                                     IsVisible="{Binding !CompteCommeActif}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource Space2}" MaxWidth="560" HorizontalAlignment="Left">
+                    <Grid.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
+                    </Grid.Margin>
+                    <TextBox Grid.Column="0" Text="{Binding NouveauStatutLibelle}" PlaceholderText="Libellé (ex. Transféré)" />
+                    <CheckBox Grid.Column="1" Content="Compte comme actif" IsChecked="{Binding NouveauStatutCompteCommeActif}" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="secondary" Command="{Binding AjouterStatutEleveCommand}"
+                            IsEnabled="{Binding !EstEnCoursAjoutStatutEleve}" Content="Ajouter" />
+                  </Grid>
+                  <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0"
+                             Text="{Binding ErreurStatutEleve}"
+                             IsVisible="{Binding ErreurStatutEleve, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
                 </StackPanel>
               </Border>
             </Grid>

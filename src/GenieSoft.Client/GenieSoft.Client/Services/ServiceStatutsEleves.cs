@@ -14,6 +14,10 @@ namespace GenieSoft.Client.Services;
 /// perdu à la désérialisation JSON.</summary>
 public sealed record StatutEleveApiDto(Guid Id, string Code, string Libelle, bool Systeme, bool CompteCommeActif = true);
 
+/// <summary>Corps de la requête POST /api/statuts-eleves (2026-10-02,
+/// RAPPORT.md §39.19).</summary>
+public sealed record CreerStatutEleveApiRequest(string Code, string Libelle, bool CompteCommeActif = true);
+
 /// <summary>Appelle les endpoints de gestion des statuts d'élève de l'Api GénieSoft.</summary>
 public sealed class ServiceStatutsEleves : ServiceApiBase, IStatutEleveRepository
 {
@@ -29,5 +33,17 @@ public sealed class ServiceStatutsEleves : ServiceApiBase, IStatutEleveRepositor
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<StatutEleveApiDto>>(cancellationToken: ct) ?? [];
+    }
+
+    public async Task<Guid> CreerStatutEleveAsync(CreerStatutEleveApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, "api/statuts-eleves");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
     }
 }

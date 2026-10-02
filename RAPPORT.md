@@ -4241,3 +4241,49 @@ prouvée) — 6 tests ajoutés :
 
 - `GenieSoft.Client.Tests` : 632/633, 1 ignoré (préexistant, sans rapport).
 
+### 39.19 Nouvel écran "Statuts des élèves" dans Paramètres > Académique (2026-10-02)
+
+**Demande** : suite directe du §39.18 — l'utilisateur a demandé la construction de l'écran de
+gestion des statuts d'élève, seul moyen (hors appel direct à l'Api) de corriger le cas où un
+établissement ne possède encore AUCUN statut adapté pour Archiver/Réactiver.
+
+**Constat confirmé avant construction** : `StatutsElevesController` n'expose que `GET` et `POST`
+(vérifié directement dans le contrôleur, pas déduit d'un commentaire — plusieurs commentaires de
+ce fichier concernant d'autres ressources academiques se sont révélés obsolètes pendant cette
+investigation). Aucune modification ni suppression n'est possible côté serveur pour cette
+ressource : l'écran est donc **lecture seule + ajout uniquement**, honnêtement aligné sur ce que
+le backend sait vraiment faire — même raisonnement déjà appliqué à "Types d'évaluation" dans ce
+même onglet.
+
+**Implémenté**, sur le même gabarit que "Types d'évaluation" (liste en `WrapPanel` de badges +
+petit formulaire d'ajout, carte "card card-pad") :
+- Nouvelle carte "Statuts des élèves" dans l'onglet Académique de Paramètres (pleine largeur,
+  4e ligne de la grille).
+- **Code dérivé automatiquement du libellé** (majuscules, accents retirés, espaces/ponctuation ->
+  "_", borné à 50 caractères) plutôt que demandé séparément à l'utilisateur — décision délibérée :
+  c'est précisément une divergence de code qui a causé le bug du §39.18, inutile de rouvrir cette
+  surface d'erreur en exposant la notion de "code" à la saisie libre.
+- Case "Compte comme actif" (décochée par défaut : le cas d'usage le plus probable de cet écran
+  est justement de créer le statut "sortant" qui manquait pour qu'Archiver fonctionne).
+- `IStatutEleveRepository.CreerStatutEleveAsync` ajouté (interface + les deux implémentations,
+  HTTP et locale) — n'existait nulle part avant cette revue, ni l'une ni l'autre.
+- **Second bug du même type que §39.18 découvert et corrigé en construisant cet écran** :
+  `ServiceStatutsElevesLocal.ObtenirStatutsElevesAsync` (chemin local-first SQLite) perdait lui
+  aussi silencieusement `CompteCommeActif` en mappant `StatutEleve` (Domain) vers
+  `StatutEleveApiDto` (client) — seul le chemin HTTP avait été corrigé au §39.18. Corrigé
+  symétriquement.
+- Doublon de code anticipé côté client (`StatutsEleves.Any(s => s.Code == code)`, avant tout appel
+  réseau) ET traité côté local-first (`catch (DbUpdateException)`, l'index unique
+  `(EtablissementId, Code)` existant déjà en base depuis une migration antérieure).
+
+**Tests** : aucune couverture n'existait pour `ServiceStatutsElevesLocal` avant cette revue (aucun
+fichier de test) — 6 tests ajoutés :
+- `ParametresAcademiqueViewModelTests` : 4 nouveaux (dérivation du code, respect de la case
+  CompteCommeActif, libellé vide refusé, doublon de code refusé côté client).
+- `ServiceStatutsElevesLocalTests` (nouveau fichier) : 2 nouveaux — création puis relecture avec le
+  bon `CompteCommeActif`, doublon de code réellement rejeté par l'index unique SQLite.
+- `ParametresViewModelTests`/9 autres fichiers de test : mis à jour pour la nouvelle méthode
+  d'interface (stubs `throw new NotSupportedException()`, comportement inchangé).
+
+- `GenieSoft.Client.Tests` : 638/639, 1 ignoré (préexistant, sans rapport).
+

@@ -54,6 +54,8 @@ public class ImporterElevesViewModelTests
         public Task<IReadOnlyList<StatutEleveApiDto>> ObtenirStatutsElevesAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<StatutEleveApiDto>>(
                 AucunStatutActif ? [] : [new StatutEleveApiDto(IdActif, "ACTIF", "Actif", true)]);
+
+        public Task<Guid> CreerStatutEleveAsync(CreerStatutEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private static byte[] Csv(params string[] lignesDonnees) =>

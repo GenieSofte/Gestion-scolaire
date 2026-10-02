@@ -157,9 +157,26 @@ public class ParametresAcademiqueViewModelTests
             => throw new NotSupportedException();
     }
 
+    private sealed class FakeStatutEleveRepository : IStatutEleveRepository
+    {
+        public List<StatutEleveApiDto> Statuts { get; } = [];
+        public Exception? EchecCreation { get; set; }
+
+        public Task<IReadOnlyList<StatutEleveApiDto>> ObtenirStatutsElevesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<StatutEleveApiDto>>(Statuts.ToList());
+
+        public Task<Guid> CreerStatutEleveAsync(CreerStatutEleveApiRequest requete, CancellationToken ct)
+        {
+            if (EchecCreation is not null) throw EchecCreation;
+            var dto = new StatutEleveApiDto(Guid.NewGuid(), requete.Code, requete.Libelle, Systeme: false, requete.CompteCommeActif);
+            Statuts.Add(dto);
+            return Task.FromResult(dto.Id);
+        }
+    }
+
     private static (ParametresAcademiqueViewModel vm, FakeEtablissementRepository etab, FakeAnneeScolaireRepository annees,
         FakePeriodeNotationRepository periodes, FakeNiveauClasseRepository niveaux, FakeTypeEvaluationRepository typesEval,
-        FakeTypeFiliereRepository typesFil, FakeFiliereRepository filieres) CreerViewModel()
+        FakeTypeFiliereRepository typesFil, FakeFiliereRepository filieres, FakeStatutEleveRepository statuts) CreerViewModel()
     {
         var etab = new FakeEtablissementRepository();
         var annees = new FakeAnneeScolaireRepository();
@@ -168,10 +185,11 @@ public class ParametresAcademiqueViewModelTests
         var typesEval = new FakeTypeEvaluationRepository();
         var typesFil = new FakeTypeFiliereRepository();
         var filieres = new FakeFiliereRepository();
+        var statuts = new FakeStatutEleveRepository();
 
-        var vm = new ParametresAcademiqueViewModel(etab, annees, periodes, niveaux, typesEval, typesFil, filieres);
+        var vm = new ParametresAcademiqueViewModel(etab, annees, periodes, niveaux, typesEval, typesFil, filieres, statuts);
 
-        return (vm, etab, annees, periodes, niveaux, typesEval, typesFil, filieres);
+        return (vm, etab, annees, periodes, niveaux, typesEval, typesFil, filieres, statuts);
     }
 
     private static async Task AttendreAsync(Func<bool> condition)
@@ -182,7 +200,7 @@ public class ParametresAcademiqueViewModelTests
     [Fact]
     public async Task AjouterFiliereAsync_refuse_si_aucun_type_de_filiere_nexiste()
     {
-        var (vm, _, _, _, _, _, _, filieres) = CreerViewModel();
+        var (vm, _, _, _, _, _, _, filieres, _) = CreerViewModel();
         await AttendreAsync(() => true);
         vm.NouvelleFiliereNom = "Électricité";
 
@@ -195,7 +213,7 @@ public class ParametresAcademiqueViewModelTests
     [Fact]
     public async Task AjouterTypeFiliere_puis_AjouterFiliere_reussissent()
     {
-        var (vm, _, _, _, _, _, _, filieres) = CreerViewModel();
+        var (vm, _, _, _, _, _, _, filieres, _) = CreerViewModel();
         await AttendreAsync(() => true);
 
         vm.NouveauTypeFiliereCode = "CFPT";
@@ -226,7 +244,7 @@ public class ParametresAcademiqueViewModelTests
         etab.Etablissement = etab.Etablissement with { SeuilMoyennePassage = 99m };
         var vm = new ParametresAcademiqueViewModel(
             etab, new FakeAnneeScolaireRepository(), new FakePeriodeNotationRepository(), new FakeNiveauClasseRepository(),
-            new FakeTypeEvaluationRepository(), new FakeTypeFiliereRepository(), new FakeFiliereRepository());
+            new FakeTypeEvaluationRepository(), new FakeTypeFiliereRepository(), new FakeFiliereRepository(), new FakeStatutEleveRepository());
         await AttendreAsync(() => vm.SeuilMoyennePassage == 99m);
 
         vm.SeuilMoyennePassage = 12m;
@@ -249,7 +267,7 @@ public class ParametresAcademiqueViewModelTests
     [Fact]
     public async Task AjouterNiveauClasseAsync_ajoute_le_niveau_dans_le_bon_cycle()
     {
-        var (vm, _, _, _, niveaux, _, _, _) = CreerViewModel();
+        var (vm, _, _, _, niveaux, _, _, _, _) = CreerViewModel();
         await AttendreAsync(() => true);
 
         vm.NouveauNiveauNom = "6ème";
@@ -265,7 +283,7 @@ public class ParametresAcademiqueViewModelTests
     [Fact]
     public async Task AjouterTypeEvaluationAsync_refuse_un_code_vide()
     {
-        var (vm, _, _, _, _, typesEval, _, _) = CreerViewModel();
+        var (vm, _, _, _, _, typesEval, _, _, _) = CreerViewModel();
         await AttendreAsync(() => true);
         vm.NouveauTypeEvaluationLibelle = "Travaux pratiques";
 
@@ -278,7 +296,7 @@ public class ParametresAcademiqueViewModelTests
     [Fact]
     public async Task AjouterAnneeScolaireAsync_puis_AjouterTrimestreAsync_reussissent()
     {
-        var (vm, _, annees, periodes, _, _, _, _) = CreerViewModel();
+        var (vm, _, annees, periodes, _, _, _, _, _) = CreerViewModel();
         await AttendreAsync(() => true);
 
         vm.NouvelleAnneeLibelle = "2027-2028";
@@ -303,7 +321,7 @@ public class ParametresAcademiqueViewModelTests
     [Fact]
     public async Task AjouterTrimestreAsync_refuse_un_chevauchement()
     {
-        var (vm, _, _, _, _, _, _, _) = CreerViewModel();
+        var (vm, _, _, _, _, _, _, _, _) = CreerViewModel();
         await AttendreAsync(() => true);
 
         vm.NouvelleAnneeLibelle = "2027-2028";
@@ -322,5 +340,68 @@ public class ParametresAcademiqueViewModelTests
         await vm.AjouterTrimestreCommand.ExecuteAsync(null);
 
         Assert.Equal("Cette période chevauche un trimestre déjà créé pour cette année scolaire.", vm.ErreurTrimestre);
+    }
+
+    /// <summary>Couvre le nouvel écran "Statuts des élèves" (2026-10-02,
+    /// RAPPORT.md §39.19), construit pour corriger un bug réel signalé par
+    /// l'utilisateur : "Archiver"/"Réactiver" (ElevesListeViewModel)
+    /// cherchent un statut adapté, mais aucune UI ne permettait jusqu'ici
+    /// d'en créer un.</summary>
+    [Fact]
+    public async Task AjouterStatutEleveAsync_derive_le_code_du_libelle()
+    {
+        var (vm, _, _, _, _, _, _, _, statuts) = CreerViewModel();
+        await AttendreAsync(() => true);
+
+        vm.NouveauStatutLibelle = "Transféré à l'étranger";
+        await vm.AjouterStatutEleveCommand.ExecuteAsync(null);
+
+        var statut = Assert.Single(statuts.Statuts);
+        Assert.Equal("TRANSFERE_A_L_ETRANGER", statut.Code);
+        Assert.Equal("Transféré à l'étranger", statut.Libelle);
+        Assert.False(statut.CompteCommeActif);
+        Assert.Single(vm.StatutsEleves);
+        Assert.Equal(string.Empty, vm.NouveauStatutLibelle);
+        Assert.Null(vm.ErreurStatutEleve);
+    }
+
+    [Fact]
+    public async Task AjouterStatutEleveAsync_respecte_la_case_CompteCommeActif()
+    {
+        var (vm, _, _, _, _, _, _, _, statuts) = CreerViewModel();
+        await AttendreAsync(() => true);
+
+        vm.NouveauStatutLibelle = "Admis";
+        vm.NouveauStatutCompteCommeActif = true;
+        await vm.AjouterStatutEleveCommand.ExecuteAsync(null);
+
+        Assert.True(statuts.Statuts.Single().CompteCommeActif);
+    }
+
+    [Fact]
+    public async Task AjouterStatutEleveAsync_refuse_un_libelle_vide()
+    {
+        var (vm, _, _, _, _, _, _, _, statuts) = CreerViewModel();
+        await AttendreAsync(() => true);
+
+        await vm.AjouterStatutEleveCommand.ExecuteAsync(null);
+
+        Assert.Equal("Le libellé est obligatoire (ex. « Transféré »).", vm.ErreurStatutEleve);
+        Assert.Empty(statuts.Statuts);
+    }
+
+    [Fact]
+    public async Task AjouterStatutEleveAsync_refuse_un_doublon_de_code()
+    {
+        var (vm, _, _, _, _, _, _, _, statuts) = CreerViewModel();
+        await AttendreAsync(() => true);
+        vm.NouveauStatutLibelle = "Abandon";
+        await vm.AjouterStatutEleveCommand.ExecuteAsync(null);
+
+        vm.NouveauStatutLibelle = "abandon"; // même code dérivé (ABANDON), casse différente
+        await vm.AjouterStatutEleveCommand.ExecuteAsync(null);
+
+        Assert.Equal("Un statut équivalent existe déjà.", vm.ErreurStatutEleve);
+        Assert.Single(statuts.Statuts);
     }
 }

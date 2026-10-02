@@ -60,6 +60,8 @@ public class ElevesListeViewFlyoutTests
             [
                 new StatutEleveApiDto(Guid.NewGuid(), "INACTIF", "Inactif", true),
             ]);
+
+        public Task<Guid> CreerStatutEleveAsync(CreerStatutEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeInscriptionRepository : IInscriptionRepository

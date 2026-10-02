@@ -95,7 +95,7 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
             ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementTypeEnseignementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeFiliereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IFiliereRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<ITypeFraisRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeFraisRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IGrilleTarifaireRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<INiveauClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<IAppareilRepository>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IAppareilRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>())
     {
     }
 
@@ -105,12 +105,13 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
         ITypeFraisRepository serviceTypesFrais, IPeriodeFraisRepository servicePeriodesFrais, IGrilleTarifaireRepository serviceGrillesTarifaires,
         IAnneeScolaireRepository serviceAnneesScolaires, IPeriodeNotationRepository servicePeriodesNotation,
         INiveauClasseRepository serviceNiveauxClasses, ITypeEvaluationRepository serviceTypesEvaluation,
-        IUtilisateurRepository serviceUtilisateurs, IAppareilRepository serviceAppareils)
+        IUtilisateurRepository serviceUtilisateurs, IAppareilRepository serviceAppareils,
+        IStatutEleveRepository serviceStatutsEleves)
     {
         General = new ParametresGeneralViewModel(serviceEtablissement, serviceTypesEnseignement);
         Academique = new ParametresAcademiqueViewModel(
             serviceEtablissement, serviceAnneesScolaires, servicePeriodesNotation, serviceNiveauxClasses,
-            serviceTypesEvaluation, serviceTypesFilieres, serviceFilieres);
+            serviceTypesEvaluation, serviceTypesFilieres, serviceFilieres, serviceStatutsEleves);
         Frais = new ParametresFraisViewModel(serviceTypesFrais, servicePeriodesFrais, serviceGrillesTarifaires);
         Securite = new ParametresSecuriteViewModel(serviceUtilisateurs, serviceAppareils);
     }

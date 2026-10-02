@@ -57,6 +57,8 @@ public class ElevesListeViewModelReactivationTests
                 new StatutEleveApiDto(IdActif, "ACTIF", "Actif", true),
                 new StatutEleveApiDto(Guid.NewGuid(), "INACTIF", "Inactif", true),
             ]);
+
+        public Task<Guid> CreerStatutEleveAsync(CreerStatutEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeStatutEleveRepositorySansActif : IStatutEleveRepository
@@ -66,6 +68,8 @@ public class ElevesListeViewModelReactivationTests
             [
                 new StatutEleveApiDto(Guid.NewGuid(), "INACTIF", "Inactif", true, CompteCommeActif: false),
             ]);
+
+        public Task<Guid> CreerStatutEleveAsync(CreerStatutEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     /// <summary>Établissement dont le statut inactif porte un code
@@ -85,6 +89,8 @@ public class ElevesListeViewModelReactivationTests
                 new StatutEleveApiDto(IdAdmis, "ADMIS", "Admis", true, CompteCommeActif: true),
                 new StatutEleveApiDto(IdSuspendu, "SUSPENDU", "Suspendu", true, CompteCommeActif: false),
             ]);
+
+        public Task<Guid> CreerStatutEleveAsync(CreerStatutEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeStatutEleveRepositoryAucunInactif : IStatutEleveRepository
@@ -94,6 +100,8 @@ public class ElevesListeViewModelReactivationTests
             [
                 new StatutEleveApiDto(Guid.NewGuid(), "ADMIS", "Admis", true, CompteCommeActif: true),
             ]);
+
+        public Task<Guid> CreerStatutEleveAsync(CreerStatutEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeInscriptionRepository : IInscriptionRepository
