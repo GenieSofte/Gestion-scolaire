@@ -25,12 +25,12 @@ public class ElevesNouveauViewModelTests
     private static readonly Guid IdAnneeDeLaClasse = Guid.NewGuid();
     private static readonly Guid IdEleveCree = Guid.NewGuid();
 
-    private sealed class FakeEleveRepository : IEleveRepository
+    private sealed class FakeEleveRepository(params EleveApiDto[] elevesExistants) : IEleveRepository
     {
         public List<CreerEleveApiRequest> Creations { get; } = [];
 
         public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<EleveApiDto>>([]);
+            => Task.FromResult<IReadOnlyList<EleveApiDto>>(elevesExistants);
 
         public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct)
         {
@@ -101,10 +101,10 @@ public class ElevesNouveauViewModelTests
     }
 
     private static async Task<(ElevesNouveauViewModel Vm, FakeEleveRepository Eleves, FakeInscriptionRepository Inscriptions)> CreerViewModelPretAsync(
-        Exception? echecInscription = null)
+        Exception? echecInscription = null, params EleveApiDto[] elevesExistants)
     {
         SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
-        var eleves = new FakeEleveRepository();
+        var eleves = new FakeEleveRepository(elevesExistants);
         var inscriptions = new FakeInscriptionRepository(echecInscription);
         var vm = new ElevesNouveauViewModel(
             eleves, new FakeStatutEleveRepository(), new FakeTuteurRepository(), new FakeEleveTuteurRepository(),
@@ -182,6 +182,149 @@ public class ElevesNouveauViewModelTests
             Assert.Contains("Élève inscrit avec succès.", vm.StatutFormulaire);
             Assert.Contains("L'affectation à la classe n'a pas pu être enregistrée", vm.StatutFormulaire);
             Assert.Contains("La classe est déjà pleine.", vm.StatutFormulaire);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>RAPPORT.md §39.13 : validation vivante — chaque champ se
+    /// revalide à son propre changement, pas seulement au clic sur
+    /// "Inscrire l'élève".</summary>
+    [Fact]
+    public async Task Matricule_trop_long_est_signale_en_direct_puis_se_dissipe_une_fois_corrige()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerViewModelPretAsync();
+
+            vm.Matricule = new string('A', 51);
+            Assert.Equal("Le matricule ne doit pas dépasser 50 caractères.", vm.MatriculeErreur);
+
+            vm.Matricule = new string('A', 50);
+            Assert.Null(vm.MatriculeErreur);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Date_de_naissance_dans_le_futur_est_signalee_en_direct()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerViewModelPretAsync();
+
+            vm.DateNaissance = DateTimeOffset.Now.Date.AddDays(1);
+
+            Assert.Equal("La date de naissance ne peut pas être dans le futur.", vm.DateNaissanceErreur);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Date_de_naissance_vieille_de_plus_de_100_ans_est_signalee_en_direct()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerViewModelPretAsync();
+
+            vm.DateNaissance = DateTimeOffset.Now.Date.AddYears(-101);
+
+            Assert.Equal("Cette date de naissance semble incorrecte.", vm.DateNaissanceErreur);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Prenom_trop_long_est_signale_en_direct()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerViewModelPretAsync();
+
+            vm.Prenom = new string('A', 101);
+
+            Assert.Equal("Le prénom ne doit pas dépasser 100 caractères.", vm.PrenomErreur);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Matricule_deja_utilise_declenche_un_avertissement_non_bloquant()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerViewModelPretAsync(
+                elevesExistants: [new EleveApiDto(Guid.NewGuid(), "NE-EXISTANT", "Autre", "Élève", Guid.NewGuid(), true)]);
+
+            vm.Matricule = "NE-EXISTANT";
+            Assert.NotNull(vm.MatriculeAvertissement);
+            Assert.Null(vm.MatriculeErreur); // avertissement non bloquant, pas une erreur
+
+            vm.Matricule = "NE-TOUT-A-FAIT-NOUVEAU";
+            Assert.Null(vm.MatriculeAvertissement);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>Avant RAPPORT.md §39.13, cocher cette case seule (sans
+    /// remplir Prénom/Nom/Téléphone du tuteur) était silencieusement
+    /// ignoré à l'envoi — BlocTuteurEstRempli ne regardait pas les cases.</summary>
+    [Fact]
+    public async Task Cocher_Responsable_du_paiement_seul_rend_Prenom_Nom_Telephone_du_tuteur_obligatoires()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerViewModelPretAsync();
+
+            vm.TuteurEstPayeur = true;
+
+            Assert.NotNull(vm.TuteurPrenomErreur);
+            Assert.NotNull(vm.TuteurNomErreur);
+            Assert.NotNull(vm.TuteurTelErreur);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task ChampsObligatoiresRestants_decroit_a_mesure_que_le_formulaire_se_remplit()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+            var vm = new ElevesNouveauViewModel(
+                new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeTuteurRepository(), new FakeEleveTuteurRepository(),
+                new FakeClasseRepository(), new FakeInscriptionRepository(), new FakeServicePhotoEleve());
+            for (var i = 0; i < 100 && vm.EstChargementStatuts; i++) await Task.Delay(10);
+
+            Assert.Equal("5 champs obligatoires restants.", vm.ChampsObligatoiresRestants);
+
+            vm.Matricule = "NE-0001";
+            vm.Prenom = "Aïcha";
+            vm.Nom = "Boubacar";
+            vm.DateNaissance = new DateTimeOffset(2010, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            vm.StatutSelectionne = new StatutEleveApiDto(IdStatut, "ACTIF", "Actif", true);
+
+            Assert.Equal("Tous les champs obligatoires sont remplis.", vm.ChampsObligatoiresRestants);
         }
         finally
         {

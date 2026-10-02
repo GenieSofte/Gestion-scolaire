@@ -133,6 +133,31 @@ public class ServicePhotoEleveTests
         }
     }
 
+    /// <summary>RAPPORT.md §39.13 (défense en profondeur) : PhotoNomFichier
+    /// arrive aussi par synchronisation depuis un autre poste — un nom
+    /// falsifié contenant un séparateur de chemin ou ".." ne doit jamais
+    /// atteindre Path.Combine, même si aucun chemin connu ne l'exploite
+    /// aujourd'hui (EnregistrerAsync ne génère que des Guid.NewGuid()).</summary>
+    [Theory]
+    [InlineData("../../.ssh/id_rsa")]
+    [InlineData("..\\..\\config.json")]
+    [InlineData("sous-dossier/photo.jpg")]
+    [InlineData("sous-dossier\\photo.jpg")]
+    public void ResoudreChemin_rejette_un_nom_de_fichier_contenant_un_separateur_de_chemin(string nomFichierFalsifie)
+    {
+        var dossier = CreerDossierTemporaire();
+        try
+        {
+            var service = new ServicePhotoEleve(dossier);
+
+            Assert.Null(service.ResoudreChemin(nomFichierFalsifie));
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task ResoudreChemin_apres_enregistrement_retourne_le_chemin_reel()
     {

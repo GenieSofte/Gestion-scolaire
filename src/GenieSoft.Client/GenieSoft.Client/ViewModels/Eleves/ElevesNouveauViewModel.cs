@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -52,6 +53,25 @@ namespace GenieSoft.Client.ViewModels.Eleves;
 /// L'écran "Nouvelle inscription" reste nécessaire et n'est PAS retiré : il
 /// sert aux réinscriptions et transferts d'élèves déjà existants, deux cas
 /// que cette création ne couvre pas.
+///
+/// Revue sécurité/rigueur d'équipe du 2026-10-02 (RAPPORT.md §39.13) :
+/// - Validation vivante : chaque champ se revalide à son propre changement
+///   (pas seulement au clic sur "Inscrire l'élève"), et reprend les bornes
+///   réelles du Domaine (<see cref="GenieSoft.Domain.Entities.Eleve"/>,
+///   <see cref="GenieSoft.Domain.Entities.Tuteur"/>) plutôt qu'une simple
+///   vérification de présence — un dépassement de longueur est maintenant
+///   signalé avant l'aller-retour serveur, pas après.
+/// - Matricule : avertissement non bloquant si déjà utilisé par un autre
+///   élève (détecté côté client depuis la liste chargée), le serveur reste
+///   la seule source de vérité finale.
+/// - Date de naissance : bornée à [aujourd'hui − 100 ans, aujourd'hui].
+/// - Le bloc Tuteur est désormais aussi "rempli" dès qu'une seule case
+///   (Responsable du paiement / Contact d'urgence) est cochée — avant
+///   cette revue, cocher l'une d'elles sans remplir Prénom/Nom/Téléphone
+///   était silencieusement ignoré à l'envoi.
+/// - Tout le formulaire se verrouille pendant l'envoi (IsEnabled des
+///   sections, pas seulement les boutons) : plus aucune saisie possible
+///   tant qu'une requête est en vol.
 /// </summary>
 public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -68,6 +88,13 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     private readonly IClasseRepository _serviceClasses;
     private readonly IInscriptionRepository _serviceInscriptions;
     private readonly IServicePhotoEleve _servicePhoto;
+
+    /// <summary>Matricules déjà en base, chargés une fois au démarrage de
+    /// l'écran (GET /api/eleves) — alimente l'avertissement non bloquant de
+    /// <see cref="MatriculeAvertissement"/>. Jamais la source de vérité :
+    /// seul le serveur tranche réellement un doublon (voir le catch
+    /// DbUpdateException d'<see cref="Inscrire"/>).</summary>
+    private readonly HashSet<string> _matriculesExistants = new(StringComparer.OrdinalIgnoreCase);
 
     public event EventHandler<string>? NavigationDemandee;
 
@@ -114,6 +141,13 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial string? MatriculeErreur { get; set; }
 
+    /// <summary>Non bloquant, contrairement à <see cref="MatriculeErreur"/> :
+    /// un même matricule existe peut-être déjà (collision probable, pas
+    /// certaine tant que le serveur n'a pas tranché) — avertir plutôt que
+    /// bloquer une saisie qui peut très bien être légitime.</summary>
+    [ObservableProperty]
+    public partial string? MatriculeAvertissement { get; set; }
+
     [ObservableProperty]
     public partial string Prenom { get; set; } = string.Empty;
 
@@ -136,6 +170,9 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     /// (RAPPORT.md §39) — Eleve.LieuNaissance existe désormais côté Domain.</summary>
     [ObservableProperty]
     public partial string LieuNaissance { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? LieuNaissanceErreur { get; set; }
 
     /// <summary>Index sélectionné du ComboBox Sexe (0=Féminin, 1=Masculin,
     /// -1=aucun). Réellement optionnel côté Api (Eleve.Sexe est nullable) :
@@ -172,6 +209,9 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     /// d'équipe, même revue) : aucun module ne le consomme nulle part.</summary>
     [ObservableProperty]
     public partial string EtablissementPrecedent { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? EtablissementPrecedentErreur { get; set; }
 
     // ---------- Tuteur principal (eleves-nouveau.html:181-209) ----------
     //
@@ -222,7 +262,36 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial string StatutFormulaire { get; set; } = "Aucune modification enregistrée";
 
-    // ---------- markDirty (eleves-nouveau.html:304-306) ----------
+    /// <summary>Recalculé à chaque changement d'un champ obligatoire (voir
+    /// <see cref="ApresChangementChamp"/>) — remplace l'astérisque statique
+    /// par un indicateur qui bouge réellement avec la saisie.</summary>
+    public string ChampsObligatoiresRestants
+    {
+        get
+        {
+            var manquants = 0;
+            if (string.IsNullOrWhiteSpace(Matricule)) manquants++;
+            if (string.IsNullOrWhiteSpace(Prenom)) manquants++;
+            if (string.IsNullOrWhiteSpace(Nom)) manquants++;
+            if (DateNaissance is null) manquants++;
+            if (StatutSelectionne is null) manquants++;
+            if (BlocTuteurEstRempli())
+            {
+                if (string.IsNullOrWhiteSpace(TuteurPrenom)) manquants++;
+                if (string.IsNullOrWhiteSpace(TuteurNom)) manquants++;
+                if (string.IsNullOrWhiteSpace(TuteurTel)) manquants++;
+            }
+
+            return manquants switch
+            {
+                0 => "Tous les champs obligatoires sont remplis.",
+                1 => "1 champ obligatoire restant.",
+                _ => $"{manquants} champs obligatoires restants.",
+            };
+        }
+    }
+
+    // ---------- markDirty + validation vivante (eleves-nouveau.html:304-306) ----------
     //
     // Un partial void On<Propriete>Changed par champ de formulaire (pas les
     // propriétés d'erreur ni StatutFormulaire lui-même) — même patron que
@@ -230,24 +299,181 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     // formulaire modifié (l'utilisateur voit "Modifications non
     // enregistrées" dès qu'il y touche), même s'il reste optionnel : la
     // barre de statut reflète la saisie, pas seulement ce qui sera transmis.
+    //
+    // Revue du 2026-10-02 (RAPPORT.md §39.13) : chaque champ revalide
+    // désormais SON PROPRE message d'erreur à chaque frappe (pas seulement
+    // au clic sur "Inscrire l'élève") — l'erreur affichée se dissipe dès que
+    // la correction devient valide, au lieu de rester figée jusqu'au
+    // prochain clic. Inscrire() réutilise exactement les mêmes méthodes
+    // Valider* : une seule règle par champ, jamais deux versions qui
+    // pourraient diverger.
 
-    partial void OnMatriculeChanged(string value) => MarquerModifie();
-    partial void OnPrenomChanged(string value) => MarquerModifie();
-    partial void OnNomChanged(string value) => MarquerModifie();
-    partial void OnDateNaissanceChanged(DateTimeOffset? value) => MarquerModifie();
-    partial void OnLieuNaissanceChanged(string value) => MarquerModifie();
-    partial void OnSexeIndexChanged(int value) => MarquerModifie();
-    partial void OnStatutSelectionneChanged(StatutEleveApiDto? value) => MarquerModifie();
-    partial void OnEtablissementPrecedentChanged(string value) => MarquerModifie();
-    partial void OnClasseSelectionneeChanged(ClasseApiDto? value) => MarquerModifie();
-    partial void OnTuteurPrenomChanged(string value) => MarquerModifie();
-    partial void OnTuteurNomChanged(string value) => MarquerModifie();
-    partial void OnTuteurRelationIndexChanged(int value) => MarquerModifie();
-    partial void OnTuteurTelChanged(string value) => MarquerModifie();
-    partial void OnTuteurEstPayeurChanged(bool value) => MarquerModifie();
-    partial void OnTuteurContactUrgenceChanged(bool value) => MarquerModifie();
+    partial void OnMatriculeChanged(string value)
+    {
+        ValiderMatricule();
+        MettreAJourMatriculeAvertissement();
+        ApresChangementChamp();
+    }
+
+    partial void OnPrenomChanged(string value)
+    {
+        ValiderPrenom();
+        ApresChangementChamp();
+    }
+
+    partial void OnNomChanged(string value)
+    {
+        ValiderNom();
+        ApresChangementChamp();
+    }
+
+    partial void OnDateNaissanceChanged(DateTimeOffset? value)
+    {
+        ValiderDateNaissance();
+        ApresChangementChamp();
+    }
+
+    partial void OnLieuNaissanceChanged(string value)
+    {
+        ValiderLieuNaissance();
+        ApresChangementChamp();
+    }
+
+    partial void OnSexeIndexChanged(int value) => ApresChangementChamp();
+
+    partial void OnStatutSelectionneChanged(StatutEleveApiDto? value)
+    {
+        ValiderStatut();
+        ApresChangementChamp();
+    }
+
+    partial void OnEtablissementPrecedentChanged(string value)
+    {
+        ValiderEtablissementPrecedent();
+        ApresChangementChamp();
+    }
+
+    partial void OnClasseSelectionneeChanged(ClasseApiDto? value) => ApresChangementChamp();
+
+    partial void OnTuteurPrenomChanged(string value)
+    {
+        ValiderTuteurPrenom();
+        ApresChangementChamp();
+    }
+
+    partial void OnTuteurNomChanged(string value)
+    {
+        ValiderTuteurNom();
+        ApresChangementChamp();
+    }
+
+    partial void OnTuteurRelationIndexChanged(int value) => ApresChangementChamp();
+
+    partial void OnTuteurTelChanged(string value)
+    {
+        ValiderTuteurTel();
+        ApresChangementChamp();
+    }
+
+    /// <summary>Cocher "Responsable du paiement" ou "Contact d'urgence" rend
+    /// le bloc Tuteur "rempli" au même titre que Prénom/Nom/Téléphone (voir
+    /// BlocTuteurEstRempli) : Prénom/Nom/Téléphone deviennent donc
+    /// obligatoires à cet instant, pas seulement au clic sur "Inscrire" —
+    /// avant cette revue, cocher la case seule était silencieusement
+    /// ignoré à l'envoi (RAPPORT.md §39.13).</summary>
+    partial void OnTuteurEstPayeurChanged(bool value)
+    {
+        ValiderTuteurPrenom();
+        ValiderTuteurNom();
+        ValiderTuteurTel();
+        ApresChangementChamp();
+    }
+
+    partial void OnTuteurContactUrgenceChanged(bool value)
+    {
+        ValiderTuteurPrenom();
+        ValiderTuteurNom();
+        ValiderTuteurTel();
+        ApresChangementChamp();
+    }
 
     private void MarquerModifie() => StatutFormulaire = "Modifications non enregistrées";
+
+    private void ApresChangementChamp()
+    {
+        MarquerModifie();
+        OnPropertyChanged(nameof(ChampsObligatoiresRestants));
+    }
+
+    private void MettreAJourMatriculeAvertissement() =>
+        MatriculeAvertissement = !string.IsNullOrWhiteSpace(Matricule) && _matriculesExistants.Contains(Matricule.Trim())
+            ? "Ce matricule est déjà utilisé par un autre élève — vérifiez avant d'enregistrer."
+            : null;
+
+    private void ValiderMatricule() =>
+        MatriculeErreur = string.IsNullOrWhiteSpace(Matricule) ? "Le matricule est obligatoire."
+            : Matricule.Trim().Length > 50 ? "Le matricule ne doit pas dépasser 50 caractères."
+            : null;
+
+    private void ValiderPrenom() =>
+        PrenomErreur = string.IsNullOrWhiteSpace(Prenom) ? "Le prénom est obligatoire."
+            : Prenom.Trim().Length > 100 ? "Le prénom ne doit pas dépasser 100 caractères."
+            : null;
+
+    private void ValiderNom() =>
+        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom est obligatoire."
+            : Nom.Trim().Length > 100 ? "Le nom ne doit pas dépasser 100 caractères."
+            : null;
+
+    /// <summary>Bornée à [aujourd'hui − 100 ans, aujourd'hui] (RAPPORT.md
+    /// §39.13) : le Domaine n'impose aucune borne sur DateNaissance (seul le
+    /// Statut/Matricule/Prénom/Nom sont gardés côté Eleve), donc rien ne
+    /// l'aurait jamais signalé côté serveur non plus — une date future ou
+    /// un élève centenaire n'étaient détectés par personne avant cette
+    /// revue.</summary>
+    private void ValiderDateNaissance()
+    {
+        if (DateNaissance is null)
+        {
+            DateNaissanceErreur = "La date de naissance est obligatoire.";
+            return;
+        }
+
+        var date = DateNaissance.Value.Date;
+        var aujourdHui = DateTimeOffset.Now.Date;
+        DateNaissanceErreur = date > aujourdHui
+            ? "La date de naissance ne peut pas être dans le futur."
+            : date < aujourdHui.AddYears(-100)
+                ? "Cette date de naissance semble incorrecte."
+                : null;
+    }
+
+    private void ValiderLieuNaissance() =>
+        LieuNaissanceErreur = LieuNaissance.Trim().Length > 100 ? "Le lieu de naissance ne doit pas dépasser 100 caractères." : null;
+
+    private void ValiderEtablissementPrecedent() =>
+        EtablissementPrecedentErreur = EtablissementPrecedent.Trim().Length > 150 ? "L'établissement précédent ne doit pas dépasser 150 caractères." : null;
+
+    private void ValiderStatut() =>
+        StatutErreur = StatutSelectionne is null ? "Choisissez un statut." : null;
+
+    private void ValiderTuteurPrenom() =>
+        TuteurPrenomErreur = !BlocTuteurEstRempli() ? null
+            : string.IsNullOrWhiteSpace(TuteurPrenom) ? "Le prénom du tuteur est obligatoire dès qu'un champ tuteur est renseigné."
+            : TuteurPrenom.Trim().Length > 100 ? "Le prénom du tuteur ne doit pas dépasser 100 caractères."
+            : null;
+
+    private void ValiderTuteurNom() =>
+        TuteurNomErreur = !BlocTuteurEstRempli() ? null
+            : string.IsNullOrWhiteSpace(TuteurNom) ? "Le nom du tuteur est obligatoire dès qu'un champ tuteur est renseigné."
+            : TuteurNom.Trim().Length > 100 ? "Le nom du tuteur ne doit pas dépasser 100 caractères."
+            : null;
+
+    private void ValiderTuteurTel() =>
+        TuteurTelErreur = !BlocTuteurEstRempli() ? null
+            : string.IsNullOrWhiteSpace(TuteurTel) ? "Le téléphone du tuteur est obligatoire dès qu'un champ tuteur est renseigné."
+            : !FormatTelephone.IsMatch(TuteurTel) ? "Ce numéro de téléphone n'est pas valide."
+            : null;
 
     public ElevesNouveauViewModel() : this(
         ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
@@ -296,6 +522,16 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
             var classes = await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
             ClassesDisponibles.Clear();
             foreach (var classe in classes) ClassesDisponibles.Add(classe);
+
+            // Avertissement non bloquant de doublon (RAPPORT.md §39.13) —
+            // voir MatriculeAvertissement. Chargé une seule fois ici, pas
+            // réinterrogé à chaque frappe : un établissement peut compter
+            // plus de 1000 élèves, inutile de solliciter l'Api à ce rythme
+            // pour un simple avertissement.
+            var eleves = await _serviceEleves.ObtenirElevesAsync(CancellationToken.None);
+            _matriculesExistants.Clear();
+            foreach (var eleve in eleves) _matriculesExistants.Add(eleve.NumeroMatricule.Trim());
+            MettreAJourMatriculeAvertissement();
         }
         catch (AppelApiEchoueException ex)
         {
@@ -337,10 +573,15 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
-    /// <summary>Vide seulement si Prénom, Nom ET Téléphone sont tous vides —
-    /// TuteurRelationIndex (toujours 0 par défaut) ne compte jamais seul.</summary>
+    /// <summary>Vide seulement si Prénom, Nom, Téléphone sont tous vides ET
+    /// qu'aucune des deux cases (Responsable du paiement / Contact
+    /// d'urgence) n'est cochée — TuteurRelationIndex (toujours 0 par
+    /// défaut) ne compte jamais seul. Les deux cases comptent désormais
+    /// (RAPPORT.md §39.13) : avant cette revue, les cocher seules sans
+    /// remplir le reste du bloc était silencieusement ignoré à l'envoi.</summary>
     private bool BlocTuteurEstRempli() =>
-        !string.IsNullOrWhiteSpace(TuteurPrenom) || !string.IsNullOrWhiteSpace(TuteurNom) || !string.IsNullOrWhiteSpace(TuteurTel);
+        !string.IsNullOrWhiteSpace(TuteurPrenom) || !string.IsNullOrWhiteSpace(TuteurNom) || !string.IsNullOrWhiteSpace(TuteurTel)
+        || TuteurEstPayeur || TuteurContactUrgence;
 
     private static string TuteurRelationTexte(int index) => index switch
     {
@@ -364,41 +605,34 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     }
 
     /// <summary>
-    /// eleves-nouveau.html:372-389 (submit du formulaire) : vide toutes les
-    /// erreurs, les recalcule champ par champ, puis appelle réellement
-    /// POST /api/eleves si tout est valide. Seuls les champs que l'Api
-    /// accepte aujourd'hui (Matricule/Prenom/Nom/DateNaissance/Statut/Sexe/
-    /// LieuNaissance/EtablissementPrecedent/PhotoNomFichier) sont envoyés.
-    /// Le bloc Tuteur, optionnel, est orchestré APRÈS la création de
-    /// l'élève — voir la gestion d'erreur dédiée ci-dessous.
+    /// eleves-nouveau.html:372-389 (submit du formulaire) : recalcule toutes
+    /// les erreurs via les mêmes méthodes Valider* que chaque On*Changed
+    /// (RAPPORT.md §39.13 — une seule règle par champ), puis appelle
+    /// réellement POST /api/eleves si tout est valide. Seuls les champs que
+    /// l'Api accepte aujourd'hui (Matricule/Prenom/Nom/DateNaissance/Statut/
+    /// Sexe/LieuNaissance/EtablissementPrecedent/PhotoNomFichier) sont
+    /// envoyés. Le bloc Tuteur, optionnel, est orchestré APRÈS la création
+    /// de l'élève — voir la gestion d'erreur dédiée ci-dessous.
     /// </summary>
     [RelayCommand]
     private async Task Inscrire()
     {
-        MatriculeErreur = string.IsNullOrWhiteSpace(Matricule) ? "Le matricule est obligatoire." : null;
-        PrenomErreur = string.IsNullOrWhiteSpace(Prenom) ? "Le prénom est obligatoire." : null;
-        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom est obligatoire." : null;
-        DateNaissanceErreur = DateNaissance is null ? "La date de naissance est obligatoire." : null;
-        StatutErreur = StatutSelectionne is null ? "Choisissez un statut." : null;
+        ValiderMatricule();
+        ValiderPrenom();
+        ValiderNom();
+        ValiderDateNaissance();
+        ValiderLieuNaissance();
+        ValiderStatut();
+        ValiderEtablissementPrecedent();
 
         var tuteurRempli = BlocTuteurEstRempli();
-        if (tuteurRempli)
-        {
-            TuteurPrenomErreur = string.IsNullOrWhiteSpace(TuteurPrenom) ? "Le prénom du tuteur est obligatoire dès qu'un champ tuteur est renseigné." : null;
-            TuteurNomErreur = string.IsNullOrWhiteSpace(TuteurNom) ? "Le nom du tuteur est obligatoire dès qu'un champ tuteur est renseigné." : null;
-            TuteurTelErreur = string.IsNullOrWhiteSpace(TuteurTel)
-                ? "Le téléphone du tuteur est obligatoire dès qu'un champ tuteur est renseigné."
-                : !FormatTelephone.IsMatch(TuteurTel) ? "Ce numéro de téléphone n'est pas valide." : null;
-        }
-        else
-        {
-            TuteurPrenomErreur = null;
-            TuteurNomErreur = null;
-            TuteurTelErreur = null;
-        }
+        ValiderTuteurPrenom();
+        ValiderTuteurNom();
+        ValiderTuteurTel();
 
         if (MatriculeErreur is not null || PrenomErreur is not null || NomErreur is not null
-            || DateNaissanceErreur is not null || StatutErreur is not null
+            || DateNaissanceErreur is not null || LieuNaissanceErreur is not null || StatutErreur is not null
+            || EtablissementPrecedentErreur is not null
             || TuteurPrenomErreur is not null || TuteurNomErreur is not null || TuteurTelErreur is not null)
         {
             StatutFormulaire = "Corrigez les champs en rouge avant d’enregistrer";
@@ -454,6 +688,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         // ensuite — sinon l'utilisateur, croyant que rien n'a été
         // enregistré, soumettrait le même matricule une seconde fois.
         var classeChoisie = ClasseSelectionnee;
+        _matriculesExistants.Add(Matricule.Trim());
 
         Matricule = string.Empty;
         Prenom = string.Empty;
@@ -467,6 +702,23 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         PhotoNomFichier = null;
         PhotoCheminApercu = null;
         PhotoErreur = null;
+
+        // Chaque assignation ci-dessus a déjà fait revalider SON propre champ
+        // (On*Changed -> Valider*) : un champ désormais vide et obligatoire
+        // (Matricule, Prénom...) vient donc de se voir recalculer une
+        // erreur "obligatoire" — correcte dans l'absolu, mais un formulaire
+        // qu'on vient de vider après un succès ne doit pas s'afficher en
+        // rouge avant même que l'utilisateur y retouche (RAPPORT.md
+        // §39.13) : on repart donc d'un état d'erreurs vierge, pas de
+        // l'état recalculé.
+        MatriculeErreur = null;
+        PrenomErreur = null;
+        NomErreur = null;
+        DateNaissanceErreur = null;
+        LieuNaissanceErreur = null;
+        StatutErreur = null;
+        EtablissementPrecedentErreur = null;
+        MatriculeAvertissement = null;
 
         var avertissements = new List<string>();
 

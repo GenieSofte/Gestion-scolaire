@@ -40,9 +40,19 @@ public sealed class ServicePhotoEleve : IServicePhotoEleve
         return nomFichier;
     }
 
+    /// <summary>Rejette tout <paramref name="nomFichier"/> contenant un
+    /// séparateur de chemin ou "..", avant même le Path.Combine (RAPPORT.md
+    /// §39.13, défense en profondeur) : cette valeur arrive aussi par
+    /// synchronisation depuis un autre poste (Eleve.PhotoNomFichier se
+    /// synchronise comme un champ scalaire ordinaire), donc rien ne garantit
+    /// qu'elle a toujours été produite par EnregistrerAsync ci-dessus — un
+    /// nom falsifié du type "../../.ssh/id_rsa" ne doit jamais atteindre
+    /// Path.Combine, même si rien n'exploite cette hypothèse aujourd'hui.</summary>
     public string? ResoudreChemin(string? nomFichier)
     {
         if (string.IsNullOrWhiteSpace(nomFichier))
+            return null;
+        if (nomFichier.Contains('/') || nomFichier.Contains('\\') || nomFichier.Contains(".."))
             return null;
 
         var chemin = Path.Combine(_dossierPhotos, nomFichier);

@@ -3862,3 +3862,76 @@ terme sans correspondance).
 
 - `GenieSoft.Client.Tests` : 581/581 (574 + 7 nouveaux), 1 ignoré (préexistant, sans rapport).
 
+### 39.13 Audit "Nouvel Élève" : validation vivante, rigueur des bornes, sécurité (2026-10-02)
+
+**Demande** : citer tout ce qui n'est pas (encore) dynamique/rigoureux sur "Nouvel Élève", puis
+recommandation d'équipe pluridisciplinaire (UI/UX, sécurité, architecture) pour y remédier —
+validation sur tous les champs, messages d'erreur personnalisés, hors-ligne-first respecté.
+
+**Audit — constats réels, pas de supposition** : tout l'écran envoyait déjà de vraies requêtes
+(aucune maquette morte) ; les vrais trous étaient :
+1. Validation uniquement au clic sur "Inscrire l'élève", jamais en direct — une erreur corrigée
+   restait affichée jusqu'au prochain clic.
+2. Aucune borne de longueur côté client alignée sur le Domaine (`Eleve.cs` : Matricule ≤ 50,
+   Prénom/Nom ≤ 100, Lieu de naissance ≤ 100, Établissement précédent ≤ 150 ; `Tuteur.cs` :
+   Prénom/Nom ≤ 100) — un dépassement n'était découvert qu'après un aller-retour serveur.
+3. Date de naissance sans aucune borne de plausibilité (date future ou élève centenaire acceptés).
+4. Matricule : aucune vérification de doublon avant l'envoi, message générique après coup.
+5. Formulaire entièrement modifiable pendant l'envoi (`EstEnvoiEnCours` ne désactivait que les
+   2 boutons, aucun champ).
+6. "Responsable du paiement"/"Contact d'urgence" cochables seuls sans effet ni avertissement —
+   silencieusement ignorés si le reste du bloc Tuteur restait vide.
+7. Aucun indicateur de progression au-delà de l'astérisque statique.
+8. `ServicePhotoEleve.ResoudreChemin` faisait confiance à `nomFichier` sans le valider — cette
+   valeur arrive aussi par synchronisation depuis un autre poste (`Eleve.PhotoNomFichier` se
+   synchronise comme un champ scalaire ordinaire) : en théorie une valeur falsifiée contenant un
+   séparateur de chemin aurait pu échapper au dossier "photos". Aucune faille active trouvée par
+   ailleurs : l'upload (nom généré par `Guid.NewGuid()`, détection par signature binaire, plafond
+   5 Mo en streaming) était déjà du niveau attendu.
+
+**Implémenté, point par point :**
+- **Validation vivante centralisée** (`ElevesNouveauViewModel`) : une méthode `Valider<Champ>()`
+  par champ, appelée à la fois par chaque `On<Champ>Changed` ET par `Inscrire()` — une seule
+  règle par champ, jamais deux versions qui pourraient diverger. Les bornes reprennent exactement
+  celles du Domaine (`Garde.Longueur`), avec un message dédié par cause (vide / trop long) plutôt
+  qu'un message générique. `MaxLength` posé sur chaque `TextBox` correspondant (ceinture-bretelles
+  visuelle).
+- **Date de naissance** bornée à [aujourd'hui − 100 ans, aujourd'hui] (`ValiderDateNaissance`),
+  avec un message dédié par cause (future / implausible).
+- **Avertissement de matricule en doublon**, non bloquant (`MatriculeAvertissement`, `Banner`
+  `Classes="warn"` sous le champ — même contrôle que `AssignerFraisView`) : la liste des
+  matricules existants est chargée une fois au démarrage de l'écran (`GET /api/eleves`), jamais
+  réinterrogée à chaque frappe. Le serveur reste la seule source de vérité finale (le catch
+  `DbUpdateException` existant n'a pas changé).
+- **`BlocTuteurEstRempli` étendu** aux deux cases à cocher : les cocher seules rend désormais
+  Prénom/Nom/Téléphone du tuteur obligatoires, au lieu d'être silencieusement ignorées à l'envoi.
+- **Verrouillage pendant l'envoi** : `IsEnabled="{Binding !EstEnvoiEnCours}"` posé sur les deux
+  `StackPanel` de section (Identité, Tuteur principal) — plus aucune saisie possible tant qu'une
+  requête est en vol (la Photo, dans la section Identité, est couverte par héritage `IsEnabled`).
+- **Indicateur de progression** (`ChampsObligatoiresRestants`) : recalculé à chaque changement
+  via `ApresChangementChamp` (`OnPropertyChanged` manuel, propriété non `[ObservableProperty]`
+  car dérivée de plusieurs champs).
+- **Après un succès, les erreurs repartent à zéro** : vider les champs déclenche leur propre
+  revalidation (un champ vide et obligatoire redevient "en erreur" par construction) — un
+  formulaire qu'on vient de vider après un succès ne doit pas s'afficher en rouge avant même que
+  l'utilisateur y retouche ; `Inscrire()` remet donc explicitement toutes les `*Erreur` à `null`
+  après les resets, plutôt que de laisser l'état recalculé s'afficher.
+- **Sécurité (`ServicePhotoEleve.ResoudreChemin`)** : rejette tout `nomFichier` contenant `/`,
+  `\` ou `..` avant le `Path.Combine` — défense en profondeur contre un nom falsifié arrivant par
+  synchronisation, zéro régression sur le chemin normal (noms toujours des `Guid.NewGuid()`).
+- **Badge "Facultatif"** sur le champ Classe via `Field.Help` (mécanisme déjà existant du
+  contrôle, pas une nouvelle abstraction) — cohérent avec le texte "Facultatif" déjà posé sur la
+  section Tuteur.
+
+**Tests ajoutés** : 8 nouveaux dans `ElevesNouveauViewModelTests.cs` (matricule trop long qui se
+dissipe une fois corrigé, date future, date centenaire, prénom trop long, avertissement de
+doublon de matricule qui apparaît/disparaît, case Tuteur seule qui rend le reste obligatoire,
+compteur de progression) et 4 dans `ServicePhotoEleveTests.cs` (`[Theory]`, noms de fichiers
+falsifiés avec séparateurs de chemin).
+
+- `GenieSoft.Client.Tests` : 592/593 (581 + 11 nouveaux), 1 ignoré (préexistant, sans rapport).
+
+**Hors périmètre, assumé** : le mode édition (`?edit=1` de la maquette d'origine) et la
+génération automatique de matricule restent absents — cet écran reste dédié à la création, pas
+transformé en formulaire double-usage création/édition.
+
