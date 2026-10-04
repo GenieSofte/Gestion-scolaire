@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:vme="using:GenieSoft.Client.ViewModels.Enseignants"
              xmlns:controls="using:GenieSoft.Client.Controls"
              x:Class="GenieSoft.Client.Views.Modals.ModifierEnseignantView"
              x:DataType="vm:ModifierEnseignantViewModel">
@@ -9,7 +10,15 @@
        ModifierClasseView.axaml — Classes="form-grid" (GrilleFormulaire)
        mesurait la largeur FIXE de cette modale plutôt que celle de la
        fenêtre, l'écrasant systématiquement à 1 seule colonne au lieu des 2
-       voulues. -->
+       voulues.
+
+       Revue d'équipe du 2026-10-04 (RAPPORT.md §42, même rigueur que
+       ModifierEleveView) : Code enseignant affiché en lecture seule, Sexe
+       devient un ComboBox (plus de TextBox libre), MaxLength posé sur
+       chaque TextBox, Email et Matières enseignées ajoutés (jusqu'alors
+       saisis à la création mais jamais modifiables), et tout le formulaire
+       se verrouille pendant l'envoi (IsEnabled sur le StackPanel racine, pas
+       seulement les boutons). -->
   <Border Background="{DynamicResource SurfaceRaisedBrush}"
           CornerRadius="{DynamicResource RadiusFloat}"
           BoxShadow="{DynamicResource ShadowModal}"
@@ -21,7 +30,7 @@
                Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
                ConverterParameter="Space6,Space6" />
     </Border.Padding>
-    <StackPanel>
+    <StackPanel IsEnabled="{Binding !EstEnCours}">
       <TextBlock Text="Modifier l'enseignant" Classes="card-title" Foreground="{DynamicResource InkBrush}">
         <TextBlock.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
@@ -29,6 +38,16 @@
                    ConverterParameter="Space4" />
         </TextBlock.Margin>
       </TextBlock>
+
+      <!-- Code enseignant : lecture seule, immuable après création — même
+           posture que le Matricule élève dans ModifierEleveView. Affiché
+           pour que l'utilisateur sache sans ambiguïté lequel il modifie. -->
+      <controls:Field Label="Code enseignant">
+        <controls:Field.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Field.Margin>
+        <TextBox Text="{Binding CodeEnseignantAffiche}" IsReadOnly="True" />
+      </controls:Field>
 
       <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto,Auto"
             ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
@@ -39,11 +58,11 @@
         </Grid.Margin>
 
         <controls:Field Grid.Column="0" Grid.Row="0" Label="Prénom" Error="{Binding PrenomErreur}" IsRequired="True">
-          <TextBox Text="{Binding Prenom}" />
+          <TextBox Text="{Binding Prenom}" MaxLength="100" />
         </controls:Field>
 
         <controls:Field Grid.Column="1" Grid.Row="0" Label="Nom" Error="{Binding NomErreur}" IsRequired="True">
-          <TextBox Text="{Binding Nom}" />
+          <TextBox Text="{Binding Nom}" MaxLength="100" />
         </controls:Field>
 
         <controls:Field Grid.Column="0" Grid.Row="1" Label="Statut" Error="{Binding StatutErreur}" IsRequired="True">
@@ -59,22 +78,65 @@
           </ComboBox>
         </controls:Field>
 
-        <controls:Field Grid.Column="1" Grid.Row="1" Label="Téléphone">
-          <TextBox Text="{Binding Telephone}" PlaceholderText="+227 …" />
+        <controls:Field Grid.Column="1" Grid.Row="1" Label="Téléphone" Error="{Binding TelephoneErreur}">
+          <TextBox Text="{Binding Telephone}" MaxLength="30" PlaceholderText="+227 …" />
         </controls:Field>
 
+        <!-- Sexe : ComboBox à 2 choix fixes depuis le 2026-10-04 (RAPPORT.md
+             §42), plus un TextBox libre — même raisonnement que
+             ModifierEleveViewModel.SexeIndex. Réellement optionnel côté
+             Api, aucun astérisque. -->
         <controls:Field Grid.Column="0" Grid.Row="2" Label="Sexe">
-          <TextBox Text="{Binding Sexe}" />
+          <ComboBox SelectedIndex="{Binding SexeIndex}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+            <ComboBoxItem Content="Féminin" />
+            <ComboBoxItem Content="Masculin" />
+          </ComboBox>
         </controls:Field>
 
-        <controls:Field Grid.Column="1" Grid.Row="2" Label="Qualification">
-          <TextBox Text="{Binding Qualification}" PlaceholderText="ex. Licence de Lettres Modernes" />
+        <controls:Field Grid.Column="1" Grid.Row="2" Label="Qualification" Error="{Binding QualificationErreur}">
+          <TextBox Text="{Binding Qualification}" MaxLength="100" PlaceholderText="ex. Licence de Lettres Modernes" />
         </controls:Field>
 
-        <controls:Field Grid.Column="0" Grid.Row="3" Label="Spécialité">
-          <TextBox Text="{Binding Specialite}" PlaceholderText="ex. Français" />
+        <controls:Field Grid.Column="0" Grid.Row="3" Label="Spécialité" Error="{Binding SpecialiteErreur}">
+          <TextBox Text="{Binding Specialite}" MaxLength="100" PlaceholderText="ex. Français" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="3" Label="Email" Error="{Binding EmailErreur}">
+          <TextBox Text="{Binding Email}" MaxLength="150" PlaceholderText="ex. prenom.nom@gmail.com" />
         </controls:Field>
       </Grid>
+
+      <!-- Matières enseignées : ajoutées le 2026-10-04 (RAPPORT.md §42),
+           jusqu'alors saisies à la création mais jamais modifiables. Même
+           idiome qu'EnseignantsNouveauView (ItemsControl+WrapPanel+MatiereOption/EstCoche),
+           pré-cochées selon les matières déjà enseignées. -->
+      <controls:Field Label="Matières enseignées">
+        <controls:Field.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </controls:Field.Margin>
+        <StackPanel>
+          <StackPanel IsVisible="{Binding EstChargementMatieres}" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="Chargement des matières…" VerticalAlignment="Center" />
+          </StackPanel>
+          <ItemsControl IsVisible="{Binding !EstChargementMatieres}" ItemsSource="{Binding MatieresDisponibles}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space5}" LineSpacing="{DynamicResource Space1}" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vme:MatiereOption">
+                <CheckBox IsChecked="{Binding EstCoche}">
+                  <TextBlock Classes="small" Text="{Binding Nom}" />
+                </CheckBox>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </controls:Field>
 
       <controls:Banner Classes="danger"
                         IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"

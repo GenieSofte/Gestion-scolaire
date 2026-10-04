@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -12,23 +14,57 @@ namespace GenieSoft.Client.ViewModels.Modals;
 
 /// <summary>
 /// Modale "Modifier un enseignant" (2026-09-20, même gabarit que
-/// ModifierClasseView) : édite les champs réellement mutables d'un
-/// enseignant (Prénom, Nom, Statut, Sexe, Téléphone, Qualification,
-/// Spécialité, via PUT /api/enseignants/{id}). Le statut Actif/Inactif n'est
-/// PAS éditable ici — voir EnseignantsListeViewModel.DesactiverAsync/
-/// ActiverAsync, action dédiée et distincte d'une simple modification de
-/// profil (même distinction que Classe.Modifier côté domaine). Email et
-/// matières enseignées (2026-10-04) ne sont pas encore édités par CETTE
-/// modale (seule "Nouvel enseignant" les saisit) : round-trip inchangé
-/// (Email renvoyé tel quel, MatiereIds: null signale au serveur de ne pas y
-/// toucher) — ne les écrase jamais silencieusement.
+/// ModifierClasseView). Le statut Actif/Inactif n'est PAS éditable ici — voir
+/// EnseignantsListeViewModel.DesactiverAsync/ActiverAsync, action dédiée et
+/// distincte d'une simple modification de profil (même distinction que
+/// Classe.Modifier côté domaine). Le Code enseignant n'est pas non plus
+/// éditable : immuable après création, même posture que le Matricule élève
+/// (ModifierEleveViewModel) — affiché en lecture seule pour contexte.
+///
+/// Revue d'équipe du 2026-10-04 (RAPPORT.md §42, même rigueur que
+/// ModifierEleveViewModel — §39.16) qui corrige les lacunes constatées :
+/// - Email et Matières enseignées (ajoutés au Domaine le 2026-10-04, §41)
+///   étaient saisis à la création mais jamais modifiables depuis cette
+///   modale — <see cref="MatieresDisponibles"/> (cases à cocher, même idiome
+///   qu'EnseignantsNouveauViewModel) et <see cref="Email"/> comblent ce vide.
+///   Zéro risque serveur : ModifierEnseignantCommand/ServiceEnseignantsLocal
+///   acceptent déjà ces deux champs depuis §41.
+/// - Validation vivante (Valider* centralisés, appelés par chaque On*Changed
+///   ET par EnregistrerAsync) — avant cette revue, les erreurs n'étaient
+///   recalculées qu'au clic sur "Enregistrer les modifications".
+/// - Bornes alignées sur ModifierEnseignantValidator (serveur) : Prénom/Nom
+///   ≤100, Téléphone ≤30, Qualification/Spécialité/Email ≤150 — aucune ne
+///   préexistait côté client.
+/// - "Sexe" devient un ComboBox à 2 choix fixes (Féminin/Masculin/aucun) au
+///   lieu d'un TextBox libre : supprime une surface de validation entière,
+///   aligne cet écran sur ModifierEleveViewModel/EnseignantsNouveauViewModel.
+///   Une valeur historique hors de ces deux choix retombe sur "aucun".
+/// - Message d'échec personnalisé : "Impossible de modifier {Prénom Nom} :
+///   {raison}" au lieu du texte brut de l'exception seul.
+/// - Statut vide (aucun statut d'enseignant configuré) signalé explicitement
+///   au lieu d'un "obligatoire" sans issue.
 /// </summary>
 public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<bool>
 {
+    private static readonly Regex FormatEmailSimple = new(@"^\S+@\S+\.\S+$", RegexOptions.Compiled);
+
     private readonly EnseignantLigne _enseignant;
     private readonly IEnseignantRepository _serviceEnseignants;
+    private readonly IMatiereRepository _serviceMatieres;
 
     public IReadOnlyList<StatutEnseignantApiDto> StatutsDisponibles { get; }
+
+    /// <summary>Affiché en lecture seule pour contexte : immuable après
+    /// création, même posture que le Matricule élève.</summary>
+    public string CodeEnseignantAffiche => string.IsNullOrWhiteSpace(_enseignant.CodeEnseignant) ? "—" : _enseignant.CodeEnseignant;
+
+    /// <summary>Matières de l'établissement (GET /api/matieres), pour les
+    /// cases à cocher "Matières enseignées" — pré-cochées selon
+    /// <see cref="EnseignantLigne.MatiereIds"/>.</summary>
+    public ObservableCollection<MatiereOption> MatieresDisponibles { get; } = [];
+
+    [ObservableProperty]
+    public partial bool EstChargementMatieres { get; set; } = true;
 
     [ObservableProperty]
     public partial string Prenom { get; set; }
@@ -48,17 +84,36 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
     [ObservableProperty]
     public partial string? StatutErreur { get; set; }
 
+    /// <summary>0=Féminin, 1=Masculin, -1=aucun — même correspondance directe
+    /// qu'EnseignantsNouveauViewModel.SexeIndex/ModifierEleveViewModel.SexeIndex.
+    /// Une valeur historique hors de ces deux choix (saisie libre d'avant
+    /// cette revue) retombe sur "aucun" plutôt que de deviner.</summary>
     [ObservableProperty]
-    public partial string Sexe { get; set; }
+    public partial int SexeIndex { get; set; }
 
     [ObservableProperty]
     public partial string Telephone { get; set; }
 
     [ObservableProperty]
+    public partial string? TelephoneErreur { get; set; }
+
+    [ObservableProperty]
     public partial string Qualification { get; set; }
 
     [ObservableProperty]
+    public partial string? QualificationErreur { get; set; }
+
+    [ObservableProperty]
     public partial string Specialite { get; set; }
+
+    [ObservableProperty]
+    public partial string? SpecialiteErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string Email { get; set; }
+
+    [ObservableProperty]
+    public partial string? EmailErreur { get; set; }
 
     [ObservableProperty]
     public partial bool EstEnCours { get; set; }
@@ -66,33 +121,126 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
     [ObservableProperty]
     public partial string? MessageErreur { get; set; }
 
+    partial void OnPrenomChanged(string value) => ValiderPrenom();
+    partial void OnNomChanged(string value) => ValiderNom();
+    partial void OnStatutSelectionneChanged(StatutEnseignantApiDto? value) => ValiderStatut();
+    partial void OnTelephoneChanged(string value) => ValiderTelephone();
+    partial void OnQualificationChanged(string value) => ValiderQualification();
+    partial void OnSpecialiteChanged(string value) => ValiderSpecialite();
+    partial void OnEmailChanged(string value) => ValiderEmail();
+
+    private void ValiderPrenom() =>
+        PrenomErreur = string.IsNullOrWhiteSpace(Prenom) ? "Le prénom est obligatoire."
+            : Prenom.Trim().Length > 100 ? "Le prénom ne doit pas dépasser 100 caractères."
+            : null;
+
+    private void ValiderNom() =>
+        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom est obligatoire."
+            : Nom.Trim().Length > 100 ? "Le nom ne doit pas dépasser 100 caractères."
+            : null;
+
+    /// <summary>Si aucun statut d'enseignant n'est configuré pour
+    /// l'établissement, le signale explicitement plutôt qu'un "obligatoire"
+    /// sans issue — l'utilisateur doit savoir où aller en créer un.</summary>
+    private void ValiderStatut() =>
+        StatutErreur = StatutsDisponibles.Count == 0
+            ? "Aucun statut d'enseignant configuré — rendez-vous dans Paramètres > Académique pour en créer un."
+            : StatutSelectionne is null ? "Le statut est obligatoire." : null;
+
+    private void ValiderTelephone() =>
+        TelephoneErreur = Telephone.Trim().Length > 30 ? "Le téléphone ne doit pas dépasser 30 caractères." : null;
+
+    private void ValiderQualification() =>
+        QualificationErreur = Qualification.Trim().Length > 100 ? "La qualification ne doit pas dépasser 100 caractères." : null;
+
+    private void ValiderSpecialite() =>
+        SpecialiteErreur = Specialite.Trim().Length > 100 ? "La spécialité ne doit pas dépasser 100 caractères." : null;
+
+    private void ValiderEmail()
+    {
+        var email = Email.Trim();
+        EmailErreur = email.Length == 0 ? null
+            : email.Length > 150 ? "L'email ne doit pas dépasser 150 caractères."
+            : !FormatEmailSimple.IsMatch(email) ? "Cette adresse email n'est pas valide."
+            : null;
+    }
+
     public ModifierEnseignantViewModel(
-        EnseignantLigne enseignant, IReadOnlyList<StatutEnseignantApiDto> statutsDisponibles, IEnseignantRepository serviceEnseignants)
+        EnseignantLigne enseignant, IReadOnlyList<StatutEnseignantApiDto> statutsDisponibles,
+        IEnseignantRepository serviceEnseignants, IMatiereRepository serviceMatieres)
     {
         _enseignant = enseignant;
         _serviceEnseignants = serviceEnseignants;
+        _serviceMatieres = serviceMatieres;
         StatutsDisponibles = statutsDisponibles;
 
         Prenom = enseignant.Prenom;
         Nom = enseignant.NomFamille;
         StatutSelectionne = statutsDisponibles.FirstOrDefault(s => s.Id == enseignant.StatutEnseignantId);
-        Sexe = enseignant.Sexe ?? string.Empty;
+        SexeIndex = enseignant.Sexe switch { "Féminin" => 0, "Masculin" => 1, _ => -1 };
         Telephone = enseignant.Telephone ?? string.Empty;
         Qualification = enseignant.Qualification ?? string.Empty;
         Specialite = enseignant.Specialite ?? string.Empty;
+        Email = enseignant.Email ?? string.Empty;
+
+        _ = ChargerMatieresAsync();
+    }
+
+    /// <summary>Charge les matières réelles de l'établissement, puis
+    /// pré-coche celles déjà enseignées par cet enseignant
+    /// (<see cref="EnseignantLigne.MatiereIds"/>). Échec silencieux
+    /// (facultatif) : l'absence de matières ne doit pas empêcher la
+    /// modification des autres champs, même raisonnement qu'EnseignantsNouveauViewModel.</summary>
+    private async Task ChargerMatieresAsync()
+    {
+        EstChargementMatieres = true;
+        try
+        {
+            var matieres = await _serviceMatieres.ObtenirMatieresAsync(CancellationToken.None);
+            MatieresDisponibles.Clear();
+            foreach (var matiere in matieres)
+                MatieresDisponibles.Add(new MatiereOption(matiere.Id, matiere.Nom) { EstCoche = _enseignant.MatiereIds.Contains(matiere.Id) });
+        }
+        catch (AppelApiEchoueException)
+        {
+            // Facultatif : voir le commentaire ci-dessus.
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            // Facultatif : voir le commentaire ci-dessus.
+        }
+        finally
+        {
+            EstChargementMatieres = false;
+        }
     }
 
     [RelayCommand]
     private async Task EnregistrerAsync()
     {
-        PrenomErreur = string.IsNullOrWhiteSpace(Prenom) ? "Le prénom est obligatoire." : null;
-        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom est obligatoire." : null;
-        StatutErreur = StatutSelectionne is null ? "Le statut est obligatoire." : null;
+        ValiderPrenom();
+        ValiderNom();
+        ValiderStatut();
+        ValiderTelephone();
+        ValiderQualification();
+        ValiderSpecialite();
+        ValiderEmail();
 
-        if (PrenomErreur is not null || NomErreur is not null || StatutErreur is not null)
+        if (PrenomErreur is not null || NomErreur is not null || StatutErreur is not null || TelephoneErreur is not null
+            || QualificationErreur is not null || SpecialiteErreur is not null || EmailErreur is not null)
         {
             return;
         }
+
+        var sexe = SexeIndex switch
+        {
+            0 => "Féminin",
+            1 => "Masculin",
+            _ => null,
+        };
+        var email = string.IsNullOrWhiteSpace(Email) ? null : Email.Trim();
+        var matiereIds = MatieresDisponibles.Where(m => m.EstCoche).Select(m => m.Id).ToList();
+        var nomComplet = $"{Prenom} {Nom}";
 
         EstEnCours = true;
         MessageErreur = null;
@@ -101,23 +249,22 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
             await _serviceEnseignants.ModifierEnseignantAsync(
                 _enseignant.Id,
                 new ModifierEnseignantApiRequest(
-                    Prenom, Nom, StatutSelectionne!.Id,
-                    string.IsNullOrWhiteSpace(Sexe) ? null : Sexe,
-                    string.IsNullOrWhiteSpace(Telephone) ? null : Telephone,
-                    string.IsNullOrWhiteSpace(Qualification) ? null : Qualification,
-                    string.IsNullOrWhiteSpace(Specialite) ? null : Specialite,
-                    _enseignant.Email, MatiereIds: null),
+                    Prenom, Nom, StatutSelectionne!.Id, sexe,
+                    string.IsNullOrWhiteSpace(Telephone) ? null : Telephone.Trim(),
+                    string.IsNullOrWhiteSpace(Qualification) ? null : Qualification.Trim(),
+                    string.IsNullOrWhiteSpace(Specialite) ? null : Specialite.Trim(),
+                    email, matiereIds),
                 CancellationToken.None);
 
             Fermer(true);
         }
         catch (AppelApiEchoueException ex)
         {
-            MessageErreur = ex.Message;
+            MessageErreur = $"Impossible de modifier {nomComplet} : {ex.Message}";
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
+            MessageErreur = $"Impossible de modifier {nomComplet} : {TraducteurErreurs.VersMessageHumain(ex)}";
         }
         finally
         {

@@ -285,7 +285,9 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
     private async Task ModifierAsync()
     {
         if (_enseignant is null) return;
-        var vm = new ModifierEnseignantViewModel(_enseignant, _statutsDisponibles, _serviceEnseignants);
+        var vm = new ModifierEnseignantViewModel(
+            _enseignant, _statutsDisponibles, _serviceEnseignants,
+            ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>());
         await ServiceModal.Instance.OuvrirAsync(vm);
     }
 

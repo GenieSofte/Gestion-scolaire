@@ -207,6 +207,14 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     /// <summary>Vrai quand le chargement a échoué — condition d'affichage du message d'erreur.</summary>
     public bool AErreur => ErreurChargement is not null;
 
+    /// <summary>Bannière de succès (2026-10-04, RAPPORT.md §42) affichée après
+    /// un "Enregistrer les modifications" réussi dans la modale "Modifier" —
+    /// jusqu'alors la modale se fermait silencieusement, sans aucune
+    /// confirmation visible. Remise à <c>null</c> au rechargement suivant de
+    /// la liste pour ne pas persister indéfiniment.</summary>
+    [ObservableProperty]
+    public partial string? MessageConfirmation { get; set; }
+
     /// <summary>Champ de recherche de la barre d'outils : filtre
     /// <see cref="LignesAffichees"/> par nom/prénom (<see cref="EnseignantLigne.Nom"/>),
     /// code enseignant ou spécialité, insensible à la casse — pas d'aller-retour
@@ -273,6 +281,7 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     {
         EstChargement = true;
         ErreurChargement = null;
+        MessageConfirmation = null;
         LigneConsultee = null;
 
         if (!SessionUtilisateur.EstConnecte)
@@ -394,15 +403,22 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
 
     /// <summary>"Modifier" (menu "…" de chaque ligne) : ouvre la modale
     /// "Modifier un enseignant" (voir ModifierEnseignantViewModel) et
-    /// recharge la liste si elle a été enregistrée.</summary>
+    /// recharge la liste si elle a été enregistrée. Affiche une bannière de
+    /// succès nommant l'enseignant (2026-10-04, RAPPORT.md §42) — jusqu'alors
+    /// la liste se rechargeait silencieusement, sans aucune confirmation
+    /// visible de la réussite de l'opération.</summary>
     [RelayCommand]
     private async Task ModifierEnseignantAsync(EnseignantLigne ligne)
     {
-        var vm = new ModifierEnseignantViewModel(ligne, _statutsDisponibles, _serviceEnseignants);
+        var vm = new ModifierEnseignantViewModel(
+            ligne, _statutsDisponibles, _serviceEnseignants,
+            ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>());
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
         if (enregistre == true)
         {
+            var nomComplet = ligne.Nom;
             await ChargerEnseignantsAsync();
+            MessageConfirmation = $"{nomComplet} a été modifié avec succès.";
         }
     }
 

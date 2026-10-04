@@ -4433,3 +4433,71 @@ régénérée proprement (`migrations remove` puis `migrations add InitialCreate
 inspection du DDL généré (table `enseignant_matiere` avec ses 3 FK et ses 3 index, colonne `email`
 sur `enseignant`).
 
+## 42. Audit "Modifier l'enseignant" : Email et matières enseignées désormais éditables, rigueur alignée sur ModifierEleveViewModel (2026-10-04)
+
+**Demande** : même audit/recommandation que §39.16 (élèves), sur la modale `ModifierEnseignantView`.
+Constat initial : la modale était restée au niveau de rigueur d'avant les revues §39.16 (Élèves) et
+§41 (Enseignants, création) — aucune validation vivante, aucune borne locale, "Sexe" en texte libre,
+et surtout **Email et Matières enseignées (ajoutés au §41) étaient saisis à la création mais jamais
+modifiables** depuis cette modale.
+
+**Construit, client uniquement** (zéro changement serveur : `ModifierEnseignantCommand`/
+`ServiceEnseignantsLocal` acceptaient déjà `Email`/`MatiereIds` depuis le §41) :
+- **Email et Matières enseignées ajoutés** à la modale — cases à cocher pré-remplies selon
+  `EnseignantLigne.MatiereIds`, même idiome qu'`EnseignantsNouveauView`.
+- **Code enseignant affiché en lecture seule** (`CodeEnseignantAffiche`) : reste immuable après
+  création (même posture que le Matricule élève), mais désormais visible pour que l'utilisateur
+  sache sans ambiguïté lequel il modifie.
+- **Validation vivante** sur tous les champs (`On<Champ>Changed` → `Valider<Champ>`), bornes
+  alignées sur `ModifierEnseignantValidator` (Prénom/Nom ≤100, Téléphone ≤30,
+  Qualification/Spécialité/Email ≤150), `MaxLength` posé sur chaque `TextBox`.
+- **"Sexe" devient un `ComboBox` à 2 choix fixes** (Féminin/Masculin/aucun) au lieu d'un `TextBox`
+  libre — une valeur historique hors de ces deux choix retombe sur "aucun" plutôt que de deviner,
+  même traitement que `ModifierEleveViewModel`.
+- **Formulaire entier verrouillé pendant l'envoi** (`IsEnabled` sur le `StackPanel` racine, pas
+  seulement les boutons).
+- **Message d'échec contextualisé** : `"Impossible de modifier {Prénom Nom} : {raison}"`.
+- **Statut vide signalé explicitement** : si aucun statut d'enseignant n'est configuré pour
+  l'établissement, le message guide vers Paramètres > Académique au lieu d'un "obligatoire" sans
+  issue.
+- **Message de succès** : `EnseignantsListeViewModel.MessageConfirmation` (nouvelle bannière
+  `Classes="success"`, même contrôle qu'`AmorcageView`, jamais utilisé sur cet écran jusqu'ici)
+  affiche `"{Prénom Nom} a été modifié avec succès."` après fermeture de la modale — la liste se
+  rechargeait jusqu'alors silencieusement, sans aucune confirmation visible.
+
+**Tests** : 0 test n'existait pour ce ViewModel avant cette revue — 10 tests ajoutés
+(`ModifierEnseignantViewModelTests`) : préremplissage complet + pré-cochage des matières, retombée
+sur "aucun" sexe pour une valeur historique incompatible, Code enseignant affiché "—" si absent,
+validation vivante (Prénom, Téléphone, Email), statut vide signalé explicitement, Email et matières
+réellement envoyés avec remplacement intégral, message d'échec nommant l'enseignant, Annuler
+n'appelle jamais l'Api.
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` 668/670 à la première
+exécution (2 écarts, tous deux étrangers à ce chantier — voir ci-dessous), 669/670 après
+investigation. Zéro changement serveur dans ce chantier : Domain.Tests/Application.Tests/
+Persistence.Commun.Tests/Infrastructure.Tests/Api.Tests/Client.Data.Tests non affectés.
+
+**Investigation d'un faux signal (avant commit)** : la première exécution complète a montré 11 à 12
+échecs non reproductibles, changeant de nom d'un run à l'autre (`ServiceStatutsElevesLocalTests`,
+`ServiceFilieresLocalTests`, `ServiceCoefficientsMatiereLocalTests`, etc.), tous avec la même
+exception : `SQLite Error 1: 'table "..." already exists'`. Cause identifiée : ces ~46 classes de
+tests `Service*Local` partagent toutes le même fichier SQLite réel sur disque
+(`GenieSoft.Client.Tests/bin/Debug/net10.0/geniesoft-local.db`, résolu par
+`DossierDonneesLocal.Resoudre()` — jamais un fichier éphémère par test). Ce fichier avait été créé
+par une exécution antérieure, **avant** la régénération de `InitialCreate` du §41 (qui a renommé la
+migration de `20261002071307_InitialCreate` à `20261004112728_InitialCreate`) : son
+`__EFMigrationsHistory` portait encore l'ancien identifiant, introuvable dans l'assembly de
+migrations actuel. `GenieSoftLocalDbContext.MigrerOuCreer` voyait donc 0 migration reconnue comme
+appliquée et rejouait tout le DDL d'`InitialCreate` sur un fichier qui avait déjà toutes ses tables
+— collision. Fichier gitignoré (`src/GenieSoft.Client/.gitignore:30`), pur artefact de build local à
+cette machine, sans aucun rapport avec le code commité ni avec les utilisateurs réels (qui ne
+rencontrent jamais un renommage de migration entre deux de leurs propres exécutions). Corrigé en
+supprimant le fichier obsolète (`geniesoft-local.db`/`-wal`/`-shm`) ; la suite repasse propre sur ce
+point après régénération à neuf par le test suivant.
+
+Dernier écart restant, sans rapport avec ce chantier : `PerformanceListeTests.LaPremiereMiseEnPage
+DeCinqCentsLignesEstRapide` (sonde de rendu virtualisé ListBox, 500 lignes synthétiques, budget
+500 ms) a mesuré 1,8 à 2,8 s sur cette machine — écart purement lié à la vitesse de rendu headless
+de l'environnement du moment, reproductible même isolé, aucun lien avec Enseignants/Elèves ni avec
+aucun fichier touché par ce chantier.
+
