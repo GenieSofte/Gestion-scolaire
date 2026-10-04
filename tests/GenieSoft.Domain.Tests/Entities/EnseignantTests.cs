@@ -29,13 +29,14 @@ public class EnseignantTests
         var enseignant = new Enseignant(
             Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid(),
             codeEnseignant: "ENS-001", sexe: "M", telephone: "90000000",
-            qualification: "CAPES", specialite: "Mathématiques");
+            qualification: "CAPES", specialite: "Mathématiques", email: "amadou@ecole.ne");
 
         Assert.Equal("ENS-001", enseignant.CodeEnseignant);
         Assert.Equal("M", enseignant.Sexe);
         Assert.Equal("90000000", enseignant.Telephone);
         Assert.Equal("CAPES", enseignant.Qualification);
         Assert.Equal("Mathématiques", enseignant.Specialite);
+        Assert.Equal("amadou@ecole.ne", enseignant.Email);
     }
 
     [Fact]
@@ -121,5 +122,53 @@ public class EnseignantTests
 
         Assert.Throws<DomainException>(() => new Enseignant(
             Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid(), specialite: specialiteTropLongue));
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_email_de_plus_de_150_caracteres()
+    {
+        var emailTropLong = new string('a', 151);
+
+        Assert.Throws<DomainException>(() => new Enseignant(
+            Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid(), email: emailTropLong));
+    }
+
+    [Fact]
+    public void Modifier_met_a_jour_les_champs_et_lhorodatage()
+    {
+        var enseignant = new Enseignant(Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid());
+        var nouveauStatutId = Guid.NewGuid();
+        var maintenant = DateTime.UtcNow;
+
+        enseignant.Modifier("Moussa", "Garba", nouveauStatutId, "M", "91000000", "Licence", "Physique", "moussa@ecole.ne", maintenant);
+
+        Assert.Equal("Moussa", enseignant.Prenom);
+        Assert.Equal("Garba", enseignant.Nom);
+        Assert.Equal(nouveauStatutId, enseignant.StatutEnseignantId);
+        Assert.Equal("M", enseignant.Sexe);
+        Assert.Equal("91000000", enseignant.Telephone);
+        Assert.Equal("Licence", enseignant.Qualification);
+        Assert.Equal("Physique", enseignant.Specialite);
+        Assert.Equal("moussa@ecole.ne", enseignant.Email);
+        Assert.Equal(maintenant, enseignant.DateModification);
+    }
+
+    [Fact]
+    public void Modifier_refuse_un_email_de_plus_de_150_caracteres()
+    {
+        var enseignant = new Enseignant(Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid());
+        var emailTropLong = new string('a', 151);
+
+        Assert.Throws<DomainException>(() => enseignant.Modifier(
+            "Amadou", "Ibrahim", Guid.NewGuid(), null, null, null, null, emailTropLong, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Modifier_refuse_un_prenom_ou_nom_vide()
+    {
+        var enseignant = new Enseignant(Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid());
+
+        Assert.Throws<DomainException>(() => enseignant.Modifier(
+            "", "Ibrahim", Guid.NewGuid(), null, null, null, null, null, DateTime.UtcNow));
     }
 }

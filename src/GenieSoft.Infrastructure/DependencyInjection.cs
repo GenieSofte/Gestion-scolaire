@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<INiveauClasseRepository, EfNiveauClasseRepository>();
         services.AddScoped<IClasseRepository, EfClasseRepository>();
         services.AddScoped<IAffectationEnseignantRepository, EfAffectationEnseignantRepository>();
+        services.AddScoped<IEnseignantMatiereRepository, EfEnseignantMatiereRepository>();
         services.AddScoped<IEtablissementCycleActifRepository, EfEtablissementCycleActifRepository>();
         services.AddScoped<IEtablissementTypeEnseignementActifRepository, EfEtablissementTypeEnseignementActifRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();

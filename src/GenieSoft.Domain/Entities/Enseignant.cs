@@ -13,6 +13,7 @@ public sealed class Enseignant : EntiteEtablissement
     public string? Qualification { get; private set; }
     public Guid StatutEnseignantId { get; private set; }
     public string? Specialite { get; private set; }
+    public string? Email { get; private set; }
     public bool Actif { get; private set; }
 
     private Enseignant()
@@ -28,7 +29,8 @@ public sealed class Enseignant : EntiteEtablissement
         string? sexe = null,
         string? telephone = null,
         string? qualification = null,
-        string? specialite = null)
+        string? specialite = null,
+        string? email = null)
     {
         if (string.IsNullOrWhiteSpace(prenom))
             throw new DomainException("Le prénom de l'enseignant est obligatoire.");
@@ -50,6 +52,8 @@ public sealed class Enseignant : EntiteEtablissement
             throw new DomainException("La qualification de l'enseignant ne doit pas dépasser 100 caractères.");
         if (specialite is { Length: > 100 })
             throw new DomainException("La spécialité de l'enseignant ne doit pas dépasser 100 caractères.");
+        if (email is { Length: > 150 })
+            throw new DomainException("L'email de l'enseignant ne doit pas dépasser 150 caractères.");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;
@@ -61,6 +65,7 @@ public sealed class Enseignant : EntiteEtablissement
         Telephone = telephone;
         Qualification = qualification;
         Specialite = specialite;
+        Email = email;
         Actif = true;
         DateCreation = DateTime.UtcNow;
     }
@@ -69,7 +74,7 @@ public sealed class Enseignant : EntiteEtablissement
     /// statut Actif ne change pas ici — voir <see cref="Desactiver"/> et
     /// <see cref="Activer"/>, actions dédiées et distinctes d'une simple
     /// modification de profil.</summary>
-    public void Modifier(string prenom, string nom, Guid statutEnseignantId, string? sexe, string? telephone, string? qualification, string? specialite, DateTime maintenant)
+    public void Modifier(string prenom, string nom, Guid statutEnseignantId, string? sexe, string? telephone, string? qualification, string? specialite, string? email, DateTime maintenant)
     {
         if (string.IsNullOrWhiteSpace(prenom))
             throw new DomainException("Le prénom de l'enseignant est obligatoire.");
@@ -77,6 +82,8 @@ public sealed class Enseignant : EntiteEtablissement
             throw new DomainException("Le nom de l'enseignant est obligatoire.");
         if (statutEnseignantId == Guid.Empty)
             throw new DomainException("Le statut de l'enseignant est obligatoire.");
+        if (email is { Length: > 150 })
+            throw new DomainException("L'email de l'enseignant ne doit pas dépasser 150 caractères.");
 
         Prenom = prenom;
         Nom = nom;
@@ -85,6 +92,7 @@ public sealed class Enseignant : EntiteEtablissement
         Telephone = telephone;
         Qualification = qualification;
         Specialite = specialite;
+        Email = email;
         MarquerModifie(maintenant);
     }
 

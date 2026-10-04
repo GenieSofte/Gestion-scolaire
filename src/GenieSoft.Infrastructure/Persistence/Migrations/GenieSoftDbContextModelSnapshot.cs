@@ -1413,6 +1413,11 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
+                    b.Property<string>("Email")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("email");
+
                     b.Property<bool>("EstSupprime")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -1481,6 +1486,66 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasIndex("EtablissementId", "Actif");
 
                     b.ToTable("enseignant", (string)null);
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.EnseignantMatiere", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("enseignant_matiere_id");
+
+                    b.Property<DateTime>("DateCreation")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_creation");
+
+                    b.Property<DateTime?>("DateModification")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_modification");
+
+                    b.Property<Guid>("EnseignantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enseignant_id");
+
+                    b.Property<bool>("EstSupprime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_supprime");
+
+                    b.Property<Guid>("EtablissementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("etablissement_id");
+
+                    b.Property<string>("HorodatagesChamps")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("horodatages_champs");
+
+                    b.Property<Guid>("MatiereId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("matiere_id");
+
+                    b.Property<DateTime?>("SupprimeLe")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("supprime_le");
+
+                    b.Property<Guid?>("SupprimeParId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supprime_par_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EtablissementId");
+
+                    b.HasIndex("MatiereId");
+
+                    b.HasIndex("EnseignantId", "MatiereId")
+                        .IsUnique();
+
+                    b.ToTable("enseignant_matiere", (string)null);
                 });
 
             modelBuilder.Entity("GenieSoft.Domain.Entities.Etablissement", b =>
@@ -6951,7 +7016,8 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EtablissementId");
+                    b.HasIndex("EtablissementId", "Code")
+                        .IsUnique();
 
                     b.ToTable("statut_enseignant", (string)null);
                 });
@@ -8219,6 +8285,27 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.HasOne("GenieSoft.Domain.Entities.StatutEnseignant", null)
                         .WithMany()
                         .HasForeignKey("StatutEnseignantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GenieSoft.Domain.Entities.EnseignantMatiere", b =>
+                {
+                    b.HasOne("GenieSoft.Domain.Entities.Enseignant", null)
+                        .WithMany()
+                        .HasForeignKey("EnseignantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Etablissement", null)
+                        .WithMany()
+                        .HasForeignKey("EtablissementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.Matiere", null)
+                        .WithMany()
+                        .HasForeignKey("MatiereId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

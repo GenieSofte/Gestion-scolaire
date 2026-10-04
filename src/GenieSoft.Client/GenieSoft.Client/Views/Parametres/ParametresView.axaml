@@ -487,7 +487,7 @@
                  n'existe que là). -->
             <Border IsVisible="{Binding OngletEstAcademique}">
             <Grid DataContext="{Binding Academique}"
-                  ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto,Auto"
+                  ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
                   ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
 
               <!-- 1. Année scolaire & trimestres — réel : seule la création
@@ -1094,6 +1094,51 @@
                   <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0"
                              Text="{Binding ErreurStatutEleve}"
                              IsVisible="{Binding ErreurStatutEleve, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+              </Border>
+
+              <!-- 7. Statuts des enseignants (2026-10-04) : même raisonnement
+                   que la section 6 ci-dessus — jusqu'ici, aucune UI ne
+                   permettait de créer un statut d'enseignant (Vacataire,
+                   Permanent, Contractuel…), ce qui laissait le ComboBox
+                   "Statut" de "Nouvel enseignant" perpétuellement vide pour
+                   tout établissement n'en ayant jamais créé un. Lecture seule
+                   + ajout uniquement : aucun endpoint de modification/
+                   suppression n'existe pour cette ressource. Pas de case
+                   "Compte comme actif" (contrairement aux statuts d'élève) :
+                   StatutEnseignant ne porte pas cette notion, voir le
+                   commentaire de tête de ParametresAcademiqueViewModel,
+                   section 7. -->
+              <Border Grid.Column="0" Grid.Row="4" Grid.ColumnSpan="2" Classes="card card-pad">
+                <StackPanel>
+                  <TextBlock Classes="card-title" Text="Statuts des enseignants" />
+                  <TextBlock Classes="xs" TextWrapping="Wrap" Margin="0,-8,0,8"
+                             Text="Utilisés pour « Nouvel enseignant » (ex. Vacataire, Permanent). Le code est déduit automatiquement du libellé." />
+
+                  <ItemsControl ItemsSource="{Binding StatutsEnseignants}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="services:StatutEnseignantApiDto">
+                        <controls:Badge Classes="neutral" Content="{Binding Libelle}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}" MaxWidth="560" HorizontalAlignment="Left">
+                    <Grid.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
+                    </Grid.Margin>
+                    <TextBox Grid.Column="0" Text="{Binding NouveauStatutEnseignantLibelle}" PlaceholderText="Libellé (ex. Vacataire)" />
+                    <Button Grid.Column="1" Classes="secondary" Command="{Binding AjouterStatutEnseignantCommand}"
+                            IsEnabled="{Binding !EstEnCoursAjoutStatutEnseignant}" Content="Ajouter" />
+                  </Grid>
+                  <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0"
+                             Text="{Binding ErreurStatutEnseignant}"
+                             IsVisible="{Binding ErreurStatutEnseignant, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
                 </StackPanel>
               </Border>
             </Grid>

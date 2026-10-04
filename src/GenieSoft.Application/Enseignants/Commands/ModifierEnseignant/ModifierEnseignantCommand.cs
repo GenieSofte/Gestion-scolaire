@@ -11,4 +11,6 @@ public sealed record ModifierEnseignantCommand(
     string? Sexe,
     string? Telephone,
     string? Qualification,
-    string? Specialite) : IRequest<Unit>;
+    string? Specialite,
+    string? Email,
+    IReadOnlyList<Guid>? MatiereIds) : IRequest<Unit>;

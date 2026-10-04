@@ -998,6 +998,7 @@ namespace GenieSoft.Client.Data.Migrations
                     qualification = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
                     statut_enseignant_id = table.Column<Guid>(type: "TEXT", nullable: false),
                     specialite = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    email = table.Column<string>(type: "TEXT", maxLength: 150, nullable: true),
                     actif = table.Column<bool>(type: "INTEGER", nullable: false),
                     date_creation = table.Column<DateTime>(type: "TEXT", nullable: false),
                     date_modification = table.Column<DateTime>(type: "TEXT", nullable: true),
@@ -1635,6 +1636,44 @@ namespace GenieSoft.Client.Data.Migrations
                         column: x => x.etablissement_id,
                         principalTable: "etablissement",
                         principalColumn: "etablissement_id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "enseignant_matiere",
+                columns: table => new
+                {
+                    enseignant_matiere_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    enseignant_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    matiere_id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    date_creation = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    date_modification = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    est_supprime = table.Column<bool>(type: "INTEGER", nullable: false, defaultValue: false),
+                    supprime_le = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    supprime_par_id = table.Column<Guid>(type: "TEXT", nullable: true),
+                    horodatages_champs = table.Column<string>(type: "TEXT", nullable: false, defaultValue: "{}"),
+                    etablissement_id = table.Column<Guid>(type: "TEXT", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_enseignant_matiere", x => x.enseignant_matiere_id);
+                    table.ForeignKey(
+                        name: "FK_enseignant_matiere_enseignant_enseignant_id",
+                        column: x => x.enseignant_id,
+                        principalTable: "enseignant",
+                        principalColumn: "enseignant_id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_enseignant_matiere_etablissement_etablissement_id",
+                        column: x => x.etablissement_id,
+                        principalTable: "etablissement",
+                        principalColumn: "etablissement_id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_enseignant_matiere_matiere_matiere_id",
+                        column: x => x.matiere_id,
+                        principalTable: "matiere",
+                        principalColumn: "matiere_id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
@@ -3187,6 +3226,22 @@ namespace GenieSoft.Client.Data.Migrations
                 column: "statut_enseignant_id");
 
             migrationBuilder.CreateIndex(
+                name: "IX_enseignant_matiere_enseignant_id_matiere_id",
+                table: "enseignant_matiere",
+                columns: new[] { "enseignant_id", "matiere_id" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_enseignant_matiere_etablissement_id",
+                table: "enseignant_matiere",
+                column: "etablissement_id");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_enseignant_matiere_matiere_id",
+                table: "enseignant_matiere",
+                column: "matiere_id");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_etablissement_pays_id",
                 table: "etablissement",
                 column: "pays_id");
@@ -3668,9 +3723,10 @@ namespace GenieSoft.Client.Data.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_statut_enseignant_etablissement_id",
+                name: "IX_statut_enseignant_etablissement_id_code",
                 table: "statut_enseignant",
-                column: "etablissement_id");
+                columns: new[] { "etablissement_id", "code" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_synthese_bulletin_bulletin_id",
@@ -3822,6 +3878,9 @@ namespace GenieSoft.Client.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "eleve_tuteur");
+
+            migrationBuilder.DropTable(
+                name: "enseignant_matiere");
 
             migrationBuilder.DropTable(
                 name: "etablissement_cycle_actif");

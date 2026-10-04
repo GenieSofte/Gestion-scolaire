@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,48 +18,45 @@ namespace GenieSoft.Client.ViewModels.Enseignants;
 
 /// <summary>
 /// Alimente EnseignantsNouveauView : le formulaire d'ajout d'un nouvel
-/// enseignant, appelant réellement POST /api/enseignants — fusion du câblage
-/// Api de l'ami avec la fidélité de transcription d'origine
-/// (enseignants-nouveau.html, 248 lignes).
+/// enseignant, appelant réellement POST /api/enseignants.
 ///
-/// Statut est chargé depuis GET /api/statuts-enseignants (remplace le
-/// ComboBox Titulaire/Vacataire codé en dur de la maquette d'origine, même
-/// raisonnement qu'ElevesNouveauViewModel.StatutSelectionne, Phase C).
+/// Revue d'équipe du 2026-10-04 (audit "équipe pluridisciplinaire") qui
+/// corrige 6 lacunes constatées sur cet écran :
+/// - "Matière principale" (ComboBox à sélection unique, jamais envoyée) est
+///   remplacée par "Matières enseignées" — plusieurs matières cochables
+///   (<see cref="MatieresDisponibles"/>, idiome RoleOption/EstCoche), un
+///   profil général indépendant de toute classe/année scolaire (nouvelle
+///   table EnseignantMatiere, Domain) — RÉELLEMENT envoyé à la création.
+/// - "Email" devient réellement persisté (nouvelle colonne Enseignant.Email,
+///   Domain) au lieu d'être validé localement puis jeté.
+/// - "Annuler" navigue réellement vers la liste (IDemandeNavigation), même
+///   patron qu'ElevesNouveauViewModel.
+/// - Validation vivante sur tous les champs (recalculée à chaque frappe, pas
+///   seulement au clic sur "Ajouter"), bornes alignées sur
+///   CreerEnseignantValidator (serveur) : Prénom/Nom ≤100, Code ≤50,
+///   Téléphone ≤30, Qualification/Spécialité ≤100, Email ≤150.
+/// - Code enseignant, Sexe (sélecteur fixe, jamais de texte libre — cohérent
+///   avec ElevesNouveauViewModel.SexeIndex), Qualification et Spécialité
+///   ajoutés au formulaire : un enseignant complet dès la création, sans
+///   détour obligatoire par "Modifier" juste après.
+/// - Message de succès personnalisé avec le nom de l'enseignant (même
+///   patron que RAPPORT.md §39.15 pour Élèves).
 ///
-/// Ce qui a été RESTAURÉ après le premier câblage de l'ami (qui les avait
-/// retirés en même temps que les options en dur) :
-/// - "Matière principale" : ne correspond à aucun champ de
-///   CreerEnseignantApiRequest (l'affectation d'une matière à un enseignant
-///   est un appel Api distinct, pas encore orchestré depuis cet écran) —
-///   conservée VISIBLE et sélectionnable, mais désormais chargée depuis les
-///   vraies matières de l'établissement (GET /api/matieres via
-///   <see cref="ServiceMatieres"/>) plutôt que les 10 options en dur de la
-///   maquette, avec un texte d'aide expliquant qu'elle n'est pas encore
-///   envoyée.
-/// - "Email" : CreerEnseignantApiRequest n'a pas de champ Email (l'entité
-///   Enseignant n'en porte pas du tout côté backend, voir
-///   ServiceEnseignants.cs) — conservé VISIBLE et saisissable, toujours
-///   validé localement (même regex qu'avant), mais explicitement non envoyé,
-///   avec un texte d'aide. Ni l'un ni l'autre n'est supprimé silencieusement,
-///   même patron que la carte "Tuteur principal" d'ElevesNouveauView (Phase
-///   C, commit 6a78c5f).
+/// Statut est chargé depuis GET /api/statuts-enseignants (dynamique,
+/// configurable par l'établissement via Paramètres > Statuts des
+/// enseignants — jamais deux valeurs "Vacataire"/"Permanent" figées dans le
+/// code, un établissement doit pouvoir définir ses propres statuts).
 /// </summary>
-public partial class EnseignantsNouveauViewModel : ViewModelBase
+public partial class EnseignantsNouveauViewModel : ViewModelBase, IDemandeNavigation
 {
-    /// <summary>enseignants-nouveau.html:235 : même format d'email simple
-    /// qu'ElevesNouveauViewModel.FormatEmailSimple — la maquette source ne
-    /// valide en réalité que les champs obligatoires (prénom, nom, statut,
-    /// requiredFields:213) : la validation d'email non vide est ajoutée ici
-    /// par cohérence avec le patron déjà établi pour Élèves (brief D1,
-    /// "Écran 3"), pas parce qu'enseignants-nouveau.html le ferait
-    /// lui-même. Reste appliquée même si Email n'est plus envoyé à l'Api :
-    /// la fidélité de saisie ne dépend pas de ce qui part réellement dans la
-    /// requête.</summary>
     private static readonly Regex FormatEmailSimple = new(@"^\S+@\S+\.\S+$", RegexOptions.Compiled);
 
     private readonly IEnseignantRepository _serviceEnseignants;
     private readonly IStatutEnseignantRepository _serviceStatutsEnseignants;
     private readonly IMatiereRepository _serviceMatieres;
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
 
     /// <summary>Fil d'Ariane (enseignants-nouveau.html:79-83).</summary>
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; } =
@@ -72,10 +70,11 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool EstChargementStatuts { get; set; } = true;
 
-    /// <summary>Matières de l'établissement (GET /api/matieres), pour le
-    /// ComboBox "Matière principale" restauré ci-dessous — non chargées avant
-    /// ce câblage (10 options en dur dans la maquette d'origine).</summary>
-    public ObservableCollection<MatiereApiDto> MatieresDisponibles { get; } = [];
+    /// <summary>Matières de l'établissement (GET /api/matieres), pour les
+    /// cases à cocher "Matières enseignées" — un enseignant peut en cocher
+    /// plusieurs (2026-10-04, remplace le ComboBox à sélection unique
+    /// précédent, qui n'était jamais envoyé à l'Api).</summary>
+    public ObservableCollection<MatiereOption> MatieresDisponibles { get; } = [];
 
     [ObservableProperty]
     public partial bool EstChargementMatieres { get; set; } = true;
@@ -97,31 +96,42 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? NomErreur { get; set; }
 
-    /// <summary>Matière principale (:106-124), restaurée : facultative,
-    /// aucune Error liée (même statut facultatif qu'avant le câblage), et
-    /// délibérément non envoyée à POST /api/enseignants (voir le commentaire
-    /// de tête).</summary>
     [ObservableProperty]
-    public partial MatiereApiDto? MatiereSelectionnee { get; set; }
+    public partial string CodeEnseignant { get; set; } = string.Empty;
 
-    /// <summary>Statut (:125-136). Contrairement à Matière, CE champ fait
-    /// bien partie de requiredFields (:213) : validé ci-dessous. Chargé
-    /// depuis GET /api/statuts-enseignants plutôt que les deux ComboBoxItem
-    /// "Titulaire"/"Vacataire" de la maquette d'origine.</summary>
+    [ObservableProperty]
+    public partial string? CodeEnseignantErreur { get; set; }
+
+    /// <summary>Index sélectionné du ComboBox Sexe (0=Féminin, 1=Masculin,
+    /// -1=aucun) — même idiome qu'ElevesNouveauViewModel.SexeIndex, jamais de
+    /// champ texte libre pour cette donnée.</summary>
+    [ObservableProperty]
+    public partial int SexeIndex { get; set; } = -1;
+
     [ObservableProperty]
     public partial StatutEnseignantApiDto? StatutSelectionne { get; set; }
 
     [ObservableProperty]
     public partial string? StatutErreur { get; set; }
 
-    /// <summary>Téléphone (:138-140) : facultatif, aucune Error liée. Envoyé
-    /// à l'Api (CreerEnseignantApiRequest.Telephone).</summary>
     [ObservableProperty]
     public partial string Telephone { get; set; } = string.Empty;
 
-    /// <summary>Email (:141-143), restaurée : facultatif, toujours validé
-    /// localement si non vide, mais délibérément non envoyé à l'Api (voir le
-    /// commentaire de tête).</summary>
+    [ObservableProperty]
+    public partial string? TelephoneErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string Qualification { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? QualificationErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string Specialite { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? SpecialiteErreur { get; set; }
+
     [ObservableProperty]
     public partial string Email { get; set; } = string.Empty;
 
@@ -133,19 +143,51 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
     [ObservableProperty]
     public partial string StatutFormulaire { get; set; } = "Aucune modification enregistrée";
 
-    // ---------- markDirty (enseignants-nouveau.html:215-217) ----------
-    // Même patron qu'ElevesNouveauViewModel/EnseignantsListeViewModel : un
-    // partial void On<Propriete>Changed par champ de saisie, chacun appelant
-    // MarquerModifie().
+    partial void OnPrenomChanged(string value) { ValiderPrenom(); ApresChangementChamp(); }
+    partial void OnNomChanged(string value) { ValiderNom(); ApresChangementChamp(); }
+    partial void OnCodeEnseignantChanged(string value) { ValiderCodeEnseignant(); ApresChangementChamp(); }
+    partial void OnSexeIndexChanged(int value) => ApresChangementChamp();
+    partial void OnStatutSelectionneChanged(StatutEnseignantApiDto? value) { ValiderStatut(); ApresChangementChamp(); }
+    partial void OnTelephoneChanged(string value) { ValiderTelephone(); ApresChangementChamp(); }
+    partial void OnQualificationChanged(string value) { ValiderQualification(); ApresChangementChamp(); }
+    partial void OnSpecialiteChanged(string value) { ValiderSpecialite(); ApresChangementChamp(); }
+    partial void OnEmailChanged(string value) { ValiderEmail(); ApresChangementChamp(); }
 
-    partial void OnPrenomChanged(string value) => MarquerModifie();
-    partial void OnNomChanged(string value) => MarquerModifie();
-    partial void OnMatiereSelectionneeChanged(MatiereApiDto? value) => MarquerModifie();
-    partial void OnStatutSelectionneChanged(StatutEnseignantApiDto? value) => MarquerModifie();
-    partial void OnTelephoneChanged(string value) => MarquerModifie();
-    partial void OnEmailChanged(string value) => MarquerModifie();
+    private void ApresChangementChamp() => StatutFormulaire = "Modifications non enregistrées";
 
-    private void MarquerModifie() => StatutFormulaire = "Modifications non enregistrées";
+    private void ValiderPrenom() =>
+        PrenomErreur = string.IsNullOrWhiteSpace(Prenom) ? "Le prénom est obligatoire."
+            : Prenom.Trim().Length > 100 ? "Le prénom ne doit pas dépasser 100 caractères."
+            : null;
+
+    private void ValiderNom() =>
+        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom est obligatoire."
+            : Nom.Trim().Length > 100 ? "Le nom ne doit pas dépasser 100 caractères."
+            : null;
+
+    private void ValiderCodeEnseignant() =>
+        CodeEnseignantErreur = CodeEnseignant.Trim().Length > 50 ? "Le code enseignant ne doit pas dépasser 50 caractères." : null;
+
+    private void ValiderStatut() =>
+        StatutErreur = StatutSelectionne is null ? "Le statut est obligatoire." : null;
+
+    private void ValiderTelephone() =>
+        TelephoneErreur = Telephone.Trim().Length > 30 ? "Le téléphone ne doit pas dépasser 30 caractères." : null;
+
+    private void ValiderQualification() =>
+        QualificationErreur = Qualification.Trim().Length > 100 ? "La qualification ne doit pas dépasser 100 caractères." : null;
+
+    private void ValiderSpecialite() =>
+        SpecialiteErreur = Specialite.Trim().Length > 100 ? "La spécialité ne doit pas dépasser 100 caractères." : null;
+
+    private void ValiderEmail()
+    {
+        var email = Email.Trim();
+        EmailErreur = email.Length == 0 ? null
+            : email.Length > 150 ? "L'email ne doit pas dépasser 150 caractères."
+            : !FormatEmailSimple.IsMatch(email) ? "Cette adresse email n'est pas valide."
+            : null;
+    }
 
     public EnseignantsNouveauViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IStatutEnseignantRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>())
@@ -195,11 +237,10 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Charge les matières réelles de l'établissement pour le
-    /// ComboBox "Matière principale" restauré. Échec silencieux côté
-    /// StatutFormulaire (n'écrase pas un message d'erreur de statuts plus
-    /// bloquant) : Matière reste facultative, un ComboBox vide n'empêche pas
-    /// la création de l'enseignant.</summary>
+    /// <summary>Charge les matières réelles de l'établissement pour les cases
+    /// à cocher "Matières enseignées". Échec silencieux côté StatutFormulaire
+    /// (n'écrase pas un message d'erreur de statuts plus bloquant) :
+    /// facultatif, l'absence de matières ne doit pas empêcher la création.</summary>
     private async Task ChargerMatieresAsync()
     {
         EstChargementMatieres = true;
@@ -214,7 +255,7 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
         {
             var matieres = await _serviceMatieres.ObtenirMatieresAsync(CancellationToken.None);
             MatieresDisponibles.Clear();
-            foreach (var matiere in matieres) MatieresDisponibles.Add(matiere);
+            foreach (var matiere in matieres) MatieresDisponibles.Add(new MatiereOption(matiere.Id, matiere.Nom));
         }
         catch (AppelApiEchoueException)
         {
@@ -231,33 +272,40 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// enseignants-nouveau.html:226-244 (submit du formulaire) : vide toutes
-    /// les erreurs, les recalcule champ par champ, puis appelle réellement
-    /// POST /api/enseignants si tout est valide. Seuls les champs que l'Api
-    /// accepte aujourd'hui (Prenom/Nom/Statut/Telephone) sont envoyés dans la
-    /// requête — Matière/Email restent saisissables pour la fidélité de
-    /// l'écran mais ne bloquent jamais la soumission et ne partent jamais
-    /// dans la requête (voir le commentaire de tête de cette classe).
+    /// Vide toutes les erreurs, les recalcule champ par champ, puis appelle
+    /// réellement POST /api/enseignants si tout est valide.
     /// </summary>
     [RelayCommand]
     private async Task Ajouter()
     {
-        PrenomErreur = string.IsNullOrWhiteSpace(Prenom) ? "Le prénom est obligatoire." : null;
-        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom est obligatoire." : null;
-        StatutErreur = StatutSelectionne is null ? "Le statut est obligatoire." : null;
+        ValiderPrenom();
+        ValiderNom();
+        ValiderCodeEnseignant();
+        ValiderStatut();
+        ValiderTelephone();
+        ValiderQualification();
+        ValiderSpecialite();
+        ValiderEmail();
 
-        var email = Email.Trim();
-        EmailErreur = email.Length > 0 && !FormatEmailSimple.IsMatch(email)
-            ? "Cette adresse email n'est pas valide."
-            : null;
-
-        if (PrenomErreur is not null || NomErreur is not null || StatutErreur is not null || EmailErreur is not null)
+        if (PrenomErreur is not null || NomErreur is not null || CodeEnseignantErreur is not null || StatutErreur is not null
+            || TelephoneErreur is not null || QualificationErreur is not null || SpecialiteErreur is not null || EmailErreur is not null)
         {
             StatutFormulaire = "Corrigez les champs en rouge avant d’enregistrer";
             return;
         }
 
+        var sexe = SexeIndex switch
+        {
+            0 => "Féminin",
+            1 => "Masculin",
+            _ => null,
+        };
+        var codeEnseignant = string.IsNullOrWhiteSpace(CodeEnseignant) ? null : CodeEnseignant.Trim();
         var telephone = string.IsNullOrWhiteSpace(Telephone) ? null : Telephone.Trim();
+        var qualification = string.IsNullOrWhiteSpace(Qualification) ? null : Qualification.Trim();
+        var specialite = string.IsNullOrWhiteSpace(Specialite) ? null : Specialite.Trim();
+        var email = string.IsNullOrWhiteSpace(Email) ? null : Email.Trim();
+        var matiereIds = MatieresDisponibles.Where(m => m.EstCoche).Select(m => m.Id).ToList();
 
         EstEnvoiEnCours = true;
         StatutFormulaire = "Enregistrement…";
@@ -265,16 +313,25 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
         {
             var requete = new CreerEnseignantApiRequest(
                 Prenom, Nom, StatutSelectionne!.Id,
-                CodeEnseignant: null, Sexe: null, Telephone: telephone, Qualification: null, Specialite: null);
+                codeEnseignant, sexe, telephone, qualification, specialite, email, matiereIds);
             await _serviceEnseignants.CreerEnseignantAsync(requete, CancellationToken.None);
+
+            // nomComplet capturé AVANT la remise à zéro ci-dessous (même
+            // patron que RAPPORT.md §39.15 pour Élèves) : un message
+            // générique ne nommait jamais qui venait d'être ajouté.
+            var nomComplet = $"{Prenom} {Nom}";
 
             Prenom = string.Empty;
             Nom = string.Empty;
-            MatiereSelectionnee = null;
+            CodeEnseignant = string.Empty;
+            SexeIndex = -1;
             StatutSelectionne = null;
             Telephone = string.Empty;
+            Qualification = string.Empty;
+            Specialite = string.Empty;
             Email = string.Empty;
-            StatutFormulaire = "Enseignant ajouté avec succès.";
+            foreach (var matiere in MatieresDisponibles) matiere.EstCoche = false;
+            StatutFormulaire = $"{nomComplet} ajouté avec succès.";
         }
         catch (AppelApiEchoueException ex)
         {
@@ -292,5 +349,18 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase
         {
             EstEnvoiEnCours = false;
         }
+    }
+
+    [RelayCommand]
+    private void Annuler()
+    {
+        if (!EstEnvoiEnCours) NavigationDemandee?.Invoke(this, "enseignants");
+    }
+
+    /// <summary>Appelé par le code-behind de la vue sur Breadcrumb.MaillonClique
+    /// (le maillon "Enseignants", jamais le maillon courant "Nouvel enseignant").</summary>
+    public void RetournerVersListe()
+    {
+        if (!EstEnvoiEnCours) NavigationDemandee?.Invoke(this, "enseignants");
     }
 }

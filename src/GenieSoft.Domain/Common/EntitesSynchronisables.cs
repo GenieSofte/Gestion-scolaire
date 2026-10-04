@@ -37,6 +37,7 @@ public static class EntitesSynchronisables
         typeof(NiveauClasse),
         typeof(Classe),
         typeof(AffectationEnseignant),
+        typeof(EnseignantMatiere),
         typeof(EtablissementCycleActif),
         typeof(StatutEleve),
         typeof(Inscription),

@@ -56,6 +56,7 @@ public sealed class GenieSoftLocalDbContext : DbContext
     public DbSet<NiveauClasse> NiveauxClasses => Set<NiveauClasse>();
     public DbSet<Classe> Classes => Set<Classe>();
     public DbSet<AffectationEnseignant> AffectationsEnseignants => Set<AffectationEnseignant>();
+    public DbSet<EnseignantMatiere> EnseignantsMatieres => Set<EnseignantMatiere>();
     public DbSet<EtablissementCycleActif> EtablissementsCyclesActifs => Set<EtablissementCycleActif>();
     public DbSet<StatutEleve> StatutsEleves => Set<StatutEleve>();
     public DbSet<Inscription> Inscriptions => Set<Inscription>();
@@ -343,6 +344,7 @@ public sealed class GenieSoftLocalDbContext : DbContext
         modelBuilder.ApplyConfiguration(new NiveauClasseConfiguration());
         modelBuilder.ApplyConfiguration(new ClasseConfiguration());
         modelBuilder.ApplyConfiguration(new AffectationEnseignantConfiguration());
+        modelBuilder.ApplyConfiguration(new EnseignantMatiereConfiguration());
         modelBuilder.ApplyConfiguration(new EtablissementCycleActifConfiguration());
         modelBuilder.ApplyConfiguration(new StatutEleveConfiguration());
         modelBuilder.ApplyConfiguration(new InscriptionConfiguration());

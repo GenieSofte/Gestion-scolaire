@@ -11,4 +11,6 @@ public sealed record CreerEnseignantCommand(
     string? Sexe,
     string? Telephone,
     string? Qualification,
-    string? Specialite) : IRequest<Guid>;
+    string? Specialite,
+    string? Email,
+    IReadOnlyList<Guid>? MatiereIds) : IRequest<Guid>;

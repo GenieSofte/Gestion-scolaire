@@ -17,7 +17,11 @@ namespace GenieSoft.Client.ViewModels.Modals;
 /// Spécialité, via PUT /api/enseignants/{id}). Le statut Actif/Inactif n'est
 /// PAS éditable ici — voir EnseignantsListeViewModel.DesactiverAsync/
 /// ActiverAsync, action dédiée et distincte d'une simple modification de
-/// profil (même distinction que Classe.Modifier côté domaine).
+/// profil (même distinction que Classe.Modifier côté domaine). Email et
+/// matières enseignées (2026-10-04) ne sont pas encore édités par CETTE
+/// modale (seule "Nouvel enseignant" les saisit) : round-trip inchangé
+/// (Email renvoyé tel quel, MatiereIds: null signale au serveur de ne pas y
+/// toucher) — ne les écrase jamais silencieusement.
 /// </summary>
 public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<bool>
 {
@@ -101,7 +105,8 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
                     string.IsNullOrWhiteSpace(Sexe) ? null : Sexe,
                     string.IsNullOrWhiteSpace(Telephone) ? null : Telephone,
                     string.IsNullOrWhiteSpace(Qualification) ? null : Qualification,
-                    string.IsNullOrWhiteSpace(Specialite) ? null : Specialite),
+                    string.IsNullOrWhiteSpace(Specialite) ? null : Specialite,
+                    _enseignant.Email, MatiereIds: null),
                 CancellationToken.None);
 
             Fermer(true);

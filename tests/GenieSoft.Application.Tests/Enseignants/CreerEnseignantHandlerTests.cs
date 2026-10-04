@@ -9,6 +9,14 @@ namespace GenieSoft.Application.Tests.Enseignants;
 
 public class CreerEnseignantHandlerTests
 {
+    private static CreerEnseignantHandler CreerHandler(
+        Mock<IEnseignantRepository> repo, Mock<IStatutEnseignantRepository> statutsEnseignants,
+        Mock<IMatiereRepository>? matieres = null, Mock<IEnseignantMatiereRepository>? enseignantsMatieres = null, Mock<IUnitOfWork>? uow = null) =>
+        new(repo.Object, statutsEnseignants.Object,
+            (matieres ?? new Mock<IMatiereRepository>()).Object,
+            (enseignantsMatieres ?? new Mock<IEnseignantMatiereRepository>()).Object,
+            (uow ?? new Mock<IUnitOfWork>()).Object);
+
     [Fact]
     public async Task Handle_cree_un_enseignant_avec_un_statut_systeme()
     {
@@ -19,14 +27,14 @@ public class CreerEnseignantHandlerTests
         statutsEnseignants.Setup(r => r.ObtenirParIdAsync(statutId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StatutEnseignant("TITULAIRE", "Titulaire", systeme: true, etablissementId: null));
         var uow = new Mock<IUnitOfWork>();
-        var handler = new CreerEnseignantHandler(repo.Object, statutsEnseignants.Object, uow.Object);
+        var handler = CreerHandler(repo, statutsEnseignants, uow: uow);
 
         var id = await handler.Handle(
-            new CreerEnseignantCommand(etablissementId, "Amadou", "Ibrahim", statutId, "ENS-001", "M", "90000000", "CAPES", "Mathématiques"),
+            new CreerEnseignantCommand(etablissementId, "Amadou", "Ibrahim", statutId, "ENS-001", "M", "90000000", "CAPES", "Mathématiques", "amadou.ibrahim@ecole.ne", null),
             CancellationToken.None);
 
         Assert.NotEqual(Guid.Empty, id);
-        repo.Verify(r => r.Ajouter(It.IsAny<Enseignant>()), Times.Once);
+        repo.Verify(r => r.Ajouter(It.Is<Enseignant>(e => e.Email == "amadou.ibrahim@ecole.ne")), Times.Once);
         uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -39,11 +47,10 @@ public class CreerEnseignantHandlerTests
         var statutsEnseignants = new Mock<IStatutEnseignantRepository>();
         statutsEnseignants.Setup(r => r.ObtenirParIdAsync(statutId, It.IsAny<CancellationToken>()))
             .ReturnsAsync((StatutEnseignant?)null);
-        var uow = new Mock<IUnitOfWork>();
-        var handler = new CreerEnseignantHandler(repo.Object, statutsEnseignants.Object, uow.Object);
+        var handler = CreerHandler(repo, statutsEnseignants);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
-            new CreerEnseignantCommand(etablissementId, "Amadou", "Ibrahim", statutId, null, null, null, null, null),
+            new CreerEnseignantCommand(etablissementId, "Amadou", "Ibrahim", statutId, null, null, null, null, null, null, null),
             CancellationToken.None));
 
         repo.Verify(r => r.Ajouter(It.IsAny<Enseignant>()), Times.Never);
@@ -59,11 +66,58 @@ public class CreerEnseignantHandlerTests
         var statutsEnseignants = new Mock<IStatutEnseignantRepository>();
         statutsEnseignants.Setup(r => r.ObtenirParIdAsync(statutId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StatutEnseignant("LOCAL", "Statut local", systeme: false, etablissementId: autreEtablissementId));
-        var uow = new Mock<IUnitOfWork>();
-        var handler = new CreerEnseignantHandler(repo.Object, statutsEnseignants.Object, uow.Object);
+        var handler = CreerHandler(repo, statutsEnseignants);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
-            new CreerEnseignantCommand(etablissementId, "Amadou", "Ibrahim", statutId, null, null, null, null, null),
+            new CreerEnseignantCommand(etablissementId, "Amadou", "Ibrahim", statutId, null, null, null, null, null, null, null),
+            CancellationToken.None));
+
+        repo.Verify(r => r.Ajouter(It.IsAny<Enseignant>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_affecte_les_matieres_demandees_quand_elles_appartiennent_a_letablissement()
+    {
+        var etablissementId = Guid.NewGuid();
+        var statutId = Guid.NewGuid();
+        var matiere1 = new Matiere(etablissementId, "Mathématiques");
+        var matiere2 = new Matiere(etablissementId, "Physique");
+        var repo = new Mock<IEnseignantRepository>();
+        var statutsEnseignants = new Mock<IStatutEnseignantRepository>();
+        statutsEnseignants.Setup(r => r.ObtenirParIdAsync(statutId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StatutEnseignant("TITULAIRE", "Titulaire", systeme: true, etablissementId: null));
+        var matieres = new Mock<IMatiereRepository>();
+        matieres.Setup(m => m.ObtenirToutesAsync(etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([matiere1, matiere2]);
+        var enseignantsMatieres = new Mock<IEnseignantMatiereRepository>();
+        var handler = CreerHandler(repo, statutsEnseignants, matieres, enseignantsMatieres);
+
+        await handler.Handle(
+            new CreerEnseignantCommand(etablissementId, "Amadou", "Ibrahim", statutId, null, null, null, null, null, null,
+                [matiere1.Id, matiere2.Id]),
+            CancellationToken.None);
+
+        enseignantsMatieres.Verify(em => em.Ajouter(It.Is<EnseignantMatiere>(x => x.MatiereId == matiere1.Id)), Times.Once);
+        enseignantsMatieres.Verify(em => em.Ajouter(It.Is<EnseignantMatiere>(x => x.MatiereId == matiere2.Id)), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_leve_RessourceReferenceeIntrouvableException_si_une_matiere_nappartient_pas_a_letablissement()
+    {
+        var etablissementId = Guid.NewGuid();
+        var statutId = Guid.NewGuid();
+        var repo = new Mock<IEnseignantRepository>();
+        var statutsEnseignants = new Mock<IStatutEnseignantRepository>();
+        statutsEnseignants.Setup(r => r.ObtenirParIdAsync(statutId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StatutEnseignant("TITULAIRE", "Titulaire", systeme: true, etablissementId: null));
+        var matieres = new Mock<IMatiereRepository>();
+        matieres.Setup(m => m.ObtenirToutesAsync(etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        var handler = CreerHandler(repo, statutsEnseignants, matieres);
+
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
+            new CreerEnseignantCommand(etablissementId, "Amadou", "Ibrahim", statutId, null, null, null, null, null, null,
+                [Guid.NewGuid()]),
             CancellationToken.None));
 
         repo.Verify(r => r.Ajouter(It.IsAny<Enseignant>()), Times.Never);

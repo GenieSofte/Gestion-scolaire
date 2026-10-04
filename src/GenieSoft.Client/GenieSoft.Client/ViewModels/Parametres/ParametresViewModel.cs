@@ -95,7 +95,8 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
             ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementTypeEnseignementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeFiliereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IFiliereRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<ITypeFraisRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeFraisRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IGrilleTarifaireRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<INiveauClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<IAppareilRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IAppareilRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IStatutEnseignantRepository>())
     {
     }
 
@@ -106,12 +107,12 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
         IAnneeScolaireRepository serviceAnneesScolaires, IPeriodeNotationRepository servicePeriodesNotation,
         INiveauClasseRepository serviceNiveauxClasses, ITypeEvaluationRepository serviceTypesEvaluation,
         IUtilisateurRepository serviceUtilisateurs, IAppareilRepository serviceAppareils,
-        IStatutEleveRepository serviceStatutsEleves)
+        IStatutEleveRepository serviceStatutsEleves, IStatutEnseignantRepository serviceStatutsEnseignants)
     {
         General = new ParametresGeneralViewModel(serviceEtablissement, serviceTypesEnseignement);
         Academique = new ParametresAcademiqueViewModel(
             serviceEtablissement, serviceAnneesScolaires, servicePeriodesNotation, serviceNiveauxClasses,
-            serviceTypesEvaluation, serviceTypesFilieres, serviceFilieres, serviceStatutsEleves);
+            serviceTypesEvaluation, serviceTypesFilieres, serviceFilieres, serviceStatutsEleves, serviceStatutsEnseignants);
         Frais = new ParametresFraisViewModel(serviceTypesFrais, servicePeriodesFrais, serviceGrillesTarifaires);
         Securite = new ParametresSecuriteViewModel(serviceUtilisateurs, serviceAppareils);
     }

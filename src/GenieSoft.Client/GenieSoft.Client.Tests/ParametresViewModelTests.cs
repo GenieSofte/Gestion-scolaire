@@ -181,6 +181,21 @@ public class ParametresViewModelTests
         }
     }
 
+    private sealed class FakeStatutEnseignantRepository : IStatutEnseignantRepository
+    {
+        public List<StatutEnseignantApiDto> Statuts { get; } = [];
+
+        public Task<IReadOnlyList<StatutEnseignantApiDto>> ObtenirStatutsEnseignantsAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<StatutEnseignantApiDto>>(Statuts.ToList());
+
+        public Task<Guid> CreerStatutEnseignantAsync(CreerStatutEnseignantApiRequest requete, CancellationToken ct)
+        {
+            var dto = new StatutEnseignantApiDto(Guid.NewGuid(), requete.Code, requete.Libelle, Systeme: false);
+            Statuts.Add(dto);
+            return Task.FromResult(dto.Id);
+        }
+    }
+
     private sealed class FakeUtilisateurRepository : IUtilisateurRepository
     {
         public ChangerMotDePasseApiRequest? DerniereDemande { get; private set; }
@@ -309,7 +324,7 @@ public class ParametresViewModelTests
         FakeTypeFiliereRepository typesFil, FakeFiliereRepository filieres, FakeGrilleTarifaireRepository grilles,
         FakeAnneeScolaireRepository annees, FakePeriodeNotationRepository periodes, FakeNiveauClasseRepository niveaux,
         FakeTypeEvaluationRepository typesEval, FakeUtilisateurRepository utilisateurs, FakeAppareilRepository appareils,
-        FakeStatutEleveRepository statuts) CreerViewModel()
+        FakeStatutEleveRepository statuts, FakeStatutEnseignantRepository statutsEns) CreerViewModel()
     {
         var etab = new FakeEtablissementRepository();
         var typesEns = new FakeTypeEnseignementRepository();
@@ -323,12 +338,13 @@ public class ParametresViewModelTests
         var utilisateurs = new FakeUtilisateurRepository();
         var appareils = new FakeAppareilRepository();
         var statuts = new FakeStatutEleveRepository();
+        var statutsEns = new FakeStatutEnseignantRepository();
 
         var vm = new ParametresViewModel(
             etab, typesEns, typesFil, filieres, new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), grilles,
-            annees, periodes, niveaux, typesEval, utilisateurs, appareils, statuts);
+            annees, periodes, niveaux, typesEval, utilisateurs, appareils, statuts, statutsEns);
 
-        return (vm, etab, typesEns, typesFil, filieres, grilles, annees, periodes, niveaux, typesEval, utilisateurs, appareils, statuts);
+        return (vm, etab, typesEns, typesFil, filieres, grilles, annees, periodes, niveaux, typesEval, utilisateurs, appareils, statuts, statutsEns);
     }
 
     private static async Task AttendreAsync(Func<bool> condition)
@@ -366,7 +382,7 @@ public class ParametresViewModelTests
     [Fact]
     public void VoirJournalAudit_demande_la_navigation_vers_lecran_journal_audit()
     {
-        var (vm, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
 
         string? cible = null;
         vm.NavigationDemandee += (_, cle) => cible = cle;
@@ -397,7 +413,7 @@ public class ParametresViewModelTests
     {
         ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
 
-        var (vm, _, _, _, _, _, _, _, niveaux, _, _, _, _) = CreerViewModel();
+        var (vm, _, _, _, _, _, _, _, niveaux, _, _, _, _, _) = CreerViewModel();
         vm.OngletCle = "academique";
         vm.Academique.NouveauNiveauNom = "6ème";
         await vm.Academique.AjouterNiveauClasseCommand.ExecuteAsync(null);

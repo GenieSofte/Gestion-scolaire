@@ -297,7 +297,8 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
             {
                 var ligne = new EnseignantLigne(
                     enseignant.Id, enseignant.Prenom, enseignant.Nom, enseignant.StatutEnseignantId, enseignant.Actif,
-                    enseignant.CodeEnseignant, enseignant.Sexe, enseignant.Telephone, enseignant.Qualification, enseignant.Specialite);
+                    enseignant.CodeEnseignant, enseignant.Sexe, enseignant.Telephone, enseignant.Qualification, enseignant.Specialite,
+                    enseignant.Email, enseignant.MatiereIds);
                 ligne.PropertyChanged += (_, e) =>
                 {
                     if (e.PropertyName == nameof(EnseignantLigne.EstSelectionne)) RecalculerSelection();

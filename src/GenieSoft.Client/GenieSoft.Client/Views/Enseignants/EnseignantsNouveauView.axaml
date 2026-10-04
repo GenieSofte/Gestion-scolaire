@@ -42,11 +42,9 @@
         <TextBlock Grid.Column="0" Classes="small" Text="{Binding StatutFormulaire}" VerticalAlignment="Center" />
         <!-- .form-actionbar-actions (:154). -->
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-          <!-- "Annuler" (:155) cible enseignants.html : inerte, comme le
-               permet explicitement le brief D1 (navigation réelle
-               différée). Désactivé pendant l'envoi, même patron
-               qu'ElevesNouveauView. -->
-          <Button Classes="ghost" Content="Annuler" IsEnabled="{Binding !EstEnvoiEnCours}" />
+          <!-- "Annuler" (:155) : navigue réellement vers la liste des
+               enseignants (2026-10-04), même patron qu'ElevesNouveauView. -->
+          <Button Classes="ghost" Content="Annuler" Command="{Binding AnnulerCommand}" IsEnabled="{Binding !EstEnvoiEnCours}" />
           <Button Classes="primary" Content="Ajouter l'enseignant" Command="{Binding AjouterCommand}"
                   IsEnabled="{Binding !EstEnvoiEnCours}" />
         </StackPanel>
@@ -67,8 +65,10 @@
         </Border.Padding>
         <StackPanel Spacing="{DynamicResource Space4}">
 
-          <!-- .breadcrumb (:79-83). -->
-          <controls:Breadcrumb Items="{Binding FilAriane}" />
+          <!-- .breadcrumb (:79-83). Nommé pour relayer le clic sur
+               "Enseignants" vers RetournerVersListe (code-behind), même
+               patron qu'ElevesNouveauView. -->
+          <controls:Breadcrumb x:Name="FilArianeControle" Items="{Binding FilAriane}" />
 
           <!-- .page-header (:85-90). -->
           <StackPanel Spacing="{DynamicResource Space1}">
@@ -103,34 +103,23 @@
                   <TextBox Text="{Binding Nom}" PlaceholderText="ex. Illiassou" />
                 </controls:Field>
 
-                <!-- Matière principale (:106-124), restaurée : ne correspond
-                     à aucun champ de POST /api/enseignants (l'affectation
-                     d'une matière est un appel Api distinct, pas encore
-                     orchestré — voir le commentaire de tête du ViewModel).
-                     Conservée visible et sélectionnable pour la fidélité de
-                     l'écran, mais chargée depuis les vraies matières de
-                     l'établissement (GET /api/matieres) plutôt que les 10
-                     options en dur de la maquette d'origine, et jamais
-                     envoyée à l'Api. -->
-                <controls:Field Grid.Column="0" Grid.Row="1" Label="Matière principale"
-                                 Help="Sera affectée séparément (à venir) : non envoyée à la création.">
-                  <ComboBox ItemsSource="{Binding MatieresDisponibles}"
-                            SelectedItem="{Binding MatiereSelectionnee}"
-                            PlaceholderText="Sélectionner…"
-                            HorizontalAlignment="Stretch">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate>
-                        <TextBlock Text="{Binding Nom}" />
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
+                <controls:Field Grid.Column="2" Grid.Row="0" Label="Code enseignant" Error="{Binding CodeEnseignantErreur}">
+                  <TextBox Text="{Binding CodeEnseignant}" PlaceholderText="ex. ENS-001" />
+                </controls:Field>
+
+                <!-- Sexe : sélecteur fixe (jamais de texte libre), même
+                     idiome qu'ElevesNouveauViewModel.SexeIndex. -->
+                <controls:Field Grid.Column="3" Grid.Row="0" Label="Sexe">
+                  <ComboBox SelectedIndex="{Binding SexeIndex}" PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="Féminin" />
+                    <ComboBoxItem Content="Masculin" />
                   </ComboBox>
                 </controls:Field>
 
-                <!-- Statut (:125-136) : chargé depuis GET /api/statuts-enseignants
-                     plutôt que les deux ComboBoxItem "Titulaire"/"Vacataire"
-                     en dur de la maquette d'origine, même raisonnement
-                     qu'ElevesNouveauView.StatutSelectionne (Phase C). -->
-                <controls:Field Grid.Column="1" Grid.Row="1" Label="Statut" Error="{Binding StatutErreur}" IsRequired="True">
+                <!-- Statut (:125-136) : chargé depuis GET /api/statuts-enseignants,
+                     configurable par l'établissement via Paramètres > Statuts
+                     des enseignants — jamais deux valeurs figées dans le code. -->
+                <controls:Field Grid.Column="0" Grid.Row="1" Label="Statut" Error="{Binding StatutErreur}" IsRequired="True">
                   <ComboBox ItemsSource="{Binding StatutsDisponibles}"
                             SelectedItem="{Binding StatutSelectionne}"
                             PlaceholderText="Sélectionner…"
@@ -143,19 +132,56 @@
                   </ComboBox>
                 </controls:Field>
 
-                <controls:Field Grid.Column="0" Grid.Row="2" Label="Téléphone">
+                <controls:Field Grid.Column="1" Grid.Row="1" Label="Téléphone" Error="{Binding TelephoneErreur}">
                   <TextBox Text="{Binding Telephone}" PlaceholderText="+227 …" />
                 </controls:Field>
-                <!-- Email, restaurée : CreerEnseignantApiRequest n'a pas de
-                     champ Email (l'entité Enseignant n'en porte pas du tout
-                     côté backend, voir le commentaire de tête du ViewModel).
-                     Conservée visible et saisissable, toujours validée
-                     localement, mais jamais envoyée. -->
-                <controls:Field Grid.Column="1" Grid.Row="2" Label="Email" Error="{Binding EmailErreur}"
-                                 Help="Non transmis à l'Api : l'entité Enseignant n'a pas encore de champ email (à venir).">
+
+                <controls:Field Grid.Column="2" Grid.Row="1" Label="Qualification" Error="{Binding QualificationErreur}">
+                  <TextBox Text="{Binding Qualification}" PlaceholderText="ex. Licence de Lettres Modernes" />
+                </controls:Field>
+
+                <controls:Field Grid.Column="3" Grid.Row="1" Label="Spécialité" Error="{Binding SpecialiteErreur}">
+                  <TextBox Text="{Binding Specialite}" PlaceholderText="ex. Français" />
+                </controls:Field>
+
+                <controls:Field Grid.Column="0" Grid.Row="2" Label="Email" Error="{Binding EmailErreur}">
                   <TextBox Text="{Binding Email}" PlaceholderText="ex. prenom.nom@gmail.com" />
                 </controls:Field>
               </Grid>
+
+              <!-- "Matières enseignées" (2026-10-04) : plusieurs matières
+                   cochables — profil général de l'enseignant, indépendant de
+                   toute classe/année scolaire (remplace le ComboBox à
+                   sélection unique "Matière principale", jamais envoyé à
+                   l'Api). Même idiome qu'UtilisateursNouveauView.Rôles
+                   (ItemsControl+WrapPanel+RoleOption/EstCoche). -->
+              <controls:Field Label="Matières enseignées">
+                <controls:Field.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnMargeHaute}"
+                           ConverterParameter="Space4" />
+                </controls:Field.Margin>
+                <StackPanel>
+                  <StackPanel IsVisible="{Binding EstChargementMatieres}" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <controls:Spinner />
+                    <TextBlock Classes="small" Text="Chargement des matières…" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <ItemsControl IsVisible="{Binding !EstChargementMatieres}" ItemsSource="{Binding MatieresDisponibles}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space5}" LineSpacing="{DynamicResource Space1}" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:MatiereOption">
+                        <CheckBox IsChecked="{Binding EstCoche}">
+                          <TextBlock Classes="small" Text="{Binding Nom}" />
+                        </CheckBox>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </controls:Field>
             </StackPanel>
           </Border>
 

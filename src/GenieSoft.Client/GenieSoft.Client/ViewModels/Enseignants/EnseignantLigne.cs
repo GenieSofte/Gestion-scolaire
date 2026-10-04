@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GenieSoft.Client.Utilitaires;
 
@@ -35,6 +36,13 @@ public partial class EnseignantLigne : ObservableObject
     public string? Qualification { get; }
 
     public string? Specialite { get; }
+
+    public string? Email { get; }
+
+    /// <summary>Matières que cet enseignant est qualifié/affecté à enseigner,
+    /// de façon générale (2026-10-04) — indépendant de toute classe/année
+    /// scolaire, voir le commentaire de tête d'EnseignantMatiere (Domain).</summary>
+    public IReadOnlyList<Guid> MatiereIds { get; }
 
     /// <summary>Nom affiché dans cell-primary-name (enseignants.html:121),
     /// dans l'ordre prénom-nom comme le renvoie l'Api.</summary>
@@ -77,7 +85,8 @@ public partial class EnseignantLigne : ObservableObject
     public EnseignantLigne(
         Guid id, string prenom, string nom, Guid statutEnseignantId, bool actif,
         string? codeEnseignant = null, string? sexe = null, string? telephone = null,
-        string? qualification = null, string? specialite = null)
+        string? qualification = null, string? specialite = null, string? email = null,
+        IReadOnlyList<Guid>? matiereIds = null)
     {
         Id = id;
         Prenom = prenom;
@@ -92,6 +101,8 @@ public partial class EnseignantLigne : ObservableObject
         Telephone = telephone;
         Qualification = qualification;
         Specialite = specialite;
+        Email = email;
+        MatiereIds = matiereIds ?? [];
     }
 
     private static string CalculerInitiales(string prenom, string nom)

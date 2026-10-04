@@ -32,12 +32,14 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     private readonly ITypeFiliereRepository _serviceTypesFilieres;
     private readonly IFiliereRepository _serviceFilieres;
     private readonly IStatutEleveRepository _serviceStatutsEleves;
+    private readonly IStatutEnseignantRepository _serviceStatutsEnseignants;
 
     public ParametresAcademiqueViewModel(
         IEtablissementRepository serviceEtablissement, IAnneeScolaireRepository serviceAnneesScolaires,
         IPeriodeNotationRepository servicePeriodesNotation, INiveauClasseRepository serviceNiveauxClasses,
         ITypeEvaluationRepository serviceTypesEvaluation, ITypeFiliereRepository serviceTypesFilieres,
-        IFiliereRepository serviceFilieres, IStatutEleveRepository serviceStatutsEleves)
+        IFiliereRepository serviceFilieres, IStatutEleveRepository serviceStatutsEleves,
+        IStatutEnseignantRepository serviceStatutsEnseignants)
     {
         _serviceEtablissement = serviceEtablissement;
         _serviceAnneesScolaires = serviceAnneesScolaires;
@@ -47,6 +49,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         _serviceTypesFilieres = serviceTypesFilieres;
         _serviceFilieres = serviceFilieres;
         _serviceStatutsEleves = serviceStatutsEleves;
+        _serviceStatutsEnseignants = serviceStatutsEnseignants;
 
         _ = ChargerParametresAcademiquesEtablissementAsync();
         _ = ChargerFilieresAsync();
@@ -54,6 +57,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         _ = ChargerNiveauxClassesAsync();
         _ = ChargerTypesEvaluationAsync();
         _ = ChargerStatutsElevesAsync();
+        _ = ChargerStatutsEnseignantsAsync();
     }
 
     // ---------- 1. Année scolaire — réel (2026-09-21) ----------
@@ -890,5 +894,85 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
 
         var code = builder.ToString().TrimEnd('_');
         return code.Length > 50 ? code[..50] : code;
+    }
+
+    // ---------- 7. Statuts des enseignants — réel (2026-10-04) ----------
+    //
+    // Même raisonnement que la section 6 (Statuts des élèves) :
+    // StatutsEnseignantsController n'expose que GET et POST, donc cette
+    // carte est lecture seule + ajout uniquement. Pas de CompteCommeActif
+    // ici : contrairement à StatutEleve, StatutEnseignant ne porte que
+    // Code/Libelle/Systeme — Actif/Inactif d'un enseignant est un champ
+    // séparé (Enseignant.Actif, basculé par "Désactiver/Réactiver" dans la
+    // liste), jamais dérivé du statut d'emploi (Vacataire/Permanent/etc.).
+    // Code dérivé automatiquement du libellé, même helper que les statuts
+    // d'élève (GenererCodeDepuisLibelle ci-dessus).
+
+    public ObservableCollection<StatutEnseignantApiDto> StatutsEnseignants { get; } = [];
+
+    [ObservableProperty]
+    public partial string NouveauStatutEnseignantLibelle { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? ErreurStatutEnseignant { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursAjoutStatutEnseignant { get; set; }
+
+    private async Task ChargerStatutsEnseignantsAsync()
+    {
+        try
+        {
+            var statuts = await _serviceStatutsEnseignants.ObtenirStatutsEnseignantsAsync(CancellationToken.None);
+            StatutsEnseignants.Clear();
+            foreach (var statut in statuts) StatutsEnseignants.Add(statut);
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurStatutEnseignant = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurStatutEnseignant = TraducteurErreurs.VersMessageHumain(ex);
+        }
+    }
+
+    [RelayCommand]
+    private async Task AjouterStatutEnseignantAsync()
+    {
+        var libelle = NouveauStatutEnseignantLibelle.Trim();
+        var code = GenererCodeDepuisLibelle(libelle);
+        ErreurStatutEnseignant = string.IsNullOrWhiteSpace(libelle) ? "Le libellé est obligatoire (ex. « Vacataire »)."
+            : libelle.Length > 100 ? "Le libellé ne doit pas dépasser 100 caractères."
+            : code.Length == 0 ? "Ce libellé doit contenir au moins une lettre ou un chiffre."
+            : StatutsEnseignants.Any(s => s.Code == code) ? "Un statut équivalent existe déjà."
+            : null;
+        if (ErreurStatutEnseignant is not null) return;
+
+        EstEnCoursAjoutStatutEnseignant = true;
+        try
+        {
+            var id = await _serviceStatutsEnseignants.CreerStatutEnseignantAsync(
+                new CreerStatutEnseignantApiRequest(code, libelle), CancellationToken.None);
+
+            StatutsEnseignants.Add(new StatutEnseignantApiDto(id, code, libelle, Systeme: false));
+            NouveauStatutEnseignantLibelle = string.Empty;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurStatutEnseignant = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurStatutEnseignant = TraducteurErreurs.VersMessageHumain(ex);
+        }
+        catch (DbUpdateException)
+        {
+            ErreurStatutEnseignant = "Un statut équivalent existe déjà.";
+        }
+        finally
+        {
+            EstEnCoursAjoutStatutEnseignant = false;
+        }
     }
 }

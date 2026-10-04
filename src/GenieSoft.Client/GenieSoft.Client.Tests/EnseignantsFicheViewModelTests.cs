@@ -48,6 +48,8 @@ public class EnseignantsFicheViewModelTests
     {
         public Task<IReadOnlyList<StatutEnseignantApiDto>> ObtenirStatutsEnseignantsAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<StatutEnseignantApiDto>>([]);
+
+        public Task<Guid> CreerStatutEnseignantAsync(CreerStatutEnseignantApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeDocumentEnseignantRepository : IDocumentEnseignantRepository

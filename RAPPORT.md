@@ -4338,3 +4338,98 @@ Précédent/Suivant, remise à la page 1 sur changement de recherche), export CS
 (préexistant, sans rapport). Domain.Tests/Application.Tests non concernés : chantier entièrement
 côté client, aucun fichier serveur touché.
 
+## 41. Audit "Ajouter un enseignant" : Email et matières enseignées rendus réels (nouvelle capacité serveur), validation vivante, nouvel écran "Statuts des enseignants" (2026-10-04)
+
+**Demande** : même audit/recommandation que §40, sur `EnseignantsNouveauView`. Constat initial :
+"Matière principale" (ComboBox à sélection unique) et "Email" étaient visibles et validés
+localement mais **jamais envoyés** à l'Api (aucun champ correspondant n'existe côté serveur pour
+Email ; Matière est un concept classe+année scolaire distinct — `AffectationEnseignant` — jamais
+orchestré depuis cet écran). Recommandation initiale de l'équipe : les retirer plutôt que de
+garder des champs-pièges.
+
+**L'utilisateur a refusé ce retrait** : il a besoin des deux, avec une précision déterminante —
+"Matière" doit permettre de cocher **plusieurs** matières qu'un enseignant enseigne (un profil
+général, pas une affectation classe+année), et "Statut" doit distinguer Vacataire/Permanent. Ce
+n'était donc plus un simple câblage d'UI existante : **aucun des deux concepts n'existait dans le
+modèle de données** avant cette revue — chantier serveur + client de bout en bout.
+
+**Construit, serveur (Domain → Api)** :
+- **`Enseignant.Email`** (Domain) : nouvelle colonne, ≤150 caractères, validée aussi par
+  `CreerEnseignantValidator`/`ModifierEnseignantValidator` (`EmailAddress()`, même convention que
+  `ModifierIdentiteEtablissementValidator.Email`).
+- **`EnseignantMatiere`** (nouvelle entité Domain, nouvelle table) : liaison Enseignant↔Matière,
+  profil général **indépendant de toute classe/année scolaire** — distincte de
+  `AffectationEnseignant` (qui reste classe+année scopée, pour l'emploi du temps). Index unique
+  `(EnseignantId, MatiereId)`. `IEnseignantMatiereRepository`/`EfEnseignantMatiereRepository`,
+  enregistrée dans `EntitesSynchronisables` (sync générique bout-en-bout dès cette revue, pas
+  oubliée).
+- `CreerEnseignantCommand`/`ModifierEnseignantCommand` (+ Handlers + Validators) acceptent
+  désormais `Email` et `MatiereIds`. Sémantique `ModifierEnseignantCommand.MatiereIds` :
+  **`null` = inchangé**, une liste non nulle (même vide) **remplace intégralement** l'ensemble
+  existant — sémantique attendue d'un sélecteur à cases à cocher, pas d'un ajout incrémental.
+  Chaque MatiereId est vérifié contre les matières réelles de l'établissement
+  (`RessourceReferenceeIntrouvableException` sinon).
+- `EnseignantDto`/`ObtenirEnseignantsHandler` renvoient désormais `Email` et `MatiereIds` (groupés
+  par enseignant en une seule requête, pas de N+1).
+- **Index unique `(EtablissementId, Code)` ajouté sur `StatutEnseignant`** (manquait, contrairement
+  à `StatutEleve` qui l'avait reçu au §39.19) : seule vraie protection contre un doublon de code
+  sous écritures concurrentes — nécessaire puisque cette revue construit justement le premier écran
+  capable de créer des statuts d'enseignant.
+- Migrations (Postgres et SQLite client, même modèle partagé) :
+  `AjoutEmailEnseignantEnseignantMatiereEtIndexStatutEnseignant`.
+
+**Construit, client** :
+- `EnseignantsNouveauViewModel` réécrit : "Matière principale" (ComboBox unique) → "Matières
+  enseignées" (cases à cocher, `MatiereOption`/`EstCoche`, même idiome que les rôles
+  d'utilisateur) ; Email réellement envoyé ; **validation vivante** sur tous les champs (recalculée
+  à chaque frappe via `On<Champ>Changed`, pas seulement au clic sur "Ajouter", contrairement à
+  l'ancien comportement) ; bornes alignées sur le serveur (Prénom/Nom ≤100, Code ≤50, Téléphone
+  ≤30, Qualification/Spécialité ≤100, Email ≤150) ; **Code enseignant, Sexe (sélecteur fixe
+  Féminin/Masculin — jamais de texte libre, même idiome qu'ElevesNouveauViewModel.SexeIndex),
+  Qualification et Spécialité ajoutés** (le serveur les acceptait déjà à la création, mais aucun
+  champ ne les saisissait, obligeant un détour par "Modifier" juste après) ; "Annuler" navigue
+  réellement vers la liste (`IDemandeNavigation`, fil d'Ariane cliquable, même patron
+  qu'`ElevesNouveauViewModel`) ; message de succès personnalisé ("*Prénom Nom* ajouté avec
+  succès.", même patron que §39.15).
+- `ModifierEnseignantViewModel` : round-trip Email/MatiereIds **inchangés** (cette modale n'édite
+  encore ni l'un ni l'autre — `MatiereIds: null` signale explicitement "ne pas toucher" au handler)
+  pour ne jamais les écraser silencieusement en modifiant juste le profil de base.
+- **Nouvel écran "Statuts des enseignants"** dans Paramètres > Académique (même gabarit que
+  "Statuts des élèves", §39.19 — lecture seule + ajout uniquement, code dérivé automatiquement du
+  libellé) : c'était la pièce manquante pour que le ComboBox "Statut" de "Nouvel enseignant" ne
+  soit plus perpétuellement vide — jusqu'ici, aucune UI ne permettait de créer "Vacataire",
+  "Permanent" ou tout autre statut d'enseignant. `IStatutEnseignantRepository.CreerStatutEnseignantAsync`
+  ajoutée (HTTP + locale).
+- `ServiceEnseignantsLocal`/`ServiceStatutsEnseignantsLocal` : chemin local-first (SQLite) complet
+  pour les deux nouvelles capacités — jamais seulement le chemin HTTP, même discipline que
+  §39.18/§39.19 (où l'oubli du chemin local avait déjà causé un bug réel).
+
+**Tests** : 0 test n'existait avant cette revue pour `EnseignantsNouveauViewModel`,
+`ModifierEnseignantHandler`, `ObtenirEnseignantsHandler`, `EnseignantMatiere`,
+`ServiceStatutsEnseignantsLocal` — ~35 tests ajoutés au total (Domain : constructeur/Modifier
+Enseignant + Email, EnseignantMatiere ; Application : CreerEnseignantHandler/ModifierEnseignant
+Handler avec matières valides/invalides/remplacement/liste vide, ObtenirEnseignantsHandler
+regroupe les matières ; Client : EnseignantsNouveauViewModelTests — validation vivante, bornes,
+Email+matières réellement envoyés, Annuler ; ParametresAcademiqueViewModelTests — dérivation du
+code, libellé vide, doublon ; ServiceStatutsEnseignantsLocalTests — création + doublon rejeté par
+l'index unique).
+
+**Résultat des suites complètes (régression)** : Domain.Tests 641/641, Application.Tests 360/360,
+Persistence.Commun.Tests 3/3, Infrastructure.Tests 47/47, Api.Tests 69/69, Client.Data.Tests
+177/177, Client.Tests 656/657 (1 ignoré) — sept suites, zéro échec.
+
+**Correctif post-implémentation (avant commit)** : la régression a d'abord révélé 33 échecs dans
+`GenieSoft.Client.Data.Tests`, tous dans `GenieSoftLocalDbContextMigrationTests`. Cause : contrairement
+à `GenieSoftDbContext` (serveur, Postgres) qui applique ses configurations via
+`ApplyConfigurationsFromAssembly` (automatique), `GenieSoftLocalDbContext` (client, SQLite) les
+applique une à une via des lignes explicites `ApplyConfiguration(new XxxConfiguration())` —
+`EnseignantMatiereConfiguration` n'y avait pas été ajoutée. EF Core ne lève aucune erreur de
+compilation dans ce cas : il retombe silencieusement sur ses conventions par défaut (mauvais nom de
+table, aucune FK/index). Par ailleurs, la migration SQLite avait été régénérée sous un nom
+descriptif au lieu du nom `InitialCreate` unique exigé par convention sur ce projet (migrations
+SQLite client toujours squashées en un seul fichier, contrairement aux migrations Postgres serveur
+qui s'accumulent). Les deux points corrigés : ligne `ApplyConfiguration` ajoutée, migration
+régénérée proprement (`migrations remove` puis `migrations add InitialCreate`) et vérifiée par
+inspection du DDL généré (table `enseignant_matiere` avec ses 3 FK et ses 3 index, colonne `email`
+sur `enseignant`).
+
