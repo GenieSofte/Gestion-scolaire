@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -32,8 +33,17 @@ public enum FiltreStatutEnseignant { Tous, Actifs, Inactifs }
 /// et le changement de statut actif/inactif (PUT /api/enseignants/{id}/statut,
 /// confirmé via ServiceModal.ConfirmerAsync).
 ///
-/// Recherche, tri de colonne et pagination restent VISUELS SEULEMENT : aucun
-/// endpoint ne les prend en charge encore.
+/// Revue d'équipe du 2026-10-04 qui rend réels les 4 derniers éléments
+/// disclosés comme inertes — tous résolus côté client uniquement, sans
+/// aucun endpoint nouveau (la liste complète est déjà en mémoire,
+/// offline-first), même patron qu'ElevesListeViewModel (RAPPORT.md §39.17) :
+/// - Recherche (<see cref="TermeRecherche"/>) : filtre réel sur
+///   nom/code/spécialité, insensible à la casse.
+/// - Tri de la colonne "Enseignant" (<see cref="TrierParNomCommand"/>).
+/// - Pagination réelle de <see cref="LignesAffichees"/> (20 lignes/page,
+///   <see cref="PageActuelle"/>/<see cref="NombreDePages"/>).
+/// - "Exporter" (barre de sélection groupée) : CSV réel des lignes cochées
+///   (voir <see cref="ConstruireExportCsv"/>).
 /// </summary>
 public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -54,8 +64,65 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     [ObservableProperty]
     public partial FiltreStatutEnseignant FiltreStatut { get; set; } = FiltreStatutEnseignant.Tous;
 
-    partial void OnFiltreStatutChanged(FiltreStatutEnseignant value) => AppliquerFiltre();
+    partial void OnFiltreStatutChanged(FiltreStatutEnseignant value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltre();
+    }
 
+    /// <summary>Taille de page de <see cref="LignesAffichees"/> (2026-10-04) :
+    /// la liste complète est déjà chargée en mémoire (offline-first), paginer
+    /// n'est qu'une découpe locale.</summary>
+    private const int TaillePage = 20;
+
+    /// <summary>Page courante de <see cref="LignesAffichees"/> (1-based).
+    /// Recalculée/bornée par <see cref="AppliquerFiltre"/> à chaque
+    /// changement de filtre/recherche/tri pour ne jamais pointer au-delà du
+    /// nouveau total.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PagePrecedenteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteCommand))]
+    public partial int PageActuelle { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteCommand))]
+    public partial int NombreDePages { get; set; } = 1;
+
+    /// <summary>Sens du tri de la colonne "Enseignant" (<see cref="TrierParNomCommand"/>).
+    /// Seule colonne de contenu ordonnable (Statut est un indicateur, pas une
+    /// donnée triable), même raisonnement qu'ElevesListeViewModel.</summary>
+    [ObservableProperty]
+    public partial bool TriDescendant { get; set; }
+
+    [RelayCommand]
+    private void TrierParNom()
+    {
+        TriDescendant = !TriDescendant;
+        PageActuelle = 1;
+        AppliquerFiltre();
+    }
+
+    [RelayCommand(CanExecute = nameof(PeutPagePrecedente))]
+    private void PagePrecedente()
+    {
+        PageActuelle--;
+        AppliquerFiltre();
+    }
+
+    private bool PeutPagePrecedente() => PageActuelle > 1;
+
+    [RelayCommand(CanExecute = nameof(PeutPageSuivante))]
+    private void PageSuivante()
+    {
+        PageActuelle++;
+        AppliquerFiltre();
+    }
+
+    private bool PeutPageSuivante() => PageActuelle < NombreDePages;
+
+    /// <summary>Filtre (statut/recherche), trie, puis pagine — reconstruit
+    /// <see cref="LignesAffichees"/> (la page courante) et les textes de
+    /// compteur.</summary>
     private void AppliquerFiltre()
     {
         var visibles = FiltreStatut switch
@@ -65,8 +132,32 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
             _ => Lignes.AsEnumerable(),
         };
 
+        if (!string.IsNullOrWhiteSpace(TermeRecherche))
+        {
+            visibles = visibles.Where(l =>
+                l.Nom.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase) ||
+                (l.CodeEnseignant is not null && l.CodeEnseignant.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase)) ||
+                (l.Specialite is not null && l.Specialite.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        visibles = TriDescendant
+            ? visibles.OrderByDescending(l => l.Nom, StringComparer.OrdinalIgnoreCase)
+            : visibles.OrderBy(l => l.Nom, StringComparer.OrdinalIgnoreCase);
+
+        var visiblesListe = visibles.ToList();
+        var total = visiblesListe.Count;
+        NombreDePages = Math.Max(1, (int)Math.Ceiling(total / (double)TaillePage));
+        if (PageActuelle > NombreDePages) PageActuelle = NombreDePages;
+        if (PageActuelle < 1) PageActuelle = 1;
+
         LignesAffichees.Clear();
-        foreach (var ligne in visibles) LignesAffichees.Add(ligne);
+        foreach (var ligne in visiblesListe.Skip((PageActuelle - 1) * TaillePage).Take(TaillePage))
+            LignesAffichees.Add(ligne);
+
+        TexteToolbar = $"{total} sur {Lignes.Count}";
+        TexteAffichage = total == 0
+            ? "Aucun enseignant"
+            : $"Affichage de {(PageActuelle - 1) * TaillePage + 1} à {Math.Min(PageActuelle * TaillePage, total)} sur {total} enseignant(s)";
     }
 
     /// <summary>Ligne sélectionnée dans la ListBox (TwoWay sur
@@ -116,12 +207,20 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     /// <summary>Vrai quand le chargement a échoué — condition d'affichage du message d'erreur.</summary>
     public bool AErreur => ErreurChargement is not null;
 
-    /// <summary>Champ de recherche de la barre d'outils (enseignants.html:92,
-    /// data-table-search) : lié pour que la saisie fonctionne comme un champ
-    /// de texte ordinaire, mais ne filtre aucune ligne (aucun endpoint de
-    /// recherche encore).</summary>
+    /// <summary>Champ de recherche de la barre d'outils : filtre
+    /// <see cref="LignesAffichees"/> par nom/prénom (<see cref="EnseignantLigne.Nom"/>),
+    /// code enseignant ou spécialité, insensible à la casse — pas d'aller-retour
+    /// Api, <see cref="Lignes"/> est déjà chargée en entier (2026-10-04, corrige
+    /// l'audit : la saisie fonctionnait déjà comme un champ de texte ordinaire,
+    /// mais ne filtrait jamais rien).</summary>
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
+
+    partial void OnTermeRechercheChanged(string value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltre();
+    }
 
     /// <summary>Nombre de lignes actuellement cochées. Recalculé par
     /// <see cref="RecalculerSelection"/> à chaque changement de
@@ -223,6 +322,10 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
         }
     }
 
+    /// <summary>TexteToolbar/TexteAffichage ne sont PLUS calculés ici depuis
+    /// le 2026-10-04 : ils dépendent désormais du total filtré/paginé,
+    /// recalculé par AppliquerFiltre (toujours appelée juste après cette
+    /// méthode).</summary>
     private void MettreAJourTextesCompteur()
     {
         var n = Lignes.Count;
@@ -232,8 +335,6 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
             1 => "1 enseignant",
             _ => $"{n} enseignants",
         };
-        TexteToolbar = $"{n} sur {n}";
-        TexteAffichage = n == 0 ? "Aucun enseignant" : $"Affichage de 1 à {n} sur {n} enseignants";
     }
 
     private void RecalculerSelection()
@@ -251,6 +352,38 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     {
         foreach (var ligne in Lignes) ligne.EstSelectionne = false;
     }
+
+    /// <summary>"Exporter" (barre de sélection groupée, 2026-10-04) :
+    /// construit un vrai CSV des lignes cochées — même séparation
+    /// ViewModel/code-behind qu'ElevesListeViewModel/ElevesListeView (le
+    /// sélecteur de fichiers du système n'a rien à faire ici). Champs échappés
+    /// s'ils contiennent ';'/'"'/un retour à la ligne.</summary>
+    public (string NomFichier, byte[] Contenu) ConstruireExportCsv()
+    {
+        var selection = Lignes.Where(l => l.EstSelectionne).ToList();
+        var builder = new StringBuilder();
+        builder.AppendLine("Nom;Prenom;Code;Sexe;Telephone;Qualification;Specialite;Statut");
+        foreach (var ligne in selection)
+        {
+            builder.AppendLine(string.Join(';',
+                ChamperCsv(ligne.NomFamille),
+                ChamperCsv(ligne.Prenom),
+                ChamperCsv(ligne.CodeEnseignant ?? string.Empty),
+                ChamperCsv(ligne.Sexe ?? string.Empty),
+                ChamperCsv(ligne.Telephone ?? string.Empty),
+                ChamperCsv(ligne.Qualification ?? string.Empty),
+                ChamperCsv(ligne.Specialite ?? string.Empty),
+                ligne.StatutLibelle));
+        }
+
+        var nomFichier = $"enseignants-{DateTime.Today:yyyy-MM-dd}.csv";
+        return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+    }
+
+    private static string ChamperCsv(string valeur) =>
+        valeur.Contains(';') || valeur.Contains('"') || valeur.Contains('\n')
+            ? $"\"{valeur.Replace("\"", "\"\"")}\""
+            : valeur;
 
     /// <inheritdoc />
     public event EventHandler<string>? NavigationDemandee;

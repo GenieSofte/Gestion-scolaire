@@ -4287,3 +4287,54 @@ fichier de test) — 6 tests ajoutés :
 
 - `GenieSoft.Client.Tests` : 638/639, 1 ignoré (préexistant, sans rapport).
 
+## 40. Audit "Interface Liste des enseignants" : les 4 derniers éléments inertes rendus réels (2026-10-04)
+
+**Demande** : même audit/recommandation que §39.17, cette fois sur `EnseignantsListeView` —
+l'utilisateur a demandé de citer tout ce qui n'est pas dynamique/fonctionnel (boutons, champs,
+tout), puis une recommandation d'équipe pluridisciplinaire pour les rendre réels.
+
+**Constat de l'audit** (confirmé par le commentaire de tête d'`EnseignantsListeViewModel`
+lui-même, qui disait explicitement "Recherche, tri de colonne et pagination restent VISUELS
+SEULEMENT") :
+1. Champ "Rechercher un enseignant, une matière…" : la saisie fonctionnait comme un champ de texte
+   ordinaire mais ne filtrait aucune ligne — et le placeholder promettait une recherche par
+   "matière", un champ qui n'existe même pas sur `EnseignantLigne`.
+2. Chevron de tri sur l'en-tête de colonne "Enseignant" : purement décoratif, toujours figé en
+   "chevron-up", aucun tri réel.
+3. Pagination : entièrement statique — "Page précédente" `IsEnabled="False"` codé en dur, boutons
+   "1"/"2"/"3"/"4" avec un `Content` fixe sans liaison, "Page suivante" sans `Command`.
+4. Bouton "Exporter" (barre de sélection groupée) : aucune `Command`, clic sans effet.
+
+Tout le reste de l'écran était déjà réel (filtre segmenté Tous/Actifs/Inactifs, sélection groupée,
+"Nouvel enseignant", "Modifier" avec validation par champ, "Emploi du temps", "Désactiver/Réactiver"
+avec confirmation, modale d'aperçu au clic sur une ligne) — aucun nouveau champ de saisie formulaire
+n'était en jeu ici, donc aucune nouvelle validation/aucun nouveau message succès-échec à construire :
+ces 4 points sont de la pure mécanique d'affichage (recherche/tri/pagination/export), pas des
+formulaires.
+
+**Décisions d'équipe, chacune 100 % côté client** (la liste complète est déjà chargée en mémoire,
+offline-first), même patron qu'`ElevesListeViewModel` (§39.17) :
+1. **Recherche réelle** : filtre insensible à la casse sur nom complet, code enseignant et
+   spécialité ; placeholder corrigé en "Rechercher un enseignant, un code, une spécialité…" pour ne
+   plus promettre un champ "matière" inexistant.
+2. **Tri réel** de la colonne "Enseignant" (`TrierParNomCommand`, bascule `TriDescendant`, le
+   chevron change réellement de sens).
+3. **Pagination réelle** de `LignesAffichees` (20 lignes/page, `PageActuelle`/`NombreDePages`) —
+   "Page X sur N" avec Précédent/Suivant remplace les 4 boutons numérotés muets.
+4. **"Exporter" réel** (barre de sélection groupée) : CSV des enseignants cochés
+   (`EnseignantsListeViewModel.ConstruireExportCsv` — Nom, Prénom, Code, Sexe, Téléphone,
+   Qualification, Spécialité, Statut), champs échappés si `;`/`"`/retour à la ligne, sélecteur de
+   fichier dans le code-behind de la vue (`EnseignantsListeView.SurClicExporter`), jamais dans le
+   ViewModel.
+
+**Tests** : aucune couverture n'existait pour ces 4 comportements avant cette revue — 12 tests
+ajoutés (`EnseignantsListeViewModelOperationsTests`, nouveau fichier) : recherche (filtre par
+nom/code/spécialité), tri (ordre + chevron), pagination (découpage, bornes des commandes
+Précédent/Suivant, remise à la page 1 sur changement de recherche), export CSV (sélection seule +
+échappement des champs sensibles).
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` 643/644 réussis (hors
+`PerformanceListeTests`, flake d'environnement préexistant déjà documenté au §39.17), 1 ignoré
+(préexistant, sans rapport). Domain.Tests/Application.Tests non concernés : chantier entièrement
+côté client, aucun fichier serveur touché.
+

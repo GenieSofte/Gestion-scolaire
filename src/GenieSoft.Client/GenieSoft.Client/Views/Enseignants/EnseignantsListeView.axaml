@@ -122,7 +122,7 @@
           </Grid.Margin>
 
           <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
-            <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher un enseignant, une matière…">
+            <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher un enseignant, un code, une spécialité…">
               <TextBox.Padding>
                 <Binding RelativeSource="{RelativeSource Self}"
                          Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
@@ -213,17 +213,20 @@
                 <CheckBox Grid.Column="0" MinHeight="0" HorizontalAlignment="Center" VerticalAlignment="Center"
                           IsChecked="{Binding ToutSelectionne}" />
 
-                <!-- Enseignant : tri visuel actif, chevron-up en
-                     Sage600Brush — aucun vrai tri derrière. -->
-                <Border Grid.Column="1" VerticalAlignment="Center">
-                  <Border.Padding>
+                <!-- Enseignant : tri réel (2026-10-04) — le chevron change de
+                     sens avec TriDescendant au lieu d'être toujours
+                     "chevron-up", même patron qu'ElevesListeView. -->
+                <Button Grid.Column="1" Classes="ghost" HorizontalContentAlignment="Left"
+                        Command="{Binding TrierParNomCommand}">
+                  <Button.Padding>
                     <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
+                  </Button.Padding>
                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
                     <TextBlock Text="Enseignant" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                    <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
+                    <controls:Icon Data="{DynamicResource IconChevronUp}" IsVisible="{Binding !TriDescendant}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
+                    <controls:Icon Data="{DynamicResource IconChevronDown}" IsVisible="{Binding TriDescendant}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
                   </StackPanel>
-                </Border>
+                </Button>
 
                 <Border Grid.Column="2" VerticalAlignment="Center">
                   <Border.Padding>
@@ -361,10 +364,11 @@
           </StackPanel>
         </Border>
 
-        <!-- .pagination (enseignants.html:311-321). Statique, 4 pages (pas
-             d'ellipse ni de dernière page isolée, contrairement à
-             ElevesListeView qui en affiche 86) : le HTML source ne pose que
-             4 boutons de page ici. -->
+        <!-- .pagination (enseignants.html:311-321). Réelle depuis le
+             2026-10-04 : découpe en mémoire de LignesAffichees (la liste
+             complète est déjà chargée, offline-first), 20 lignes/page.
+             "Page X sur N" plutôt que les 4 boutons numérotés d'origine,
+             muets — même décision qu'ElevesListeView (RAPPORT.md §39.17). -->
         <Grid ColumnDefinitions="*,Auto">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
@@ -373,19 +377,19 @@
           </Grid.Margin>
           <TextBlock Grid.Column="0" Classes="small" VerticalAlignment="Center"
                      Text="{Binding TexteAffichage}" />
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-            <Button Classes="ghost icon sm" IsEnabled="False" ToolTip.Tip="Page précédente">
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <Button Classes="ghost icon sm" Command="{Binding PagePrecedenteCommand}" ToolTip.Tip="Page précédente">
               <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
             </Button>
-            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}"
-                    Background="{DynamicResource SageTintBrush}"
-                    Foreground="{DynamicResource Sage700Brush}"
-                    FontWeight="{DynamicResource WeightSemibold}"
-                    Content="1" />
-            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}" Content="2" />
-            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}" Content="3" />
-            <Button Classes="ghost sm" MinWidth="{DynamicResource ControlHSm}" Content="4" />
-            <Button Classes="ghost icon sm" ToolTip.Tip="Page suivante">
+            <TextBlock Classes="small" VerticalAlignment="Center">
+              <TextBlock.Text>
+                <MultiBinding StringFormat="Page {0} sur {1}">
+                  <Binding Path="PageActuelle" />
+                  <Binding Path="NombreDePages" />
+                </MultiBinding>
+              </TextBlock.Text>
+            </TextBlock>
+            <Button Classes="ghost icon sm" Command="{Binding PageSuivanteCommand}" ToolTip.Tip="Page suivante">
               <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
             </Button>
           </StackPanel>
@@ -417,9 +421,9 @@
                        FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
                        VerticalAlignment="Center" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <!-- Exporter : inerte, comme le permet explicitement le brief
-                   (aucun écran d'export n'existe encore côté Avalonia). -->
-              <Button Classes="sm">
+              <!-- Exporter : CSV réel des lignes cochées (2026-10-04), même
+                   séparation ViewModel/code-behind qu'ElevesListeView. -->
+              <Button Classes="sm" Click="SurClicExporter">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Exporter" />
