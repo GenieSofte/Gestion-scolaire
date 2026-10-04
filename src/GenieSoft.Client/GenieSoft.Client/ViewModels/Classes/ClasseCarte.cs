@@ -1,4 +1,5 @@
 using System;
+using CommunityToolkit.Mvvm.ComponentModel;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.Utilitaires;
 
@@ -28,25 +29,55 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// - Salle : Classe porte désormais un champ Salle réel (migration
 ///   AjoutSalleClasseEtPermissionModification, 2026-09-20) — plus une donnée
 ///   manquante, comme documenté avant ce jour.
+///
+/// Converti de record positionnel en classe observable le 2026-10-04
+/// (RAPPORT.md §43) pour porter <see cref="EstSelectionne"/> — la sélection
+/// groupée (Exporter) a besoin d'un état mutable par carte, impossible sur un
+/// record immuable. Mêmes propriétés publiques qu'avant (même ordre, mêmes
+/// types) : aucun site d'appel existant n'a besoin de changer.
 /// </summary>
-/// <param name="Id">Identifiant de la classe.</param>
-/// <param name="Nom">Nom de la classe (class-card-title, ex. "6ème A").</param>
-/// <param name="Cycle">Cycle pédagogique — conservé pour préremplir la modale "Modifier une classe".</param>
-/// <param name="TypeEnseignement">Type d'enseignement (général/professionnel).</param>
-/// <param name="Capacite">Capacité maximale, si renseignée.</param>
-/// <param name="Salle">Salle habituelle de la classe, si renseignée.</param>
-/// <param name="NiveauClasseId">Niveau de la classe — résolu par ClassesFicheViewModel pour l'affichage réel (2026-09-30, corrige un niveau figé en dur).</param>
-/// <param name="AnneeScolaireId">Année scolaire de la classe — nécessaire pour créer une affectation de titulaire (AffectationEnseignant l'exige).</param>
-/// <param name="TitulaireEnseignantId">Identifiant de l'enseignant professeur principal, ou null si aucun.</param>
-/// <param name="TitulaireNom">Nom complet du professeur principal de la classe, ou null si aucune affectation ProfesseurPrincipal=true n'existe pour elle.</param>
-/// <param name="TitulaireMatiereId">Identifiant de la matière enseignée par le titulaire, ou null si TitulaireNom est null.</param>
-/// <param name="TitulaireMatiere">Nom de la matière enseignée par le titulaire, ou null si TitulaireNom est null.</param>
-/// <param name="EffectifActuel">Nombre d'élèves actuellement inscrits dans la classe (toute inscription confondue, provisoire ou définitive).</param>
-public sealed record ClasseCarte(
-    Guid Id, string Nom, CycleApi Cycle, TypeEnseignementApi TypeEnseignement, int? Capacite, string? Salle,
-    Guid NiveauClasseId, Guid AnneeScolaireId, Guid? TitulaireEnseignantId, string? TitulaireNom, Guid? TitulaireMatiereId,
-    string? TitulaireMatiere, int EffectifActuel)
+public sealed partial class ClasseCarte : ObservableObject
 {
+    public Guid Id { get; }
+    public string Nom { get; }
+    public CycleApi Cycle { get; }
+    public TypeEnseignementApi TypeEnseignement { get; }
+    public int? Capacite { get; }
+    public string? Salle { get; }
+    public Guid NiveauClasseId { get; }
+    public Guid AnneeScolaireId { get; }
+    public Guid? TitulaireEnseignantId { get; }
+    public string? TitulaireNom { get; }
+    public Guid? TitulaireMatiereId { get; }
+    public string? TitulaireMatiere { get; }
+    public int EffectifActuel { get; }
+
+    /// <summary>Case à cocher de la carte (2026-10-04, barre de sélection
+    /// groupée/Exporter) — même idiome qu'EleveLigne.EstSelectionne/
+    /// EnseignantLigne.EstSelectionne.</summary>
+    [ObservableProperty]
+    public partial bool EstSelectionne { get; set; }
+
+    public ClasseCarte(
+        Guid id, string nom, CycleApi cycle, TypeEnseignementApi typeEnseignement, int? capacite, string? salle,
+        Guid niveauClasseId, Guid anneeScolaireId, Guid? titulaireEnseignantId, string? titulaireNom, Guid? titulaireMatiereId,
+        string? titulaireMatiere, int effectifActuel)
+    {
+        Id = id;
+        Nom = nom;
+        Cycle = cycle;
+        TypeEnseignement = typeEnseignement;
+        Capacite = capacite;
+        Salle = salle;
+        NiveauClasseId = niveauClasseId;
+        AnneeScolaireId = anneeScolaireId;
+        TitulaireEnseignantId = titulaireEnseignantId;
+        TitulaireNom = titulaireNom;
+        TitulaireMatiereId = titulaireMatiereId;
+        TitulaireMatiere = titulaireMatiere;
+        EffectifActuel = effectifActuel;
+    }
+
     public string TypeEnseignementLibelle => TypeEnseignement switch
     {
         TypeEnseignementApi.General => "Général",

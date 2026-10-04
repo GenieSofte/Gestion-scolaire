@@ -4501,3 +4501,45 @@ DeCinqCentsLignesEstRapide` (sonde de rendu virtualisé ListBox, 500 lignes synt
 de l'environnement du moment, reproductible même isolé, aucun lien avec Enseignants/Elèves ni avec
 aucun fichier touché par ce chantier.
 
+## 43. Audit "Interface Liste des classes" : recherche, tri, sélection + Exporter, message de succès (2026-10-04)
+
+**Demande** : même audit/recommandation que §39.17 (Élèves) et §40 (Enseignants), sur
+`ClassesListeView`. Constat : contrairement à ces deux écrans (déjà mis à niveau),
+`ClassesListeViewModel` n'avait jamais reçu cette passe — recherche liée mais non filtrante
+(confirmé par son propre commentaire de tête), aucun tri, **aucune sélection/export du tout**
+(fonctionnalité absente, pas seulement désactivée), et "Modifier" rechargeait la liste
+silencieusement. "Dupliquer 2025-2026" (bouton sans aucune commande) a été examiné puis
+**délibérément conservé en l'état** sur demande explicite : dupliquer la structure d'une année
+scolaire vers une autre suppose un système d'années scolaires de premier plan qui n'existe pas
+encore — chantier futur dédié "Gestion des années scolaires", hors périmètre de cette revue.
+
+**Construit, client uniquement** (zéro changement serveur : les 5 appels Api de
+`ChargerClassesAsync` chargent déjà tout en mémoire, offline-first) :
+- **`ClasseCarte` converti de record positionnel en classe observable** (`ObservableObject`) pour
+  porter `EstSelectionne` — un record immuable ne peut pas porter d'état de case à cocher mutable.
+  Mêmes propriétés publiques, même ordre, aucun site d'appel existant à changer.
+- **Recherche réelle** : filtre sur nom/salle/titulaire, insensible à la casse, appliqué dans les 3
+  groupes (Primaire/Collège/Lycée) à chaque frappe, sans aller-retour Api.
+- **Tri réel** : alphabétique par nom au sein de chaque cycle, un seul bouton bascule
+  ascendant/descendant (chevron qui change de sens, même idiome qu'Enseignants/Élèves).
+- **Sélection + "Exporter"** : case à cocher sur chaque carte, barre de sélection groupée identique
+  à Élèves/Enseignants, CSV réel (Nom, Cycle, Type d'enseignement, Capacité, Salle, Titulaire,
+  Effectif) des cartes cochées uniquement.
+- **Message de succès après "Modifier"** : nouvelle bannière `MessageConfirmation`
+  ("*Nom* a été modifiée avec succès."), même mécanisme qu'Enseignants (§42) — jusqu'alors la
+  liste se rechargeait silencieusement.
+
+**Non traité dans cette revue, délibérément** : la rigueur de la modale "Modifier une classe"
+(validation vivante, bornes locales, formulaire verrouillé pendant l'envoi, message d'erreur
+contextualisé — même audit que §42 sur Enseignants) reste pour une passe dédiée séparée, même
+séquencement que le chantier Enseignants (liste d'abord, modale ensuite).
+
+**Tests** : 0 test n'existait pour ces capacités avant cette revue — 6 tests ajoutés
+(`ClassesListeViewModelOperationsTests`) : recherche filtre réellement, tri inverse l'ordre,
+sélection met à jour le compteur/la barre, "Annuler" décoche tout, export CSV ne contient que les
+cartes cochées, la sélection survit à un cycle filtre/vidage filtre.
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` 675/676 (1 ignoré),
+zéro échec. Zéro changement serveur : Domain.Tests/Application.Tests/Persistence.Commun.Tests/
+Infrastructure.Tests/Api.Tests/Client.Data.Tests non affectés.
+

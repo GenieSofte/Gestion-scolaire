@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -22,15 +23,6 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// transcription) : un groupe vide reste caché plutôt que d'afficher un
 /// titre de section au-dessus d'une grille vide.
 ///
-/// Recherche (classes.html:89-92) non fonctionnelle, comme les listes
-/// Élèves/Enseignants : TermeRecherche reste liée pour que la saisie
-/// fonctionne comme un champ de texte ordinaire, sans filtrer aucune carte —
-/// dans classes.html, le filtrage est exécuté par un script inline propre à
-/// cet écran (:489-513), hors périmètre de la transcription Avalonia. Le
-/// menu "…" et le bouton "Voir la classe" de chaque carte (purement locaux,
-/// jamais liés à une donnée réelle même avant ce câblage) restent eux aussi
-/// affichés dans la vue — voir ClassesListeView.axaml.
-///
 /// Retravaillé le 2026-09-20 pour aligner cet écran sur le patron déjà
 /// validé d'ElevesListeViewModel/EnseignantsListeViewModel : cliquer une
 /// carte (voir ClassesListeView.axaml.cs, SurClicCarte — un ItemsControl n'a
@@ -47,6 +39,25 @@ namespace GenieSoft.Client.ViewModels.Classes;
 /// IMatiereRepository) et effectif réel (via IInscriptionRepository). Les 4
 /// appels sont lancés en parallèle (Task.WhenAll) puis croisés en mémoire —
 /// aucun endpoint dédié "classes avec effectif" n'existe côté Api.
+///
+/// Revue d'équipe du 2026-10-04 (RAPPORT.md §43, même audit qu'Élèves/
+/// Enseignants — §39.17/§40) qui rend réels 4 éléments jusqu'ici inertes ou
+/// absents, tous résolus côté client, sans aucun endpoint nouveau (la liste
+/// complète est déjà en mémoire, offline-first) :
+/// - Recherche (<see cref="TermeRecherche"/>) : filtre réel sur
+///   nom/salle/titulaire, insensible à la casse, appliqué dans les 3 groupes.
+/// - Tri (<see cref="TrierParNomCommand"/>) : alphabétique sur le nom, au
+///   sein de chaque cycle.
+/// - Sélection + "Exporter" (barre de sélection groupée) : CSV réel des
+///   cartes cochées (voir <see cref="ConstruireExportCsv"/>) — cette capacité
+///   n'existait pas du tout sur cet écran (ni même désactivée), contrairement
+///   à Élèves/Enseignants.
+/// - Message de succès après "Modifier" (<see cref="MessageConfirmation"/>) :
+///   la liste se rechargeait jusqu'alors silencieusement.
+///
+/// "Dupliquer 2025-2026" reste délibérément inerte (voir ClassesListeView.axaml) :
+/// suppose un système d'années scolaires de premier plan qui n'existe pas
+/// encore — chantier futur dédié, hors périmètre de cette revue.
 /// </summary>
 public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -62,8 +73,69 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     private IReadOnlyList<EnseignantApiDto> _enseignantsDisponibles = [];
     private IReadOnlyList<MatiereApiDto> _matieresDisponibles = [];
 
+    /// <summary>Toutes les classes chargées, non filtrées — c'est à partir de
+    /// cette liste que <see cref="AppliquerFiltre"/> reconstruit
+    /// ClassesPrimaire/ClassesCollege/ClassesLycee (les collections
+    /// effectivement affichées) à chaque changement de recherche/tri.</summary>
+    private readonly List<ClasseCarte> _toutesLesClasses = [];
+
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
+
+    partial void OnTermeRechercheChanged(string value) => AppliquerFiltre();
+
+    /// <summary>Sens du tri alphabétique par nom, appliqué au sein de chaque
+    /// cycle — même idiome qu'EnseignantsListeViewModel.TriDescendant.</summary>
+    [ObservableProperty]
+    public partial bool TriDescendant { get; set; }
+
+    [RelayCommand]
+    private void TrierParNom()
+    {
+        TriDescendant = !TriDescendant;
+        AppliquerFiltre();
+    }
+
+    /// <summary>Filtre (recherche sur nom/salle/titulaire) puis trie —
+    /// reconstruit les 3 collections affichées à partir de
+    /// <see cref="_toutesLesClasses"/>. Les cases cochées (EstSelectionne)
+    /// sont des propriétés des cartes elles-mêmes : filtrer/trier ne les
+    /// perd jamais, contrairement à une reconstruction depuis l'Api.</summary>
+    private void AppliquerFiltre()
+    {
+        IEnumerable<ClasseCarte> visibles = _toutesLesClasses;
+
+        if (!string.IsNullOrWhiteSpace(TermeRecherche))
+        {
+            visibles = visibles.Where(c =>
+                c.Nom.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase) ||
+                (c.Salle is not null && c.Salle.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase)) ||
+                (c.TitulaireNom is not null && c.TitulaireNom.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        visibles = TriDescendant
+            ? visibles.OrderByDescending(c => c.Nom, StringComparer.OrdinalIgnoreCase)
+            : visibles.OrderBy(c => c.Nom, StringComparer.OrdinalIgnoreCase);
+
+        var visiblesListe = visibles.ToList();
+
+        ClassesPrimaire.Clear();
+        ClassesCollege.Clear();
+        ClassesLycee.Clear();
+        foreach (var carte in visiblesListe)
+        {
+            switch (carte.Cycle)
+            {
+                case CycleApi.Primaire: ClassesPrimaire.Add(carte); break;
+                case CycleApi.College: ClassesCollege.Add(carte); break;
+                case CycleApi.Lycee: ClassesLycee.Add(carte); break;
+            }
+        }
+
+        GroupePrimaireVisible = ClassesPrimaire.Count > 0;
+        GroupeCollegeVisible = ClassesCollege.Count > 0;
+        GroupeLyceeVisible = ClassesLycee.Count > 0;
+    }
 
     /// <summary>Classe actuellement consultée dans le volet latéral — posée
     /// par ClassesListeView.axaml.cs (SurClicCarte) au clic sur une carte.
@@ -130,7 +202,9 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     /// ChargerClassesAsync (aucun nouvel appel réseau). Recharge la liste
     /// entière après une sauvegarde réussie — même patron que
     /// ElevesListeViewModel.ArchiverAsync/ReactiverAsync (jamais de patch en
-    /// mémoire d'une carte isolée).</summary>
+    /// mémoire d'une carte isolée). Affiche une bannière de succès nommant la
+    /// classe (2026-10-04, RAPPORT.md §43) — jusqu'alors la liste se
+    /// rechargeait silencieusement, sans aucune confirmation visible.</summary>
     [RelayCommand]
     private async Task ModifierClasseAsync(ClasseCarte carte)
     {
@@ -138,7 +212,9 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
         if (enregistre == true)
         {
+            var nom = carte.Nom;
             await ChargerClassesAsync();
+            MessageConfirmation = $"{nom} a été modifiée avec succès.";
         }
     }
 
@@ -153,6 +229,14 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 
     public bool EstPret => !EstChargement && ErreurChargement is null;
     public bool AErreur => ErreurChargement is not null;
+
+    /// <summary>Bannière de succès (2026-10-04, RAPPORT.md §43) affichée après
+    /// un "Enregistrer les modifications" réussi dans la modale "Modifier" —
+    /// même mécanisme qu'EnseignantsListeViewModel.MessageConfirmation (§42).
+    /// Remise à <c>null</c> au rechargement suivant pour ne pas persister
+    /// indéfiniment.</summary>
+    [ObservableProperty]
+    public partial string? MessageConfirmation { get; set; }
 
     [ObservableProperty]
     public partial string TexteEnTete { get; set; } = "Chargement…";
@@ -169,6 +253,21 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 
     [ObservableProperty]
     public partial bool GroupeLyceeVisible { get; set; }
+
+    /// <summary>Nombre de cartes actuellement cochées. Recalculé par
+    /// <see cref="RecalculerSelection"/> à chaque changement de
+    /// <see cref="ClasseCarte.EstSelectionne"/> sur n'importe quelle carte —
+    /// même idiome qu'EnseignantsListeViewModel.NombreSelectionnes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BarreSelectionVisible))]
+    [NotifyPropertyChangedFor(nameof(TexteSelection))]
+    public partial int NombreSelectionnes { get; set; }
+
+    /// <summary>Visibilité de la barre de sélection groupée : apparaît dès
+    /// qu'au moins une carte est cochée.</summary>
+    public bool BarreSelectionVisible => NombreSelectionnes > 0;
+
+    public string TexteSelection => $"{NombreSelectionnes} classe(s) sélectionnée(s)";
 
     /// <summary>ServiceAffectationsEnseignants reste en ligne (HTTP) : pas encore
     /// d'équivalent SQLite local pour ce domaine — écart connu (voir la même
@@ -197,6 +296,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     {
         EstChargement = true;
         ErreurChargement = null;
+        MessageConfirmation = null;
         CarteConsultee = null;
 
         if (!SessionUtilisateur.EstConnecte)
@@ -229,9 +329,7 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
                 .GroupBy(i => i.ClasseId)
                 .ToDictionary(g => g.Key, g => g.Count());
 
-            ClassesPrimaire.Clear();
-            ClassesCollege.Clear();
-            ClassesLycee.Clear();
+            _toutesLesClasses.Clear();
 
             foreach (var classe in classes)
             {
@@ -251,17 +349,12 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 
                 var carte = new ClasseCarte(classe.Id, classe.Nom, classe.Cycle, classe.TypeEnseignement, classe.Capacite, classe.Salle,
                     classe.NiveauClasseId, classe.AnneeScolaireId, titulaireEnseignantId, titulaireNom, titulaireMatiereId, titulaireMatiere, effectif);
-                switch (classe.Cycle)
+                carte.PropertyChanged += (_, e) =>
                 {
-                    case CycleApi.Primaire: ClassesPrimaire.Add(carte); break;
-                    case CycleApi.College: ClassesCollege.Add(carte); break;
-                    case CycleApi.Lycee: ClassesLycee.Add(carte); break;
-                }
+                    if (e.PropertyName == nameof(ClasseCarte.EstSelectionne)) RecalculerSelection();
+                };
+                _toutesLesClasses.Add(carte);
             }
-
-            GroupePrimaireVisible = ClassesPrimaire.Count > 0;
-            GroupeCollegeVisible = ClassesCollege.Count > 0;
-            GroupeLyceeVisible = ClassesLycee.Count > 0;
 
             TexteEnTete = classes.Count switch
             {
@@ -281,8 +374,51 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
         finally
         {
             EstChargement = false;
+            RecalculerSelection();
+            AppliquerFiltre();
         }
     }
+
+    private void RecalculerSelection() => NombreSelectionnes = _toutesLesClasses.Count(c => c.EstSelectionne);
+
+    /// <summary>Barre de sélection groupée, "Annuler" : décoche toutes les
+    /// cartes — même patron qu'EnseignantsListeViewModel.AnnulerSelection.</summary>
+    [RelayCommand]
+    private void AnnulerSelection()
+    {
+        foreach (var carte in _toutesLesClasses) carte.EstSelectionne = false;
+    }
+
+    /// <summary>"Exporter" (barre de sélection groupée, 2026-10-04) : construit
+    /// un vrai CSV des cartes cochées — même séparation ViewModel/code-behind
+    /// qu'ElevesListeViewModel/EnseignantsListeViewModel (le sélecteur de
+    /// fichiers du système n'a rien à faire ici). Champs échappés s'ils
+    /// contiennent ';'/'"'/un retour à la ligne.</summary>
+    public (string NomFichier, byte[] Contenu) ConstruireExportCsv()
+    {
+        var selection = _toutesLesClasses.Where(c => c.EstSelectionne).ToList();
+        var builder = new StringBuilder();
+        builder.AppendLine("Nom;Cycle;TypeEnseignement;Capacite;Salle;Titulaire;Effectif");
+        foreach (var carte in selection)
+        {
+            builder.AppendLine(string.Join(';',
+                ChamperCsv(carte.Nom),
+                carte.CycleLibelle,
+                carte.TypeEnseignementLibelle,
+                carte.Capacite?.ToString() ?? string.Empty,
+                ChamperCsv(carte.Salle ?? string.Empty),
+                ChamperCsv(carte.TitulaireNom ?? string.Empty),
+                carte.EffectifActuel.ToString()));
+        }
+
+        var nomFichier = $"classes-{DateTime.Today:yyyy-MM-dd}.csv";
+        return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+    }
+
+    private static string ChamperCsv(string valeur) =>
+        valeur.Contains(';') || valeur.Contains('"') || valeur.Contains('\n')
+            ? $"\"{valeur.Replace("\"", "\"\"")}\""
+            : valeur;
 
     /// <inheritdoc />
     public event EventHandler<string>? NavigationDemandee;

@@ -57,17 +57,21 @@
       <Border Classes="card card-pad" PointerPressed="SurClicCarte">
         <StackPanel Spacing="{DynamicResource Space3}">
 
-          <!-- .class-card-head (classes.css:11-12). -->
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource Space2}">
-            <TextBlock Grid.Column="0" Classes="card-title" Text="{Binding Nom}" VerticalAlignment="Center" />
-            <controls:Badge Grid.Column="1" Classes="neutral" Content="{Binding Salle}" IsVisible="{Binding ASalle}" VerticalAlignment="Center" />
+          <!-- .class-card-head (classes.css:11-12). Case à cocher ajoutée le
+               2026-10-04 (RAPPORT.md §43, sélection groupée/Exporter) —
+               marque PointerPressed comme gérée (comme les Button de cette
+               carte), donc ne remonte jamais jusqu'à SurClicCarte. -->
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space2}">
+            <CheckBox Grid.Column="0" IsChecked="{Binding EstSelectionne}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Classes="card-title" Text="{Binding Nom}" VerticalAlignment="Center" />
+            <controls:Badge Grid.Column="2" Classes="neutral" Content="{Binding Salle}" IsVisible="{Binding ASalle}" VerticalAlignment="Center" />
 
             <!-- Bouton "more" (classes.html:101-107, dropdown "cls-N").
                  "Voir la fiche" retiré (2026-09-20) : cliquer la carte ouvre
                  déjà le volet de consultation, qui donne accès à "Ouvrir la
                  fiche complète" — même choix que les deux écrans
                  précédents. Les 3 items restants sont désormais réels. -->
-            <Button Grid.Column="2" Classes="ghost icon sm" ToolTip.Tip="Actions">
+            <Button Grid.Column="3" Classes="ghost icon sm" ToolTip.Tip="Actions">
               <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
@@ -221,33 +225,60 @@
         </controls:PageHeader>
 
         <!-- .class-search (classes.html:89-92, classes.css:6 : max-width:
-             search-field-w, margin-bottom:space-6). Non fonctionnelle, même
-             idiome qu'ElevesListeView.axaml (TermeRecherche bindée, aucun
-             filtrage réel) : dans classes.html, le filtrage est exécuté par
-             un script inline propre à cet écran (:489-513), hors périmètre. -->
-        <Grid MaxWidth="{DynamicResource SearchFieldW}">
+             search-field-w, margin-bottom:space-6). Réellement fonctionnelle
+             depuis le 2026-10-04 (RAPPORT.md §43) : filtre sur nom/salle/
+             titulaire dans les 3 groupes, sans aller-retour Api (voir
+             ClassesListeViewModel.AppliquerFiltre) — avant cette revue,
+             TermeRecherche était liée sans jamais filtrer aucune carte.
+             Bouton de tri ajouté à côté : alphabétique par nom, au sein de
+             chaque cycle. -->
+        <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"
                      ConverterParameter="Space6" />
           </Grid.Margin>
-          <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher une classe, un professeur…">
-            <TextBox.Padding>
-              <Binding RelativeSource="{RelativeSource Self}"
-                       Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
-                       ConverterParameter="Space8,Space3" />
-            </TextBox.Padding>
-          </TextBox>
-          <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
-                         Foreground="{DynamicResource InkFaintBrush}"
-                         IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
-            <controls:Icon.Margin>
-              <Binding RelativeSource="{RelativeSource Self}"
-                       Converter="{StaticResource RessourceEnPaddingHorizontal}"
-                       ConverterParameter="Space3" />
-            </controls:Icon.Margin>
-          </controls:Icon>
+          <Grid Grid.Column="0" MaxWidth="{DynamicResource SearchFieldW}">
+            <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher une classe, un professeur…">
+              <TextBox.Padding>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                         ConverterParameter="Space8,Space3" />
+              </TextBox.Padding>
+            </TextBox>
+            <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
+                           Foreground="{DynamicResource InkFaintBrush}"
+                           IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+              <controls:Icon.Margin>
+                <Binding RelativeSource="{RelativeSource Self}"
+                         Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                         ConverterParameter="Space3" />
+              </controls:Icon.Margin>
+            </controls:Icon>
+          </Grid>
+          <!-- Tri réel (2026-10-04) — le chevron change de sens avec
+               TriDescendant, même patron qu'EnseignantsListeView/ElevesListeView. -->
+          <Button Grid.Column="1" Classes="secondary sm" Command="{Binding TrierParNomCommand}"
+                  ToolTip.Tip="Trier par nom">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <TextBlock Text="Nom" />
+              <controls:Icon Data="{DynamicResource IconChevronUp}" IsVisible="{Binding !TriDescendant}" Size="{DynamicResource IconXs}" />
+              <controls:Icon Data="{DynamicResource IconChevronDown}" IsVisible="{Binding TriDescendant}" Size="{DynamicResource IconXs}" />
+            </StackPanel>
+          </Button>
         </Grid>
+
+        <!-- Confirmation : affichée après un "Enregistrer les modifications"
+             réussi dans la modale "Modifier" (2026-10-04, RAPPORT.md §43) —
+             même mécanisme qu'EnseignantsListeView (§42). -->
+        <controls:Banner Classes="success"
+                          IsVisible="{Binding MessageConfirmation, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconCheckCircle}"
+                          Text="{Binding MessageConfirmation}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
 
         <!-- Chargement : affiché pendant l'appel GET /api/classes. -->
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
@@ -333,6 +364,43 @@
             </ItemsControl.ItemsPanel>
           </ItemsControl>
         </StackPanel>
+
+        <!-- Barre de sélection groupée (2026-10-04, RAPPORT.md §43) — même
+             patron qu'EnseignantsListeView : visibilité câblée à l'état des
+             cases à cocher des cartes, deux boutons (Exporter, Annuler).
+             Fonctionnalité absente de cet écran avant cette revue (pas même
+             désactivée), contrairement à Élèves/Enseignants. -->
+        <Border Classes="bulk-bar"
+                IsVisible="{Binding BarreSelectionVisible}"
+                Background="{DynamicResource Sage700Brush}"
+                TextElement.Foreground="{DynamicResource PaperBrush}"
+                CornerRadius="{DynamicResource RadiusCard}"
+                BoxShadow="{DynamicResource ShadowFloat}">
+          <Border.Padding>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                     ConverterParameter="Space4,Space3" />
+          </Border.Padding>
+          <Border.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </Border.Margin>
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Grid.Column="0" Text="{Binding TexteSelection}"
+                       FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
+                       VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <Button Classes="sm" Click="SurClicExporter">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Exporter" />
+                </StackPanel>
+              </Button>
+              <Button Classes="sm" Content="Annuler" Command="{Binding AnnulerSelectionCommand}" />
+            </StackPanel>
+          </Grid>
+        </Border>
 
       </StackPanel>
 
