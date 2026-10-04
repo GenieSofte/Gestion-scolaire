@@ -77,6 +77,43 @@
             </controls:PageHeader.Actions>
           </controls:PageHeader>
 
+          <!-- Recherche + tri (2026-10-05, RAPPORT.md §47) : avant cette
+               revue, cet écran était le seul écran liste du projet sans
+               recherche ni tri — voir ClassesListeView pour le même patron
+               (TermeRecherche/TrierParDateCommand, filtre client sans aller-
+               retour Api, la liste complète est déjà en mémoire). -->
+          <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+            <Grid.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            </Grid.Margin>
+            <Grid Grid.Column="0" MaxWidth="{DynamicResource SearchFieldW}">
+              <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher un élève, une entreprise, un thème…">
+                <TextBox.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                           ConverterParameter="Space8,Space3" />
+                </TextBox.Padding>
+              </TextBox>
+              <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
+                             Foreground="{DynamicResource InkFaintBrush}"
+                             IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <controls:Icon.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}"
+                           Converter="{StaticResource RessourceEnPaddingHorizontal}"
+                           ConverterParameter="Space3" />
+                </controls:Icon.Margin>
+              </controls:Icon>
+            </Grid>
+            <Button Grid.Column="1" Classes="secondary sm" Command="{Binding TrierParDateCommand}"
+                    ToolTip.Tip="Trier par date de début">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <TextBlock Text="Date" />
+                <controls:Icon Data="{DynamicResource IconChevronUp}" IsVisible="{Binding !TriDescendant}" Size="{DynamicResource IconXs}" />
+                <controls:Icon Data="{DynamicResource IconChevronDown}" IsVisible="{Binding TriDescendant}" Size="{DynamicResource IconXs}" />
+              </StackPanel>
+            </Button>
+          </Grid>
+
           <StackPanel Orientation="Horizontal" Spacing="1">
             <StackPanel.Margin>
               <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space5" />
@@ -92,6 +129,18 @@
             <RadioButton GroupName="FiltreStatutStage" Classes="segment" Content="Évalués"
                          IsChecked="{Binding FiltreStatut, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutStage.Evalues}}" />
           </StackPanel>
+
+          <!-- Confirmation après "Nouveau stage"/"Modifier"/"Archiver"
+               (2026-10-05, §47) — même mécanisme qu'EnseignantsListeView/
+               ClassesListeView (§42/§43). -->
+          <controls:Banner Classes="success"
+                            IsVisible="{Binding MessageConfirmation, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Icon="{DynamicResource IconCheckCircle}"
+                            Text="{Binding MessageConfirmation}">
+            <controls:Banner.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+            </controls:Banner.Margin>
+          </controls:Banner>
 
           <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                       Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
@@ -126,30 +175,69 @@
             <ListBox.ItemTemplate>
               <DataTemplate DataType="vm:StageLigne">
                 <Border Classes="data-row" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                  <Grid ColumnDefinitions="2*,1.6*,1.6*,1.2*,Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+                  <Grid ColumnDefinitions="Auto,2*,1.6*,1.6*,1.2*,Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
                     <Grid.Margin>
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space3" />
                     </Grid.Margin>
-                    <StackPanel Grid.Column="0" Spacing="0" VerticalAlignment="Center" MinWidth="0">
+                    <!-- Case à cocher (2026-10-05, §47, barre de sélection
+                         groupée/Exporter) — même idiome que ClassesListeView. -->
+                    <CheckBox Grid.Column="0" IsChecked="{Binding EstSelectionne}" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center" MinWidth="0">
                       <TextBlock Text="{Binding EleveNom}" Classes="body" FontWeight="{DynamicResource WeightMedium}" TextTrimming="CharacterEllipsis" />
                       <TextBlock Text="{Binding ClasseNom}" Classes="xs muted" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center" MinWidth="0">
+                    <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center" MinWidth="0">
                       <TextBlock Text="{Binding NomEntreprise}" Classes="body" TextTrimming="CharacterEllipsis" />
                       <TextBlock Text="{Binding ThemeStage}" Classes="xs muted" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Text="{Binding TuteurPedagogiqueNom}" Classes="small" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="3" Text="{Binding Periode}" Classes="small muted" VerticalAlignment="Center" />
-                    <controls:Badge Grid.Column="4" VerticalAlignment="Center" Content="{Binding StatutLibelle}"
+                    <TextBlock Grid.Column="3" Text="{Binding TuteurPedagogiqueNom}" Classes="small" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="4" Text="{Binding Periode}" Classes="small muted" VerticalAlignment="Center" />
+                    <controls:Badge Grid.Column="5" VerticalAlignment="Center" Content="{Binding StatutLibelle}"
                                      Classes.info="{Binding EstAVenir}" Classes.success="{Binding EstEnCours}"
                                      Classes.warn="{Binding EstTermineSansNote}" Classes.neutral="{Binding EstEvalue}" />
-                    <TextBlock Grid.Column="5" Text="{Binding NoteAffichee}" Classes="body" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="56" />
+                    <TextBlock Grid.Column="6" Text="{Binding NoteAffichee}" Classes="body" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="56" />
                   </Grid>
                 </Border>
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
           </StackPanel>
+
+          <!-- Barre de sélection groupée (2026-10-05, §47) — même patron
+               qu'ElevesListeView/ClassesListeView : visibilité câblée à
+               l'état des cases à cocher, deux boutons (Exporter, Annuler).
+               Fonctionnalité absente de cet écran avant cette revue. -->
+          <Border Classes="bulk-bar"
+                  IsVisible="{Binding BarreSelectionVisible}"
+                  Background="{DynamicResource Sage700Brush}"
+                  TextElement.Foreground="{DynamicResource PaperBrush}"
+                  CornerRadius="{DynamicResource RadiusCard}"
+                  BoxShadow="{DynamicResource ShadowFloat}">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                       ConverterParameter="Space4,Space3" />
+            </Border.Padding>
+            <Border.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnMargeHaute}"
+                       ConverterParameter="Space4" />
+            </Border.Margin>
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <TextBlock Grid.Column="0" Text="{Binding TexteSelection}"
+                         FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
+                         VerticalAlignment="Center" />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <Button Classes="sm" Click="SurClicExporter">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                    <TextBlock Text="Exporter" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="sm" Content="Annuler" Command="{Binding AnnulerSelectionCommand}" />
+              </StackPanel>
+            </Grid>
+          </Border>
 
         </StackPanel>
       </Border>

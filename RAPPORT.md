@@ -4675,3 +4675,43 @@ avertissement nommant la classe), "Retour à la classe" se désactive pendant so
 zéro échec. Zéro changement serveur : Domain.Tests/Application.Tests/Persistence.Commun.Tests/
 Infrastructure.Tests/Api.Tests/Client.Data.Tests non affectés.
 
+## 47. Audit "Interface Stages" (liste + modale Nouveau/Modifier) : recherche/tri/export/succès sur la liste, validation vivante et bornes serveur sur la modale (2026-10-05)
+
+**Demande** : même audit/recommandation que les tours précédents, sur le module Gestion des
+stages (`StagesListeViewModel`/`StagesListeView` et `StageViewModel`/`StageView`, modale Nouveau/
+Modifier un stage). Constat sur la liste : seul écran liste du projet sans recherche ni tri, aucune
+sélection groupée/"Exporter", aucun message de succès après "Nouveau stage"/"Modifier" (rechargement
+silencieux). Constat sur la modale, plus net : **aucune validation vivante** (tout calculé au clic
+sur "Enregistrer"), **zéro erreur dédiée par champ** (un seul `MessageErreur` générique, alors que
+`controls:Field.Error` existe et est utilisé par toutes les autres modales), **aucune borne de
+longueur côté client** alors que le serveur en impose réellement (`CreerStageValidator`/
+`ModifierStageValidator` : NomEntreprise/NomMaitreStage ≤200, AdresseEntreprise/ThemeStage ≤300,
+TelephoneMaitreStage ≤30, EmailMaitreStage ≤200 + format), **"Note finale" sans aucune borne côté
+client** (le domaine l'impose bien — `Stage.Modifier()`, `DomainException` si `> NoteSur` — mais
+seulement après un aller-retour serveur), **formulaire non verrouillé pendant l'envoi**, **message
+d'échec non contextualisé**, et **aucun message explicite si zéro élève/enseignant éligible**
+(ComboBox silencieusement vide, pouvant passer pour un bug).
+
+**Construit, client uniquement** (zéro changement serveur — le domaine protège déjà `NoteFinale`
+via `Stage.Modifier()`, vérifié avant d'envisager un changement serveur inutile) :
+- **Liste** : recherche (`TermeRecherche`, élève/entreprise/thème), tri par date de début
+  (`TrierParDateCommand`, défaut inchangé — le plus récent en premier), sélection + "Exporter" CSV
+  (`StageLigne` converti de record en classe observable pour porter `EstSelectionne`, même
+  conversion que `ClasseCarte` §43), bannière de succès après Nouveau/Modifier/Archiver
+  (`MessageConfirmation`, nommant l'élève).
+- **Modale** : validation vivante champ par champ avec `Field.Error` dédié, bornes alignées sur le
+  serveur, validation de format e-mail/téléphone client-side, **"Note finale" bornée à
+  [0, NoteSur]** (garde-fou décidé par l'équipe, évite l'aller-retour serveur pour une erreur que le
+  domaine refusera de toute façon), formulaire entier verrouillé pendant l'envoi, message d'échec
+  contextualisé ("Impossible d'enregistrer le stage de {élève} : {raison}"), message explicite si
+  aucun élève de filière professionnelle ou aucun enseignant actif n'est disponible.
+
+**Tests** : 2 fichiers de tests existaient déjà pour ce module (`StagesListeViewModelTests`,
+`StageViewModelTests`) — 11 tests ajoutés : recherche/tri/sélection/export côté liste ; validation
+vivante (Entreprise, email, téléphone, dates, note bornée au barème), message "aucun éligible",
+échec contextualisé côté modale.
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` 713/714 (1 ignoré),
+zéro échec. Zéro changement serveur : Domain.Tests/Application.Tests/Persistence.Commun.Tests/
+Infrastructure.Tests/Api.Tests/Client.Data.Tests non affectés.
+

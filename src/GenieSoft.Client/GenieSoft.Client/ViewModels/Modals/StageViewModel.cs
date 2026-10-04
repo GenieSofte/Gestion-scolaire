@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -22,6 +23,24 @@ namespace GenieSoft.Client.ViewModels.Modals;
 /// élève et classe restent affichés mais figés : Stage.Modifier() côté
 /// domaine ne les prend pas en paramètre — attributs structurels, pas
 /// descriptifs, même convention que CreneauEdtViewModel/ClasseId.
+///
+/// Revue d'équipe du 2026-10-05 (RAPPORT.md §47) :
+/// - Validation vivante sur tous les champs (recalculée à chaque frappe, pas
+///   seulement au clic sur "Enregistrer"), avec une erreur dédiée par champ
+///   (Field.Error) plutôt qu'un seul message générique — bornes alignées sur
+///   CreerStageValidator/ModifierStageValidator (serveur) :
+///   NomEntreprise/NomMaitreStage ≤200, AdresseEntreprise/ThemeStage ≤300,
+///   TelephoneMaitreStage ≤30, EmailMaitreStage ≤200 + format, note bornée
+///   à [0, NoteSur].
+/// - "Note finale" bornée à [0, NoteSur] côté client (garde-fou décidé par
+///   l'équipe : Stage.Modifier() l'impose déjà côté domaine, mais seulement
+///   après un aller-retour serveur — voir ValiderNoteFinale).
+/// - Formulaire entier verrouillé pendant l'envoi (EstEnCours), pas
+///   seulement le bouton "Enregistrer".
+/// - Message d'échec contextualisé, nommant l'élève/l'entreprise concernée.
+/// - Message explicite si aucun élève de filière professionnelle n'a
+///   d'inscription active, ou si aucun enseignant actif n'existe — au lieu
+///   d'un ComboBox silencieusement vide qui pouvait passer pour un bug.
 /// </summary>
 public sealed partial class StageViewModel : ModalViewModelBase<bool>
 {
@@ -31,6 +50,9 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
     private readonly IEnseignantRepository _serviceEnseignants;
     private readonly IInscriptionRepository _serviceInscriptions;
     private readonly IAnneeScolaireRepository _serviceAnnees;
+
+    private static readonly Regex FormatEmailSimple = new(@"^\S+@\S+\.\S+$", RegexOptions.Compiled);
+    private static readonly Regex FormatTelephoneSimple = new(@"^[0-9+()\-.\s]{6,30}$", RegexOptions.Compiled);
 
     private readonly StageApiDto? _stageAModifier;
     private IReadOnlyDictionary<Guid, (Guid ClasseId, string ClasseNom, Guid AnneeScolaireId)> _classeParEleve =
@@ -50,38 +72,81 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
     public ObservableCollection<OptionNommee> ElevesDisponibles { get; } = [];
     public ObservableCollection<OptionNommee> EnseignantsDisponibles { get; } = [];
 
+    /// <summary>Message explicite si aucun élève de filière professionnelle
+    /// n'a d'inscription active (2026-10-05, §47) : évite un ComboBox
+    /// silencieusement vide qui pouvait passer pour un bug — même principe
+    /// que "Aucun statut d'enseignant configuré…" (ModifierEnseignantViewModel).</summary>
+    [ObservableProperty]
+    public partial string? AucunEleveEligibleMessage { get; set; }
+
+    [ObservableProperty]
+    public partial string? AucunEnseignantEligibleMessage { get; set; }
+
     [ObservableProperty]
     public partial OptionNommee? EleveSelectionne { get; set; }
+
+    [ObservableProperty]
+    public partial string? EleveErreur { get; set; }
 
     [ObservableProperty]
     public partial OptionNommee? EnseignantTuteurSelectionne { get; set; }
 
     [ObservableProperty]
+    public partial string? EnseignantErreur { get; set; }
+
+    [ObservableProperty]
     public partial string? NomEntreprise { get; set; }
+
+    [ObservableProperty]
+    public partial string? NomEntrepriseErreur { get; set; }
 
     [ObservableProperty]
     public partial string? AdresseEntreprise { get; set; }
 
     [ObservableProperty]
+    public partial string? AdresseEntrepriseErreur { get; set; }
+
+    [ObservableProperty]
     public partial string? ThemeStage { get; set; }
+
+    [ObservableProperty]
+    public partial string? ThemeStageErreur { get; set; }
 
     [ObservableProperty]
     public partial string? NomMaitreStage { get; set; }
 
     [ObservableProperty]
+    public partial string? NomMaitreStageErreur { get; set; }
+
+    [ObservableProperty]
     public partial string? TelephoneMaitreStage { get; set; }
+
+    [ObservableProperty]
+    public partial string? TelephoneMaitreStageErreur { get; set; }
 
     [ObservableProperty]
     public partial string? EmailMaitreStage { get; set; }
 
     [ObservableProperty]
+    public partial string? EmailMaitreStageErreur { get; set; }
+
+    [ObservableProperty]
     public partial DateTimeOffset? DateDebut { get; set; }
+
+    [ObservableProperty]
+    public partial string? DateDebutErreur { get; set; }
 
     [ObservableProperty]
     public partial DateTimeOffset? DateFin { get; set; }
 
     [ObservableProperty]
+    public partial string? DateFinErreur { get; set; }
+
+    [ObservableProperty]
     public partial string? NoteFinale { get; set; }
+
+    [ObservableProperty]
+    public partial string? NoteFinaleErreur { get; set; }
 
     public decimal NoteSur { get; private set; } = 20;
 
@@ -93,6 +158,88 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
 
     [ObservableProperty]
     public partial bool EstEnCours { get; set; }
+
+    partial void OnEnseignantTuteurSelectionneChanged(OptionNommee? value) => ValiderEnseignant();
+    partial void OnNomEntrepriseChanged(string? value) => ValiderNomEntreprise();
+    partial void OnAdresseEntrepriseChanged(string? value) => ValiderAdresseEntreprise();
+    partial void OnThemeStageChanged(string? value) => ValiderThemeStage();
+    partial void OnNomMaitreStageChanged(string? value) => ValiderNomMaitreStage();
+    partial void OnTelephoneMaitreStageChanged(string? value) => ValiderTelephoneMaitreStage();
+    partial void OnEmailMaitreStageChanged(string? value) => ValiderEmailMaitreStage();
+    partial void OnDateDebutChanged(DateTimeOffset? value) { ValiderDateDebut(); ValiderDateFin(); }
+    partial void OnDateFinChanged(DateTimeOffset? value) => ValiderDateFin();
+    partial void OnNoteFinaleChanged(string? value) => ValiderNoteFinale();
+
+    private void ValiderEleve() =>
+        EleveErreur = EstCreation && EleveSelectionne is null ? "Sélectionnez un élève de filière professionnelle." : null;
+
+    private void ValiderEnseignant() =>
+        EnseignantErreur = EnseignantTuteurSelectionne is null ? "Le tuteur pédagogique est obligatoire." : null;
+
+    private void ValiderNomEntreprise() =>
+        NomEntrepriseErreur = string.IsNullOrWhiteSpace(NomEntreprise) ? "Le nom de l'entreprise est obligatoire."
+            : NomEntreprise.Trim().Length > 200 ? "Le nom de l'entreprise ne doit pas dépasser 200 caractères."
+            : null;
+
+    private void ValiderAdresseEntreprise() =>
+        AdresseEntrepriseErreur = (AdresseEntreprise?.Trim().Length ?? 0) > 300
+            ? "L'adresse de l'entreprise ne doit pas dépasser 300 caractères." : null;
+
+    private void ValiderThemeStage() =>
+        ThemeStageErreur = string.IsNullOrWhiteSpace(ThemeStage) ? "Le thème du stage est obligatoire."
+            : ThemeStage.Trim().Length > 300 ? "Le thème du stage ne doit pas dépasser 300 caractères."
+            : null;
+
+    private void ValiderNomMaitreStage() =>
+        NomMaitreStageErreur = string.IsNullOrWhiteSpace(NomMaitreStage) ? "Le nom du maître de stage est obligatoire."
+            : NomMaitreStage.Trim().Length > 200 ? "Le nom du maître de stage ne doit pas dépasser 200 caractères."
+            : null;
+
+    private void ValiderTelephoneMaitreStage()
+    {
+        var telephone = TelephoneMaitreStage?.Trim() ?? string.Empty;
+        TelephoneMaitreStageErreur = telephone.Length == 0 ? null
+            : telephone.Length > 30 ? "Le téléphone ne doit pas dépasser 30 caractères."
+            : !FormatTelephoneSimple.IsMatch(telephone) ? "Ce numéro de téléphone n'est pas valide."
+            : null;
+    }
+
+    private void ValiderEmailMaitreStage()
+    {
+        var email = EmailMaitreStage?.Trim() ?? string.Empty;
+        EmailMaitreStageErreur = email.Length == 0 ? null
+            : email.Length > 200 ? "L'email ne doit pas dépasser 200 caractères."
+            : !FormatEmailSimple.IsMatch(email) ? "Cette adresse email n'est pas valide."
+            : null;
+    }
+
+    private void ValiderDateDebut() =>
+        DateDebutErreur = DateDebut is null ? "La date de début est obligatoire." : null;
+
+    private void ValiderDateFin() =>
+        DateFinErreur = DateFin is null ? "La date de fin est obligatoire."
+            : DateDebut is not null && DateFin <= DateDebut ? "La date de fin doit être postérieure à la date de début."
+            : null;
+
+    /// <summary>Bornée à [0, NoteSur] (2026-10-05, §47) : garde-fou décidé par
+    /// l'équipe — Stage.Modifier() impose déjà cette borne côté domaine, mais
+    /// seulement après un aller-retour serveur (DomainException).</summary>
+    private void ValiderNoteFinale()
+    {
+        var texte = NoteFinale?.Trim() ?? string.Empty;
+        if (texte.Length == 0) { NoteFinaleErreur = null; return; }
+
+        if (!decimal.TryParse(texte, NumberStyles.Number, CultureInfo.CurrentCulture, out var valeur) &&
+            !decimal.TryParse(texte, NumberStyles.Number, CultureInfo.InvariantCulture, out valeur))
+        {
+            NoteFinaleErreur = "La note doit être un nombre.";
+            return;
+        }
+
+        NoteFinaleErreur = valeur < 0 ? "La note ne peut pas être négative."
+            : valeur > NoteSur ? $"La note ne peut pas dépasser le barème ({NoteSur:0.##})."
+            : null;
+    }
 
     [ObservableProperty]
     public partial string? MessageErreur { get; set; }
@@ -142,8 +289,8 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
         EmailMaitreStage = stageAModifier.EmailMaitreStage;
         DateDebut = stageAModifier.DateDebut;
         DateFin = stageAModifier.DateFin;
-        NoteFinale = stageAModifier.NoteFinale?.ToString("0.##");
         NoteSur = stageAModifier.NoteSur;
+        NoteFinale = stageAModifier.NoteFinale?.ToString("0.##");
         Appreciation = stageAModifier.Appreciation;
 
         _ = ChargerAsync();
@@ -164,6 +311,8 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
             EnseignantsDisponibles.Clear();
             foreach (var enseignant in tacheEnseignants.Result.Where(e => e.Actif).OrderBy(e => e.Nom))
                 EnseignantsDisponibles.Add(new OptionNommee(enseignant.Id, $"{enseignant.Prenom} {enseignant.Nom}"));
+            AucunEnseignantEligibleMessage = EnseignantsDisponibles.Count == 0
+                ? "Aucun enseignant actif — contactez un administrateur avant d'assigner un tuteur pédagogique." : null;
 
             if (EstCreation)
             {
@@ -188,6 +337,8 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
                 ElevesDisponibles.Clear();
                 foreach (var eleveId in _classeParEleve.Keys.OrderBy(id => nomsEleves.GetValueOrDefault(id, "")))
                     ElevesDisponibles.Add(new OptionNommee(eleveId, nomsEleves.GetValueOrDefault(eleveId, "—")));
+                AucunEleveEligibleMessage = ElevesDisponibles.Count == 0
+                    ? "Aucun élève de filière professionnelle n'a d'inscription active actuellement." : null;
             }
             else if (_stageAModifier is not null)
             {
@@ -210,6 +361,7 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
 
     partial void OnEleveSelectionneChanged(OptionNommee? value)
     {
+        ValiderEleve();
         if (value is not null && _classeParEleve.TryGetValue(value.Id, out var info))
         {
             EleveNomAffiche = value.Nom;
@@ -227,38 +379,39 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
     {
         MessageErreur = null;
 
-        if (EstCreation && EleveSelectionne is null)
+        ValiderEleve();
+        ValiderEnseignant();
+        ValiderNomEntreprise();
+        ValiderAdresseEntreprise();
+        ValiderThemeStage();
+        ValiderNomMaitreStage();
+        ValiderTelephoneMaitreStage();
+        ValiderEmailMaitreStage();
+        ValiderDateDebut();
+        ValiderDateFin();
+        ValiderNoteFinale();
+
+        if (EleveErreur is not null || EnseignantErreur is not null || NomEntrepriseErreur is not null ||
+            AdresseEntrepriseErreur is not null || ThemeStageErreur is not null || NomMaitreStageErreur is not null ||
+            TelephoneMaitreStageErreur is not null || EmailMaitreStageErreur is not null ||
+            DateDebutErreur is not null || DateFinErreur is not null || NoteFinaleErreur is not null)
         {
-            MessageErreur = "Sélectionnez un élève de filière professionnelle.";
-            return;
-        }
-        if (EnseignantTuteurSelectionne is null || string.IsNullOrWhiteSpace(NomEntreprise) ||
-            string.IsNullOrWhiteSpace(ThemeStage) || string.IsNullOrWhiteSpace(NomMaitreStage))
-        {
-            MessageErreur = "Renseignez l'entreprise, le thème, le tuteur pédagogique et le maître de stage.";
-            return;
-        }
-        if (DateDebut is null || DateFin is null || DateFin <= DateDebut)
-        {
-            MessageErreur = "La date de fin doit être postérieure à la date de début.";
+            MessageErreur = "Corrigez les champs en rouge avant d'enregistrer.";
             return;
         }
 
+        // Accepte la virgule (saisie naturelle en français, CurrentCulture)
+        // ET le point (InvariantCulture) : un champ numérique ne doit pas
+        // dépendre en silence de la culture du poste pour rester utilisable.
         decimal? noteFinale = null;
-        if (!string.IsNullOrWhiteSpace(NoteFinale))
+        if (!string.IsNullOrWhiteSpace(NoteFinale) &&
+            (decimal.TryParse(NoteFinale, NumberStyles.Number, CultureInfo.CurrentCulture, out var valeurNote) ||
+             decimal.TryParse(NoteFinale, NumberStyles.Number, CultureInfo.InvariantCulture, out valeurNote)))
         {
-            // Accepte la virgule (saisie naturelle en français, CurrentCulture)
-            // ET le point (InvariantCulture) : un champ numérique ne doit pas
-            // dépendre en silence de la culture du poste pour rester utilisable.
-            if (!decimal.TryParse(NoteFinale, NumberStyles.Number, CultureInfo.CurrentCulture, out var valeurNote) &&
-                !decimal.TryParse(NoteFinale, NumberStyles.Number, CultureInfo.InvariantCulture, out valeurNote))
-            {
-                MessageErreur = "La note doit être un nombre.";
-                return;
-            }
             noteFinale = valeurNote;
         }
 
+        var nomContexte = EleveNomAffiche ?? NomEntreprise ?? "ce stage";
         EstEnCours = true;
         try
         {
@@ -274,13 +427,13 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
 
                 await _serviceStages.CreerStageAsync(new CreerStageApiRequest(
                     EleveSelectionne.Id, info.ClasseId, info.AnneeScolaireId, NomEntreprise!, AdresseEntreprise, ThemeStage!,
-                    EnseignantTuteurSelectionne.Id, NomMaitreStage!, TelephoneMaitreStage, EmailMaitreStage,
+                    EnseignantTuteurSelectionne!.Id, NomMaitreStage!, TelephoneMaitreStage, EmailMaitreStage,
                     DateDebut!.Value.UtcDateTime, DateFin!.Value.UtcDateTime), ct);
             }
             else
             {
                 await _serviceStages.ModifierStageAsync(_stageAModifier!.Id, new ModifierStageApiRequest(
-                    NomEntreprise!, AdresseEntreprise, ThemeStage!, EnseignantTuteurSelectionne.Id,
+                    NomEntreprise!, AdresseEntreprise, ThemeStage!, EnseignantTuteurSelectionne!.Id,
                     NomMaitreStage!, TelephoneMaitreStage, EmailMaitreStage,
                     DateDebut!.Value.UtcDateTime, DateFin!.Value.UtcDateTime, noteFinale, Appreciation), ct);
             }
@@ -289,11 +442,11 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
         }
         catch (AppelApiEchoueException ex)
         {
-            MessageErreur = ex.Message;
+            MessageErreur = $"Impossible d'enregistrer le stage de {nomContexte} : {ex.Message}";
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
+            MessageErreur = $"Impossible d'enregistrer le stage de {nomContexte} : {TraducteurErreurs.VersMessageHumain(ex)}";
         }
         finally
         {

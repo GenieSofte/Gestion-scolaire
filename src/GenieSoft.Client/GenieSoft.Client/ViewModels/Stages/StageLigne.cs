@@ -1,4 +1,5 @@
 using System;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace GenieSoft.Client.ViewModels.Stages;
 
@@ -20,14 +21,70 @@ public sealed record OptionNommee(Guid Id, string Nom);
 
 /// <summary>Un stage affiché dans le tableau et le volet de consultation —
 /// tous les champs déjà résolus (noms plutôt qu'identifiants nus), le statut
-/// et sa mise en forme calculés une fois ici plutôt que dans chaque binding.</summary>
-public sealed record StageLigne(
-    Guid Id, Guid EleveId, Guid ClasseId, Guid AnneeScolaireId, Guid EnseignantTuteurId,
-    string EleveNom, string ClasseNom, string TuteurPedagogiqueNom,
-    string NomEntreprise, string? AdresseEntreprise, string ThemeStage,
-    string NomMaitreStage, string? TelephoneMaitreStage, string? EmailMaitreStage,
-    DateTime DateDebut, DateTime DateFin, decimal? NoteFinale, decimal NoteSur, string? Appreciation)
+/// et sa mise en forme calculés une fois ici plutôt que dans chaque binding.
+///
+/// Converti de record positionnel en classe observable le 2026-10-05
+/// (RAPPORT.md §47) pour porter <see cref="EstSelectionne"/> — la sélection
+/// groupée (Exporter) a besoin d'un état mutable par ligne, impossible sur un
+/// record immuable — même conversion que ClasseCarte (§43). Mêmes propriétés
+/// publiques qu'avant (même ordre, mêmes types) : aucun site d'appel
+/// existant n'a besoin de changer.</summary>
+public sealed partial class StageLigne : ObservableObject
 {
+    public Guid Id { get; }
+    public Guid EleveId { get; }
+    public Guid ClasseId { get; }
+    public Guid AnneeScolaireId { get; }
+    public Guid EnseignantTuteurId { get; }
+    public string EleveNom { get; }
+    public string ClasseNom { get; }
+    public string TuteurPedagogiqueNom { get; }
+    public string NomEntreprise { get; }
+    public string? AdresseEntreprise { get; }
+    public string ThemeStage { get; }
+    public string NomMaitreStage { get; }
+    public string? TelephoneMaitreStage { get; }
+    public string? EmailMaitreStage { get; }
+    public DateTime DateDebut { get; }
+    public DateTime DateFin { get; }
+    public decimal? NoteFinale { get; }
+    public decimal NoteSur { get; }
+    public string? Appreciation { get; }
+
+    /// <summary>Case à cocher de la ligne (2026-10-05, barre de sélection
+    /// groupée/Exporter) — même idiome que ClasseCarte.EstSelectionne/
+    /// EleveLigne.EstSelectionne.</summary>
+    [ObservableProperty]
+    public partial bool EstSelectionne { get; set; }
+
+    public StageLigne(
+        Guid id, Guid eleveId, Guid classeId, Guid anneeScolaireId, Guid enseignantTuteurId,
+        string eleveNom, string classeNom, string tuteurPedagogiqueNom,
+        string nomEntreprise, string? adresseEntreprise, string themeStage,
+        string nomMaitreStage, string? telephoneMaitreStage, string? emailMaitreStage,
+        DateTime dateDebut, DateTime dateFin, decimal? noteFinale, decimal noteSur, string? appreciation)
+    {
+        Id = id;
+        EleveId = eleveId;
+        ClasseId = classeId;
+        AnneeScolaireId = anneeScolaireId;
+        EnseignantTuteurId = enseignantTuteurId;
+        EleveNom = eleveNom;
+        ClasseNom = classeNom;
+        TuteurPedagogiqueNom = tuteurPedagogiqueNom;
+        NomEntreprise = nomEntreprise;
+        AdresseEntreprise = adresseEntreprise;
+        ThemeStage = themeStage;
+        NomMaitreStage = nomMaitreStage;
+        TelephoneMaitreStage = telephoneMaitreStage;
+        EmailMaitreStage = emailMaitreStage;
+        DateDebut = dateDebut;
+        DateFin = dateFin;
+        NoteFinale = noteFinale;
+        NoteSur = noteSur;
+        Appreciation = appreciation;
+    }
+
     public StatutStage Statut =>
         NoteFinale is not null ? StatutStage.Evalue :
         DateTime.Today < DateDebut ? StatutStage.AVenir :

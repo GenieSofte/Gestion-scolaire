@@ -16,12 +16,14 @@ public class StageViewModelTests
     {
         public CreerStageApiRequest? DerniereCreation;
         public (Guid Id, ModifierStageApiRequest Requete)? DerniereModification;
+        public Exception? ExceptionACreer;
 
         public Task<IReadOnlyList<StageApiDto>> ObtenirStagesAsync(Guid? eleveId, Guid? classeId, Guid? anneeScolaireId, CancellationToken ct)
             => Task.FromResult<IReadOnlyList<StageApiDto>>([]);
 
         public Task<Guid> CreerStageAsync(CreerStageApiRequest requete, CancellationToken ct)
         {
+            if (ExceptionACreer is not null) throw ExceptionACreer;
             DerniereCreation = requete;
             return Task.FromResult(Guid.NewGuid());
         }
@@ -164,7 +166,124 @@ public class StageViewModelTests
         await vm.EnregistrerCommand.ExecuteAsync(null);
 
         Assert.NotNull(vm.MessageErreur);
+        Assert.Equal("Sélectionnez un élève de filière professionnelle.", vm.EleveErreur);
         Assert.Null(fakeStages.DerniereCreation);
+    }
+
+    [Fact]
+    public async Task LaValidationEstVivanteDesLaFrappe()
+    {
+        var (_, _, _, _, _, _, eleves, classes, enseignants, inscriptions, annees) = JeuDeDonnees();
+        var vm = new StageViewModel(eleves, classes, enseignants, inscriptions, annees, new FakeStages());
+        await AttendreChargementAsync(vm);
+
+        vm.NomEntreprise = "";
+        Assert.Equal("Le nom de l'entreprise est obligatoire.", vm.NomEntrepriseErreur);
+        vm.NomEntreprise = "Atelier Diallo";
+        Assert.Null(vm.NomEntrepriseErreur);
+
+        vm.NomEntreprise = new string('A', 201);
+        Assert.Equal("Le nom de l'entreprise ne doit pas dépasser 200 caractères.", vm.NomEntrepriseErreur);
+    }
+
+    [Fact]
+    public async Task EmailMaitreStageRefuseUnFormatInvalide()
+    {
+        var (_, _, _, _, _, _, eleves, classes, enseignants, inscriptions, annees) = JeuDeDonnees();
+        var vm = new StageViewModel(eleves, classes, enseignants, inscriptions, annees, new FakeStages());
+        await AttendreChargementAsync(vm);
+
+        vm.EmailMaitreStage = "pas-un-email";
+        Assert.Equal("Cette adresse email n'est pas valide.", vm.EmailMaitreStageErreur);
+
+        vm.EmailMaitreStage = "maitre@entreprise.ne";
+        Assert.Null(vm.EmailMaitreStageErreur);
+
+        vm.EmailMaitreStage = "";
+        Assert.Null(vm.EmailMaitreStageErreur);
+    }
+
+    [Fact]
+    public async Task TelephoneMaitreStageRefuseUnFormatInvalide()
+    {
+        var (_, _, _, _, _, _, eleves, classes, enseignants, inscriptions, annees) = JeuDeDonnees();
+        var vm = new StageViewModel(eleves, classes, enseignants, inscriptions, annees, new FakeStages());
+        await AttendreChargementAsync(vm);
+
+        vm.TelephoneMaitreStage = "pas un téléphone";
+        Assert.Equal("Ce numéro de téléphone n'est pas valide.", vm.TelephoneMaitreStageErreur);
+
+        vm.TelephoneMaitreStage = "+227 90 00 00 00";
+        Assert.Null(vm.TelephoneMaitreStageErreur);
+    }
+
+    [Fact]
+    public async Task DateFinDoitEtrePosterieureADateDebut()
+    {
+        var (_, _, _, _, _, _, eleves, classes, enseignants, inscriptions, annees) = JeuDeDonnees();
+        var vm = new StageViewModel(eleves, classes, enseignants, inscriptions, annees, new FakeStages());
+        await AttendreChargementAsync(vm);
+
+        vm.DateDebut = new DateTimeOffset(2026, 3, 10, 0, 0, 0, TimeSpan.Zero);
+        vm.DateFin = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal("La date de fin doit être postérieure à la date de début.", vm.DateFinErreur);
+    }
+
+    [Fact]
+    public async Task NoteFinaleRefuseeAuDelaDuBareme()
+    {
+        var (eleveProId, _, classeProId, _, profId, anneeId, eleves, classes, enseignants, inscriptions, annees) = JeuDeDonnees();
+        var stageExistant = new StageApiDto(
+            Guid.NewGuid(), eleveProId, classeProId, anneeId, "Atelier Diallo", "Niamey", "Maintenance", profId,
+            "Issoufou", null, null, new DateTime(2026, 3, 1), new DateTime(2026, 3, 29), null, 20, null);
+        var vm = new StageViewModel(eleves, classes, enseignants, inscriptions, annees, new FakeStages(), stageExistant, "Awa Kader", "TCO 3");
+        await AttendreChargementAsync(vm);
+
+        vm.NoteFinale = "25";
+        Assert.Equal("La note ne peut pas dépasser le barème (20).", vm.NoteFinaleErreur);
+
+        vm.NoteFinale = "-1";
+        Assert.Equal("La note ne peut pas être négative.", vm.NoteFinaleErreur);
+
+        vm.NoteFinale = "18.5";
+        Assert.Null(vm.NoteFinaleErreur);
+    }
+
+    [Fact]
+    public async Task AucunEleveEligibleAfficheUnMessageExplicite()
+    {
+        var eleves = new FakeEleves();
+        var classes = new FakeClasses();
+        var enseignants = new FakeEnseignants();
+        var inscriptions = new FakeInscriptions();
+        var annees = new FakeAnnees();
+        var vm = new StageViewModel(eleves, classes, enseignants, inscriptions, annees, new FakeStages());
+        await AttendreChargementAsync(vm);
+
+        Assert.Equal("Aucun élève de filière professionnelle n'a d'inscription active actuellement.", vm.AucunEleveEligibleMessage);
+        Assert.Equal("Aucun enseignant actif — contactez un administrateur avant d'assigner un tuteur pédagogique.", vm.AucunEnseignantEligibleMessage);
+    }
+
+    [Fact]
+    public async Task EchecDeLEnregistrementEstContextualise()
+    {
+        var (eleveProId, _, _, _, profId, _, eleves, classes, enseignants, inscriptions, annees) = JeuDeDonnees();
+        var fakeStages = new FakeStages { ExceptionACreer = new AppelApiEchoueException("Erreur serveur.") };
+        var vm = new StageViewModel(eleves, classes, enseignants, inscriptions, annees, fakeStages);
+        await AttendreChargementAsync(vm);
+
+        vm.EleveSelectionne = vm.ElevesDisponibles.First(o => o.Id == eleveProId);
+        vm.EnseignantTuteurSelectionne = vm.EnseignantsDisponibles.First(o => o.Id == profId);
+        vm.NomEntreprise = "Atelier Diallo";
+        vm.ThemeStage = "Maintenance";
+        vm.NomMaitreStage = "Issoufou";
+        vm.DateDebut = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero);
+        vm.DateFin = new DateTimeOffset(2026, 3, 29, 0, 0, 0, TimeSpan.Zero);
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Impossible d'enregistrer le stage de Awa Kader : Erreur serveur.", vm.MessageErreur);
     }
 
     [Fact]

@@ -22,7 +22,7 @@
                Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
                ConverterParameter="Space6,Space6" />
     </Border.Padding>
-    <StackPanel>
+    <StackPanel IsEnabled="{Binding !EstEnCours}">
       <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}">
         <TextBlock.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
@@ -48,7 +48,7 @@
               <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
             </Grid.Margin>
 
-            <controls:Field Grid.Column="0" Grid.Row="0" Label="Élève" IsRequired="True" IsVisible="{Binding EstCreation}">
+            <controls:Field Grid.Column="0" Grid.Row="0" Label="Élève" Error="{Binding EleveErreur}" IsRequired="True" IsVisible="{Binding EstCreation}">
               <ComboBox ItemsSource="{Binding ElevesDisponibles}" SelectedItem="{Binding EleveSelectionne}"
                         PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
                 <ComboBox.ItemTemplate>
@@ -66,19 +66,29 @@
               <TextBlock Text="{Binding ClasseNomAffiche}" VerticalAlignment="Center" Classes="body" />
             </controls:Field>
 
-            <controls:Field Grid.Column="0" Grid.Row="1" Label="Entreprise" IsRequired="True">
-              <TextBox Text="{Binding NomEntreprise}" />
+            <controls:Field Grid.Column="0" Grid.Row="1" Label="Entreprise" Error="{Binding NomEntrepriseErreur}" IsRequired="True">
+              <TextBox Text="{Binding NomEntreprise}" MaxLength="200" />
             </controls:Field>
-            <controls:Field Grid.Column="1" Grid.Row="1" Label="Adresse de l'entreprise">
-              <TextBox Text="{Binding AdresseEntreprise}" />
+            <controls:Field Grid.Column="1" Grid.Row="1" Label="Adresse de l'entreprise" Error="{Binding AdresseEntrepriseErreur}">
+              <TextBox Text="{Binding AdresseEntreprise}" MaxLength="300" />
             </controls:Field>
           </Grid>
 
-          <controls:Field Label="Thème du stage" IsRequired="True">
+          <!-- Message explicite si aucun élève de filière professionnelle
+               n'a d'inscription active (2026-10-05, §47) : évite un ComboBox
+               silencieusement vide qui pouvait passer pour un bug. -->
+          <controls:Banner Classes="warn" IsVisible="{Binding AucunEleveEligibleMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Icon="{DynamicResource IconAlertTriangle}" Text="{Binding AucunEleveEligibleMessage}">
+            <controls:Banner.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            </controls:Banner.Margin>
+          </controls:Banner>
+
+          <controls:Field Label="Thème du stage" Error="{Binding ThemeStageErreur}" IsRequired="True">
             <controls:Field.Margin>
               <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
             </controls:Field.Margin>
-            <TextBox Text="{Binding ThemeStage}" />
+            <TextBox Text="{Binding ThemeStage}" MaxLength="300" />
           </controls:Field>
 
           <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space3}">
@@ -86,7 +96,7 @@
               <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
             </Grid.Margin>
 
-            <controls:Field Grid.Column="0" Grid.Row="0" Label="Tuteur pédagogique" IsRequired="True">
+            <controls:Field Grid.Column="0" Grid.Row="0" Label="Tuteur pédagogique" Error="{Binding EnseignantErreur}" IsRequired="True">
               <ComboBox ItemsSource="{Binding EnseignantsDisponibles}" SelectedItem="{Binding EnseignantTuteurSelectionne}"
                         PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
                 <ComboBox.ItemTemplate>
@@ -96,17 +106,26 @@
                 </ComboBox.ItemTemplate>
               </ComboBox>
             </controls:Field>
-            <controls:Field Grid.Column="1" Grid.Row="0" Label="Maître de stage" IsRequired="True">
-              <TextBox Text="{Binding NomMaitreStage}" />
+            <controls:Field Grid.Column="1" Grid.Row="0" Label="Maître de stage" Error="{Binding NomMaitreStageErreur}" IsRequired="True">
+              <TextBox Text="{Binding NomMaitreStage}" MaxLength="200" />
             </controls:Field>
 
-            <controls:Field Grid.Column="0" Grid.Row="1" Label="Téléphone du maître de stage">
-              <TextBox Text="{Binding TelephoneMaitreStage}" />
+            <controls:Field Grid.Column="0" Grid.Row="1" Label="Téléphone du maître de stage" Error="{Binding TelephoneMaitreStageErreur}">
+              <TextBox Text="{Binding TelephoneMaitreStage}" MaxLength="30" />
             </controls:Field>
-            <controls:Field Grid.Column="1" Grid.Row="1" Label="E-mail du maître de stage">
-              <TextBox Text="{Binding EmailMaitreStage}" />
+            <controls:Field Grid.Column="1" Grid.Row="1" Label="E-mail du maître de stage" Error="{Binding EmailMaitreStageErreur}">
+              <TextBox Text="{Binding EmailMaitreStage}" MaxLength="200" />
             </controls:Field>
           </Grid>
+
+          <!-- Message explicite si aucun enseignant actif n'existe
+               (2026-10-05, §47) — même principe que pour "Élève" ci-dessus. -->
+          <controls:Banner Classes="warn" IsVisible="{Binding AucunEnseignantEligibleMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Icon="{DynamicResource IconAlertTriangle}" Text="{Binding AucunEnseignantEligibleMessage}">
+            <controls:Banner.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            </controls:Banner.Margin>
+          </controls:Banner>
 
           <!-- Empilées plutôt que sur 2 colonnes (contrairement à
                ModifierPeriodeNotationView) : DatePicker impose ~270px pour
@@ -114,13 +133,13 @@
                ModalW (480px) une fois le gouttière soustraite — écrasées
                côte à côte, l'année se retrouvait tronquée (trouvé au
                contrôle visuel). -->
-          <controls:Field Label="Date de début" IsRequired="True">
+          <controls:Field Label="Date de début" Error="{Binding DateDebutErreur}" IsRequired="True">
             <controls:Field.Margin>
               <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
             </controls:Field.Margin>
             <DatePicker SelectedDate="{Binding DateDebut}" HorizontalAlignment="Stretch" />
           </controls:Field>
-          <controls:Field Label="Date de fin" IsRequired="True">
+          <controls:Field Label="Date de fin" Error="{Binding DateFinErreur}" IsRequired="True">
             <controls:Field.Margin>
               <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
             </controls:Field.Margin>
@@ -131,8 +150,8 @@
             <Grid.Margin>
               <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
             </Grid.Margin>
-            <controls:Field Grid.Column="0" Grid.Row="0" Label="Note finale">
-              <TextBox Text="{Binding NoteFinale}" PlaceholderText="{Binding NoteSur, StringFormat='Sur {0}'}" />
+            <controls:Field Grid.Column="0" Grid.Row="0" Label="Note finale" Error="{Binding NoteFinaleErreur}">
+              <TextBox Text="{Binding NoteFinale}" PlaceholderText="{Binding NoteSur, StringFormat='Sur {0}'}" MaxLength="6" />
             </controls:Field>
           </Grid>
 

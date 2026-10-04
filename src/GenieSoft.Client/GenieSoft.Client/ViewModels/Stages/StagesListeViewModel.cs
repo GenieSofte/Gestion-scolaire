@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -32,6 +33,17 @@ public enum FiltreStatutStage
 /// filière professionnelle (Classe.TypeEnseignement == Professionnel).
 /// Même patron liste + volet de consultation que ElevesListeViewModel
 /// (LigneConsultee lié en TwoWay à ListBox.SelectedItem).
+///
+/// Revue d'équipe du 2026-10-05 (RAPPORT.md §47, même audit que les tours
+/// précédents) qui rend réels 4 éléments jusqu'ici absents de cet écran
+/// (présents partout ailleurs — Élèves/Enseignants/Classes) :
+/// - Recherche (<see cref="TermeRecherche"/>) : filtre réel sur élève/
+///   entreprise/thème, insensible à la casse, combinée à FiltreStatut.
+/// - Tri (<see cref="TrierParDateCommand"/>) : par date de début.
+/// - Sélection + "Exporter" (barre de sélection groupée) : CSV réel des
+///   lignes cochées (voir <see cref="ConstruireExportCsv"/>).
+/// - Message de succès après "Nouveau stage"/"Modifier" (<see cref="MessageConfirmation"/>) :
+///   la liste se rechargeait jusqu'alors silencieusement.
 /// </summary>
 public sealed partial class StagesListeViewModel : ViewModelBase
 {
@@ -73,6 +85,87 @@ public sealed partial class StagesListeViewModel : ViewModelBase
         _ => $"{_toutesLesLignes.Count} stages enregistrés",
     };
 
+    /// <summary>Confirmation après "Nouveau stage"/"Modifier" (2026-10-05,
+    /// §47) — même mécanisme qu'EnseignantsListeViewModel/ClassesListeViewModel
+    /// (§42/§43). Remise à null au rechargement suivant.</summary>
+    [ObservableProperty]
+    public partial string? MessageConfirmation { get; set; }
+
+    /// <summary>Recherche (2026-10-05, §47) : filtre sur élève/entreprise/
+    /// thème, insensible à la casse, combinée à <see cref="FiltreStatut"/>
+    /// plutôt que de le remplacer — même patron qu'ElevesListeViewModel/
+    /// ClassesListeViewModel.</summary>
+    [ObservableProperty]
+    public partial string TermeRecherche { get; set; } = string.Empty;
+
+    partial void OnTermeRechercheChanged(string value) => AppliquerFiltre();
+
+    /// <summary>Défaut à true (2026-10-05) : préserve l'ordre déjà en place
+    /// avant cette revue (le plus récent en premier), au lieu de changer
+    /// silencieusement un comportement existant en ajoutant ce tri.</summary>
+    [ObservableProperty]
+    public partial bool TriDescendant { get; set; } = true;
+
+    [RelayCommand]
+    private void TrierParDate()
+    {
+        TriDescendant = !TriDescendant;
+        AppliquerFiltre();
+    }
+
+    /// <summary>Nombre de lignes actuellement cochées. Recalculé par
+    /// <see cref="RecalculerSelection"/> à chaque changement de
+    /// <see cref="StageLigne.EstSelectionne"/> sur n'importe quelle ligne.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BarreSelectionVisible))]
+    [NotifyPropertyChangedFor(nameof(TexteSelection))]
+    public partial int NombreSelectionnes { get; set; }
+
+    public bool BarreSelectionVisible => NombreSelectionnes > 0;
+
+    public string TexteSelection => $"{NombreSelectionnes} stage(s) sélectionné(s)";
+
+    private void RecalculerSelection() => NombreSelectionnes = _toutesLesLignes.Count(l => l.EstSelectionne);
+
+    [RelayCommand]
+    private void AnnulerSelection()
+    {
+        foreach (var ligne in _toutesLesLignes) ligne.EstSelectionne = false;
+    }
+
+    /// <summary>"Exporter" (barre de sélection groupée, 2026-10-05, §47) :
+    /// CSV réel des lignes cochées — même séparation ViewModel/code-behind
+    /// et même durcissement (champs échappés) qu'ElevesListeViewModel/
+    /// ConstruireExportCsv.</summary>
+    public (string NomFichier, byte[] Contenu) ConstruireExportCsv()
+    {
+        var selection = _toutesLesLignes.Where(l => l.EstSelectionne).ToList();
+        var builder = new StringBuilder();
+        builder.AppendLine("Eleve;Classe;Entreprise;ThemeStage;TuteurPedagogique;MaitreStage;DateDebut;DateFin;Statut;Note");
+        foreach (var ligne in selection)
+        {
+            builder.AppendLine(string.Join(';',
+                ChamperCsv(ligne.EleveNom),
+                ChamperCsv(ligne.ClasseNom),
+                ChamperCsv(ligne.NomEntreprise),
+                ChamperCsv(ligne.ThemeStage),
+                ChamperCsv(ligne.TuteurPedagogiqueNom),
+                ChamperCsv(ligne.NomMaitreStage),
+                ligne.DateDebut.ToString("yyyy-MM-dd"),
+                ligne.DateFin.ToString("yyyy-MM-dd"),
+                ligne.StatutLibelle,
+                ligne.NoteAffichee));
+        }
+
+        var nomFichier = $"stages-{DateTime.Today:yyyy-MM-dd}.csv";
+        return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+    }
+
+    private static string ChamperCsv(string valeur) =>
+        valeur.Contains(';') || valeur.Contains('"') || valeur.Contains('\n')
+            ? $"\"{valeur.Replace("\"", "\"\"")}\""
+            : valeur;
+
     public StagesListeViewModel() : this(
         ConteneurApplication.Fournisseur.GetRequiredService<IStageRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
@@ -101,6 +194,7 @@ public sealed partial class StagesListeViewModel : ViewModelBase
     {
         EstChargement = true;
         ErreurChargement = null;
+        MessageConfirmation = null;
         LigneConsultee = null;
 
         if (!SessionUtilisateur.EstConnecte)
@@ -132,9 +226,17 @@ public sealed partial class StagesListeViewModel : ViewModelBase
                     s.NomEntreprise, s.AdresseEntreprise, s.ThemeStage,
                     s.NomMaitreStage, s.TelephoneMaitreStage, s.EmailMaitreStage,
                     s.DateDebut, s.DateFin, s.NoteFinale, s.NoteSur, s.Appreciation))
-                .OrderByDescending(l => l.DateDebut)
                 .ToList();
 
+            foreach (var ligne in _toutesLesLignes)
+            {
+                ligne.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(StageLigne.EstSelectionne)) RecalculerSelection();
+                };
+            }
+
+            RecalculerSelection();
             AppliquerFiltre();
             OnPropertyChanged(nameof(TexteEnTete));
         }
@@ -165,6 +267,18 @@ public sealed partial class StagesListeViewModel : ViewModelBase
             _ => _toutesLesLignes,
         };
 
+        if (!string.IsNullOrWhiteSpace(TermeRecherche))
+        {
+            visibles = visibles.Where(l =>
+                l.EleveNom.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase) ||
+                l.NomEntreprise.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase) ||
+                l.ThemeStage.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase));
+        }
+
+        visibles = TriDescendant
+            ? visibles.OrderByDescending(l => l.DateDebut)
+            : visibles.OrderBy(l => l.DateDebut);
+
         var idConsultee = LigneConsultee?.Id;
         LignesAffichees.Clear();
         foreach (var ligne in visibles) LignesAffichees.Add(ligne);
@@ -179,7 +293,12 @@ public sealed partial class StagesListeViewModel : ViewModelBase
     {
         var vm = new StageViewModel(_serviceEleves, _serviceClasses, _serviceEnseignants, _serviceInscriptions, _serviceAnnees, _serviceStages);
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
-        if (enregistre == true) await ChargerAsync();
+        if (enregistre == true)
+        {
+            var nomEleve = vm.EleveNomAffiche;
+            await ChargerAsync();
+            MessageConfirmation = $"Le stage de {nomEleve} a été enregistré avec succès.";
+        }
     }
 
     [RelayCommand]
@@ -192,7 +311,12 @@ public sealed partial class StagesListeViewModel : ViewModelBase
             _serviceEleves, _serviceClasses, _serviceEnseignants, _serviceInscriptions, _serviceAnnees, _serviceStages,
             stage, ligne.EleveNom, ligne.ClasseNom);
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
-        if (enregistre == true) await ChargerAsync();
+        if (enregistre == true)
+        {
+            var nomEleve = ligne.EleveNom;
+            await ChargerAsync();
+            MessageConfirmation = $"Le stage de {nomEleve} a été modifié avec succès.";
+        }
     }
 
     [RelayCommand]
@@ -205,6 +329,11 @@ public sealed partial class StagesListeViewModel : ViewModelBase
             texteConfirmer: "Archiver",
             destructif: true);
 
-        if (confirme) await ChargerAsync();
+        if (confirme)
+        {
+            var nomEleve = ligne.EleveNom;
+            await ChargerAsync();
+            MessageConfirmation = $"Le stage de {nomEleve} a été archivé.";
+        }
     }
 }

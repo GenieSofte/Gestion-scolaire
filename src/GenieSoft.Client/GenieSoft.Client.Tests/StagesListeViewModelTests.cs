@@ -192,4 +192,82 @@ public class StagesListeViewModelTests
 
         Assert.NotNull(vm);
     }
+
+    [Fact]
+    public void TermeRechercheFiltreParEleveEntrepriseOuTheme()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (stages, eleves, classes, enseignants) = JeuDeDonnees();
+            var vm = CreerViewModelConnecte(stages, eleves, classes, enseignants);
+
+            vm.TermeRecherche = "entreprise b";
+
+            Assert.Single(vm.LignesAffichees);
+            Assert.Equal("Boubacar Garba", vm.LignesAffichees[0].EleveNom);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void TrierParDateInverseLOrdre()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (stages, eleves, classes, enseignants) = JeuDeDonnees();
+            var vm = CreerViewModelConnecte(stages, eleves, classes, enseignants);
+            var premierAvant = vm.LignesAffichees[0].EleveNom;
+
+            vm.TrierParDateCommand.Execute(null);
+
+            Assert.NotEqual(premierAvant, vm.LignesAffichees[0].EleveNom);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void CocherUneLigneMetAJourNombreSelectionnesEtBarreSelectionVisible()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (stages, eleves, classes, enseignants) = JeuDeDonnees();
+            var vm = CreerViewModelConnecte(stages, eleves, classes, enseignants);
+
+            Assert.False(vm.BarreSelectionVisible);
+
+            vm.LignesAffichees[0].EstSelectionne = true;
+
+            Assert.Equal(1, vm.NombreSelectionnes);
+            Assert.True(vm.BarreSelectionVisible);
+
+            vm.AnnulerSelectionCommand.Execute(null);
+
+            Assert.Equal(0, vm.NombreSelectionnes);
+            Assert.False(vm.BarreSelectionVisible);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void ConstruireExportCsvNExporteQueLesLignesCochees()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (stages, eleves, classes, enseignants) = JeuDeDonnees();
+            var vm = CreerViewModelConnecte(stages, eleves, classes, enseignants);
+            vm.LignesAffichees.First(l => l.EleveNom == "Awa Kader").EstSelectionne = true;
+
+            var (nomFichier, contenu) = vm.ConstruireExportCsv();
+            var texte = System.Text.Encoding.UTF8.GetString(contenu);
+
+            Assert.StartsWith("stages-", nomFichier);
+            Assert.Contains("Awa Kader", texte);
+            Assert.DoesNotContain("Boubacar Garba", texte);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
 }
