@@ -131,8 +131,10 @@
         </Border.Padding>
         <StackPanel>
 
-        <!-- .page-header (eleves.html:78-87) -->
-        <controls:PageHeader Title="Élèves">
+        <!-- .page-header (eleves.html:78-87). Title bindé (2026-10-04, §46) :
+             mentionne la classe d'origine quand le filtre est actif, au lieu
+             du générique "Élèves" affiché même en plein filtrage. -->
+        <controls:PageHeader Title="{Binding TitrePage}">
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <controls:Icon Data="{DynamicResource IconUsers}" Size="{DynamicResource IconSm}" />
@@ -230,20 +232,65 @@
           <TextBlock Grid.Column="3" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
         </Grid>
 
-        <!-- Bandeau "Filtré par classe : X" (2026-09-20), quand la
-             navigation vient du bouton "Voir les élèves" d'une classe (voir
-             ContexteFiltreClasseEleves) — Chip.Retire relayé en code-behind
-             vers RetirerFiltreClasseCommand (ElevesListeView.axaml.cs), même
-             patron que l'ancienne chip de statut d'EnseignantsListeView. -->
-        <StackPanel Orientation="Horizontal" IsVisible="{Binding FiltreClasseActif}">
+        <!-- Bandeau de navigation depuis une classe (2026-09-20, étendu le
+             2026-10-04 §46) : visible dès que la navigation vient du bouton
+             "Voir les élèves" d'une classe (voir ContexteFiltreClasseEleves),
+             indépendamment du filtre lui-même (ClasseOrigineDisponible ne
+             change jamais une fois posé, contrairement à FiltreClasseActif —
+             voir le commentaire de tête d'ElevesListeViewModel._classeOrigineId).
+             - "Retour à {classe}" : mécanisme de navigation dédié à CE seul
+               flux (pas une pile d'historique générique, demande explicite
+               de l'utilisateur) — reconstruit la classe réelle et rouvre sa
+               fiche complète.
+             - Chip "Filtré par classe : X" : Chip.Retire relayé en
+               code-behind vers RetirerFiltreClasseCommand
+               (ElevesListeView.axaml.cs), même patron que l'ancienne chip de
+               statut d'EnseignantsListeView.
+             - Bannière "warn" : visible seulement si la résolution du filtre
+               a échoué (liste complète affichée malgré tout, voir
+               AvertissementFiltreClasse).
+             - Bannière "danger" : échec du bouton "Retour à la classe" lui-même. -->
+        <StackPanel IsVisible="{Binding ClasseOrigineDisponible}">
           <StackPanel.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"
                      ConverterParameter="Space3" />
           </StackPanel.Margin>
-          <controls:Chip IsRemovable="True" Retire="SurRetraitFiltreClasse">
-            <TextBlock Text="{Binding FiltreClasseNom, StringFormat='Filtré par classe : {0}'}" />
-          </controls:Chip>
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+            <Button Classes="ghost"
+                    Classes.loading="{Binding EstRetourClasseEnCours}"
+                    Command="{Binding RetournerVersClasseCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="{Binding FiltreClasseNom, StringFormat='Retour à {0}'}" />
+              </StackPanel>
+            </Button>
+            <controls:Chip IsVisible="{Binding FiltreClasseActif}" IsRemovable="True" Retire="SurRetraitFiltreClasse">
+              <TextBlock Text="{Binding FiltreClasseNom, StringFormat='Filtré par classe : {0}'}" />
+            </controls:Chip>
+          </StackPanel>
+
+          <controls:Banner Classes="warn"
+                            IsVisible="{Binding AvertissementFiltreClasse, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Icon="{DynamicResource IconAlertTriangle}"
+                            Text="{Binding AvertissementFiltreClasse}">
+            <controls:Banner.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnMargeHaute}"
+                       ConverterParameter="Space2" />
+            </controls:Banner.Margin>
+          </controls:Banner>
+
+          <controls:Banner Classes="danger"
+                            IsVisible="{Binding ErreurRetourClasse, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Icon="{DynamicResource IconAlertCircle}"
+                            Text="{Binding ErreurRetourClasse}">
+            <controls:Banner.Margin>
+              <Binding RelativeSource="{RelativeSource Self}"
+                       Converter="{StaticResource RessourceEnMargeHaute}"
+                       ConverterParameter="Space2" />
+            </controls:Banner.Margin>
+          </controls:Banner>
         </StackPanel>
 
         <!-- Chargement : affiché pendant l'appel GET /api/eleves. -->

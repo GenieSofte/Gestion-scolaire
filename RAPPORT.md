@@ -4624,3 +4624,54 @@ enregistrer.
 zéro échec. Zéro changement serveur : Domain.Tests/Application.Tests/Persistence.Commun.Tests/
 Infrastructure.Tests/Api.Tests/Client.Data.Tests non affectés.
 
+## 46. Audit "Voir les élèves d'une classe" : en-tête/titre réellement filtrés, résilience de la panne de filtre, mécanisme de retour dédié à ce flux (2026-10-04)
+
+**Demande** : même audit que les tours précédents, sur le flux de navigation "Voir les élèves"
+(carte "…" de `ClassesListeView`, bouton "Voir les élèves"/"Voir tous les élèves" de
+`ClassesFicheView`) vers `ElevesListeView` filtré par classe. Ce flux avait déjà été largement rendu
+réel lors d'une revue antérieure (§39.17 : recherche, tri, pagination, export, import, retrait du
+filtre via une Chip) — l'audit s'est donc concentré sur ce qui restait incohérent ou fragile
+**spécifiquement dans le contexte de l'arrivée filtrée par classe**, vérifié ligne par ligne :
+- **`TexteEnTete` (éyebrow du `PageHeader`) n'a jamais reflété le filtre** : affichait toujours
+  l'effectif TOTAL de l'établissement, jamais le sous-ensemble de la classe — incohérent avec
+  `TexteToolbar`/`TexteAffichage`, juste en dessous, qui eux affichaient déjà le bon total filtré.
+- **Titre de page figé sur "Élèves"**, ne mentionnant jamais la classe d'origine.
+- **Défaut de résilience réel** : la résolution du filtre (second appel, `IInscriptionRepository`,
+  nécessaire SEULEMENT pour filtrer) partageait le même bloc `try` que le chargement des élèves —
+  un échec de CE second appel faisait échouer l'écran ENTIER, alors que les élèves eux-mêmes avaient
+  déjà été chargés avec succès juste avant.
+- **Message d'erreur non contextualisé** dans ce cas précis.
+- **Aucun chemin de retour vers la classe d'origine** — seule sortie du filtre : la Chip "Retirer"
+  (reste sur Élèves, sans filtre). Limite architecturale globale assumée (aucun écran du projet n'a
+  de pile de navigation hiérarchique), mais plus sensible ici puisque l'intention de l'utilisateur
+  est précisément de revenir à "cette classe" après consultation. L'équipe avait initialement
+  recommandé de différer ce point pour un chantier dédié "Historique de navigation" — **l'utilisateur
+  a explicitement demandé de l'implémenter malgré tout, scopé à ce seul flux.**
+
+**Construit, client uniquement** (zéro changement serveur) :
+- **`TexteEnTete`/`TitrePage`** reflètent désormais le filtre par classe quand il est actif
+  ("3 élèves inscrits dans 4ème C" / "Élèves de 4ème C"), recalculés à chaque chargement et à chaque
+  retrait de filtre.
+- **Résilience de la panne de filtre** : la résolution des inscriptions pour le filtre est isolée
+  dans son propre `try/catch` (`DegraderFiltreClasse`) — un échec désactive seulement le filtre, la
+  liste complète reste affichée, avec un avertissement dédié (`AvertissementFiltreClasse`, bannière
+  `warn`) nommant la classe et la raison, au lieu de faire tomber tout l'écran.
+- **"Retour à {classe}"** (`RetournerVersClasseCommand`/`ClasseOrigineDisponible`) : reconstruit une
+  `ClasseCarte` réelle (même recette que `ClassesListeViewModel.ChargerClassesAsync` — classe +
+  titulaire + effectif croisés en mémoire, 4 dépôts résolus ad hoc via
+  `ConteneurApplication.Fournisseur`, même patron que `EnseignantsListeViewModel.ModifierEnseignantAsync`
+  §42) puis rouvre sa fiche complète. Survit volontairement au retrait du filtre d'affichage
+  (`_classeOrigineId`, jamais effacé par "Retirer", contrairement à `_filtreClasseId`) : "Retirer"
+  et "Retour à la classe" sont deux intentions distinctes de l'utilisateur. Délibérément scopé à ce
+  seul bouton/flux — aucune pile de navigation générique n'est introduite pour le reste de l'écran.
+
+**Tests** : 0 test n'existait pour ce flux avant cette revue — 5 tests ajoutés
+(`ElevesListeViewModelFiltreClasseTests`) : arrivée filtrée affiche le bon titre/en-tête/sous-
+ensemble, absence de filtre masque le bouton "Retour", "Retirer" garde le bouton "Retour"
+disponible, un échec de la résolution du filtre n'affecte que le filtre (liste complète intacte,
+avertissement nommant la classe), "Retour à la classe" se désactive pendant son propre chargement.
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` 702/703 (1 ignoré),
+zéro échec. Zéro changement serveur : Domain.Tests/Application.Tests/Persistence.Commun.Tests/
+Infrastructure.Tests/Api.Tests/Client.Data.Tests non affectés.
+

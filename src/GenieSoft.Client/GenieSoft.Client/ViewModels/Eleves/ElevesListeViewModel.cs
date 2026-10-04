@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Classes;
 using GenieSoft.Client.ViewModels.Modals;
 
 using GenieSoft.Client.Composition;
@@ -63,6 +64,24 @@ public enum FiltreStatutEleve { Tous, Actifs, Inactifs }
 ///   qui rejoue réellement POST /api/eleves ligne par ligne (aucun endpoint
 ///   de lot n'existe, inutile d'en créer un) avec un rapport personnalisé
 ///   par ligne.
+///
+/// Revue d'équipe du 2026-10-04 (RAPPORT.md §46) sur le flux "Voir les
+/// élèves d'une classe" spécifiquement :
+/// - <see cref="TexteEnTete"/>/<see cref="TitrePage"/> reflètent désormais le
+///   filtre par classe quand il est actif, au lieu d'afficher toujours
+///   l'effectif TOTAL de l'établissement en arrivant filtré sur une seule
+///   classe.
+/// - Un échec de la résolution du filtre par classe (IInscriptionRepository,
+///   nécessaire SEULEMENT pour ce filtre) n'échoue plus l'écran entier — la
+///   liste complète reste affichée, avec un avertissement dédié
+///   (<see cref="AvertissementFiltreClasse"/>) plutôt qu'une perte totale
+///   d'accès aux données déjà chargées.
+/// - "Retour à {classe}" (<see cref="RetournerVersClasseCommand"/>,
+///   <see cref="ClasseOrigineDisponible"/>) : mécanisme de navigation dédié à
+///   CE seul flux (pas une pile d'historique générique applicable à tout
+///   l'écran, demande explicite de l'utilisateur), survit au retrait du
+///   filtre d'affichage — reconstruit une classe réelle à la volée et rouvre
+///   sa fiche complète.
 /// </summary>
 public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -73,7 +92,9 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     /// <summary>Classe sur laquelle filtrer, consommée une seule fois au
     /// constructeur depuis <see cref="ContexteFiltreClasseEleves"/> (même
     /// patron que ContexteFicheEleve) — persiste ensuite dans ce champ pour
-    /// survivre aux rechargements déclenchés par Archiver/Réactiver.</summary>
+    /// survivre aux rechargements déclenchés par Archiver/Réactiver. Remis à
+    /// null par <see cref="RetirerFiltreClasse"/>, contrairement à
+    /// <see cref="_classeOrigineId"/> ci-dessous.</summary>
     private Guid? _filtreClasseId;
 
     /// <summary>Identifiants des élèves inscrits dans <see cref="_filtreClasseId"/>,
@@ -82,27 +103,146 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     /// supplémentaire).</summary>
     private HashSet<Guid>? _elevesDeLaClasseFiltree;
 
+    /// <summary>Classe d'origine de la navigation (2026-10-04, RAPPORT.md
+    /// §46), posée une seule fois au constructeur en même temps que
+    /// <see cref="_filtreClasseId"/> mais JAMAIS remise à null par
+    /// <see cref="RetirerFiltreClasse"/> : "Retirer" referme seulement le
+    /// filtre d'affichage, pas la possibilité de revenir à la classe
+    /// d'origine (<see cref="RetournerVersClasseAsync"/>) — ce sont deux
+    /// intentions distinctes de l'utilisateur.</summary>
+    private Guid? _classeOrigineId;
+
     /// <summary>Vrai quand la liste arrive filtrée sur une classe (bouton
     /// "Voir les élèves" de ClassesListeView/ClassesFicheView) — pilote le
     /// bandeau "Filtré par classe : X" d'ElevesListeView.axaml.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TitrePage))]
     public partial bool FiltreClasseActif { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TitrePage))]
     public partial string FiltreClasseNom { get; set; } = string.Empty;
+
+    /// <summary>Titre de page (2026-10-04, §46) : mentionne désormais la
+    /// classe d'origine quand le filtre est actif, au lieu du générique
+    /// "Élèves" affiché même en plein filtrage — voir
+    /// controls:PageHeader.Title d'ElevesListeView.axaml.</summary>
+    public string TitrePage => FiltreClasseActif ? $"Élèves de {FiltreClasseNom}" : "Élèves";
+
+    /// <summary>Avertissement affiché quand la résolution du filtre par
+    /// classe (IInscriptionRepository, nécessaire SEULEMENT pour ce filtre)
+    /// échoue APRÈS que les élèves eux-mêmes ont déjà été chargés avec succès
+    /// (2026-10-04, §46) : avant cette revue, cette panne faisait échouer
+    /// l'écran entier (<see cref="ErreurChargement"/>) et privait
+    /// l'utilisateur de la liste complète pour un problème qui ne concernait
+    /// que le filtre — ici, la liste complète reste affichée, seul le
+    /// filtrage par classe est indisponible.</summary>
+    [ObservableProperty]
+    public partial string? AvertissementFiltreClasse { get; set; }
 
     /// <summary>Referme le bandeau de filtre par classe, sans recharger
     /// depuis l'Api : <see cref="_elevesDeLaClasseFiltree"/> est déjà en
-    /// mémoire, il suffit de ne plus l'appliquer.</summary>
+    /// mémoire, il suffit de ne plus l'appliquer. Ne touche PAS à
+    /// <see cref="_classeOrigineId"/> : revenir à la classe d'origine reste
+    /// possible même après avoir retiré le filtre d'affichage.</summary>
     [RelayCommand]
     private void RetirerFiltreClasse()
     {
         _filtreClasseId = null;
         _elevesDeLaClasseFiltree = null;
         FiltreClasseActif = false;
+        AvertissementFiltreClasse = null;
         PageActuelle = 1;
+        MettreAJourTextesCompteur();
         AppliquerFiltre();
     }
+
+    /// <summary>Vrai dès que la navigation est arrivée depuis une classe
+    /// précise (2026-10-04, §46) — pilote la visibilité du bouton "Retour à
+    /// {classe}" d'ElevesListeView.axaml, indépendamment de
+    /// <see cref="FiltreClasseActif"/> (voir <see cref="_classeOrigineId"/>).</summary>
+    [ObservableProperty]
+    public partial bool ClasseOrigineDisponible { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RetournerVersClasseCommand))]
+    public partial bool EstRetourClasseEnCours { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErreurRetourClasse { get; set; }
+
+    /// <summary>"Retour à {classe}" (2026-10-04, §46, demande explicite de
+    /// l'utilisateur — "implémenté même pour nouveau mécanisme de navigation
+    /// hiérarchique bricolé pour ce seul flux") : reconstruit une
+    /// <see cref="ClasseCarte"/> réelle pour <see cref="_classeOrigineId"/>
+    /// (même recette que ClassesListeViewModel.ChargerClassesAsync — classe +
+    /// titulaire + effectif croisés en mémoire) puis navigue vers
+    /// "classes-fiche". Résolution ad hoc des 4 dépôts nécessaires via
+    /// <see cref="ConteneurApplication.Fournisseur"/> plutôt qu'une injection
+    /// au constructeur : délibérément scopé à ce seul bouton, ce ViewModel
+    /// n'a par ailleurs aucun autre besoin de ces dépôts — même patron que
+    /// EnseignantsListeViewModel.ModifierEnseignantAsync (RAPPORT.md §42)
+    /// pour IMatiereRepository. Aucune pile de navigation générique n'est
+    /// introduite : ce bouton reste une solution dédiée à cet unique flux
+    /// (voir le commentaire de tête du fichier).</summary>
+    [RelayCommand(CanExecute = nameof(PeutRetournerVersClasse))]
+    private async Task RetournerVersClasseAsync()
+    {
+        if (_classeOrigineId is not { } classeId) return;
+        var nomOrigine = FiltreClasseNom;
+
+        EstRetourClasseEnCours = true;
+        ErreurRetourClasse = null;
+        try
+        {
+            var serviceClasses = ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>();
+            var serviceAffectations = ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>();
+            var serviceMatieres = ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>();
+            var serviceEnseignants = ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>();
+
+            var ct = CancellationToken.None;
+            var tacheClasses = serviceClasses.ObtenirClassesAsync(ct);
+            var tacheAffectations = serviceAffectations.ObtenirAffectationsEnseignantsAsync(ct);
+            var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
+            var tacheMatieres = serviceMatieres.ObtenirMatieresAsync(ct);
+            var tacheEnseignants = serviceEnseignants.ObtenirEnseignantsAsync(ct);
+            await Task.WhenAll(tacheClasses, tacheAffectations, tacheInscriptions, tacheMatieres, tacheEnseignants);
+
+            var classe = tacheClasses.Result.FirstOrDefault(c => c.Id == classeId);
+            if (classe is null)
+            {
+                ErreurRetourClasse = $"{nomOrigine} n'existe plus.";
+                return;
+            }
+
+            var nomsEnseignants = tacheEnseignants.Result.ToDictionary(e => e.Id, e => $"{e.Prenom} {e.Nom}");
+            var nomsMatieres = tacheMatieres.Result.ToDictionary(m => m.Id, m => m.Nom);
+            var affectation = tacheAffectations.Result.FirstOrDefault(a => a.ProfesseurPrincipal && a.ClasseId == classeId);
+            var titulaireNom = affectation is not null ? nomsEnseignants.GetValueOrDefault(affectation.EnseignantId) : null;
+            var titulaireMatiere = affectation is not null ? nomsMatieres.GetValueOrDefault(affectation.MatiereId) : null;
+            var effectif = tacheInscriptions.Result.Count(i => i.ClasseId == classeId);
+
+            var carte = new ClasseCarte(classe.Id, classe.Nom, classe.Cycle, classe.TypeEnseignement, classe.Capacite, classe.Salle,
+                classe.NiveauClasseId, classe.AnneeScolaireId, affectation?.EnseignantId, titulaireNom, affectation?.MatiereId, titulaireMatiere, effectif);
+
+            ContexteFicheClasse.Prochain = carte;
+            NavigationDemandee?.Invoke(this, "classes-fiche");
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurRetourClasse = $"Impossible de revenir à {nomOrigine} : {ex.Message}";
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurRetourClasse = $"Impossible de revenir à {nomOrigine} : {TraducteurErreurs.VersMessageHumain(ex)}";
+        }
+        finally
+        {
+            EstRetourClasseEnCours = false;
+        }
+    }
+
+    private bool PeutRetournerVersClasse() => _classeOrigineId is not null && !EstRetourClasseEnCours;
 
     public ObservableCollection<EleveLigne> Lignes { get; } = [];
 
@@ -456,8 +596,10 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         {
             ContexteFiltreClasseEleves.Prochain = null;
             _filtreClasseId = filtre.ClasseId;
+            _classeOrigineId = filtre.ClasseId;
             FiltreClasseNom = filtre.ClasseNom;
             FiltreClasseActif = true;
+            ClasseOrigineDisponible = true;
         }
 
         _ = ChargerElevesAsync();
@@ -481,10 +623,26 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         {
             var eleves = await _serviceEleves.ObtenirElevesAsync(CancellationToken.None);
 
+            // Isolé dans son propre bloc (2026-10-04, §46) : ce second appel
+            // ne sert QUE le filtre par classe, il ne doit jamais faire
+            // échouer l'affichage des élèves eux-mêmes, déjà obtenus avec
+            // succès ci-dessus — voir le commentaire de tête
+            // d'AvertissementFiltreClasse.
             if (_filtreClasseId is { } classeId)
             {
-                var inscriptions = await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None);
-                _elevesDeLaClasseFiltree = inscriptions.Where(i => i.ClasseId == classeId).Select(i => i.EleveId).ToHashSet();
+                try
+                {
+                    var inscriptions = await _serviceInscriptions.ObtenirInscriptionsAsync(CancellationToken.None);
+                    _elevesDeLaClasseFiltree = inscriptions.Where(i => i.ClasseId == classeId).Select(i => i.EleveId).ToHashSet();
+                }
+                catch (AppelApiEchoueException ex)
+                {
+                    DegraderFiltreClasse(ex.Message);
+                }
+                catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+                {
+                    DegraderFiltreClasse(TraducteurErreurs.VersMessageHumain(ex));
+                }
             }
 
             Lignes.Clear();
@@ -517,18 +675,46 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         }
     }
 
+    /// <summary>Referme le filtre par classe suite à l'échec de sa
+    /// résolution (2026-10-04, §46) : la liste complète reste affichée
+    /// (voir le commentaire d'appel), seul le filtrage est désactivé, avec un
+    /// avertissement dédié nommant la classe plutôt qu'un échec muet.</summary>
+    private void DegraderFiltreClasse(string raison)
+    {
+        var nomOrigine = FiltreClasseNom;
+        _filtreClasseId = null;
+        _elevesDeLaClasseFiltree = null;
+        FiltreClasseActif = false;
+        AvertissementFiltreClasse = $"Impossible d'afficher uniquement les élèves de {nomOrigine} : {raison}";
+    }
+
     /// <summary>TexteToolbar/TexteAffichage ne sont PLUS calculés ici depuis
     /// le 2026-10-02 (RAPPORT.md §39.17) : ils dépendent désormais du total
     /// filtré/paginé, recalculé par AppliquerFiltre (toujours appelée juste
-    /// après cette méthode).</summary>
+    /// après cette méthode). TexteEnTete reflète désormais le filtre par
+    /// classe quand il est actif (2026-10-04, §46) : avant cette revue, il
+    /// affichait toujours l'effectif TOTAL de l'établissement, même en
+    /// arrivant filtré sur une seule classe.</summary>
     private void MettreAJourTextesCompteur()
     {
-        var n = Lignes.Count;
-        TexteEnTete = n switch
+        if (FiltreClasseActif && _elevesDeLaClasseFiltree is { } elevesDeLaClasse)
+        {
+            var n = elevesDeLaClasse.Count;
+            TexteEnTete = n switch
+            {
+                0 => $"Aucun élève inscrit dans {FiltreClasseNom}",
+                1 => $"1 élève inscrit dans {FiltreClasseNom}",
+                _ => $"{n} élèves inscrits dans {FiltreClasseNom}",
+            };
+            return;
+        }
+
+        var total = Lignes.Count;
+        TexteEnTete = total switch
         {
             0 => "Aucun élève inscrit",
             1 => "1 élève inscrit",
-            _ => $"{n} élèves inscrits",
+            _ => $"{total} élèves inscrits",
         };
     }
 
