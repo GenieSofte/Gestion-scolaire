@@ -56,9 +56,10 @@
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Grid.Column="0" Classes="small" Text="{Binding StatutFormulaire}" VerticalAlignment="Center" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-          <!-- "Annuler" (:155) cible classes.html : inerte, navigation
-               réelle différée. -->
-          <Button Classes="ghost" Content="Annuler" IsEnabled="{Binding !EstEnvoiEnCours}" />
+          <!-- "Annuler" (:155) : navigue réellement vers la liste depuis le
+               2026-10-04 (RAPPORT.md §44, IDemandeNavigation) — inerte
+               avant cette revue. -->
+          <Button Classes="ghost" Content="Annuler" Command="{Binding AnnulerCommand}" IsEnabled="{Binding !EstEnvoiEnCours}" />
           <Button Classes="primary" Content="Créer la classe" Command="{Binding CreerCommand}"
                   IsEnabled="{Binding !EstEnvoiEnCours}" />
         </StackPanel>
@@ -81,8 +82,11 @@
              gap:space-4. -->
         <StackPanel Spacing="{DynamicResource Space4}">
 
-          <!-- .breadcrumb (:79-83). -->
-          <controls:Breadcrumb Items="{Binding FilAriane}" />
+          <!-- .breadcrumb (:79-83). x:Name ajouté le 2026-10-04 (RAPPORT.md
+               §44) : le maillon "Classes" navigue désormais réellement vers
+               la liste (voir ClassesNouveauView.axaml.cs, MaillonClique) —
+               inerte avant cette revue. -->
+          <controls:Breadcrumb x:Name="FilArianeControle" Items="{Binding FilAriane}" />
 
           <!-- .page-header (:85-90) : ici seulement le texte, aucune action
                (le HTML n'en pose pas non plus sur cet écran). -->
@@ -92,8 +96,12 @@
           </StackPanel>
 
           <!-- #new-class-form (:92) : une seule &lt;section class="card
-               card-pad"&gt; (:93-146), contre 3 pour ElevesNouveauView. -->
-          <Border Classes="card card-pad">
+               card-pad"&gt; (:93-146), contre 3 pour ElevesNouveauView.
+               IsEnabled verrouille tout le formulaire pendant l'envoi
+               (2026-10-04, RAPPORT.md §44) — avant cette revue, seuls les
+               boutons se désactivaient, les champs restaient modifiables
+               pendant la requête POST. -->
+          <Border Classes="card card-pad" IsEnabled="{Binding !EstEnvoiEnCours}">
             <StackPanel>
               <TextBlock Classes="card-title" Text="Identité de la classe" />
 
@@ -116,7 +124,7 @@
                 </Grid.Margin>
 
                 <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom de la classe" Error="{Binding NomErreur}" IsRequired="True">
-                  <TextBox Text="{Binding Nom}" PlaceholderText="ex. 4ème C" />
+                  <TextBox Text="{Binding Nom}" MaxLength="100" PlaceholderText="ex. 4ème C" />
                 </controls:Field>
 
                 <!-- Cycle (:101-113) : "Sélectionner…" (option value="")
@@ -172,24 +180,24 @@
                 </controls:Field>
 
                 <!-- Effectif maximum (:136-140) : NumericUpDown, voir le
-                     commentaire de tête de ce fichier. -->
+                     commentaire de tête de ce fichier. Maximum="500" ajouté
+                     le 2026-10-04 (RAPPORT.md §44) : borne haute décidée par
+                     l'équipe (le serveur n'impose qu'un minimum), aucune
+                     classe physique ne la dépasse. -->
                 <controls:Field Grid.Column="1" Grid.Row="2" Label="Effectif maximum" Error="{Binding EffectifMaximumErreur}" IsRequired="True">
-                  <NumericUpDown Value="{Binding EffectifMaximum}" Minimum="1" FormatString="0" HorizontalAlignment="Stretch" />
+                  <NumericUpDown Value="{Binding EffectifMaximum}" Minimum="1" Maximum="500" FormatString="0" HorizontalAlignment="Stretch" />
                 </controls:Field>
 
-                <!-- Professeur principal (:114-135). Facultatif : Help
-                     signale explicitement que la sélection, bien que chargée
-                     depuis l'Api réelle (GET /api/enseignants), n'est PAS
-                     envoyée à la création — assigner un titulaire suppose
-                     aussi une matière (AffectationEnseignant l'exige), que
-                     ce simple ComboBox ne capture pas ; ça se fait désormais
-                     depuis la modale "Modifier une classe", une fois la
-                     classe créée (voir le commentaire de tête du
-                     ViewModel). "Aucun" (option value="" du HTML) ->
-                     PlaceholderText natif du ComboBox déjà thémé, aucune
-                     validation n'est jamais calculée sur ce champ. -->
+                <!-- Professeur principal (:114-135). Facultatif, mais
+                     réellement assigné depuis le 2026-10-04 (RAPPORT.md
+                     §44) si une matière est aussi choisie (voir le champ
+                     "Matière" ci-dessous) : POST /api/affectations-enseignants
+                     est appelé juste après la création de la classe. Avant
+                     cette revue, la sélection était chargée depuis l'Api
+                     réelle mais toujours jetée, signalée seulement par un
+                     texte d'aide — risque réel de confusion. -->
                 <controls:Field Grid.Column="0" Grid.Row="3" Label="Professeur principal"
-                                 Help="Sélection chargée depuis les enseignants réels ; à assigner après la création, depuis « Modifier »">
+                                 Help="Sélectionnez aussi une matière pour assigner ce professeur comme titulaire">
                   <ComboBox ItemsSource="{Binding EnseignantsDisponibles}"
                             SelectedItem="{Binding ProfPrincipalSelectionne}"
                             PlaceholderText="Aucun"
@@ -205,12 +213,29 @@
                   </ComboBox>
                 </controls:Field>
 
+                <!-- Matière (2026-10-04, RAPPORT.md §44) : obligatoire
+                     seulement si "Professeur principal" est renseigné —
+                     AffectationEnseignant exige les deux ensemble, même
+                     règle que ModifierClasseViewModel. -->
+                <controls:Field Grid.Column="1" Grid.Row="3" Label="Matière" Error="{Binding MatiereErreur}">
+                  <ComboBox ItemsSource="{Binding MatieresDisponibles}"
+                            SelectedItem="{Binding MatiereSelectionnee}"
+                            PlaceholderText="Sélectionner…"
+                            HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Nom}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </controls:Field>
+
                 <!-- Salle habituelle (:146-148). Facultative, DEVENUE réelle
                      le 2026-09-20 : Classe porte désormais un champ Salle
                      (voir le commentaire de tête de ClasseCarte), donc
                      réellement envoyée dans CreerClasseApiRequest. -->
-                <controls:Field Grid.Column="1" Grid.Row="3" Label="Salle habituelle">
-                  <TextBox Text="{Binding SalleHabituelle}" PlaceholderText="ex. Salle 4" />
+                <controls:Field Grid.Column="0" Grid.Row="4" Label="Salle habituelle" Error="{Binding SalleHabituelleErreur}">
+                  <TextBox Text="{Binding SalleHabituelle}" MaxLength="100" PlaceholderText="ex. Salle 4" />
                 </controls:Field>
               </Grid>
             </StackPanel>

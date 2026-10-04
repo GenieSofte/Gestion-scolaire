@@ -4543,3 +4543,41 @@ cartes cochées, la sélection survit à un cycle filtre/vidage filtre.
 zéro échec. Zéro changement serveur : Domain.Tests/Application.Tests/Persistence.Commun.Tests/
 Infrastructure.Tests/Api.Tests/Client.Data.Tests non affectés.
 
+## 44. Audit "Interface Nouvelle classe" : Annuler/fil d'Ariane réels, validation vivante, titulaire assignable à la création (2026-10-04)
+
+**Demande** : même audit/recommandation que §41/§39.13 (création Enseignants/Élèves), sur
+`ClassesNouveauView`. Constat : "Annuler" et le fil d'Ariane "Classes" étaient **totalement
+inertes** — `ClassesNouveauViewModel` n'implémentait même pas `IDemandeNavigation`, aucun moyen de
+revenir à la liste autrement que par le menu latéral. Aucune validation vivante, aucune borne
+locale. "Professeur principal" était chargé et sélectionnable mais toujours jeté à l'envoi, signalé
+seulement par un texte d'aide — risque réel qu'un utilisateur pressé croie avoir assigné un
+titulaire.
+
+**Construit, client uniquement** (zéro changement serveur ; le point titulaire réutilise
+`POST /api/affectations-enseignants`, déjà consommé par `ModifierClasseViewModel`) :
+- **"Annuler" et fil d'Ariane "Classes" réellement câblés** : `IDemandeNavigation` +
+  `RetournerVersListe()`, navigation vers la route "classes" — même patron
+  qu'`EnseignantsNouveauViewModel`.
+- **Validation vivante sur tous les champs**, bornes alignées sur `CreerClasseValidator`
+  (Nom/Salle ≤100), `MaxLength` posé sur les `TextBox`.
+- **"Effectif maximum" assaini** : arrondi à l'entier dès la saisie (évite la troncature
+  silencieuse `(int)EffectifMaximum.Value` d'avant cette revue, découverte au submit seulement) et
+  borné à [1, 500] — décision d'équipe (le serveur n'impose qu'un minimum), aucune classe physique
+  ne dépasse 500 élèves.
+- **"Professeur principal" entièrement câblé** : un champ "Matière" est ajouté à côté (obligatoire
+  seulement si un professeur est choisi, même règle que `ModifierClasseViewModel`), et
+  l'affectation de titulaire est réellement créée juste après la classe si les deux sont
+  renseignés — supprime le détour obligatoire par "Modifier" juste après la création.
+- **Message d'échec contextualisé** ("Impossible de créer la classe : {raison}") et **message de
+  succès personnalisé** nommant la classe créée.
+
+**Tests** : 0 test n'existait pour ce ViewModel avant cette revue — 10 tests ajoutés
+(`ClassesNouveauViewModelTests`) : chargement des 4 référentiels, validation vivante, bornes Nom/
+Effectif maximum (arrondi + plafond 500), Matière obligatoire seulement si professeur choisi,
+création envoie la classe ET l'affectation si les deux sont renseignés (sinon aucune affectation),
+échec contextualisé, Annuler/RetournerVersListe naviguent vers "classes".
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` 685/686 (1 ignoré),
+zéro échec. Zéro changement serveur : Domain.Tests/Application.Tests/Persistence.Commun.Tests/
+Infrastructure.Tests/Api.Tests/Client.Data.Tests non affectés.
+
