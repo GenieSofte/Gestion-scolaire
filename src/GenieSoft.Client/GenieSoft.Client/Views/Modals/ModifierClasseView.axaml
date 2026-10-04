@@ -22,7 +22,7 @@
                Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
                ConverterParameter="Space6,Space6" />
     </Border.Padding>
-    <StackPanel>
+    <StackPanel IsEnabled="{Binding !EstEnCours}">
       <TextBlock Text="Modifier la classe" Classes="card-title" Foreground="{DynamicResource InkBrush}">
         <TextBlock.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
@@ -57,7 +57,7 @@
         </Grid.Margin>
 
         <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom de la classe" Error="{Binding NomErreur}" IsRequired="True">
-          <TextBox Text="{Binding Nom}" />
+          <TextBox Text="{Binding Nom}" MaxLength="100" />
         </controls:Field>
 
         <controls:Field Grid.Column="1" Grid.Row="0" Label="Cycle" IsRequired="True">
@@ -69,11 +69,11 @@
         </controls:Field>
 
         <controls:Field Grid.Column="0" Grid.Row="1" Label="Effectif maximum" Error="{Binding EffectifMaximumErreur}" IsRequired="True">
-          <NumericUpDown Value="{Binding EffectifMaximum}" Minimum="1" FormatString="0" HorizontalAlignment="Stretch" />
+          <NumericUpDown Value="{Binding EffectifMaximum}" Minimum="1" Maximum="500" FormatString="0" HorizontalAlignment="Stretch" />
         </controls:Field>
 
-        <controls:Field Grid.Column="1" Grid.Row="1" Label="Salle habituelle">
-          <TextBox Text="{Binding SalleHabituelle}" PlaceholderText="ex. Salle 4" />
+        <controls:Field Grid.Column="1" Grid.Row="1" Label="Salle habituelle" Error="{Binding SalleHabituelleErreur}">
+          <TextBox Text="{Binding SalleHabituelle}" PlaceholderText="ex. Salle 4" MaxLength="100" />
         </controls:Field>
 
         <!-- Professeur principal + Matière : les deux ensemble forment une

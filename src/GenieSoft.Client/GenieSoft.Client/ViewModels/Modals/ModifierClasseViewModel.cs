@@ -32,6 +32,20 @@ namespace GenieSoft.Client.ViewModels.Modals;
 /// Niveau de classe, année scolaire, type d'enseignement et filière ne sont
 /// PAS éditables ici : attributs structurels, pas descriptifs — même
 /// distinction que Classe.Modifier côté domaine.
+///
+/// Revue d'équipe du 2026-10-04 (RAPPORT.md §45, même rigueur que §44 sur
+/// ClassesNouveauViewModel) :
+/// - Validation vivante sur tous les champs (recalculée à chaque frappe, pas
+///   seulement au clic sur "Enregistrer les modifications"), bornes alignées
+///   sur ModifierClasseValidator (serveur) : Nom/Salle ≤100.
+/// - "Effectif maximum" arrondi à l'entier dès la saisie (évite une
+///   troncature silencieuse au submit), borné à [1, 500] — même borne haute
+///   que ClassesNouveauViewModel, pour une cohérence totale entre création et
+///   modification d'une classe.
+/// - Formulaire entier verrouillé pendant l'envoi (EstEnCours), pas seulement
+///   le bouton "Enregistrer".
+/// - Message d'échec contextualisé : "Impossible de modifier {Nom} :
+///   {raison}" au lieu du texte brut de l'exception seul.
 /// </summary>
 public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
 {
@@ -53,6 +67,9 @@ public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
     [ObservableProperty]
     public partial int CycleIndex { get; set; }
 
+    /// <summary>Bornée à [1, 500] depuis le 2026-10-04 — arrondie à l'entier
+    /// dès la saisie par <see cref="OnEffectifMaximumChanged"/>, jamais
+    /// seulement au submit — même règle que ClassesNouveauViewModel.</summary>
     [ObservableProperty]
     public partial decimal? EffectifMaximum { get; set; }
 
@@ -63,14 +80,17 @@ public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
     public partial string SalleHabituelle { get; set; }
 
     [ObservableProperty]
+    public partial string? SalleHabituelleErreur { get; set; }
+
+    [ObservableProperty]
     public partial EnseignantApiDto? ProfPrincipalSelectionne { get; set; }
 
     [ObservableProperty]
     public partial MatiereApiDto? MatiereSelectionnee { get; set; }
 
-    /// <summary>Calculée uniquement au submit (voir EnregistrerAsync) :
-    /// obligatoire seulement si un professeur principal est sélectionné,
-    /// jamais sinon.</summary>
+    /// <summary>Obligatoire seulement si un professeur principal est
+    /// sélectionné, jamais sinon — recalculée à chaque changement de l'un ou
+    /// l'autre champ (2026-10-04), plus seulement au submit.</summary>
     [ObservableProperty]
     public partial string? MatiereErreur { get; set; }
 
@@ -79,6 +99,46 @@ public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
 
     [ObservableProperty]
     public partial string? MessageErreur { get; set; }
+
+    partial void OnNomChanged(string value) => ValiderNom();
+    partial void OnSalleHabituelleChanged(string value) => ValiderSalleHabituelle();
+    partial void OnProfPrincipalSelectionneChanged(EnseignantApiDto? value) => ValiderMatiere();
+    partial void OnMatiereSelectionneeChanged(MatiereApiDto? value) => ValiderMatiere();
+
+    /// <summary>Arrondit systématiquement à l'entier le plus proche avant de
+    /// valider — une troncature silencieuse au submit (ancien comportement,
+    /// "(int)EffectifMaximum.Value") aurait accepté une valeur décimale sans
+    /// jamais le signaler. La ré-affectation ci-dessous redéclenche ce même
+    /// gestionnaire une seconde fois avec une valeur déjà entière, qui ne
+    /// boucle donc pas davantage — même patron que ClassesNouveauViewModel.</summary>
+    partial void OnEffectifMaximumChanged(decimal? value)
+    {
+        if (value is { } v && v != Math.Round(v))
+        {
+            EffectifMaximum = Math.Round(v, MidpointRounding.AwayFromZero);
+            return;
+        }
+
+        ValiderEffectifMaximum();
+    }
+
+    private void ValiderNom() =>
+        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom de la classe est obligatoire."
+            : Nom.Trim().Length > 100 ? "Le nom de la classe ne doit pas dépasser 100 caractères."
+            : null;
+
+    private void ValiderSalleHabituelle() =>
+        SalleHabituelleErreur = SalleHabituelle.Trim().Length > 100 ? "La salle habituelle ne doit pas dépasser 100 caractères." : null;
+
+    private void ValiderEffectifMaximum() =>
+        EffectifMaximumErreur = EffectifMaximum is null ? "L'effectif maximum est obligatoire."
+            : EffectifMaximum.Value is < 1 or > 500 ? "L'effectif maximum doit être compris entre 1 et 500."
+            : null;
+
+    private void ValiderMatiere() =>
+        MatiereErreur = ProfPrincipalSelectionne is not null && MatiereSelectionnee is null
+            ? "La matière est obligatoire pour assigner un titulaire."
+            : null;
 
     public ModifierClasseViewModel(
         ClasseCarte classe,
@@ -109,17 +169,17 @@ public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
     [RelayCommand]
     private async Task EnregistrerAsync()
     {
-        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom de la classe est obligatoire." : null;
-        EffectifMaximumErreur = EffectifMaximum is null ? "L'effectif maximum est obligatoire." : null;
-        MatiereErreur = ProfPrincipalSelectionne is not null && MatiereSelectionnee is null
-            ? "La matière est obligatoire pour assigner un titulaire."
-            : null;
+        ValiderNom();
+        ValiderEffectifMaximum();
+        ValiderSalleHabituelle();
+        ValiderMatiere();
 
-        if (NomErreur is not null || EffectifMaximumErreur is not null || MatiereErreur is not null)
+        if (NomErreur is not null || EffectifMaximumErreur is not null || SalleHabituelleErreur is not null || MatiereErreur is not null)
         {
             return;
         }
 
+        var nom = Nom;
         EstEnCours = true;
         MessageErreur = null;
         try
@@ -144,11 +204,11 @@ public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
         }
         catch (AppelApiEchoueException ex)
         {
-            MessageErreur = ex.Message;
+            MessageErreur = $"Impossible de modifier {nom} : {ex.Message}";
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
+            MessageErreur = $"Impossible de modifier {nom} : {TraducteurErreurs.VersMessageHumain(ex)}";
         }
         finally
         {

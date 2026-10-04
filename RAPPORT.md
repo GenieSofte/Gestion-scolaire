@@ -4581,3 +4581,46 @@ création envoie la classe ET l'affectation si les deux sont renseignés (sinon 
 zéro échec. Zéro changement serveur : Domain.Tests/Application.Tests/Persistence.Commun.Tests/
 Infrastructure.Tests/Api.Tests/Client.Data.Tests non affectés.
 
+## 45. Audit modale "Modifier une classe" : validation vivante, bornes alignées sur "Nouvelle classe", message de succès ajouté au point d'entrée "Fiche complète" (2026-10-04)
+
+**Demande** : même audit/recommandation que §44 (création), sur `ModifierClasseViewModel`/
+`ModifierClasseView`. Constat : **aucune validation vivante** (erreurs calculées seulement au clic
+sur "Enregistrer les modifications"), **aucune borne locale** (Nom/Salle ≤100 imposées par
+`ModifierClasseValidator` côté serveur, rien côté client), **"Effectif maximum" tronqué
+silencieusement** en `int` au submit sans aucun plafond (le serveur n'impose qu'un minimum — même
+lacune que §44 avant sa propre revue), **formulaire non verrouillé pendant l'envoi** (seul le
+bouton "Enregistrer" se désactivait, les champs restaient modifiables), **message d'échec non
+contextualisé** (texte brut de l'exception). Constat annexe, découvert en comparant les deux points
+d'entrée de cette modale (`ClassesListeViewModel.ModifierClasseCommand`, qui affiche déjà un message
+de succès depuis §43, et `ClassesFicheViewModel.ModifierAsync`) : depuis la fiche complète, le
+résultat de la modale était **entièrement ignoré** — aucun message, ni succès ni échec — alors
+qu'un commentaire de tête prétendait qu'"un message est affiché invitant à revenir à la liste" ;
+ce message n'existait nulle part dans le code. Lacune identique, à l'identique, sur
+`EnseignantsFicheViewModel.ModifierAsync` — partagée, pas spécifique à Classes, laissée hors
+périmètre de cette revue (pas demandée, pas de capacité serveur en jeu).
+
+**Construit, client uniquement** (zéro changement serveur) :
+- **Validation vivante sur tous les champs**, bornes alignées sur `ModifierClasseValidator`
+  (Nom/Salle ≤100), `MaxLength` posé sur les `TextBox`.
+- **"Effectif maximum" assaini** : arrondi à l'entier dès la saisie et borné à [1, 500] — même
+  traitement que `ClassesNouveauViewModel` (§44), pour une cohérence totale entre création et
+  modification d'une classe.
+- **Formulaire entier verrouillé pendant l'envoi** (`IsEnabled` sur le `StackPanel` racine, plus
+  seulement sur le bouton "Enregistrer").
+- **Message d'échec contextualisé** : "Impossible de modifier {Nom} : {raison}".
+- **`ClassesFicheViewModel.ModifierAsync` affiche désormais un vrai message de succès**
+  (`MessageConfirmation`, bannière `success`), nommant la classe et invitant à revenir à la liste
+  pour voir le résultat — corrige le commentaire resté en décalage avec le code en même temps que
+  le comportement.
+
+**Tests** : 0 test n'existait pour `ModifierClasseViewModel` avant cette revue — 12 tests ajoutés
+(`ModifierClasseViewModelTests`) : validation vivante Nom/Salle, Effectif maximum (arrondi + bornes
+1-500), Matière obligatoire seulement si professeur choisi, enregistrement envoie bien la
+modification et ferme la modale en succès, aucun envoi si le nom est vide, assignation d'un nouveau
+titulaire seulement si la sélection diffère de l'actuelle, échec contextualisé, Annuler ferme sans
+enregistrer.
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` 697/698 (1 ignoré),
+zéro échec. Zéro changement serveur : Domain.Tests/Application.Tests/Persistence.Commun.Tests/
+Infrastructure.Tests/Api.Tests/Client.Data.Tests non affectés.
+

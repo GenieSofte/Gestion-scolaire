@@ -88,6 +88,15 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     [ObservableProperty]
     public partial string TexteAffichageEleves { get; set; } = string.Empty;
 
+    /// <summary>Confirmation de "Modifier" (2026-10-04, RAPPORT.md §45) :
+    /// cette fiche ne se recharge jamais en place (NomAffiche etc. sont en
+    /// lecture seule, posés une seule fois au constructeur), donc le message
+    /// invite explicitement à revenir à la liste pour voir le résultat —
+    /// avant cette revue, le résultat de la modale était entièrement ignoré,
+    /// aucun message n'était affiché ni en succès ni en échec.</summary>
+    [ObservableProperty]
+    public partial string? MessageConfirmation { get; set; }
+
     public ClassesFicheViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
@@ -244,16 +253,22 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     }
 
     /// <summary>"Modifier" (bouton d'en-tête) : même modale que
-    /// ClassesListeViewModel.ModifierClasseCommand. Recharge l'identité
+    /// ClassesListeViewModel.ModifierClasseCommand. Recharger l'identité
     /// affichée n'est PAS possible après coup ici (NomAffiche etc. sont en
-    /// lecture seule, posés une seule fois au constructeur) — un message est
-    /// affiché à la place invitant à revenir à la liste, cohérent avec le
-    /// fait qu'aucune fiche de ce projet ne se recharge en place aujourd'hui.</summary>
+    /// lecture seule, posés une seule fois au constructeur) — un message
+    /// invite donc explicitement à revenir à la liste pour voir le résultat
+    /// (2026-10-04, RAPPORT.md §45 : avant cette revue, le résultat de la
+    /// modale était entièrement ignoré, aucun message n'était affiché).</summary>
     [RelayCommand]
     private async Task ModifierAsync()
     {
         if (_classe is null) return;
+        MessageConfirmation = null;
         var vm = new ModifierClasseViewModel(_classe, _enseignantsDisponibles, _matieresDisponibles, _serviceClasses, _serviceAffectations);
-        await ServiceModal.Instance.OuvrirAsync(vm);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            MessageConfirmation = $"{_classe.Nom} a été modifiée avec succès. Retournez à la liste des classes pour voir les changements.";
+        }
     }
 }
