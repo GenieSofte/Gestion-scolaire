@@ -17,11 +17,24 @@
 # "secretaire1") : un second lancement échouera sur ces lignes-là (409), le
 # reste continue.
 #
-# Ordre de grandeur d'un lancement complet : ~40 élèves→classes, 50
-# enseignants, 400 élèves, 400 inscriptions, ~180 affectations, ~350
-# créneaux EDT, ~540 évaluations + leurs notes en lot, 250 échéanciers +
-# paiements, 2 sessions d'examen, ~300 stages. Plusieurs milliers d'appels
-# Api séquentiels : compter 5 à 10 minutes.
+# Ordre de grandeur d'un lancement complet : 2 années scolaires, ~42
+# élèves→classes, 50 enseignants, 400 élèves, ~406 inscriptions, ~180
+# affectations, ~350 créneaux EDT, ~540 évaluations + leurs notes en lot,
+# 250 échéanciers + paiements, 2 sessions d'examen, ~300 stages. Plusieurs
+# milliers d'appels Api séquentiels : compter 5 à 10 minutes.
+#
+# 2026-10-05 : met aussi en place 3 scénarios précis pour vérifier les
+# correctifs client de la séance "Gestion des stages" (voir le résumé
+# affiché en fin de script pour les identifiants exacts) :
+#   - §48 : quelques élèves ont une inscription pro sur CHACUNE des deux
+#     années scolaires créées — vérifie que "Nouveau stage" déduit la classe
+#     de l'année la plus récente, jamais une inscription arbitraire.
+#   - §49 : voir scripts/exemple-import-eleves.csv (colonne Classe de
+#     "Importer des élèves", y compris une classe volontairement inexistante
+#     pour vérifier l'avertissement non bloquant).
+#   - §50 : le tuteur pédagogique du premier stage créé est désactivé juste
+#     après coup — vérifie que "Modifier" ce stage le réaffiche labellisé
+#     "(inactif — tuteur actuel)" au lieu de le faire disparaître.
 #
 # Usage: ./scripts/seed-demo-data.sh [etablissementId]
 # Si etablissementId est omis, utilise celui du poste de développement de
@@ -122,13 +135,29 @@ STATUT_ABANDON=$(statut_id_ou_creer "ABANDON" "Abandonné" false)
 echo "  Actif=$STATUT_ACTIF Transféré=$STATUT_TRANSFERE Diplômé=$STATUT_DIPLOME Abandonné=$STATUT_ABANDON"
 
 echo "== Statuts enseignants =="
-STATUT_ENS_ACTIF=$(post_id /api/statuts-enseignants '{"code":"ACTIF","libelle":"Actif"}')
-STATUT_ENS_CONGE=$(post_id /api/statuts-enseignants '{"code":"CONGE","libelle":"En congé"}')
+# Idempotent comme statut_id_ou_creer ci-dessus (même défaut réel constaté
+# ici le 2026-10-05 : un 2e lancement sans garde abandonnait TOUT le script
+# dès cette section, avant même Classes/Élèves/Stages, "Cette ressource
+# existe déjà" n'étant pas un GUID pour post_id).
+STATUTS_ENS_EXISTANTS=$(curl -s "$API/api/statuts-enseignants" -H "Authorization: Bearer $TOKEN")
+statut_enseignant_id_ou_creer() {
+  local code="$1" libelle="$2" id
+  id=$(echo "$STATUTS_ENS_EXISTANTS" | jq -r --arg c "$code" '[.[] | select(.code == $c)][0].id // empty')
+  if [[ "$id" =~ $GUID_RE ]]; then
+    echo "$id"
+  else
+    post_id /api/statuts-enseignants "{\"code\":\"$code\",\"libelle\":\"$libelle\"}"
+  fi
+}
+STATUT_ENS_ACTIF=$(statut_enseignant_id_ou_creer "ACTIF" "Actif")
+STATUT_ENS_CONGE=$(statut_enseignant_id_ou_creer "CONGE" "En congé")
 echo "  Actif=$STATUT_ENS_ACTIF Congé=$STATUT_ENS_CONGE"
 
-echo "== Année scolaire =="
+echo "== Années scolaires (2, pour tester la résolution multi-années des stages — RAPPORT.md §48) =="
 ANNEE_ID=$(post_id /api/annees-scolaires '{"libelle":"2026-2027","dateDebut":"2026-10-01T00:00:00Z","dateFin":"2027-06-30T00:00:00Z"}')
-echo "  2026-2027=$ANNEE_ID"
+ANNEE_PRECEDENTE_ID=$(post_id /api/annees-scolaires '{"libelle":"2025-2026","dateDebut":"2025-10-01T00:00:00Z","dateFin":"2026-06-30T00:00:00Z"}')
+echo "  2026-2027 (courante)=$ANNEE_ID"
+echo "  2025-2026 (précédente)=$ANNEE_PRECEDENTE_ID"
 
 echo "== Niveaux de classes + Classes (générales) =="
 # Enums sérialisés en numérique par l'Api (System.Text.Json sans
@@ -201,10 +230,25 @@ creer_niveau_et_classes_pro() {
   echo "  $nom ($cycle, Professionnel): $nb classe(s)"
 }
 creer_niveau_et_classes_pro "CAP Électricité" Lycee 2
+CLASSE_CAP_ELEC_A_ID="${CLASSE_IDS_PRO[$((${#CLASSE_IDS_PRO[@]} - 2))]}"   # lettre A, année courante
 creer_niveau_et_classes_pro "CAP Mécanique Auto" Lycee 2
 creer_niveau_et_classes_pro "Bac Pro Commerce" Lycee 2
 creer_niveau_et_classes_pro "Bac Pro Industriel" Lycee 2
+CLASSE_BAC_INDUS_A_ID="${CLASSE_IDS_PRO[$((${#CLASSE_IDS_PRO[@]} - 2))]}"  # lettre A, année courante
 echo "  Total classes (générales + pro): ${#CLASSE_IDS[@]}"
+
+echo "== Classes pro de l'année PRÉCÉDENTE (2 classes, même niveaux — pour le scénario multi-années) =="
+# Un même niveau ("CAP Électricité", "Bac Pro Industriel") existe les deux
+# années ; seule la classe (Classe.AnneeScolaireId) diffère. Sert uniquement
+# à fabriquer, ci-dessous, un élève avec deux inscriptions pro sur deux
+# années différentes — le cas exact que résout StageViewModel.ChargerAsync
+# (RAPPORT.md §48, g.First() non déterministe corrigé vers l'année la plus
+# récente).
+NIVEAU_CAP_ELEC_ID=$(post_id /api/niveaux-classes '{"nom":"CAP Électricité (préc.)","cycle":2}')
+NIVEAU_BAC_INDUS_ID=$(post_id /api/niveaux-classes '{"nom":"Bac Pro Industriel (préc.)","cycle":2}')
+CLASSE_PRO_PRECEDENTE_1=$(post_id /api/classes "{\"nom\":\"CAP ÉlectricitéA (2025-2026)\",\"niveauClasseId\":\"$NIVEAU_CAP_ELEC_ID\",\"anneeScolaireId\":\"$ANNEE_PRECEDENTE_ID\",\"cycle\":2,\"typeEnseignement\":1,\"capacite\":25}")
+CLASSE_PRO_PRECEDENTE_2=$(post_id /api/classes "{\"nom\":\"Bac Pro IndustrielA (2025-2026)\",\"niveauClasseId\":\"$NIVEAU_BAC_INDUS_ID\",\"anneeScolaireId\":\"$ANNEE_PRECEDENTE_ID\",\"cycle\":2,\"typeEnseignement\":1,\"capacite\":25}")
+echo "  2 classes pro créées pour 2025-2026."
 
 echo "== Types de filières + Filières (léger, écran Paramètres) =="
 TF_GEN=$(post_id /api/types-filieres '{"code":"GEN","nom":"Générale"}')
@@ -277,6 +321,27 @@ for i in "${!ELEVE_IDS[@]}"; do
   (( (i+1) % 50 == 0 )) && echo "  ...$((i+1)) inscriptions"
 done
 echo "  400 inscriptions créées."
+
+echo "== Inscriptions historiques multi-années (scénario RAPPORT.md §48) =="
+# Prend jusqu'à 3 élèves déjà inscrits cette année dans "CAP ÉlectricitéA" ou
+# "Bac Pro IndustrielA" et leur ajoute UNE SECONDE inscription, sur l'année
+# PRÉCÉDENTE, dans la classe pro équivalente de 2025-2026 — exactement le cas
+# qu'il faut pour vérifier dans "Nouveau stage" que la classe déduite est
+# bien celle de l'année la plus récente, jamais une inscription arbitraire.
+nb_historiques=0
+for cid_courante in "$CLASSE_CAP_ELEC_A_ID" "$CLASSE_BAC_INDUS_A_ID"; do
+  cid_precedente="$CLASSE_PRO_PRECEDENTE_1"
+  [ "$cid_courante" = "$CLASSE_BAC_INDUS_A_ID" ] && cid_precedente="$CLASSE_PRO_PRECEDENTE_2"
+  eleves_classe="${INSCRITS_PAR_CLASSE[$cid_courante]:-}"
+  n=0
+  for eid in $eleves_classe; do
+    ((n >= 3)) && break
+    post_id /api/inscriptions "{\"eleveId\":\"$eid\",\"anneeScolaireId\":\"$ANNEE_PRECEDENTE_ID\",\"classeId\":\"$cid_precedente\",\"typeInscription\":1}" >/dev/null
+    n=$((n + 1))
+    nb_historiques=$((nb_historiques + 1))
+  done
+done
+echo "  $nb_historiques inscriptions historiques créées (élèves avec 2 années)."
 
 echo "== Présences (500) =="
 # StatutPresence{Present=0,Absent=1,Retard=2} — pondéré vers Present.
@@ -459,7 +524,10 @@ for i in "${!ELEVE_IDS[@]}"; do
     montant_paye=$(( montant_total * (40 + RANDOM % 61) / 100 ))
     mode="${MODES_PAIEMENT_IDS[$((RANDOM % 3))]}"
     date_paiement=$(date_decalee "-$((RANDOM % 60))")
-    numero_recu="REC-$(printf '%05d' "$recu_compteur")"
+    # Suffixe $RANDOM (même garde que numeroMatricule plus haut) : numeroRecu
+    # est unique en base, "REC-00001" seul collisionnait dès le 2e lancement
+    # (2026-10-05, constaté).
+    numero_recu="REC-$(printf '%05d' "$recu_compteur")-$RANDOM"
     post_id /api/paiements "{\"eleveId\":\"$eid\",\"echeancierId\":\"$ech_id\",\"montant\":$montant_paye,\"datePaiement\":\"$date_paiement\",\"modePaiementId\":\"$mode\",\"referenceTransaction\":null,\"numeroRecu\":\"$numero_recu\",\"motifRecu\":\"Scolarité 1er trimestre\"}" >/dev/null
     nb_paiements=$((nb_paiements + 1))
     recu_compteur=$((recu_compteur + 1))
@@ -502,13 +570,24 @@ traiter_session_examen "$SESSION_BEPC_ID" "BEPC"
 traiter_session_examen "$SESSION_BAC_ID" "Baccalauréat"
 
 echo "== Utilisateurs additionnels =="
+# post_id abandonnerait tout le script (set -e) au 2e lancement, ces logins
+# étant réservés nominativement (409 déjà vu) — remplacé ici par un essai
+# tolérant : un échec sur CETTE section précise n'empêche jamais d'atteindre
+# "Stages" plus bas (contrairement à avant ce correctif, malgré ce que
+# prétendait le commentaire de tête).
 NOMS_UTIL=("secretaire1:Aïcha Moussa" "censeur1:Boubacar Sani" "comptable1:Hadiza Idrissa" "surveillant1:Yahaya Garba" "surveillant2:Rakia Adamou" "econome1:Souleymane Oumarou")
+nb_util_crees=0
 for entree in "${NOMS_UTIL[@]}"; do
   login="${entree%%:*}"
   nom_complet="${entree##*:}"
-  post_id /api/utilisateurs "{\"nomUtilisateur\":\"$login\",\"motDePasse\":\"MotDePasseSolide123!\",\"nomComplet\":\"$nom_complet\"}" >/dev/null
+  resp=$(post /api/utilisateurs "{\"nomUtilisateur\":\"$login\",\"motDePasse\":\"MotDePasseSolide123!\",\"nomComplet\":\"$nom_complet\"}")
+  if [[ "$(echo "$resp" | tr -d '"')" =~ $GUID_RE ]]; then
+    nb_util_crees=$((nb_util_crees + 1))
+  else
+    echo "  (ignoré, probablement déjà existant : $login)"
+  fi
 done
-echo "  ${#NOMS_UTIL[@]} utilisateurs supplémentaires créés."
+echo "  $nb_util_crees/${#NOMS_UTIL[@]} utilisateurs supplémentaires créés."
 
 echo "== Stages (élèves de filière professionnelle, ~80% des inscrits) =="
 ENTREPRISES=("SORAZ" "NIGELEC" "Sonitel" "Orange Niger" "Total Énergies Niger" "Bank Of Africa" "Ecobank Niger" "Brigade Niger BTP" "Garage Moderne" "Menuiserie Alpha" "Boulangerie Awa" "Hôtel Gaweye" "Imprimerie du Sahel" "Ciments du Sahel")
@@ -535,6 +614,7 @@ for cid in "${CLASSE_IDS_PRO[@]}"; do
 
     sid=$(post_id /api/stages "{\"eleveId\":\"$eid\",\"classeId\":\"$cid\",\"anneeScolaireId\":\"$ANNEE_ID\",\"nomEntreprise\":\"$entreprise\",\"adresseEntreprise\":\"Niamey\",\"themeStage\":\"$theme\",\"enseignantTuteurId\":\"$tuteur\",\"nomMaitreStage\":\"$nom_maitre\",\"telephoneMaitreStage\":\"$tel_maitre\",\"emailMaitreStage\":null,\"dateDebut\":\"$debut\",\"dateFin\":\"$fin\"}")
     nb_stages=$((nb_stages + 1))
+    [ -z "${TUTEUR_PREMIER_STAGE:-}" ] && TUTEUR_PREMIER_STAGE="$tuteur"
 
     if [ "$profil" -eq 3 ]; then
       note=$((RANDOM % 16 + 5))
@@ -544,8 +624,19 @@ for cid in "${CLASSE_IDS_PRO[@]}"; do
 done
 echo "  $nb_stages stages créés."
 
+echo "== Tuteur désactivé après-coup (scénario RAPPORT.md §50) =="
+# Désactive le tuteur du tout premier stage créé ci-dessus : en ouvrant
+# "Modifier" sur ce stage précis dans le client, le tuteur doit réapparaître
+# libellé "(inactif — tuteur actuel)" et rester présélectionné, au lieu de
+# disparaître silencieusement du ComboBox.
+if [ -n "${TUTEUR_PREMIER_STAGE:-}" ]; then
+  put_silencieux "/api/enseignants/$TUTEUR_PREMIER_STAGE/statut" '{"actif":false}'
+  echo "  Tuteur $TUTEUR_PREMIER_STAGE désactivé — ouvrez \"Modifier\" sur son premier stage pour vérifier le §50."
+fi
+
 echo ""
 echo "== Terminé =="
+echo "Années scolaires:  $(curl -s "$API/api/annees-scolaires" -H "Authorization: Bearer $TOKEN" | jq 'length')"
 echo "Élèves:            $(curl -s "$API/api/eleves" -H "Authorization: Bearer $TOKEN" | jq 'length')"
 echo "Classes:           $(curl -s "$API/api/classes" -H "Authorization: Bearer $TOKEN" | jq 'length')"
 echo "Enseignants:       $(curl -s "$API/api/enseignants" -H "Authorization: Bearer $TOKEN" | jq 'length')"
@@ -561,5 +652,15 @@ echo "Paiements:         $(curl -s "$API/api/paiements" -H "Authorization: Beare
 echo "Sessions d'examen: $(curl -s "$API/api/sessions-examen" -H "Authorization: Bearer $TOKEN" | jq 'length')"
 echo "Stages:            $(curl -s "$API/api/stages" -H "Authorization: Bearer $TOKEN" | jq 'length')"
 echo "Utilisateurs:      $(curl -s "$API/api/utilisateurs" -H "Authorization: Bearer $TOKEN" | jq 'length')"
+echo ""
+echo "Scénarios de test spécifiques câblés par ce script :"
+echo "  - §48 (StageViewModel) : $nb_historiques élève(s) avec une inscription pro sur 2025-2026 ET"
+echo "    2026-2027 — ouvrir \"Nouveau stage\" et sélectionner un tel élève doit afficher la classe de"
+echo "    2026-2027, jamais celle de 2025-2026."
+echo "  - §50 (Modifier un stage) : tuteur $TUTEUR_PREMIER_STAGE désactivé — \"Modifier\" sur son premier"
+echo "    stage doit le réafficher libellé \"(inactif — tuteur actuel)\", présélectionné, sans bloquer"
+echo "    l'enregistrement."
+echo "  - §49 (Importer des élèves) : voir scripts/exemple-import-eleves.csv (colonne Classe,"
+echo "    y compris une classe inexistante pour vérifier l'avertissement non bloquant)."
 echo ""
 echo "Redémarre/reconnecte le client Avalonia pour voir les listes peuplées."

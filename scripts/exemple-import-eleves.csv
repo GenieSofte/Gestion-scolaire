@@ -1,0 +1,5 @@
+Prenom;Nom;Matricule;DateNaissance;Sexe;LieuNaissance;EtablissementPrecedent;Classe
+Fatima;Souley;IMP-TEST-0001;2012-03-15;Féminin;Niamey;École primaire de Zinder;6èmeA
+Moussa;Garba;IMP-TEST-0002;2009-07-22;Masculin;Maradi;;CAP ÉlectricitéA
+Aissata;Boubacar;IMP-TEST-0003;2010-11-03;Féminin;Agadez;;
+Ibrahim;Tahirou;IMP-TEST-0004;2008-01-30;Masculin;Niamey;Collège Rive Droite;Classe Inexistante XYZ

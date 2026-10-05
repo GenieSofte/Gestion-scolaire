@@ -4826,3 +4826,34 @@ et présélectionné sans erreur) ; 3 tests ajoutés dans un nouveau `ModifierSt
 **Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` et
 `GenieSoft.Application.Tests` au vert, zéro échec.
 
+## 51. Mise à jour de `scripts/seed-demo-data.sh` : scénarios de test dédiés §48/§49/§50 (2026-10-05)
+
+**Demande** : un script permettant de créer classes/stages/etc. pour tester et lister toutes les
+fonctionnalités développées. `scripts/seed-demo-data.sh` existait déjà (RAPPORT.md, via l'Api
+réelle, aucune écriture SQL directe) et couvre déjà tous les écrans — mis à jour pour fabriquer
+explicitement les trois scénarios réels de la séance "Gestion des stages" :
+
+- **§48** : une 2ᵉ année scolaire (2025-2026) + 2 classes pro équivalentes à l'année précédente ;
+  6 élèves reçoivent une inscription pro sur CHACUNE des deux années — vérifie que "Nouveau stage"
+  déduit bien la classe de l'année la plus récente.
+- **§49** : `scripts/exemple-import-eleves.csv` (nouveau) — 4 lignes dont une colonne Classe valide,
+  une absente, une pointant vers une classe inexistante (vérifie l'avertissement non bloquant) et
+  une seconde classe valide (filière professionnelle).
+- **§50** : le tuteur pédagogique du tout premier stage créé est désactivé juste après coup (`PUT
+  /api/enseignants/{id}/statut`) — "Modifier" ce stage doit le réafficher labellisé.
+
+**2 bugs d'idempotence réels corrigés au passage** (trouvés en relançant le script sur un
+établissement déjà peuplé, exactement le cas d'usage demandé) : `/api/statuts-enseignants` et le
+`numeroRecu` des paiements (`"REC-00001"` fixe) faisaient échouer `set -euo pipefail` et
+**abandonnaient tout le script**, bien avant la section Stages — malgré ce que prétendait le
+commentaire de tête ("le reste continue"). `/api/statuts-enseignants` rendu idempotent (même
+principe que `statut_id_ou_creer` pour les statuts élèves) ; `numeroRecu` suffixé par `$RANDOM`
+(même garde que `numeroMatricule`). La section "Utilisateurs additionnels" (déjà documentée comme
+source d'échec en 2e lancement) rendue tolérante plutôt que fatale.
+
+**Validé** : 3 lancements complets réels contre l'Api + Postgres de développement (le 1er a
+révélé le bug statuts-enseignants, le 2e le bug numeroRecu, le 3e est allé jusqu'au bout sans
+erreur). État final de l'établissement : 1601 élèves, 149 classes, 1612 inscriptions, 148 stages,
+6 années scolaires (dupliquées par lancements successifs — comportement déjà documenté et accepté
+pour les données non nominatives).
+
