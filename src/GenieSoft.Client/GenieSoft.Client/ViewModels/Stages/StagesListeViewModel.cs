@@ -44,6 +44,12 @@ public enum FiltreStatutStage
 ///   lignes cochées (voir <see cref="ConstruireExportCsv"/>).
 /// - Message de succès après "Nouveau stage"/"Modifier" (<see cref="MessageConfirmation"/>) :
 ///   la liste se rechargeait jusqu'alors silencieusement.
+///
+/// Revue d'équipe du 2026-10-05 (RAPPORT.md §52) : pagination réelle de
+/// <see cref="LignesAffichees"/> (20 lignes/page), même patron qu'
+/// EnseignantsListeViewModel/ElevesListeViewModel (2026-10-04) — cet écran
+/// en était le seul dépourvu, invisible avant que le jeu de données ne
+/// dépasse la hauteur d'un écran.
 /// </summary>
 public sealed partial class StagesListeViewModel : ViewModelBase
 {
@@ -98,7 +104,11 @@ public sealed partial class StagesListeViewModel : ViewModelBase
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
 
-    partial void OnTermeRechercheChanged(string value) => AppliquerFiltre();
+    partial void OnTermeRechercheChanged(string value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltre();
+    }
 
     /// <summary>Défaut à true (2026-10-05) : préserve l'ordre déjà en place
     /// avant cette revue (le plus récent en premier), au lieu de changer
@@ -110,8 +120,49 @@ public sealed partial class StagesListeViewModel : ViewModelBase
     private void TrierParDate()
     {
         TriDescendant = !TriDescendant;
+        PageActuelle = 1;
         AppliquerFiltre();
     }
+
+    /// <summary>Taille de page de <see cref="LignesAffichees"/> (2026-10-05,
+    /// §52) : la liste complète est déjà chargée en mémoire (offline-first),
+    /// paginer n'est qu'une découpe locale — même constante qu'
+    /// EnseignantsListeViewModel/ElevesListeViewModel.</summary>
+    private const int TaillePage = 20;
+
+    /// <summary>Page courante de <see cref="LignesAffichees"/> (1-based).
+    /// Recalculée/bornée par <see cref="AppliquerFiltre"/> à chaque
+    /// changement de filtre/recherche/tri pour ne jamais pointer au-delà du
+    /// nouveau total.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PagePrecedenteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteCommand))]
+    public partial int PageActuelle { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteCommand))]
+    public partial int NombreDePages { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial string TexteAffichage { get; set; } = string.Empty;
+
+    [RelayCommand(CanExecute = nameof(PeutPagePrecedente))]
+    private void PagePrecedente()
+    {
+        PageActuelle--;
+        AppliquerFiltre();
+    }
+
+    private bool PeutPagePrecedente() => PageActuelle > 1;
+
+    [RelayCommand(CanExecute = nameof(PeutPageSuivante))]
+    private void PageSuivante()
+    {
+        PageActuelle++;
+        AppliquerFiltre();
+    }
+
+    private bool PeutPageSuivante() => PageActuelle < NombreDePages;
 
     /// <summary>Nombre de lignes actuellement cochées. Recalculé par
     /// <see cref="RecalculerSelection"/> à chaque changement de
@@ -254,7 +305,11 @@ public sealed partial class StagesListeViewModel : ViewModelBase
         }
     }
 
-    partial void OnFiltreStatutChanged(FiltreStatutStage value) => AppliquerFiltre();
+    partial void OnFiltreStatutChanged(FiltreStatutStage value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltre();
+    }
 
     private void AppliquerFiltre()
     {
@@ -279,10 +334,21 @@ public sealed partial class StagesListeViewModel : ViewModelBase
             ? visibles.OrderByDescending(l => l.DateDebut)
             : visibles.OrderBy(l => l.DateDebut);
 
+        var visiblesListe = visibles.ToList();
+        var total = visiblesListe.Count;
+        NombreDePages = Math.Max(1, (int)Math.Ceiling(total / (double)TaillePage));
+        if (PageActuelle > NombreDePages) PageActuelle = NombreDePages;
+        if (PageActuelle < 1) PageActuelle = 1;
+
         var idConsultee = LigneConsultee?.Id;
         LignesAffichees.Clear();
-        foreach (var ligne in visibles) LignesAffichees.Add(ligne);
+        foreach (var ligne in visiblesListe.Skip((PageActuelle - 1) * TaillePage).Take(TaillePage))
+            LignesAffichees.Add(ligne);
         LigneConsultee = idConsultee is { } id ? LignesAffichees.FirstOrDefault(l => l.Id == id) : null;
+
+        TexteAffichage = total == 0
+            ? "Aucun stage"
+            : $"Affichage de {(PageActuelle - 1) * TaillePage + 1} à {Math.Min(PageActuelle * TaillePage, total)} sur {total} stage(s)";
     }
 
     [RelayCommand]

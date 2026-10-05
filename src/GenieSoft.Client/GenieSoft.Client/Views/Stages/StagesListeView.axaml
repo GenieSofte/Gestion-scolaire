@@ -201,6 +201,35 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
+
+          <!-- Pagination (2026-10-05, §52) — même patron qu'
+               EnseignantsListeView/ElevesListeView : découpe en mémoire de
+               LignesAffichees (la liste complète est déjà chargée,
+               offline-first), 20 lignes/page. Absente de cet écran avant
+               cette revue. -->
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !!LignesAffichees.Count}">
+            <Grid.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+            </Grid.Margin>
+            <TextBlock Grid.Column="0" Classes="small" VerticalAlignment="Center"
+                       Text="{Binding TexteAffichage}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <Button Classes="ghost icon sm" Command="{Binding PagePrecedenteCommand}" ToolTip.Tip="Page précédente">
+                <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
+              </Button>
+              <TextBlock Classes="small" VerticalAlignment="Center">
+                <TextBlock.Text>
+                  <MultiBinding StringFormat="Page {0} sur {1}">
+                    <Binding Path="PageActuelle" />
+                    <Binding Path="NombreDePages" />
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
+              <Button Classes="ghost icon sm" Command="{Binding PageSuivanteCommand}" ToolTip.Tip="Page suivante">
+                <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+              </Button>
+            </StackPanel>
+          </Grid>
           </StackPanel>
 
           <!-- Barre de sélection groupée (2026-10-05, §47) — même patron

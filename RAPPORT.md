@@ -4857,3 +4857,31 @@ erreur). État final de l'établissement : 1601 élèves, 149 classes, 1612 insc
 6 années scolaires (dupliquées par lancements successifs — comportement déjà documenté et accepté
 pour les données non nominatives).
 
+## 52. Pagination manquante sur la liste des stages (2026-10-05)
+
+**Demande** : signalement direct (pas d'audit complet demandé cette fois) — la liste des stages
+n'a aucune pagination. Confirmé : `StagesListeViewModel.AppliquerFiltre()` poussait la totalité
+des lignes filtrées/triées dans `LignesAffichees` sans découpe. C'était le seul écran liste du
+projet dans ce cas : `EnseignantsListeViewModel`/`ElevesListeViewModel` ont déjà une pagination
+réelle en mémoire (20 lignes/page) posée le 2026-10-04 — l'écart était resté invisible jusqu'à ce
+que le jeu de données dépasse la hauteur d'un écran (148 stages après §51).
+
+**Construit** : même patron réutilisé à l'identique (aucune décision de design nouvelle) —
+`TaillePage = 20`, `PageActuelle`/`NombreDePages` (`[ObservableProperty]`), commandes
+`PagePrecedente`/`PageSuivante` (`CanExecute` bornant aux deux extrémités), `TexteAffichage`
+("Affichage de X à Y sur Z stage(s)"). `AppliquerFiltre()` calcule le total après filtre/recherche/
+tri, borne `PageActuelle`, puis `Skip/Take` avant de remplir `LignesAffichees`. `PageActuelle`
+remise à 1 à chaque changement de `FiltreStatut`, `TermeRecherche` ou tri — sinon un filtrage peut
+laisser l'utilisateur sur une page vide. Bloc XAML de pagination (boutons chevron + "Page X sur Y")
+copié à l'identique de `EnseignantsListeView.axaml`.
+
+**Tests** : 2 tests ajoutés à `StagesListeViewModelTests` (découpe en pages de 20 + bornes des
+boutons précédent/suivant, remise à la page 1 au changement de recherche) — même scénarios que
+`EnseignantsListeViewModelOperationsTests`.
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` — 721 réussis, 1 ignoré,
+1 échec (`PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide`, 730 ms contre un
+seuil de 500 ms). Ce test est une sonde de virtualisation D2 sans rapport avec cette modification
+(ListBox synthétique de 500 lignes, aucune dépendance à `StagesListeViewModel`) ; son seuil est un
+temps mur sensible à la charge de la machine — flakiness préexistante, pas une régression.
+

@@ -251,6 +251,82 @@ public class StagesListeViewModelTests
         finally { SessionUtilisateur.Fermer(); }
     }
 
+    // ---------- Pagination (2026-10-05, §52) ----------
+
+    private static (FakeStages stages, FakeEleves eleves, FakeClasses classes, FakeEnseignants enseignants) JeuDeDonneesAvecNStages(int n)
+    {
+        var classeId = Guid.NewGuid();
+        var profId = Guid.NewGuid();
+        var anneeId = Guid.NewGuid();
+
+        var stages = new List<StageApiDto>();
+        var eleves = new List<EleveApiDto>();
+        for (var i = 1; i <= n; i++)
+        {
+            var eleveId = Guid.NewGuid();
+            eleves.Add(new(eleveId, $"M-{i:D3}", $"Eleve{i:D2}", "X", Guid.NewGuid(), true));
+            stages.Add(new(Guid.NewGuid(), eleveId, classeId, anneeId, $"Entreprise {i:D2}", null, "Thème", profId, "Maître", null, null,
+                DateTime.Today.AddDays(-i), DateTime.Today.AddDays(30 - i), null, 20, null));
+        }
+
+        return (
+            new FakeStages { Items = stages },
+            new FakeEleves { Items = eleves },
+            new FakeClasses { Items = [new(classeId, "TCO 3", Guid.NewGuid(), null, anneeId, 30, CycleApi.Lycee, TypeEnseignementApi.Professionnel, null)] },
+            new FakeEnseignants { Items = [new(profId, "Amadou", "Ibrahim", Guid.NewGuid(), true, null, null, null, null, null)] });
+    }
+
+    [Fact]
+    public void PaginationDecoupeEnPagesDe20EtLesBoutonsReflettentLesBornes()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (stages, eleves, classes, enseignants) = JeuDeDonneesAvecNStages(25);
+            var vm = CreerViewModelConnecte(stages, eleves, classes, enseignants);
+
+            Assert.Equal(2, vm.NombreDePages);
+            Assert.Equal(1, vm.PageActuelle);
+            Assert.Equal(20, vm.LignesAffichees.Count);
+            Assert.False(vm.PagePrecedenteCommand.CanExecute(null));
+            Assert.True(vm.PageSuivanteCommand.CanExecute(null));
+            Assert.Equal("Affichage de 1 à 20 sur 25 stage(s)", vm.TexteAffichage);
+
+            vm.PageSuivanteCommand.Execute(null);
+
+            Assert.Equal(2, vm.PageActuelle);
+            Assert.Equal(5, vm.LignesAffichees.Count);
+            Assert.True(vm.PagePrecedenteCommand.CanExecute(null));
+            Assert.False(vm.PageSuivanteCommand.CanExecute(null));
+            Assert.Equal("Affichage de 21 à 25 sur 25 stage(s)", vm.TexteAffichage);
+
+            vm.PagePrecedenteCommand.Execute(null);
+
+            Assert.Equal(1, vm.PageActuelle);
+            Assert.False(vm.PagePrecedenteCommand.CanExecute(null));
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void ChangerLaRechercheRameneALaPage1()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (stages, eleves, classes, enseignants) = JeuDeDonneesAvecNStages(25);
+            var vm = CreerViewModelConnecte(stages, eleves, classes, enseignants);
+            vm.PageSuivanteCommand.Execute(null);
+            Assert.Equal(2, vm.PageActuelle);
+
+            vm.TermeRecherche = "Entreprise 01";
+
+            Assert.Equal(1, vm.PageActuelle);
+            Assert.Single(vm.LignesAffichees);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
     [Fact]
     public void ConstruireExportCsvNExporteQueLesLignesCochees()
     {
