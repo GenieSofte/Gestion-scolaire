@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Matieres;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
@@ -24,6 +25,17 @@ namespace GenieSoft.Client.ViewModels.Modals;
 /// bloquait la modification légitime d'une matière sans code. Validation
 /// vivante ajoutée sur Nom/Code (bornes 100/30, alignées sur le serveur), au
 /// lieu d'une vérification au seul clic "Enregistrer".
+///
+/// Revue d'équipe du 2026-10-05 (RAPPORT.md §56) : <see cref="EnregistrerAsync"/>
+/// catche désormais aussi <see cref="DomainException"/> — même défaut, même
+/// cause que le plantage corrigé le 2026-10-01 dans
+/// MatieresFicheViewModel.AjouterCoefficientAsync. ServiceMatieresLocal
+/// (implémentation SQLite réellement utilisée, hors-ligne-first) lève
+/// DomainException("Matière introuvable.") si la matière a été archivée
+/// entre l'ouverture de cette modale et le clic "Enregistrer" (scénario
+/// réaliste : archivage depuis un autre poste, synchronisé en arrière-plan
+/// pendant que la modale est ouverte) — sans ce catch, l'exception
+/// s'échappait du [RelayCommand] async et faisait planter l'application.
 /// </summary>
 public sealed partial class ModifierMatiereViewModel : ModalViewModelBase<bool>
 {
@@ -91,6 +103,10 @@ public sealed partial class ModifierMatiereViewModel : ModalViewModelBase<bool>
             Fermer(true);
         }
         catch (AppelApiEchoueException ex)
+        {
+            MessageErreur = ex.Message;
+        }
+        catch (DomainException ex)
         {
             MessageErreur = ex.Message;
         }

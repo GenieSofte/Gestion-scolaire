@@ -5008,3 +5008,33 @@ behind : relais de `Breadcrumb.MaillonClique` vers `RetournerVersListe()`, même
 0 échec (la sonde `PerformanceListeTests` flaky des §52/§53/§54 est passée cette fois, confirmant
 qu'elle est sensible à la charge de la machine, pas à ce code).
 
+## 56. Audit "Modifier une matière" : `DomainException` non catchée, risque de plantage (2026-10-05)
+
+**Demande** : même audit équipe pluridisciplinaire, ciblé sur la modale "Modifier une matière".
+Nom/Code avaient déjà reçu leur correctif complet en §53 (validation vivante, "Code" facultatif) —
+un seul défaut restait, mais sérieux :
+
+- **`EnregistrerAsync` ne catche jamais `DomainException`** — seulement `AppelApiEchoueException`
+  et `HttpRequestException`/`TaskCanceledException`. Or `ServiceMatieresLocal.ModifierMatiereAsync`
+  (implémentation SQLite réellement utilisée, hors-ligne-first) lève explicitement
+  `DomainException("Matière introuvable.")` si la matière a été archivée entre l'ouverture de la
+  modale et le clic "Enregistrer" — un scénario réaliste sous cette architecture (archivage depuis
+  un autre poste, synchronisé en arrière-plan pendant que la modale reste ouverte). **Même cause
+  exacte** que le plantage déjà corrigé le 2026-10-01 dans
+  `MatieresFicheViewModel.AjouterCoefficientAsync` : une `DomainException` non catchée dans un
+  `[RelayCommand]` async remonte comme exception non observée sur le dispatcher UI d'Avalonia et
+  fait planter l'application. `MatieresNouveauViewModel.Creer()` avait déjà ce catch par défense en
+  profondeur ; `ModifierMatiereViewModel` ne l'avait jamais reçu.
+
+**Construit** : `catch (DomainException ex) { MessageErreur = ex.Message; }` ajouté dans
+`EnregistrerAsync`, à l'identique du patron déjà posé dans `MatieresNouveauViewModel`/
+`MatieresFicheViewModel.AjouterCoefficientAsync`. Le message du domaine ("Matière introuvable.")
+est déjà clair et actionnable tel quel.
+
+**Tests** : 1 test ajouté à `ModifierMatiereViewModelTests` (matière archivée entre-temps → message
+clair, `EstEnCours` retombe à faux, aucun plantage).
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` — 743 réussis, 1 ignoré,
+1 échec, à nouveau `PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide` (746 ms) —
+même sonde de virtualisation D2 sans rapport avec cette modification, flakiness de charge machine.
+

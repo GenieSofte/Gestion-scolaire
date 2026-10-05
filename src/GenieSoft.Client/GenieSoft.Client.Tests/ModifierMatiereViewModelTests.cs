@@ -15,19 +15,25 @@ namespace GenieSoft.Client.Tests;
 /// tous comme facultatif — exiger une valeur bloquait la modification
 /// légitime d'une matière sans code), et la validation devient vivante
 /// (bornes 100/30, alignées sur ModifierMatiereValidator) au lieu de n'être
-/// calculée qu'au clic "Enregistrer".
+/// calculée qu'au clic "Enregistrer". Couvre aussi RAPPORT.md §56 :
+/// DomainException (ex. matière archivée entre-temps) est désormais
+/// catchée, au lieu de faire planter l'application.
 /// </summary>
 public class ModifierMatiereViewModelTests
 {
     private sealed class FakeMatiereRepository : IMatiereRepository
     {
         public ModifierMatiereApiRequest? DerniereRequete;
+        public bool DoitRefuserCommeIntrouvable { get; set; }
 
         public Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
 
         public Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct)
         {
+            if (DoitRefuserCommeIntrouvable)
+                throw new GenieSoft.Domain.Exceptions.DomainException("Matière introuvable.");
+
             DerniereRequete = requete;
             return Task.CompletedTask;
         }
@@ -99,5 +105,24 @@ public class ModifierMatiereViewModelTests
         await vm.EnregistrerCommand.ExecuteAsync(null);
 
         Assert.Null(fake.DerniereRequete);
+    }
+
+    /// <summary>Corrige un vrai risque de plantage (RAPPORT.md §56) : même
+    /// cause que celle déjà corrigée le 2026-10-01 dans
+    /// MatieresFicheViewModel.AjouterCoefficientAsync — ServiceMatieresLocal
+    /// (SQLite) lève DomainException, jamais AppelApiEchoueException, si la
+    /// matière a été archivée entre l'ouverture de la modale et
+    /// "Enregistrer". Sans le catch, l'exception s'échappait du
+    /// [RelayCommand] async.</summary>
+    [Fact]
+    public async Task EnregistrerSurUneMatiereArchiveeEntreTempsAfficheUnMessageClairSansPlanter()
+    {
+        var fake = new FakeMatiereRepository { DoitRefuserCommeIntrouvable = true };
+        var vm = new ModifierMatiereViewModel(Matiere(), fake);
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Matière introuvable.", vm.MessageErreur);
+        Assert.False(vm.EstEnCours);
     }
 }
