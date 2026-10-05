@@ -27,7 +27,7 @@
       <!-- Avant traitement : instructions + modèle + sélecteur de fichier. -->
       <StackPanel IsVisible="{Binding !EstTermine}" Spacing="{DynamicResource Space3}">
         <TextBlock Classes="small" TextWrapping="Wrap"
-                   Text="Fichier CSV (séparateur « ; »), colonnes dans cet ordre : Prénom, Nom, Matricule, Date de naissance (AAAA-MM-JJ), Sexe (Féminin/Masculin, facultatif), Lieu de naissance (facultatif), Établissement précédent (facultatif). Le matricule est obligatoire pour chaque ligne. 2000 lignes et 2 Mo maximum par fichier." />
+                   Text="Fichier CSV (séparateur « ; »), colonnes dans cet ordre : Prénom, Nom, Matricule, Date de naissance (AAAA-MM-JJ), Sexe (Féminin/Masculin, facultatif), Lieu de naissance (facultatif), Établissement précédent (facultatif), Classe (facultatif — nom exact d'une classe existante, crée l'inscription de l'élève à cette classe). Le matricule est obligatoire pour chaque ligne. 2000 lignes et 2 Mo maximum par fichier." />
 
         <Button Classes="ghost sm" HorizontalAlignment="Left" Click="SurClicTelechargerModele" IsEnabled="{Binding !EstEnCours}">
           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">

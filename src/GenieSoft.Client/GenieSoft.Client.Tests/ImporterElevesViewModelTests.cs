@@ -18,7 +18,7 @@ namespace GenieSoft.Client.Tests;
 /// </summary>
 public class ImporterElevesViewModelTests
 {
-    private const string EnTete = "Prenom;Nom;Matricule;DateNaissance;Sexe;LieuNaissance;EtablissementPrecedent";
+    private const string EnTete = "Prenom;Nom;Matricule;DateNaissance;Sexe;LieuNaissance;EtablissementPrecedent;Classe";
 
     private sealed class FakeEleveRepository : IEleveRepository
     {
@@ -58,6 +58,45 @@ public class ImporterElevesViewModelTests
         public Task<Guid> CreerStatutEleveAsync(CreerStatutEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
+    private sealed class FakeClasseRepository : IClasseRepository
+    {
+        public List<ClasseApiDto> Items { get; set; } = [];
+        public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ClasseApiDto>>(Items);
+        public Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeInscriptionRepository : IInscriptionRepository
+    {
+        public List<CreerInscriptionApiRequest> Creations { get; } = [];
+        public Exception? ExceptionACreer { get; set; }
+
+        public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct)
+        {
+            if (ExceptionACreer is not null) throw ExceptionACreer;
+            Creations.Add(requete);
+            return Task.FromResult(Guid.NewGuid());
+        }
+    }
+
+    private sealed class FakeAnneeScolaireRepository : IAnneeScolaireRepository
+    {
+        public List<AnneeScolaireApiDto> Items { get; set; } = [];
+        public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>(Items);
+        public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private static ImporterElevesViewModel CreerVm(
+        IEleveRepository? eleves = null, IStatutEleveRepository? statuts = null,
+        IClasseRepository? classes = null, IInscriptionRepository? inscriptions = null, IAnneeScolaireRepository? annees = null)
+        => new(
+            eleves ?? new FakeEleveRepository(), statuts ?? new FakeStatutEleveRepository(),
+            classes ?? new FakeClasseRepository(), inscriptions ?? new FakeInscriptionRepository(), annees ?? new FakeAnneeScolaireRepository());
+
     private static byte[] Csv(params string[] lignesDonnees) =>
         Encoding.UTF8.GetBytes(EnTete + "\n" + string.Join("\n", lignesDonnees) + "\n");
 
@@ -65,7 +104,7 @@ public class ImporterElevesViewModelTests
     public async Task FichierVideEstRejeteSansAucunAppelReseau()
     {
         var eleves = new FakeEleveRepository();
-        var vm = new ImporterElevesViewModel(eleves, new FakeStatutEleveRepository());
+        var vm = CreerVm(eleves);
 
         await vm.ImporterAsync([]);
 
@@ -78,7 +117,7 @@ public class ImporterElevesViewModelTests
     public async Task FichierSansLigneDeDonneesEstRejete()
     {
         var eleves = new FakeEleveRepository();
-        var vm = new ImporterElevesViewModel(eleves, new FakeStatutEleveRepository());
+        var vm = CreerVm(eleves);
 
         await vm.ImporterAsync(Encoding.UTF8.GetBytes(EnTete));
 
@@ -90,7 +129,7 @@ public class ImporterElevesViewModelTests
     public async Task FichierTropVolumineuxEstRejeteAvantTraitement()
     {
         var eleves = new FakeEleveRepository();
-        var vm = new ImporterElevesViewModel(eleves, new FakeStatutEleveRepository());
+        var vm = CreerVm(eleves);
 
         var contenu = new byte[2 * 1024 * 1024 + 1];
         await vm.ImporterAsync(contenu);
@@ -103,7 +142,7 @@ public class ImporterElevesViewModelTests
     public async Task FichierAvecTropDeLignesEstRejete()
     {
         var eleves = new FakeEleveRepository();
-        var vm = new ImporterElevesViewModel(eleves, new FakeStatutEleveRepository());
+        var vm = CreerVm(eleves);
 
         var lignes = Enumerable.Range(1, 2001).Select(i => $"P{i};N{i};MAT-{i};2012-03-15;;;").ToArray();
         await vm.ImporterAsync(Csv(lignes));
@@ -116,7 +155,7 @@ public class ImporterElevesViewModelTests
     public async Task AucunStatutActifConfigureEmpecheTouteCreation()
     {
         var eleves = new FakeEleveRepository();
-        var vm = new ImporterElevesViewModel(eleves, new FakeStatutEleveRepository { AucunStatutActif = true });
+        var vm = CreerVm(eleves, new FakeStatutEleveRepository { AucunStatutActif = true });
 
         await vm.ImporterAsync(Csv("Fatima;Souley;MAT-01;2012-03-15;Féminin;Niamey;École X"));
 
@@ -128,7 +167,7 @@ public class ImporterElevesViewModelTests
     public async Task LigneValideEstReellementCreeeAvecLeStatutActif()
     {
         var eleves = new FakeEleveRepository();
-        var vm = new ImporterElevesViewModel(eleves, new FakeStatutEleveRepository());
+        var vm = CreerVm(eleves);
 
         await vm.ImporterAsync(Csv("Fatima;Souley;MAT-01;2012-03-15;Féminin;Niamey;École X"));
 
@@ -156,7 +195,7 @@ public class ImporterElevesViewModelTests
     public async Task LigneAvecPrenomManquantEchoueSansAppelerCreerEleve()
     {
         var eleves = new FakeEleveRepository();
-        var vm = new ImporterElevesViewModel(eleves, new FakeStatutEleveRepository());
+        var vm = CreerVm(eleves);
 
         await vm.ImporterAsync(Csv(";Souley;MAT-01;2012-03-15;;;"));
 
@@ -170,7 +209,7 @@ public class ImporterElevesViewModelTests
     public async Task LigneAvecDateDeNaissanceDansLeFuturEchoue()
     {
         var eleves = new FakeEleveRepository();
-        var vm = new ImporterElevesViewModel(eleves, new FakeStatutEleveRepository());
+        var vm = CreerVm(eleves);
         var dateFuture = DateTime.Today.AddDays(5).ToString("yyyy-MM-dd");
 
         await vm.ImporterAsync(Csv($"Fatima;Souley;MAT-01;{dateFuture};;;"));
@@ -184,7 +223,7 @@ public class ImporterElevesViewModelTests
     {
         var eleves = new FakeEleveRepository();
         eleves.EchouerPourMatricule("MAT-01", new AppelApiEchoueException("Ce numéro matricule est déjà utilisé."));
-        var vm = new ImporterElevesViewModel(eleves, new FakeStatutEleveRepository());
+        var vm = CreerVm(eleves);
 
         await vm.ImporterAsync(Csv("Fatima;Souley;MAT-01;2012-03-15;;;"));
 
@@ -199,7 +238,7 @@ public class ImporterElevesViewModelTests
     public async Task PlusieursLignesMelangentSuccesEtEchecsIndependamment()
     {
         var eleves = new FakeEleveRepository();
-        var vm = new ImporterElevesViewModel(eleves, new FakeStatutEleveRepository());
+        var vm = CreerVm(eleves);
 
         await vm.ImporterAsync(Csv(
             "Fatima;Souley;MAT-01;2012-03-15;Féminin;;",
@@ -220,7 +259,7 @@ public class ImporterElevesViewModelTests
         // contenant ';' est réexporté entre guillemets — un simple
         // Split(';') romprait l'alignement des colonnes.
         var eleves = new FakeEleveRepository();
-        var vm = new ImporterElevesViewModel(eleves, new FakeStatutEleveRepository());
+        var vm = CreerVm(eleves);
 
         await vm.ImporterAsync(Csv("Fatima;\"Souley;Keita\";MAT-01;2012-03-15;;;"));
 
@@ -229,9 +268,95 @@ public class ImporterElevesViewModelTests
     }
 
     [Fact]
+    public async Task UneColonneClasseRenseigneeCreeReellementLInscription()
+    {
+        var classeId = Guid.NewGuid();
+        var anneeId = Guid.NewGuid();
+        var eleves = new FakeEleveRepository();
+        var inscriptions = new FakeInscriptionRepository();
+        var classes = new FakeClasseRepository { Items = [new(classeId, "6e A", Guid.NewGuid(), null, anneeId, 40, CycleApi.College, TypeEnseignementApi.General, null)] };
+        var vm = CreerVm(eleves, classes: classes, inscriptions: inscriptions);
+
+        await vm.ImporterAsync(Csv("Fatima;Souley;MAT-01;2012-03-15;Féminin;Niamey;École X;6e A"));
+
+        Assert.Equal(1, vm.NombreReussis);
+        var inscription = Assert.Single(inscriptions.Creations);
+        Assert.Equal(classeId, inscription.ClasseId);
+        Assert.Equal(anneeId, inscription.AnneeScolaireId);
+        Assert.Equal("Importé avec succès, affecté à la classe « 6e A ».", Assert.Single(vm.Resultats).Message);
+    }
+
+    [Fact]
+    public async Task UneColonneClasseAvecUnNomInconnuEstUnAvertissementPasUnEchec()
+    {
+        var eleves = new FakeEleveRepository();
+        var inscriptions = new FakeInscriptionRepository();
+        var vm = CreerVm(eleves, inscriptions: inscriptions);
+
+        await vm.ImporterAsync(Csv("Fatima;Souley;MAT-01;2012-03-15;Féminin;Niamey;École X;Classe Fantôme"));
+
+        Assert.Equal(1, vm.NombreReussis);
+        Assert.Equal(0, vm.NombreEchecs);
+        Assert.Single(eleves.Creations);
+        Assert.Empty(inscriptions.Creations);
+        Assert.Contains("aucune classe nommée « Classe Fantôme » n'existe", Assert.Single(vm.Resultats).Message);
+    }
+
+    [Fact]
+    public async Task DeuxClassesPortantLeMemeNomResolventVersLAnneeLaPlusRecente()
+    {
+        // Même garde-fou que StageViewModel.ChargerAsync (RAPPORT.md §48) :
+        // une classe reconduite chaque année scolaire ne doit jamais être
+        // choisie arbitrairement.
+        var classeAnneeDerniereId = Guid.NewGuid();
+        var classeAnneeCouranteId = Guid.NewGuid();
+        var anneeDerniereId = Guid.NewGuid();
+        var anneeCouranteId = Guid.NewGuid();
+        var eleves = new FakeEleveRepository();
+        var inscriptions = new FakeInscriptionRepository();
+        var classes = new FakeClasseRepository
+        {
+            Items =
+            [
+                new(classeAnneeDerniereId, "6e A", Guid.NewGuid(), null, anneeDerniereId, 40, CycleApi.College, TypeEnseignementApi.General, null),
+                new(classeAnneeCouranteId, "6e A", Guid.NewGuid(), null, anneeCouranteId, 40, CycleApi.College, TypeEnseignementApi.General, null),
+            ],
+        };
+        var annees = new FakeAnneeScolaireRepository
+        {
+            Items =
+            [
+                new(anneeDerniereId, "2024-2025", DateTime.Today.AddYears(-1).AddMonths(-3), DateTime.Today.AddYears(-1).AddMonths(6)),
+                new(anneeCouranteId, "2025-2026", DateTime.Today.AddMonths(-3), DateTime.Today.AddMonths(6)),
+            ],
+        };
+        var vm = CreerVm(eleves, classes: classes, inscriptions: inscriptions, annees: annees);
+
+        await vm.ImporterAsync(Csv("Fatima;Souley;MAT-01;2012-03-15;Féminin;Niamey;École X;6e A"));
+
+        Assert.Equal(classeAnneeCouranteId, Assert.Single(inscriptions.Creations).ClasseId);
+    }
+
+    [Fact]
+    public async Task UnEchecDAffectationDeClasseResteUnAvertissementPasUnEchecDeLigne()
+    {
+        var classeId = Guid.NewGuid();
+        var eleves = new FakeEleveRepository();
+        var inscriptions = new FakeInscriptionRepository { ExceptionACreer = new AppelApiEchoueException("Cet élève a déjà une inscription pour cette année scolaire.") };
+        var classes = new FakeClasseRepository { Items = [new(classeId, "6e A", Guid.NewGuid(), null, Guid.NewGuid(), 40, CycleApi.College, TypeEnseignementApi.General, null)] };
+        var vm = CreerVm(eleves, classes: classes, inscriptions: inscriptions);
+
+        await vm.ImporterAsync(Csv("Fatima;Souley;MAT-01;2012-03-15;Féminin;Niamey;École X;6e A"));
+
+        Assert.Equal(1, vm.NombreReussis);
+        Assert.Equal(0, vm.NombreEchecs);
+        Assert.Contains("l'affectation à la classe a échoué", Assert.Single(vm.Resultats).Message);
+    }
+
+    [Fact]
     public void ConstruireModeleCsvRenvoieLesColonnesAttendues()
     {
-        var vm = new ImporterElevesViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository());
+        var vm = CreerVm();
 
         var (nomFichier, contenu) = vm.ConstruireModeleCsv();
         var texte = Encoding.UTF8.GetString(contenu);
@@ -243,7 +368,7 @@ public class ImporterElevesViewModelTests
     [Fact]
     public void AnnulerFermeLaModaleAvecFaux()
     {
-        var vm = new ImporterElevesViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository());
+        var vm = CreerVm();
         bool? resultat = null;
         vm.Rattacher(r => resultat = r);
 
@@ -256,7 +381,7 @@ public class ImporterElevesViewModelTests
     public async Task TerminerFermeAvecVraiSeulementSiAuMoinsUneLigneAReussi()
     {
         var eleves = new FakeEleveRepository();
-        var vm = new ImporterElevesViewModel(eleves, new FakeStatutEleveRepository());
+        var vm = CreerVm(eleves);
         await vm.ImporterAsync(Csv("Fatima;Souley;MAT-01;2012-03-15;;;"));
 
         bool? resultat = null;

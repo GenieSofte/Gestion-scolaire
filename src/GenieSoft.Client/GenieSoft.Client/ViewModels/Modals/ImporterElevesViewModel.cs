@@ -45,6 +45,13 @@ public sealed record ResultatLigneImportEleve(int NumeroLigne, string NomAffiche
 ///   établissement, un champ libre serait une source d'erreur bien plus
 ///   probable qu'utile) — tout élève importé est créé avec le statut de
 ///   code "ACTIF" de l'établissement, même règle que "Réactiver".
+/// - Colonne "Classe" optionnelle (2026-10-05, constat réel : un
+///   établissement entier sans AUCUNE ligne dans Inscription, parce que cet
+///   import ne proposait aucun moyen d'affecter une classe — contrairement
+///   à "Nouvel Élève", seul autre point d'entrée). Non trouvée/ambiguë/en
+///   échec : un avertissement SUR LA LIGNE, jamais un échec de ligne — la
+///   création de l'élève a réussi, l'affectation reste rattrapable depuis
+///   "Nouvelle inscription".
 /// </summary>
 public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
 {
@@ -57,6 +64,9 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
 
     private readonly IEleveRepository _serviceEleves;
     private readonly IStatutEleveRepository _serviceStatutsEleves;
+    private readonly IClasseRepository _serviceClasses;
+    private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly IAnneeScolaireRepository _serviceAnnees;
 
     [ObservableProperty]
     public partial bool EstEnCours { get; set; }
@@ -89,10 +99,15 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
     /// stade par MessageErreurFichier).</summary>
     public bool TousReussis => NombreEchecs == 0;
 
-    public ImporterElevesViewModel(IEleveRepository serviceEleves, IStatutEleveRepository serviceStatutsEleves)
+    public ImporterElevesViewModel(
+        IEleveRepository serviceEleves, IStatutEleveRepository serviceStatutsEleves,
+        IClasseRepository serviceClasses, IInscriptionRepository serviceInscriptions, IAnneeScolaireRepository serviceAnnees)
     {
         _serviceEleves = serviceEleves;
         _serviceStatutsEleves = serviceStatutsEleves;
+        _serviceClasses = serviceClasses;
+        _serviceInscriptions = serviceInscriptions;
+        _serviceAnnees = serviceAnnees;
     }
 
     /// <summary>Appelé par le code-behind pour le lien "Télécharger le
@@ -106,8 +121,8 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
     public (string NomFichier, byte[] Contenu) ConstruireModeleCsv()
     {
         var builder = new StringBuilder();
-        builder.AppendLine("Prenom;Nom;Matricule;DateNaissance;Sexe;LieuNaissance;EtablissementPrecedent");
-        builder.AppendLine("Fatima;Souley;NE-LSA-2026-0101;2012-03-15;Féminin;Niamey;École primaire de Zinder");
+        builder.AppendLine("Prenom;Nom;Matricule;DateNaissance;Sexe;LieuNaissance;EtablissementPrecedent;Classe");
+        builder.AppendLine("Fatima;Souley;NE-LSA-2026-0101;2012-03-15;Féminin;Niamey;École primaire de Zinder;6e A");
         return ("modele-import-eleves.csv", Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
     }
 
@@ -176,10 +191,18 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
                 return;
             }
 
+            // Chargées une seule fois pour tout le fichier (pas par ligne) :
+            // nécessaires seulement si au moins une ligne renseigne la
+            // colonne "Classe", mais le coût de les charger "pour rien" est
+            // négligeable face à un aller-retour par ligne.
+            var classes = await _serviceClasses.ObtenirClassesAsync(CancellationToken.None);
+            var annees = await _serviceAnnees.ObtenirAnneesScolairesAsync(CancellationToken.None);
+            var dateFinParAnnee = annees.ToDictionary(a => a.Id, a => a.DateFin);
+
             for (var i = 0; i < lignesDonnees.Count; i++)
             {
                 var numeroLigne = i + 2; // +1 pour l'en-tête, +1 pour une indexation à 1
-                await TraiterLigneAsync(numeroLigne, AnalyserLigneCsv(lignesDonnees[i]), statutActifId.Value);
+                await TraiterLigneAsync(numeroLigne, AnalyserLigneCsv(lignesDonnees[i]), statutActifId.Value, classes, dateFinParAnnee);
             }
         }
         finally
@@ -189,7 +212,9 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
         }
     }
 
-    private async Task TraiterLigneAsync(int numeroLigne, string[] champs, Guid statutActifId)
+    private async Task TraiterLigneAsync(
+        int numeroLigne, string[] champs, Guid statutActifId,
+        IReadOnlyList<ClasseApiDto> classes, IReadOnlyDictionary<Guid, DateTime> dateFinParAnnee)
     {
         string Champ(int index) => index < champs.Length ? champs[index].Trim() : string.Empty;
 
@@ -200,6 +225,7 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
         var sexeTexte = Champ(4);
         var lieuNaissance = Champ(5);
         var etablissementPrecedent = Champ(6);
+        var classeTexte = Champ(7);
 
         var nomAffiche = $"{prenom} {nom}".Trim();
         if (nomAffiche.Length == 0) nomAffiche = $"(ligne {numeroLigne})";
@@ -246,13 +272,19 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
 
         try
         {
-            await _serviceEleves.CreerEleveAsync(
+            var eleveId = await _serviceEleves.CreerEleveAsync(
                 new CreerEleveApiRequest(
                     matricule, prenom, nom, dateNaissance.Date, statutActifId, sexe,
                     string.IsNullOrWhiteSpace(lieuNaissance) ? null : lieuNaissance,
                     string.IsNullOrWhiteSpace(etablissementPrecedent) ? null : etablissementPrecedent),
                 CancellationToken.None);
-            Resultats.Add(new ResultatLigneImportEleve(numeroLigne, nomAffiche, true, "Importé avec succès."));
+
+            var messageClasse = string.IsNullOrWhiteSpace(classeTexte)
+                ? null
+                : await AffecterClasseAsync(eleveId, classeTexte, classes, dateFinParAnnee);
+
+            Resultats.Add(new ResultatLigneImportEleve(
+                numeroLigne, nomAffiche, true, messageClasse is null ? "Importé avec succès." : $"Importé avec succès, {messageClasse}"));
             NombreReussis++;
         }
         catch (AppelApiEchoueException ex)
@@ -274,6 +306,47 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
         {
             Resultats.Add(new ResultatLigneImportEleve(numeroLigne, nomAffiche, false, "Échec : ce numéro matricule est déjà utilisé."));
             NombreEchecs++;
+        }
+    }
+
+    /// <summary>Affecte l'élève importé à la classe nommée <paramref name="classeTexte"/>
+    /// (colonne "Classe" du CSV) — toujours un avertissement sur la ligne en
+    /// cas de souci (classe introuvable, ou affectation refusée), jamais un
+    /// échec de ligne : l'élève a déjà été créé avec succès au moment où
+    /// cette méthode est appelée. Plusieurs classes portant le même nom
+    /// (reconduites chaque année scolaire, constat réel) : résolu vers
+    /// celle de l'année scolaire la plus récente (DateFin la plus tardive),
+    /// même règle que StageViewModel.ChargerAsync (RAPPORT.md §48) — jamais
+    /// une classe arbitraire.</summary>
+    private async Task<string?> AffecterClasseAsync(
+        Guid eleveId, string classeTexte, IReadOnlyList<ClasseApiDto> classes, IReadOnlyDictionary<Guid, DateTime> dateFinParAnnee)
+    {
+        var classeChoisie = classes
+            .Where(c => string.Equals(c.Nom, classeTexte, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(c => dateFinParAnnee.GetValueOrDefault(c.AnneeScolaireId, DateTime.MinValue))
+            .FirstOrDefault();
+
+        if (classeChoisie is null)
+            return $"mais aucune classe nommée « {classeTexte} » n'existe — faites l'affectation depuis « Nouvelle inscription ».";
+
+        try
+        {
+            await _serviceInscriptions.CreerInscriptionAsync(
+                new CreerInscriptionApiRequest(eleveId, classeChoisie.AnneeScolaireId, classeChoisie.Id, TypeInscriptionApi.Nouvelle),
+                CancellationToken.None);
+            return $"affecté à la classe « {classeChoisie.Nom} ».";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            return $"mais l'affectation à la classe a échoué : {ex.Message} — faites-le depuis « Nouvelle inscription ».";
+        }
+        catch (DomainException ex)
+        {
+            return $"mais l'affectation à la classe a échoué : {ex.Message} — faites-le depuis « Nouvelle inscription ».";
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            return $"mais l'affectation à la classe a échoué : {TraducteurErreurs.VersMessageHumain(ex)} — faites-le depuis « Nouvelle inscription ».";
         }
     }
 

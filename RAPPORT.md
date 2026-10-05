@@ -4747,3 +4747,46 @@ la classe retenue est celle de l'année en cours.
 **Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` 714/715 (1 ignoré),
 zéro échec. Zéro changement serveur : autres suites non affectées.
 
+## 49. Diagnostic "Nouveau stage vide" : cause réelle localisée dans "Importer des élèves", pas dans le stage (2026-10-05)
+
+**Demande** : l'utilisateur signale que le champ "Classe" et la liste "Élève" de "Nouveau stage"
+restent vides en conditions réelles, malgré une classe professionnelle existante et un élève
+soi-disant inscrit.
+
+**Investigation (`systematic-debugging`)** : build + suite complète au vert, donc pas une
+régression de compilation. Un outil de diagnostic autonome (réutilisant
+`GenieSoftLocalDbContext`/`ChiffrementBaseLocale` du vrai projet) a inspecté directement la base
+SQLite locale réelle de l'utilisateur : **801 élèves**, **73 classes** (dont 17 "Professionnel"),
+mais **0 ligne dans `Inscriptions`**, pour tout l'établissement. Confirmé par l'utilisateur :
+l'effectif affiché sur "Liste des classes" est également à 0 partout — ce n'est donc pas
+spécifique au stage, mais une absence totale d'inscriptions dans l'établissement. Un test en
+conditions réelles (créer une inscription via "Nouvelle inscription") a confirmé que la lecture/
+écriture locale fonctionne correctement : l'effectif de la classe testée augmente immédiatement.
+Donc pas un bug de lecture — un vrai manque de données.
+
+**Cause racine localisée dans le code** : `ImporterElevesViewModel.cs` (modale "Importer des
+élèves", §39.17) crée les élèves en lot via `CreerEleveAsync` mais n'a **jamais** de colonne
+Classe ni d'appel à `CreerInscriptionAsync` — contrairement à "Nouvel Élève"
+(`ElevesNouveauViewModel`), qui propose un bloc "Classe" optionnel créant bien l'inscription
+correspondante. Les 801 élèves de cet établissement ont très probablement été créés via cet
+import, expliquant exactement les 0 inscriptions constatées.
+
+**Construit, client uniquement** : colonne `Classe` optionnelle ajoutée au CSV d'import (nom exact
+d'une classe existante). Si renseignée, `ImporterElevesViewModel` résout la classe par nom et crée
+l'inscription correspondante juste après la création de l'élève — même sémantique que
+"Nouvel Élève" (échec d'affectation = avertissement sur la ligne, jamais un échec de ligne, l'élève
+étant déjà créé). Classes homonymes reconduites chaque année scolaire (constat réel sur les
+données) : résolues vers l'année la plus récente (`DateFin` la plus tardive), même garde-fou que
+§48, jamais une classe arbitraire.
+
+**Tests** : 4 tests ajoutés à `ImporterElevesViewModelTests` (affectation réussie, classe
+introuvable → avertissement non bloquant, désambiguïsation multi-années, échec d'inscription →
+avertissement non bloquant). 18/18 sur ce fichier.
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` 718/719 (1 ignoré), zéro
+échec. Zéro changement serveur.
+
+**Suivi requis côté utilisateur** (hors code) : ce correctif évite le problème pour tout *futur*
+import, mais ne crée pas rétroactivement les inscriptions des 801 élèves déjà importés — il faudra
+soit les réimporter avec la colonne Classe renseignée, soit les inscrire via "Nouvelle inscription".
+

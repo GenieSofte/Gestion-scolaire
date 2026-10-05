@@ -468,7 +468,11 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     [RelayCommand]
     private async Task ImporterAsync()
     {
-        var vm = new ImporterElevesViewModel(_serviceEleves, _serviceStatutsEleves);
+        var vm = new ImporterElevesViewModel(
+            _serviceEleves, _serviceStatutsEleves,
+            ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+            _serviceInscriptions,
+            ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>());
         var auMoinsUnImporte = await ServiceModal.Instance.OuvrirAsync(vm);
         if (auMoinsUnImporte == true)
         {
