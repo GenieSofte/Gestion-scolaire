@@ -295,6 +295,56 @@ public class StageViewModelTests
     }
 
     [Fact]
+    public async Task AppreciationRefuseeAuDelaDe2000Caracteres()
+    {
+        var (eleveProId, _, classeProId, _, profId, anneeId, eleves, classes, enseignants, inscriptions, annees) = JeuDeDonnees();
+        var stageExistant = new StageApiDto(
+            Guid.NewGuid(), eleveProId, classeProId, anneeId, "Atelier Diallo", "Niamey", "Maintenance", profId,
+            "Issoufou", null, null, new DateTime(2026, 3, 1), new DateTime(2026, 3, 29), null, 20, null);
+        var vm = new StageViewModel(eleves, classes, enseignants, inscriptions, annees, new FakeStages(), stageExistant, "Awa Kader", "TCO 3");
+        await AttendreChargementAsync(vm);
+
+        vm.Appreciation = new string('A', 2001);
+        Assert.Equal("L'appréciation ne doit pas dépasser 2000 caractères.", vm.AppreciationErreur);
+
+        vm.Appreciation = new string('A', 2000);
+        Assert.Null(vm.AppreciationErreur);
+    }
+
+    [Fact]
+    public async Task ModifierUnStageDontLeTuteurAEteDesactiveLeReaffichePreselectionne()
+    {
+        var eleveProId = Guid.NewGuid();
+        var classeProId = Guid.NewGuid();
+        var anneeId = Guid.NewGuid();
+        var tuteurDesactiveId = Guid.NewGuid();
+
+        var eleves = new FakeEleves { Items = [new(eleveProId, "M-01", "Awa", "Kader", Guid.NewGuid(), true)] };
+        var classes = new FakeClasses
+        {
+            Items = [new(classeProId, "TCO 3", Guid.NewGuid(), null, anneeId, 30, CycleApi.Lycee, TypeEnseignementApi.Professionnel, null)],
+        };
+        // Le tuteur assigné à la création est désormais inactif : absent de
+        // ObtenirEnseignantsAsync côté Actif, mais toujours présent dans la
+        // liste complète (ce que ChargerAsync reçoit avant son propre filtre).
+        var enseignants = new FakeEnseignants { Items = [new(tuteurDesactiveId, "Amadou", "Ibrahim", Guid.NewGuid(), false, null, null, null, null, null)] };
+        var inscriptions = new FakeInscriptions();
+        var annees = new FakeAnnees { Items = [new(anneeId, "2026-2027", DateTime.Today.AddMonths(-3), DateTime.Today.AddMonths(6))] };
+
+        var stageExistant = new StageApiDto(
+            Guid.NewGuid(), eleveProId, classeProId, anneeId, "Atelier Diallo", "Niamey", "Maintenance", tuteurDesactiveId,
+            "Issoufou", null, null, new DateTime(2026, 3, 1), new DateTime(2026, 3, 29), null, 20, null);
+        var vm = new StageViewModel(eleves, classes, enseignants, inscriptions, annees, new FakeStages(), stageExistant, "Awa Kader", "TCO 3");
+        await AttendreChargementAsync(vm);
+
+        Assert.NotNull(vm.EnseignantTuteurSelectionne);
+        Assert.Equal(tuteurDesactiveId, vm.EnseignantTuteurSelectionne!.Id);
+        Assert.Contains("inactif", vm.EnseignantTuteurSelectionne.Nom);
+        Assert.Contains(vm.EnseignantsDisponibles, o => o.Id == tuteurDesactiveId);
+        Assert.Null(vm.EnseignantErreur);
+    }
+
+    [Fact]
     public async Task AucunEleveEligibleAfficheUnMessageExplicite()
     {
         var eleves = new FakeEleves();

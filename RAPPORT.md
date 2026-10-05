@@ -4790,3 +4790,39 @@ avertissement non bloquant). 18/18 sur ce fichier.
 import, mais ne crée pas rétroactivement les inscriptions des 801 élèves déjà importés — il faudra
 soit les réimporter avec la colonne Classe renseignée, soit les inscrire via "Nouvelle inscription".
 
+## 50. Audit "Modifier un stage" : borne manquante sur "Appréciation", tuteur pédagogique désactivé réaffiché (2026-10-05)
+
+**Demande** : même audit équipe pluridisciplinaire, ciblé cette fois sur le **mode modification**
+de la modale stage (déjà largement remis à niveau en §47 pour les deux modes). Deux éléments
+réellement non rigoureux trouvés, spécifiques à "Modifier" :
+
+- **"Appréciation" sans aucune protection** : seul champ de la modale sans `MaxLength` client, sans
+  règle `ModifierStageValidator`, et sans borne dans `Stage.Modifier()` (domaine) — seule la colonne
+  Postgres (`HasMaxLength(2000)`) existait. Sous l'architecture hors-ligne, l'écriture locale
+  SQLite n'impose aucune longueur : un dépassement aurait réussi en apparence (modale fermée,
+  message de succès) et n'aurait échoué que bien plus tard, en arrière-plan lors de la
+  synchronisation, sans lien visible avec la saisie fautive.
+- **Tuteur pédagogique désactivé depuis la création du stage** : `EnseignantsDisponibles` ne liste
+  que les enseignants actifs, et le tuteur assigné était recherché *dans cette liste déjà
+  filtrée* — s'il avait été désactivé depuis, le ComboBox s'affichait vide sans explication, et
+  "Enregistrer" échouait avec le message générique "obligatoire", laissant croire à une erreur de
+  saisie alors que l'utilisateur n'avait rien changé.
+
+**Construit** :
+- Client (`StageViewModel.cs`) : `AppreciationErreur` + validation vivante (`ValiderAppreciation`,
+  bornée à 2000 caractères), `MaxLength="2000"` sur le `TextBox` (`StageView.axaml`).
+- Serveur (`ModifierStageValidator.cs`) : règle `MaximumLength(2000)` ajoutée pour `Appreciation` —
+  seul champ sans aucune protection serveur avant ce correctif (contrairement à "Note finale" en
+  §47, où le domaine protégeait déjà : ici rien ne protégeait, l'ajout est donc justifié).
+- Client (`StageViewModel.ChargerAsync`) : si le tuteur assigné n'est plus dans la liste active, il
+  est réinjecté en tête de `EnseignantsDisponibles`, libellé « {Nom} (inactif — tuteur actuel) » et
+  pré-sélectionné — jamais de disparition silencieuse (même principe que §46 pour la classe
+  d'origine).
+
+**Tests** : 2 tests ajoutés à `StageViewModelTests` (borne Appréciation, tuteur désactivé réaffiché
+et présélectionné sans erreur) ; 3 tests ajoutés dans un nouveau `ModifierStageValidatorTests.cs`
+(règle serveur sur `Appreciation`).
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` et
+`GenieSoft.Application.Tests` au vert, zéro échec.
+

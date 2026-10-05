@@ -17,5 +17,9 @@ public sealed class ModifierStageValidator : AbstractValidator<ModifierStageComm
         RuleFor(x => x.EmailMaitreStage).MaximumLength(200).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.EmailMaitreStage));
         RuleFor(x => x.DateFin).GreaterThan(x => x.DateDebut);
         RuleFor(x => x.NoteFinale).GreaterThanOrEqualTo(0).When(x => x.NoteFinale.HasValue);
+        // Seule protection avant cet ajout : la colonne Postgres (StageConfiguration,
+        // HasMaxLength(2000)) — insuffisant, un dépassement y remontait comme une
+        // erreur SQL brute plutôt qu'un message de validation propre (2026-10-05, §50).
+        RuleFor(x => x.Appreciation).MaximumLength(2000);
     }
 }

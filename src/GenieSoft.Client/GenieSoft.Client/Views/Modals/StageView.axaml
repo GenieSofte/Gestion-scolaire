@@ -155,11 +155,11 @@
             </controls:Field>
           </Grid>
 
-          <controls:Field Label="Appréciation">
+          <controls:Field Label="Appréciation" Error="{Binding AppreciationErreur}">
             <controls:Field.Margin>
               <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
             </controls:Field.Margin>
-            <TextBox Text="{Binding Appreciation}" AcceptsReturn="True" TextWrapping="Wrap" Height="80" />
+            <TextBox Text="{Binding Appreciation}" AcceptsReturn="True" TextWrapping="Wrap" Height="80" MaxLength="2000" />
           </controls:Field>
 
           <controls:Banner Classes="danger"

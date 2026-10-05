@@ -41,6 +41,13 @@ namespace GenieSoft.Client.ViewModels.Modals;
 /// - Message explicite si aucun élève de filière professionnelle n'a
 ///   d'inscription active, ou si aucun enseignant actif n'existe — au lieu
 ///   d'un ComboBox silencieusement vide qui pouvait passer pour un bug.
+///
+/// Revue d'équipe du 2026-10-05 (RAPPORT.md §50, audit "Modifier un stage") :
+/// - "Appréciation" bornée à 2000 caractères (client + <see cref="GenieSoft.Application.Stages.Commands.ModifierStage.ModifierStageValidator"/>)
+///   — seul champ sans aucune protection avant cet ajout.
+/// - Tuteur pédagogique désactivé depuis la création du stage : réinjecté et
+///   labellisé dans la liste au lieu de disparaître silencieusement (voir
+///   ChargerAsync).
 /// </summary>
 public sealed partial class StageViewModel : ModalViewModelBase<bool>
 {
@@ -154,6 +161,9 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
     public partial string? Appreciation { get; set; }
 
     [ObservableProperty]
+    public partial string? AppreciationErreur { get; set; }
+
+    [ObservableProperty]
     public partial bool EstChargement { get; set; } = true;
 
     [ObservableProperty]
@@ -169,6 +179,7 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
     partial void OnDateDebutChanged(DateTimeOffset? value) { ValiderDateDebut(); ValiderDateFin(); }
     partial void OnDateFinChanged(DateTimeOffset? value) => ValiderDateFin();
     partial void OnNoteFinaleChanged(string? value) => ValiderNoteFinale();
+    partial void OnAppreciationChanged(string? value) => ValiderAppreciation();
 
     private void ValiderEleve() =>
         EleveErreur = EstCreation && EleveSelectionne is null ? "Sélectionnez un élève de filière professionnelle." : null;
@@ -240,6 +251,18 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
             : valeur > NoteSur ? $"La note ne peut pas dépasser le barème ({NoteSur:0.##})."
             : null;
     }
+
+    /// <summary>Bornée à 2000 caractères (2026-10-05, audit §50) : seul champ
+    /// de cette modale sans AUCUNE protection avant cet ajout — ni client, ni
+    /// FluentValidation serveur, ni domaine (<see cref="GenieSoft.Domain.Entities.Stage.Modifier"/>
+    /// assigne directement). Seule la colonne Postgres (StageConfiguration,
+    /// HasMaxLength(2000)) existait — insuffisant en hors-ligne : l'écriture
+    /// locale SQLite n'a aucune contrainte de longueur, donc un dépassement
+    /// ne serait détecté qu'en arrière-plan, lors de la synchronisation,
+    /// bien après la frappe et sans lien visible avec elle.</summary>
+    private void ValiderAppreciation() =>
+        AppreciationErreur = (Appreciation?.Trim().Length ?? 0) > 2000
+            ? "L'appréciation ne doit pas dépasser 2000 caractères." : null;
 
     [ObservableProperty]
     public partial string? MessageErreur { get; set; }
@@ -353,6 +376,27 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
             else if (_stageAModifier is not null)
             {
                 EnseignantTuteurSelectionne = EnseignantsDisponibles.FirstOrDefault(o => o.Id == _stageAModifier.EnseignantTuteurId);
+
+                // Le tuteur assigné à la création a pu être désactivé depuis
+                // (audit §50) : il ne figure alors plus dans
+                // EnseignantsDisponibles (filtrée aux actifs juste
+                // au-dessus), et le ComboBox s'affiche vide sans
+                // explication — "Enregistrer" échoue ensuite avec un
+                // message trompeur ("obligatoire") qui fait croire à une
+                // erreur de saisie. Jamais faire disparaître silencieusement
+                // une référence historique (même principe que §46 pour la
+                // classe d'origine) : réinjecté en tête, labellisé, plutôt
+                // que de bloquer l'utilisateur sans explication.
+                if (EnseignantTuteurSelectionne is null)
+                {
+                    var tuteurInactif = tacheEnseignants.Result.FirstOrDefault(e => e.Id == _stageAModifier.EnseignantTuteurId);
+                    if (tuteurInactif is not null)
+                    {
+                        var option = new OptionNommee(tuteurInactif.Id, $"{tuteurInactif.Prenom} {tuteurInactif.Nom} (inactif — tuteur actuel)");
+                        EnseignantsDisponibles.Insert(0, option);
+                        EnseignantTuteurSelectionne = option;
+                    }
+                }
             }
         }
         catch (AppelApiEchoueException ex)
@@ -400,11 +444,13 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
         ValiderDateDebut();
         ValiderDateFin();
         ValiderNoteFinale();
+        ValiderAppreciation();
 
         if (EleveErreur is not null || EnseignantErreur is not null || NomEntrepriseErreur is not null ||
             AdresseEntrepriseErreur is not null || ThemeStageErreur is not null || NomMaitreStageErreur is not null ||
             TelephoneMaitreStageErreur is not null || EmailMaitreStageErreur is not null ||
-            DateDebutErreur is not null || DateFinErreur is not null || NoteFinaleErreur is not null)
+            DateDebutErreur is not null || DateFinErreur is not null || NoteFinaleErreur is not null ||
+            AppreciationErreur is not null)
         {
             MessageErreur = "Corrigez les champs en rouge avant d'enregistrer.";
             return;
