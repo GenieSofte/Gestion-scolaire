@@ -16,6 +16,14 @@ namespace GenieSoft.Client.ViewModels.Modals;
 /// de tête de MatiereLigne : ce ne sont plus des champs uniques mais des
 /// résumés dérivés de coefficients par niveau, gérés dans leur propre carte
 /// de la fiche (MatieresFicheViewModel), pas dans ce formulaire d'identité.
+///
+/// Revue d'équipe du 2026-10-05 (RAPPORT.md §53) : "Code" n'est PLUS traité
+/// comme obligatoire — l'entité domaine Matiere, ModifierMatiereValidator
+/// (serveur) et la colonne Postgres le traitent tous comme facultatif
+/// (nullable, aucune règle NotEmpty) ; exiger une valeur côté client
+/// bloquait la modification légitime d'une matière sans code. Validation
+/// vivante ajoutée sur Nom/Code (bornes 100/30, alignées sur le serveur), au
+/// lieu d'une vérification au seul clic "Enregistrer".
 /// </summary>
 public sealed partial class ModifierMatiereViewModel : ModalViewModelBase<bool>
 {
@@ -40,6 +48,20 @@ public sealed partial class ModifierMatiereViewModel : ModalViewModelBase<bool>
     [ObservableProperty]
     public partial string? MessageErreur { get; set; }
 
+    partial void OnNomChanged(string value) => ValiderNom();
+    partial void OnCodeChanged(string value) => ValiderCode();
+
+    private void ValiderNom() =>
+        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom de la matière est obligatoire."
+            : Nom.Trim().Length > 100 ? "Le nom de la matière ne doit pas dépasser 100 caractères."
+            : null;
+
+    /// <summary>Code facultatif (voir le commentaire de tête de la classe) :
+    /// seule une longueur excessive est une erreur, jamais l'absence de
+    /// valeur.</summary>
+    private void ValiderCode() =>
+        CodeErreur = Code.Trim().Length > 30 ? "Le code ne doit pas dépasser 30 caractères." : null;
+
     public ModifierMatiereViewModel(MatiereLigne matiere, IMatiereRepository serviceMatieres)
     {
         _matiere = matiere;
@@ -52,8 +74,8 @@ public sealed partial class ModifierMatiereViewModel : ModalViewModelBase<bool>
     [RelayCommand]
     private async Task EnregistrerAsync()
     {
-        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom de la matière est obligatoire." : null;
-        CodeErreur = string.IsNullOrWhiteSpace(Code) ? "Le code est obligatoire." : null;
+        ValiderNom();
+        ValiderCode();
 
         if (NomErreur is not null || CodeErreur is not null)
         {
@@ -64,7 +86,8 @@ public sealed partial class ModifierMatiereViewModel : ModalViewModelBase<bool>
         MessageErreur = null;
         try
         {
-            await _serviceMatieres.ModifierMatiereAsync(_matiere.Id, new ModifierMatiereApiRequest(Nom, Code), CancellationToken.None);
+            var code = string.IsNullOrWhiteSpace(Code) ? null : Code.Trim();
+            await _serviceMatieres.ModifierMatiereAsync(_matiere.Id, new ModifierMatiereApiRequest(Nom, code), CancellationToken.None);
             Fermer(true);
         }
         catch (AppelApiEchoueException ex)

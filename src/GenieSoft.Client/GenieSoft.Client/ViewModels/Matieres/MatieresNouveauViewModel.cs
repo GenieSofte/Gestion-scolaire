@@ -25,6 +25,12 @@ namespace GenieSoft.Client.ViewModels.Matieres;
 /// qu'après la création de la matière (il référence son identifiant) — voir
 /// la carte "Coefficients par niveau" de MatieresFicheViewModel. Nom + Code
 /// sont désormais la totalité, honnête, de ce formulaire.
+///
+/// Revue d'équipe du 2026-10-05 (RAPPORT.md §53) : "Code" n'est PLUS traité
+/// comme obligatoire — même correctif et même raison que
+/// ModifierMatiereViewModel (le domaine/serveur/la base le traitent tous
+/// comme facultatif). Validation vivante ajoutée sur Nom/Code (bornes
+/// 100/30, alignées sur CreerMatiereValidator).
 /// </summary>
 public partial class MatieresNouveauViewModel : ViewModelBase
 {
@@ -55,10 +61,30 @@ public partial class MatieresNouveauViewModel : ViewModelBase
     [ObservableProperty]
     public partial string StatutFormulaire { get; set; } = "Aucune modification enregistrée";
 
-    partial void OnNomChanged(string value) => MarquerModifie();
-    partial void OnCodeChanged(string value) => MarquerModifie();
+    partial void OnNomChanged(string value)
+    {
+        MarquerModifie();
+        ValiderNom();
+    }
+
+    partial void OnCodeChanged(string value)
+    {
+        MarquerModifie();
+        ValiderCode();
+    }
 
     private void MarquerModifie() => StatutFormulaire = "Modifications non enregistrées";
+
+    private void ValiderNom() =>
+        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom de la matière est obligatoire."
+            : Nom.Trim().Length > 100 ? "Le nom de la matière ne doit pas dépasser 100 caractères."
+            : null;
+
+    /// <summary>Code facultatif (voir le commentaire de tête de la classe) :
+    /// seule une longueur excessive est une erreur, jamais l'absence de
+    /// valeur.</summary>
+    private void ValiderCode() =>
+        CodeErreur = Code.Trim().Length > 30 ? "Le code ne doit pas dépasser 30 caractères." : null;
 
     public MatieresNouveauViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>())
     {
@@ -72,8 +98,8 @@ public partial class MatieresNouveauViewModel : ViewModelBase
     [RelayCommand]
     private async Task Creer()
     {
-        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom de la matière est obligatoire." : null;
-        CodeErreur = string.IsNullOrWhiteSpace(Code) ? "Le code est obligatoire." : null;
+        ValiderNom();
+        ValiderCode();
 
         if (NomErreur is not null || CodeErreur is not null)
         {
@@ -85,7 +111,8 @@ public partial class MatieresNouveauViewModel : ViewModelBase
         StatutFormulaire = "Enregistrement…";
         try
         {
-            var requete = new CreerMatiereApiRequest(Nom, Code);
+            var code = string.IsNullOrWhiteSpace(Code) ? null : Code.Trim();
+            var requete = new CreerMatiereApiRequest(Nom, code);
             await _serviceMatieres.CreerMatiereAsync(requete, CancellationToken.None);
 
             Nom = string.Empty;

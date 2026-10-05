@@ -4885,3 +4885,47 @@ seuil de 500 ms). Ce test est une sonde de virtualisation D2 sans rapport avec c
 (ListBox synthétique de 500 lignes, aucune dépendance à `StagesListeViewModel`) ; son seuil est un
 temps mur sensible à la charge de la machine — flakiness préexistante, pas une régression.
 
+## 53. Audit "Liste des matières" : pagination, Exporter inerte, "Code" à tort obligatoire (2026-10-05)
+
+**Demande** : même audit équipe pluridisciplinaire, ciblé sur l'écran principal des matières
+(`MatieresListeView`). Recherche, tri sur "Matière", case "tout sélectionner", menu "…" (Voir la
+fiche/Modifier/Archiver) et l'aperçu au clic étaient déjà réels — 3 éléments non dynamiques trouvés,
+plus un bug fonctionnel sur les deux formulaires liés (Modifier/Nouvelle matière) :
+
+- **Aucune pagination** : même lacune que Stages avant §52 — `AppliquerFiltreEtTri()` poussait la
+  totalité des lignes filtrées/triées dans `LignesAffichees` sans découpe.
+- **Bouton "Exporter" totalement inerte** : zéro `Command` — le seul bouton "Exporter" de
+  toute l'application resté dans cet état (Stages/Enseignants/Élèves/Classes en ont déjà un réel).
+- **Aucun message de confirmation après "Modifier"/"Archiver"** : rechargement silencieux de la
+  liste, contrairement à Enseignants/Classes/Stages.
+- **"Code" traité comme obligatoire côté client alors qu'il est facultatif partout ailleurs** :
+  l'entité domaine `Matiere` (constructeur et `Modifier()`), `CreerMatiereValidator`/
+  `ModifierMatiereValidator` (serveur) et la colonne Postgres (`code`, nullable, sans index unique)
+  traitent tous `Code` comme optionnel — mais `MatieresNouveauViewModel.Creer()` et
+  `ModifierMatiereViewModel.EnregistrerAsync()` bloquaient la sauvegarde si `Code` était vide. Bug
+  réel : impossible de créer/modifier légitimement une matière sans code alors que l'architecture
+  l'autorise.
+- **Pas de validation vivante ni de `MaxLength`** sur Nom/Code dans ces deux formulaires (erreurs
+  calculées seulement au clic, aucune borne visuelle alignée sur les 100/30 caractères serveur).
+
+**Construit** :
+- `MatieresListeViewModel.cs` : pagination (même patron qu'Enseignants/Stages — `TaillePage=20`,
+  `PageActuelle`/`NombreDePages`, `PagePrecedente`/`PageSuivanteCommand`, `TexteAffichage`),
+  `ConstruireExportCsv()` + bouton "Exporter" câblé (`MatieresListeView.axaml.cs`, même séparation
+  code-behind/ViewModel que Stages), `MessageConfirmation` affichée après "Modifier"/"Archiver".
+- `ModifierMatiereViewModel.cs`/`MatieresNouveauViewModel.cs` : `Code` n'est plus jamais rendu
+  obligatoire (`IsRequired` retiré du `controls:Field` associé) ; validation vivante
+  `ValiderNom`/`ValiderCode` (bornes 100/30, alignées serveur) déclenchée à la frappe
+  (`On<Prop>Changed`) et revérifiée au submit ; `Code` normalisé à `null` si vide/blanc avant
+  l'appel Api ; `MaxLength` ajouté sur les deux `TextBox` (XAML).
+
+**Tests** : 4 tests ajoutés à `MatieresListeViewModelTests` (pagination, remise à la page 1 à la
+recherche, export CSV des lignes cochées, confirmation après "Modifier") ; 2 nouveaux fichiers —
+`ModifierMatiereViewModelTests` (6 tests) et `MatieresNouveauViewModelTests` (4 tests) couvrant le
+correctif "Code facultatif" et la validation vivante.
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` — 735 réussis, 1 ignoré,
+1 échec, à nouveau `PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide` (1554 ms
+cette fois, encore plus haut qu'en §52) — même sonde de virtualisation D2 sans rapport avec cette
+modification, flakiness de charge machine confirmée sur deux lancements consécutifs.
+

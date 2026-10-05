@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -36,6 +37,18 @@ namespace GenieSoft.Client.ViewModels.Matieres;
 ///   DELETE /api/matieres/{id}, avec confirmation) — remplace "Voir les
 ///   enseignants" de la maquette, qui ne cible aucun écran séparé (cette
 ///   information vit déjà dans la fiche, carte "Enseignants assignés").
+///
+/// Revue d'équipe du 2026-10-05 (RAPPORT.md §53) qui rend réels 3 éléments
+/// jusqu'ici absents de cet écran (présents partout ailleurs — Élèves/
+/// Enseignants/Classes/Stages) :
+/// - Pagination (<see cref="PageActuelle"/>/<see cref="NombreDePages"/>) :
+///   20 lignes/page, même patron qu'EnseignantsListeViewModel/
+///   StagesListeViewModel.
+/// - Sélection + "Exporter" (barre de sélection groupée) : CSV réel des
+///   lignes cochées (voir <see cref="ConstruireExportCsv"/>) — jusqu'ici le
+///   seul bouton "Exporter" de l'app resté délibérément inerte.
+/// - Message de succès après "Modifier"/"Archiver" (<see cref="MessageConfirmation"/>) :
+///   la liste se rechargeait jusqu'alors silencieusement.
 /// </summary>
 public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -53,7 +66,11 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
 
-    partial void OnTermeRechercheChanged(string value) => AppliquerFiltreEtTri();
+    partial void OnTermeRechercheChanged(string value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltreEtTri();
+    }
 
     /// <summary>Tri sur la colonne "Matière" (matieres.html:108, th-sort) :
     /// vrai = ordre alphabétique croissant (état par défaut de la maquette,
@@ -65,8 +82,49 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
     private void BasculerTri()
     {
         TriAscendant = !TriAscendant;
+        PageActuelle = 1;
         AppliquerFiltreEtTri();
     }
+
+    /// <summary>Taille de page de <see cref="LignesAffichees"/> (2026-10-05,
+    /// §53) : la liste complète est déjà chargée en mémoire (offline-first),
+    /// paginer n'est qu'une découpe locale — même constante qu'
+    /// EnseignantsListeViewModel/StagesListeViewModel.</summary>
+    private const int TaillePage = 20;
+
+    /// <summary>Page courante de <see cref="LignesAffichees"/> (1-based).
+    /// Recalculée/bornée par <see cref="AppliquerFiltreEtTri"/> à chaque
+    /// changement de recherche/tri pour ne jamais pointer au-delà du nouveau
+    /// total.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PagePrecedenteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteCommand))]
+    public partial int PageActuelle { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteCommand))]
+    public partial int NombreDePages { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial string TexteAffichage { get; set; } = string.Empty;
+
+    [RelayCommand(CanExecute = nameof(PeutPagePrecedente))]
+    private void PagePrecedente()
+    {
+        PageActuelle--;
+        AppliquerFiltreEtTri();
+    }
+
+    private bool PeutPagePrecedente() => PageActuelle > 1;
+
+    [RelayCommand(CanExecute = nameof(PeutPageSuivante))]
+    private void PageSuivante()
+    {
+        PageActuelle++;
+        AppliquerFiltreEtTri();
+    }
+
+    private bool PeutPageSuivante() => PageActuelle < NombreDePages;
 
     private void AppliquerFiltreEtTri()
     {
@@ -80,9 +138,50 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
             ? visibles.OrderBy(l => l.Nom, StringComparer.OrdinalIgnoreCase)
             : visibles.OrderByDescending(l => l.Nom, StringComparer.OrdinalIgnoreCase);
 
+        var visiblesListe = visibles.ToList();
+        var total = visiblesListe.Count;
+        NombreDePages = Math.Max(1, (int)Math.Ceiling(total / (double)TaillePage));
+        if (PageActuelle > NombreDePages) PageActuelle = NombreDePages;
+        if (PageActuelle < 1) PageActuelle = 1;
+
         LignesAffichees.Clear();
-        foreach (var ligne in visibles) LignesAffichees.Add(ligne);
+        foreach (var ligne in visiblesListe.Skip((PageActuelle - 1) * TaillePage).Take(TaillePage))
+            LignesAffichees.Add(ligne);
+
+        TexteAffichage = total == 0
+            ? "Aucune matière"
+            : $"Affichage de {(PageActuelle - 1) * TaillePage + 1} à {Math.Min(PageActuelle * TaillePage, total)} sur {total} matière(s)";
     }
+
+    /// <summary>"Exporter" (barre de sélection groupée, 2026-10-05, §53) :
+    /// CSV réel des lignes cochées — même séparation ViewModel/code-behind
+    /// et même durcissement (champs échappés) qu'EnseignantsListeViewModel/
+    /// StagesListeViewModel. Jusqu'ici le seul bouton "Exporter" de l'app
+    /// resté délibérément inerte.</summary>
+    public (string NomFichier, byte[] Contenu) ConstruireExportCsv()
+    {
+        var selection = Lignes.Where(l => l.EstSelectionne).ToList();
+        var builder = new StringBuilder();
+        builder.AppendLine("Nom;Code;Cycles;Coefficient;Enseignants;Classes");
+        foreach (var ligne in selection)
+        {
+            builder.AppendLine(string.Join(';',
+                ChamperCsv(ligne.Nom),
+                ChamperCsv(ligne.Code ?? string.Empty),
+                ChamperCsv(ligne.CyclesAffiche),
+                ChamperCsv(ligne.CoefficientAffiche),
+                ligne.NombreEnseignants,
+                ligne.NombreClasses));
+        }
+
+        var nomFichier = $"matieres-{DateTime.Today:yyyy-MM-dd}.csv";
+        return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+    }
+
+    private static string ChamperCsv(string valeur) =>
+        valeur.Contains(';') || valeur.Contains('"') || valeur.Contains('\n')
+            ? $"\"{valeur.Replace("\"", "\"\"")}\""
+            : valeur;
 
     /// <summary>Ligne sélectionnée dans la ListBox : sélectionner une ligne
     /// ouvre la modale d'aperçu autonome, remise à null une fois refermée
@@ -128,6 +227,12 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial string TexteTotal { get; set; } = string.Empty;
 
+    /// <summary>Confirmation après "Modifier"/"Archiver" (2026-10-05, §53) —
+    /// même mécanisme qu'EnseignantsListeViewModel/ClassesListeViewModel/
+    /// StagesListeViewModel. Remise à null au rechargement suivant.</summary>
+    [ObservableProperty]
+    public partial string? MessageConfirmation { get; set; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BarreSelectionVisible))]
     [NotifyPropertyChangedFor(nameof(TexteSelection))]
@@ -169,6 +274,7 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
     {
         EstChargement = true;
         ErreurChargement = null;
+        MessageConfirmation = null;
         LigneConsultee = null;
 
         if (!SessionUtilisateur.EstConnecte)
@@ -276,7 +382,9 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
         if (enregistre == true)
         {
+            var nom = vm.Nom;
             await ChargerMatieresAsync();
+            MessageConfirmation = $"La matière {nom} a été modifiée avec succès.";
         }
     }
 
@@ -294,7 +402,9 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
 
         if (confirme)
         {
+            var nom = ligne.Nom;
             await ChargerMatieresAsync();
+            MessageConfirmation = $"La matière {nom} a été archivée.";
         }
     }
 }

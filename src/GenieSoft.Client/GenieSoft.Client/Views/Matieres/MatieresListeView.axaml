@@ -117,6 +117,17 @@
           <TextBlock Grid.Column="2" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
         </Grid>
 
+        <!-- Confirmation après "Modifier"/"Archiver" (2026-10-05, §53) —
+             même mécanisme qu'EnseignantsListeView/StagesListeView. -->
+        <controls:Banner Classes="success"
+                          IsVisible="{Binding MessageConfirmation, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconCheckCircle}"
+                          Text="{Binding MessageConfirmation}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                     Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
           <StackPanel.Margin>
@@ -340,6 +351,34 @@
           </TextBlock.Margin>
         </TextBlock>
 
+        <!-- Pagination (2026-10-05, §53) — même patron qu'EnseignantsListeView/
+             StagesListeView : découpe en mémoire de LignesAffichees (la liste
+             complète est déjà chargée, offline-first), 20 lignes/page.
+             Absente de cet écran avant cette revue. -->
+        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !!LignesAffichees.Count}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+          </Grid.Margin>
+          <TextBlock Grid.Column="0" Classes="small" VerticalAlignment="Center"
+                     Text="{Binding TexteAffichage}" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <Button Classes="ghost icon sm" Command="{Binding PagePrecedenteCommand}" ToolTip.Tip="Page précédente">
+              <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
+            </Button>
+            <TextBlock Classes="small" VerticalAlignment="Center">
+              <TextBlock.Text>
+                <MultiBinding StringFormat="Page {0} sur {1}">
+                  <Binding Path="PageActuelle" />
+                  <Binding Path="NombreDePages" />
+                </MultiBinding>
+              </TextBlock.Text>
+            </TextBlock>
+            <Button Classes="ghost icon sm" Command="{Binding PageSuivanteCommand}" ToolTip.Tip="Page suivante">
+              <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </StackPanel>
+        </Grid>
+
         <Border Classes="bulk-bar"
                 IsVisible="{Binding BarreSelectionVisible}"
                 Background="{DynamicResource Sage700Brush}"
@@ -361,9 +400,10 @@
                        FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
                        VerticalAlignment="Center" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <!-- Exporter : inerte, comme partout ailleurs dans l'app
-                   (aucune capacité d'export nulle part). -->
-              <Button Classes="sm">
+              <!-- Exporter (2026-10-05, §53) : CSV réel des lignes cochées,
+                   même patron qu'EnseignantsListeView/StagesListeView —
+                   jusqu'ici le seul bouton "Exporter" de l'app resté inerte. -->
+              <Button Classes="sm" Click="SurClicExporter">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Exporter" />

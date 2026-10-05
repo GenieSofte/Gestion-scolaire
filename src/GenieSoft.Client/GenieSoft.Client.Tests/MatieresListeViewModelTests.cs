@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Services;
@@ -29,12 +30,14 @@ public class MatieresListeViewModelTests
 
     private sealed class FakeMatiereRepository : IMatiereRepository
     {
+        public List<MatiereApiDto> Items { get; set; } =
+        [
+            new MatiereApiDto(IdMaths, "Mathématiques", "MATH"),
+            new MatiereApiDto(IdFrancais, "Français", "FR"),
+        ];
+
         public Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<MatiereApiDto>>(
-            [
-                new MatiereApiDto(IdMaths, "Mathématiques", "MATH"),
-                new MatiereApiDto(IdFrancais, "Français", "FR"),
-            ]);
+            => Task.FromResult<IReadOnlyList<MatiereApiDto>>(Items);
 
         public Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct)
             => throw new NotSupportedException("Non utilisé par ce test.");
@@ -94,6 +97,14 @@ public class MatieresListeViewModelTests
         SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
         return new MatieresListeViewModel(
             new FakeMatiereRepository(), new FakeCoefficientMatiereRepository(),
+            new FakeNiveauClasseRepository(), new FakeAffectationRepository());
+    }
+
+    private static MatieresListeViewModel CreerViewModelConnecteAvec(FakeMatiereRepository matieres)
+    {
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        return new MatieresListeViewModel(
+            matieres, new FakeCoefficientMatiereRepository(),
             new FakeNiveauClasseRepository(), new FakeAffectationRepository());
     }
 
@@ -202,5 +213,96 @@ public class MatieresListeViewModelTests
             SessionUtilisateur.Fermer();
             ContexteFicheMatiere.Prochain = null;
         }
+    }
+
+    // ---------- Pagination, Exporter, confirmation (2026-10-05, §53) ----------
+
+    private static List<MatiereApiDto> MatieresEnNombre(int n) =>
+        Enumerable.Range(1, n).Select(i => new MatiereApiDto(Guid.NewGuid(), $"Matiere{i:D2}", $"COD{i:D2}")).ToList();
+
+    [Fact]
+    public void PaginationDecoupeEnPagesDe20EtLesBoutonsReflettentLesBornes()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var vm = CreerViewModelConnecteAvec(new FakeMatiereRepository { Items = MatieresEnNombre(25) });
+
+            Assert.Equal(2, vm.NombreDePages);
+            Assert.Equal(1, vm.PageActuelle);
+            Assert.Equal(20, vm.LignesAffichees.Count);
+            Assert.False(vm.PagePrecedenteCommand.CanExecute(null));
+            Assert.True(vm.PageSuivanteCommand.CanExecute(null));
+            Assert.Equal("Affichage de 1 à 20 sur 25 matière(s)", vm.TexteAffichage);
+
+            vm.PageSuivanteCommand.Execute(null);
+
+            Assert.Equal(2, vm.PageActuelle);
+            Assert.Equal(5, vm.LignesAffichees.Count);
+            Assert.True(vm.PagePrecedenteCommand.CanExecute(null));
+            Assert.False(vm.PageSuivanteCommand.CanExecute(null));
+
+            vm.PagePrecedenteCommand.Execute(null);
+
+            Assert.Equal(1, vm.PageActuelle);
+            Assert.False(vm.PagePrecedenteCommand.CanExecute(null));
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void ChangerLaRechercheRameneALaPage1()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var vm = CreerViewModelConnecteAvec(new FakeMatiereRepository { Items = MatieresEnNombre(25) });
+            vm.PageSuivanteCommand.Execute(null);
+            Assert.Equal(2, vm.PageActuelle);
+
+            vm.TermeRecherche = "Matiere01";
+
+            Assert.Equal(1, vm.PageActuelle);
+            Assert.Single(vm.LignesAffichees);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void ConstruireExportCsvNExporteQueLesLignesCochees()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var vm = CreerViewModelConnecte();
+            vm.LignesAffichees.First(l => l.Nom == "Français").EstSelectionne = true;
+
+            var (nomFichier, contenu) = vm.ConstruireExportCsv();
+            var texte = System.Text.Encoding.UTF8.GetString(contenu);
+
+            Assert.StartsWith("matieres-", nomFichier);
+            Assert.Contains("Français", texte);
+            Assert.DoesNotContain("Mathématiques", texte);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task ModifierUneMatiereAfficheUnMessageDeConfirmationApresEnregistrement()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var vm = CreerViewModelConnecte();
+            var ligne = vm.LignesAffichees.First(l => l.Nom == "Français");
+
+            var tacheModifier = vm.ModifierMatiereCommand.ExecuteAsync(ligne);
+            var modal = Assert.IsType<GenieSoft.Client.ViewModels.Modals.ModifierMatiereViewModel>(ServiceModal.Instance.ModalActif);
+            await modal.EnregistrerCommand.ExecuteAsync(null);
+            await tacheModifier;
+
+            Assert.Equal("La matière Français a été modifiée avec succès.", vm.MessageConfirmation);
+        }
+        finally { SessionUtilisateur.Fermer(); }
     }
 }

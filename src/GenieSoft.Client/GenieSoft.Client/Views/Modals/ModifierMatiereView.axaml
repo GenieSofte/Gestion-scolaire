@@ -45,11 +45,11 @@
         </Grid.Margin>
 
         <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom de la matière" Error="{Binding NomErreur}" IsRequired="True">
-          <TextBox Text="{Binding Nom}" />
+          <TextBox Text="{Binding Nom}" MaxLength="100" />
         </controls:Field>
 
-        <controls:Field Grid.Column="1" Grid.Row="0" Label="Code" Error="{Binding CodeErreur}" IsRequired="True">
-          <TextBox Text="{Binding Code}" />
+        <controls:Field Grid.Column="1" Grid.Row="0" Label="Code" Error="{Binding CodeErreur}">
+          <TextBox Text="{Binding Code}" MaxLength="30" />
         </controls:Field>
       </Grid>
 
