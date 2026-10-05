@@ -4929,3 +4929,55 @@ correctif "Code facultatif" et la validation vivante.
 cette fois, encore plus haut qu'en §52) — même sonde de virtualisation D2 sans rapport avec cette
 modification, flakiness de charge machine confirmée sur deux lancements consécutifs.
 
+## 54. Audit "Fiche matière" : "Modifier" sans retour, carte "Alertes" figée, formulaire Coefficient (2026-10-05)
+
+**Demande** : même audit équipe pluridisciplinaire, ciblé sur la fiche détail d'une matière
+(`MatieresFicheView`). Les 3 listes réelles (Coefficients par niveau, Classes où la matière est
+enseignée, Enseignants assignés), "Retour" et "Archiver" étaient déjà dynamiques et fonctionnels —
+3 éléments trouvés :
+
+- **"Modifier" ne rafraîchit jamais la fiche et ne donne aucun retour** : `NomAffiche`/`Code`/
+  `CodeAffiche` sont posés une seule fois au constructeur (lecture seule) — renommer une matière
+  laissait l'ancien nom affiché, sans le moindre message de succès ou d'échec.
+  `ClassesFicheViewModel.ModifierAsync` a déjà ce correctif ailleurs dans l'app (`MessageConfirmation`,
+  message honnête invitant à retourner à la liste) ; Matières ne l'avait jamais reçu.
+- **Carte "Alertes" 100 % statique** : texte figé "Aucune alerte active", jamais calculé — un
+  patron recopié sur Classes/Enseignants/Élèves (donc pas un oubli isolé). Mais ici une vraie
+  incohérence est détectable avec les données déjà chargées : une classe où la matière a une
+  affectation réelle sans aucun coefficient configuré pour son (niveau, année) → ses notes dans
+  cette matière ne compteraient jamais dans les moyennes de cette classe, silencieusement.
+- **Formulaire d'ajout "Coefficients par niveau"** : validation seulement au clic "+", aucune borne
+  supérieure sur le coefficient saisi (le domaine plafonne à 999,99 via `Garde.Montant`), et aucune
+  détection de doublon (niveau, année) avant l'envoi — seulement après l'exception serveur/domaine.
+
+**Construit** :
+- `MatieresFicheViewModel.ModifierAsync` : vérifie désormais le résultat de la modale et affiche
+  `MessageConfirmation` (même message honnête que Classes).
+- `Alertes` (nouvelle `ObservableCollection<string>`) : calculée dans `ChargerAsync`
+  (`RepeuplerAlertes`) en croisant les classes où la matière est enseignée (affectations réelles)
+  avec les coefficients configurés pour leur (niveau, année) exact — une classe non couverte devient
+  une alerte explicite. Les cartes "Alertes" de Classes/Enseignants/Élèves restent figées :
+  généraliser un moteur d'alertes à toute l'app est un chantier séparé, hors périmètre d'une revue
+  d'un seul écran ; ici le calcul est 100 % local aux données déjà chargées par cette fiche.
+- Formulaire Coefficient : validation vivante (`On<Prop>Changed` → `ValiderCoefficientInline`,
+  ignorée pendant `EstChargement` pour ne pas afficher "Sélectionnez un niveau." dès l'ouverture, le
+  temps que la présélection automatique de l'année se pose), borne 999,99 alignée sur
+  `Garde.Montant(coefficient, 5, 2, ...)`, détection de doublon contre les coefficients déjà chargés
+  avant l'envoi. `AjouterCoefficientAsync` réutilise la même méthode au submit (défense en profondeur
+  — le serveur/domaine reste le filet de sécurité final sous l'architecture hors-ligne, un doublon
+  peut apparaître entre deux synchronisations que le client ne peut pas prédire). `Maximum="999.99"`
+  ajouté au `NumericUpDown` (XAML).
+
+**Tests** : 5 tests ajoutés/adaptés à `MatieresFicheViewModelTests` (alerte déclenchée/absente,
+confirmation après "Modifier", validation vivante — pristine puis borne 999,99 puis doublon) ; le
+test de régression existant (doublon détecté côté serveur/domaine, RAPPORT.md du 2026-10-01) a été
+réassigné à un niveau sans coefficient connu côté client, pour continuer à exercer précisément le
+chemin qu'une détection anticipée côté client ne peut pas remplacer (état serveur plus à jour que la
+copie locale).
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` — 739 réussis, 1 ignoré,
+1 échec, toujours `PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide` (3042 ms —
+le client Avalonia tournait en parallèle sur le poste pendant ce lancement, ce qui explique la
+dégradation progressive observée en §52/§53/§54) — même sonde sans rapport avec cette modification,
+flakiness de charge machine confirmée sur trois lancements consécutifs.
+

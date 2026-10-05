@@ -80,6 +80,17 @@
           </StackPanel>
         </Grid>
 
+        <!-- Confirmation après "Modifier" (2026-10-05, §54) — même mécanisme
+             et même message honnête que ClassesFicheView. -->
+        <controls:Banner Classes="success"
+                          IsVisible="{Binding MessageConfirmation, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconCheckCircle}"
+                          Text="{Binding MessageConfirmation}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                     Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
           <StackPanel.Margin>
@@ -195,7 +206,7 @@
                       </DataTemplate>
                     </ComboBox.ItemTemplate>
                   </ComboBox>
-                  <NumericUpDown Grid.Column="2" Value="{Binding CoefficientSaisi}" Minimum="0.01" Increment="1"
+                  <NumericUpDown Grid.Column="2" Value="{Binding CoefficientSaisi}" Minimum="0.01" Maximum="999.99" Increment="1"
                                  FormatString="0.##" PlaceholderText="Coef." Width="110" />
                   <Button Grid.Column="3" Classes="primary sm"
                           Classes.loading="{Binding EstEnCoursAjoutCoefficient}"
@@ -297,10 +308,16 @@
               </StackPanel>
             </Border>
 
+            <!-- "Alertes" (2026-10-05, §54) : RÉELLEMENT calculée (voir le
+                 commentaire de tête du ViewModel) — contrairement à la même
+                 carte sur Classes/Enseignants/Élèves, restée figée "Aucune
+                 alerte" (généraliser un moteur d'alertes à toute l'app est un
+                 chantier séparé, hors périmètre d'une revue d'un seul écran). -->
             <Border Classes="card card-pad">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="Alertes" />
-                <controls:EmptyState Icon="{DynamicResource IconCheck}"
+                <controls:EmptyState IsVisible="{Binding !Alertes.Count}"
+                                      Icon="{DynamicResource IconCheck}"
                                       Text="Aucune alerte active pour cette matière.">
                   <controls:EmptyState.Padding>
                     <Binding RelativeSource="{RelativeSource Self}"
@@ -308,6 +325,23 @@
                              ConverterParameter="Space4,Space6" />
                   </controls:EmptyState.Padding>
                 </controls:EmptyState>
+                <ItemsControl ItemsSource="{Binding Alertes}" IsVisible="{Binding Alertes.Count}">
+                  <ItemsControl.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space3" />
+                  </ItemsControl.Margin>
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="{DynamicResource Space2}" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertTriangle}" Text="{Binding}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
               </StackPanel>
             </Border>
           </StackPanel>

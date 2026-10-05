@@ -50,6 +50,23 @@ public sealed record CoefficientLigne(string NiveauNom, string AnneeLibelle, str
 ///   ne peut incarner honnêtement une "note représentative".
 /// - "Archiver la matière" (DELETE /api/matieres/{id}) et "Modifier" (PUT)
 ///   sont désormais réellement fonctionnels.
+///
+/// Revue d'équipe du 2026-10-05 (RAPPORT.md §54) :
+/// - "Modifier" affiche enfin un retour (<see cref="MessageConfirmation"/>) —
+///   même limite assumée et même message honnête que
+///   ClassesFicheViewModel.ModifierAsync (NomAffiche/Code sont posés une
+///   seule fois au constructeur, donc on invite à retourner à la liste
+///   plutôt que de laisser croire que rien ne s'est passé).
+/// - "Alertes" (<see cref="Alertes"/>) n'est plus la carte figée "Aucune
+///   alerte" recopiée sur Classes/Enseignants/Élèves : elle détecte un vrai
+///   risque calculable depuis les données déjà chargées — une classe où
+///   cette matière est enseignée (affectation réelle) sans aucun coefficient
+///   configuré pour son (niveau, année), ce qui l'exclurait silencieusement
+///   du calcul des moyennes de cette classe.
+/// - Le formulaire d'ajout "Coefficients par niveau" valide désormais en
+///   vivant (bornes alignées sur <c>Garde.Montant(coefficient, 5, 2, ...)</c>
+///   = 999,99 maximum) et détecte un doublon avant même l'envoi, au lieu
+///   d'attendre l'exception serveur/domaine.
 /// </summary>
 public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -114,6 +131,22 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
 
     public ObservableCollection<string> ClassesEnseignees { get; } = [];
 
+    /// <summary>Alertes réelles calculées (2026-10-05, §54) — voir le
+    /// commentaire de tête de la classe.</summary>
+    public ObservableCollection<string> Alertes { get; } = [];
+
+    /// <summary>Confirmation après "Modifier" (2026-10-05, §54) — même
+    /// mécanisme et même limite assumée que ClassesFicheViewModel
+    /// (NomAffiche/Code ne peuvent pas être rafraîchis en place ici).</summary>
+    [ObservableProperty]
+    public partial string? MessageConfirmation { get; set; }
+
+    /// <summary>Copie brute des coefficients déjà configurés pour cette
+    /// matière (toutes années/niveaux confondus), posée par
+    /// <see cref="ChargerAsync"/> — utilisée pour détecter un doublon
+    /// (niveau, année) côté client, avant même l'envoi.</summary>
+    private IReadOnlyList<CoefficientMatiereApiDto> _coefficientsActuels = [];
+
     // ---------- Formulaire d'ajout inline "Coefficients par niveau" ----------
 
     public IReadOnlyList<NiveauClasseApiDto> NiveauxDisponibles { get; private set; } = [];
@@ -130,6 +163,35 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
 
     [ObservableProperty]
     public partial string? ErreurCoefficient { get; set; }
+
+    partial void OnNiveauSelectionneChanged(NiveauClasseApiDto? value) => ValiderCoefficientInline();
+    partial void OnAnneeSelectionneeChanged(AnneeScolaireApiDto? value) => ValiderCoefficientInline();
+    partial void OnCoefficientSaisiChanged(decimal? value) => ValiderCoefficientInline();
+
+    /// <summary>Validation vivante du formulaire d'ajout inline (2026-10-05,
+    /// §54) : auparavant calculée seulement au clic "+". Bornes alignées sur
+    /// le domaine (<c>CoefficientMatiere</c> : <c>Garde.Montant(coefficient,
+    /// 5, 2, ...)</c> = 999,99 maximum) et détection de doublon (niveau,
+    /// année) contre <see cref="_coefficientsActuels"/>, avant même l'envoi —
+    /// le serveur/domaine la détectait déjà (DomainException catchée plus
+    /// bas), mais seulement après un aller-retour.
+    ///
+    /// Ignorée pendant <see cref="EstChargement"/> : <see cref="ChargerAsync"/>
+    /// présélectionne <see cref="AnneeSelectionnee"/> automatiquement
+    /// (confort), ce qui déclencherait sinon "Sélectionnez un niveau." dès
+    /// l'ouverture de la fiche, avant toute interaction réelle.</summary>
+    private void ValiderCoefficientInline()
+    {
+        if (EstChargement) return;
+
+        ErreurCoefficient = NiveauSelectionne is null ? "Sélectionnez un niveau."
+            : AnneeSelectionnee is null ? "Sélectionnez une année scolaire."
+            : CoefficientSaisi is null or <= 0 ? "Le coefficient doit être strictement positif."
+            : CoefficientSaisi > 999.99m ? "Le coefficient ne doit pas dépasser 999,99."
+            : _coefficientsActuels.Any(c => c.NiveauClasseId == NiveauSelectionne.Id && c.AnneeScolaireId == AnneeSelectionnee.Id)
+                ? "Un coefficient existe déjà pour ce niveau et cette année scolaire."
+            : null;
+    }
 
     [ObservableProperty]
     public partial bool EstEnCoursAjoutCoefficient { get; set; }
@@ -214,6 +276,7 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
 
             var coefficientsMatiere = tacheCoefficients.Result.Where(c => c.MatiereId == _matiere.Id).ToList();
             var affectationsMatiere = tacheAffectations.Result.Where(a => a.MatiereId == _matiere.Id).ToList();
+            _coefficientsActuels = coefficientsMatiere;
 
             RepeuplerCoefficients(coefficientsMatiere, niveauxParId, anneesParId);
 
@@ -243,6 +306,8 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
             {
                 ClassesEnseignees.Add(classesParId.GetValueOrDefault(classeId, "—"));
             }
+
+            RepeuplerAlertes(affectationsMatiere, coefficientsMatiere, tacheClasses.Result, niveauxParId, anneesParId);
         }
         catch (AppelApiEchoueException)
         {
@@ -276,6 +341,34 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
         }
     }
 
+    /// <summary>"Alertes" (2026-10-05, §54) : détecte une classe où cette
+    /// matière est réellement enseignée (affectation) mais sans aucun
+    /// coefficient configuré pour son (niveau, année) — ses notes dans cette
+    /// matière ne compteraient jamais dans les moyennes de cette classe,
+    /// sans que personne ne le voie ailleurs dans l'écran.</summary>
+    private void RepeuplerAlertes(
+        IReadOnlyList<AffectationEnseignantApiDto> affectationsMatiere,
+        IReadOnlyList<CoefficientMatiereApiDto> coefficientsMatiere,
+        IReadOnlyList<ClasseApiDto> toutesLesClasses,
+        IReadOnlyDictionary<Guid, string> niveauxParId, IReadOnlyDictionary<Guid, string> anneesParId)
+    {
+        Alertes.Clear();
+
+        var combosAvecCoefficient = coefficientsMatiere
+            .Select(c => (c.NiveauClasseId, c.AnneeScolaireId))
+            .ToHashSet();
+        var idsClassesAvecMatiere = affectationsMatiere.Select(a => a.ClasseId).Distinct().ToHashSet();
+
+        foreach (var classe in toutesLesClasses.Where(c => idsClassesAvecMatiere.Contains(c.Id)))
+        {
+            if (combosAvecCoefficient.Contains((classe.NiveauClasseId, classe.AnneeScolaireId))) continue;
+
+            var niveau = niveauxParId.GetValueOrDefault(classe.NiveauClasseId, "—");
+            var annee = anneesParId.GetValueOrDefault(classe.AnneeScolaireId, "—");
+            Alertes.Add($"{classe.Nom} ({niveau}, {annee}) : aucun coefficient configuré — cette matière ne comptera pas dans les moyennes de cette classe.");
+        }
+    }
+
     /// <summary>Choisit l'année scolaire couvrant la date du jour, ou à
     /// défaut la plus récente par date de début — aucun champ "active" côté
     /// Api (AnneeScolaireApiDto ne le porte pas) : simple heuristique de
@@ -302,11 +395,7 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
     {
         if (_matiere is null) return;
 
-        ErreurCoefficient = NiveauSelectionne is null ? "Sélectionnez un niveau."
-            : AnneeSelectionnee is null ? "Sélectionnez une année scolaire."
-            : CoefficientSaisi is null or <= 0 ? "Le coefficient doit être strictement positif."
-            : null;
-
+        ValiderCoefficientInline();
         if (ErreurCoefficient is not null) return;
 
         EstEnCoursAjoutCoefficient = true;
@@ -359,8 +448,13 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
     private async Task ModifierAsync()
     {
         if (_matiere is null) return;
+        MessageConfirmation = null;
         var vm = new ModifierMatiereViewModel(_matiere, _serviceMatieres);
-        await ServiceModal.Instance.OuvrirAsync(vm);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre == true)
+        {
+            MessageConfirmation = $"{NomAffiche} a été modifiée avec succès. Retournez à la liste des matières pour voir les changements.";
+        }
     }
 
     /// <summary>"Archiver la matière" : DELETE /api/matieres/{id}, avec

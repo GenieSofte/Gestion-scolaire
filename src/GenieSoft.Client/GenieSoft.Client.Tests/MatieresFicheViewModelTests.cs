@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
@@ -26,6 +27,7 @@ public class MatieresFicheViewModelTests
     private static readonly Guid IdEnseignant = Guid.NewGuid();
     private static readonly Guid IdClasseA = Guid.NewGuid();
     private static readonly Guid IdClasseB = Guid.NewGuid();
+    private static readonly Guid IdNiveauCinquieme = Guid.NewGuid();
 
     private sealed class FakeMatiereRepository : IMatiereRepository
     {
@@ -67,7 +69,14 @@ public class MatieresFicheViewModelTests
     private sealed class FakeNiveauClasseRepository : INiveauClasseRepository
     {
         public Task<IReadOnlyList<NiveauClasseApiDto>> ObtenirNiveauxClassesAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<NiveauClasseApiDto>>([new NiveauClasseApiDto(IdNiveauSixieme, "6ème", CycleApi.College)]);
+            => Task.FromResult<IReadOnlyList<NiveauClasseApiDto>>(
+            [
+                new NiveauClasseApiDto(IdNiveauSixieme, "6ème", CycleApi.College),
+                // Sans coefficient existant (2026-10-05, §54) : isole la
+                // borne 999,99 de la détection de doublon dans les tests de
+                // validation vivante — 6ème seul a déjà un coefficient.
+                new NiveauClasseApiDto(IdNiveauCinquieme, "5ème", CycleApi.College),
+            ]);
         public Task<Guid> CreerNiveauClasseAsync(CreerNiveauClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierNiveauClasseAsync(Guid niveauClasseId, ModifierNiveauClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverNiveauClasseAsync(Guid niveauClasseId, CancellationToken ct) => throw new NotSupportedException();
@@ -105,8 +114,14 @@ public class MatieresFicheViewModelTests
         public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<ClasseApiDto>>(
             [
-                new ClasseApiDto(IdClasseA, "6ème A", Guid.NewGuid(), null, Guid.NewGuid(), 2, CycleApi.College, TypeEnseignementApi.General, null),
-                new ClasseApiDto(IdClasseB, "6ème B", Guid.NewGuid(), null, Guid.NewGuid(), 2, CycleApi.College, TypeEnseignementApi.General, null),
+                // NiveauClasseId/AnneeScolaireId = IdNiveauSixieme/IdAnneeEnCours
+                // (2026-10-05, §54) : correspond réellement au coefficient déjà
+                // configuré dans FakeCoefficientMatiereRepository — sans quoi
+                // le calcul d'Alertes (classe enseignée sans coefficient
+                // configuré pour son niveau/année) déclencherait une fausse
+                // alerte sur ce jeu de données par défaut.
+                new ClasseApiDto(IdClasseA, "6ème A", IdNiveauSixieme, null, IdAnneeEnCours, 2, CycleApi.College, TypeEnseignementApi.General, null),
+                new ClasseApiDto(IdClasseB, "6ème B", IdNiveauSixieme, null, IdAnneeEnCours, 2, CycleApi.College, TypeEnseignementApi.General, null),
             ]);
 
         public Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct)
@@ -198,7 +213,13 @@ public class MatieresFicheViewModelTests
     /// message s'affiche proprement (ErreurCoefficient) sans que l'exception
     /// ne remonte plus loin, ET que le formulaire garde la saisie de
     /// l'utilisateur (CoefficientSaisi non réinitialisé) pour qu'il puisse
-    /// corriger sans tout retaper.</summary>
+    /// corriger sans tout retaper. Sélectionne "5ème" (IdNiveauCinquieme),
+    /// qui n'a lui-même AUCUN coefficient connu côté client (2026-10-05,
+    /// §54 a depuis ajouté une détection de doublon anticipée côté client —
+    /// voir LeFormulaireDAjoutValideEnVivantSansAttendreLeClic) : ce test
+    /// doit continuer à exercer le SEUL chemin que le client ne peut pas
+    /// prédire (état serveur plus à jour que la copie locale, typique de
+    /// l'architecture hors-ligne), pas le doublon déjà visible localement.</summary>
     [Fact]
     public async Task AjouterCoefficientAsync_affiche_un_message_clair_sur_un_doublon_au_lieu_de_planter()
     {
@@ -211,7 +232,7 @@ public class MatieresFicheViewModelTests
             var vm = CreerViewModel(ligne, coefficients);
             for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
 
-            vm.NiveauSelectionne = vm.NiveauxDisponibles[0];
+            vm.NiveauSelectionne = vm.NiveauxDisponibles.Single(n => n.Id == IdNiveauCinquieme);
             vm.CoefficientSaisi = 4m;
 
             await vm.AjouterCoefficientCommand.ExecuteAsync(null);
@@ -233,5 +254,130 @@ public class MatieresFicheViewModelTests
         var vm = new MatieresFicheViewModel();
 
         Assert.NotNull(vm);
+    }
+
+    // ---------- Revue d'équipe du 2026-10-05 (RAPPORT.md §54) ----------
+
+    [Fact]
+    public async Task UneClasseSansCoefficientConfigureDeclencheUneAlerte()
+    {
+        SessionUtilisateur.Fermer();
+        ContexteFicheMatiere.Prochain = null;
+        try
+        {
+            // 6ème B n'a, dans ce test, aucun coefficient configuré pour son
+            // (niveau, année) — contrairement au jeu de données par défaut où
+            // les deux classes sont couvertes par le même coefficient 6ème.
+            var idNiveauAutre = Guid.NewGuid();
+            var classes = new FakeClasseRepository2(
+            [
+                new ClasseApiDto(IdClasseA, "6ème A", IdNiveauSixieme, null, IdAnneeEnCours, 2, CycleApi.College, TypeEnseignementApi.General, null),
+                new ClasseApiDto(IdClasseB, "6ème B", idNiveauAutre, null, IdAnneeEnCours, 2, CycleApi.College, TypeEnseignementApi.General, null),
+            ]);
+            var ligne = new MatiereLigne(IdMaths, "Mathématiques", "MATH", "Non configuré", "—", 0, 0);
+            ContexteFicheMatiere.Prochain = ligne;
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = new MatieresFicheViewModel(
+                new FakeMatiereRepository(), new FakeCoefficientMatiereRepository(), new FakeNiveauClasseRepository(),
+                new FakeAnneeScolaireRepository(), new FakeAffectationRepository(), classes, new FakeEnseignantRepository());
+            for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.Single(vm.Alertes);
+            Assert.Contains("6ème B", vm.Alertes[0]);
+            Assert.Contains("aucun coefficient", vm.Alertes[0]);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteFicheMatiere.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task AucuneAlerteQuandToutesLesClassesOntUnCoefficient()
+    {
+        SessionUtilisateur.Fermer();
+        ContexteFicheMatiere.Prochain = null;
+        try
+        {
+            var ligne = new MatiereLigne(IdMaths, "Mathématiques", "MATH", "Non configuré", "—", 0, 0);
+            var vm = CreerViewModel(ligne);
+            for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.Empty(vm.Alertes);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteFicheMatiere.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task ModifierAfficheUnMessageDeConfirmationApresEnregistrement()
+    {
+        SessionUtilisateur.Fermer();
+        ContexteFicheMatiere.Prochain = null;
+        try
+        {
+            var ligne = new MatiereLigne(IdMaths, "Mathématiques", "MATH", "Non configuré", "—", 0, 0);
+            var vm = CreerViewModel(ligne);
+            for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+
+            var tacheModifier = vm.ModifierCommand.ExecuteAsync(null);
+            var modal = Assert.IsType<GenieSoft.Client.ViewModels.Modals.ModifierMatiereViewModel>(ServiceModal.Instance.ModalActif);
+            await modal.EnregistrerCommand.ExecuteAsync(null);
+            await tacheModifier;
+
+            Assert.Equal(
+                "Mathématiques a été modifiée avec succès. Retournez à la liste des matières pour voir les changements.",
+                vm.MessageConfirmation);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteFicheMatiere.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task LeFormulaireDAjoutValideEnVivantSansAttendreLeClic()
+    {
+        SessionUtilisateur.Fermer();
+        ContexteFicheMatiere.Prochain = null;
+        try
+        {
+            var ligne = new MatiereLigne(IdMaths, "Mathématiques", "MATH", "Non configuré", "—", 0, 0);
+            var vm = CreerViewModel(ligne);
+            for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+
+            // Pristine : aucune erreur affichée tant que l'utilisateur n'a
+            // rien saisi, malgré la présélection automatique de l'année.
+            Assert.Null(vm.ErreurCoefficient);
+
+            // "5ème" n'a aucun coefficient existant pour cette année — isole
+            // la borne 999,99 de la détection de doublon ci-dessous.
+            vm.NiveauSelectionne = vm.NiveauxDisponibles.Single(n => n.Id == IdNiveauCinquieme);
+            vm.CoefficientSaisi = 1000m;
+            Assert.Equal("Le coefficient ne doit pas dépasser 999,99.", vm.ErreurCoefficient);
+
+            vm.CoefficientSaisi = 4m;
+            vm.NiveauSelectionne = vm.NiveauxDisponibles.Single(n => n.Id == IdNiveauSixieme);
+            Assert.Equal("Un coefficient existe déjà pour ce niveau et cette année scolaire.", vm.ErreurCoefficient);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteFicheMatiere.Prochain = null;
+        }
+    }
+
+    private sealed class FakeClasseRepository2(List<ClasseApiDto> items) : IClasseRepository
+    {
+        public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<ClasseApiDto>>(items);
+
+        public Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 }
