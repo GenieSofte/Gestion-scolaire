@@ -19,4 +19,10 @@ public interface ICreneauEdtRepository
     Task<Guid> CreerCreneauAsync(CreerCreneauApiRequest requete, CancellationToken ct);
 
     Task ModifierCreneauAsync(Guid creneauId, ModifierCreneauApiRequest requete, CancellationToken ct);
+
+    /// <summary>Archive (supprime logiquement) un créneau — ajouté le
+    /// 2026-10-05 (revue d'équipe, module Emploi du temps) : jusqu'ici, un
+    /// créneau créé par erreur ne pouvait jamais être retiré de l'emploi du
+    /// temps, seulement réécrit en autre chose.</summary>
+    Task ArchiverCreneauAsync(Guid creneauId, CancellationToken ct);
 }

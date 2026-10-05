@@ -97,6 +97,17 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
+              <!-- Exporter (revue d'équipe du 2026-10-05) : CSV réel de
+                   l'emploi du temps actuellement affiché (grille 7 jours ×
+                   heures — voir EmploiDuTempsViewModel.ConstruireExportCsv),
+                   même patron que Matières/Enseignants/Élèves/Classes/Stages —
+                   jusqu'ici ce module n'avait aucune capacité d'export. -->
+              <Button Classes="secondary" Click="SurClicExporter" IsEnabled="{Binding SujetSelectionne, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Exporter" />
+                </StackPanel>
+              </Button>
               <Button Classes="primary" Command="{Binding NouveauCreneauCommand}" IsEnabled="{Binding SujetSelectionne, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
@@ -106,6 +117,18 @@
             </StackPanel>
           </controls:PageHeader.Actions>
         </controls:PageHeader>
+
+        <!-- Confirmation après "Nouveau créneau"/"Modifier"/"Archiver"
+             (revue d'équipe du 2026-10-05) — même mécanisme que
+             MatieresListeView/EnseignantsListeView/StagesListeView. -->
+        <controls:Banner Classes="success"
+                          IsVisible="{Binding MessageConfirmation, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconCheckCircle}"
+                          Text="{Binding MessageConfirmation}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
 
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                     Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
@@ -134,61 +157,44 @@
                                   Title="Aucun créneau programmé"
                                   Text="Utilisez « Nouveau créneau » pour commencer à construire cet emploi du temps." />
 
-            <!-- Grille horaire : gouttière d'heures (col 0) + 6 colonnes de
-                 jour (col 1-6, Lundi à Samedi — Dimanche omis, aucune école
-                 de ce projet n'y programme de cours). Chaque colonne de jour
-                 est un Canvas dont la hauteur totale et la position de
-                 chaque bloc sont déjà calculées en pixels côté ViewModel
-                 (ReprojeterGrille) : la vue ne fait que lier Canvas.Top/
-                 Height, aucun calcul de mise en page ici. -->
+            <!-- Grille horaire : gouttière d'heures (col 0) + une colonne par
+                 jour (col 1, Colonnes.Count colonnes égales — 7 aujourd'hui,
+                 Lundi à Dimanche). Revue d'équipe du 2026-10-05 : remplace 6
+                 blocs de colonnes XAML dupliqués à la main (qui rendaient
+                 Dimanche structurellement inatteignable sans dupliquer un 7e
+                 bloc) par un ItemsControl imbriqué piloté par Colonnes —
+                 ajouter/retirer un jour ne change plus que le ViewModel.
+                 Chaque colonne de jour reste un Canvas dont la hauteur totale
+                 et la position de chaque bloc sont déjà calculées en pixels
+                 côté ViewModel (ReprojeterGrille) : la vue ne fait que lier
+                 Canvas.Top/Height, aucun calcul de mise en page ici. -->
             <Border Classes="card" IsVisible="{Binding ADesCreneaux}" Padding="0">
-              <Grid ColumnDefinitions="56,*,*,*,*,*,*" RowDefinitions="Auto,Auto">
+              <Grid ColumnDefinitions="56,*" RowDefinitions="Auto,Auto">
 
-                <!-- En-tête des jours : alignée sur les mêmes colonnes que
-                     le corps ci-dessous, donc jamais désynchronisée. -->
                 <Border Grid.Row="0" Grid.Column="0" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" />
-                <Border Grid.Row="0" Grid.Column="1" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,1">
-                  <TextBlock Text="{Binding Colonnes[0].Libelle}" Classes="small" FontWeight="{DynamicResource WeightMedium}" HorizontalAlignment="Center">
-                    <TextBlock.Margin>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space2" />
-                    </TextBlock.Margin>
-                  </TextBlock>
-                </Border>
-                <Border Grid.Row="0" Grid.Column="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,1">
-                  <TextBlock Text="{Binding Colonnes[1].Libelle}" Classes="small" FontWeight="{DynamicResource WeightMedium}" HorizontalAlignment="Center">
-                    <TextBlock.Margin>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space2" />
-                    </TextBlock.Margin>
-                  </TextBlock>
-                </Border>
-                <Border Grid.Row="0" Grid.Column="3" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,1">
-                  <TextBlock Text="{Binding Colonnes[2].Libelle}" Classes="small" FontWeight="{DynamicResource WeightMedium}" HorizontalAlignment="Center">
-                    <TextBlock.Margin>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space2" />
-                    </TextBlock.Margin>
-                  </TextBlock>
-                </Border>
-                <Border Grid.Row="0" Grid.Column="4" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,1">
-                  <TextBlock Text="{Binding Colonnes[3].Libelle}" Classes="small" FontWeight="{DynamicResource WeightMedium}" HorizontalAlignment="Center">
-                    <TextBlock.Margin>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space2" />
-                    </TextBlock.Margin>
-                  </TextBlock>
-                </Border>
-                <Border Grid.Row="0" Grid.Column="5" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,1">
-                  <TextBlock Text="{Binding Colonnes[4].Libelle}" Classes="small" FontWeight="{DynamicResource WeightMedium}" HorizontalAlignment="Center">
-                    <TextBlock.Margin>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space2" />
-                    </TextBlock.Margin>
-                  </TextBlock>
-                </Border>
-                <Border Grid.Row="0" Grid.Column="6" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,1">
-                  <TextBlock Text="{Binding Colonnes[5].Libelle}" Classes="small" FontWeight="{DynamicResource WeightMedium}" HorizontalAlignment="Center">
-                    <TextBlock.Margin>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space2" />
-                    </TextBlock.Margin>
-                  </TextBlock>
-                </Border>
+
+                <!-- En-têtes des jours : une UniformGrid à une seule ligne,
+                     autant de colonnes que Colonnes.Count, toutes égales en
+                     largeur — même effet visuel que les colonnes "*" codées
+                     en dur qu'elle remplace. -->
+                <ItemsControl Grid.Row="0" Grid.Column="1" ItemsSource="{Binding Colonnes}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <UniformGrid Rows="1" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:JourColonneEdt">
+                      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,1">
+                        <TextBlock Text="{Binding Libelle}" Classes="small" FontWeight="{DynamicResource WeightMedium}" HorizontalAlignment="Center">
+                          <TextBlock.Margin>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space2" />
+                          </TextBlock.Margin>
+                        </TextBlock>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
                 <!-- Gouttière des heures. -->
                 <ItemsControl Grid.Row="1" Grid.Column="0" ItemsSource="{Binding Reperes}">
@@ -222,271 +228,72 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <!-- 6 colonnes de jour : chacune un Canvas positionné en
-                     pixels (voir le commentaire de tête). Répétition
-                     volontaire plutôt qu'un ItemsControl imbriqué — reste
-                     dans la portée du DataContext racine (EmploiDuTempsViewModel),
-                     donc HauteurGrille et le Command du bouton de créneau
-                     s'y lient directement sans détour de portée. -->
-                <Border x:Name="ColonneJourReference" Grid.Row="1" Grid.Column="1" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
-                  <ItemsControl ItemsSource="{Binding Colonnes[0].Blocs}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <Canvas Height="{Binding HauteurGrille}" />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <!-- Canvas.Top/Height/Width sur le conteneur généré, pas
-                         sur le Button du DataTemplate — voir le commentaire
-                         de la gouttière d'heures ci-dessus pour le pourquoi. -->
-                    <ItemsControl.ItemContainerTheme>
-                      <ControlTheme TargetType="ContentPresenter" x:DataType="vm:BlocCreneauEdt">
-                        <Setter Property="Canvas.Top" Value="{Binding Top}" />
-                        <Setter Property="Height" Value="{Binding Hauteur}" />
-                        <!-- $parent[Canvas].Bounds.Width (première tentative) ne se
-                             réévaluait pas de façon fiable depuis un Setter de
-                             ItemContainerTheme (blocs restés à la largeur de leur
-                             texte, jamais celle de la colonne) — ElementName vers la
-                             1ère des 6 colonnes (toutes de largeur identique, colonnes
-                             en étoile) est le même patron déjà éprouvé ailleurs dans ce
-                             projet pour une liaison qui doit rester réactive (voir
-                             "…"/Flyout, ElementName=RacineParametres). -->
-                        <Setter Property="Width" Value="{Binding Bounds.Width, ElementName=ColonneJourReference}" />
-                      </ControlTheme>
-                    </ItemsControl.ItemContainerTheme>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="vm:BlocCreneauEdt">
-                        <Button Classes="bloc-creneau-bouton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                Command="{Binding $parent[UserControl].((vm:EmploiDuTempsViewModel)DataContext).ModifierCreneauCommand}"
-                                CommandParameter="{Binding Id}">
-                          <Border Classes="bloc-creneau"
-                                  Classes.teinte-0="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=0}"
-                                  Classes.teinte-1="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=1}"
-                                  Classes.teinte-2="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=2}"
-                                  Classes.teinte-3="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=3}">
-                            <Border.Padding>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space1" />
-                            </Border.Padding>
-                            <StackPanel Spacing="0">
-                              <TextBlock Text="{Binding Matiere}" Classes="xs" FontWeight="{DynamicResource WeightSemibold}" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Text="{Binding SousTitre}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.85" />
-                              <TextBlock Text="{Binding PlageAffichee}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.7" />
-                            </StackPanel>
-                          </Border>
-                        </Button>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Border>
-
-                <Border Grid.Row="1" Grid.Column="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
-                  <ItemsControl ItemsSource="{Binding Colonnes[1].Blocs}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <Canvas Height="{Binding HauteurGrille}" />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <!-- Canvas.Top/Height/Width sur le conteneur généré, pas
-                         sur le Button du DataTemplate — voir le commentaire
-                         de la gouttière d'heures ci-dessus pour le pourquoi. -->
-                    <ItemsControl.ItemContainerTheme>
-                      <ControlTheme TargetType="ContentPresenter" x:DataType="vm:BlocCreneauEdt">
-                        <Setter Property="Canvas.Top" Value="{Binding Top}" />
-                        <Setter Property="Height" Value="{Binding Hauteur}" />
-                        <Setter Property="Width" Value="{Binding Bounds.Width, ElementName=ColonneJourReference}" />
-                      </ControlTheme>
-                    </ItemsControl.ItemContainerTheme>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="vm:BlocCreneauEdt">
-                        <Button Classes="bloc-creneau-bouton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                Command="{Binding $parent[UserControl].((vm:EmploiDuTempsViewModel)DataContext).ModifierCreneauCommand}"
-                                CommandParameter="{Binding Id}">
-                          <Border Classes="bloc-creneau"
-                                  Classes.teinte-0="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=0}"
-                                  Classes.teinte-1="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=1}"
-                                  Classes.teinte-2="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=2}"
-                                  Classes.teinte-3="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=3}">
-                            <Border.Padding>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space1" />
-                            </Border.Padding>
-                            <StackPanel Spacing="0">
-                              <TextBlock Text="{Binding Matiere}" Classes="xs" FontWeight="{DynamicResource WeightSemibold}" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Text="{Binding SousTitre}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.85" />
-                              <TextBlock Text="{Binding PlageAffichee}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.7" />
-                            </StackPanel>
-                          </Border>
-                        </Button>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Border>
-
-                <Border Grid.Row="1" Grid.Column="3" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
-                  <ItemsControl ItemsSource="{Binding Colonnes[2].Blocs}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <Canvas Height="{Binding HauteurGrille}" />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <!-- Canvas.Top/Height/Width sur le conteneur généré, pas
-                         sur le Button du DataTemplate — voir le commentaire
-                         de la gouttière d'heures ci-dessus pour le pourquoi. -->
-                    <ItemsControl.ItemContainerTheme>
-                      <ControlTheme TargetType="ContentPresenter" x:DataType="vm:BlocCreneauEdt">
-                        <Setter Property="Canvas.Top" Value="{Binding Top}" />
-                        <Setter Property="Height" Value="{Binding Hauteur}" />
-                        <Setter Property="Width" Value="{Binding Bounds.Width, ElementName=ColonneJourReference}" />
-                      </ControlTheme>
-                    </ItemsControl.ItemContainerTheme>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="vm:BlocCreneauEdt">
-                        <Button Classes="bloc-creneau-bouton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                Command="{Binding $parent[UserControl].((vm:EmploiDuTempsViewModel)DataContext).ModifierCreneauCommand}"
-                                CommandParameter="{Binding Id}">
-                          <Border Classes="bloc-creneau"
-                                  Classes.teinte-0="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=0}"
-                                  Classes.teinte-1="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=1}"
-                                  Classes.teinte-2="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=2}"
-                                  Classes.teinte-3="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=3}">
-                            <Border.Padding>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space1" />
-                            </Border.Padding>
-                            <StackPanel Spacing="0">
-                              <TextBlock Text="{Binding Matiere}" Classes="xs" FontWeight="{DynamicResource WeightSemibold}" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Text="{Binding SousTitre}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.85" />
-                              <TextBlock Text="{Binding PlageAffichee}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.7" />
-                            </StackPanel>
-                          </Border>
-                        </Button>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Border>
-
-                <Border Grid.Row="1" Grid.Column="4" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
-                  <ItemsControl ItemsSource="{Binding Colonnes[3].Blocs}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <Canvas Height="{Binding HauteurGrille}" />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <!-- Canvas.Top/Height/Width sur le conteneur généré, pas
-                         sur le Button du DataTemplate — voir le commentaire
-                         de la gouttière d'heures ci-dessus pour le pourquoi. -->
-                    <ItemsControl.ItemContainerTheme>
-                      <ControlTheme TargetType="ContentPresenter" x:DataType="vm:BlocCreneauEdt">
-                        <Setter Property="Canvas.Top" Value="{Binding Top}" />
-                        <Setter Property="Height" Value="{Binding Hauteur}" />
-                        <Setter Property="Width" Value="{Binding Bounds.Width, ElementName=ColonneJourReference}" />
-                      </ControlTheme>
-                    </ItemsControl.ItemContainerTheme>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="vm:BlocCreneauEdt">
-                        <Button Classes="bloc-creneau-bouton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                Command="{Binding $parent[UserControl].((vm:EmploiDuTempsViewModel)DataContext).ModifierCreneauCommand}"
-                                CommandParameter="{Binding Id}">
-                          <Border Classes="bloc-creneau"
-                                  Classes.teinte-0="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=0}"
-                                  Classes.teinte-1="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=1}"
-                                  Classes.teinte-2="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=2}"
-                                  Classes.teinte-3="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=3}">
-                            <Border.Padding>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space1" />
-                            </Border.Padding>
-                            <StackPanel Spacing="0">
-                              <TextBlock Text="{Binding Matiere}" Classes="xs" FontWeight="{DynamicResource WeightSemibold}" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Text="{Binding SousTitre}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.85" />
-                              <TextBlock Text="{Binding PlageAffichee}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.7" />
-                            </StackPanel>
-                          </Border>
-                        </Button>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Border>
-
-                <Border Grid.Row="1" Grid.Column="5" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
-                  <ItemsControl ItemsSource="{Binding Colonnes[4].Blocs}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <Canvas Height="{Binding HauteurGrille}" />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <!-- Canvas.Top/Height/Width sur le conteneur généré, pas
-                         sur le Button du DataTemplate — voir le commentaire
-                         de la gouttière d'heures ci-dessus pour le pourquoi. -->
-                    <ItemsControl.ItemContainerTheme>
-                      <ControlTheme TargetType="ContentPresenter" x:DataType="vm:BlocCreneauEdt">
-                        <Setter Property="Canvas.Top" Value="{Binding Top}" />
-                        <Setter Property="Height" Value="{Binding Hauteur}" />
-                        <Setter Property="Width" Value="{Binding Bounds.Width, ElementName=ColonneJourReference}" />
-                      </ControlTheme>
-                    </ItemsControl.ItemContainerTheme>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="vm:BlocCreneauEdt">
-                        <Button Classes="bloc-creneau-bouton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                Command="{Binding $parent[UserControl].((vm:EmploiDuTempsViewModel)DataContext).ModifierCreneauCommand}"
-                                CommandParameter="{Binding Id}">
-                          <Border Classes="bloc-creneau"
-                                  Classes.teinte-0="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=0}"
-                                  Classes.teinte-1="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=1}"
-                                  Classes.teinte-2="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=2}"
-                                  Classes.teinte-3="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=3}">
-                            <Border.Padding>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space1" />
-                            </Border.Padding>
-                            <StackPanel Spacing="0">
-                              <TextBlock Text="{Binding Matiere}" Classes="xs" FontWeight="{DynamicResource WeightSemibold}" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Text="{Binding SousTitre}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.85" />
-                              <TextBlock Text="{Binding PlageAffichee}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.7" />
-                            </StackPanel>
-                          </Border>
-                        </Button>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Border>
-
-                <Border Grid.Row="1" Grid.Column="6" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
-                  <ItemsControl ItemsSource="{Binding Colonnes[5].Blocs}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <Canvas Height="{Binding HauteurGrille}" />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <!-- Canvas.Top/Height/Width sur le conteneur généré, pas
-                         sur le Button du DataTemplate — voir le commentaire
-                         de la gouttière d'heures ci-dessus pour le pourquoi. -->
-                    <ItemsControl.ItemContainerTheme>
-                      <ControlTheme TargetType="ContentPresenter" x:DataType="vm:BlocCreneauEdt">
-                        <Setter Property="Canvas.Top" Value="{Binding Top}" />
-                        <Setter Property="Height" Value="{Binding Hauteur}" />
-                        <Setter Property="Width" Value="{Binding Bounds.Width, ElementName=ColonneJourReference}" />
-                      </ControlTheme>
-                    </ItemsControl.ItemContainerTheme>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="vm:BlocCreneauEdt">
-                        <Button Classes="bloc-creneau-bouton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                Command="{Binding $parent[UserControl].((vm:EmploiDuTempsViewModel)DataContext).ModifierCreneauCommand}"
-                                CommandParameter="{Binding Id}">
-                          <Border Classes="bloc-creneau"
-                                  Classes.teinte-0="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=0}"
-                                  Classes.teinte-1="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=1}"
-                                  Classes.teinte-2="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=2}"
-                                  Classes.teinte-3="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=3}">
-                            <Border.Padding>
-                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space1" />
-                            </Border.Padding>
-                            <StackPanel Spacing="0">
-                              <TextBlock Text="{Binding Matiere}" Classes="xs" FontWeight="{DynamicResource WeightSemibold}" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Text="{Binding SousTitre}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.85" />
-                              <TextBlock Text="{Binding PlageAffichee}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.7" />
-                            </StackPanel>
-                          </Border>
-                        </Button>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Border>
+                <!-- Corps : une UniformGrid à une seule ligne (mêmes largeurs
+                     que l'en-tête ci-dessus), un Canvas par jour. -->
+                <ItemsControl Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Colonnes}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <UniformGrid Rows="1" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:JourColonneEdt">
+                      <!-- x:Name="ColonneCorps" scopé à CETTE instanciation du
+                           DataTemplate (chaque colonne a son propre NameScope en
+                           Avalonia) : la liaison Width ci-dessous ne vise donc
+                           jamais une autre colonne, même quand ElementName est
+                           réutilisé à l'identique dans les 7 instanciations. -->
+                      <Border x:Name="ColonneCorps" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
+                        <ItemsControl ItemsSource="{Binding Blocs}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <Canvas Height="{Binding HauteurGrille}" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <!-- Canvas.Top/Height/Width sur le conteneur généré, pas
+                               sur le Button du DataTemplate — voir le commentaire
+                               de la gouttière d'heures ci-dessus pour le pourquoi. -->
+                          <ItemsControl.ItemContainerTheme>
+                            <ControlTheme TargetType="ContentPresenter" x:DataType="vm:BlocCreneauEdt">
+                              <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                              <Setter Property="Height" Value="{Binding Hauteur}" />
+                              <!-- $parent[Canvas].Bounds.Width ne se réévaluait pas de
+                                   façon fiable depuis un Setter de ItemContainerTheme
+                                   (constat déjà fait dans la version précédente de
+                                   cette grille, à 6 colonnes codées en dur) — même
+                                   contournement par ElementName, désormais vers
+                                   "ColonneCorps" scopé par colonne plutôt que vers une
+                                   colonne de référence partagée par les 6/7. -->
+                              <Setter Property="Width" Value="{Binding Bounds.Width, ElementName=ColonneCorps}" />
+                            </ControlTheme>
+                          </ItemsControl.ItemContainerTheme>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:BlocCreneauEdt">
+                              <Button Classes="bloc-creneau-bouton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                      Command="{Binding $parent[UserControl].((vm:EmploiDuTempsViewModel)DataContext).ModifierCreneauCommand}"
+                                      CommandParameter="{Binding Id}">
+                                <Border Classes="bloc-creneau"
+                                        Classes.teinte-0="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=0}"
+                                        Classes.teinte-1="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=1}"
+                                        Classes.teinte-2="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=2}"
+                                        Classes.teinte-3="{Binding Teinte, Converter={x:Static conv:IntEgalConverter.Instance}, ConverterParameter=3}">
+                                  <Border.Padding>
+                                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space2,Space1" />
+                                  </Border.Padding>
+                                  <StackPanel Spacing="0">
+                                    <TextBlock Text="{Binding Matiere}" Classes="xs" FontWeight="{DynamicResource WeightSemibold}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding SousTitre}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.85" />
+                                    <TextBlock Text="{Binding PlageAffichee}" Classes="xs" TextTrimming="CharacterEllipsis" Opacity="0.7" />
+                                  </StackPanel>
+                                </Border>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
               </Grid>
             </Border>

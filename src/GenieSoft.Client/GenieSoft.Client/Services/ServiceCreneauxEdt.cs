@@ -84,4 +84,17 @@ public sealed class ServiceCreneauxEdt : ServiceApiBase, ICreneauEdtRepository
         if (!reponse.IsSuccessStatusCode)
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
+
+    /// <summary>Archive (supprime logiquement) un créneau existant.</summary>
+    /// <param name="creneauId">Identifiant du créneau à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task ArchiverCreneauAsync(Guid creneauId, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Delete, $"api/creneaux-edt/{creneauId}");
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
 }

@@ -20,13 +20,20 @@ public sealed record RepereHeureEdt(double Top, string Libelle);
 public sealed record BlocCreneauEdt(
     Guid Id, double Top, double Hauteur, string Matiere, string SousTitre, string? Salle, int Teinte, string PlageAffichee);
 
-/// <summary>Une colonne de jour (Lundi à Samedi) avec ses créneaux
-/// positionnés. La vue place les 6 colonnes par index (Colonnes[0]..
-/// Colonnes[5], toujours exactement 6 — voir EmploiDuTempsViewModel.
-/// ReprojeterGrille) dans des colonnes de Grid explicites plutôt que via un
-/// ItemsControl imbriqué : reste dans la portée du DataContext racine, donc
-/// HauteurGrille (VM racine) s'y lie directement sans détour de portée.</summary>
-public sealed record JourColonneEdt(string Libelle, IReadOnlyList<BlocCreneauEdt> Blocs);
+/// <summary>Une colonne de jour (Lundi à Dimanche, 7 jours — voir
+/// EmploiDuTempsViewModel.ReprojeterGrille) avec ses créneaux positionnés.
+///
+/// Revue d'équipe du 2026-10-05 : la vue affichait jusqu'ici les colonnes
+/// par index (Colonnes[0]..Colonnes[5], codé en dur à 6, Dimanche
+/// inatteignable) dans des colonnes de Grid dupliquées à la main. Remplacé
+/// par un ItemsControl imbriqué sur <see cref="JourColonneEdt"/> lui-même
+/// (nombre de colonnes = Colonnes.Count, piloté par les données) — ce qui
+/// change la portée du DataContext à l'intérieur de chaque colonne (devient
+/// la JourColonneEdt elle-même, plus la ViewModel racine). HauteurGrille
+/// est donc désormais dupliquée ici (une copie par colonne, toutes
+/// identiques) pour que le Canvas de chaque colonne continue à lier sa
+/// hauteur sans remonter jusqu'à la racine.</summary>
+public sealed record JourColonneEdt(string Libelle, IReadOnlyList<BlocCreneauEdt> Blocs, double HauteurGrille);
 
 /// <summary>Une heure de début/fin sélectionnable dans la modale de créneau
 /// (pas de TimePicker : aucun écran de ce projet n'en utilise encore un, un

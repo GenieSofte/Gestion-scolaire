@@ -49,4 +49,15 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
         creneau.Modifier(requete.MatiereId, requete.EnseignantId, requete.JourSemaine, requete.HeureDebut, requete.HeureFin, requete.Salle, DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);
     }
+
+    public async Task ArchiverCreneauAsync(Guid creneauId, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalCreneauEdtRepository(contexte);
+        var creneau = await repository.ObtenirParIdAsync(creneauId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Créneau introuvable.");
+
+        creneau.MarquerSupprime(SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
+    }
 }

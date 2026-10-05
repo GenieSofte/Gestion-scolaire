@@ -5038,3 +5038,103 @@ clair, `EstEnCours` retombe à faux, aucun plantage).
 1 échec, à nouveau `PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide` (746 ms) —
 même sonde de virtualisation D2 sans rapport avec cette modification, flakiness de charge machine.
 
+## 57. Audit "Emploi du temps" : structuration adaptable à toute école, 7 jours, export, Archiver (2026-10-05)
+
+**Demande** : même audit équipe pluridisciplinaire, cette fois sur tout le module "Emploi du
+temps", avec une question structurelle explicite : comment organiser l'écran pour que chaque école
+programme son emploi « à sa façon » (créneaux d'1h chez certaines, de 2h chez d'autres, récréation
+de 30 min ou d'1h selon l'école), plus un export par classe et par enseignant (grille 7 jours ×
+7h/8h-18h).
+
+**Constat (non-dynamique/non-fonctionnel cité)** :
+- **Dimanche totalement inatteignable** — codé en dur à 6 jours (Lundi→Samedi) dans
+  `EmploiDuTempsViewModel` (grille), `CreneauEdtViewModel`/`CreneauEdtView` (sélecteur "Jour" de la
+  modale), alors que `CreneauEdt`/`CreerCreneauValidator`/`ModifierCreneauValidator` valident déjà
+  `JourSemaine` de 1 à 7 — pur verrou d'interface, le domaine n'a jamais empêché Dimanche.
+- **Plage horaire du sélecteur artificiellement étroite** (6h-20h, pas de 30 min) — n'empêchait pas
+  1h/2h/récré 30 min aujourd'hui (HeureDebut/HeureFin déjà libres côté domaine), mais bloquait toute
+  école commençant avant 6h, finissant après 20h, ou calant des cours de 45 min / une reprise décalée.
+- **Aucune capacité "Archiver un créneau" nulle part dans la pile** — le Domaine avait déjà
+  `MarquerSupprime` (hérité d'`EntiteBase`), mais rien dans l'Application, l'Api ni le Client ne
+  l'exposait : un créneau créé par erreur ne pouvait jamais être retiré, seulement réécrit.
+- **`EfCreneauEdtRepository`/`LocalCreneauEdtRepository` ne filtraient jamais `EstSupprime`** — même
+  gap structurel déjà connu ailleurs dans ce projet (contrairement à `EfMatiereRepository`, qui
+  filtre bien) ; resté invisible jusqu'ici en l'absence de toute capacité d'archivage.
+- **`CreneauEdtViewModel.EnregistrerAsync` ne catchait jamais `DomainException`** — même défaut,
+  même cause que les plantages déjà corrigés en §54/§56 (`ServiceCreneauxEdtLocal.ModifierCreneauAsync`
+  lève `DomainException("Créneau introuvable.")` si le créneau a été modifié/archivé entre-temps).
+- **Aucun message de succès/échec après "Nouveau créneau"/"Modifier"** — la grille se recontentait
+  de se recharger en silence.
+- **Aucune capacité d'export, nulle part** — ni par classe, ni par enseignant.
+- **Grille XAML non adaptable** — 6 colonnes de jour dupliquées à la main (~45 lignes identiques ×
+  6) : tout changement du nombre de jours affichés obligeait à dupliquer un bloc de plus.
+
+**Décision d'équipe sur la structuration** (réponse à la question du "comment adapter") : le modèle
+de données (`HeureDebut`/`HeureFin` en `TimeSpan` libres, `JourSemaine` 1 à 7) est **déjà** entièrement
+adaptable à n'importe quelle organisation d'école — créneaux d'1h ou de 2h, récréation de 30 min ou
+d'1h, librement mélangeables au sein d'une même journée, sans qu'aucune donnée supplémentaire ne soit
+nécessaire. Volontairement **pas** de nouvelle notion ("grille horaire type", modèle de périodes) :
+ce serait de la complexité ajoutée pour une flexibilité déjà présente — seuls les verrous d'interface
+(jours, plage horaire) empêchaient réellement cette adaptabilité de s'exprimer. Les récréations
+restent de simples espaces vides entre deux créneaux dans la grille (déjà lisibles visuellement) ;
+une étiquette automatique "Récréation" reposerait sur un seuil arbitraire, délibérément écartée.
+
+**Construit** :
+- **7 jours partout** : `LibellesJours` passé à 7 entrées (Dimanche ajouté) dans
+  `EmploiDuTempsViewModel` et `CreneauEdtViewModel` ; boucle de projection de la grille à `jour <= 7` ;
+  `CreneauEdtView` : sélecteur "Jour" devenu `ItemsSource="{Binding JoursDisponibles}"` au lieu de 6
+  `ComboBoxItem` codés en dur.
+- **Horaires élargis/resserrés** : `ConstruireHoraires()` couvre désormais 5h-23h par pas de 15 min
+  (était 6h-20h par pas de 30 min).
+- **"Archiver un créneau" de bout en bout** : `ArchiverCreneauCommand`/`Handler`/`Validator`
+  (Application, même gabarit qu'`ArchiverMatiere`) ; `[HttpDelete]` sur `CreneauxEdtController`
+  (permission `creneau_edt.archiver`) ; `ICreneauEdtRepository.ArchiverCreneauAsync` côté Client,
+  implémenté dans `ServiceCreneauxEdt` (DELETE) et `ServiceCreneauxEdtLocal` (`MarquerSupprime`) ;
+  confirmation **inline** dans `CreneauEdtViewModel`/`CreneauEdtView` plutôt qu'une deuxième modale —
+  `ServiceModal` n'autorise qu'une modale active à la fois, et cette vue EST déjà la modale active.
+- **Filtre `!EstSupprime` ajouté** à `EfCreneauEdtRepository`/`LocalCreneauEdtRepository`
+  (`ObtenirParIdAsync`/`ObtenirTousAsync`) — même convention qu'`EfMatiereRepository`.
+- **`DomainException` catchée** dans `CreneauEdtViewModel.EnregistrerAsync` et
+  `ConfirmerArchivageAsync`.
+- **`MessageConfirmation`** ajouté à `EmploiDuTempsViewModel`, posé après un rechargement réussi
+  suite à "Nouveau créneau"/"Modifier"/"Archiver" (texte distinct pour l'archivage via la nouvelle
+  propriété `CreneauEdtViewModel.ArchiveReussi`, sans élargir le contrat générique
+  `ModalViewModelBase<bool>`) ; effacé à l'entrée de chaque rechargement et à chaque changement de
+  sujet/mode.
+- **Grille XAML rendue data-driven** : les 6 blocs de colonnes dupliqués à la main remplacés par un
+  `ItemsControl` imbriqué sur `Colonnes` (panel `UniformGrid`) — le nombre de colonnes dépend
+  uniquement du ViewModel. `JourColonneEdt` porte désormais sa propre copie de `HauteurGrille` (la
+  portée du DataContext à l'intérieur de chaque colonne a changé avec ce refactor) ; le contournement
+  `ElementName` pour la largeur du Canvas (déjà nécessaire dans l'ancienne version, `$parent[Canvas]
+  .Bounds.Width` peu fiable depuis un `ItemContainerTheme`) cible maintenant un nom scopé par colonne
+  (`ColonneCorps`, un NameScope distinct par instanciation de `DataTemplate` en Avalonia) plutôt
+  qu'une colonne de référence partagée.
+- Deux commentaires XML de `CreneauxEdtController` corrigés ("JourSemaine (0=lundi, 6=dimanche)" →
+  "(1=lundi, 7=dimanche)", alignés sur la validation serveur réelle — déjà signalés comme faux dans
+  le commentaire de tête de `ServiceCreneauxEdt.cs`, jamais corrigés à la source).
+- **Export CSV ajouté** (bouton "Exporter" de l'en-tête, jusqu'ici absent — seul module de l'app sans
+  aucune capacité d'export) : `EmploiDuTempsViewModel.ConstruireExportCsv()` exporte l'emploi du temps
+  actuellement affiché (le sujet sélectionné, dans le mode actif — "chaque" emploi du temps, comme
+  demandé) sous forme de grille 7 jours (Lundi→Dimanche, en colonnes) × heures (7h→18h, élargie si un
+  créneau réel déborde — même logique d'élargissement que `ReprojeterGrille`, jamais resserrée en
+  dessous), une cellule "Matière (Enseignant ou Classe, Salle)" par créneau à son jour/heure réel.
+  CSV plutôt qu'un nouveau format de grille (HTML/PDF) : reste dans la convention déjà en place sur
+  Stages/Enseignants/Élèves/Classes/Matières, directement lisible comme une grille une fois ouvert
+  dans un tableur. Câblage identique à `MatieresListeView.SurClicExporter` (sélecteur de fichiers du
+  système dans le code-behind, jamais dans le ViewModel).
+
+**Tests** : `ArchiverCreneauHandlerTests` (2, Application) ; `LocalCreneauEdtRepositoryTests` +1
+(filtre `EstSupprime`) ; `CreneauEdtViewModelTests` (nouveau fichier, 9 tests : 7 jours, horaires
+5h-23h/15 min, création un dimanche, `PeutArchiver`, `DomainException` catchée sur Enregistrer et sur
+Archiver, confirmation inline, archivage réussi) ; `EmploiDuTempsViewModelTests` +3 (7 colonnes,
+Dimanche inclus, créneau du dimanche correctement placé ; export place le créneau à la bonne
+ligne/colonne ; export sans sujet sélectionné ne plante jamais) ; fakes `ICreneauEdtRepository` mis à
+jour partout où l'interface est implémentée (`EmploiDuTempsViewModelTests`,
+`TableauDeBordEnseignantViewModelTests`).
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Application.Tests` — 365 réussis ;
+`GenieSoft.Client.Data.Tests` (filtre créneaux) — 3 réussis ; `GenieSoft.Client.Tests` (passe finale,
+export inclus) — 754 réussis, 1 ignoré, 1 échec — à nouveau
+`PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide` (1610 ms, charge machine),
+même sonde de virtualisation sans rapport avec cette modification.
+

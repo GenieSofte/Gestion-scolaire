@@ -1,0 +1,231 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.EmploiDuTemps;
+using GenieSoft.Client.ViewModels.Modals;
+using GenieSoft.Domain.Exceptions;
+using Xunit;
+
+namespace GenieSoft.Client.Tests;
+
+/// <summary>
+/// Couvre la revue d'équipe du 2026-10-05 (RAPPORT.md, module Emploi du
+/// temps) : les 7 jours (Dimanche manquait), les horaires élargis/resserrés,
+/// DomainException catchée dans EnregistrerAsync (même défaut que celui
+/// corrigé le 2026-10-01 dans MatieresFicheViewModel.AjouterCoefficientAsync
+/// et le 2026-10-05 dans ModifierMatiereViewModel.EnregistrerAsync), et la
+/// nouvelle capacité "Archiver un créneau" (confirmation inline, voir le
+/// commentaire de tête de CreneauEdtViewModel pour le pourquoi).
+/// </summary>
+public class CreneauEdtViewModelTests
+{
+    private sealed class FakeCreneauEdtRepository : ICreneauEdtRepository
+    {
+        public CreerCreneauApiRequest? DerniereCreation;
+        public bool DoitRefuserModifierCommeIntrouvable { get; set; }
+        public bool DoitRefuserArchiverCommeIntrouvable { get; set; }
+        public bool ArchiverAppele { get; private set; }
+
+        public Task<IReadOnlyList<CreneauEdtApiDto>> ObtenirCreneauxAsync(Guid? classeId, Guid? enseignantId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<CreneauEdtApiDto>>([]);
+
+        public Task<Guid> CreerCreneauAsync(CreerCreneauApiRequest requete, CancellationToken ct)
+        {
+            DerniereCreation = requete;
+            return Task.FromResult(Guid.NewGuid());
+        }
+
+        public Task ModifierCreneauAsync(Guid creneauId, ModifierCreneauApiRequest requete, CancellationToken ct)
+        {
+            if (DoitRefuserModifierCommeIntrouvable)
+                throw new DomainException("Créneau introuvable.");
+            return Task.CompletedTask;
+        }
+
+        public Task ArchiverCreneauAsync(Guid creneauId, CancellationToken ct)
+        {
+            if (DoitRefuserArchiverCommeIntrouvable)
+                throw new DomainException("Créneau introuvable.");
+            ArchiverAppele = true;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeMatiereRepository(Guid matiereId) : IMatiereRepository
+    {
+        public Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<MatiereApiDto>>([new MatiereApiDto(matiereId, "Mathématiques", "MATH")]);
+        public Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeEnseignantRepository(Guid enseignantId) : IEnseignantRepository
+    {
+        public Task<IReadOnlyList<EnseignantApiDto>> ObtenirEnseignantsAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<EnseignantApiDto>>([new EnseignantApiDto(enseignantId, "Fatouma", "Oumarou", Guid.NewGuid(), true, null, null, null, null, null)]);
+        public Task<Guid> CreerEnseignantAsync(CreerEnseignantApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierEnseignantAsync(Guid enseignantId, ModifierEnseignantApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ChangerStatutActifEnseignantAsync(Guid enseignantId, bool actif, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeClasseRepository(Guid classeId) : IClasseRepository
+    {
+        public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ClasseApiDto>>([new ClasseApiDto(classeId, "6ème A", Guid.NewGuid(), null, Guid.NewGuid(), null, CycleApi.College, TypeEnseignementApi.General, null)]);
+        public Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeAnneeScolaireRepository : IAnneeScolaireRepository
+    {
+        public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>([new AnneeScolaireApiDto(Guid.NewGuid(), "2026-2027", DateTime.UtcNow, DateTime.UtcNow.AddMonths(9))]);
+        public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    /// <summary>En modification, les Fake*Repository doivent résoudre les
+    /// MÊMES identifiants que <paramref name="creneauAModifier"/> — sinon
+    /// ChargerAsync ne retrouve aucune correspondance dans *Disponibles,
+    /// ClasseSelectionnee/MatiereSelectionnee/EnseignantSelectionne restent
+    /// null, et EnregistrerAsync refuse dès son premier garde-fou.</summary>
+    private static (Guid classeId, Guid matiereId, Guid enseignantId) CreerCreneauViewModel(
+        out CreneauEdtViewModel vm, out FakeCreneauEdtRepository creneaux, bool creation = true, CreneauEdtApiDto? creneauAModifier = null)
+    {
+        var classeId = creneauAModifier?.ClasseId ?? Guid.NewGuid();
+        var matiereId = creneauAModifier?.MatiereId ?? Guid.NewGuid();
+        var enseignantId = creneauAModifier?.EnseignantId ?? Guid.NewGuid();
+        creneaux = new FakeCreneauEdtRepository();
+        var matieres = new FakeMatiereRepository(matiereId);
+        var enseignants = new FakeEnseignantRepository(enseignantId);
+        var classes = new FakeClasseRepository(classeId);
+        var annees = new FakeAnneeScolaireRepository();
+
+        vm = creation
+            ? new CreneauEdtViewModel([], new SujetEdtOption(classeId, "6ème A"), null, creneaux, matieres, enseignants, classes, annees)
+            : new CreneauEdtViewModel([creneauAModifier!], creneauAModifier!, "6ème A", creneaux, matieres, enseignants, classes, annees);
+
+        return (classeId, matiereId, enseignantId);
+    }
+
+    private static async Task AttendreChargementAsync(CreneauEdtViewModel vm)
+    {
+        for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
+    }
+
+    [Fact]
+    public void JoursDisponibles_contient_les_7_jours_dimanche_inclus()
+    {
+        CreerCreneauViewModel(out var vm, out _);
+
+        Assert.Equal(7, vm.JoursDisponibles.Count);
+        Assert.Equal("Dimanche", vm.JoursDisponibles[6]);
+    }
+
+    [Fact]
+    public void Horaires_couvre_5h_a_23h_par_pas_de_15_minutes()
+    {
+        CreerCreneauViewModel(out var vm, out _);
+
+        Assert.Contains(vm.Horaires, h => h.Valeur == TimeSpan.FromHours(5));
+        Assert.Contains(vm.Horaires, h => h.Valeur == TimeSpan.FromHours(23));
+        Assert.Contains(vm.Horaires, h => h.Valeur == new TimeSpan(8, 15, 0));
+    }
+
+    [Fact]
+    public async Task EnregistrerUnCreneauLeDimancheEnvoieLeJour7()
+    {
+        var (classeId, matiereId, enseignantId) = CreerCreneauViewModel(out var vm, out var creneaux);
+        await AttendreChargementAsync(vm);
+
+        vm.ClasseSelectionnee = new SujetEdtOption(classeId, "6ème A");
+        vm.MatiereSelectionnee = new SujetEdtOption(matiereId, "Mathématiques");
+        vm.EnseignantSelectionne = new SujetEdtOption(enseignantId, "Fatouma Oumarou");
+        vm.JourIndex = 6;
+        vm.HeureDebutSelectionnee = vm.Horaires[0];
+        vm.HeureFinSelectionnee = vm.Horaires[1];
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal(7, creneaux.DerniereCreation?.JourSemaine);
+    }
+
+    [Fact]
+    public void PeutArchiver_est_faux_en_creation_et_vrai_en_modification()
+    {
+        CreerCreneauViewModel(out var creation, out _);
+        Assert.False(creation.PeutArchiver);
+
+        var creneauExistant = new CreneauEdtApiDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null);
+        CreerCreneauViewModel(out var modification, out _, creation: false, creneauAModifier: creneauExistant);
+        Assert.True(modification.PeutArchiver);
+    }
+
+    /// <summary>Même défaut, même cause que le plantage corrigé le
+    /// 2026-10-01 dans MatieresFicheViewModel.AjouterCoefficientAsync :
+    /// ServiceCreneauxEdtLocal (SQLite, hors-ligne-first) lève
+    /// DomainException("Créneau introuvable.") si le créneau a été archivé
+    /// entre l'ouverture de cette modale et "Enregistrer". Sans le catch,
+    /// l'exception s'échappait du [RelayCommand] async.</summary>
+    [Fact]
+    public async Task EnregistrerSurUnCreneauArchiveEntreTempsAfficheUnMessageClairSansPlanter()
+    {
+        var creneauExistant = new CreneauEdtApiDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null);
+        var (_, _, _) = CreerCreneauViewModel(out var vm, out var creneaux, creation: false, creneauAModifier: creneauExistant);
+        creneaux.DoitRefuserModifierCommeIntrouvable = true;
+        await AttendreChargementAsync(vm);
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Créneau introuvable.", vm.MessageErreur);
+        Assert.False(vm.EstEnCours);
+    }
+
+    [Fact]
+    public void DemanderArchivage_affiche_la_confirmation_inline()
+    {
+        var creneauExistant = new CreneauEdtApiDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null);
+        CreerCreneauViewModel(out var vm, out _, creation: false, creneauAModifier: creneauExistant);
+
+        vm.DemanderArchivageCommand.Execute(null);
+        Assert.True(vm.DemandeConfirmationArchivage);
+
+        vm.AnnulerArchivageCommand.Execute(null);
+        Assert.False(vm.DemandeConfirmationArchivage);
+    }
+
+    [Fact]
+    public async Task ConfirmerArchivageAppelleLeRepositoryEtFermeLaModaleEnSucces()
+    {
+        var creneauExistant = new CreneauEdtApiDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null);
+        CreerCreneauViewModel(out var vm, out var creneaux, creation: false, creneauAModifier: creneauExistant);
+        bool? resultat = null;
+        vm.Rattacher(r => resultat = r);
+
+        await vm.ConfirmerArchivageCommand.ExecuteAsync(null);
+
+        Assert.True(creneaux.ArchiverAppele);
+        Assert.True(vm.ArchiveReussi);
+        Assert.Equal(true, resultat);
+        Assert.False(vm.DemandeConfirmationArchivage);
+    }
+
+    /// <summary>Même défaut de classe que EnregistrerAsync — un deuxième
+    /// poste a pu archiver ce créneau entre-temps.</summary>
+    [Fact]
+    public async Task ConfirmerArchivageSurUnCreneauDejaArchiveAfficheUnMessageClairSansPlanter()
+    {
+        var creneauExistant = new CreneauEdtApiDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null);
+        CreerCreneauViewModel(out var vm, out var creneaux, creation: false, creneauAModifier: creneauExistant);
+        creneaux.DoitRefuserArchiverCommeIntrouvable = true;
+
+        await vm.ConfirmerArchivageCommand.ExecuteAsync(null);
+
+        Assert.Equal("Créneau introuvable.", vm.MessageErreur);
+        Assert.False(vm.EstEnCours);
+    }
+}

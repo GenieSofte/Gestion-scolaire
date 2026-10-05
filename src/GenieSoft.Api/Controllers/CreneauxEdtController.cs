@@ -1,5 +1,6 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.CreneauxEdt.Commands.ArchiverCreneau;
 using GenieSoft.Application.CreneauxEdt.Commands.CreerCreneau;
 using GenieSoft.Application.CreneauxEdt.Commands.ModifierCreneau;
 using GenieSoft.Application.CreneauxEdt.Queries.ObtenirCreneaux;
@@ -69,6 +70,19 @@ public sealed class CreneauxEdtController : ControllerBase
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
+
+    /// <summary>Archive (supprime logiquement) un créneau. Retourne 404 si le créneau n'existe pas dans l'établissement courant. Requiert la permission "creneau_edt.archiver".</summary>
+    /// <param name="id">Identifiant du créneau à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>Pas de contenu en cas de succès.</returns>
+    [HttpDelete("{id:guid}")]
+    [RequierPermission("creneau_edt.archiver")]
+    public async Task<IActionResult> Archiver(Guid id, CancellationToken ct)
+    {
+        var commande = new ArchiverCreneauCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
 }
 
 /// <summary>Corps de la requête pour créer un créneau.</summary>
@@ -76,7 +90,7 @@ public sealed class CreneauxEdtController : ControllerBase
 /// <param name="MatiereId">Identifiant de la matière enseignée.</param>
 /// <param name="EnseignantId">Identifiant de l'enseignant responsable.</param>
 /// <param name="AnneeScolaireId">Identifiant de l'année scolaire.</param>
-/// <param name="JourSemaine">Jour de la semaine (0=lundi, 6=dimanche).</param>
+/// <param name="JourSemaine">Jour de la semaine (1=lundi, 7=dimanche).</param>
 /// <param name="HeureDebut">Heure de début du créneau.</param>
 /// <param name="HeureFin">Heure de fin du créneau.</param>
 /// <param name="Salle">Identifiant ou nom de la salle (optionnel).</param>
@@ -86,7 +100,7 @@ public sealed record CreerCreneauRequeteApi(
 /// <summary>Corps de la requête pour modifier un créneau.</summary>
 /// <param name="MatiereId">Identifiant de la matière enseignée.</param>
 /// <param name="EnseignantId">Identifiant de l'enseignant responsable.</param>
-/// <param name="JourSemaine">Jour de la semaine (0=lundi, 6=dimanche).</param>
+/// <param name="JourSemaine">Jour de la semaine (1=lundi, 7=dimanche).</param>
 /// <param name="HeureDebut">Heure de début du créneau.</param>
 /// <param name="HeureFin">Heure de fin du créneau.</param>
 /// <param name="Salle">Identifiant ou nom de la salle (optionnel).</param>

@@ -85,15 +85,14 @@
             </ComboBox>
           </controls:Field>
 
+          <!-- ItemsSource liée à JoursDisponibles (7 jours, Lundi à Dimanche)
+               plutôt que 6 ComboBoxItem codés en dur (revue d'équipe du
+               2026-10-05) : Dimanche était inatteignable alors que le
+               domaine valide déjà JourSemaine de 1 à 7 — pur verrou
+               d'interface, aucune école de ce projet n'était réellement
+               empêchée d'y programmer des cours. -->
           <controls:Field Grid.Column="1" Grid.Row="1" Label="Jour" IsRequired="True">
-            <ComboBox SelectedIndex="{Binding JourIndex}" HorizontalAlignment="Stretch">
-              <ComboBoxItem Content="Lundi" />
-              <ComboBoxItem Content="Mardi" />
-              <ComboBoxItem Content="Mercredi" />
-              <ComboBoxItem Content="Jeudi" />
-              <ComboBoxItem Content="Vendredi" />
-              <ComboBoxItem Content="Samedi" />
-            </ComboBox>
+            <ComboBox ItemsSource="{Binding JoursDisponibles}" SelectedIndex="{Binding JourIndex}" HorizontalAlignment="Stretch" />
           </controls:Field>
         </Grid>
 
@@ -155,10 +154,37 @@
           </controls:Banner.Margin>
         </controls:Banner>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
-          <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
-          <Button Content="Enregistrer" Classes="primary" Classes.loading="{Binding EstEnCours}"
-                  Command="{Binding EnregistrerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+        <!-- "Archiver" (revue d'équipe du 2026-10-05) : confirmation INLINE
+             plutôt qu'une deuxième modale — ServiceModal n'autorise qu'une
+             modale active à la fois, et cette vue EST déjà la modale active
+             (voir le commentaire de tête de CreneauEdtViewModel). -->
+        <controls:Banner Classes="danger"
+                          IsVisible="{Binding DemandeConfirmationArchivage}"
+                          Icon="{DynamicResource IconAlertCircle}"
+                          Title="Archiver ce créneau ?"
+                          Text="Il ne sera plus affiché dans l'emploi du temps.">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeBasse}"
+                     ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
+        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !DemandeConfirmationArchivage}">
+          <Button Grid.Column="0" Content="Archiver" Classes="destructive" HorizontalAlignment="Left"
+                  Command="{Binding DemanderArchivageCommand}" IsVisible="{Binding PeutArchiver}" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+            <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+            <Button Content="Enregistrer" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                    Command="{Binding EnregistrerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+          </StackPanel>
+        </Grid>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}"
+                    IsVisible="{Binding DemandeConfirmationArchivage}">
+          <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerArchivageCommand}" IsCancel="True" />
+          <Button Content="Confirmer l'archivage" Classes="destructive" Classes.loading="{Binding EstEnCours}"
+                  Command="{Binding ConfirmerArchivageCommand}" IsEnabled="{Binding !EstEnCours}" />
         </StackPanel>
       </StackPanel>
     </StackPanel>

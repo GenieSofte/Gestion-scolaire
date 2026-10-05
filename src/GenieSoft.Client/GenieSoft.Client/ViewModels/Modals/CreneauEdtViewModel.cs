@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.EmploiDuTemps;
+using GenieSoft.Domain.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Modals;
@@ -29,10 +30,39 @@ namespace GenieSoft.Client.ViewModels.Modals;
 /// fausse garantie. Recalculée en continu (OnXChanged) à partir de
 /// l'instantané de créneaux transmis par l'écran appelant à l'ouverture —
 /// pas d'appel réseau supplémentaire pour une simple vérification locale.
+///
+/// Revue d'équipe du 2026-10-05 (module Emploi du temps, structuration
+/// "adaptable à toute école") :
+/// - Les 7 jours (CreneauEdt/CreerCreneauValidator/ModifierCreneauValidator
+///   valident déjà 1 à 7) sont désormais tous sélectionnables — Dimanche
+///   manquait uniquement ici, verrou d'interface pur, aucune donnée
+///   n'empêchait une école y programmant des cours.
+/// - Horaires élargis à 5h-23h (était 6h-20h) et resserrés à un pas de
+///   15 min (était 30 min) : un créneau d'1h ou de 2h, une récréation de
+///   30 min ou d'1h sont déjà représentables aujourd'hui (HeureDebut/
+///   HeureFin libres côté domaine) — élargir/resserrer ce sélecteur couvre
+///   aussi les écoles qui commencent avant 6h, finissent après 20h, ou
+///   calent leurs cours sur un quart d'heure (ex. reprise à 8h15, cours de
+///   45 min). Aucune nouvelle notion de "grille horaire type" introduite :
+///   ce serait de la complexité ajoutée pour une flexibilité déjà présente
+///   dans les données.
+/// - <see cref="EnregistrerAsync"/> catche désormais aussi DomainException —
+///   même défaut, même cause que le plantage corrigé le 2026-10-01 dans
+///   MatieresFicheViewModel.AjouterCoefficientAsync (ServiceCreneauxEdtLocal
+///   lève DomainException("Créneau introuvable.") si le créneau a été
+///   archivé entre l'ouverture de cette modale et "Enregistrer").
+/// - "Archiver" (<see cref="ConfirmerArchivageAsync"/>) : capacité ajoutée
+///   de bout en bout (Domaine : MarquerSupprime existait déjà ; Application/
+///   Api/Client : rien n'existait). Confirmation INLINE
+///   (<see cref="DemandeConfirmationArchivage"/>) plutôt qu'une deuxième
+///   modale (ConfirmationViewModel) : ServiceModal n'autorise qu'une seule
+///   modale active à la fois (voir ServiceModal.OuvrirAsync) — cette modale
+///   de modification EST déjà la modale active, en ouvrir une deuxième par-
+///   dessus lèverait une InvalidOperationException.
 /// </summary>
 public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
 {
-    private static readonly string[] LibellesJours = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+    private static readonly string[] LibellesJours = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
     private static readonly IReadOnlyList<CreneauHoraireOption> HorairesDisponibles = ConstruireHoraires();
 
@@ -94,6 +124,19 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
 
     [ObservableProperty]
     public partial string? MessageConflit { get; set; }
+
+    /// <summary>true seulement en modification (voir le commentaire de
+    /// tête) : archiver un créneau qui n'existe pas encore n'a pas de sens.</summary>
+    public bool PeutArchiver => !EstCreation;
+
+    [ObservableProperty]
+    public partial bool DemandeConfirmationArchivage { get; set; }
+
+    /// <summary>true seulement après un archivage réussi — permet à
+    /// EmploiDuTempsViewModel (seul lecteur de cette propriété) de poser un
+    /// message de confirmation distinct de celui d'un "Enregistrer" classique
+    /// sans élargir le contrat générique ModalViewModelBase&lt;bool&gt;.</summary>
+    public bool ArchiveReussi { get; private set; }
 
     /// <summary>Construit la modale en mode CRÉATION avec les services réels
     /// de l'application. L'une des deux présélections (classe ou enseignant)
@@ -171,13 +214,18 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
         _creneauxExistants = [];
     }
 
+    /// <summary>5h-23h par pas de 15 min (était 6h-20h par pas de 30 min —
+    /// voir le commentaire de tête) : assez large et assez fin pour que
+    /// n'importe quelle école y cale ses propres horaires (cours d'1h ou de
+    /// 2h, récréation de 30 min ou d'1h, reprise décalée sur un quart
+    /// d'heure), sans jamais imposer une organisation particulière.</summary>
     private static IReadOnlyList<CreneauHoraireOption> ConstruireHoraires()
     {
         var horaires = new List<CreneauHoraireOption>();
-        for (var minutes = 6 * 60; minutes <= 20 * 60; minutes += 30)
+        for (var minutes = 5 * 60; minutes <= 23 * 60; minutes += 15)
         {
             var valeur = TimeSpan.FromMinutes(minutes);
-            horaires.Add(new CreneauHoraireOption(valeur, valeur.Minutes == 0 ? $"{valeur.Hours}h00" : $"{valeur.Hours}h30"));
+            horaires.Add(new CreneauHoraireOption(valeur, valeur.Minutes == 0 ? $"{valeur.Hours}h00" : $"{valeur.Hours}h{valeur.Minutes:D2}"));
         }
         return horaires;
     }
@@ -323,6 +371,10 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
         {
             MessageErreur = ex.Message;
         }
+        catch (DomainException ex)
+        {
+            MessageErreur = ex.Message;
+        }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
             MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
@@ -335,4 +387,42 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
 
     [RelayCommand]
     private void Annuler() => Fermer(false);
+
+    [RelayCommand]
+    private void DemanderArchivage() => DemandeConfirmationArchivage = true;
+
+    [RelayCommand]
+    private void AnnulerArchivage() => DemandeConfirmationArchivage = false;
+
+    [RelayCommand]
+    private async Task ConfirmerArchivageAsync()
+    {
+        if (_creneauAModifier is null) return;
+
+        MessageErreur = null;
+        EstEnCours = true;
+        try
+        {
+            await _serviceCreneaux.ArchiverCreneauAsync(_creneauAModifier.Id, CancellationToken.None);
+            ArchiveReussi = true;
+            Fermer(true);
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            MessageErreur = ex.Message;
+        }
+        catch (DomainException ex)
+        {
+            MessageErreur = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
+        }
+        finally
+        {
+            EstEnCours = false;
+            DemandeConfirmationArchivage = false;
+        }
+    }
 }

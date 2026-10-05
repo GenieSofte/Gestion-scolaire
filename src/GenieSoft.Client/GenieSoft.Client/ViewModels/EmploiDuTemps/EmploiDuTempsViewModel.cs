@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -38,10 +39,23 @@ namespace GenieSoft.Client.ViewModels.EmploiDuTemps;
 /// (BlocCreneauEdt.Top/Hauteur) sont calculées ici en pixels — la vue se
 /// contente de lier Canvas.Top/Height, aucun calcul de mise en page côté
 /// XAML/code-behind.
+///
+/// Revue d'équipe du 2026-10-05 (structuration "adaptable à toute école",
+/// voir RAPPORT.md) : les 7 jours sont désormais tous affichés (était 6,
+/// Dimanche omis — verrou d'interface pur, voir <see cref="LibellesJours"/>)
+/// et <see cref="MessageConfirmation"/> informe enfin l'utilisateur après
+/// "Nouveau créneau"/"Modifier"/"Archiver" (jusqu'ici la grille se
+/// recontentait de se recharger en silence). <see cref="ConstruireExportCsv"/>
+/// ajoute aussi la capacité d'export (par classe ou par enseignant, selon le
+/// mode actif) qui manquait entièrement à ce module.
 /// </summary>
 public sealed partial class EmploiDuTempsViewModel : ViewModelBase
 {
-    private static readonly string[] LibellesJours = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+    /// <summary>Les 7 jours (était limité à 6, Dimanche omis — revue
+    /// d'équipe du 2026-10-05, voir RAPPORT.md) : CreneauEdt valide déjà
+    /// JourSemaine de 1 à 7, aucune école de ce projet n'empêchait
+    /// réellement Dimanche, seule cette grille le rendait inatteignable.</summary>
+    private static readonly string[] LibellesJours = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
     /// <summary>Échelle de la grille : 1.4 px/minute, soit 84px par heure —
     /// assez pour loger matière + sous-titre + salle sur un créneau d'une
@@ -103,6 +117,15 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool ADesCreneaux { get; set; }
 
+    /// <summary>Message de succès après "Nouveau créneau"/"Modifier le
+    /// créneau"/"Archiver" (revue d'équipe du 2026-10-05) — jusqu'ici, la
+    /// grille se recontentait de se recharger en silence après chacune de
+    /// ces actions. Même mécanisme que MatieresListeViewModel.MessageConfirmation
+    /// (RAPPORT.md §53) : effacé au début de chaque rechargement, posé après
+    /// un rechargement réussi suite à une action.</summary>
+    [ObservableProperty]
+    public partial string? MessageConfirmation { get; set; }
+
     public EmploiDuTempsViewModel() : this(
         ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
@@ -138,6 +161,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
     {
         EstChargement = true;
         ErreurChargement = null;
+        MessageConfirmation = null;
 
         if (!SessionUtilisateur.EstConnecte)
         {
@@ -193,6 +217,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         ModeClasse = true;
         Sujets = _classesOptions;
         SujetSelectionne = Sujets.FirstOrDefault();
+        MessageConfirmation = null;
     }
 
     [RelayCommand]
@@ -202,9 +227,14 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
         ModeClasse = false;
         Sujets = _enseignantsOptions;
         SujetSelectionne = Sujets.FirstOrDefault();
+        MessageConfirmation = null;
     }
 
-    partial void OnSujetSelectionneChanged(SujetEdtOption? value) => ReprojeterGrille();
+    partial void OnSujetSelectionneChanged(SujetEdtOption? value)
+    {
+        MessageConfirmation = null;
+        ReprojeterGrille();
+    }
 
     private void ReprojeterGrille()
     {
@@ -248,7 +278,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
             Reperes.Add(new RepereHeureEdt((heure - heureMin).TotalMinutes * PixelsParMinute, $"{heure.Hours}h"));
         }
 
-        for (var jour = 1; jour <= 6; jour++)
+        for (var jour = 1; jour <= 7; jour++)
         {
             var blocs = creneauxPertinents
                 .Where(c => c.JourSemaine == jour)
@@ -270,7 +300,7 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
                         $"{c.HeureDebut:hh\\hmm} – {c.HeureFin:hh\\hmm}");
                 })
                 .ToList();
-            Colonnes.Add(new JourColonneEdt(LibellesJours[jour - 1], blocs));
+            Colonnes.Add(new JourColonneEdt(LibellesJours[jour - 1], blocs, HauteurGrille));
         }
     }
 
@@ -284,7 +314,11 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
             : new CreneauEdtViewModel(_tousLesCreneaux, null, SujetSelectionne, _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, _serviceAnnees);
 
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
-        if (enregistre == true) await ChargerAsync();
+        if (enregistre == true)
+        {
+            await ChargerAsync();
+            MessageConfirmation = "Le créneau a été créé.";
+        }
     }
 
     [RelayCommand]
@@ -295,6 +329,90 @@ public sealed partial class EmploiDuTempsViewModel : ViewModelBase
 
         var vm = new CreneauEdtViewModel(_tousLesCreneaux, creneau, _nomsClasses.GetValueOrDefault(creneau.ClasseId, "—"), _serviceCreneaux, _serviceMatieres, _serviceEnseignants, _serviceClasses, _serviceAnnees);
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
-        if (enregistre == true) await ChargerAsync();
+        if (enregistre == true)
+        {
+            var archive = vm.ArchiveReussi;
+            await ChargerAsync();
+            MessageConfirmation = archive ? "Le créneau a été archivé." : "Le créneau a été modifié.";
+        }
+    }
+
+    /// <summary>Exporte l'emploi du temps actuellement affiché (le sujet
+    /// sélectionné, dans le mode actif) — revue d'équipe du 2026-10-05,
+    /// demande explicite : une grille 7 jours (Lundi→Dimanche) × heures
+    /// (7h→18h, élargie si un créneau réel déborde — même logique
+    /// d'élargissement que <see cref="ReprojeterGrille"/>, jamais resserrée
+    /// en dessous), les cours placés à leur jour/heure. CSV plutôt qu'un
+    /// nouveau format de grille (HTML/PDF) : reste dans la convention déjà
+    /// en place sur Stages/Enseignants/Élèves/Classes/Matières, directement
+    /// lisible comme une grille une fois ouvert dans un tableur.</summary>
+    public (string NomFichier, byte[] Contenu) ConstruireExportCsv()
+    {
+        if (SujetSelectionne is null)
+            return ("emploi-du-temps.csv", Encoding.UTF8.GetPreamble());
+
+        var creneauxPertinents = (ModeClasse
+                ? _tousLesCreneaux.Where(c => c.ClasseId == SujetSelectionne.Id)
+                : _tousLesCreneaux.Where(c => c.EnseignantId == SujetSelectionne.Id))
+            .ToList();
+
+        var heureMin = TimeSpan.FromHours(7);
+        var heureMax = TimeSpan.FromHours(18);
+        foreach (var creneau in creneauxPertinents)
+        {
+            var debutArrondi = TimeSpan.FromHours(Math.Floor(creneau.HeureDebut.TotalHours));
+            var finArrondie = TimeSpan.FromHours(Math.Ceiling(creneau.HeureFin.TotalHours));
+            if (debutArrondi < heureMin) heureMin = debutArrondi;
+            if (finArrondie > heureMax) heureMax = finArrondie;
+        }
+
+        var builder = new StringBuilder();
+        builder.AppendLine(string.Join(';', ["Heure", .. LibellesJours]));
+
+        for (var heure = heureMin; heure < heureMax; heure += TimeSpan.FromHours(1))
+        {
+            var heureSuivante = heure + TimeSpan.FromHours(1);
+            var cellules = new List<string> { $"{heure.Hours}h-{heureSuivante.Hours}h" };
+
+            for (var jour = 1; jour <= 7; jour++)
+            {
+                var creneau = creneauxPertinents.FirstOrDefault(c => c.JourSemaine == jour && c.HeureDebut < heureSuivante && heure < c.HeureFin);
+                if (creneau is null)
+                {
+                    cellules.Add(string.Empty);
+                    continue;
+                }
+
+                var matiere = _nomsMatieres.GetValueOrDefault(creneau.MatiereId, "—");
+                var sousTitre = ModeClasse
+                    ? _nomsEnseignants.GetValueOrDefault(creneau.EnseignantId, "—")
+                    : _nomsClasses.GetValueOrDefault(creneau.ClasseId, "—");
+                var texte = string.IsNullOrWhiteSpace(creneau.Salle) ? $"{matiere} ({sousTitre})" : $"{matiere} ({sousTitre}, {creneau.Salle})";
+                cellules.Add(ChamperCsv(texte));
+            }
+
+            builder.AppendLine(string.Join(';', cellules));
+        }
+
+        var nomFichier = $"emploi-du-temps-{Slugifier(SujetSelectionne.Nom)}-{DateTime.Today:yyyy-MM-dd}.csv";
+        return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+    }
+
+    private static string ChamperCsv(string valeur) =>
+        valeur.Contains(';') || valeur.Contains('"') || valeur.Contains('\n')
+            ? $"\"{valeur.Replace("\"", "\"\"")}\""
+            : valeur;
+
+    private static string Slugifier(string texte)
+    {
+        var builder = new StringBuilder();
+        foreach (var caractere in texte.ToLowerInvariant())
+        {
+            if (char.IsLetterOrDigit(caractere)) builder.Append(caractere);
+            else if (builder.Length > 0 && builder[^1] != '-') builder.Append('-');
+        }
+
+        var resultat = builder.ToString().Trim('-');
+        return resultat.Length > 0 ? resultat : "emploi-du-temps";
     }
 }
