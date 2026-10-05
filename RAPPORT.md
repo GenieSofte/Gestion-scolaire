@@ -4715,3 +4715,35 @@ vivante (Entreprise, email, téléphone, dates, note bornée au barème), messag
 zéro échec. Zéro changement serveur : Domain.Tests/Application.Tests/Persistence.Commun.Tests/
 Infrastructure.Tests/Api.Tests/Client.Data.Tests non affectés.
 
+## 48. Audit "Nouveau stage" : résolution non déterministe de la classe d'un élève à inscriptions multi-années (2026-10-05)
+
+**Demande** : suite à §47, question ciblée — reste-t-il quelque chose à améliorer spécifiquement
+dans le flux de création (pas déjà couvert pour création+modification en §47) ?
+
+**Constat** : dans `StageViewModel.ChargerAsync` (mode création uniquement), la classe associée à
+un élève sélectionnable est déduite par `tacheInscriptions.Result.GroupBy(i => i.EleveId)
+.ToDictionary(g => g.Key, g => (g.First().ClasseId, ..., g.First().AnneeScolaireId))`.
+`ObtenirInscriptionsAsync` renvoie tout l'historique d'un élève, toutes années scolaires
+confondues (filtré uniquement par établissement — vérifié dans `ServiceInscriptionsLocal`/
+`LocalInscriptionRepository`). Rien dans le domaine n'empêche un élève d'avoir une inscription en
+filière professionnelle sur deux années scolaires différentes (la seule garde,
+`ExisteInscriptionPourAnneeAsync`, bloque uniquement une 2ᵉ inscription *dans la même année*).
+`g.First()` ne garantissant aucun ordre, le stage créé pouvait silencieusement se retrouver
+rattaché à la classe/année d'une année scolaire passée plutôt qu'à l'année en cours — aucune
+erreur, aucun avertissement. Indice supplémentaire : `tacheAnnees` (années scolaires) était déjà
+chargé dans cette méthode mais jamais utilisé — résidu d'une intention de résolution par année
+jamais câblée.
+
+**Construit, client uniquement** : `_classeParEleve` retient désormais, pour chaque élève, la
+classe de l'inscription dont l'année scolaire a la `DateFin` la plus tardive (donc la plus
+récente/active), en réutilisant les données déjà chargées par `tacheAnnees` — zéro appel réseau
+supplémentaire, correction de logique pure.
+
+**Tests** : 1 test ajouté à `StageViewModelTests`
+(`Creation_eleve_avec_inscriptions_sur_deux_annees_retient_la_classe_de_lannee_la_plus_recente`) —
+élève avec deux inscriptions (classe "2nde Pro" l'an dernier, "1ère Pro" cette année), vérifie que
+la classe retenue est celle de l'année en cours.
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` 714/715 (1 ignoré),
+zéro échec. Zéro changement serveur : autres suites non affectées.
+

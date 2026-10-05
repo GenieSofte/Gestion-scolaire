@@ -327,12 +327,22 @@ public sealed partial class StageViewModel : ModalViewModelBase<bool>
 
                 var nomsEleves = tacheEleves.Result.ToDictionary(e => e.Id, e => $"{e.Prenom} {e.Nom}");
 
+                // Un élève peut avoir des inscriptions dans plusieurs années scolaires (ex. "2nde Pro"
+                // l'an dernier, "1ère Pro" cette année) : on retient celle de l'année la plus récente
+                // (DateFin la plus tardive), jamais une inscription arbitraire.
+                var dateFinParAnnee = tacheAnnees.Result.ToDictionary(a => a.Id, a => a.DateFin);
                 _classeParEleve = tacheInscriptions.Result
                     .Where(i => classesProfessionnelles.ContainsKey(i.ClasseId))
                     .GroupBy(i => i.EleveId)
                     .ToDictionary(
                         g => g.Key,
-                        g => (g.First().ClasseId, classesProfessionnelles[g.First().ClasseId].Nom, g.First().AnneeScolaireId));
+                        g =>
+                        {
+                            var inscriptionRecente = g
+                                .OrderByDescending(i => dateFinParAnnee.GetValueOrDefault(i.AnneeScolaireId, DateTime.MinValue))
+                                .First();
+                            return (inscriptionRecente.ClasseId, classesProfessionnelles[inscriptionRecente.ClasseId].Nom, inscriptionRecente.AnneeScolaireId);
+                        });
 
                 ElevesDisponibles.Clear();
                 foreach (var eleveId in _classeParEleve.Keys.OrderBy(id => nomsEleves.GetValueOrDefault(id, "")))

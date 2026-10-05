@@ -149,6 +149,50 @@ public class StageViewModelTests
     }
 
     [Fact]
+    public async Task Creation_eleve_avec_inscriptions_sur_deux_annees_retient_la_classe_de_lannee_la_plus_recente()
+    {
+        var eleveId = Guid.NewGuid();
+        var classeAnneeDerniereId = Guid.NewGuid();
+        var classeAnneeCouranteId = Guid.NewGuid();
+        var anneeDerniereId = Guid.NewGuid();
+        var anneeCouranteId = Guid.NewGuid();
+
+        var eleves = new FakeEleves { Items = [new(eleveId, "M-01", "Awa", "Kader", Guid.NewGuid(), true)] };
+        var classes = new FakeClasses
+        {
+            Items =
+            [
+                new(classeAnneeDerniereId, "2nde Pro", Guid.NewGuid(), null, anneeDerniereId, 30, CycleApi.Lycee, TypeEnseignementApi.Professionnel, null),
+                new(classeAnneeCouranteId, "1ère Pro", Guid.NewGuid(), null, anneeCouranteId, 30, CycleApi.Lycee, TypeEnseignementApi.Professionnel, null),
+            ],
+        };
+        var enseignants = new FakeEnseignants { Items = [new(Guid.NewGuid(), "Amadou", "Ibrahim", Guid.NewGuid(), true, null, null, null, null, null)] };
+        var inscriptions = new FakeInscriptions
+        {
+            Items =
+            [
+                new(Guid.NewGuid(), eleveId, anneeDerniereId, classeAnneeDerniereId, TypeInscriptionApi.Reinscription, StatutInscriptionApi.Definitive),
+                new(Guid.NewGuid(), eleveId, anneeCouranteId, classeAnneeCouranteId, TypeInscriptionApi.Reinscription, StatutInscriptionApi.Definitive),
+            ],
+        };
+        var annees = new FakeAnnees
+        {
+            Items =
+            [
+                new(anneeDerniereId, "2024-2025", DateTime.Today.AddYears(-1).AddMonths(-3), DateTime.Today.AddYears(-1).AddMonths(6)),
+                new(anneeCouranteId, "2025-2026", DateTime.Today.AddMonths(-3), DateTime.Today.AddMonths(6)),
+            ],
+        };
+
+        var vm = new StageViewModel(eleves, classes, enseignants, inscriptions, annees, new FakeStages());
+        await AttendreChargementAsync(vm);
+
+        vm.EleveSelectionne = vm.ElevesDisponibles.Single();
+
+        Assert.Equal("1ère Pro", vm.ClasseNomAffiche);
+    }
+
+    [Fact]
     public async Task EnregistrerAsync_refuse_si_aucun_eleve_selectionne_a_la_creation()
     {
         var (_, _, _, _, profId, _, eleves, classes, enseignants, inscriptions, annees) = JeuDeDonnees();
