@@ -31,8 +31,14 @@ namespace GenieSoft.Client.ViewModels.Matieres;
 /// ModifierMatiereViewModel (le domaine/serveur/la base le traitent tous
 /// comme facultatif). Validation vivante ajoutée sur Nom/Code (bornes
 /// 100/30, alignées sur CreerMatiereValidator).
+///
+/// Revue d'équipe du 2026-10-05 (RAPPORT.md §55) : "Annuler" et le maillon
+/// "Matières" du fil d'Ariane étaient tous deux totalement inertes — aucune
+/// commande, aucune implémentation d'IDemandeNavigation. Même correctif,
+/// à l'identique, que ClassesNouveauViewModel/ElevesNouveauViewModel
+/// (RAPPORT.md §44) : les deux naviguent désormais réellement vers la liste.
 /// </summary>
-public partial class MatieresNouveauViewModel : ViewModelBase
+public partial class MatieresNouveauViewModel : ViewModelBase, IDemandeNavigation
 {
     private readonly IMatiereRepository _serviceMatieres;
 
@@ -135,5 +141,21 @@ public partial class MatieresNouveauViewModel : ViewModelBase
         {
             EstEnvoiEnCours = false;
         }
+    }
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
+
+    [RelayCommand]
+    private void Annuler()
+    {
+        if (!EstEnvoiEnCours) NavigationDemandee?.Invoke(this, "matieres");
+    }
+
+    /// <summary>Appelé par le code-behind de la vue sur Breadcrumb.MaillonClique
+    /// (le maillon "Matières", jamais le maillon courant "Nouvelle matière").</summary>
+    public void RetournerVersListe()
+    {
+        if (!EstEnvoiEnCours) NavigationDemandee?.Invoke(this, "matieres");
     }
 }

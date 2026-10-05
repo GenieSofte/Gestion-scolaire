@@ -12,7 +12,8 @@ namespace GenieSoft.Client.Tests;
 /// Couvre la revue d'équipe du 2026-10-05 (RAPPORT.md §53) : même correctif
 /// que ModifierMatiereViewModelTests — "Code" n'est plus obligatoire, et la
 /// validation devient vivante (bornes 100/30, alignées sur
-/// CreerMatiereValidator).
+/// CreerMatiereValidator). Couvre aussi RAPPORT.md §55 : "Annuler" et le
+/// maillon "Matières" du fil d'Ariane naviguent réellement vers la liste.
 /// </summary>
 public class MatieresNouveauViewModelTests
 {
@@ -77,5 +78,63 @@ public class MatieresNouveauViewModelTests
         await vm.CreerCommand.ExecuteAsync(null);
 
         Assert.Equal("ESP", fake.DerniereRequete?.Code);
+    }
+
+    [Fact]
+    public void AnnulerDemandeLaNavigationVersLaListe()
+    {
+        var vm = new MatieresNouveauViewModel(new FakeMatiereRepository());
+        string? ecranDemande = null;
+        vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
+
+        vm.AnnulerCommand.Execute(null);
+
+        Assert.Equal("matieres", ecranDemande);
+    }
+
+    [Fact]
+    public void RetournerVersListeDemandeLaNavigationVersLaListe()
+    {
+        var vm = new MatieresNouveauViewModel(new FakeMatiereRepository());
+        string? ecranDemande = null;
+        vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
+
+        vm.RetournerVersListe();
+
+        Assert.Equal("matieres", ecranDemande);
+    }
+
+    [Fact]
+    public async Task AnnulerNeNaviguePasPendantLEnvoi()
+    {
+        var fake = new FakeMatiereRepositoryLente();
+        var vm = new MatieresNouveauViewModel(fake) { Nom = "Espagnol" };
+        string? ecranDemande = null;
+        vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
+
+        var tacheCreer = vm.CreerCommand.ExecuteAsync(null);
+        vm.AnnulerCommand.Execute(null);
+
+        Assert.Null(ecranDemande);
+        fake.Debloquer();
+        await tacheCreer;
+    }
+
+    private sealed class FakeMatiereRepositoryLente : IMatiereRepository
+    {
+        private readonly TaskCompletionSource _tcs = new();
+
+        public Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct) => throw new NotSupportedException();
+
+        public async Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct)
+        {
+            await _tcs.Task;
+            return Guid.NewGuid();
+        }
+
+        public Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
+
+        public void Debloquer() => _tcs.SetResult();
     }
 }

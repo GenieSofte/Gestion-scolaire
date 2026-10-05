@@ -4981,3 +4981,30 @@ le client Avalonia tournait en parallèle sur le poste pendant ce lancement, ce 
 dégradation progressive observée en §52/§53/§54) — même sonde sans rapport avec cette modification,
 flakiness de charge machine confirmée sur trois lancements consécutifs.
 
+## 55. Audit "Nouvelle matière" : "Annuler" et le fil d'Ariane totalement inertes (2026-10-05)
+
+**Demande** : même audit équipe pluridisciplinaire, ciblé sur l'écran "Nouvelle matière"
+(`MatieresNouveauView`). Nom/Code avaient déjà reçu leur correctif de validation (§53) — un seul
+élément non fonctionnel restait sur cet écran :
+
+- **"Annuler" totalement inerte** : aucun `Command`, le code le disait lui-même ("inerte, navigation
+  réelle différée").
+- **Maillon "Matières" du fil d'Ariane, lui aussi inerte** : aucune navigation au clic.
+
+Exactement le même gap déjà identifié et corrigé sur Classes/Élèves (RAPPORT.md §44) — jamais
+appliqué à Matières jusqu'ici.
+
+**Construit** : même patron réutilisé à l'identique (aucune décision de design nouvelle) —
+`MatieresNouveauViewModel` implémente désormais `IDemandeNavigation` ; `AnnulerCommand` et
+`RetournerVersListe()` (appelée par le fil d'Ariane) naviguent tous les deux vers `"matieres"`,
+désactivés pendant `EstEnvoiEnCours` pour ne jamais interrompre un enregistrement en cours. Code-
+behind : relais de `Breadcrumb.MaillonClique` vers `RetournerVersListe()`, même séparation que
+`ClassesNouveauView.axaml.cs`.
+
+**Tests** : 3 tests ajoutés à `MatieresNouveauViewModelTests` ("Annuler" demande la navigation,
+`RetournerVersListe()` idem, "Annuler" n'a aucun effet pendant un envoi en cours).
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Client.Tests` — 743 réussis, 1 ignoré,
+0 échec (la sonde `PerformanceListeTests` flaky des §52/§53/§54 est passée cette fois, confirmant
+qu'elle est sensible à la charge de la machine, pas à ce code).
+

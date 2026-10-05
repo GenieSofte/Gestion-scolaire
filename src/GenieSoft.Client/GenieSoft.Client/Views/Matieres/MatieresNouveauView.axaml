@@ -39,9 +39,9 @@
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Grid.Column="0" Classes="small" Text="{Binding StatutFormulaire}" VerticalAlignment="Center" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-          <!-- "Annuler" (:129) cible matieres.html : inerte, navigation
-               réelle différée. -->
-          <Button Classes="ghost" Content="Annuler" IsEnabled="{Binding !EstEnvoiEnCours}" />
+          <!-- "Annuler" (2026-10-05, §55) : navigation réelle vers la liste,
+               même patron que ClassesNouveauView/ElevesNouveauView. -->
+          <Button Classes="ghost" Content="Annuler" Command="{Binding AnnulerCommand}" IsEnabled="{Binding !EstEnvoiEnCours}" />
           <Button Classes="primary" Content="Créer la matière" Command="{Binding CreerCommand}"
                   IsEnabled="{Binding !EstEnvoiEnCours}" />
         </StackPanel>
@@ -58,8 +58,9 @@
         </Border.Padding>
         <StackPanel Spacing="{DynamicResource Space4}">
 
-          <!-- .breadcrumb (:79-83). -->
-          <controls:Breadcrumb Items="{Binding FilAriane}" />
+          <!-- .breadcrumb (:79-83). x:Name (2026-10-05, §55) : relais de
+               MaillonClique vers RetournerVersListe, voir le code-behind. -->
+          <controls:Breadcrumb x:Name="FilArianeControle" Items="{Binding FilAriane}" />
 
           <!-- .page-header (:85-90) : ici seulement le texte, aucune action
                (le HTML n'en pose pas non plus sur cet écran). -->
