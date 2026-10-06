@@ -50,6 +50,7 @@ public sealed class GenieSoftDbContext : DbContext
     public DbSet<HistoriqueStatutEleve> HistoriquesStatutsEleves => Set<HistoriqueStatutEleve>();
     public DbSet<MotifAbsence> MotifsAbsence => Set<MotifAbsence>();
     public DbSet<Presence> Presences => Set<Presence>();
+    public DbSet<HistoriquePresence> HistoriquesPresence => Set<HistoriquePresence>();
     public DbSet<AutorisationSortie> AutorisationsSortie => Set<AutorisationSortie>();
     public DbSet<AlerteAbsence> AlertesAbsence => Set<AlerteAbsence>();
     public DbSet<TypeIncident> TypesIncident => Set<TypeIncident>();

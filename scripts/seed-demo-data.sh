@@ -3,8 +3,12 @@
 # via les endpoints Api réels (aucune écriture SQL directe, aucun fichier de
 # code applicatif touché) — pour pouvoir juger TOUS les écrans câblés
 # (Élèves, Classes, Enseignants, Matières, Emploi du temps, Stages, Notes &
-# bulletins, Présences, Finances, Examens nationaux, Utilisateurs) avec
-# pagination, tri, filtres et défilement réels, plutôt que sur une base vide.
+# bulletins, Présences, Finances, Documents élève, Examens nationaux,
+# Statistiques, Tableau de bord, Utilisateurs) avec pagination, tri, filtres
+# et défilement réels, plutôt que sur une base vide. Statistiques et Tableau
+# de bord n'ont pas de section dédiée : ils recalculent tout en direct à
+# partir des autres modules déjà peuplés ci-dessous (Élèves/Classes/
+# Inscriptions/Sessions d'examen/Présences/Finances).
 #
 # Prérequis : PostgreSQL + Api déjà lancés, un établissement déjà amorcé
 # (voir COLLABORATEUR-DEMARRAGE.md section 2). Un index unique
@@ -20,8 +24,10 @@
 # Ordre de grandeur d'un lancement complet : 2 années scolaires, ~42
 # élèves→classes, 50 enseignants, 400 élèves, ~406 inscriptions, ~180
 # affectations, ~350 créneaux EDT, ~540 évaluations + leurs notes en lot,
-# 250 échéanciers + paiements, 2 sessions d'examen, ~300 stages. Plusieurs
-# milliers d'appels Api séquentiels : compter 5 à 10 minutes.
+# bulletins générés pour chaque classe notée × 3 périodes (+ publication du
+# 1er trimestre), 250 échéanciers + paiements, 2 sessions d'examen, ~300
+# stages, 2000 documents élève (5 types × 400 élèves). Plusieurs milliers
+# d'appels Api séquentiels : compter 10 à 15 minutes.
 #
 # 2026-10-05 : met aussi en place 3 scénarios précis pour vérifier les
 # correctifs client de la séance "Gestion des stages" (voir le résumé
@@ -174,10 +180,19 @@ cycle_code() {
   esac
 }
 creer_niveau_et_classes() {
-  local nom="$1" cycle="$2" nb="$3"
-  local cycle_num niveau_id
+  local nom="$1" cycle="$2" nb="$3" type_examen="${4:-}"
+  local cycle_num niveau_id corps_niveau
   cycle_num=$(cycle_code "$cycle")
-  niveau_id=$(post_id /api/niveaux-classes "{\"nom\":\"$nom\",\"cycle\":$cycle_num}")
+  corps_niveau="{\"nom\":\"$nom\",\"cycle\":$cycle_num}"
+  # TypeExamen{Bepc=0,Baccalaureat=1,...} — associe le niveau à l'examen
+  # national qu'il prépare (RAPPORT.md §59) : depuis ce chantier,
+  # CreerSessionExamenHandler refuse toute classe dont le niveau n'est pas
+  # associé au type d'examen de la session (sinon "n'est pas associée à
+  # l'examen …"), donc "3ème"/"Terminale" doivent porter cette association
+  # pour que la section "Sessions d'examen" plus bas puisse encore créer les
+  # sessions BEPC/Baccalauréat.
+  [ -n "$type_examen" ] && corps_niveau="{\"nom\":\"$nom\",\"cycle\":$cycle_num,\"typeExamenAssocie\":$type_examen}"
+  niveau_id=$(post_id /api/niveaux-classes "$corps_niveau")
   local lettres=(A B C D E)
   for ((i = 0; i < nb; i++)); do
     local lettre="${lettres[$i]}"
@@ -199,14 +214,14 @@ creer_niveau_et_classes "5ème" College 3
 creer_niveau_et_classes "4ème" College 2
 
 avant=${#CLASSE_IDS[@]}
-creer_niveau_et_classes "3ème" College 2
+creer_niveau_et_classes "3ème" College 2 0   # 0 = TypeExamen.Bepc
 CLASSE_IDS_3EME=("${CLASSE_IDS[@]:$avant}")
 
 creer_niveau_et_classes "2nde" Lycee 2
 creer_niveau_et_classes "1ère" Lycee 2
 
 avant=${#CLASSE_IDS[@]}
-creer_niveau_et_classes "Terminale" Lycee 2
+creer_niveau_et_classes "Terminale" Lycee 2 1   # 1 = TypeExamen.Baccalaureat
 CLASSE_IDS_TERMINALE=("${CLASSE_IDS[@]:$avant}")
 
 echo "  Total classes générales créées: ${#CLASSE_IDS[@]}"
@@ -480,6 +495,42 @@ for cid in "${CLASSE_IDS[@]}"; do
 done
 echo "  $nb_evals évaluations créées, notées (en lot) et validées."
 
+echo "== Synthèses de période + Bulletins (3 périodes, toutes les classes notées) =="
+# GenererBulletinsHandler exige des synthèses de période déjà générées (sinon
+# ErreurValidationException "Générez-les d'abord") — on les génère donc
+# d'abord pour chaque classe×période, avant d'appeler /api/bulletins/generer.
+# Seules les classes ayant reçu des évaluations ci-dessus (même garde que la
+# boucle précédente : élèves ET affectations) ont des notes à synthétiser.
+nb_classes_bulletins=0
+for cid in "${CLASSE_IDS[@]}"; do
+  affectations="${AFFECTATIONS_PAR_CLASSE[$cid]:-}"
+  eleves_classe="${INSCRITS_PAR_CLASSE[$cid]:-}"
+  if [ -z "$eleves_classe" ] || [ -z "$affectations" ]; then
+    continue
+  fi
+  nb_classes_bulletins=$((nb_classes_bulletins + 1))
+  for periode_id in "${PERIODE_IDS[@]}"; do
+    post_silencieux /api/syntheses-periode/generer "{\"classeId\":\"$cid\",\"periodeId\":\"$periode_id\"}"
+    post_silencieux /api/bulletins/generer "{\"classeId\":\"$cid\",\"periodeId\":\"$periode_id\"}"
+  done
+  (( nb_classes_bulletins % 5 == 0 )) && echo "  ...$nb_classes_bulletins classes (synthèses + bulletins générés)"
+done
+echo "  Synthèses + bulletins générés pour $nb_classes_bulletins classes × 3 périodes."
+
+echo "== Publication des bulletins du 1er trimestre (~80%, le reste reste \"Généré\" pour tester Publier) =="
+nb_publies=0
+nb_bulletins_t1=0
+for id in $(curl -s "$API/api/bulletins?periodeId=$PERIODE1_ID" -H "Authorization: Bearer $TOKEN" | jq -r '.[].id'); do
+  nb_bulletins_t1=$((nb_bulletins_t1 + 1))
+  if ((RANDOM % 10 < 8)); then
+    decision="Admis en classe supérieure"
+    ((RANDOM % 4 == 0)) && decision="Passage conditionnel"
+    post_silencieux "/api/bulletins/$id/publier" "{\"commentaireDirection\":\"Ensemble satisfaisant, poursuivre les efforts.\",\"decision\":\"$decision\"}"
+    nb_publies=$((nb_publies + 1))
+  fi
+done
+echo "  $nb_publies/$nb_bulletins_t1 bulletin(s) du 1er trimestre publiés (2e/3e trimestre laissés \"Généré\")."
+
 echo "== Finances : types de frais, périodes, modes de paiement, grille tarifaire =="
 TF_SCOL=$(post_id /api/types-frais '{"nom":"Scolarité","code":"SCOL","obligatoire":true,"recurrent":true,"montantDefaut":null}')
 TF_CANT=$(post_id /api/types-frais '{"nom":"Cantine","code":"CANT","obligatoire":false,"recurrent":true,"montantDefaut":null}')
@@ -634,6 +685,36 @@ if [ -n "${TUTEUR_PREMIER_STAGE:-}" ]; then
   echo "  Tuteur $TUTEUR_PREMIER_STAGE désactivé — ouvrez \"Modifier\" sur son premier stage pour vérifier le §50."
 fi
 
+echo "== Types de document (5) =="
+TD_NAISSANCE=$(post_id /api/types-document '{"nom":"Acte de naissance","obligatoire":true}')
+TD_MEDICAL=$(post_id /api/types-document '{"nom":"Certificat médical","obligatoire":true}')
+TD_PHOTO=$(post_id /api/types-document "{\"nom\":\"Photo d'identité\",\"obligatoire\":true}")
+TD_SCOLARITE=$(post_id /api/types-document '{"nom":"Certificat de scolarité précédente","obligatoire":false}')
+TD_CASIER=$(post_id /api/types-document '{"nom":"Extrait de casier judiciaire","obligatoire":false}')
+TYPES_DOCUMENT_IDS=("$TD_NAISSANCE" "$TD_MEDICAL" "$TD_PHOTO" "$TD_SCOLARITE" "$TD_CASIER")
+NOMS_FICHIERS_DOCUMENT=("acte-naissance" "certificat-medical" "photo-identite" "certificat-scolarite" "extrait-casier")
+echo "  5 types de document créés."
+
+echo "== Documents élève (5 types × 400 élèves, ~82% fournis) =="
+nb_documents=0
+nb_documents_fournis=0
+for i in "${!ELEVE_IDS[@]}"; do
+  eid="${ELEVE_IDS[$i]}"
+  for ti in "${!TYPES_DOCUMENT_IDS[@]}"; do
+    td="${TYPES_DOCUMENT_IDS[$ti]}"
+    if ((RANDOM % 100 < 82)); then
+      chemin="documents/eleve-$((i + 1))/${NOMS_FICHIERS_DOCUMENT[$ti]}.pdf"
+      post_id /api/documents-eleve "{\"eleveId\":\"$eid\",\"typeDocumentId\":\"$td\",\"fourni\":true,\"cheminFichier\":\"$chemin\"}" >/dev/null
+      nb_documents_fournis=$((nb_documents_fournis + 1))
+    else
+      post_id /api/documents-eleve "{\"eleveId\":\"$eid\",\"typeDocumentId\":\"$td\",\"fourni\":false,\"cheminFichier\":null}" >/dev/null
+    fi
+    nb_documents=$((nb_documents + 1))
+  done
+  (( (i + 1) % 50 == 0 )) && echo "  ...$((i + 1)) élèves ($nb_documents documents)"
+done
+echo "  $nb_documents documents créés ($nb_documents_fournis fournis)."
+
 echo ""
 echo "== Terminé =="
 echo "Années scolaires:  $(curl -s "$API/api/annees-scolaires" -H "Authorization: Bearer $TOKEN" | jq 'length')"
@@ -647,10 +728,12 @@ echo "Affectations:      $(curl -s "$API/api/affectations-enseignants" -H "Autho
 echo "Créneaux EDT:      $(curl -s "$API/api/creneaux-edt" -H "Authorization: Bearer $TOKEN" | jq 'length')"
 echo "Évaluations:       $(curl -s "$API/api/evaluations" -H "Authorization: Bearer $TOKEN" | jq 'length')"
 echo "Notes:             $(curl -s "$API/api/notes" -H "Authorization: Bearer $TOKEN" | jq 'length')"
+echo "Bulletins:         $nb_classes_bulletins classe(s) × 3 périodes générées, $nb_publies/$nb_bulletins_t1 publiés (1er trimestre)"
 echo "Échéanciers:       $(curl -s "$API/api/echeanciers" -H "Authorization: Bearer $TOKEN" | jq 'length')"
 echo "Paiements:         $(curl -s "$API/api/paiements" -H "Authorization: Bearer $TOKEN" | jq 'length')"
 echo "Sessions d'examen: $(curl -s "$API/api/sessions-examen" -H "Authorization: Bearer $TOKEN" | jq 'length')"
 echo "Stages:            $(curl -s "$API/api/stages" -H "Authorization: Bearer $TOKEN" | jq 'length')"
+echo "Documents élève:   $(curl -s "$API/api/documents-eleve" -H "Authorization: Bearer $TOKEN" | jq 'length')"
 echo "Utilisateurs:      $(curl -s "$API/api/utilisateurs" -H "Authorization: Bearer $TOKEN" | jq 'length')"
 echo ""
 echo "Scénarios de test spécifiques câblés par ce script :"

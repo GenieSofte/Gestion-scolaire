@@ -15,4 +15,7 @@ public interface IPresenceRepository
     Task<Guid> CreerPresenceAsync(CreerPresenceApiRequest requete, CancellationToken ct);
     Task ModifierPresenceAsync(Guid id, ModifierPresenceApiRequest requete, CancellationToken ct);
     Task JustifierAsync(Guid id, JustifierPresenceApiRequest requete, CancellationToken ct);
+
+    /// <summary>Historique (créations/modifications/justifications) d'une présence, le plus récent d'abord.</summary>
+    Task<IReadOnlyList<HistoriquePresenceApiDto>> ObtenirHistoriqueAsync(Guid presenceId, CancellationToken ct);
 }

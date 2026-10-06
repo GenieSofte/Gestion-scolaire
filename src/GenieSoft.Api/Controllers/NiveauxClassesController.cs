@@ -44,7 +44,7 @@ public sealed class NiveauxClassesController : ControllerBase
     [RequierPermission("niveau_classe.creer")]
     public async Task<ActionResult<Guid>> Creer(CreerNiveauClasseRequeteApi requete, CancellationToken ct)
     {
-        var commande = new CreerNiveauClasseCommand(_utilisateurCourant.EtablissementId!.Value, requete.Nom, requete.Cycle);
+        var commande = new CreerNiveauClasseCommand(_utilisateurCourant.EtablissementId!.Value, requete.Nom, requete.Cycle, requete.TypeExamenAssocie);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
@@ -57,7 +57,7 @@ public sealed class NiveauxClassesController : ControllerBase
     [RequierPermission("niveau_classe.modifier")]
     public async Task<IActionResult> Modifier(Guid id, ModifierNiveauClasseRequeteApi requete, CancellationToken ct)
     {
-        var commande = new ModifierNiveauClasseCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Nom);
+        var commande = new ModifierNiveauClasseCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Nom, requete.TypeExamenAssocie);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
@@ -78,8 +78,10 @@ public sealed class NiveauxClassesController : ControllerBase
 /// <summary>Corps de la requête pour créer un nouveau niveau de classe.</summary>
 /// <param name="Nom">Nom du niveau de classe (ex. "6ème", "5ème", "4ème", "3ème").</param>
 /// <param name="Cycle">Cycle auquel appartient ce niveau de classe.</param>
-public sealed record CreerNiveauClasseRequeteApi(string Nom, Cycle Cycle);
+/// <param name="TypeExamenAssocie">Examen national préparé par ce niveau, le cas échéant (ex. "3ème" → Bepc).</param>
+public sealed record CreerNiveauClasseRequeteApi(string Nom, Cycle Cycle, TypeExamen? TypeExamenAssocie = null);
 
 /// <summary>Corps de la requête pour renommer un niveau de classe existant.</summary>
 /// <param name="Nom">Nouveau nom du niveau de classe.</param>
-public sealed record ModifierNiveauClasseRequeteApi(string Nom);
+/// <param name="TypeExamenAssocie">Examen national préparé par ce niveau, le cas échéant.</param>
+public sealed record ModifierNiveauClasseRequeteApi(string Nom, TypeExamen? TypeExamenAssocie = null);

@@ -5,15 +5,20 @@
              xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              x:Class="GenieSoft.Client.Views.Modals.NouvelleSessionExamenView"
              x:DataType="vm:NouvelleSessionExamenViewModel">
-  <!-- Modale "Créer la session" (2026-09-21, ExamensView), même gabarit que
-       NouvelleEvaluationView : ModalWLg (640). Le choix des classes reste un
-       geste humain (voir le commentaire de tête du ViewModel) : une simple
-       liste à cocher, pas de présélection devinée. -->
+  <!-- Modale "Créer la session" (2026-09-21, ExamensView ; dynamisée le
+       2026-10-06, audit §59), même gabarit que NouvelleEvaluationView :
+       MaxWidth ModalWLg (640) plutôt qu'une largeur fixe, pour rester
+       utilisable sur une fenêtre étroite. Le choix PARMI les classes
+       proposées reste un geste humain (voir le commentaire de tête du
+       ViewModel) : une simple liste à cocher, pas de présélection devinée —
+       mais la liste elle-même est désormais bornée au niveau associé à cet
+       examen, plus toutes les classes de l'année. -->
   <Border Background="{DynamicResource SurfaceRaisedBrush}"
           CornerRadius="{DynamicResource RadiusFloat}"
           BoxShadow="{DynamicResource ShadowModal}"
-          Width="{DynamicResource ModalWLg}"
-          HorizontalAlignment="Center"
+          MaxWidth="{DynamicResource ModalWLg}"
+          HorizontalAlignment="Stretch"
+          Margin="24"
           VerticalAlignment="Center">
     <Border.Padding>
       <Binding RelativeSource="{RelativeSource Self}"
@@ -37,7 +42,17 @@
         </TextBlock.Margin>
       </TextBlock>
 
-      <controls:Field Label="Classes" Error="{Binding Erreur}" IsRequired="True">
+      <TextBlock Classes="xs" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap"
+                 IsVisible="{Binding !Classes.Count}"
+                 Text="Aucun niveau n'est associé à cet examen — configurez-le dans Paramètres → Académique avant de créer la session.">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <controls:Field Label="Classes" Error="{Binding Erreur}" IsRequired="True" IsVisible="{Binding !!Classes.Count}">
         <Border Background="{DynamicResource SurfaceBrush}"
                 BorderBrush="{DynamicResource LineBrush}"
                 BorderThickness="1"

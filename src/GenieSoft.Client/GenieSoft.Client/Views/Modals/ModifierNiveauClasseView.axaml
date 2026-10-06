@@ -35,6 +35,22 @@
         <TextBox Text="{Binding Nom}" />
       </controls:Field>
 
+      <controls:Field Label="Examen national associé"
+                       Help="Détermine quelles classes de ce niveau pourront être cochées à la création d'une session d'examen.">
+        <controls:Field.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space4" />
+        </controls:Field.Margin>
+        <ComboBox ItemsSource="{Binding OptionsExamen}" SelectedItem="{Binding OptionExamenSelectionnee}" HorizontalAlignment="Stretch">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding Libelle}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </controls:Field>
+
       <controls:Banner Classes="danger"
                         IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
                         Icon="{DynamicResource IconAlertCircle}"

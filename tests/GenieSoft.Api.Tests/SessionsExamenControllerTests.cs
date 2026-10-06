@@ -41,7 +41,11 @@ public class SessionsExamenControllerTests
         return client;
     }
 
-    private async Task<(Guid EleveId, Guid ClasseId, Guid AnneeScolaireId)> CreerEleveClasseEtInscriptionAsync(HttpClient client, string suffixe)
+    /// <summary>Audit §59 : le niveau de la classe créée doit désormais être
+    /// associé au même type d'examen que celui utilisé par l'appelant pour
+    /// créer sa session (CreerSessionExamenHandler revérifie ce lien côté
+    /// serveur) — sinon la création de session serait refusée avec 400.</summary>
+    private async Task<(Guid EleveId, Guid ClasseId, Guid AnneeScolaireId)> CreerEleveClasseEtInscriptionAsync(HttpClient client, string suffixe, TypeExamen typeExamenAssocie)
     {
         var reponseStatutEleve = await client.PostAsJsonAsync("/api/statuts-eleves", new CreerStatutEleveRequeteApi($"INSCRIT-{suffixe}", "Inscrit"));
         reponseStatutEleve.EnsureSuccessStatusCode();
@@ -52,7 +56,7 @@ public class SessionsExamenControllerTests
         reponseEleve.EnsureSuccessStatusCode();
         var eleveId = await reponseEleve.Content.ReadFromJsonAsync<Guid>();
 
-        var reponseNiveau = await client.PostAsJsonAsync("/api/niveaux-classes", new CreerNiveauClasseRequeteApi($"3e-{suffixe}", Cycle.College));
+        var reponseNiveau = await client.PostAsJsonAsync("/api/niveaux-classes", new CreerNiveauClasseRequeteApi($"3e-{suffixe}", Cycle.College, typeExamenAssocie));
         reponseNiveau.EnsureSuccessStatusCode();
         var niveauClasseId = await reponseNiveau.Content.ReadFromJsonAsync<Guid>();
 
@@ -77,7 +81,7 @@ public class SessionsExamenControllerTests
     public async Task ParcoursComplet_creer_exporter_convoquer_enregistrer_resultat_reflete_letat_final()
     {
         var client = await ObtenirClientAuthentifieAsync("sessionsexamen");
-        var (eleveId, classeId, anneeScolaireId) = await CreerEleveClasseEtInscriptionAsync(client, "sessionsexamen");
+        var (eleveId, classeId, anneeScolaireId) = await CreerEleveClasseEtInscriptionAsync(client, "sessionsexamen", TypeExamen.Bepc);
 
         var creation = await client.PostAsJsonAsync("/api/sessions-examen", new CreerSessionExamenRequeteApi(
             TypeExamen.Bepc, anneeScolaireId, [classeId]));
@@ -113,7 +117,7 @@ public class SessionsExamenControllerTests
     public async Task EnregistrerResultat_refuse_avant_que_les_candidats_soient_convoques()
     {
         var client = await ObtenirClientAuthentifieAsync("sessionsexamenrefus");
-        var (_, classeId, anneeScolaireId) = await CreerEleveClasseEtInscriptionAsync(client, "sessionsexamenrefus");
+        var (_, classeId, anneeScolaireId) = await CreerEleveClasseEtInscriptionAsync(client, "sessionsexamenrefus", TypeExamen.Baccalaureat);
 
         var creation = await client.PostAsJsonAsync("/api/sessions-examen", new CreerSessionExamenRequeteApi(
             TypeExamen.Baccalaureat, anneeScolaireId, [classeId]));

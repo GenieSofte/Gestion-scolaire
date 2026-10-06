@@ -746,7 +746,7 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="services:NiveauClasseApiDto">
                         <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="{DynamicResource RadiusPill}">
-                          <controls:Badge Classes="neutral" Content="{Binding Nom}" />
+                          <controls:Badge Classes="neutral" Content="{Binding LibelleAffiche}" />
                           <Button.Flyout>
                             <Flyout>
                               <StackPanel>
@@ -783,7 +783,7 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="services:NiveauClasseApiDto">
                         <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="{DynamicResource RadiusPill}">
-                          <controls:Badge Classes="neutral" Content="{Binding Nom}" />
+                          <controls:Badge Classes="neutral" Content="{Binding LibelleAffiche}" />
                           <Button.Flyout>
                             <Flyout>
                               <StackPanel>
@@ -820,7 +820,7 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="services:NiveauClasseApiDto">
                         <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="{DynamicResource RadiusPill}">
-                          <controls:Badge Classes="neutral" Content="{Binding Nom}" />
+                          <controls:Badge Classes="neutral" Content="{Binding LibelleAffiche}" />
                           <Button.Flyout>
                             <Flyout>
                               <StackPanel>

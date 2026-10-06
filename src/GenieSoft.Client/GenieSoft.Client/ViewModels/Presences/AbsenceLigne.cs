@@ -1,4 +1,5 @@
 using System;
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GenieSoft.Client.Services;
 
@@ -40,14 +41,32 @@ public partial class AbsenceLigne : ObservableObject
     public string Nom { get; }
     public string Initiales { get; }
     public string Matricule { get; }
+    public Guid ClasseId { get; }
     public string Classe { get; }
     public DateTime DateAbsence { get; }
     public string Date { get; }
     public StatutPresenceApi Type { get; }
     public string? MotifLibelle { get; }
 
+    /// <summary>Le cours (Matiere) de cette présence, optionnel (2026-10-05, §58) —
+    /// voir le commentaire de tête de PresencesViewModel.</summary>
+    public Guid? MatiereId { get; }
+    public string? CoursLibelle { get; }
+
     [ObservableProperty]
     public partial StatutJustificationApi Justification { get; set; }
+
+    /// <summary>Historique (créations/modifications/justifications) de cette
+    /// présence, chargé paresseusement par PresencesViewModel.BasculerHistorique
+    /// la première fois que cette ligne est dépliée (2026-10-05, §58) — vide
+    /// tant que l'utilisateur n'a jamais demandé à le voir.</summary>
+    public ObservableCollection<string> LignesHistorique { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HistoriqueVisible { get; set; }
+
+    [ObservableProperty]
+    public partial bool HistoriqueEnChargement { get; set; }
 
     public string TypeLibelle => Type switch
     {
@@ -74,20 +93,24 @@ public partial class AbsenceLigne : ObservableObject
     public partial bool EstSelectionne { get; set; }
 
     public AbsenceLigne(
-        Guid presenceId, EleveApiDto eleve, string nom, string initiales, string matricule, string classe,
-        DateTime dateAbsence, string date, StatutPresenceApi type, StatutJustificationApi justification, string? motifLibelle)
+        Guid presenceId, EleveApiDto eleve, string nom, string initiales, string matricule, Guid classeId, string classe,
+        DateTime dateAbsence, string date, StatutPresenceApi type, StatutJustificationApi justification, string? motifLibelle,
+        Guid? matiereId = null, string? coursLibelle = null)
     {
         PresenceId = presenceId;
         Eleve = eleve;
         Nom = nom;
         Initiales = initiales;
         Matricule = matricule;
+        ClasseId = classeId;
         Classe = classe;
         DateAbsence = dateAbsence;
         Date = date;
         Type = type;
         Justification = justification;
         MotifLibelle = motifLibelle;
+        MatiereId = matiereId;
+        CoursLibelle = coursLibelle;
     }
 
     partial void OnJustificationChanged(StatutJustificationApi value)

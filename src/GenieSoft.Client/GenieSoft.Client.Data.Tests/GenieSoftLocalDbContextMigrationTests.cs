@@ -1,5 +1,8 @@
 using GenieSoft.Domain.Entities;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace GenieSoft.Client.Data.Tests;
@@ -34,6 +37,33 @@ public class GenieSoftLocalDbContextMigrationTests
         cmd.ExecuteNonQuery();
     }
 
+    /// <summary>Pose EXACTEMENT le schéma d'InitialCreate (son Up(), rien de plus,
+    /// rien de la table __EFMigrationsHistory) — contrairement à
+    /// contexte.Database.EnsureCreated(), qui reflète le modèle COURANT (donc,
+    /// depuis le 2026-10-05 §58, déjà matiere_id/historique_presence en plus).
+    /// EnsureCreated() simule mal un vrai poste ancien : son .db a été bâti par
+    /// l'application alors installée, jamais par des colonnes qui n'existaient
+    /// pas encore au moment où elle tournait. Sans ce correctif, les 3 tests
+    /// "base ancienne" ci-dessous plantaient avec "duplicate column name:
+    /// matiere_id" dès l'ajout de la première migration après InitialCreate —
+    /// la leur, pas une vraie régression produit (MigrerOuCreer ne construit
+    /// jamais lui-même une base via EnsureCreated()).</summary>
+    private static void CreerSchemaInitialCreate(string chemin)
+    {
+        using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+        var fournisseur = ((IInfrastructure<IServiceProvider>)contexte).Instance;
+        var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
+        var migrationInitialeId = migrations.Migrations.Keys.Single(id => id.EndsWith("_InitialCreate", StringComparison.Ordinal));
+        var migration = migrations.CreateMigration(migrations.Migrations[migrationInitialeId], contexte.Database.ProviderName!);
+        var generateur = fournisseur.GetRequiredService<IMigrationsSqlGenerator>();
+        var modeleFinalise = fournisseur.GetRequiredService<IModelRuntimeInitializer>().Initialize(migration.TargetModel);
+
+        foreach (var commande in generateur.Generate(migration.UpOperations, modeleFinalise))
+        {
+            ExecuterBrut(chemin, commande.CommandText);
+        }
+    }
+
     private static T Scalaire<T>(string chemin, string sql)
     {
         using var cx = new SqliteConnection($"Data Source={chemin}");
@@ -63,7 +93,9 @@ public class GenieSoftLocalDbContextMigrationTests
             Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
             Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            // 3 = InitialCreate + AjoutCoursEtHistoriquePresence (§58) + AjoutTypeExamenAssocieNiveauClasse (§59)
+            // — ce nombre suit le total de migrations existantes, à remonter à chaque nouvelle migration.
+            Assert.Equal(3, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -78,9 +110,9 @@ public class GenieSoftLocalDbContextMigrationTests
         var chemin = CheminTemporaire();
         try
         {
+            CreerSchemaInitialCreate(chemin);
             using (var contexteCreation = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
             {
-                contexteCreation.Database.EnsureCreated();
                 MigrationsLocales.Appliquer(contexteCreation);
             }
 
@@ -91,7 +123,7 @@ public class GenieSoftLocalDbContextMigrationTests
 
             Assert.Null(ex);
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(3, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -101,13 +133,16 @@ public class GenieSoftLocalDbContextMigrationTests
     /// quarantaine de l'Étape 1, ni compte_comme_actif de l'Étape 8) :
     /// MigrerOuCreer doit encore la rattraper via MigrationsLocales avant de
     /// poser le pont, pas supposer qu'elle est déjà à jour simplement parce
-    /// qu'elle a des tables. "eleve"/"statut_eleve" existent déjà dans leur
-    /// forme la plus ancienne (comme sur un vrai poste : ces deux tables
-    /// n'ont jamais manqué entièrement, seulement certaines colonnes
-    /// récentes), contrairement à "stage" ou "etablissement" (rejointes
-    /// bien plus tard, elles peuvent manquer entièrement sur une base très
-    /// ancienne — hors périmètre de ce test, déjà couvert par
-    /// MigrationsLocalesTests).</summary>
+    /// qu'elle a des tables. "eleve"/"statut_eleve"/"niveau_classe" existent
+    /// déjà dans leur forme la plus ancienne (comme sur un vrai poste : ces
+    /// tables n'ont jamais manqué entièrement, seulement certaines colonnes
+    /// récentes — "niveau_classe" sans type_examen_associe, §59, exactement
+    /// comme "presence" sans matiere_id, §58, ajoutée au fixture pour la
+    /// même raison : la migration réelle qui suit, pas MigrationsLocales,
+    /// doit trouver la table pour pouvoir y ajouter sa colonne), contrairement
+    /// à "stage" ou "etablissement" (rejointes bien plus tard, elles peuvent
+    /// manquer entièrement sur une base très ancienne — hors périmètre de ce
+    /// test, déjà couvert par MigrationsLocalesTests).</summary>
     [Fact]
     public void Fichier_ancien_en_retard_est_rattrape_puis_adopte()
     {
@@ -136,6 +171,29 @@ public class GenieSoftLocalDbContextMigrationTests
                     "eleve_id" TEXT NOT NULL PRIMARY KEY,
                     "statut_eleve_id" TEXT NOT NULL
                 );
+                CREATE TABLE "presence" (
+                    "presence_id" TEXT NOT NULL PRIMARY KEY,
+                    "etablissement_id" TEXT NOT NULL,
+                    "eleve_id" TEXT NOT NULL,
+                    "classe_id" TEXT NOT NULL,
+                    "date" TEXT NOT NULL,
+                    "statut" TEXT NOT NULL,
+                    "motif_absence_id" TEXT NULL,
+                    "justification_statut" TEXT NULL,
+                    "enregistre_par" TEXT NULL,
+                    "date_creation" TEXT NOT NULL,
+                    "date_modification" TEXT NULL,
+                    "est_supprime" INTEGER NOT NULL,
+                    "supprime_le" TEXT NULL,
+                    "supprime_par_id" TEXT NULL,
+                    "horodatages_champs" TEXT NOT NULL
+                );
+                CREATE TABLE "niveau_classe" (
+                    "niveau_classe_id" TEXT NOT NULL PRIMARY KEY,
+                    "etablissement_id" TEXT NOT NULL,
+                    "nom" TEXT NOT NULL,
+                    "cycle" TEXT NOT NULL
+                );
                 """);
 
             using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
@@ -145,6 +203,7 @@ public class GenieSoftLocalDbContextMigrationTests
             Assert.Equal(1, CompterColonne(chemin, "changement_sortant", "NbTentatives"));
             Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
             Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
+            Assert.Equal(1, CompterColonne(chemin, "niveau_classe", "type_examen_associe"));
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
@@ -163,7 +222,7 @@ public class GenieSoftLocalDbContextMigrationTests
             var ex = Record.Exception(() => GenieSoftLocalDbContext.MigrerOuCreer(contexte2));
 
             Assert.Null(ex);
-            Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(3, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -183,9 +242,9 @@ public class GenieSoftLocalDbContextMigrationTests
             var chemin = CheminTemporaire();
             try
             {
+                CreerSchemaInitialCreate(chemin);
                 using (var contexteCreation = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
                 {
-                    contexteCreation.Database.EnsureCreated();
                     MigrationsLocales.Appliquer(contexteCreation);
                 }
 
@@ -209,7 +268,7 @@ public class GenieSoftLocalDbContextMigrationTests
                 }
 
                 Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-                Assert.Equal(1, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+                Assert.Equal(3, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
             }
             finally { Nettoyer(chemin); }
         }
@@ -224,9 +283,9 @@ public class GenieSoftLocalDbContextMigrationTests
         var chemin = CheminTemporaire();
         try
         {
+            CreerSchemaInitialCreate(chemin);
             using (var contexteCreation = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)))
             {
-                contexteCreation.Database.EnsureCreated();
                 MigrationsLocales.Appliquer(contexteCreation);
             }
 

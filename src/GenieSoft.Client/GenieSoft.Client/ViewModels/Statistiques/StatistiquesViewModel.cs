@@ -73,6 +73,7 @@ public partial class StatistiquesViewModel : ViewModelBase
     private IReadOnlyList<InscriptionApiDto> _inscriptions = [];
     private IReadOnlyList<SessionExamenApiDto> _sessions = [];
     private readonly Dictionary<Guid, IReadOnlyList<CandidatExamenApiDto>> _candidatsParSession = [];
+    private readonly HashSet<Guid> _sessionsEnEchec = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
@@ -159,14 +160,43 @@ public partial class StatistiquesViewModel : ViewModelBase
     // ---------- Résultats d'examens (remplace la courbe pluriannuelle) ----------
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BepcVide))]
     public partial bool BepcDisponible { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BepcVide))]
+    public partial bool BepcIndisponible { get; set; }
+
+    /// <summary>"Vide" (aucune session créée) est distinct de
+    /// <see cref="BepcIndisponible"/> (échec réseau pendant le chargement) :
+    /// avant le 2026-10-06, un échec réseau retombait silencieusement sur
+    /// "aucune session", ce qui masquait un vrai problème technique.</summary>
+    public bool BepcVide => !BepcDisponible && !BepcIndisponible;
 
     public ObservableCollection<EffectifBarLigne> ResultatsBepc { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BaccalaureatVide))]
     public partial bool BaccalaureatDisponible { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BaccalaureatVide))]
+    public partial bool BaccalaureatIndisponible { get; set; }
+
+    public bool BaccalaureatVide => !BaccalaureatDisponible && !BaccalaureatIndisponible;
+
     public ObservableCollection<EffectifBarLigne> ResultatsBaccalaureat { get; } = [];
+
+    // ---------- Export (en-tête) ----------
+
+    [ObservableProperty]
+    public partial bool EstEnCoursExport { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageErreurExport { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageConfirmationExport { get; set; }
 
     // ---------- Listes à barres ----------
 
@@ -296,8 +326,8 @@ public partial class StatistiquesViewModel : ViewModelBase
     private void RecalculerEffectifsEtExamens()
     {
         RecalculerEffectifs();
-        RecalculerRepartitionResultats(TypeExamenApi.Bepc, ResultatsBepc, v => BepcDisponible = v);
-        RecalculerRepartitionResultats(TypeExamenApi.Baccalaureat, ResultatsBaccalaureat, v => BaccalaureatDisponible = v);
+        RecalculerRepartitionResultats(TypeExamenApi.Bepc, ResultatsBepc, v => BepcDisponible = v, v => BepcIndisponible = v);
+        RecalculerRepartitionResultats(TypeExamenApi.Baccalaureat, ResultatsBaccalaureat, v => BaccalaureatDisponible = v, v => BaccalaureatIndisponible = v);
         RecalculerTauxReussiteGlobal();
     }
 
@@ -382,26 +412,60 @@ public partial class StatistiquesViewModel : ViewModelBase
         foreach (var session in sessionsAnnee)
         {
             if (_candidatsParSession.ContainsKey(session.Id)) continue;
-            try
-            {
-                _candidatsParSession[session.Id] = await _serviceSessionsExamen.ObtenirCandidatsAsync(session.Id, CancellationToken.None);
-            }
-            catch (AppelApiEchoueException)
-            {
-                _candidatsParSession[session.Id] = [];
-            }
-            catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
-            {
-                _candidatsParSession[session.Id] = [];
-            }
+            await ChargerCandidatsSessionAsync(session);
         }
 
         RecalculerEffectifsEtExamens();
     }
 
-    private void RecalculerRepartitionResultats(TypeExamenApi type, ObservableCollection<EffectifBarLigne> cible, Action<bool> definirDisponible)
+    /// <summary>Charge les candidats d'une session et distingue un échec
+    /// réseau (<see cref="_sessionsEnEchec"/>, message "indisponible") d'une
+    /// absence réelle de données — avant le 2026-10-06 (audit du module
+    /// Statistiques), un échec partiel était silencieusement traduit en
+    /// liste vide, donc indiscernable de "aucun candidat".</summary>
+    private async Task ChargerCandidatsSessionAsync(SessionExamenApiDto session)
+    {
+        try
+        {
+            _candidatsParSession[session.Id] = await _serviceSessionsExamen.ObtenirCandidatsAsync(session.Id, CancellationToken.None);
+            _sessionsEnEchec.Remove(session.Id);
+        }
+        catch (AppelApiEchoueException)
+        {
+            _candidatsParSession.Remove(session.Id);
+            _sessionsEnEchec.Add(session.Id);
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            _candidatsParSession.Remove(session.Id);
+            _sessionsEnEchec.Add(session.Id);
+        }
+    }
+
+    /// <summary>Recharge uniquement la session en échec du type demandé —
+    /// utilisée par RessayerBepcCommand/RessayerBaccalaureatCommand, pour ne
+    /// pas refaire tout le chargement initial pour une seule session.</summary>
+    private async Task RessayerSessionAsync(TypeExamenApi type)
+    {
+        if (AnneeSelectionnee is null) return;
+        var session = _sessions.FirstOrDefault(s => s.Type == type && s.AnneeScolaireId == AnneeSelectionnee.Id);
+        if (session is null) return;
+
+        await ChargerCandidatsSessionAsync(session);
+        RecalculerEffectifsEtExamens();
+    }
+
+    [RelayCommand]
+    private Task RessayerBepcAsync() => RessayerSessionAsync(TypeExamenApi.Bepc);
+
+    [RelayCommand]
+    private Task RessayerBaccalaureatAsync() => RessayerSessionAsync(TypeExamenApi.Baccalaureat);
+
+    private void RecalculerRepartitionResultats(
+        TypeExamenApi type, ObservableCollection<EffectifBarLigne> cible, Action<bool> definirDisponible, Action<bool> definirIndisponible)
     {
         cible.Clear();
+        definirIndisponible(false);
 
         if (AnneeSelectionnee is null)
         {
@@ -410,7 +474,20 @@ public partial class StatistiquesViewModel : ViewModelBase
         }
 
         var session = _sessions.FirstOrDefault(s => s.Type == type && s.AnneeScolaireId == AnneeSelectionnee.Id);
-        if (session is null || !_candidatsParSession.TryGetValue(session.Id, out var candidats))
+        if (session is null)
+        {
+            definirDisponible(false);
+            return;
+        }
+
+        if (_sessionsEnEchec.Contains(session.Id))
+        {
+            definirDisponible(false);
+            definirIndisponible(true);
+            return;
+        }
+
+        if (!_candidatsParSession.TryGetValue(session.Id, out var candidats))
         {
             definirDisponible(false);
             return;
@@ -487,6 +564,34 @@ public partial class StatistiquesViewModel : ViewModelBase
 
         var nomFichier = $"statistiques-{DateTime.Today:yyyy-MM-dd}.txt";
         return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
+    }
+
+    /// <summary>À appeler par le code-behind avant d'ouvrir le sélecteur de
+    /// fichiers — le dialogue système et l'écriture disque restent hors du
+    /// ViewModel (même séparation que Finances/Documents), mais l'état
+    /// visuel (bannière, bouton désactivé) reste piloté d'ici.</summary>
+    public void DemarrerExport()
+    {
+        EstEnCoursExport = true;
+        MessageErreurExport = null;
+        MessageConfirmationExport = null;
+    }
+
+    /// <summary>L'utilisateur a fermé le sélecteur de fichiers sans choisir
+    /// de destination : ce n'est pas un échec, on efface juste l'état "en
+    /// cours" sans message.</summary>
+    public void AnnulerExport() => EstEnCoursExport = false;
+
+    public void SignalerExportReussi(string nomFichier)
+    {
+        EstEnCoursExport = false;
+        MessageConfirmationExport = $"Export enregistré : {nomFichier}.";
+    }
+
+    public void SignalerExportEchoue(string raison)
+    {
+        EstEnCoursExport = false;
+        MessageErreurExport = $"Impossible d'enregistrer le fichier : {raison}";
     }
 
     private static void AjouterBloc(StringBuilder builder, string titre, bool disponible, IEnumerable<EffectifBarLigne> lignes)

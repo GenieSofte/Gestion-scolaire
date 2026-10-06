@@ -11,16 +11,18 @@ public sealed class CreerPresenceHandler : IRequestHandler<CreerPresenceCommand,
     private readonly IEleveRepository _eleves;
     private readonly IClasseRepository _classes;
     private readonly IMotifAbsenceRepository _motifs;
+    private readonly IMatiereRepository _matieres;
     private readonly IUnitOfWork _uow;
 
     public CreerPresenceHandler(
         IPresenceRepository presences, IEleveRepository eleves, IClasseRepository classes,
-        IMotifAbsenceRepository motifs, IUnitOfWork uow)
+        IMotifAbsenceRepository motifs, IMatiereRepository matieres, IUnitOfWork uow)
     {
         _presences = presences;
         _eleves = eleves;
         _classes = classes;
         _motifs = motifs;
+        _matieres = matieres;
         _uow = uow;
     }
 
@@ -41,9 +43,16 @@ public sealed class CreerPresenceHandler : IRequestHandler<CreerPresenceCommand,
                 throw new RessourceReferenceeIntrouvableException("motif d'absence");
         }
 
+        if (request.MatiereId.HasValue)
+        {
+            var matiere = await _matieres.ObtenirParIdAsync(request.MatiereId.Value, request.EtablissementId, ct);
+            if (matiere is null)
+                throw new RessourceReferenceeIntrouvableException("matière");
+        }
+
         var presence = new Presence(
             request.EtablissementId, request.EleveId, request.ClasseId, request.Date, request.Statut,
-            request.MotifAbsenceId, justificationStatut: null, request.EnregistrePar);
+            request.MotifAbsenceId, justificationStatut: null, request.EnregistrePar, request.MatiereId);
 
         _presences.Ajouter(presence);
         await _uow.EnregistrerAsync(ct);

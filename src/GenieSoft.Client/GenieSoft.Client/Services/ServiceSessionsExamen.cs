@@ -13,6 +13,10 @@ public enum TypeExamenApi
 {
     Bepc,
     Baccalaureat,
+    Cap,
+    Bep,
+    BacPro,
+    Bts,
 }
 
 /// <summary>Étape du stepper d'une session d'examen. L'ordre DOIT rester
@@ -32,6 +36,56 @@ public enum ResultatExamenApi
     EnAttente,
     Admis,
     Ajourne,
+}
+
+/// <summary>Libellés humains des types d'examen — centralisés ici pour que
+/// ViewModels et XAML (via un converter) restent cohérents entre eux.</summary>
+public static class LibellesTypeExamen
+{
+    public static string Pour(TypeExamenApi type) => type switch
+    {
+        TypeExamenApi.Bepc => "BEPC",
+        TypeExamenApi.Baccalaureat => "Baccalauréat",
+        TypeExamenApi.Cap => "CAP",
+        TypeExamenApi.Bep => "BEP",
+        TypeExamenApi.BacPro => "Bac Pro",
+        TypeExamenApi.Bts => "BTS",
+        _ => type.ToString(),
+    };
+}
+
+/// <summary>Une option affichable dans un sélecteur "Examen national associé"
+/// (modale "Modifier un niveau", Paramètres → Académique) — Valeur=null
+/// représente "Aucun" (ce niveau ne prépare aucun examen national).</summary>
+public sealed record OptionTypeExamen(TypeExamenApi? Valeur, string Libelle);
+
+public static class OptionsTypeExamen
+{
+    public static IReadOnlyList<OptionTypeExamen> Toutes { get; } =
+    [
+        new(null, "Aucun"),
+        new(TypeExamenApi.Bepc, LibellesTypeExamen.Pour(TypeExamenApi.Bepc)),
+        new(TypeExamenApi.Baccalaureat, LibellesTypeExamen.Pour(TypeExamenApi.Baccalaureat)),
+        new(TypeExamenApi.Cap, LibellesTypeExamen.Pour(TypeExamenApi.Cap)),
+        new(TypeExamenApi.Bep, LibellesTypeExamen.Pour(TypeExamenApi.Bep)),
+        new(TypeExamenApi.BacPro, LibellesTypeExamen.Pour(TypeExamenApi.BacPro)),
+        new(TypeExamenApi.Bts, LibellesTypeExamen.Pour(TypeExamenApi.Bts)),
+    ];
+}
+
+/// <summary>Une option affichable dans le filtre "Résultat" du registre des
+/// candidats — Valeur=null représente "Tous les résultats".</summary>
+public sealed record OptionResultatExamen(ResultatExamenApi? Valeur, string Libelle);
+
+public static class OptionsResultatExamen
+{
+    public static IReadOnlyList<OptionResultatExamen> Toutes { get; } =
+    [
+        new(null, "Tous les résultats"),
+        new(ResultatExamenApi.EnAttente, "En attente"),
+        new(ResultatExamenApi.Admis, "Admis(e)"),
+        new(ResultatExamenApi.Ajourne, "Ajourné(e)"),
+    ];
 }
 
 public sealed record SessionExamenApiDto(Guid Id, TypeExamenApi Type, Guid AnneeScolaireId, EtapeSessionExamenApi Etape);

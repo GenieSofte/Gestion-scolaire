@@ -61,6 +61,24 @@ public class PresencesViewModelTests
             => Task.FromResult<IReadOnlyList<MotifAbsenceApiDto>>([new MotifAbsenceApiDto(IdMotifMaladie, "MALADIE", "Maladie", true, null)]);
     }
 
+    private sealed class FakeCreneauEdtRepository : ICreneauEdtRepository
+    {
+        public Task<IReadOnlyList<CreneauEdtApiDto>> ObtenirCreneauxAsync(Guid? classeId, Guid? enseignantId, CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<CreneauEdtApiDto>>([]);
+        public Task<Guid> CreerCreneauAsync(CreerCreneauApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierCreneauAsync(Guid id, ModifierCreneauApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverCreneauAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeMatiereRepository : IMatiereRepository
+    {
+        public Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<MatiereApiDto>>([]);
+        public Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
     /// <summary>Faux dépôt de présences réellement tenu à jour (pas juste un
     /// journal d'appels) : ObtenirPresencesAsync doit refléter les créations
     /// et modifications déjà envoyées pour que RafraichirLignesRegistre (lu
@@ -106,13 +124,18 @@ public class PresencesViewModelTests
             if (index >= 0) _presences[index] = _presences[index] with { JustificationStatut = requete.NouveauStatut };
             return Task.CompletedTask;
         }
+
+        public Task<IReadOnlyList<HistoriquePresenceApiDto>> ObtenirHistoriqueAsync(Guid presenceId, CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<HistoriquePresenceApiDto>>([]);
     }
 
     private static async Task<(PresencesViewModel Vm, FakePresenceRepository Presences)> CreerViewModelPretAsync()
     {
         SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
         var presences = new FakePresenceRepository();
-        var vm = new PresencesViewModel(new FakeClasseRepository(), new FakeEleveRepository(), new FakeInscriptionRepository(), presences, new FakeMotifAbsenceRepository());
+        var vm = new PresencesViewModel(
+            new FakeClasseRepository(), new FakeEleveRepository(), new FakeInscriptionRepository(), presences,
+            new FakeMotifAbsenceRepository(), new FakeCreneauEdtRepository(), new FakeMatiereRepository());
 
         for (var i = 0; i < 100 && (vm.EstChargementAppel || vm.EstChargementRegistre); i++) await Task.Delay(10);
         vm.DateAppel = presences.DateAppel;
@@ -213,10 +236,12 @@ public class PresencesViewModelTests
         try
         {
             SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
-            var vm = new PresencesViewModel(new FakeClasseRepository(), new FakeEleveRepository(), new FakeInscriptionRepository(), new FakePresenceRepository(), new FakeMotifAbsenceRepository());
+            var vm = new PresencesViewModel(
+                new FakeClasseRepository(), new FakeEleveRepository(), new FakeInscriptionRepository(), new FakePresenceRepository(),
+                new FakeMotifAbsenceRepository(), new FakeCreneauEdtRepository(), new FakeMatiereRepository());
             var eleve = new EleveApiDto(IdEleveDeja, "NE-0001", "Aïcha", "Boubacar", Guid.NewGuid(), true);
             var ligne = new AbsenceLigne(
-                IdPresenceExistante, eleve, "Aïcha Boubacar", "AB", "NE-0001", "3ème A",
+                IdPresenceExistante, eleve, "Aïcha Boubacar", "AB", "NE-0001", IdClasse, "3ème A",
                 DateTime.Today, "20 sept. 2026", StatutPresenceApi.Absent, StatutJustificationApi.EnAttente, null);
 
             string? cleDemandee = null;
@@ -246,13 +271,13 @@ public class PresencesViewModelTests
         // donnée serveur (EnAttente + date ancienne), sans dépendre de cette
         // valeur d'enum inatteignable.
         var ligneRecente = new AbsenceLigne(
-            Guid.NewGuid(), eleve, "Aïcha Boubacar", "AB", "NE-0001", "3ème A",
+            Guid.NewGuid(), eleve, "Aïcha Boubacar", "AB", "NE-0001", IdClasse, "3ème A",
             DateTime.Today.AddDays(-1), "hier", StatutPresenceApi.Absent, StatutJustificationApi.EnAttente, null);
         Assert.True(ligneRecente.EstEnAttente);
         Assert.False(ligneRecente.EstDelaiDepasse);
 
         var ligneAncienne = new AbsenceLigne(
-            Guid.NewGuid(), eleve, "Aïcha Boubacar", "AB", "NE-0001", "3ème A",
+            Guid.NewGuid(), eleve, "Aïcha Boubacar", "AB", "NE-0001", IdClasse, "3ème A",
             DateTime.Today.AddDays(-(AbsenceLigne.DelaiJoursJustification + 1)), "il y a longtemps",
             StatutPresenceApi.Absent, StatutJustificationApi.EnAttente, null);
         Assert.False(ligneAncienne.EstEnAttente);

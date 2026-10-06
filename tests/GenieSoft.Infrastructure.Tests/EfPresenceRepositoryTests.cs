@@ -95,4 +95,30 @@ public class EfPresenceRepositoryTests
             Assert.Equal(StatutPresence.Retard, relue.Statut);
         }
     }
+
+    [Fact]
+    public async Task ObtenirTousAsync_et_ObtenirParIdAsync_excluent_les_presences_supprimees()
+    {
+        // Même gap structurel que §57 (EfCreneauEdtRepository) : filtre !EstSupprime
+        // ajouté le 2026-10-05 (§58), jusqu'ici absent des deux méthodes de lecture.
+        var (etablissementId, eleveId, classeId) = await CreerDependancesAsync();
+        Guid presenceId;
+
+        await using (var contexte = _fixture.CreerContexte())
+        {
+            var depot = new EfPresenceRepository(contexte);
+            var presence = new Presence(etablissementId, eleveId, classeId, DateTime.UtcNow, StatutPresence.Absent);
+            presenceId = presence.Id;
+            presence.MarquerSupprime(null, DateTime.UtcNow);
+            depot.Ajouter(presence);
+            await contexte.SaveChangesAsync();
+        }
+
+        await using var contexteLecture = _fixture.CreerContexte();
+        var depotLecture = new EfPresenceRepository(contexteLecture);
+
+        Assert.Null(await depotLecture.ObtenirParIdAsync(presenceId, etablissementId, CancellationToken.None));
+        Assert.DoesNotContain(
+            await depotLecture.ObtenirTousAsync(etablissementId, CancellationToken.None), p => p.Id == presenceId);
+    }
 }

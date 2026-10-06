@@ -54,6 +54,22 @@ public class ExamensViewModelTests
         public Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
+    /// <summary>Niveaux associés à Classe3A (BEPC) et ClasseTerm (Baccalauréat)
+    /// — ces deux types restent toujours visibles (TypesGeneralToujoursVisibles)
+    /// même sans cette association ; elle sert surtout à vérifier le filtrage
+    /// de ClassesEligibles dans les tests dédiés ci-dessous.</summary>
+    private sealed class FakeNiveauClasseRepository(IReadOnlyList<NiveauClasseApiDto>? niveauxSupplementaires = null) : INiveauClasseRepository
+    {
+        public Task<IReadOnlyList<NiveauClasseApiDto>> ObtenirNiveauxClassesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<NiveauClasseApiDto>>([
+            new(Classe3A.NiveauClasseId, "3ème", CycleApi.College, TypeExamenApi.Bepc),
+            new(ClasseTerm.NiveauClasseId, "Terminale", CycleApi.Lycee, TypeExamenApi.Baccalaureat),
+            .. niveauxSupplementaires ?? [],
+        ]);
+        public Task<Guid> CreerNiveauClasseAsync(CreerNiveauClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierNiveauClasseAsync(Guid niveauClasseId, ModifierNiveauClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverNiveauClasseAsync(Guid niveauClasseId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
     /// <summary>Reproduit le comportement serveur pertinent pour ces tests
     /// (SessionsExamenController/EnregistrerResultatCandidatHandler) : chaque
     /// écriture met réellement à jour l'état interne, y compris le passage
@@ -93,6 +109,8 @@ public class ExamensViewModelTests
 
         public Task EnregistrerResultatCandidatAsync(Guid sessionId, Guid candidatId, ResultatExamenApi resultat, CancellationToken ct)
         {
+            if (EchecProchainAppel is { } echec) { EchecProchainAppel = null; throw echec; }
+
             var candidats = CandidatsParSession[sessionId];
             var index = candidats.FindIndex(c => c.Id == candidatId);
             candidats[index] = candidats[index] with { Resultat = resultat };
@@ -108,13 +126,16 @@ public class ExamensViewModelTests
         }
     }
 
-    private static ExamensViewModel CreerViewModel(FakeSessionExamenRepository service)
-        => new(new FakeAnneeScolaireRepository(), new FakeClasseRepository(), new FakeEleveRepository(), service);
+    private static ExamensViewModel CreerViewModel(FakeSessionExamenRepository service, INiveauClasseRepository? niveaux = null)
+        => new(new FakeAnneeScolaireRepository(), new FakeClasseRepository(), new FakeEleveRepository(), service, niveaux ?? new FakeNiveauClasseRepository());
 
     private static async Task AttendreChargementAsync(ExamensViewModel vm)
     {
         for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
     }
+
+    private static SessionExamenPanneauViewModel Bepc(ExamensViewModel vm) => vm.Panneaux.Single(p => p.Type == TypeExamenApi.Bepc);
+    private static SessionExamenPanneauViewModel Bac(ExamensViewModel vm) => vm.Panneaux.Single(p => p.Type == TypeExamenApi.Baccalaureat);
 
     [Fact]
     public async Task Sans_session_les_deux_panneaux_proposent_den_creer_une()
@@ -126,8 +147,8 @@ public class ExamensViewModelTests
             var vm = CreerViewModel(new FakeSessionExamenRepository());
             await AttendreChargementAsync(vm);
 
-            Assert.Null(vm.PanneauBepc.Session);
-            Assert.Null(vm.PanneauBac.Session);
+            Assert.Null(Bepc(vm).Session);
+            Assert.Null(Bac(vm).Session);
             Assert.Equal("Aucune session", vm.TexteSessionsActives);
         }
         finally { SessionUtilisateur.Fermer(); }
@@ -148,13 +169,13 @@ public class ExamensViewModelTests
             var vm = CreerViewModel(service);
             await AttendreChargementAsync(vm);
 
-            Assert.NotNull(vm.PanneauBepc.Session);
-            Assert.Single(vm.PanneauBepc.Candidats);
-            Assert.Equal("Rakia Halidou", vm.PanneauBepc.Candidats[0].Nom);
-            Assert.True(vm.PanneauBepc.Etape2Courant);
-            Assert.True(vm.PanneauBepc.PeutConvoquer);
-            Assert.False(vm.PanneauBepc.PeutExporter);
-            Assert.Null(vm.PanneauBac.Session);
+            Assert.NotNull(Bepc(vm).Session);
+            Assert.Single(Bepc(vm).Candidats);
+            Assert.Equal("Rakia Halidou", Bepc(vm).Candidats[0].Nom);
+            Assert.True(Bepc(vm).Etape2Courant);
+            Assert.True(Bepc(vm).PeutConvoquer);
+            Assert.False(Bepc(vm).PeutExporter);
+            Assert.Null(Bac(vm).Session);
         }
         finally { SessionUtilisateur.Fermer(); }
     }
@@ -179,19 +200,19 @@ public class ExamensViewModelTests
 
             var vm = CreerViewModel(service);
             await AttendreChargementAsync(vm);
-            Assert.True(vm.PanneauBepc.PeutEnregistrerResultat);
+            Assert.True(Bepc(vm).PeutEnregistrerResultat);
 
-            var ligne1 = vm.PanneauBepc.Candidats.Single(c => c.Id == candidat1Id);
+            var ligne1 = Bepc(vm).Candidats.Single(c => c.Id == candidat1Id);
             await vm.MarquerAdmisCommand.ExecuteAsync(ligne1);
 
-            Assert.True(vm.PanneauBepc.Etape3Courant, "un seul candidat traité : la session doit rester à l'étape Convoqués");
+            Assert.True(Bepc(vm).Etape3Courant, "un seul candidat traité : la session doit rester à l'étape Convoqués");
 
-            var ligne2 = vm.PanneauBepc.Candidats.Single(c => c.Id == candidat2Id);
+            var ligne2 = Bepc(vm).Candidats.Single(c => c.Id == candidat2Id);
             await vm.MarquerAjourneCommand.ExecuteAsync(ligne2);
 
-            Assert.True(vm.PanneauBepc.Etape4Fait, "les deux candidats sont traités : la session doit passer à Résultats reçus");
-            Assert.True(vm.PanneauBepc.Candidats.Single(c => c.Id == candidat1Id).EstAdmis);
-            Assert.True(vm.PanneauBepc.Candidats.Single(c => c.Id == candidat2Id).EstAjourne);
+            Assert.True(Bepc(vm).Etape4Fait, "les deux candidats sont traités : la session doit passer à Résultats reçus");
+            Assert.True(Bepc(vm).Candidats.Single(c => c.Id == candidat1Id).EstAdmis);
+            Assert.True(Bepc(vm).Candidats.Single(c => c.Id == candidat2Id).EstAjourne);
         }
         finally { SessionUtilisateur.Fermer(); }
     }
@@ -215,11 +236,11 @@ public class ExamensViewModelTests
             var vm = CreerViewModel(service);
             await AttendreChargementAsync(vm);
 
-            var ligneBac = vm.PanneauBac.Candidats.Single(c => c.Id == candidatBacId);
+            var ligneBac = Bac(vm).Candidats.Single(c => c.Id == candidatBacId);
             await vm.MarquerAdmisCommand.ExecuteAsync(ligneBac);
 
-            Assert.True(vm.PanneauBac.Candidats.Single(c => c.Id == candidatBacId).EstAdmis);
-            Assert.True(vm.PanneauBepc.Candidats[0].Resultat == ResultatExamenApi.EnAttente, "le panneau BEPC ne doit pas être affecté");
+            Assert.True(Bac(vm).Candidats.Single(c => c.Id == candidatBacId).EstAdmis);
+            Assert.True(Bepc(vm).Candidats[0].Resultat == ResultatExamenApi.EnAttente, "le panneau BEPC ne doit pas être affecté");
         }
         finally { SessionUtilisateur.Fermer(); }
     }
@@ -239,7 +260,7 @@ public class ExamensViewModelTests
             var vm = CreerViewModel(service);
             await AttendreChargementAsync(vm);
 
-            var (nomFichier, contenu) = vm.PanneauBepc.ConstruireExportCsv();
+            var (nomFichier, contenu) = Bepc(vm).ConstruireExportCsv();
             var texte = System.Text.Encoding.UTF8.GetString(contenu);
 
             Assert.Contains("candidats-bepc-", nomFichier);
@@ -262,12 +283,12 @@ public class ExamensViewModelTests
 
             var vm = CreerViewModel(service);
             await AttendreChargementAsync(vm);
-            Assert.True(vm.PanneauBepc.PeutExporter);
+            Assert.True(Bepc(vm).PeutExporter);
 
-            await vm.PanneauBepc.ConfirmerExportAsync();
+            await Bepc(vm).ConfirmerExportAsync();
 
-            Assert.True(vm.PanneauBepc.Etape2Courant);
-            Assert.True(vm.PanneauBepc.PeutConvoquer);
+            Assert.True(Bepc(vm).Etape2Courant);
+            Assert.True(Bepc(vm).PeutConvoquer);
         }
         finally { SessionUtilisateur.Fermer(); }
     }
@@ -297,5 +318,199 @@ public class ExamensViewModelTests
         var vm = new ExamensViewModel();
 
         Assert.NotNull(vm);
+    }
+
+    /// <summary>Audit §59 — BEPC et Baccalauréat restent toujours visibles
+    /// (enseignement général), mais un examen professionnel (CAP/BEP/Bac
+    /// Pro/BTS) ne doit apparaître que si l'établissement l'a réellement
+    /// configuré : pas 4 onglets vides pour une école purement générale.</summary>
+    [Fact]
+    public async Task Un_examen_professionnel_non_configure_napparait_pas()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel(new FakeSessionExamenRepository());
+            await AttendreChargementAsync(vm);
+
+            Assert.DoesNotContain(vm.Panneaux, p => p.Type == TypeExamenApi.Cap);
+            Assert.Contains(vm.Panneaux, p => p.Type == TypeExamenApi.Bepc);
+            Assert.Contains(vm.Panneaux, p => p.Type == TypeExamenApi.Baccalaureat);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task Un_examen_professionnel_configure_sur_un_niveau_apparait()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var niveaux = new FakeNiveauClasseRepository([new(Guid.NewGuid(), "CAP 2ème année", CycleApi.Lycee, TypeExamenApi.Cap)]);
+            var vm = CreerViewModel(new FakeSessionExamenRepository(), niveaux);
+            await AttendreChargementAsync(vm);
+
+            Assert.Contains(vm.Panneaux, p => p.Type == TypeExamenApi.Cap);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    /// <summary>ClassesEligibles ne doit plus proposer toutes les classes de
+    /// l'année indifféremment pour BEPC et Bac — seulement celles dont le
+    /// niveau est associé au type d'examen de CE panneau précis.</summary>
+    [Fact]
+    public async Task ClassesEligibles_est_filtre_par_niveau_associe_a_ce_type_dexamen()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel(new FakeSessionExamenRepository());
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal([IdClasse3A], Bepc(vm).ClassesEligibles.Select(c => c.Id));
+            Assert.Equal([IdClasseTerm], Bac(vm).ClassesEligibles.Select(c => c.Id));
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task Recherche_filtre_les_candidats_affiches_sans_toucher_au_compte_total()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeSessionExamenRepository();
+            var sessionId = Guid.NewGuid();
+            service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
+            service.CandidatsParSession[sessionId] =
+            [
+                new(Guid.NewGuid(), IdEleve1, IdClasse3A, ResultatExamenApi.EnAttente),
+                new(Guid.NewGuid(), IdEleve2, IdClasse3A, ResultatExamenApi.EnAttente),
+            ];
+
+            var vm = CreerViewModel(service);
+            await AttendreChargementAsync(vm);
+
+            Bepc(vm).TexteRecherche = "Rakia";
+
+            Assert.Equal(2, Bepc(vm).Candidats.Count);
+            Assert.Single(Bepc(vm).CandidatsAffiches);
+            Assert.Equal("Rakia Halidou", Bepc(vm).CandidatsAffiches[0].Nom);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task Filtre_resultat_ne_garde_que_les_candidats_du_resultat_choisi()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeSessionExamenRepository();
+            var sessionId = Guid.NewGuid();
+            var candidat1Id = Guid.NewGuid();
+            var candidat2Id = Guid.NewGuid();
+            service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ResultatsRecus));
+            service.CandidatsParSession[sessionId] =
+            [
+                new(candidat1Id, IdEleve1, IdClasse3A, ResultatExamenApi.Admis),
+                new(candidat2Id, IdEleve2, IdClasse3A, ResultatExamenApi.Ajourne),
+            ];
+
+            var vm = CreerViewModel(service);
+            await AttendreChargementAsync(vm);
+
+            Bepc(vm).OptionResultatSelectionnee = Bepc(vm).OptionsResultat.Single(o => o.Valeur == ResultatExamenApi.Ajourne);
+
+            Assert.Single(Bepc(vm).CandidatsAffiches);
+            Assert.Equal(candidat2Id, Bepc(vm).CandidatsAffiches[0].Id);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task Pagination_decoupe_les_candidats_par_20_et_les_boutons_sont_bornes()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeSessionExamenRepository();
+            var sessionId = Guid.NewGuid();
+            service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
+            service.CandidatsParSession[sessionId] =
+                Enumerable.Range(0, 25).Select(_ => new CandidatExamenApiDto(Guid.NewGuid(), IdEleve1, IdClasse3A, ResultatExamenApi.EnAttente)).ToList();
+
+            var vm = CreerViewModel(service);
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal(2, Bepc(vm).NombreDePages);
+            Assert.Equal(20, Bepc(vm).CandidatsAffiches.Count);
+            Assert.False(Bepc(vm).PagePrecedenteCommand.CanExecute(null));
+            Assert.True(Bepc(vm).PageSuivanteCommand.CanExecute(null));
+
+            Bepc(vm).PageSuivanteCommand.Execute(null);
+
+            Assert.Equal(5, Bepc(vm).CandidatsAffiches.Count);
+            Assert.True(Bepc(vm).PagePrecedenteCommand.CanExecute(null));
+            Assert.False(Bepc(vm).PageSuivanteCommand.CanExecute(null));
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task ConfirmerExportAsync_affiche_un_message_de_succes_distinct()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeSessionExamenRepository();
+            var sessionId = Guid.NewGuid();
+            service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
+            service.CandidatsParSession[sessionId] = [];
+
+            var vm = CreerViewModel(service);
+            await AttendreChargementAsync(vm);
+
+            await Bepc(vm).ConfirmerExportAsync();
+
+            Assert.Equal("Liste des candidats exportée et transmise.", Bepc(vm).MessageConfirmation);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    /// <summary>Audit §59, point le plus critique : une DomainException levée
+    /// par le service local (ex. candidat déjà traité par un autre poste)
+    /// doit être catchée et affichée, jamais remonter non observée.</summary>
+    [Fact]
+    public async Task DefinirResultatAsync_catche_une_DomainException_avec_un_message_personnalise()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeSessionExamenRepository();
+            var sessionId = Guid.NewGuid();
+            var candidatId = Guid.NewGuid();
+            service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.Convoques));
+            service.CandidatsParSession[sessionId] = [new(candidatId, IdEleve1, IdClasse3A, ResultatExamenApi.EnAttente)];
+
+            var vm = CreerViewModel(service);
+            await AttendreChargementAsync(vm);
+            service.EchecProchainAppel = new GenieSoft.Domain.Exceptions.DomainException("Candidat introuvable.");
+
+            var ligne = Bepc(vm).Candidats.Single(c => c.Id == candidatId);
+            var ex = await Record.ExceptionAsync(() => vm.MarquerAdmisCommand.ExecuteAsync(ligne));
+
+            Assert.Null(ex);
+            Assert.Equal("Impossible d'enregistrer ce résultat : Candidat introuvable.", Bepc(vm).Erreur);
+        }
+        finally { SessionUtilisateur.Fermer(); }
     }
 }

@@ -14,8 +14,9 @@ namespace GenieSoft.Client.Services;
 /// <summary>Implémentation locale (SQLite) d'ISessionExamenRepository. CreerSessionExamenAsync
 /// reproduit fidèlement CreerSessionExamenHandler (Application, côté serveur) : tout élève actif
 /// inscrit dans l'une des classes choisies devient candidat, sa classe capturée telle quelle (voir
-/// CandidatExamen) — aucune inférence depuis le nom du niveau, le choix des classes reste un geste
-/// humain. EnregistrerResultatCandidatAsync reproduit de même EnregistrerResultatCandidatHandler :
+/// CandidatExamen) — chaque classe doit appartenir à un niveau dont TypeExamenAssocie correspond au
+/// type d'examen demandé (paramétré par établissement, voir NiveauClasse), jamais déduit d'un nom de
+/// niveau codé en dur. EnregistrerResultatCandidatAsync reproduit de même EnregistrerResultatCandidatHandler :
 /// la session bascule automatiquement à ResultatsRecus dès que tous ses candidats ont un résultat.
 ///
 /// Ne revérifie PAS l'existence de l'année scolaire ni des classes via des exceptions applicatives
@@ -53,6 +54,7 @@ public sealed class ServiceSessionsExamenLocal : ISessionExamenRepository
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var anneesScolaires = new LocalAnneeScolaireRepository(contexte);
         var classes = new LocalClasseRepository(contexte);
+        var niveauxClasses = new LocalNiveauClasseRepository(contexte);
         var inscriptions = new LocalInscriptionRepository(contexte);
         var eleves = new LocalEleveRepository(contexte);
         var sessions = new LocalSessionExamenRepository(contexte);
@@ -61,11 +63,16 @@ public sealed class ServiceSessionsExamenLocal : ISessionExamenRepository
         var anneeScolaire = await anneesScolaires.ObtenirParIdAsync(requete.AnneeScolaireId, etablissementId, ct)
             ?? throw new DomainException("Année scolaire introuvable.");
 
+        var typeDemande = (TypeExamen)requete.Type;
         var classesChoisies = new HashSet<Guid>(requete.ClasseIds);
         foreach (var classeId in classesChoisies)
         {
-            _ = await classes.ObtenirParIdAsync(classeId, etablissementId, ct)
+            var classe = await classes.ObtenirParIdAsync(classeId, etablissementId, ct)
                 ?? throw new DomainException("Classe introuvable.");
+
+            var niveau = await niveauxClasses.ObtenirParIdAsync(classe.NiveauClasseId, etablissementId, ct);
+            if (niveau is null || niveau.TypeExamenAssocie != typeDemande)
+                throw new DomainException($"La classe « {classe.Nom} » n'est pas associée à l'examen {typeDemande} — configurez l'association dans Paramètres → Académique.");
         }
 
         var toutesInscriptions = await inscriptions.ObtenirToutesAsync(etablissementId, ct);

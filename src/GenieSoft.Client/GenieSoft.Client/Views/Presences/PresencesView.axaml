@@ -14,13 +14,12 @@
        dans un AppShell NavActif="presences" (voir MainViewModel.Ecrans),
        jamais affichée seule.
 
-       L'eyebrow "96,4 % de présence aujourd'hui" reste TEXTE LITTÉRAL : ce
-       chiffre porterait sur TOUTES les classes de l'établissement pour le
-       jour même, une agrégation distincte des deux onglets (qui portent
-       chacun sur une classe/un sous-ensemble à la fois) — laissé en dur,
-       même politique que le graphique de tendance du Tableau de bord
-       (décision utilisateur : brancher ce qu'on a en main, laisser en dur le
-       reste). -->
+       L'eyebrow "X % de présence aujourd'hui" est recalculé en direct
+       (PresencesViewModel.RecalculerEyebrowPresence, 2026-10-05 §58) depuis
+       les présences déjà chargées — porte sur TOUTES les classes de
+       l'établissement pour le jour même, une agrégation distincte des deux
+       onglets (qui portent chacun sur une classe/un sous-ensemble à la
+       fois). -->
   <UserControl.DataContext>
     <vm:PresencesViewModel />
   </UserControl.DataContext>
@@ -93,7 +92,7 @@
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <controls:Icon Data="{DynamicResource IconAttendance}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="96,4 % de présence aujourd'hui" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding TexteEyebrowPresenceAujourdHui}" VerticalAlignment="Center" />
             </StackPanel>
           </controls:PageHeader.Eyebrow>
         </controls:PageHeader>
@@ -140,6 +139,25 @@
                        présence est chargée/enregistrée. -->
                   <controls:Field Grid.Column="1" Grid.Row="0" Label="Date">
                     <DatePicker SelectedDate="{Binding DateAppel}" HorizontalAlignment="Stretch" />
+                  </controls:Field>
+
+                  <!-- "Cours" (2026-10-05, §58) : optionnel, dérivé des créneaux
+                       d'EDT de la classe choisie — permet de distinguer plusieurs
+                       présences du même élève le même jour (une par créneau).
+                       Vide (donc invisible côté choix réel) si la classe n'a
+                       aucun créneau renseigné : l'appel fonctionne alors
+                       exactement comme avant. -->
+                  <controls:Field Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="1" Label="Cours (optionnel)">
+                    <ComboBox ItemsSource="{Binding CoursDisponiblesAppel}"
+                              SelectedItem="{Binding CoursSelectionneAppel}"
+                              PlaceholderText="Tous les cours"
+                              HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate DataType="services:MatiereApiDto">
+                          <TextBlock Text="{Binding Nom}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
                   </controls:Field>
                 </Grid>
               </Border>
@@ -194,7 +212,7 @@
                   </Border>
 
                   <!-- tbody (presences.html:119-271). -->
-                  <ListBox ItemsSource="{Binding LignesAppel}"
+                  <ListBox ItemsSource="{Binding LignesAppelAffichees}"
                            ItemContainerTheme="{StaticResource ConteneurLignePresence}"
                            Background="Transparent"
                            BorderThickness="0">
@@ -288,6 +306,31 @@
                 </TextBlock.Margin>
               </TextBlock>
 
+              <!-- Pagination (2026-10-05, §58) : absente avant, 20 lignes/page —
+                   même patron que MatieresListeView. -->
+              <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !!LignesAppel.Count}">
+                <Grid.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
+                </Grid.Margin>
+                <TextBlock Grid.Column="0" Classes="small" VerticalAlignment="Center" Text="{Binding TexteAffichageAppel}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <Button Classes="ghost icon sm" Command="{Binding PagePrecedenteAppelCommand}" ToolTip.Tip="Page précédente">
+                    <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
+                  </Button>
+                  <TextBlock Classes="small" VerticalAlignment="Center">
+                    <TextBlock.Text>
+                      <MultiBinding StringFormat="Page {0} sur {1}">
+                        <Binding Path="PageActuelleAppel" />
+                        <Binding Path="NombreDePagesAppel" />
+                      </MultiBinding>
+                    </TextBlock.Text>
+                  </TextBlock>
+                  <Button Classes="ghost icon sm" Command="{Binding PageSuivanteAppelCommand}" ToolTip.Tip="Page suivante">
+                    <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+                  </Button>
+                </StackPanel>
+              </Grid>
+
               <!-- .grade-summary : désormais recalculé en direct depuis les
                    statuts réels de LignesAppel (PresencesViewModel.
                    RecalculerResumeAppel), pas le texte littéral de la
@@ -333,12 +376,24 @@
                 </Button>
               </StackPanel>
 
-              <TextBlock Classes="small" Text="{Binding StatutEnregistrementAppel}" HorizontalAlignment="Right"
-                         IsVisible="{Binding StatutEnregistrementAppel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                <TextBlock.Margin>
+              <!-- Succès/échec (2026-10-05, §58) : bannières couleur plutôt
+                   qu'un texte gris unique indistinguable entre les deux. -->
+              <controls:Banner Classes="success"
+                                IsVisible="{Binding MessageConfirmationAppel, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Icon="{DynamicResource IconCheck}"
+                                Text="{Binding MessageConfirmationAppel}">
+                <controls:Banner.Margin>
                   <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
-                </TextBlock.Margin>
-              </TextBlock>
+                </controls:Banner.Margin>
+              </controls:Banner>
+              <controls:Banner Classes="danger"
+                                IsVisible="{Binding ErreurEnregistrementAppel, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Icon="{DynamicResource IconAlertCircle}"
+                                Text="{Binding ErreurEnregistrementAppel}">
+                <controls:Banner.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
+                </controls:Banner.Margin>
+              </controls:Banner>
               </StackPanel>
             </StackPanel>
           </TabItem>
@@ -402,18 +457,49 @@
                                     Title="Impossible de charger le registre"
                                     Text="{Binding ErreurChargementRegistre}" />
 
-              <!-- .table-filters (presences.html:302-304) : UN SEUL chip,
-                   "Justification : En attente". -->
-              <StackPanel IsVisible="{Binding EstPretRegistre}" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                <StackPanel.Margin>
+              <!-- .table-filters (presences.html:302-304), étendu le
+                   2026-10-05 (§58) : Classe/Cours/Date, réellement câblés sur
+                   AppliquerFiltreRegistre (absents avant) — WrapPanel plutôt
+                   que StackPanel pour rester utilisable sur petit écran. Le
+                   chip "Justification : En attente" filtre désormais lui
+                   aussi réellement (auparavant purement visuel). -->
+              <WrapPanel IsVisible="{Binding EstPretRegistre}" ItemSpacing="{DynamicResource Space3}" LineSpacing="{DynamicResource Space2}">
+                <WrapPanel.Margin>
                   <Binding RelativeSource="{RelativeSource Self}"
                            Converter="{StaticResource RessourceEnMargeBasse}"
                            ConverterParameter="Space3" />
-                </StackPanel.Margin>
-                <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreJustificationVisible}" Retire="SurRetraitFiltreJustification">
+                </WrapPanel.Margin>
+                <controls:Field Label="Classe" Width="170">
+                  <ComboBox ItemsSource="{Binding ClassesDisponibles}" SelectedItem="{Binding ClasseFiltreRegistre}"
+                            PlaceholderText="Toutes les classes" HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate DataType="services:ClasseApiDto">
+                        <TextBlock Text="{Binding Nom}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </controls:Field>
+                <controls:Field Label="Cours" Width="170">
+                  <ComboBox ItemsSource="{Binding CoursDisponiblesRegistre}" SelectedItem="{Binding CoursFiltreRegistre}"
+                            PlaceholderText="Tous les cours" HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate DataType="services:MatiereApiDto">
+                        <TextBlock Text="{Binding Nom}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </controls:Field>
+                <controls:Field Label="Du" Width="150">
+                  <DatePicker SelectedDate="{Binding DateDebutFiltreRegistre}" HorizontalAlignment="Stretch" />
+                </controls:Field>
+                <controls:Field Label="Au" Width="150">
+                  <DatePicker SelectedDate="{Binding DateFinFiltreRegistre}" HorizontalAlignment="Stretch" />
+                </controls:Field>
+                <Button Classes="ghost sm" Content="Réinitialiser les filtres" Command="{Binding ReinitialiserFiltresRegistreCommand}" VerticalAlignment="Bottom" />
+                <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreJustificationVisible}" Retire="SurRetraitFiltreJustification" VerticalAlignment="Bottom">
                   <TextBlock Text="Justification : En attente" />
                 </controls:Chip>
-              </StackPanel>
+              </WrapPanel>
 
               <!-- .table-scroll (presences.html:306, design-system.css:451). -->
               <Border IsVisible="{Binding EstPretRegistre}"
@@ -536,7 +622,7 @@
                        PresencesViewModel — même patron que ParametresView.
                        RetirerTrimestreCommand (ElementName). -->
                   <ListBox x:Name="ListeRegistre"
-                           ItemsSource="{Binding LignesRegistre}"
+                           ItemsSource="{Binding LignesRegistreAffichees}"
                            ItemContainerTheme="{StaticResource ConteneurLignePresence}"
                            Background="Transparent"
                            BorderThickness="0"
@@ -650,6 +736,33 @@
                               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                 <TextBlock Classes="xs" Text="Délai dépassé" Foreground="{DynamicResource InkMutedBrush}"
                                            IsVisible="{Binding EstDelaiDepasse}" VerticalAlignment="Center" />
+                                <!-- "Voir l'historique" (2026-10-05, §58) : traçabilité
+                                     complète de cette présence (créations/
+                                     modifications/justifications), chargée
+                                     paresseusement au premier clic — bouton séparé
+                                     plutôt qu'un item du menu "..." pour ne pas
+                                     fermer le menu avant d'avoir pu lire le résultat. -->
+                                <Button Classes="ghost icon sm"
+                                        Command="{Binding ((vm:PresencesViewModel)DataContext).BasculerHistoriqueCommand, ElementName=ListeRegistre}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip.Tip="Voir l'historique">
+                                  <controls:Icon Data="{DynamicResource IconClock}" Size="{DynamicResource IconSm}" />
+                                  <Button.Flyout>
+                                    <Flyout Placement="BottomEdgeAlignedRight">
+                                      <StackPanel Width="280" Spacing="{DynamicResource Space2}">
+                                        <TextBlock Text="Historique" FontWeight="{DynamicResource WeightSemibold}" />
+                                        <controls:Spinner IsVisible="{Binding HistoriqueEnChargement}" HorizontalAlignment="Center" />
+                                        <ItemsControl ItemsSource="{Binding LignesHistorique}" IsVisible="{Binding !HistoriqueEnChargement}">
+                                          <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                              <TextBlock Classes="xs" Text="{Binding}" TextWrapping="Wrap" />
+                                            </DataTemplate>
+                                          </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                      </StackPanel>
+                                    </Flyout>
+                                  </Button.Flyout>
+                                </Button>
                                 <Button Classes="ghost icon sm">
                                   <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
                                   <Button.Flyout>
@@ -699,12 +812,49 @@
                 </TextBlock.Margin>
               </TextBlock>
 
-              <TextBlock Classes="small" Text="{Binding StatutActionRegistre}"
-                         IsVisible="{Binding StatutActionRegistre, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                <TextBlock.Margin>
+              <!-- Pagination (2026-10-05, §58) : absente avant, 20 lignes/page —
+                   même patron que MatieresListeView. -->
+              <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !!LignesRegistre.Count}">
+                <Grid.Margin>
                   <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
-                </TextBlock.Margin>
-              </TextBlock>
+                </Grid.Margin>
+                <TextBlock Grid.Column="0" Classes="small" VerticalAlignment="Center" Text="{Binding TexteAffichageRegistre}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <Button Classes="ghost icon sm" Command="{Binding PagePrecedenteRegistreCommand}" ToolTip.Tip="Page précédente">
+                    <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
+                  </Button>
+                  <TextBlock Classes="small" VerticalAlignment="Center">
+                    <TextBlock.Text>
+                      <MultiBinding StringFormat="Page {0} sur {1}">
+                        <Binding Path="PageActuelleRegistre" />
+                        <Binding Path="NombreDePagesRegistre" />
+                      </MultiBinding>
+                    </TextBlock.Text>
+                  </TextBlock>
+                  <Button Classes="ghost icon sm" Command="{Binding PageSuivanteRegistreCommand}" ToolTip.Tip="Page suivante">
+                    <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+                  </Button>
+                </StackPanel>
+              </Grid>
+
+              <!-- Succès/échec (2026-10-05, §58) : bannières couleur plutôt
+                   qu'un texte gris unique indistinguable entre les deux. -->
+              <controls:Banner Classes="success"
+                                IsVisible="{Binding MessageConfirmationRegistre, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Icon="{DynamicResource IconCheck}"
+                                Text="{Binding MessageConfirmationRegistre}">
+                <controls:Banner.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
+                </controls:Banner.Margin>
+              </controls:Banner>
+              <controls:Banner Classes="danger"
+                                IsVisible="{Binding ErreurActionRegistre, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Icon="{DynamicResource IconAlertCircle}"
+                                Text="{Binding ErreurActionRegistre}">
+                <controls:Banner.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
+                </controls:Banner.Margin>
+              </controls:Banner>
 
               <!-- .bulk-bar (presences.html:467-473). Seule visibilité
                    réellement câblée à l'état des cases à cocher — même patron

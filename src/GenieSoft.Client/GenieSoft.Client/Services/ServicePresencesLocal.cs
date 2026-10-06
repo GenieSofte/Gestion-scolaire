@@ -22,7 +22,7 @@ public sealed class ServicePresencesLocal : IPresenceRepository
 
         return presences.Select(p => new PresenceApiDto(
             p.Id, p.EleveId, p.ClasseId, p.Date, (StatutPresenceApi)p.Statut, p.MotifAbsenceId,
-            p.JustificationStatut is null ? null : (StatutJustificationApi)p.JustificationStatut, p.EnregistrePar)).ToList();
+            p.JustificationStatut is null ? null : (StatutJustificationApi)p.JustificationStatut, p.EnregistrePar, p.MatiereId)).ToList();
     }
 
     public async Task<Guid> CreerPresenceAsync(CreerPresenceApiRequest requete, CancellationToken ct)
@@ -31,9 +31,17 @@ public sealed class ServicePresencesLocal : IPresenceRepository
         var repository = new LocalPresenceRepository(contexte);
         var presence = new Presence(
             ConfigurationClient.Actuelle.EtablissementId,
-            requete.EleveId, requete.ClasseId, requete.Date, (StatutPresence)requete.Statut, requete.MotifAbsenceId);
+            requete.EleveId, requete.ClasseId, requete.Date, (StatutPresence)requete.Statut, requete.MotifAbsenceId,
+            justificationStatut: null, SessionUtilisateur.UtilisateurId, requete.MatiereId);
 
         repository.Ajouter(presence);
+
+        var historique = new LocalHistoriquePresenceRepository(contexte);
+        historique.Ajouter(new HistoriquePresence(
+            ConfigurationClient.Actuelle.EtablissementId, presence.Id, TypeActionHistoriquePresence.Creation,
+            ancienStatut: null, (StatutPresence)requete.Statut, ancienMotifAbsenceId: null, requete.MotifAbsenceId,
+            ancienneJustification: null, nouvelleJustification: null, SessionUtilisateur.UtilisateurId, DateTime.UtcNow));
+
         await contexte.SaveChangesAsync(ct);
 
         return presence.Id;
@@ -46,7 +54,16 @@ public sealed class ServicePresencesLocal : IPresenceRepository
         var presence = await repository.ObtenirParIdAsync(id, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Présence introuvable.");
 
-        presence.Justifier((StatutJustification)requete.NouveauStatut, DateTime.UtcNow);
+        var ancienneJustification = presence.JustificationStatut;
+        var maintenant = DateTime.UtcNow;
+        presence.Justifier((StatutJustification)requete.NouveauStatut, maintenant);
+
+        var historique = new LocalHistoriquePresenceRepository(contexte);
+        historique.Ajouter(new HistoriquePresence(
+            ConfigurationClient.Actuelle.EtablissementId, presence.Id, TypeActionHistoriquePresence.Justification,
+            ancienStatut: null, nouveauStatut: null, ancienMotifAbsenceId: null, nouveauMotifAbsenceId: null,
+            ancienneJustification, (StatutJustification)requete.NouveauStatut, SessionUtilisateur.UtilisateurId, maintenant));
+
         await contexte.SaveChangesAsync(ct);
     }
 
@@ -57,7 +74,32 @@ public sealed class ServicePresencesLocal : IPresenceRepository
         var presence = await repository.ObtenirParIdAsync(id, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Présence introuvable.");
 
-        presence.Modifier((StatutPresence)requete.Statut, requete.MotifAbsenceId, DateTime.UtcNow);
+        var ancienStatut = presence.Statut;
+        var ancienMotifAbsenceId = presence.MotifAbsenceId;
+        var maintenant = DateTime.UtcNow;
+        presence.Modifier((StatutPresence)requete.Statut, requete.MotifAbsenceId, maintenant);
+
+        var historique = new LocalHistoriquePresenceRepository(contexte);
+        historique.Ajouter(new HistoriquePresence(
+            ConfigurationClient.Actuelle.EtablissementId, presence.Id, TypeActionHistoriquePresence.Modification,
+            ancienStatut, (StatutPresence)requete.Statut, ancienMotifAbsenceId, requete.MotifAbsenceId,
+            ancienneJustification: null, nouvelleJustification: null, SessionUtilisateur.UtilisateurId, maintenant));
+
         await contexte.SaveChangesAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<HistoriquePresenceApiDto>> ObtenirHistoriqueAsync(Guid presenceId, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalHistoriquePresenceRepository(contexte);
+        var lignes = await repository.ObtenirParPresenceAsync(presenceId, ConfigurationClient.Actuelle.EtablissementId, ct);
+
+        return lignes.Select(h => new HistoriquePresenceApiDto(
+            h.Id, h.PresenceId, (TypeActionHistoriquePresenceApi)h.TypeAction,
+            h.AncienStatut is null ? null : (StatutPresenceApi)h.AncienStatut, h.NouveauStatut is null ? null : (StatutPresenceApi)h.NouveauStatut,
+            h.AncienMotifAbsenceId, h.NouveauMotifAbsenceId,
+            h.AncienneJustification is null ? null : (StatutJustificationApi)h.AncienneJustification,
+            h.NouvelleJustification is null ? null : (StatutJustificationApi)h.NouvelleJustification,
+            h.ModifiePar, h.DateAction)).ToList();
     }
 }

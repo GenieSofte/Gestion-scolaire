@@ -37,6 +37,19 @@ public class PresenceTests
     }
 
     [Fact]
+    public void Constructeur_accepte_matiereId_optionnel()
+    {
+        var matiereId = Guid.NewGuid();
+        var presenceAvecCours = new Presence(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, StatutPresence.Present,
+            matiereId: matiereId);
+        var presenceSansCours = new Presence(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, StatutPresence.Present);
+
+        Assert.Equal(matiereId, presenceAvecCours.MatiereId);
+        Assert.Null(presenceSansCours.MatiereId);
+    }
+
+    [Fact]
     public void Constructeur_refuse_eleve_vide()
     {
         Assert.Throws<DomainException>(() =>

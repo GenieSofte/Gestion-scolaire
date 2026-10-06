@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -7,10 +9,13 @@ using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
-/// <summary>Modale "Renommer un niveau scolaire" (refonte Paramètres,
-/// 2026-09-21) — le cycle n'est pas modifiable (voir
-/// NiveauClasse.Modifier côté Domain), seul le nom l'est,
-/// via PUT /api/niveaux-classes/{id}.</summary>
+/// <summary>Modale "Modifier un niveau scolaire" (refonte Paramètres,
+/// 2026-09-21 ; extension du 2026-10-06 pour l'association à un examen
+/// national) — le cycle n'est pas modifiable (voir NiveauClasse.Modifier
+/// côté Domain), le nom et l'examen associé le sont, via PUT
+/// /api/niveaux-classes/{id}. L'association détermine quelles classes de ce
+/// niveau seront proposées à la création d'une session BEPC/Bac/CAP/BEP/Bac
+/// Pro/BTS (voir CreerSessionExamenHandler).</summary>
 public sealed partial class ModifierNiveauClasseViewModel : ModalViewModelBase<bool>
 {
     private readonly Guid _niveauClasseId;
@@ -21,6 +26,11 @@ public sealed partial class ModifierNiveauClasseViewModel : ModalViewModelBase<b
 
     [ObservableProperty]
     public partial string? NomErreur { get; set; }
+
+    public IReadOnlyList<OptionTypeExamen> OptionsExamen => OptionsTypeExamen.Toutes;
+
+    [ObservableProperty]
+    public partial OptionTypeExamen OptionExamenSelectionnee { get; set; }
 
     [ObservableProperty]
     public partial bool EstEnCours { get; set; }
@@ -34,6 +44,7 @@ public sealed partial class ModifierNiveauClasseViewModel : ModalViewModelBase<b
         _serviceNiveauxClasses = serviceNiveauxClasses;
 
         Nom = niveau.Nom;
+        OptionExamenSelectionnee = OptionsTypeExamen.Toutes.First(o => o.Valeur == niveau.TypeExamenAssocie);
     }
 
     [RelayCommand]
@@ -46,7 +57,8 @@ public sealed partial class ModifierNiveauClasseViewModel : ModalViewModelBase<b
         MessageErreur = null;
         try
         {
-            await _serviceNiveauxClasses.ModifierNiveauClasseAsync(_niveauClasseId, new ModifierNiveauClasseApiRequest(Nom), CancellationToken.None);
+            await _serviceNiveauxClasses.ModifierNiveauClasseAsync(
+                _niveauClasseId, new ModifierNiveauClasseApiRequest(Nom, OptionExamenSelectionnee.Valeur), CancellationToken.None);
             Fermer(true);
         }
         catch (AppelApiEchoueException ex)

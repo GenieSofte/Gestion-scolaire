@@ -13,6 +13,6 @@ public sealed class ObtenirPresencesHandler : IRequestHandler<ObtenirPresencesQu
     {
         var presences = await _presences.ObtenirTousAsync(request.EtablissementId, ct);
         return presences.Select(p => new PresenceDto(
-            p.Id, p.EleveId, p.ClasseId, p.Date, p.Statut, p.MotifAbsenceId, p.JustificationStatut, p.EnregistrePar)).ToList();
+            p.Id, p.EleveId, p.ClasseId, p.Date, p.Statut, p.MotifAbsenceId, p.JustificationStatut, p.EnregistrePar, p.MatiereId)).ToList();
     }
 }

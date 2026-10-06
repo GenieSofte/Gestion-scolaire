@@ -12,10 +12,10 @@ public sealed class LocalPresenceRepository : IPresenceRepository
     public LocalPresenceRepository(GenieSoftLocalDbContext contexte) => _contexte = contexte;
 
     public Task<Presence?> ObtenirParIdAsync(Guid id, Guid etablissementId, CancellationToken ct) =>
-        _contexte.Presences.SingleOrDefaultAsync(p => p.Id == id && p.EtablissementId == etablissementId, ct);
+        _contexte.Presences.SingleOrDefaultAsync(p => p.Id == id && p.EtablissementId == etablissementId && !p.EstSupprime, ct);
 
     public async Task<IReadOnlyList<Presence>> ObtenirTousAsync(Guid etablissementId, CancellationToken ct) =>
-        await _contexte.Presences.Where(p => p.EtablissementId == etablissementId).ToListAsync(ct);
+        await _contexte.Presences.Where(p => p.EtablissementId == etablissementId && !p.EstSupprime).ToListAsync(ct);
 
     public void Ajouter(Presence presence) => _contexte.Presences.Add(presence);
 }

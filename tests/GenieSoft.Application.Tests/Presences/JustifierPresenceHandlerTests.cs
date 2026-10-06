@@ -16,18 +16,21 @@ public class JustifierPresenceHandlerTests
         var presence = new Presence(etablissementId, Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, StatutPresence.Absent);
         var presences = new Mock<IPresenceRepository>();
         presences.Setup(p => p.ObtenirParIdAsync(presence.Id, etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(presence);
+        var historique = new Mock<IHistoriquePresenceRepository>();
         var horloge = new Mock<IDateTimeProvider>();
         var maintenant = DateTime.UtcNow;
         horloge.Setup(h => h.Maintenant).Returns(maintenant);
         var uow = new Mock<IUnitOfWork>();
 
-        var handler = new JustifierPresenceHandler(presences.Object, horloge.Object, uow.Object);
+        var handler = new JustifierPresenceHandler(presences.Object, historique.Object, horloge.Object, uow.Object);
         var commande = new JustifierPresenceCommand(etablissementId, presence.Id, StatutJustification.Justifiee);
 
         await handler.Handle(commande, CancellationToken.None);
 
         Assert.Equal(StatutJustification.Justifiee, presence.JustificationStatut);
         uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+        historique.Verify(h => h.Ajouter(It.Is<HistoriquePresence>(x =>
+            x.PresenceId == presence.Id && x.TypeAction == TypeActionHistoriquePresence.Justification)), Times.Once);
     }
 
     [Fact]
@@ -36,10 +39,11 @@ public class JustifierPresenceHandlerTests
         var etablissementId = Guid.NewGuid();
         var presences = new Mock<IPresenceRepository>();
         presences.Setup(p => p.ObtenirParIdAsync(It.IsAny<Guid>(), etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync((Presence?)null);
+        var historique = new Mock<IHistoriquePresenceRepository>();
         var horloge = new Mock<IDateTimeProvider>();
         var uow = new Mock<IUnitOfWork>();
 
-        var handler = new JustifierPresenceHandler(presences.Object, horloge.Object, uow.Object);
+        var handler = new JustifierPresenceHandler(presences.Object, historique.Object, horloge.Object, uow.Object);
         var commande = new JustifierPresenceCommand(etablissementId, Guid.NewGuid(), StatutJustification.Justifiee);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));

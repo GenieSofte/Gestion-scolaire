@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              xmlns:services="using:GenieSoft.Client.Services"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Statistiques"
              x:Class="GenieSoft.Client.Views.Statistiques.StatistiquesView"
@@ -100,7 +101,7 @@
             </TextBlock>
           </controls:PageHeader.Subtitle>
           <controls:PageHeader.Actions>
-            <Button Classes="secondary" Click="SurClicExporter">
+            <Button Classes="secondary" Classes.loading="{Binding EstEnCoursExport}" IsEnabled="{Binding !EstEnCoursExport}" Click="SurClicExporter">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Exporter" />
@@ -108,6 +109,24 @@
             </Button>
           </controls:PageHeader.Actions>
         </controls:PageHeader>
+
+        <controls:Banner Classes="success"
+                          IsVisible="{Binding MessageConfirmationExport, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconCheck}"
+                          Text="{Binding MessageConfirmationExport}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
+        <controls:Banner Classes="danger"
+                          IsVisible="{Binding MessageErreurExport, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconAlertCircle}"
+                          Text="{Binding MessageErreurExport}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
 
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                     Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
@@ -215,7 +234,15 @@
               <Border Grid.Column="0" Classes="card card-pad chart-card">
                 <StackPanel Spacing="{DynamicResource Space4}">
                   <TextBlock Text="Résultats BEPC" Classes="card-title" />
-                  <controls:EmptyState IsVisible="{Binding !BepcDisponible}"
+                  <controls:EmptyState IsVisible="{Binding BepcIndisponible}"
+                                        Icon="{DynamicResource IconAlertCircle}"
+                                        Title="Résultats indisponibles"
+                                        Text="La connexion a été interrompue pendant le chargement des résultats BEPC.">
+                    <controls:EmptyState.Actions>
+                      <Button Classes="secondary sm" Content="Réessayer" Command="{Binding RessayerBepcCommand}" />
+                    </controls:EmptyState.Actions>
+                  </controls:EmptyState>
+                  <controls:EmptyState IsVisible="{Binding BepcVide}"
                                         Icon="{DynamicResource IconBarChart}"
                                         Title="Aucune session"
                                         Text="Aucune session BEPC n'a encore été créée pour cette année dans Examens." />
@@ -232,7 +259,15 @@
               <Border Grid.Column="1" Classes="card card-pad chart-card">
                 <StackPanel Spacing="{DynamicResource Space4}">
                   <TextBlock Text="Résultats Baccalauréat" Classes="card-title" />
-                  <controls:EmptyState IsVisible="{Binding !BaccalaureatDisponible}"
+                  <controls:EmptyState IsVisible="{Binding BaccalaureatIndisponible}"
+                                        Icon="{DynamicResource IconAlertCircle}"
+                                        Title="Résultats indisponibles"
+                                        Text="La connexion a été interrompue pendant le chargement des résultats Baccalauréat.">
+                    <controls:EmptyState.Actions>
+                      <Button Classes="secondary sm" Content="Réessayer" Command="{Binding RessayerBaccalaureatCommand}" />
+                    </controls:EmptyState.Actions>
+                  </controls:EmptyState>
+                  <controls:EmptyState IsVisible="{Binding BaccalaureatVide}"
                                         Icon="{DynamicResource IconBarChart}"
                                         Title="Aucune session"
                                         Text="Aucune session Baccalauréat n'a encore été créée pour cette année dans Examens." />

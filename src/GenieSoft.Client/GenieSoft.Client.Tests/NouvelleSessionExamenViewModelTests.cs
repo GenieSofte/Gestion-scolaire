@@ -84,7 +84,48 @@ public class NouvelleSessionExamenViewModelTests
 
         await vm.CreerCommand.ExecuteAsync(null);
 
-        Assert.Equal("Année scolaire introuvable.", vm.MessageErreur);
+        Assert.Equal("Impossible de créer la session : Année scolaire introuvable.", vm.MessageErreur);
+    }
+
+    /// <summary>Validation vivante (audit §59) : l'erreur disparaît dès
+    /// qu'on coche une classe, sans attendre un nouveau clic sur "Créer".</summary>
+    [Fact]
+    public async Task Erreur_disparait_en_direct_quand_une_classe_est_cochee_apres_une_tentative_echouee()
+    {
+        var vm = CreerViewModel(new FakeSessionExamenRepository());
+        await vm.CreerCommand.ExecuteAsync(null);
+        Assert.NotNull(vm.Erreur);
+
+        vm.Classes[0].EstCochee = true;
+
+        Assert.Null(vm.Erreur);
+    }
+
+    /// <summary>Le bouton "Créer la session" doit être réellement désactivé
+    /// tant qu'aucune classe n'est cochée, pas seulement pendant l'appel
+    /// réseau (audit §59).</summary>
+    [Fact]
+    public void CreerCommand_est_desactivee_tant_quaucune_classe_nest_cochee()
+    {
+        var vm = CreerViewModel(new FakeSessionExamenRepository());
+
+        Assert.False(vm.CreerCommand.CanExecute(null));
+
+        vm.Classes[0].EstCochee = true;
+
+        Assert.True(vm.CreerCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Creer_catche_une_DomainException_avec_un_message_personnalise()
+    {
+        var service = new FakeSessionExamenRepository { Echec = new GenieSoft.Domain.Exceptions.DomainException("Classe introuvable.") };
+        var vm = CreerViewModel(service);
+        vm.Classes[0].EstCochee = true;
+
+        await vm.CreerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Impossible de créer la session : Classe introuvable.", vm.MessageErreur);
     }
 
     [Fact]

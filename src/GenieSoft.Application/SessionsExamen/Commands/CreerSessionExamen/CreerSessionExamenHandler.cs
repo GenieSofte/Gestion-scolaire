@@ -7,13 +7,21 @@ namespace GenieSoft.Application.SessionsExamen.Commands.CreerSessionExamen;
 
 /// <summary>Constitue la liste de candidats à la création : tout élève actif
 /// inscrit dans l'une des classes choisies devient candidat, sa classe
-/// capturée telle quelle (voir CandidatExamen). Aucune inférence depuis le
-/// nom du niveau ("3ème", "Terminale") — le choix des classes reste un geste
-/// humain, voir la recommandation UX/UI validée du 2026-09-20.</summary>
+/// capturée telle quelle (voir CandidatExamen). Le choix des classes reste un
+/// geste humain (recommandation UX/UI validée du 2026-09-20), mais depuis
+/// l'audit du 2026-10-06 il est borné par le niveau : chaque classe choisie
+/// doit appartenir à un niveau dont <see cref="NiveauClasse.TypeExamenAssocie"/>
+/// correspond exactement au type d'examen de la session — paramétré une fois
+/// par établissement (Paramètres → Académique), jamais déduit d'un nom de
+/// niveau codé en dur ("3ème", "Terminale"), puisque ces noms sont libres par
+/// établissement (voir le commentaire de tête de NiveauClasse). Revérifié ici
+/// côté serveur même si le Client ne propose déjà que les classes éligibles :
+/// jamais faire confiance au client seul pour une règle métier.</summary>
 public sealed class CreerSessionExamenHandler : IRequestHandler<CreerSessionExamenCommand, Guid>
 {
     private readonly IAnneeScolaireRepository _anneesScolaires;
     private readonly IClasseRepository _classes;
+    private readonly INiveauClasseRepository _niveauxClasses;
     private readonly IInscriptionRepository _inscriptions;
     private readonly IEleveRepository _eleves;
     private readonly ISessionExamenRepository _sessions;
@@ -21,11 +29,13 @@ public sealed class CreerSessionExamenHandler : IRequestHandler<CreerSessionExam
     private readonly IUnitOfWork _uow;
 
     public CreerSessionExamenHandler(
-        IAnneeScolaireRepository anneesScolaires, IClasseRepository classes, IInscriptionRepository inscriptions,
-        IEleveRepository eleves, ISessionExamenRepository sessions, ICandidatExamenRepository candidats, IUnitOfWork uow)
+        IAnneeScolaireRepository anneesScolaires, IClasseRepository classes, INiveauClasseRepository niveauxClasses,
+        IInscriptionRepository inscriptions, IEleveRepository eleves, ISessionExamenRepository sessions,
+        ICandidatExamenRepository candidats, IUnitOfWork uow)
     {
         _anneesScolaires = anneesScolaires;
         _classes = classes;
+        _niveauxClasses = niveauxClasses;
         _inscriptions = inscriptions;
         _eleves = eleves;
         _sessions = sessions;
@@ -45,6 +55,11 @@ public sealed class CreerSessionExamenHandler : IRequestHandler<CreerSessionExam
             var classe = await _classes.ObtenirParIdAsync(classeId, request.EtablissementId, ct);
             if (classe is null)
                 throw new RessourceReferenceeIntrouvableException("classe");
+
+            var niveau = await _niveauxClasses.ObtenirParIdAsync(classe.NiveauClasseId, request.EtablissementId, ct);
+            if (niveau is null || niveau.TypeExamenAssocie != request.Type)
+                throw new ErreurValidationException(
+                    [$"La classe « {classe.Nom} » n'est pas associée à l'examen {request.Type} — configurez l'association dans Paramètres → Académique."]);
         }
 
         var inscriptions = await _inscriptions.ObtenirToutesAsync(request.EtablissementId, ct);

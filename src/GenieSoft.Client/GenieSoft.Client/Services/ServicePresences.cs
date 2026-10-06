@@ -25,19 +25,36 @@ public enum StatutJustificationApi
     NonJustifiee,
 }
 
+/// <summary>Le type d'action qui a produit une ligne d'historique. L'ordre DOIT rester
+/// identique à GenieSoft.Domain.Enums.TypeActionHistoriquePresence.</summary>
+public enum TypeActionHistoriquePresenceApi
+{
+    Creation,
+    Modification,
+    Justification,
+}
+
 /// <summary>Une présence telle que renvoyée par GET /api/presences (voir backend/README.md, section Présences).</summary>
 public sealed record PresenceApiDto(
     Guid Id, Guid EleveId, Guid ClasseId, DateTime Date, StatutPresenceApi Statut,
-    Guid? MotifAbsenceId, StatutJustificationApi? JustificationStatut, Guid? EnregistrePar);
+    Guid? MotifAbsenceId, StatutJustificationApi? JustificationStatut, Guid? EnregistrePar, Guid? MatiereId = null);
 
 /// <summary>Corps de la requête POST /api/presences (voir backend/README.md, section Présences).</summary>
-public sealed record CreerPresenceApiRequest(Guid EleveId, Guid ClasseId, DateTime Date, StatutPresenceApi Statut, Guid? MotifAbsenceId);
+public sealed record CreerPresenceApiRequest(Guid EleveId, Guid ClasseId, DateTime Date, StatutPresenceApi Statut, Guid? MotifAbsenceId, Guid? MatiereId = null);
 
 /// <summary>Corps de la requête PUT /api/presences/{id}.</summary>
 public sealed record ModifierPresenceApiRequest(StatutPresenceApi Statut, Guid? MotifAbsenceId);
 
 /// <summary>Corps de la requête POST /api/presences/{id}/justifier.</summary>
 public sealed record JustifierPresenceApiRequest(StatutJustificationApi NouveauStatut);
+
+/// <summary>Une ligne d'historique telle que renvoyée par GET /api/presences/{id}/historique.</summary>
+public sealed record HistoriquePresenceApiDto(
+    Guid Id, Guid PresenceId, TypeActionHistoriquePresenceApi TypeAction,
+    StatutPresenceApi? AncienStatut, StatutPresenceApi? NouveauStatut,
+    Guid? AncienMotifAbsenceId, Guid? NouveauMotifAbsenceId,
+    StatutJustificationApi? AncienneJustification, StatutJustificationApi? NouvelleJustification,
+    Guid? ModifiePar, DateTime DateAction);
 
 /// <summary>Appelle les endpoints de gestion des présences de l'Api GénieSoft.</summary>
 public sealed class ServicePresences : ServiceApiBase, IPresenceRepository
@@ -101,5 +118,20 @@ public sealed class ServicePresences : ServiceApiBase, IPresenceRepository
 
         if (!reponse.IsSuccessStatusCode)
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    /// <summary>Historique (créations/modifications/justifications) d'une présence, le plus récent d'abord.</summary>
+    /// <param name="presenceId">Identifiant de la présence.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<IReadOnlyList<HistoriquePresenceApiDto>> ObtenirHistoriqueAsync(Guid presenceId, CancellationToken ct)
+    {
+        using var requete = CreerRequeteAuthentifiee(HttpMethod.Get, $"api/presences/{presenceId}/historique");
+        using var reponse = await Http.SendAsync(requete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<HistoriquePresenceApiDto>>(cancellationToken: ct) ?? [];
     }
 }

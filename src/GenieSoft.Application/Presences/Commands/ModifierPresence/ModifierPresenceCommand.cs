@@ -7,4 +7,5 @@ public sealed record ModifierPresenceCommand(
     Guid EtablissementId,
     Guid PresenceId,
     StatutPresence Statut,
-    Guid? MotifAbsenceId) : IRequest<Unit>;
+    Guid? MotifAbsenceId,
+    Guid? UtilisateurId = null) : IRequest<Unit>;

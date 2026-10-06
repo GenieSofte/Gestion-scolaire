@@ -9,5 +9,6 @@ public sealed class ModifierNiveauClasseValidator : AbstractValidator<ModifierNi
         RuleFor(x => x.EtablissementId).NotEmpty();
         RuleFor(x => x.NiveauClasseId).NotEmpty();
         RuleFor(x => x.Nom).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.TypeExamenAssocie!.Value).IsInEnum().When(x => x.TypeExamenAssocie.HasValue);
     }
 }

@@ -3,5 +3,9 @@ namespace GenieSoft.Domain.Enums;
 public enum TypeExamen
 {
     Bepc,
-    Baccalaureat
+    Baccalaureat,
+    Cap,
+    Bep,
+    BacPro,
+    Bts
 }

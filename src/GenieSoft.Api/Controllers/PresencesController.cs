@@ -3,6 +3,7 @@ using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Presences.Commands.CreerPresence;
 using GenieSoft.Application.Presences.Commands.JustifierPresence;
 using GenieSoft.Application.Presences.Commands.ModifierPresence;
+using GenieSoft.Application.Presences.Queries.ObtenirHistoriquePresence;
 using GenieSoft.Application.Presences.Queries.ObtenirPresences;
 using GenieSoft.Domain.Enums;
 using MediatR;
@@ -46,7 +47,7 @@ public sealed class PresencesController : ControllerBase
     {
         var commande = new CreerPresenceCommand(
             _utilisateurCourant.EtablissementId!.Value, requete.EleveId, requete.ClasseId, requete.Date,
-            requete.Statut, requete.MotifAbsenceId, _utilisateurCourant.UtilisateurId!.Value);
+            requete.Statut, requete.MotifAbsenceId, _utilisateurCourant.UtilisateurId!.Value, requete.MatiereId);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
@@ -59,7 +60,8 @@ public sealed class PresencesController : ControllerBase
     [RequierPermission("presence.modifier")]
     public async Task<IActionResult> Modifier(Guid id, ModifierPresenceRequeteApi requete, CancellationToken ct)
     {
-        var commande = new ModifierPresenceCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Statut, requete.MotifAbsenceId);
+        var commande = new ModifierPresenceCommand(
+            _utilisateurCourant.EtablissementId!.Value, id, requete.Statut, requete.MotifAbsenceId, _utilisateurCourant.UtilisateurId);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
@@ -72,9 +74,23 @@ public sealed class PresencesController : ControllerBase
     [RequierPermission("presence.justifier")]
     public async Task<IActionResult> Justifier(Guid id, JustifierPresenceRequeteApi requete, CancellationToken ct)
     {
-        var commande = new JustifierPresenceCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.NouveauStatut);
+        var commande = new JustifierPresenceCommand(
+            _utilisateurCourant.EtablissementId!.Value, id, requete.NouveauStatut, _utilisateurCourant.UtilisateurId);
         await _mediateur.Send(commande, ct);
         return NoContent();
+    }
+
+    /// <summary>Historique des créations/modifications/justifications d'une présence, le plus récent
+    /// d'abord — traçabilité complète pour le registre des absences. Retourne 404 si la présence
+    /// n'existe pas dans l'établissement courant. Requiert la permission de consultation.</summary>
+    /// <param name="id">Identifiant de la présence.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpGet("{id:guid}/historique")]
+    [RequierPermission("presence.consulter")]
+    public async Task<ActionResult<IReadOnlyList<HistoriquePresenceDto>>> ObtenirHistorique(Guid id, CancellationToken ct)
+    {
+        var resultat = await _mediateur.Send(new ObtenirHistoriquePresenceQuery(_utilisateurCourant.EtablissementId!.Value, id), ct);
+        return Ok(resultat);
     }
 }
 
@@ -84,7 +100,8 @@ public sealed class PresencesController : ControllerBase
 /// <param name="Date">Date de la présence.</param>
 /// <param name="Statut">Statut de présence (présent, absent, retard, etc.).</param>
 /// <param name="MotifAbsenceId">Identifiant du motif d'absence (optionnel).</param>
-public sealed record CreerPresenceRequeteApi(Guid EleveId, Guid ClasseId, DateTime Date, StatutPresence Statut, Guid? MotifAbsenceId);
+/// <param name="MatiereId">Identifiant du cours/matière concerné (optionnel).</param>
+public sealed record CreerPresenceRequeteApi(Guid EleveId, Guid ClasseId, DateTime Date, StatutPresence Statut, Guid? MotifAbsenceId, Guid? MatiereId = null);
 
 /// <summary>Corps de la requête pour modifier une présence déjà enregistrée.</summary>
 /// <param name="Statut">Nouveau statut de présence (présent, absent, retard, etc.).</param>

@@ -13,15 +13,22 @@ public class CreerSessionExamenHandlerTests
         CreerHandler(
             Guid etablissementId, Guid classeId, Guid anneeScolaireId,
             bool anneeScolaireTrouvee = true, bool classeTrouvee = true,
-            IReadOnlyList<Eleve>? eleves = null, IReadOnlyList<Inscription>? inscriptions = null)
+            IReadOnlyList<Eleve>? eleves = null, IReadOnlyList<Inscription>? inscriptions = null,
+            TypeExamen? typeExamenAssocieNiveau = TypeExamen.Bepc)
     {
+        var niveauClasseId = Guid.NewGuid();
+
         var anneesScolaires = new Mock<IAnneeScolaireRepository>();
         anneesScolaires.Setup(a => a.ObtenirParIdAsync(anneeScolaireId, etablissementId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(anneeScolaireTrouvee ? new AnneeScolaire(etablissementId, "2026-2027", DateTime.UtcNow, DateTime.UtcNow.AddMonths(9)) : null);
 
         var classes = new Mock<IClasseRepository>();
         classes.Setup(c => c.ObtenirParIdAsync(classeId, etablissementId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(classeTrouvee ? new Classe(etablissementId, "3ème A", Guid.NewGuid(), anneeScolaireId, Cycle.College, TypeEnseignement.General) : null);
+            .ReturnsAsync(classeTrouvee ? new Classe(etablissementId, "3ème A", niveauClasseId, anneeScolaireId, Cycle.College, TypeEnseignement.General) : null);
+
+        var niveauxClasses = new Mock<INiveauClasseRepository>();
+        niveauxClasses.Setup(n => n.ObtenirParIdAsync(niveauClasseId, etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new NiveauClasse(etablissementId, "3ème", Cycle.College, typeExamenAssocieNiveau));
 
         var inscriptionsRepo = new Mock<IInscriptionRepository>();
         inscriptionsRepo.Setup(i => i.ObtenirToutesAsync(etablissementId, It.IsAny<CancellationToken>()))
@@ -36,7 +43,8 @@ public class CreerSessionExamenHandlerTests
         var uow = new Mock<IUnitOfWork>();
 
         var handler = new CreerSessionExamenHandler(
-            anneesScolaires.Object, classes.Object, inscriptionsRepo.Object, elevesRepo.Object, sessions.Object, candidats.Object, uow.Object);
+            anneesScolaires.Object, classes.Object, niveauxClasses.Object, inscriptionsRepo.Object, elevesRepo.Object,
+            sessions.Object, candidats.Object, uow.Object);
 
         return (handler, sessions, candidats);
     }
@@ -104,6 +112,37 @@ public class CreerSessionExamenHandlerTests
         var classeId = Guid.NewGuid();
         var anneeScolaireId = Guid.NewGuid();
         var (handler, _, _) = CreerHandler(etablissementId, classeId, anneeScolaireId, eleves: [], inscriptions: []);
+        var commande = new CreerSessionExamenCommand(etablissementId, TypeExamen.Bepc, anneeScolaireId, [classeId]);
+
+        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(commande, CancellationToken.None));
+    }
+
+    /// <summary>Audit §59 — le lien niveau ↔ examen était jusqu'ici totalement
+    /// libre : n'importe quelle classe pouvait être cochée pour n'importe
+    /// quel type d'examen. Revérifié ici côté serveur même si le Client ne
+    /// propose déjà que les classes éligibles (jamais faire confiance au
+    /// client seul pour une règle métier).</summary>
+    [Fact]
+    public async Task Handle_refuse_si_le_niveau_de_la_classe_nest_pas_associe_a_ce_type_dexamen()
+    {
+        var etablissementId = Guid.NewGuid();
+        var classeId = Guid.NewGuid();
+        var anneeScolaireId = Guid.NewGuid();
+        var (handler, _, _) = CreerHandler(
+            etablissementId, classeId, anneeScolaireId, typeExamenAssocieNiveau: TypeExamen.Baccalaureat);
+        var commande = new CreerSessionExamenCommand(etablissementId, TypeExamen.Bepc, anneeScolaireId, [classeId]);
+
+        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(commande, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_refuse_si_le_niveau_de_la_classe_nest_associe_a_aucun_examen()
+    {
+        var etablissementId = Guid.NewGuid();
+        var classeId = Guid.NewGuid();
+        var anneeScolaireId = Guid.NewGuid();
+        var (handler, _, _) = CreerHandler(
+            etablissementId, classeId, anneeScolaireId, typeExamenAssocieNiveau: null);
         var commande = new CreerSessionExamenCommand(etablissementId, TypeExamen.Bepc, anneeScolaireId, [classeId]);
 
         await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(commande, CancellationToken.None));

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Statistiques;
+using GenieSoft.Client.Views.Statistiques;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
@@ -70,21 +71,40 @@ public class StatistiquesViewModelTests
         public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
     }
 
-    private sealed class FakeSessionExamenRepository(IReadOnlyList<SessionExamenApiDto> sessions, IReadOnlyDictionary<Guid, IReadOnlyList<CandidatExamenApiDto>> candidats) : ISessionExamenRepository
+    /// <summary>`sessionsEnEchec` simule un échec réseau (AppelApiEchoueException)
+    /// pour les sessions listées, et accepte d'être muté par le test (ex.
+    /// retirer une session après avoir corrigé `candidats`) pour vérifier
+    /// qu'un "Réessayer" réussit après coup.</summary>
+    private sealed class FakeSessionExamenRepository(
+        IReadOnlyList<SessionExamenApiDto> sessions,
+        Dictionary<Guid, IReadOnlyList<CandidatExamenApiDto>> candidats,
+        HashSet<Guid>? sessionsEnEchec = null) : ISessionExamenRepository
     {
+        public HashSet<Guid> SessionsEnEchec { get; } = sessionsEnEchec ?? [];
+
         public Task<IReadOnlyList<SessionExamenApiDto>> ObtenirSessionsExamenAsync(CancellationToken ct) => Task.FromResult(sessions);
-        public Task<IReadOnlyList<CandidatExamenApiDto>> ObtenirCandidatsAsync(Guid sessionId, CancellationToken ct) => Task.FromResult(candidats[sessionId]);
+
+        public Task<IReadOnlyList<CandidatExamenApiDto>> ObtenirCandidatsAsync(Guid sessionId, CancellationToken ct)
+        {
+            if (SessionsEnEchec.Contains(sessionId)) throw new AppelApiEchoueException("Erreur serveur simulée.");
+            return Task.FromResult(candidats[sessionId]);
+        }
+
         public Task<Guid> CreerSessionExamenAsync(CreerSessionExamenApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ExporterListeCandidatsAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
         public Task MarquerCandidatsConvoquesAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
         public Task EnregistrerResultatCandidatAsync(Guid sessionId, Guid candidatId, ResultatExamenApi resultat, CancellationToken ct) => throw new NotSupportedException();
     }
 
+    private static FakeSessionExamenRepository CreerFakeSessions(
+        IReadOnlyList<SessionExamenApiDto>? sessions = null, Dictionary<Guid, IReadOnlyList<CandidatExamenApiDto>>? candidats = null, HashSet<Guid>? sessionsEnEchec = null)
+        => new(sessions ?? [], candidats ?? [], sessionsEnEchec);
+
     private static StatistiquesViewModel CreerViewModel(
-        IReadOnlyList<SessionExamenApiDto>? sessions = null, IReadOnlyDictionary<Guid, IReadOnlyList<CandidatExamenApiDto>>? candidats = null)
+        IReadOnlyList<SessionExamenApiDto>? sessions = null, Dictionary<Guid, IReadOnlyList<CandidatExamenApiDto>>? candidats = null, ISessionExamenRepository? serviceSessionsExamen = null)
         => new(
             new FakeEleveRepository(), new FakeClasseRepository(), new FakeInscriptionRepository(), new FakeAnneeScolaireRepository(),
-            new FakeSessionExamenRepository(sessions ?? [], candidats ?? new Dictionary<Guid, IReadOnlyList<CandidatExamenApiDto>>()));
+            serviceSessionsExamen ?? CreerFakeSessions(sessions, candidats));
 
     private static async Task AttendreChargementAsync(StatistiquesViewModel vm)
     {
@@ -232,11 +252,129 @@ public class StatistiquesViewModelTests
         }
     }
 
+    [Fact]
+    public async Task Echec_reseau_partiel_signale_indisponible_puis_le_retry_recupere_les_donnees()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+
+            var idSessionBepc = Guid.NewGuid();
+            var sessions = new List<SessionExamenApiDto> { new(idSessionBepc, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ResultatsRecus) };
+            var candidats = new Dictionary<Guid, IReadOnlyList<CandidatExamenApiDto>>();
+            var fakeSessions = CreerFakeSessions(sessions, candidats, sessionsEnEchec: [idSessionBepc]);
+
+            var vm = CreerViewModel(serviceSessionsExamen: fakeSessions);
+            await AttendreChargementAsync(vm);
+
+            Assert.True(vm.BepcIndisponible);
+            Assert.False(vm.BepcDisponible);
+            Assert.False(vm.BepcVide);
+            Assert.Empty(vm.ResultatsBepc);
+
+            // La "connexion" est rétablie : le Fake renseigne désormais les
+            // candidats attendus, puis on réessaie uniquement cette session
+            // (RessayerBepcCommand), sans recharger tout le tableau de bord.
+            fakeSessions.SessionsEnEchec.Remove(idSessionBepc);
+            candidats[idSessionBepc] = [new CandidatExamenApiDto(Guid.NewGuid(), IdEleve1, IdClasse6A, ResultatExamenApi.Admis)];
+            await vm.RessayerBepcCommand.ExecuteAsync(null);
+
+            Assert.False(vm.BepcIndisponible);
+            Assert.True(vm.BepcDisponible);
+            Assert.Equal("1", vm.ResultatsBepc.Single(l => l.Libelle == "Admis").Valeur);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Export_demarrer_puis_signaler_reussi_met_a_jour_les_banners()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel();
+            await AttendreChargementAsync(vm);
+
+            vm.DemarrerExport();
+            Assert.True(vm.EstEnCoursExport);
+            Assert.Null(vm.MessageErreurExport);
+            Assert.Null(vm.MessageConfirmationExport);
+
+            vm.SignalerExportReussi("statistiques-2026-10-06.txt");
+            Assert.False(vm.EstEnCoursExport);
+            Assert.Equal("Export enregistré : statistiques-2026-10-06.txt.", vm.MessageConfirmationExport);
+            Assert.Null(vm.MessageErreurExport);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Export_echoue_affiche_un_message_d_erreur_dedie_et_annulation_n_affiche_rien()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel();
+            await AttendreChargementAsync(vm);
+
+            vm.DemarrerExport();
+            vm.SignalerExportEchoue("Espace disque insuffisant.");
+            Assert.False(vm.EstEnCoursExport);
+            Assert.Equal("Impossible d'enregistrer le fichier : Espace disque insuffisant.", vm.MessageErreurExport);
+
+            // Une nouvelle tentative annulée (sélecteur fermé) n'affiche pas
+            // de message, et n'écrase pas un succès précédent par une erreur.
+            vm.DemarrerExport();
+            vm.AnnulerExport();
+            Assert.False(vm.EstEnCoursExport);
+            Assert.Null(vm.MessageErreurExport);
+            Assert.Null(vm.MessageConfirmationExport);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
     [AvaloniaFact]
     public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
     {
         var vm = new StatistiquesViewModel();
 
         Assert.NotNull(vm);
+    }
+
+    /// <summary>Charge réellement le XAML (bannières d'export, états
+    /// "indisponible" BEPC/Bac) pour attraper une erreur de binding que la
+    /// seule compilation ne détecterait pas (clé de ressource/convertisseur
+    /// introuvable, propriété inexistante sur le DataContext, etc.).</summary>
+    [AvaloniaFact]
+    public void StatistiquesView_charge_sans_exception_avec_les_etats_indisponibles()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel();
+            vm.BepcIndisponible = true;
+            vm.BaccalaureatIndisponible = true;
+
+            var vue = new StatistiquesView { DataContext = vm };
+
+            Assert.NotNull(vue);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
     }
 }

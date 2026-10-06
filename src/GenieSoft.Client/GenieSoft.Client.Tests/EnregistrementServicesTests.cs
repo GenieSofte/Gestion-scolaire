@@ -34,6 +34,7 @@ public class EnregistrementServicesTests
         [typeof(IGrilleTarifaireRepository)] = typeof(ServiceGrillesTarifairesLocal),
         [typeof(IInscriptionRepository)] = typeof(ServiceInscriptionsLocal),
         [typeof(IMatiereRepository)] = typeof(ServiceMatieresLocal),
+        [typeof(IMotifAbsenceRepository)] = typeof(ServiceMotifsAbsenceLocal),
         [typeof(IModePaiementRepository)] = typeof(ServiceModesPaiementLocal),
         [typeof(INiveauClasseRepository)] = typeof(ServiceNiveauxClassesLocal),
         [typeof(INoteRepository)] = typeof(ServiceNotesLocal),
@@ -85,6 +86,6 @@ public class EnregistrementServicesTests
         // Garde-fou : si une future paire est ajoutée/retirée du registre
         // sans mettre à jour ce test, ce compte échoue immédiatement plutôt
         // que de laisser passer un registre partiellement vérifié.
-        Assert.Equal(33, PairesAttendues.Count);
+        Assert.Equal(34, PairesAttendues.Count);
     }
 }

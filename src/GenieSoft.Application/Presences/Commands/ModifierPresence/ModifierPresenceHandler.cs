@@ -1,4 +1,6 @@
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
 
@@ -8,14 +10,17 @@ public sealed class ModifierPresenceHandler : IRequestHandler<ModifierPresenceCo
 {
     private readonly IPresenceRepository _presences;
     private readonly IMotifAbsenceRepository _motifs;
+    private readonly IHistoriquePresenceRepository _historique;
     private readonly IDateTimeProvider _horloge;
     private readonly IUnitOfWork _uow;
 
     public ModifierPresenceHandler(
-        IPresenceRepository presences, IMotifAbsenceRepository motifs, IDateTimeProvider horloge, IUnitOfWork uow)
+        IPresenceRepository presences, IMotifAbsenceRepository motifs, IHistoriquePresenceRepository historique,
+        IDateTimeProvider horloge, IUnitOfWork uow)
     {
         _presences = presences;
         _motifs = motifs;
+        _historique = historique;
         _horloge = horloge;
         _uow = uow;
     }
@@ -33,7 +38,17 @@ public sealed class ModifierPresenceHandler : IRequestHandler<ModifierPresenceCo
                 throw new RessourceReferenceeIntrouvableException("motif d'absence");
         }
 
-        presence.Modifier(request.Statut, request.MotifAbsenceId, _horloge.Maintenant);
+        var ancienStatut = presence.Statut;
+        var ancienMotifAbsenceId = presence.MotifAbsenceId;
+        var maintenant = _horloge.Maintenant;
+
+        presence.Modifier(request.Statut, request.MotifAbsenceId, maintenant);
+
+        _historique.Ajouter(new HistoriquePresence(
+            request.EtablissementId, presence.Id, TypeActionHistoriquePresence.Modification,
+            ancienStatut, request.Statut, ancienMotifAbsenceId, request.MotifAbsenceId,
+            ancienneJustification: null, nouvelleJustification: null, request.UtilisateurId, maintenant));
+
         await _uow.EnregistrerAsync(ct);
 
         return Unit.Value;

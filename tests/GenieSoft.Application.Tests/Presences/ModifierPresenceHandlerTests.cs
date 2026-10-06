@@ -20,12 +20,13 @@ public class ModifierPresenceHandlerTests
         presences.Setup(p => p.ObtenirParIdAsync(presence.Id, etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(presence);
         var motifs = new Mock<IMotifAbsenceRepository>();
         motifs.Setup(m => m.ObtenirParIdAsync(motif.Id, It.IsAny<CancellationToken>())).ReturnsAsync(motif);
+        var historique = new Mock<IHistoriquePresenceRepository>();
         var horloge = new Mock<IDateTimeProvider>();
         var maintenant = DateTime.UtcNow;
         horloge.Setup(h => h.Maintenant).Returns(maintenant);
         var uow = new Mock<IUnitOfWork>();
 
-        var handler = new ModifierPresenceHandler(presences.Object, motifs.Object, horloge.Object, uow.Object);
+        var handler = new ModifierPresenceHandler(presences.Object, motifs.Object, historique.Object, horloge.Object, uow.Object);
         var commande = new ModifierPresenceCommand(etablissementId, presence.Id, StatutPresence.Absent, motif.Id);
 
         await handler.Handle(commande, CancellationToken.None);
@@ -33,6 +34,8 @@ public class ModifierPresenceHandlerTests
         Assert.Equal(StatutPresence.Absent, presence.Statut);
         Assert.Equal(motif.Id, presence.MotifAbsenceId);
         uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+        historique.Verify(h => h.Ajouter(It.Is<HistoriquePresence>(x =>
+            x.PresenceId == presence.Id && x.TypeAction == TypeActionHistoriquePresence.Modification)), Times.Once);
     }
 
     [Fact]
@@ -42,10 +45,11 @@ public class ModifierPresenceHandlerTests
         var presences = new Mock<IPresenceRepository>();
         presences.Setup(p => p.ObtenirParIdAsync(It.IsAny<Guid>(), etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync((Presence?)null);
         var motifs = new Mock<IMotifAbsenceRepository>();
+        var historique = new Mock<IHistoriquePresenceRepository>();
         var horloge = new Mock<IDateTimeProvider>();
         var uow = new Mock<IUnitOfWork>();
 
-        var handler = new ModifierPresenceHandler(presences.Object, motifs.Object, horloge.Object, uow.Object);
+        var handler = new ModifierPresenceHandler(presences.Object, motifs.Object, historique.Object, horloge.Object, uow.Object);
         var commande = new ModifierPresenceCommand(etablissementId, Guid.NewGuid(), StatutPresence.Absent, null);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
@@ -60,10 +64,11 @@ public class ModifierPresenceHandlerTests
         presences.Setup(p => p.ObtenirParIdAsync(presence.Id, etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(presence);
         var motifs = new Mock<IMotifAbsenceRepository>();
         motifs.Setup(m => m.ObtenirParIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync((MotifAbsence?)null);
+        var historique = new Mock<IHistoriquePresenceRepository>();
         var horloge = new Mock<IDateTimeProvider>();
         var uow = new Mock<IUnitOfWork>();
 
-        var handler = new ModifierPresenceHandler(presences.Object, motifs.Object, horloge.Object, uow.Object);
+        var handler = new ModifierPresenceHandler(presences.Object, motifs.Object, historique.Object, horloge.Object, uow.Object);
         var commande = new ModifierPresenceCommand(etablissementId, presence.Id, StatutPresence.Absent, Guid.NewGuid());
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));

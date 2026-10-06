@@ -20,14 +20,14 @@ public sealed class ServiceNiveauxClassesLocal : INiveauClasseRepository
         var repository = new LocalNiveauClasseRepository(contexte);
         var niveaux = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
-        return niveaux.Select(n => new NiveauClasseApiDto(n.Id, n.Nom, (CycleApi)n.Cycle)).ToList();
+        return niveaux.Select(n => new NiveauClasseApiDto(n.Id, n.Nom, (CycleApi)n.Cycle, (TypeExamenApi?)n.TypeExamenAssocie)).ToList();
     }
 
     public async Task<Guid> CreerNiveauClasseAsync(CreerNiveauClasseApiRequest requete, CancellationToken ct)
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalNiveauClasseRepository(contexte);
-        var niveau = new NiveauClasse(ConfigurationClient.Actuelle.EtablissementId, requete.Nom, (Cycle)requete.Cycle);
+        var niveau = new NiveauClasse(ConfigurationClient.Actuelle.EtablissementId, requete.Nom, (Cycle)requete.Cycle, (TypeExamen?)requete.TypeExamenAssocie);
 
         repository.Ajouter(niveau);
         await contexte.SaveChangesAsync(ct);
@@ -42,7 +42,7 @@ public sealed class ServiceNiveauxClassesLocal : INiveauClasseRepository
         var niveau = await repository.ObtenirParIdAsync(niveauClasseId, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Niveau de classe introuvable.");
 
-        niveau.Modifier(requete.Nom, DateTime.UtcNow);
+        niveau.Modifier(requete.Nom, (TypeExamen?)requete.TypeExamenAssocie, DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);
     }
 

@@ -9,39 +9,52 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Examens;
 
 /// <summary>
-/// Un des deux onglets d'ExamensView (BEPC ou Baccalauréat), rebranché le
-/// 2026-09-21 sur les vraies sessions/candidats (GET/POST
-/// api/sessions-examen) — remplace le contenu littéral figé de la première
-/// transcription. Un panneau ignore tout de l'autre : chacun cherche sa
-/// propre session pour l'année scolaire active et gère son propre stepper.
+/// Un onglet d'ExamensView (BEPC, Baccalauréat, ou un examen professionnel
+/// CAP/BEP/Bac Pro/BTS dès qu'il est configuré par l'établissement — voir
+/// ExamensViewModel), rebranché le 2026-09-21 sur les vraies sessions/candidats
+/// (GET/POST api/sessions-examen), puis dynamisé le 2026-10-06 (audit §59) :
+/// recherche/filtres/tri/pagination sur les candidats, chargement/actions
+/// visiblement en cours, message de succès distinct par action,
+/// <see cref="DomainException"/> catchée partout. Un panneau ignore tout de
+/// l'autre : chacun cherche sa propre session pour l'année scolaire active et
+/// gère son propre stepper.
 ///
-/// Le choix des classes candidates reste un geste humain (voir le commentaire
-/// de tête de CreerSessionExamenHandler) : aucune règle n'associe un niveau
-/// de classe précis à BEPC/Bac dans le domaine actuel, donc CreerSessionAsync
-/// propose la liste complète des classes de l'année et laisse l'utilisateur
-/// cocher les siennes plutôt que de deviner un filtrage.
+/// Les classes proposées à la création (voir <see cref="ClassesEligibles"/>)
+/// sont désormais bornées par le niveau (ExamensViewModel ne transmet que les
+/// classes dont le niveau est associé à ce type d'examen, voir
+/// NiveauClasse.TypeExamenAssocie) — fini la liste complète de toutes les
+/// classes de l'année, non filtrée par niveau.
 /// </summary>
 public partial class SessionExamenPanneauViewModel : ObservableObject
 {
+    private const int TaillePage = 20;
+
     private readonly TypeExamenApi _type;
     private readonly ISessionExamenRepository _service;
     private readonly Func<IReadOnlyDictionary<Guid, EleveApiDto>> _elevesParId;
     private readonly Func<IReadOnlyDictionary<Guid, ClasseApiDto>> _classesParId;
 
+    private List<CandidatExamenLigne> _candidatsTous = [];
+
+    public TypeExamenApi Type => _type;
     public string TitreType { get; }
     public Guid AnneeScolaireId { get; private set; }
     public string AnneeLibelle { get; private set; } = string.Empty;
-    public IReadOnlyList<ClasseApiDto> ClassesDeLAnnee { get; private set; } = [];
+    public IReadOnlyList<ClasseApiDto> ClassesEligibles { get; private set; } = [];
 
     [ObservableProperty]
     public partial bool EstChargement { get; set; } = true;
 
     [ObservableProperty]
     public partial string? Erreur { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageConfirmation { get; set; }
 
     [ObservableProperty]
     public partial SessionExamenApiDto? Session { get; set; }
@@ -52,7 +65,35 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
     [ObservableProperty]
     public partial string SousTitre { get; set; } = string.Empty;
 
-    public ObservableCollection<CandidatExamenLigne> Candidats { get; } = [];
+    /// <summary>Page actuellement affichée (recherche/filtres/tri déjà
+    /// appliqués) — <see cref="Candidats"/> reste la source complète pour les
+    /// comptages, l'export CSV et la sélection de résultat.</summary>
+    public ObservableCollection<CandidatExamenLigne> CandidatsAffiches { get; } = [];
+
+    public IReadOnlyList<CandidatExamenLigne> Candidats => _candidatsTous;
+
+    [ObservableProperty]
+    public partial string? TexteRecherche { get; set; }
+
+    [ObservableProperty]
+    public partial string? FiltreClasse { get; set; }
+
+    [ObservableProperty]
+    public partial ResultatExamenApi? FiltreResultat { get; set; }
+
+    public IReadOnlyList<OptionResultatExamen> OptionsResultat => OptionsResultatExamen.Toutes;
+
+    [ObservableProperty]
+    public partial OptionResultatExamen OptionResultatSelectionnee { get; set; } = OptionsResultatExamen.Toutes[0];
+
+    public IReadOnlyList<string> ClassesDisponiblesFiltre =>
+        _candidatsTous.Select(c => c.Classe).Distinct().OrderBy(c => c, StringComparer.Ordinal).ToList();
+
+    [ObservableProperty]
+    public partial int PageActuelle { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial int NombreDePages { get; set; } = 1;
 
     [ObservableProperty]
     public partial string NoteCandidatsRestants { get; set; } = string.Empty;
@@ -75,9 +116,9 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
     public bool Etape3Actif => Etape3Fait || Etape3Courant;
     public bool Etape4Actif => Etape4Fait;
 
-    public bool PeutExporter => Session is { Etape: EtapeSessionExamenApi.ListeConstituee };
-    public bool PeutConvoquer => Session is { Etape: EtapeSessionExamenApi.Transmise };
-    public bool PeutEnregistrerResultat => Session is { Etape: EtapeSessionExamenApi.Convoques };
+    public bool PeutExporter => Session is { Etape: EtapeSessionExamenApi.ListeConstituee } && !EstEnCoursAction;
+    public bool PeutConvoquer => Session is { Etape: EtapeSessionExamenApi.Transmise } && !EstEnCoursAction;
+    public bool PeutEnregistrerResultat => Session is { Etape: EtapeSessionExamenApi.Convoques } && !EstEnCoursAction;
 
     public SessionExamenPanneauViewModel(
         TypeExamenApi type, string titreType, ISessionExamenRepository service,
@@ -90,18 +131,32 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
         _classesParId = classesParId;
     }
 
+    partial void OnEstEnCoursActionChanged(bool value)
+    {
+        OnPropertyChanged(nameof(PeutExporter));
+        OnPropertyChanged(nameof(PeutConvoquer));
+        OnPropertyChanged(nameof(PeutEnregistrerResultat));
+    }
+
+    partial void OnTexteRechercheChanged(string? value) { PageActuelle = 1; RafraichirAffichage(); }
+    partial void OnFiltreClasseChanged(string? value) { PageActuelle = 1; RafraichirAffichage(); }
+    partial void OnFiltreResultatChanged(ResultatExamenApi? value) { PageActuelle = 1; RafraichirAffichage(); }
+    partial void OnPageActuelleChanged(int value) => RafraichirAffichage();
+    partial void OnOptionResultatSelectionneeChanged(OptionResultatExamen value) => FiltreResultat = value.Valeur;
+
     /// <summary>Recharge ce panneau pour l'année scolaire active — appelé au
     /// démarrage d'ExamensViewModel puis après chaque action qui change
     /// l'étape (création, export, convocation, résultat).</summary>
     public async Task ChargerAsync(
-        Guid anneeScolaireId, string anneeLibelle, IReadOnlyList<ClasseApiDto> classesDeLAnnee, IReadOnlyList<SessionExamenApiDto> sessions, CancellationToken ct)
+        Guid anneeScolaireId, string anneeLibelle, IReadOnlyList<ClasseApiDto> classesEligibles, IReadOnlyList<SessionExamenApiDto> sessions, CancellationToken ct)
     {
         AnneeScolaireId = anneeScolaireId;
         AnneeLibelle = anneeLibelle;
-        ClassesDeLAnnee = classesDeLAnnee;
+        ClassesEligibles = classesEligibles;
         EstChargement = true;
         Erreur = null;
-        Candidats.Clear();
+        _candidatsTous = [];
+        CandidatsAffiches.Clear();
 
         try
         {
@@ -109,7 +164,9 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
             if (Session is null)
             {
                 Titre = $"Aucune session {TitreType} pour cette année scolaire";
-                SousTitre = "Choisissez les classes concernées pour constituer la liste des candidats.";
+                SousTitre = ClassesEligibles.Count == 0
+                    ? $"Aucun niveau n'est associé à l'examen {TitreType} — configurez-le dans Paramètres → Académique."
+                    : "Choisissez les classes concernées pour constituer la liste des candidats.";
                 return;
             }
 
@@ -117,30 +174,41 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
             var eleves = _elevesParId();
             var classes = _classesParId();
 
+            var lignes = new List<CandidatExamenLigne>();
             foreach (var candidat in candidats.OrderBy(c => c.ClasseId))
             {
                 if (!eleves.TryGetValue(candidat.EleveId, out var eleve)) continue;
                 var nomClasse = classes.TryGetValue(candidat.ClasseId, out var classe) ? classe.Nom : "—";
-                Candidats.Add(new CandidatExamenLigne(
+                lignes.Add(new CandidatExamenLigne(
                     candidat.Id, Session.Id, candidat.EleveId, candidat.ClasseId,
                     $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom), eleve.NumeroMatricule, nomClasse, candidat.Resultat));
             }
+            _candidatsTous = lignes;
+            OnPropertyChanged(nameof(Candidats));
 
-            var classesConcernees = Candidats.Select(c => c.Classe).Distinct().OrderBy(c => c, StringComparer.Ordinal);
+            var classesConcernees = _candidatsTous.Select(c => c.Classe).Distinct().OrderBy(c => c, StringComparer.Ordinal);
             Titre = $"Session {TitreType} {AnneeLibelle}";
-            SousTitre = Candidats.Count switch
+            SousTitre = _candidatsTous.Count switch
             {
                 0 => "Aucun candidat.",
                 1 => $"1 candidat · {string.Join(", ", classesConcernees)}",
-                _ => $"{Candidats.Count} candidats · {string.Join(", ", classesConcernees)}",
+                _ => $"{_candidatsTous.Count} candidats · {string.Join(", ", classesConcernees)}",
             };
 
-            var admis = Candidats.Count(c => c.Resultat == ResultatExamenApi.Admis);
-            var ajournes = Candidats.Count(c => c.Resultat == ResultatExamenApi.Ajourne);
-            var enAttente = Candidats.Count - admis - ajournes;
+            var admis = _candidatsTous.Count(c => c.Resultat == ResultatExamenApi.Admis);
+            var ajournes = _candidatsTous.Count(c => c.Resultat == ResultatExamenApi.Ajourne);
+            var enAttente = _candidatsTous.Count - admis - ajournes;
             NoteCandidatsRestants = Session.Etape == EtapeSessionExamenApi.ResultatsRecus
                 ? $"{admis} admis(e) · {ajournes} ajourné(e)(s)"
                 : $"{enAttente} candidat(s) en attente de résultat.";
+
+            TexteRecherche = null;
+            FiltreClasse = null;
+            OptionResultatSelectionnee = OptionsResultatExamen.Toutes[0];
+            FiltreResultat = null;
+            PageActuelle = 1;
+            RafraichirAffichage();
+            OnPropertyChanged(nameof(ClassesDisponiblesFiltre));
 
             OnPropertyChanged(nameof(Etape1Fait));
             OnPropertyChanged(nameof(Etape1Courant));
@@ -171,6 +239,54 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
         }
     }
 
+    /// <summary>Recalcule <see cref="CandidatsAffiches"/> (recherche + filtres
+    /// + pagination, même convention que PresencesViewModel — TaillePage=20)
+    /// à partir de <see cref="Candidats"/>, qui reste seul à jour par
+    /// ChargerAsync.</summary>
+    private void RafraichirAffichage()
+    {
+        IEnumerable<CandidatExamenLigne> filtres = _candidatsTous;
+
+        if (!string.IsNullOrWhiteSpace(TexteRecherche))
+        {
+            var recherche = TexteRecherche.Trim();
+            filtres = filtres.Where(c =>
+                c.Nom.Contains(recherche, StringComparison.OrdinalIgnoreCase) ||
+                c.Matricule.Contains(recherche, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (!string.IsNullOrWhiteSpace(FiltreClasse))
+        {
+            filtres = filtres.Where(c => c.Classe == FiltreClasse);
+        }
+
+        if (FiltreResultat.HasValue)
+        {
+            filtres = filtres.Where(c => c.Resultat == FiltreResultat.Value);
+        }
+
+        var liste = filtres.ToList();
+        NombreDePages = Math.Max(1, (int)Math.Ceiling(liste.Count / (double)TaillePage));
+        if (PageActuelle > NombreDePages) { PageActuelle = NombreDePages; return; }
+        if (PageActuelle < 1) { PageActuelle = 1; return; }
+
+        var page = liste.Skip((PageActuelle - 1) * TaillePage).Take(TaillePage).ToList();
+        CandidatsAffiches.Clear();
+        foreach (var ligne in page) CandidatsAffiches.Add(ligne);
+
+        PageSuivanteCommand.NotifyCanExecuteChanged();
+        PagePrecedenteCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool PeutPagePrecedente => PageActuelle > 1;
+    private bool PeutPageSuivante => PageActuelle < NombreDePages;
+
+    [RelayCommand(CanExecute = nameof(PeutPagePrecedente))]
+    private void PagePrecedente() => PageActuelle--;
+
+    [RelayCommand(CanExecute = nameof(PeutPageSuivante))]
+    private void PageSuivante() => PageActuelle++;
+
     private static string CalculerInitiales(string prenom, string nom)
     {
         var premiere = prenom.Length > 0 ? char.ToUpperInvariant(prenom[0]) : '?';
@@ -178,15 +294,17 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
         return $"{premiere}{seconde}";
     }
 
-    /// <summary>"Créer la session" : ouvre la sélection manuelle des classes,
+    /// <summary>"Créer la session" : ouvre la sélection manuelle des classes
+    /// (bornées au niveau associé à cet examen, voir ClassesEligibles),
     /// recharge ce panneau si la session a été créée.</summary>
     [RelayCommand]
     private async Task CreerSessionAsync()
     {
-        var vm = new NouvelleSessionExamenViewModel(_type, TitreType, AnneeScolaireId, ClassesDeLAnnee, _service);
+        var vm = new NouvelleSessionExamenViewModel(_type, TitreType, AnneeScolaireId, ClassesEligibles, _service);
         var cree = await ServiceModal.Instance.OuvrirAsync(vm);
         if (cree == true)
         {
+            MessageConfirmation = $"Session {TitreType} créée.";
             await RechargerAsync();
         }
     }
@@ -196,18 +314,21 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
     private async Task RechargerAsync()
     {
         var sessions = await _service.ObtenirSessionsExamenAsync(CancellationToken.None);
-        await ChargerAsync(AnneeScolaireId, AnneeLibelle, ClassesDeLAnnee, sessions, CancellationToken.None);
+        var messagePreserve = MessageConfirmation;
+        await ChargerAsync(AnneeScolaireId, AnneeLibelle, ClassesEligibles, sessions, CancellationToken.None);
+        MessageConfirmation = messagePreserve;
     }
 
     /// <summary>Construit le CSV de la liste des candidats — le sélecteur de
     /// fichiers du système (Avalonia.Platform.Storage) reste hors de ce
     /// ViewModel, voir ExamensView.axaml.cs (même séparation que
-    /// FinancesViewModel.ConstruireExportCsv).</summary>
+    /// FinancesViewModel.ConstruireExportCsv). Exporte TOUJOURS l'ensemble
+    /// complet des candidats (Candidats), jamais seulement la page affichée.</summary>
     public (string NomFichier, byte[] Contenu) ConstruireExportCsv()
     {
         var builder = new StringBuilder();
         builder.AppendLine("Matricule;Nom;Prenom;Classe");
-        foreach (var candidat in Candidats)
+        foreach (var candidat in _candidatsTous)
         {
             var (prenom, nom) = ScinderNom(candidat.Nom);
             builder.AppendLine($"{candidat.Matricule};{nom};{prenom};{candidat.Classe}");
@@ -233,18 +354,24 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
 
         EstEnCoursAction = true;
         Erreur = null;
+        MessageConfirmation = null;
         try
         {
             await _service.ExporterListeCandidatsAsync(Session.Id, CancellationToken.None);
+            MessageConfirmation = "Liste des candidats exportée et transmise.";
             await RechargerAsync();
+        }
+        catch (DomainException ex)
+        {
+            Erreur = $"Impossible d'exporter la liste des candidats : {ex.Message}";
         }
         catch (AppelApiEchoueException ex)
         {
-            Erreur = ex.Message;
+            Erreur = $"Impossible d'exporter la liste des candidats : {ex.Message}";
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            Erreur = TraducteurErreurs.VersMessageHumain(ex);
+            Erreur = $"Impossible d'exporter la liste des candidats : {TraducteurErreurs.VersMessageHumain(ex)}";
         }
         finally
         {
@@ -252,20 +379,37 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
         }
     }
 
+    /// <summary>La modale générique de confirmation (ConfirmationViewModel)
+    /// catche déjà tout ce qu'elle reçoit (AppelApiEchoueException et un
+    /// filet générique pour le reste, dont DomainException) et affiche son
+    /// propre message d'erreur SANS se fermer — ConfirmerAsync ne retourne
+    /// donc jamais d'échec distinguable ici, seulement true (réussi) ou
+    /// false (annulé par l'utilisateur) ; aucun catch supplémentaire n'est
+    /// donc nécessaire autour de cet appel.</summary>
     [RelayCommand]
     private async Task ConvoquerAsync()
     {
         if (Session is null) return;
 
-        await ServiceModal.Instance.ConfirmerAsync(
-            "Marquer les candidats convoqués ?",
-            $"Les {Candidats.Count} candidats de « {Titre} » seront marqués convoqués.",
-            async ct =>
+        EstEnCoursAction = true;
+        try
+        {
+            var confirme = await ServiceModal.Instance.ConfirmerAsync(
+                "Marquer les candidats convoqués ?",
+                $"Les {_candidatsTous.Count} candidats de « {Titre} » seront marqués convoqués.",
+                ct => _service.MarquerCandidatsConvoquesAsync(Session.Id, ct),
+                texteConfirmer: "Marquer convoqués");
+
+            if (confirme)
             {
-                await _service.MarquerCandidatsConvoquesAsync(Session.Id, ct);
+                MessageConfirmation = "Candidats marqués convoqués.";
                 await RechargerAsync();
-            },
-            texteConfirmer: "Marquer convoqués");
+            }
+        }
+        finally
+        {
+            EstEnCoursAction = false;
+        }
     }
 
     /// <summary>Enregistre le résultat d'un candidat puis recharge ce
@@ -275,22 +419,30 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
     /// portée par EnregistrerResultatCandidatHandler, côté serveur).</summary>
     public async Task DefinirResultatAsync(CandidatExamenLigne ligne, ResultatExamenApi resultat)
     {
-        if (Session is null) return;
+        if (Session is null || EstEnCoursAction) return;
 
         EstEnCoursAction = true;
         Erreur = null;
+        MessageConfirmation = null;
         try
         {
             await _service.EnregistrerResultatCandidatAsync(Session.Id, ligne.Id, resultat, CancellationToken.None);
+            MessageConfirmation = resultat == ResultatExamenApi.Admis
+                ? $"{ligne.Nom} marqué(e) admis(e)."
+                : $"{ligne.Nom} marqué(e) ajourné(e).";
             await RechargerAsync();
+        }
+        catch (DomainException ex)
+        {
+            Erreur = $"Impossible d'enregistrer ce résultat : {ex.Message}";
         }
         catch (AppelApiEchoueException ex)
         {
-            Erreur = ex.Message;
+            Erreur = $"Impossible d'enregistrer ce résultat : {ex.Message}";
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            Erreur = TraducteurErreurs.VersMessageHumain(ex);
+            Erreur = $"Impossible d'enregistrer ce résultat : {TraducteurErreurs.VersMessageHumain(ex)}";
         }
         finally
         {

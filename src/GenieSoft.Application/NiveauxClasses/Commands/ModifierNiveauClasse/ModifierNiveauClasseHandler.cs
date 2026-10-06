@@ -23,7 +23,7 @@ public sealed class ModifierNiveauClasseHandler : IRequestHandler<ModifierNiveau
         if (niveauClasse is null)
             throw new RessourceReferenceeIntrouvableException("niveau_classe");
 
-        niveauClasse.Modifier(request.Nom, _horloge.Maintenant);
+        niveauClasse.Modifier(request.Nom, request.TypeExamenAssocie, _horloge.Maintenant);
         await _uow.EnregistrerAsync(ct);
 
         return Unit.Value;

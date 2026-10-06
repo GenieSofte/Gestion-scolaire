@@ -19,6 +19,7 @@ public sealed class PresenceConfiguration : IEntityTypeConfiguration<Presence>
         builder.Property(p => p.MotifAbsenceId).HasColumnName("motif_absence_id");
         builder.Property(p => p.JustificationStatut).HasColumnName("justification_statut").HasConversion<string>().HasMaxLength(20);
         builder.Property(p => p.EnregistrePar).HasColumnName("enregistre_par");
+        builder.Property(p => p.MatiereId).HasColumnName("matiere_id");
         builder.Property(p => p.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(p => p.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();
@@ -31,5 +32,6 @@ public sealed class PresenceConfiguration : IEntityTypeConfiguration<Presence>
         builder.HasOne<Classe>().WithMany().HasForeignKey(p => p.ClasseId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<MotifAbsence>().WithMany().HasForeignKey(p => p.MotifAbsenceId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Utilisateur>().WithMany().HasForeignKey(p => p.EnregistrePar).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<Matiere>().WithMany().HasForeignKey(p => p.MatiereId).OnDelete(DeleteBehavior.Restrict);
     }
 }

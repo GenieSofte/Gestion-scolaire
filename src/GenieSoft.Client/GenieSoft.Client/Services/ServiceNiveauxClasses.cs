@@ -8,13 +8,19 @@ using System.Threading.Tasks;
 namespace GenieSoft.Client.Services;
 
 /// <summary>Un niveau de classe tel que renvoyé par GET /api/niveaux-classes.</summary>
-public sealed record NiveauClasseApiDto(Guid Id, string Nom, CycleApi Cycle);
+public sealed record NiveauClasseApiDto(Guid Id, string Nom, CycleApi Cycle, TypeExamenApi? TypeExamenAssocie = null)
+{
+    /// <summary>Libellé affiché dans les listes (Paramètres) : le nom seul,
+    /// suffixé de l'examen associé quand il y en a un — évite une colonne
+    /// dédiée pour une information secondaire.</summary>
+    public string LibelleAffiche => TypeExamenAssocie is null ? Nom : $"{Nom} · {LibellesTypeExamen.Pour(TypeExamenAssocie.Value)}";
+}
 
 /// <summary>Corps de la requête POST /api/niveaux-classes.</summary>
-public sealed record CreerNiveauClasseApiRequest(string Nom, CycleApi Cycle);
+public sealed record CreerNiveauClasseApiRequest(string Nom, CycleApi Cycle, TypeExamenApi? TypeExamenAssocie = null);
 
 /// <summary>Corps de la requête PUT /api/niveaux-classes/{id}.</summary>
-public sealed record ModifierNiveauClasseApiRequest(string Nom);
+public sealed record ModifierNiveauClasseApiRequest(string Nom, TypeExamenApi? TypeExamenAssocie = null);
 
 /// <summary>Appelle les endpoints de gestion des niveaux de classe de l'Api GénieSoft.</summary>
 public sealed class ServiceNiveauxClasses : ServiceApiBase, INiveauClasseRepository

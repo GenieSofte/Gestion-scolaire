@@ -14,6 +14,13 @@ public sealed class Presence : EntiteEtablissement
     public StatutJustification? JustificationStatut { get; private set; }
     public Guid? EnregistrePar { get; private set; }
 
+    /// <summary>Le cours (Matiere) concerné par cette présence, optionnel — permet de
+    /// distinguer plusieurs présences du même élève, dans la même classe, à la même
+    /// date (une par créneau/cours ce jour-là, voir EfPresenceRepositoryTests). Fixé
+    /// à la création, jamais modifié ensuite (le cours d'un appel ne change pas après
+    /// coup — seul le statut/motif peut être corrigé via <see cref="Modifier"/>).</summary>
+    public Guid? MatiereId { get; private set; }
+
     private Presence()
     {
     }
@@ -26,7 +33,8 @@ public sealed class Presence : EntiteEtablissement
         StatutPresence statut,
         Guid? motifAbsenceId = null,
         StatutJustification? justificationStatut = null,
-        Guid? enregistrePar = null)
+        Guid? enregistrePar = null,
+        Guid? matiereId = null)
     {
         if (eleveId == Guid.Empty)
             throw new DomainException("L'élève est obligatoire.");
@@ -42,6 +50,7 @@ public sealed class Presence : EntiteEtablissement
         MotifAbsenceId = motifAbsenceId;
         JustificationStatut = justificationStatut;
         EnregistrePar = enregistrePar;
+        MatiereId = matiereId;
         DateCreation = DateTime.UtcNow;
     }
 

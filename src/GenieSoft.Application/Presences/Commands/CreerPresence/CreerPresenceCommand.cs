@@ -10,4 +10,5 @@ public sealed record CreerPresenceCommand(
     DateTime Date,
     StatutPresence Statut,
     Guid? MotifAbsenceId,
-    Guid? EnregistrePar) : IRequest<Guid>;
+    Guid? EnregistrePar,
+    Guid? MatiereId = null) : IRequest<Guid>;

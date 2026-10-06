@@ -68,6 +68,7 @@ public sealed class GenieSoftLocalDbContext : DbContext
     public DbSet<HistoriqueStatutEleve> HistoriquesStatutsEleves => Set<HistoriqueStatutEleve>();
     public DbSet<MotifAbsence> MotifsAbsence => Set<MotifAbsence>();
     public DbSet<Presence> Presences => Set<Presence>();
+    public DbSet<HistoriquePresence> HistoriquesPresence => Set<HistoriquePresence>();
     public DbSet<AutorisationSortie> AutorisationsSortie => Set<AutorisationSortie>();
     public DbSet<AlerteAbsence> AlertesAbsence => Set<AlerteAbsence>();
     public DbSet<TypeIncident> TypesIncident => Set<TypeIncident>();
@@ -356,6 +357,7 @@ public sealed class GenieSoftLocalDbContext : DbContext
         modelBuilder.ApplyConfiguration(new HistoriqueStatutEleveConfiguration());
         modelBuilder.ApplyConfiguration(new MotifAbsenceConfiguration());
         modelBuilder.ApplyConfiguration(new PresenceConfiguration());
+        modelBuilder.ApplyConfiguration(new HistoriquePresenceConfiguration());
         modelBuilder.ApplyConfiguration(new AutorisationSortieConfiguration());
         modelBuilder.ApplyConfiguration(new AlerteAbsenceConfiguration());
         modelBuilder.ApplyConfiguration(new TypeIncidentConfiguration());

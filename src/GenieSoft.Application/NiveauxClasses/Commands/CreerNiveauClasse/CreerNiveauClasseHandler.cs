@@ -17,7 +17,7 @@ public sealed class CreerNiveauClasseHandler : IRequestHandler<CreerNiveauClasse
 
     public async Task<Guid> Handle(CreerNiveauClasseCommand request, CancellationToken ct)
     {
-        var niveauClasse = new NiveauClasse(request.EtablissementId, request.Nom, request.Cycle);
+        var niveauClasse = new NiveauClasse(request.EtablissementId, request.Nom, request.Cycle, request.TypeExamenAssocie);
 
         _niveauxClasses.Ajouter(niveauClasse);
         await _uow.EnregistrerAsync(ct);

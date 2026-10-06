@@ -47,7 +47,7 @@ public class NiveauClasseTests
         var niveau = new NiveauClasse(Guid.NewGuid(), "6ème", Cycle.College);
         var maintenant = DateTime.UtcNow;
 
-        niveau.Modifier("Sixième", maintenant);
+        niveau.Modifier("Sixième", null, maintenant);
 
         Assert.Equal("Sixième", niveau.Nom);
         Assert.Equal(Cycle.College, niveau.Cycle);
@@ -59,7 +59,43 @@ public class NiveauClasseTests
     {
         var niveau = new NiveauClasse(Guid.NewGuid(), "6ème", Cycle.College);
 
-        Assert.Throws<DomainException>(() => niveau.Modifier("", DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => niveau.Modifier("", null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Constructeur_accepte_un_type_examen_associe()
+    {
+        var niveau = new NiveauClasse(Guid.NewGuid(), "3ème", Cycle.College, TypeExamen.Bepc);
+
+        Assert.Equal(TypeExamen.Bepc, niveau.TypeExamenAssocie);
+    }
+
+    [Fact]
+    public void Constructeur_sans_type_examen_associe_vaut_null()
+    {
+        var niveau = new NiveauClasse(Guid.NewGuid(), "6ème", Cycle.College);
+
+        Assert.Null(niveau.TypeExamenAssocie);
+    }
+
+    [Fact]
+    public void Modifier_met_a_jour_le_type_examen_associe()
+    {
+        var niveau = new NiveauClasse(Guid.NewGuid(), "3ème", Cycle.College);
+
+        niveau.Modifier("3ème", TypeExamen.Bepc, DateTime.UtcNow);
+
+        Assert.Equal(TypeExamen.Bepc, niveau.TypeExamenAssocie);
+    }
+
+    [Fact]
+    public void Modifier_peut_retirer_le_type_examen_associe()
+    {
+        var niveau = new NiveauClasse(Guid.NewGuid(), "3ème", Cycle.College, TypeExamen.Bepc);
+
+        niveau.Modifier("3ème", null, DateTime.UtcNow);
+
+        Assert.Null(niveau.TypeExamenAssocie);
     }
 
     [Fact]

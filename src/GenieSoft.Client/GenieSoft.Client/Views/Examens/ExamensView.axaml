@@ -7,16 +7,17 @@
              x:DataType="vm:ExamensViewModel">
   <!-- Rebranché intégralement le 2026-09-21 (recommandation UX/UI validée) :
        remplace la maquette figée (stepper toujours dans le même état, tous
-       les boutons inertes ou IsEnabled="False") par 2 onglets réels
-       (PanneauBepc/PanneauBac, voir ExamensViewModel), chacun cherchant sa
-       propre session pour l'année scolaire active. Structure visuelle
-       conservée (2 onglets identiques, carte session + stepper + carte
-       candidats), mais chaque valeur vient désormais de GET
-       api/sessions-examen / api/sessions-examen/{id}/candidats. Les deux
-       onglets partagent un seul DataTemplate (GabaritPanneauExamen,
-       ci-dessous) : c'est possible parce que chaque panneau
-       (SessionExamenPanneauViewModel) expose exactement le même contrat que
-       l'autre — même raisonnement que GabaritLigneCandidat. -->
+       les boutons inertes ou IsEnabled="False") par des onglets réels
+       (ExamensViewModel.Panneaux), chacun cherchant sa propre session pour
+       l'année scolaire active. Étendu le 2026-10-06 (audit §59) : le nombre
+       d'onglets n'est plus fixe à 2 (BEPC/Bac) — un onglet apparaît pour
+       chaque examen professionnel (CAP/BEP/Bac Pro/BTS) dès que
+       l'établissement l'a configuré, via un TabControl.ItemsSource lié à
+       Panneaux plutôt que des TabItem codés en dur. Tous les onglets
+       partagent un seul DataTemplate (GabaritPanneauExamen, ci-dessous) :
+       c'est possible parce que chaque panneau (SessionExamenPanneauViewModel)
+       expose exactement le même contrat — même raisonnement que
+       GabaritLigneCandidat. -->
   <UserControl.DataContext>
     <vm:ExamensViewModel />
   </UserControl.DataContext>
@@ -135,6 +136,15 @@
          tête du fichier. -->
     <DataTemplate x:Key="GabaritPanneauExamen" DataType="vm:SessionExamenPanneauViewModel">
       <StackPanel>
+        <controls:Banner Classes="success"
+                          IsVisible="{Binding MessageConfirmation, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconCheck}"
+                          Text="{Binding MessageConfirmation}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
         <controls:Banner Classes="danger"
                           IsVisible="{Binding Erreur, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
                           Icon="{DynamicResource IconAlertCircle}"
@@ -143,6 +153,20 @@
             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
           </controls:Banner.Margin>
         </controls:Banner>
+
+        <!-- Chargement initial du panneau : squelette simple plutôt qu'un
+             écran vide (audit §59 — EstChargement n'était liée nulle part). -->
+        <Border Classes="card card-pad" IsVisible="{Binding EstChargement}">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" HorizontalAlignment="Center">
+            <controls:Spinner />
+            <TextBlock Text="Chargement de la session…" Classes="muted" />
+          </StackPanel>
+        </Border>
+
+        <!-- Enveloppe le reste du panneau (session/candidats/stats) : masqué
+             pendant EstChargement pour ne pas superposer le squelette
+             ci-dessus et un contenu potentiellement obsolète (audit §59). -->
+        <StackPanel IsVisible="{Binding !EstChargement}">
 
         <!-- Aucune session pour cette année : proposer d'en créer une
              (choix manuel des classes, voir NouvelleSessionExamenViewModel). -->
@@ -249,15 +273,28 @@
           <StackPanel>
             <TextBlock Classes="card-title" Text="Candidats" />
 
+            <!-- Recherche + filtres (audit §59 — inexistants auparavant). -->
+            <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+              <WrapPanel.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
+              </WrapPanel.Margin>
+              <TextBox Width="220" Text="{Binding TexteRecherche}" PlaceholderText="Rechercher un(e) candidat(e)…" />
+              <ComboBox PlaceholderText="Toutes les classes" ItemsSource="{Binding ClassesDisponiblesFiltre}" SelectedItem="{Binding FiltreClasse}" />
+              <ComboBox ItemsSource="{Binding OptionsResultat}" SelectedItem="{Binding OptionResultatSelectionnee}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Libelle}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </WrapPanel>
+
             <Border Background="{DynamicResource SurfaceBrush}"
                     BorderBrush="{DynamicResource LineBrush}"
                     BorderThickness="1"
                     CornerRadius="{DynamicResource RadiusCard}"
                     ClipToBounds="True"
                     IsEnabled="{Binding PeutEnregistrerResultat}">
-              <Border.Margin>
-                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
-              </Border.Margin>
               <StackPanel>
                 <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
                   <Grid ColumnDefinitions="3*,2*,3*">
@@ -279,7 +316,7 @@
                   </Grid>
                 </Border>
 
-                <ItemsControl ItemsSource="{Binding Candidats}" ItemTemplate="{StaticResource GabaritLigneCandidat}" />
+                <ItemsControl ItemsSource="{Binding CandidatsAffiches}" ItemTemplate="{StaticResource GabaritLigneCandidat}" />
               </StackPanel>
             </Border>
 
@@ -288,6 +325,31 @@
                 <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
               </TextBlock.Margin>
             </TextBlock>
+
+            <!-- Pagination (audit §59, même convention que Matières/Stages :
+                 visible dès qu'il y a des candidats, boutons désactivés via
+                 CanExecute plutôt que masqués quand une seule page). -->
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !!Candidats.Count}">
+              <Grid.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
+              </Grid.Margin>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <Button Classes="ghost icon sm" Command="{Binding PagePrecedenteCommand}" ToolTip.Tip="Page précédente">
+                  <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
+                </Button>
+                <TextBlock Classes="small" VerticalAlignment="Center">
+                  <TextBlock.Text>
+                    <MultiBinding StringFormat="Page {0} sur {1}">
+                      <Binding Path="PageActuelle" />
+                      <Binding Path="NombreDePages" />
+                    </MultiBinding>
+                  </TextBlock.Text>
+                </TextBlock>
+                <Button Classes="ghost icon sm" Command="{Binding PageSuivanteCommand}" ToolTip.Tip="Page suivante">
+                  <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+                </Button>
+              </StackPanel>
+            </Grid>
           </StackPanel>
         </Border>
 
@@ -304,6 +366,7 @@
                   Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand"
                   Foreground="{DynamicResource Sage600Brush}"
                   Command="{Binding $parent[UserControl].((vm:ExamensViewModel)DataContext).VoirStatistiquesCommand}" />
+        </StackPanel>
         </StackPanel>
       </StackPanel>
     </DataTemplate>
@@ -349,13 +412,21 @@
           </controls:Banner.Margin>
         </controls:Banner>
 
-        <TabControl>
-          <TabItem Header="BEPC">
-            <ContentControl Content="{Binding PanneauBepc}" ContentTemplate="{StaticResource GabaritPanneauExamen}" />
-          </TabItem>
-          <TabItem Header="Baccalauréat">
-            <ContentControl Content="{Binding PanneauBac}" ContentTemplate="{StaticResource GabaritPanneauExamen}" />
-          </TabItem>
+        <!-- Un onglet par type d'examen réellement en usage (audit §59) :
+             BEPC/Baccalauréat toujours visibles, les examens professionnels
+             (CAP/BEP/Bac Pro/BTS) seulement si configurés — voir
+             ExamensViewModel.SynchroniserPanneaux. -->
+        <TabControl ItemsSource="{Binding Panneaux}">
+          <TabControl.ItemTemplate>
+            <DataTemplate DataType="vm:SessionExamenPanneauViewModel">
+              <TextBlock Text="{Binding TitreType}" />
+            </DataTemplate>
+          </TabControl.ItemTemplate>
+          <TabControl.ContentTemplate>
+            <DataTemplate DataType="vm:SessionExamenPanneauViewModel">
+              <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GabaritPanneauExamen}" />
+            </DataTemplate>
+          </TabControl.ContentTemplate>
         </TabControl>
       </StackPanel>
     </Border>

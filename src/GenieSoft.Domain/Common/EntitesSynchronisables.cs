@@ -49,6 +49,7 @@ public static class EntitesSynchronisables
         typeof(HistoriqueStatutEleve),
         typeof(MotifAbsence),
         typeof(Presence),
+        typeof(HistoriquePresence),
         typeof(AutorisationSortie),
         typeof(AlerteAbsence),
         typeof(TypeIncident),

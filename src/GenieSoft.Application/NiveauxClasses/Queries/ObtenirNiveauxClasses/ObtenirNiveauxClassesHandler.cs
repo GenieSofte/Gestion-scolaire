@@ -13,7 +13,7 @@ public sealed class ObtenirNiveauxClassesHandler : IRequestHandler<ObtenirNiveau
     {
         var niveaux = await _niveauxClasses.ObtenirTousAsync(request.EtablissementId, ct);
         return niveaux
-            .Select(n => new NiveauClasseDto(n.Id, n.Nom, n.Cycle))
+            .Select(n => new NiveauClasseDto(n.Id, n.Nom, n.Cycle, n.TypeExamenAssocie))
             .ToList();
     }
 }
