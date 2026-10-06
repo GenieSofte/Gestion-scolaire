@@ -21,7 +21,9 @@ public sealed class Utilisateur : EntiteEtablissement
     {
     }
 
-    public Utilisateur(Guid etablissementId, string nomUtilisateur, string motDePasseHash, string nomComplet)
+    public Utilisateur(
+        Guid etablissementId, string nomUtilisateur, string motDePasseHash, string nomComplet,
+        string? telephone = null, string? email = null, bool doitChangerMotDePasse = false)
     {
         if (string.IsNullOrWhiteSpace(nomUtilisateur))
             throw new DomainException("Le nom d'utilisateur est obligatoire.");
@@ -39,6 +41,9 @@ public sealed class Utilisateur : EntiteEtablissement
         NomUtilisateur = nomUtilisateur;
         MotDePasseHash = motDePasseHash;
         NomComplet = nomComplet;
+        Telephone = telephone;
+        Email = email;
+        DoitChangerMotDePasse = doitChangerMotDePasse;
         Actif = true;
         TentativesEchec = 0;
         Version = 1;

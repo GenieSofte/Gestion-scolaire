@@ -12,8 +12,19 @@ namespace GenieSoft.Client.Services;
 public interface IUtilisateurRepository
 {
     Task<IReadOnlyList<UtilisateurApiDto>> ObtenirUtilisateursAsync(CancellationToken ct);
-    Task<Guid> CreerUtilisateurAsync(CreerUtilisateurApiRequest requete, CancellationToken ct);
+
+    /// <summary>Le mot de passe n'est plus fourni par l'appelant depuis le
+    /// 2026-10-06 (RAPPORT.md §62) : il est généré et rendu une seule fois
+    /// dans le résultat.</summary>
+    Task<CreerUtilisateurResultat> CreerUtilisateurAsync(CreerUtilisateurApiRequest requete, CancellationToken ct);
 
     /// <summary>Change le mot de passe du compte actuellement connecté (2026-09-21, refonte Paramètres).</summary>
     Task ChangerMonMotDePasseAsync(ChangerMotDePasseApiRequest requete, CancellationToken ct);
+
+    /// <summary>Réinitialise le mot de passe d'un utilisateur avec un mot de passe temporaire généré par le
+    /// serveur (2026-10-06, RAPPORT.md §62) — à transmettre immédiatement à l'utilisateur, non récupérable ensuite.</summary>
+    Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, CancellationToken ct);
+
+    /// <summary>Active ou désactive un utilisateur (2026-10-06, RAPPORT.md §62).</summary>
+    Task ChangerStatutActifAsync(Guid utilisateurId, bool actif, CancellationToken ct);
 }

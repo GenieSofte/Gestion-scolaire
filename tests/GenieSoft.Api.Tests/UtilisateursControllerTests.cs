@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using GenieSoft.Api.Controllers;
 using GenieSoft.Application.Amorcage.Commands.AmorcerEtablissement;
 using GenieSoft.Application.Utilisateurs.Commands.AuthentifierUtilisateur;
+using GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
+using GenieSoft.Application.Utilisateurs.Commands.ReinitialiserMotDePasse;
 using GenieSoft.Application.Utilisateurs.Queries.ObtenirUtilisateurs;
 using Xunit;
 
@@ -146,6 +148,80 @@ public class UtilisateursControllerTests
             new ChangerMonMotDePasseRequeteApi("Actuel123456789!", "Nouveau123456789!"));
 
         Assert.Equal(HttpStatusCode.Unauthorized, reponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Creer_genere_un_mot_de_passe_qui_permet_la_connexion_et_exige_un_changement()
+    {
+        var client = _fabrique.CreateClient();
+        var jetonAdmin = await ObtenirJetonAdministrateurAsync(client, "creeok");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jetonAdmin);
+
+        var reponse = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("s.secretaire", "Secrétaire Test"));
+        Assert.Equal(HttpStatusCode.Created, reponse.StatusCode);
+        var resultat = await reponse.Content.ReadFromJsonAsync<CreerUtilisateurResult>();
+        Assert.NotEqual(Guid.Empty, resultat!.Id);
+        Assert.True(resultat.MotDePasseTemporaire.Length >= 12);
+
+        var etablissement = ObtenirEtablissementIdDepuisJeton(jetonAdmin);
+        var clientConnexion = _fabrique.CreateClient();
+        var reponseLogin = await clientConnexion.PostAsJsonAsync("/api/auth/login",
+            new AuthentifierUtilisateurCommand("s.secretaire", resultat.MotDePasseTemporaire, etablissement));
+        reponseLogin.EnsureSuccessStatusCode();
+        var resultatLogin = await reponseLogin.Content.ReadFromJsonAsync<AuthentifierUtilisateurResult>();
+        Assert.True(resultatLogin!.DoitChangerMotDePasse);
+    }
+
+    [Fact]
+    public async Task ReinitialiserMotDePasse_genere_un_nouveau_mot_de_passe_qui_permet_la_connexion()
+    {
+        var client = _fabrique.CreateClient();
+        var jetonAdmin = await ObtenirJetonAdministrateurAsync(client, "reinitok");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jetonAdmin);
+
+        var reponseCreation = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("s.reinit", "Secrétaire Réinit"));
+        var utilisateurCree = await reponseCreation.Content.ReadFromJsonAsync<CreerUtilisateurResult>();
+
+        var reponse = await client.PostAsync($"/api/utilisateurs/{utilisateurCree!.Id}/reinitialiser-mot-de-passe", null);
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+        var resultat = await reponse.Content.ReadFromJsonAsync<ReinitialiserMotDePasseResult>();
+        Assert.NotEqual(utilisateurCree.MotDePasseTemporaire, resultat!.MotDePasseTemporaire);
+
+        var etablissement = ObtenirEtablissementIdDepuisJeton(jetonAdmin);
+        var clientConnexion = _fabrique.CreateClient();
+        var reponseLogin = await clientConnexion.PostAsJsonAsync("/api/auth/login",
+            new AuthentifierUtilisateurCommand("s.reinit", resultat.MotDePasseTemporaire, etablissement));
+        Assert.Equal(HttpStatusCode.OK, reponseLogin.StatusCode);
+    }
+
+    [Fact]
+    public async Task ChangerStatut_desactive_puis_reactive_un_utilisateur()
+    {
+        var client = _fabrique.CreateClient();
+        var jetonAdmin = await ObtenirJetonAdministrateurAsync(client, "statutok");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jetonAdmin);
+
+        var reponseCreation = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("s.statut", "Secrétaire Statut"));
+        var utilisateurCree = await reponseCreation.Content.ReadFromJsonAsync<CreerUtilisateurResult>();
+
+        var reponseDesactiver = await client.PutAsJsonAsync($"/api/utilisateurs/{utilisateurCree!.Id}/statut", new ChangerStatutActifUtilisateurRequeteApi(false));
+        Assert.Equal(HttpStatusCode.NoContent, reponseDesactiver.StatusCode);
+
+        var liste = await (await client.GetAsync("/api/utilisateurs")).Content.ReadFromJsonAsync<List<UtilisateurResumeDto>>();
+        Assert.False(liste!.Single(u => u.Id == utilisateurCree.Id).Actif);
+
+        var reponseReactiver = await client.PutAsJsonAsync($"/api/utilisateurs/{utilisateurCree.Id}/statut", new ChangerStatutActifUtilisateurRequeteApi(true));
+        Assert.Equal(HttpStatusCode.NoContent, reponseReactiver.StatusCode);
+
+        liste = await (await client.GetAsync("/api/utilisateurs")).Content.ReadFromJsonAsync<List<UtilisateurResumeDto>>();
+        Assert.True(liste!.Single(u => u.Id == utilisateurCree.Id).Actif);
+    }
+
+    private static Guid ObtenirEtablissementIdDepuisJeton(string jetonAdmin)
+    {
+        var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
+        var jeton = handler.ReadJwtToken(jetonAdmin);
+        return Guid.Parse(jeton.Claims.Single(c => c.Type == "etablissement_id").Value);
     }
 
     private static string FabriquerJetonSansPermission()

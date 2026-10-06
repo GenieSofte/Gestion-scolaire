@@ -1,34 +1,26 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Utilisateurs"
              x:Class="GenieSoft.Client.Views.Utilisateurs.UtilisateursNouveauView"
              x:DataType="vm:UtilisateursNouveauViewModel">
-  <!-- Transcrit utilisateurs-nouveau.html (360 lignes, main.main-content) :
-       fil d'Ariane, en-tête, DEUX cartes ("Identité", "Rôles et accès"),
-       barre d'action collante. La sidebar (lignes 16-69) est hors périmètre :
-       cette vue est faite pour être enveloppée dans un AppShell
-       NavActif="utilisateurs" (voir MainViewModel.Ecrans), jamais affichée
-       seule — même convention que les formulaires précédents.
-
-       Câblage Api réel (voir UtilisateursNouveauViewModel) : POST
-       /api/utilisateurs au submit. Mot de passe AJOUTÉ (12 caractères
-       minimum, exigé par l'Api, absent de la maquette qui le générait côté
-       serveur). Téléphone/Email RESTAURÉS (purement locaux, aucun endpoint
-       n'en dépend). La carte "Rôles et accès" ENTIÈRE est restaurée elle
-       aussi — visible, interactive, toujours validée comme dans la maquette
-       d'origine — mais n'est jamais envoyée à l'Api (aucune Api n'expose
-       encore Role/UtilisateurRole aujourd'hui) : voir sa note ci-dessous et
-       le commentaire de tête du ViewModel, même patron que la carte "Tuteur
-       principal" du commit de référence 6a78c5f. -->
+  <!-- Transcrit utilisateurs-nouveau.html à l'origine ; réécriture du
+       2026-10-06 (audit équipe pluridisciplinaire, RAPPORT.md §62) :
+       - Le champ "Mot de passe" a disparu — le serveur génère désormais un
+         mot de passe temporaire, affiché une seule fois dans le panneau de
+         succès ci-dessous (DoitChangerMotDePasse force son remplacement à
+         la prochaine connexion, écran déjà existant).
+       - La carte "Rôles et accès" a disparu — elle ne correspondait à
+         aucune fonctionnalité réelle (voir le commentaire de tête du
+         ViewModel).
+       - "Annuler" et le maillon "Utilisateurs" du fil d'Ariane naviguent
+         désormais réellement vers la liste (même correctif que Matières/
+         Classes/Élèves). -->
   <UserControl.DataContext>
     <vm:UtilisateursNouveauViewModel />
   </UserControl.DataContext>
 
-  <!-- .form-actionbar (:188-194) est position:sticky;bottom:0 avec un
-       margin-left:sidebar-w dans la maquette — DockPanel.Dock="Bottom" en
-       est l'équivalent fonctionnel exact ici, même commentaire que les
-       formulaires précédents. -->
   <DockPanel>
 
     <Border DockPanel.Dock="Bottom"
@@ -43,9 +35,7 @@
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Grid.Column="0" Classes="small" Text="{Binding StatutFormulaire}" VerticalAlignment="Center" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-          <!-- "Annuler" (:191) cible utilisateurs.html : inerte, navigation
-               réelle différée. -->
-          <Button Classes="ghost" Content="Annuler" IsEnabled="{Binding !EstEnvoiEnCours}" />
+          <Button Classes="ghost" Content="Annuler" Command="{Binding AnnulerCommand}" IsEnabled="{Binding !EstEnvoiEnCours}" />
           <Button Classes="primary" Content="Créer le compte" Command="{Binding CreerCommand}"
                   IsEnabled="{Binding !EstEnvoiEnCours}" />
         </StackPanel>
@@ -53,8 +43,6 @@
     </Border>
 
     <ScrollViewer>
-      <!-- .page (design-system.css:190-194), même gabarit que les formulaires
-           précédents. -->
       <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
         <Border.Padding>
           <Binding RelativeSource="{RelativeSource Self}"
@@ -63,23 +51,48 @@
         </Border.Padding>
         <StackPanel Spacing="{DynamicResource Space4}">
 
-          <!-- .breadcrumb (:79-83). -->
-          <controls:Breadcrumb Items="{Binding FilAriane}" />
+          <controls:Breadcrumb x:Name="FilArianeControle" Items="{Binding FilAriane}" />
 
-          <!-- .page-header (:85-90) : ici seulement le texte, aucune action. -->
           <StackPanel Spacing="{DynamicResource Space1}">
             <TextBlock Classes="page-title" Text="Créer un compte" />
-            <TextBlock Classes="small" Text="Les champs marqués d'un astérisque sont obligatoires. Le compte est utilisable immédiatement (UC-011)." />
+            <TextBlock Classes="small" Text="Les champs marqués d'un astérisque sont obligatoires. Un mot de passe temporaire sera généré et affiché une seule fois à la création." />
           </StackPanel>
 
-          <!-- Carte 1/2 : "Identité" (:94-117). Grid.form-grid, 2 colonnes x
-               3 rangées : Nom complet/Nom d'utilisateur (rang 0, inchangés),
-               Mot de passe (rang 1, AJOUTÉ — exigé par l'Api)/Téléphone (rang
-               1, RESTAURÉ), Email (rang 2, RESTAURÉ) — Grid.Column/Grid.Row
-               posés explicitement, même raison que les formulaires
-               précédents (GrilleFormulaire.MemoriserDisposition les relit
-               pour restaurer la disposition dépliée après un repli). -->
-          <Border Classes="card card-pad">
+          <!-- Panneau "mot de passe temporaire" (2026-10-06, §62) : affiché
+               une seule fois après une création réussie, fermeture explicite
+               requise (pas de disparition automatique) pour qu'un
+               administrateur ne le perde pas par un clic accidentel. -->
+          <Border Classes="card card-pad"
+                  IsVisible="{Binding MotDePasseGenere, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                  BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1">
+            <StackPanel Spacing="{DynamicResource Space3}">
+              <TextBlock Classes="card-title" Text="Compte créé — mot de passe temporaire" />
+              <TextBlock Classes="small" TextWrapping="Wrap">
+                <TextBlock.Text>
+                  <MultiBinding StringFormat="{}Transmettez ce mot de passe à {0} dès maintenant : il ne sera plus jamais affiché. Un changement de mot de passe lui sera demandé à sa première connexion.">
+                    <Binding Path="NomUtilisateurCree" />
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource Space2}">
+                <Border Grid.Column="0" Classes="card" Background="{DynamicResource SurfaceSunkenBrush}">
+                  <Border.Padding>
+                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}" ConverterParameter="Space4,Space3" />
+                  </Border.Padding>
+                  <TextBlock Text="{Binding MotDePasseGenere}" FontFamily="monospace" FontSize="{DynamicResource TextLg}" />
+                </Border>
+                <Button Grid.Column="1" Classes="secondary" Click="SurClicCopierMotDePasse">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <TextBlock Text="Copier" IsVisible="{Binding !MotDePasseCopie}" />
+                    <TextBlock Text="Copié" IsVisible="{Binding MotDePasseCopie}" />
+                  </StackPanel>
+                </Button>
+                <Button Grid.Column="2" Classes="primary" Content="J'ai transmis ce mot de passe" Command="{Binding FermerPanneauMotDePasseCommand}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card card-pad" IsVisible="{Binding MotDePasseGenere, Converter={x:Static convBase:ObjectConverters.IsNull}}">
             <StackPanel>
               <TextBlock Classes="card-title" Text="Identité" />
 
@@ -94,135 +107,20 @@
                   <TextBox Text="{Binding NomComplet}" PlaceholderText="ex. Rabi Idrissa" />
                 </controls:Field>
 
-                <!-- Nom d'utilisateur (:102-107) : auto-généré depuis le nom
-                     complet tant que ce champ n'a pas été modifié à la main
-                     (UtilisateursNouveauViewModel.OnNomCompletChanged /
-                     OnIdentifiantChanged, voir son commentaire de tête). -->
                 <controls:Field Grid.Column="1" Grid.Row="0" Label="Nom d'utilisateur"
                                  Error="{Binding IdentifiantErreur}" IsRequired="True"
                                  Help="Identifiant de connexion, propre à cet établissement.">
                   <TextBox Text="{Binding Identifiant}" PlaceholderText="généré depuis le nom, modifiable" />
                 </controls:Field>
 
-                <!-- Mot de passe : AJOUTÉ, absent de la maquette d'origine
-                     (voir le commentaire de tête du fichier). -->
-                <controls:Field Grid.Column="0" Grid.Row="1" Label="Mot de passe" Error="{Binding MotDePasseErreur}" IsRequired="True"
-                                 Help="12 caractères minimum.">
-                  <TextBox Text="{Binding MotDePasse}" PasswordChar="•" />
-                </controls:Field>
-
-                <!-- Téléphone : RESTAURÉ, purement local (voir le commentaire
-                     de tête du fichier). -->
-                <controls:Field Grid.Column="1" Grid.Row="1" Label="Téléphone">
+                <controls:Field Grid.Column="0" Grid.Row="1" Label="Téléphone">
                   <TextBox Text="{Binding Telephone}" PlaceholderText="+227 …" />
                 </controls:Field>
 
-                <!-- Email : RESTAURÉ, purement local. -->
-                <controls:Field Grid.Column="0" Grid.Row="2" Label="Email" Error="{Binding EmailErreur}">
+                <controls:Field Grid.Column="1" Grid.Row="1" Label="Email" Error="{Binding EmailErreur}">
                   <TextBox Text="{Binding Email}" PlaceholderText="ex. prenom.nom@gmail.com" />
                 </controls:Field>
               </Grid>
-            </StackPanel>
-          </Border>
-
-          <!-- Carte 2/2 : "Rôles et accès" (:119-151). RESTAURÉE en entier —
-               groupe purement local (voir le commentaire de tête du fichier
-               et de UtilisateursNouveauViewModel) : visible, interactif,
-               toujours validé, mais jamais envoyé à l'Api. -->
-          <Border Classes="card card-pad">
-            <StackPanel>
-              <Grid ColumnDefinitions="Auto,*">
-                <TextBlock Grid.Column="0" Classes="card-title" Text="Rôles et accès" VerticalAlignment="Center" />
-                <!-- Documente le retrait de la persistance côté Api, même
-                     patron que la carte "Tuteur principal"
-                     (ElevesNouveauView.axaml, commit de référence 6a78c5f) :
-                     le groupe reste entièrement fonctionnel côté client, mais
-                     aucune Api n'expose encore Role/UtilisateurRole. -->
-                <TextBlock Grid.Column="1" Classes="xs" Text="Pas encore envoyé à l'Api (à venir)"
-                           HorizontalAlignment="Right" VerticalAlignment="Center" />
-              </Grid>
-
-              <TextBlock Classes="xs" Text="Un compte peut cumuler plusieurs rôles — les droits effectifs sont l'union de tous les rôles cochés, sans bascule (F.3).">
-                <TextBlock.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}"
-                           Converter="{StaticResource RessourceEnMargeHaute}"
-                           ConverterParameter="Space3" />
-                </TextBlock.Margin>
-              </TextBlock>
-
-              <!-- #field-roles (:123-139). Field réutilisé ici pour porter
-                   l'astérisque + le message d'erreur du GROUPE de cases (pas
-                   d'un TextBox unique) : Field.Content accepte n'importe quel
-                   contrôle, un ItemsControl y tient tout aussi bien qu'un
-                   TextBox — aucun autre formulaire n'avait encore eu besoin
-                   d'un groupe de cases OBLIGATOIRE avec message d'erreur
-                   (les "Cycles concernés" de MatieresNouveauView n'en ont
-                   pas, brief D3). -->
-              <controls:Field Label="Rôles" Error="{Binding RolesErreur}" IsRequired="True">
-                <controls:Field.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}"
-                           Converter="{StaticResource RessourceEnMargeHaute}"
-                           ConverterParameter="Space4" />
-                </controls:Field.Margin>
-                <!-- .role-grid (design-system.css:299 : flex flex-wrap,
-                     gap: Space1 Space5 -> row-gap Space1, column-gap Space5).
-                     ItemsControl+ItemsPanel=WrapPanel plutôt qu'un WrapPanel
-                     direct rempli de CheckBox à la main (comme
-                     MatieresNouveauView.Cycles concernés) : 10 cases contre 3,
-                     ET chaque case doit notifier le ViewModel à son propre
-                     changement (RoleOption.EstCoche, brief D4) — un
-                     ItemsControl lié à une ObservableCollection<RoleOption>
-                     reste plus direct que 10 CheckBox écrites à la main. -->
-                <ItemsControl ItemsSource="{Binding RolesDisponibles}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space5}" LineSpacing="{DynamicResource Space1}" />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="vm:RoleOption">
-                      <CheckBox IsChecked="{Binding EstCoche}">
-                        <TextBlock Classes="small" Text="{Binding Libelle}" />
-                      </CheckBox>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </controls:Field>
-
-              <!-- Avertissement UC-011 (:138), en text-xs InkFaintBrush,
-                   reproduit tel quel — même contrainte métier que le texte
-                   sous le tableau d'UtilisateursListeView. -->
-              <TextBlock Classes="xs" Foreground="{DynamicResource InkFaintBrush}" TextWrapping="Wrap"
-                         Text="Autorité de tutelle et Support technique GénieSoft n'apparaissent jamais ici (UC-011, exclusion sans exception).">
-                <TextBlock.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}"
-                           Converter="{StaticResource RessourceEnMargeHaute}"
-                           ConverterParameter="Space2" />
-                </TextBlock.Margin>
-              </TextBlock>
-
-              <!-- "Rôle principal" (:141-150). max-width:360px dans le HTML
-                   (:141) -> DynamicResource FormW, qui vaut précisément 360
-                   (Resources/Dimensions.axaml) : même jeton déjà réutilisé
-                   par ElevesNouveauView pour un autre champ à largeur
-                   plafonnée, pas une coïncidence de valeur. ItemsSource
-                   plutôt que des ComboBoxItem statiques : le contenu est
-                   entièrement recalculé par
-                   UtilisateursNouveauViewModel.SynchroniserRolePrincipal à
-                   chaque case cochée/décochée (brief D4, syncRolePrincipal),
-                   purement local — jamais envoyé à l'Api. -->
-              <controls:Field Label="Rôle principal" IsRequired="True" MaxWidth="{DynamicResource FormW}"
-                               Help="Choisit uniquement le tableau de bord affiché par défaut à la connexion — ne restreint jamais les droits (F.3).">
-                <controls:Field.Margin>
-                  <Binding RelativeSource="{RelativeSource Self}"
-                           Converter="{StaticResource RessourceEnMargeHaute}"
-                           ConverterParameter="Space4" />
-                </controls:Field.Margin>
-                <ComboBox ItemsSource="{Binding RolesPrincipauxDisponibles}"
-                          SelectedItem="{Binding RolePrincipalSelectionne}"
-                          IsEnabled="{Binding RolePrincipalActif}"
-                          HorizontalAlignment="Stretch" />
-              </controls:Field>
             </StackPanel>
           </Border>
 

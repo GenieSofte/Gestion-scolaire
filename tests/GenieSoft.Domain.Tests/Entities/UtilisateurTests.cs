@@ -207,4 +207,26 @@ public class UtilisateurTests
         utilisateur.Activer(Maintenant);
         Assert.True(utilisateur.Actif);
     }
+
+    [Fact]
+    public void Constructeur_sans_telephone_ni_email_ni_doitChanger_garde_le_comportement_par_defaut()
+    {
+        var utilisateur = CreerUtilisateur();
+
+        Assert.Null(utilisateur.Telephone);
+        Assert.Null(utilisateur.Email);
+        Assert.False(utilisateur.DoitChangerMotDePasse);
+    }
+
+    [Fact]
+    public void Constructeur_accepte_telephone_email_et_doitChangerMotDePasse()
+    {
+        var utilisateur = new Utilisateur(
+            Guid.NewGuid(), "a.souley", "hash-fictif", "Aminata Souleymane",
+            telephone: "+227 90000000", email: "a.souley@ecole.ne", doitChangerMotDePasse: true);
+
+        Assert.Equal("+227 90000000", utilisateur.Telephone);
+        Assert.Equal("a.souley@ecole.ne", utilisateur.Email);
+        Assert.True(utilisateur.DoitChangerMotDePasse);
+    }
 }

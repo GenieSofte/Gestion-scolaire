@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -19,31 +17,28 @@ using Microsoft.Extensions.DependencyInjection;
 namespace GenieSoft.Client.ViewModels.Utilisateurs;
 
 /// <summary>
-/// Alimente UtilisateursNouveauView, appelant réellement POST /api/utilisateurs
-/// — fusion du câblage Api de l'ami avec la fidélité de transcription
-/// d'origine (utilisateurs-nouveau.html, 360 lignes).
+/// Alimente UtilisateursNouveauView, appelant réellement POST /api/utilisateurs.
 ///
-/// Ce que l'Api ajoute de réel par rapport à la maquette d'origine : Mot de
-/// passe (12 caractères minimum, CreerUtilisateurValidator), EXIGÉ par l'Api
-/// mais absent de la maquette (qui générait un mot de passe temporaire côté
-/// serveur et l'affichait dans une vue de succès hors périmètre) — AJOUTÉ
-/// ici, avec sa propre validation.
+/// Réécriture du 2026-10-06 (audit équipe pluridisciplinaire, RAPPORT.md §62) :
+/// le champ "Mot de passe" a disparu — un administrateur qui invente un mot
+/// de passe pour un tiers produit systématiquement des mots de passe faibles
+/// ou réutilisés (NIST 800-63B). Le serveur génère désormais un mot de passe
+/// temporaire à forte entropie, rendu une seule fois à la création
+/// (<see cref="MotDePasseGenere"/>) ; <c>DoitChangerMotDePasse</c> est posé à
+/// vrai côté serveur, donc l'écran "première connexion" déjà existant du
+/// client (PremiereConnexionViewModel) force son remplacement avant tout
+/// accès au reste de l'application — aucun nouveau flux à construire.
 ///
-/// Ce qui a été RESTAURÉ après le premier câblage de l'ami (qui les avait
-/// retirés) : Téléphone/Email — aucun des deux ne dépend d'un endpoint
-/// manquant, rien ne justifiait de les retirer en même temps que les champs
-/// non envoyés. Le groupe "Rôles et accès" ENTIER (10 cases + rôle
-/// principal, RoleOption/RolesDisponibles/RolePrincipalSelectionne/
-/// SynchroniserRolePrincipal) EST bien lié à une fonctionnalité qui n'existe
-/// pas encore côté Api (le Domain a les entités Role/UtilisateurRole, mais
-/// aucune Api ne les expose encore aujourd'hui, ni en lecture ni en
-/// écriture) : conservé VISIBLE, INTERACTIF et VALIDÉ comme avant (la
-/// synchronisation du rôle principal reste un comportement purement local,
-/// aucun appel réseau), mais explicitement non envoyé au submit — voir la
-/// note sur la carte "Rôles et accès" plus bas et dans la vue, même patron
-/// que la carte "Tuteur principal" du commit de référence 6a78c5f.
+/// Le groupe "Rôles et accès" (10 cases + rôle principal) a été retiré : il
+/// était interactif et validé, mais ne correspondait à aucune fonctionnalité
+/// réelle (aucune Api n'expose encore Role/UtilisateurRole, ni en lecture ni
+/// en écriture) — un formulaire qui donne l'impression d'assigner un rôle
+/// sans jamais le faire est une régression de confiance, pas une fidélité de
+/// maquette à préserver. Téléphone/Email restent et sont désormais
+/// réellement transmis à l'Api (l'entité Domain les supporte depuis ce même
+/// chantier).
 /// </summary>
-public partial class UtilisateursNouveauViewModel : ViewModelBase
+public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavigation
 {
     /// <summary>utilisateurs-nouveau.html: même format d'email simple que les
     /// formulaires précédents (ElevesNouveauViewModel.FormatEmailSimple,
@@ -53,16 +48,6 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase
     /// <summary>utilisateurs-nouveau.html:268 : après normalisation/minuscule,
     /// tout caractère qui n'est ni une lettre a-z ni un espace est retiré.</summary>
     private static readonly Regex CaractereNonRetenu = new(@"[^a-z\s]", RegexOptions.Compiled);
-
-    /// <summary>Option "Cochez au moins un rôle" (utilisateurs-nouveau.html:
-    /// 145, l'unique &lt;option&gt; du ComboBox désactivé quand aucun rôle
-    /// n'est coché).</summary>
-    private const string PlaceholderAucunRole = "Cochez au moins un rôle";
-
-    /// <summary>Option placeholder "Sélectionner…" (:289) — TOUJOURS en tête
-    /// de la liste dès qu'au moins un rôle est coché, y compris quand la
-    /// sélection retombe dessus après un recalcul (brief D4, cas 3).</summary>
-    private const string PlaceholderSelection = "Sélectionner…";
 
     private readonly IUtilisateurRepository _serviceUtilisateurs;
 
@@ -101,19 +86,6 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? IdentifiantErreur { get; set; }
 
-    /// <summary>Mot de passe (AJOUTÉ, absent de la maquette d'origine) :
-    /// EXIGÉ par CreerUtilisateurValidator, 12 caractères minimum.</summary>
-    [ObservableProperty]
-    public partial string MotDePasse { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string? MotDePasseErreur { get; set; }
-
-    /// <summary>Téléphone (utilisateurs-nouveau.html:98-100) : purement local,
-    /// ne dépend d'aucun endpoint absent — CreerUtilisateurApiRequest ne le
-    /// connaît pas encore, mais rien ne justifie de retirer le champ pour
-    /// autant (même raisonnement que LieuNaissance/EtablissementPrecedent
-    /// dans ElevesNouveauViewModel, 6a78c5f).</summary>
     [ObservableProperty]
     public partial string Telephone { get; set; } = string.Empty;
 
@@ -123,57 +95,33 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? EmailErreur { get; set; }
 
-    // ---------- Rôles et accès (utilisateurs-nouveau.html:119-151) ----------
-    //
-    // Groupe ENTIER restauré, purement local (aucune Api ne les expose
-    // encore, voir le commentaire de tête ci-dessus) : visible, interactif,
-    // toujours validé au submit comme dans la maquette d'origine — mais
-    // jamais envoyé dans CreerUtilisateurApiRequest.
-
-    /// <summary>Les 10 cases "Rôles" (:126-135), dans leur ordre d'affichage
-    /// fixe — cet ordre sert aussi à reconstruire RolesPrincipauxDisponibles
-    /// (brief D4 : "en itérant sur TOUTES les 10 cases dans leur ordre
-    /// d'affichage fixe, pas l'ordre de cochage").</summary>
-    public ObservableCollection<RoleOption> RolesDisponibles { get; } =
-    [
-        new("Directeur / Proviseur / Censeur"),
-        new("Directeur des études"),
-        new("Surveillant général"),
-        new("Secrétaire / Agent d'accueil"),
-        new("Comptable / Économe"),
-        new("Enseignant"),
-        new("Élève"),
-        new("Parent / Tuteur"),
-        new("Responsable des stages"),
-        new("Responsable informatique"),
-    ];
-
-    [ObservableProperty]
-    public partial string? RolesErreur { get; set; }
-
-    /// <summary>Contenu du ComboBox "Rôle principal" (:141-150), recalculé en
-    /// intégralité par <see cref="SynchroniserRolePrincipal"/> à chaque
-    /// changement de <see cref="RoleOption.EstCoche"/>. Contient toujours au
-    /// moins un élément (jamais vide) : soit le seul placeholder
-    /// "Cochez au moins un rôle" (aucune case cochée), soit "Sélectionner…"
-    /// suivi des libellés cochés.</summary>
-    public ObservableCollection<string> RolesPrincipauxDisponibles { get; } = [PlaceholderAucunRole];
-
-    [ObservableProperty]
-    public partial string? RolePrincipalSelectionne { get; set; } = PlaceholderAucunRole;
-
-    /// <summary>IsEnabled du ComboBox (:144, disabled tant qu'aucun rôle
-    /// n'est coché).</summary>
-    [ObservableProperty]
-    public partial bool RolePrincipalActif { get; set; }
-
-    // ---------- Barre d'action (utilisateurs-nouveau.html:188-194) ----------
+    // ---------- Barre d'action ----------
 
     [ObservableProperty]
     public partial bool EstEnvoiEnCours { get; set; }
 
     [ObservableProperty]
     public partial string StatutFormulaire { get; set; } = "Aucune modification enregistrée";
+
+    // ---------- Panneau "mot de passe temporaire" (2026-10-06, §62) ----------
+
+    /// <summary>Non nul uniquement entre la création réussie et la fermeture
+    /// explicite du panneau (<see cref="FermerPanneauMotDePasse"/>) — ce mot
+    /// de passe n'est jamais stocké en clair ni récupérable ensuite, donc ce
+    /// panneau est la seule occasion de le voir.</summary>
+    [ObservableProperty]
+    public partial string? MotDePasseGenere { get; set; }
+
+    [ObservableProperty]
+    public partial string? NomUtilisateurCree { get; set; }
+
+    /// <summary>Bascule "Copier" -&gt; "Copié" après un clic réussi — posée par
+    /// le code-behind (le presse-papiers est une dépendance de plateforme,
+    /// même séparation que StorageProvider pour Statistiques/Matières), pas
+    /// de retour automatique (aucun timer d'auto-dismiss ailleurs dans ce
+    /// client).</summary>
+    [ObservableProperty]
+    public partial bool MotDePasseCopie { get; set; }
 
     public UtilisateursNouveauViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>())
     {
@@ -182,24 +130,12 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase
     public UtilisateursNouveauViewModel(IUtilisateurRepository serviceUtilisateurs)
     {
         _serviceUtilisateurs = serviceUtilisateurs;
-
-        foreach (var role in RolesDisponibles)
-        {
-            role.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName != nameof(RoleOption.EstCoche)) return;
-                MarquerModifie();
-                SynchroniserRolePrincipal();
-            };
-        }
     }
 
     // ---------- markDirty (utilisateurs-nouveau.html:248-250) ----------
 
     partial void OnTelephoneChanged(string value) => MarquerModifie();
     partial void OnEmailChanged(string value) => MarquerModifie();
-    partial void OnMotDePasseChanged(string value) => MarquerModifie();
-    partial void OnRolePrincipalSelectionneChanged(string? value) => MarquerModifie();
 
     private void MarquerModifie() => StatutFormulaire = "Modifications non enregistrées";
 
@@ -261,96 +197,24 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// syncRolePrincipal (utilisateurs-nouveau.html:276-301), reproduite ligne
-    /// par ligne — voir le brief D4 pour l'algorithme détaillé. Appelée à
-    /// chaque changement de <see cref="RoleOption.EstCoche"/> sur n'importe
-    /// laquelle des 10 cases (abonnement posé dans le constructeur).
-    /// Purement local : ce résultat n'est jamais envoyé à l'Api.
-    /// </summary>
-    private void SynchroniserRolePrincipal()
-    {
-        var coches = RolesDisponibles.Where(r => r.EstCoche).ToList();
-        var selectionActuelle = RolePrincipalSelectionne;
-
-        RolesPrincipauxDisponibles.Clear();
-
-        // Aucune case cochée (:280-286) : un seul placeholder, ComboBox
-        // désactivé, sélection vidée de tout rôle réel.
-        if (coches.Count == 0)
-        {
-            RolesPrincipauxDisponibles.Add(PlaceholderAucunRole);
-            RolePrincipalActif = false;
-            RolePrincipalSelectionne = PlaceholderAucunRole;
-            return;
-        }
-
-        // Au moins une case cochée (:287-295) : ComboBox actif, la liste
-        // commence TOUJOURS par le placeholder "Sélectionner…" avant les
-        // libellés cochés, dans leur ordre d'affichage fixe (celui de
-        // RolesDisponibles, pas l'ordre de cochage).
-        RolePrincipalActif = true;
-        RolesPrincipauxDisponibles.Add(PlaceholderSelection);
-        foreach (var role in coches) RolesPrincipauxDisponibles.Add(role.Libelle);
-
-        // Conservation/reset de la sélection (:296-300), dans cet ordre exact :
-        //   1. La sélection actuelle correspond encore à un rôle coché -> la
-        //      conserver telle quelle.
-        if (selectionActuelle is not null && coches.Any(r => r.Libelle == selectionActuelle))
-        {
-            RolePrincipalSelectionne = selectionActuelle;
-        }
-        //   2. Sinon, exactement une case cochée -> la sélectionner
-        //      automatiquement.
-        else if (coches.Count == 1)
-        {
-            RolePrincipalSelectionne = coches[0].Libelle;
-        }
-        //   3. Sinon -> retombe sur le placeholder "Sélectionner…" (le JS ne
-        //      fait RIEN dans ce cas ; le <select> reconstruit affiche déjà
-        //      son premier <option>, le placeholder, comme sélection par
-        //      défaut du navigateur — reproduit ici en l'assignant
-        //      explicitement, ComboBox n'ayant pas cet auto-sélection
-        //      implicite d'un <select> HTML à option unique restante).
-        else
-        {
-            RolePrincipalSelectionne = PlaceholderSelection;
-        }
-    }
-
-    /// <summary>
-    /// utilisateurs-nouveau.html:312-329 (submit du formulaire) : vide toutes
-    /// les erreurs, les recalcule champ par champ (y compris "au moins un
-    /// rôle", validation purement locale conservée telle quelle), puis
-    /// appelle réellement POST /api/utilisateurs si tout est valide.
-    /// Rôle principal N'EST PAS validé ici malgré son astérisque visuel
-    /// (:142) — absent du JS source (seuls nom complet, identifiant et "au
-    /// moins un rôle" sont vérifiés, :316-326), même limite déjà documentée
-    /// pour SexeIndex (ElevesNouveauViewModel) et MatiereIndex
-    /// (EnseignantsNouveauViewModel).
-    ///
-    /// Seuls NomComplet/Identifiant/MotDePasse partent réellement dans la
-    /// requête — Téléphone/Email/Rôles restent saisissables (et, pour les
-    /// rôles, validés) pour la fidélité de l'écran, mais ne sont jamais
-    /// transmis à l'Api (voir le commentaire de tête du fichier).
+    /// utilisateurs-nouveau.html:312-329 (submit du formulaire), adapté au
+    /// 2026-10-06 : plus de validation de mot de passe ni de rôles (retirés),
+    /// Téléphone/Email réellement transmis. En cas de succès, le formulaire
+    /// N'EST PAS encore réinitialisé — le panneau "mot de passe temporaire"
+    /// doit d'abord être fermé explicitement (<see cref="FermerPanneauMotDePasse"/>),
+    /// pour qu'un administrateur ne puisse pas perdre ce mot de passe par un
+    /// clic accidentel ailleurs.
     /// </summary>
     [RelayCommand]
     private async Task Creer()
     {
         NomCompletErreur = string.IsNullOrWhiteSpace(NomComplet) ? "Le nom complet est obligatoire." : null;
         IdentifiantErreur = string.IsNullOrWhiteSpace(Identifiant) ? "Le nom d'utilisateur est obligatoire." : null;
-        MotDePasseErreur = MotDePasse.Length switch
-        {
-            0 => "Le mot de passe est obligatoire.",
-            < 12 => "Le mot de passe doit contenir au moins 12 caractères.",
-            _ => null,
-        };
-        RolesErreur = RolesDisponibles.Any(r => r.EstCoche) ? null : "Cochez au moins un rôle.";
 
         var email = Email.Trim();
         EmailErreur = email.Length > 0 && !FormatEmailSimple.IsMatch(email) ? "Cette adresse email n'est pas valide." : null;
 
-        if (NomCompletErreur is not null || IdentifiantErreur is not null || MotDePasseErreur is not null
-            || RolesErreur is not null || EmailErreur is not null)
+        if (NomCompletErreur is not null || IdentifiantErreur is not null || EmailErreur is not null)
         {
             // utilisateurs-nouveau.html:328 : apostrophe typographique '’', pas '.
             StatutFormulaire = "Corrigez les champs en rouge avant d’enregistrer";
@@ -361,37 +225,77 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase
         StatutFormulaire = "Enregistrement…";
         try
         {
-            var requete = new CreerUtilisateurApiRequest(Identifiant, MotDePasse, NomComplet);
-            await _serviceUtilisateurs.CreerUtilisateurAsync(requete, CancellationToken.None);
+            var telephone = Telephone.Trim();
+            var requete = new CreerUtilisateurApiRequest(
+                Identifiant, NomComplet, telephone.Length > 0 ? telephone : null, email.Length > 0 ? email : null);
+            var resultat = await _serviceUtilisateurs.CreerUtilisateurAsync(requete, CancellationToken.None);
 
-            NomComplet = string.Empty;
-            Identifiant = string.Empty;
-            MotDePasse = string.Empty;
-            Telephone = string.Empty;
-            Email = string.Empty;
-            foreach (var role in RolesDisponibles) role.EstCoche = false;
-            _identifiantModifieManuel = false;
+            NomUtilisateurCree = NomComplet;
+            MotDePasseGenere = resultat.MotDePasseTemporaire;
+            MotDePasseCopie = false;
             StatutFormulaire = "Utilisateur créé avec succès.";
         }
         catch (AppelApiEchoueException ex)
         {
-            StatutFormulaire = ex.Message;
+            StatutFormulaire = $"Impossible de créer l'utilisateur : {ex.Message}";
         }
         catch (DomainException ex)
         {
-            StatutFormulaire = ex.Message;
+            StatutFormulaire = $"Impossible de créer l'utilisateur : {ex.Message}";
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            StatutFormulaire = TraducteurErreurs.VersMessageHumain(ex);
+            StatutFormulaire = $"Impossible de créer l'utilisateur : {TraducteurErreurs.VersMessageHumain(ex)}";
         }
         catch (Microsoft.EntityFrameworkCore.DbUpdateException)
         {
-            StatutFormulaire = "Ce nom d'utilisateur est déjà utilisé.";
+            StatutFormulaire = "Impossible de créer l'utilisateur : ce nom d'utilisateur est déjà utilisé.";
         }
         finally
         {
             EstEnvoiEnCours = false;
         }
+    }
+
+    /// <summary>Appelée par le code-behind après une écriture réussie dans le
+    /// presse-papiers (TopLevel.Clipboard, dépendance de plateforme — voir le
+    /// commentaire de <see cref="MotDePasseCopie"/>).</summary>
+    public void SignalerMotDePasseCopie() => MotDePasseCopie = true;
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
+
+    /// <summary>"Annuler" : navigation réelle vers la liste, même correctif
+    /// que ClassesNouveauViewModel/ElevesNouveauViewModel/MatieresNouveauViewModel
+    /// (RAPPORT.md §44/§55) — jusqu'ici inerte sur cet écran.</summary>
+    [RelayCommand]
+    private void Annuler()
+    {
+        if (!EstEnvoiEnCours) NavigationDemandee?.Invoke(this, "utilisateurs");
+    }
+
+    /// <summary>Appelé par le code-behind de la vue sur Breadcrumb.MaillonClique
+    /// (le maillon "Utilisateurs", jamais le maillon courant "Nouvel utilisateur").</summary>
+    public void RetournerVersListe()
+    {
+        if (!EstEnvoiEnCours) NavigationDemandee?.Invoke(this, "utilisateurs");
+    }
+
+    /// <summary>Fermeture explicite du panneau "mot de passe temporaire" —
+    /// l'administrateur confirme qu'il l'a transmis, et seulement alors le
+    /// formulaire se réinitialise pour une prochaine création.</summary>
+    [RelayCommand]
+    private void FermerPanneauMotDePasse()
+    {
+        MotDePasseGenere = null;
+        NomUtilisateurCree = null;
+        MotDePasseCopie = false;
+
+        NomComplet = string.Empty;
+        Identifiant = string.Empty;
+        Telephone = string.Empty;
+        Email = string.Empty;
+        _identifiantModifieManuel = false;
+        StatutFormulaire = "Aucune modification enregistrée";
     }
 }

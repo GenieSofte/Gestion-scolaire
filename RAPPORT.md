@@ -5138,3 +5138,406 @@ export inclus) — 754 réussis, 1 ignoré, 1 échec — à nouveau
 `PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide` (1610 ms, charge machine),
 même sonde de virtualisation sans rapport avec cette modification.
 
+## 58. Audit "Interface Présence" : cours, historique, pagination, filtres, offline-first (2026-10-05)
+
+**Demande** : même audit équipe pluridisciplinaire, sur le module "Présence" (onglets "Faire
+l'appel" et "Registre des absences").
+
+**Constat (non-dynamique/non-fonctionnel cité)** :
+- **Aucune dimension "cours" sur la présence** — une seule présence possible par (élève, classe,
+  date), alors qu'un élève suit plusieurs cours le même jour ; déjà anticipé dans un commentaire de
+  test préexistant ("une présence par créneau"), jamais implémenté.
+- **Aucune traçabilité historique** — une présence modifiée ou justifiée écrase silencieusement
+  l'état précédent, sans trace de qui a fait quoi ni quand.
+- **Pagination totalement absente sur les deux onglets** — "Faire l'appel" et "Registre des
+  absences" chargent et affichent la liste entière sans découpage.
+- **Puce "Justification : En attente" cosmétique** — ne faisait que basculer sa propre visibilité,
+  ne filtrait jamais réellement le registre.
+- **Aucun filtre Classe/Cours/Date sur le registre.**
+- **`DomainException` non catchée** dans `EnregistrerAppel`/`MarquerJustifiee`/
+  `MarquerSelectionJustifiees` — même classe de plantage déjà corrigée en §54/§56/§57.
+- **Messages de statut en texte gris plat**, sans distinction succès/échec.
+- **Aucun garde-fou de date future** sur la prise de présence.
+- **Eyebrow "X % de présence aujourd'hui" codé en dur**, jamais calculé.
+- **Violation offline-first** : `IMotifAbsenceRepository` (Client) uniquement HTTP — cassait tout
+  l'écran Présences hors ligne alors que `MotifAbsence` était déjà synchronisé en SQLite.
+- **`EnregistrePar` mort sur le chemin de création hors ligne**, et aucun UtilisateurId transmis à
+  Modifier/Justifier — impossible de savoir qui a fait quoi.
+- **`EfPresenceRepository`/`EfMotifAbsenceRepository` ne filtraient jamais `EstSupprime`** — même
+  gap structurel déjà connu ailleurs (§57).
+
+**Construit** :
+- **Dimension cours** : `Presence.MatiereId` (optionnel, en fin de constructeur) ; désambiguïsation
+  de la présence existante par (élève, classe, date, **matière**) dans `RafraichirLignesAppel`, sans
+  quoi la dimension resterait cosmétique.
+- **Audit trail** : nouvelle entité `HistoriquePresence` (+ `TypeActionHistoriquePresence`),
+  enregistrée dans `EntitesSynchronisables` pour profiter du moteur de synchronisation générique
+  sans plomberie additionnelle ; écrite par `ModifierPresenceHandler`/`JustifierPresenceHandler` ;
+  exposée en lecture par `ObtenirHistoriquePresenceQuery`/`Handler` + endpoint Api, consultable
+  depuis un Flyout sur chaque ligne du registre.
+- **Pagination sur les deux onglets**, même convention qu'en §53 (`TaillePage` = 20,
+  `PageActuelle`/`NombreDePages`/`TexteAffichage`, commandes `PagePrecedente`/`PageSuivante`).
+- **Chip "En attente" rendu filtrant** + filtres réels Classe/Cours/Date sur le registre.
+  `ToutSelectionneRegistre` n'opère que sur la page actuelle (évite de sélectionner silencieusement
+  des lignes hors écran) ; le compte de sélection groupée reste calculé sur l'ensemble filtré.
+- **`DomainException` catchée** dans les trois commandes du ViewModel, bannières
+  `controls:Banner Classes="success"/"danger"` (convention §54) avec message dédié par action,
+  remplaçant le texte gris plat.
+- **Garde-fou de date future** sur la prise de présence.
+- **Eyebrow calculé réellement** à partir des lignes du jour chargées, plus de littéral codé en dur.
+- **`IMotifAbsenceRepository` doublé en local** : `LocalMotifAbsenceRepository`/
+  `ServiceMotifsAbsenceLocal`, enregistré dans `EnregistrementServices`, restaurant l'usage hors
+  ligne de l'écran Présences.
+- **UtilisateurId transité** à travers Modifier/Justifier (Application + Api + Client) ; correction
+  du fil `EnregistrePar` sur la création hors ligne.
+- **Filtre `!EstSupprime` ajouté** à `EfPresenceRepository`/`EfMotifAbsenceRepository`/
+  `LocalPresenceRepository`.
+- Migrations EF Core générées côté Postgres (`AjoutCoursEtHistoriquePresence`, Infrastructure) et
+  SQLite (même nom, Client.Data) — première migration ajoutée au pont de migration local depuis sa
+  mise en place (§39.11).
+
+**Découverte additionnelle — fragilité des tests du pont de migration SQLite** : l'ajout de cette
+toute première migration post-`InitialCreate` a exposé un défaut de réalisme dans les fixtures de
+`GenieSoftLocalDbContextMigrationTests` : trois fixtures construisaient leur schéma "ancien" via
+`Database.EnsureCreated()`, qui matérialise le **modèle EF compilé en direct** — donc, dès qu'une
+migration existe, un schéma qui contient déjà les colonnes de cette migration, ce qu'aucun appareil
+réel sous l'ancienne version de l'app ne peut avoir. Corrigé en remplaçant `EnsureCreated()` par un
+helper `CreerSchemaInitialCreate` qui régénère le DDL de la seule migration `InitialCreate` via les
+services internes d'EF Core (`IMigrationsAssembly.CreateMigration` → `IModelRuntimeInitializer
+.Initialize` pour finaliser le modèle → `IMigrationsSqlGenerator.Generate`), sans jamais toucher
+`__EFMigrationsHistory`. Deux assertions de comptage de migrations (`Assert.Equal(1, …)`) mises à
+jour à `2`, et le fixture SQL brut minimal d'un troisième test complété avec la table `presence`
+(sans `matiere_id`, conforme à l'état pré-migration). Le mécanisme de production
+(`GenieSoftLocalDbContext.MigrerOuCreer`) n'était pas en cause — seules les fixtures de test ne
+reflétaient plus un état d'appareil réaliste.
+
+**Tests** : `HistoriquePresenceTests` (nouveau) ; `PresenceTests` +1 (MatiereId) ;
+`ObtenirHistoriquePresenceHandlerTests` (nouveau) ; `CreerPresenceHandlerTests` +2 (MatiereId
+valide/invalide) ; `ModifierPresenceHandlerTests`/`JustifierPresenceHandlerTests` (UtilisateurId +
+écriture d'historique vérifiée) ; `EfPresenceRepositoryTests` +1 (`EstSupprime`) ;
+`EfHistoriquePresenceRepositoryTests` (nouveau) ; `LocalPresenceRepositoryTests` +1 ;
+`LocalMotifAbsenceRepositoryTests` (nouveau) ; `LocalHistoriquePresenceRepositoryTests` (nouveau) ;
+`PresencesViewModelTests` (pagination, filtres, chip filtrant, bannières, garde-fou de date future,
+eyebrow, DomainException catchée) ; `EnregistrementServicesTests` +1 paire (33→34) ;
+`GenieSoftLocalDbContextMigrationTests` (3 fixtures corrigées, cf. découverte ci-dessus).
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Domain.Tests` — 645 réussis ;
+`GenieSoft.Application.Tests` — 369 réussis ; `GenieSoft.Persistence.Commun.Tests` — 3 réussis ;
+`GenieSoft.Api.Tests` — 69 réussis ; `GenieSoft.Infrastructure.Tests` — 50 réussis (une première
+exécution en parallèle des autres suites a produit 46 échecs `TaskCanceledException` sur le nettoyage
+des conteneurs Testcontainers — confirmé comme contention Docker due à l'exécution simultanée de
+plusieurs suites basées sur Docker, pas une régression : ré-exécutée seule, 50/50 propres) ;
+`GenieSoft.Client.Tests` — 755 réussis, 1 ignoré (pré-existant, sans rapport) ;
+`GenieSoft.Client.Data.Tests` — 183 réussis (suite complète, migration incluse). Aucune régression.
+
+## 59. Audit "Examens" : lien niveau↔examen, dynamisation, examens professionnels (2026-10-06)
+
+**Demande** : même audit équipe pluridisciplinaire, sur le module "Examens nationaux". Demande
+explicite en plus de l'audit : limiter BEPC/Baccalauréat aux niveaux 3ème/Terminale (enseignement
+général) et structurer un vrai support de l'enseignement professionnel (CAP, BEP, Bac Pro, etc.).
+
+**Constat (non-dynamique/non-fonctionnel cité)** :
+- **`EstChargement`/`EstEnCoursAction` jamais liées dans le XAML** — aucun retour visuel pendant le
+  chargement initial ni pendant une action en cours ; rien n'empêchait un double-clic de déclencher
+  deux appels concurrents sur la même ligne (seule la modale "Créer la session" avait ce garde-fou).
+- **Aucune recherche, aucun filtre, aucun tri, aucune pagination** sur la liste des candidats — un
+  seul tri fixe par classe posé une fois au chargement, le reste affiché en bloc.
+- **Aucun message de succès** pour les 4 actions d'écriture (créer, exporter, convoquer, enregistrer
+  un résultat) ; messages d'erreur génériques, pas distincts par action.
+- **`DomainException` non catchée sur 4 des 5 actions** (créer session, exporter, marquer
+  Admis/Ajourné, chargement initial) — seule "Convoquer" était protégée (via la modale générique de
+  confirmation, qui catche déjà tout en interne). Un cas réel (session supprimée entre-temps,
+  candidat déjà traité par un autre poste) remontait sans être affiché.
+- **Validation du formulaire "Créer la session" non vivante** — l'erreur "Choisissez au moins une
+  classe" n'apparaissait qu'après un clic, ne s'effaçait jamais toute seule ; le bouton restait
+  cliquable même à 0 classe cochée.
+- **Modale "Créer la session" à largeur fixe (640px)**, risque de dépassement sous cette largeur.
+- **Lien niveau de classe ↔ type d'examen totalement libre, sans aucun garde-fou** — n'importe
+  quelle classe (y compris professionnelle) pouvait être cochée pour n'importe quel type d'examen,
+  ni côté client ni côté serveur (confirmé par le commentaire de tête de `CreerSessionExamenHandler` :
+  "aucune inférence depuis le nom du niveau… le choix des classes reste un geste humain").
+- **Seuls BEPC et Baccalauréat existaient** dans `TypeExamen` — aucun type professionnel (CAP, BEP,
+  Bac Pro, BTS), pourtant cités explicitement dans l'étude de besoins (Partie 1.3/1.4/11.1).
+
+**Décision d'équipe sur la structuration** (réponse à la demande de limitation) : coder en dur
+"BEPC = niveau nommé 3ème" a été écarté — `NiveauClasse.Nom` est un texte libre par établissement
+(aucune nomenclature officielle, cohérent avec le principe fondateur "paramétrable, pas figé" de
+l'étude de besoins, Partie 7/20.3) ; une école qui nomme son niveau autrement casserait silencieusement
+la règle. Construit à la place : `NiveauClasse.TypeExamenAssocie` (`TypeExamen?`), un champ paramétré
+une fois par établissement (Paramètres → Académique, modale "Modifier un niveau") plutôt qu'une
+chaîne devinée. `CreerSessionExamen` ne propose/accepte plus que les classes dont le niveau associé
+correspond exactement au type d'examen de la session — révérifié côté serveur même si le Client ne
+propose déjà que les classes éligibles (jamais faire confiance au client seul pour une règle métier).
+`TypeExamen` étendu à `Cap`, `Bep`, `BacPro`, `Bts` (repris tels quels de l'étude de besoins). Les
+onglets de l'écran sont devenus **dynamiques** : BEPC/Baccalauréat toujours visibles (usage universel),
+un onglet professionnel n'apparaît que si l'établissement a réellement configuré un niveau (ou une
+session existante) de ce type — pas 4 onglets vides pour une école purement générale.
+
+**Construit** :
+- **Domain** : `NiveauClasse.TypeExamenAssocie` (+ constructeur/`Modifier` mis à jour) ; `TypeExamen`
+  étendu à 6 valeurs.
+- **Application** : `CreerSessionExamenHandler` vérifie désormais, pour chaque classe choisie, que
+  `NiveauClasse.TypeExamenAssocie == request.Type` (sinon `ErreurValidationException` nommant la
+  classe) ; `Creer/ModifierNiveauClasseCommand`+`Validator`+`Handler` portent le nouveau champ ;
+  `NiveauClasseDto` l'expose.
+- **Api** : `NiveauxClassesController` (requêtes Creer/Modifier étendues).
+- **Persistence** : colonne `type_examen_associe` (`niveau_classe`), migrations Postgres
+  (`AjoutTypeExamenAssocieNiveauClasse`, Infrastructure) et SQLite (même nom, Client.Data).
+- **Client — Paramètres** : modale "Modifier un niveau" gagne un sélecteur "Examen national associé"
+  (Aucun/BEPC/Bac/CAP/BEP/Bac Pro/BTS) ; badge de niveau affiché avec l'examen associé le cas échéant.
+- **Client — Services** : `ServiceSessionsExamenLocal.CreerSessionExamenAsync` reproduit fidèlement
+  le même garde-fou niveau↔examen que le handler serveur (même convention "Local" que tout le reste
+  du client offline-first).
+- **Client — Examens, dynamisation complète** :
+  - `ExamensViewModel.Panneaux` (collection dynamique) remplace les propriétés fixes
+    `PanneauBepc`/`PanneauBac` ; un onglet par type d'examen effectivement en usage
+    (`SynchroniserPanneaux`, préserve l'identité des panneaux déjà ouverts entre deux rechargements).
+  - Chaque panneau ne reçoit plus que ses `ClassesEligibles` (filtrées par niveau), plus la liste
+    complète de l'année.
+  - **Recherche** (nom/matricule), **filtres** Classe/Résultat, **pagination** (20/page, même
+    convention que Présence/Matières) sur la liste des candidats — `Candidats` reste la source
+    complète (comptages, export CSV), `CandidatsAffiches` la tranche filtrée/paginée affichée.
+  - `EstChargement`/`EstEnCoursAction` enfin liées : squelette de chargement, boutons désactivés et
+    `PeutExporter`/`PeutConvoquer`/`PeutEnregistrerResultat` intègrent désormais `!EstEnCoursAction`.
+  - `DomainException` catchée sur les 5 actions, message distinct par action (ex. "Impossible
+    d'enregistrer ce résultat : …") ; bannière de succès dédiée par action
+    (`MessageConfirmation`, convention `controls:Banner Classes="success"`).
+  - `NouvelleSessionExamenViewModel` : validation vivante (l'erreur se corrige en direct dès qu'une
+    classe est cochée après une tentative échouée) et `CreerCommand` réellement désactivée tant
+    qu'aucune classe n'est cochée (`CanExecute`), plus une indication claire si aucune classe n'est
+    éligible (niveau non configuré) ; modale passée de `Width` fixe à `MaxWidth` (s'adapte aux
+    fenêtres étroites).
+
+**Tests** : `NiveauClasseTests` +4 (TypeExamenAssocie) ; `ModifierNiveauClasseHandlerTests` +1 ;
+`CreerSessionExamenHandlerTests` +2 (classe non associée/niveau sans examen → refusé) ;
+`SessionsExamenControllerTests` (fixture corrigée pour associer explicitement le niveau au type
+d'examen testé, sinon 400 attendu) ; `ExamensViewModelTests` (+7 : onglet professionnel absent par
+défaut/apparaît si configuré, filtrage de `ClassesEligibles`, recherche, filtre résultat, pagination,
+message de succès à l'export, `DomainException` catchée sur un résultat) ;
+`NouvelleSessionExamenViewModelTests` (+3 : erreur vivante, `CanExecute`, `DomainException` catchée).
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Domain.Tests` — 649 réussis ;
+`GenieSoft.Application.Tests` — 372 réussis ; `GenieSoft.Persistence.Commun.Tests` — 3 réussis ;
+`GenieSoft.Infrastructure.Tests` — 50 réussis (une première exécution en parallèle d'autres suites a
+échoué entièrement avec "Docker is either not running or misconfigured" — confirmé transitoire,
+Docker fonctionnel juste après, ré-exécutée seule, 50/50 propres) ; `GenieSoft.Api.Tests` — 69 réussis
+(même constat initial pour `SessionsExamenControllerTests`, corrigé en associant le niveau de test au
+bon type d'examen — vraie correction de fixture, pas un contournement) ; `GenieSoft.Client.Tests` —
+766 réussis, 1 ignoré (pré-existant, sans rapport) ; `GenieSoft.Client.Data.Tests` — 183 réussis
+(une première exécution a essuyé 27 échecs Docker/Testcontainers par contention avec les suites
+lancées en parallèle, confirmé transitoire, ré-exécutée seule : 183/183 propres). Aucune régression.
+
+## 60. Audit "Statistiques" : échecs réseau honnêtes, export fiabilisé (2026-10-06)
+
+**Demande** : même audit équipe pluridisciplinaire (lister le non-dynamique/non-fonctionnel,
+recommandation décisive, validation hors-ligne, responsive, UI/UX moderne), sur le module
+"Statistiques".
+
+**Constat (non-dynamique/non-fonctionnel cité)** : contrairement à Examens, ce module avait déjà été
+entièrement réécrit le 2026-09-20 (StatistiquesViewModel.cs, commentaire de tête) — les 4 filtres
+(Année/Cycle/Classe/Sexe) recalculent réellement toutes les cartes/graphiques/listes, et aucune
+valeur affichée n'est codée en dur. L'audit n'a donc trouvé que deux défauts réels, tous deux dans le
+flux d'écriture/réseau, pas dans l'affichage :
+- **Échec réseau partiel avalé silencieusement** (`RecalculerResultatsExamensAsync`) — si l'appel
+  API chargeant les candidats d'une session BEPC/Bac échouait (coupure réseau), le code écrivait une
+  liste vide comme s'il n'y avait simplement aucun candidat : l'utilisateur voyait "Aucune session"
+  sans aucun moyen de distinguer une vraie absence de données d'un échec technique masqué.
+- **Bouton "Exporter" sans retour utilisateur** — l'écriture du fichier (`SaveFilePickerAsync` +
+  `OpenWriteAsync`/`WriteAsync`) n'était entourée d'aucun `try/catch` : un disque plein ou des droits
+  refusés remontaient sans message, et même un export réussi n'affichait aucune confirmation.
+
+Deux pistes envisagées puis écartées par l'équipe, documentées pour ne pas être redécouvertes :
+- **Filtrage client des classes par habilitation utilisateur** (sécurité) — vérifié qu'aucun
+  ViewModel du projet ne filtre de données côté client par `SessionUtilisateur.Permissions` ;
+  l'autorisation est un sujet serveur (jeton JWT porté par chaque requête, `ServiceApiBase`).
+  Ajouter un filtre client uniquement sur cet écran aurait introduit un mécanisme inédit, incohérent
+  avec le reste de l'application, sans rien ajouter à une autorisation déjà faite côté Api.
+- **Paliers responsive par largeur de fenêtre** (breakpoints) — aucun mécanisme de ce type n'existe
+  ailleurs dans le client (application desktop, pas une page web) ; les grilles de l'écran utilisent
+  déjà des colonnes en étoile (`*,*,*,*`), qui s'adaptent fluidement au redimensionnement de la
+  fenêtre. En inventer un nouveau juste pour cet écran aurait été une abstraction disproportionnée
+  par rapport au problème réel. La mise en page pleine largeur (sans `MaxWidth` centré, à la demande
+  explicite de l'utilisateur lors de la réécriture du 2026-09-20) est conservée telle quelle.
+
+**Construit** :
+- `StatistiquesViewModel` : `_sessionsEnEchec` distingue désormais un échec réseau par session d'une
+  absence réelle de candidats. `BepcIndisponible`/`BaccalaureatIndisponible` (nouvelles propriétés)
+  pilotent un état "Résultats indisponibles" distinct de "Aucune session" (`BepcVide`/
+  `BaccalaureatVide`, calculées) ; `RessayerBepcCommand`/`RessayerBaccalaureatCommand` rechargent
+  uniquement la session en échec, sans recharger tout le tableau de bord.
+- `StatistiquesView.axaml` : les panneaux BEPC/Bac affichent un `EmptyState` dédié ("Résultats
+  indisponibles… La connexion a été interrompue…") avec un bouton "Réessayer" lié à la commande
+  correspondante, distinct de l'état "Aucune session" existant.
+- Export : `DemarrerExport`/`SignalerExportReussi`/`SignalerExportEchoue`/`AnnulerExport` (nouvelles
+  méthodes du ViewModel) pilotent `EstEnCoursExport` (bouton désactivé + `Classes.loading` pendant
+  l'écriture) et deux bannières `controls:Banner Classes="success"/"danger"` (même convention que
+  Examens §59) — succès : "Export enregistré : {fichier}." ; échec : message dédié reprenant la
+  raison système (disque plein, droits refusés). Le code-behind (`SurClicExporter`) reste seul
+  responsable du `StorageProvider` (même séparation documentée que Finances/Documents), mais
+  encadre désormais l'écriture d'un `try/catch` qui pilote ces états.
+- Vérification de parité offline (Eleves/Classes/Inscriptions/AnneesScolaires, serveur vs
+  `*Local.cs`) : aucune divergence de filtrage trouvée ; seule différence relevée
+  (`InscriptionApiDto.DateCreation` jamais restituée par l'Api HTTP) est déjà documentée dans le
+  code source et sans effet sur les agrégations de ce module (non utilisée par
+  `StatistiquesViewModel`). Aucune correction nécessaire.
+
+**Tests** : `StatistiquesViewModelTests` +4 — échec réseau partiel puis récupération par "Réessayer"
+(`Echec_reseau_partiel_signale_indisponible_puis_le_retry_recupere_les_donnees`), export démarré
+puis réussi, export échoué puis annulation sans message parasite, et un test de chargement réel du
+XAML (`StatistiquesView_charge_sans_exception_avec_les_etats_indisponibles`) pour attraper une
+erreur de binding que la seule compilation ne détecterait pas.
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Domain.Tests` — 649 réussis ;
+`GenieSoft.Application.Tests` — 372 réussis ; `GenieSoft.Persistence.Commun.Tests` — 3 réussis ;
+`GenieSoft.Infrastructure.Tests` — 50 réussis ; `GenieSoft.Api.Tests` — 69 réussis ;
+`GenieSoft.Client.Tests` — 770 réussis, 1 ignoré (pré-existant, sans rapport) ;
+`GenieSoft.Client.Data.Tests` — 183 réussis. Aucune régression.
+
+## 61. `seed-demo-data.sh` : Bulletins et Documents élève ajoutés, régression Examens corrigée (2026-10-06)
+
+**Demande** : mettre à jour le script de données de démonstration pour peupler TOUS les modules
+testables (Finances, Notes & bulletins, Documents, Statistiques, Examens, Tableau de bord,
+Présences… de l'Élève à l'Utilisateur) avec un volume important, pour pouvoir juger chaque écran sur
+des données réelles plutôt qu'une base vide.
+
+**Constat** : `scripts/seed-demo-data.sh` existait déjà et couvrait la quasi-totalité des modules
+(2 années, ~38 classes, 50 enseignants, 400 élèves, 406 inscriptions, 500 présences, 360 créneaux
+EDT, 540 évaluations notées, finances complètes, 2 sessions d'examen, 7 utilisateurs, ~80 stages).
+Deux modules cités par la demande n'avaient aucune section : **Bulletins** (le script créait des
+notes validées mais n'appelait jamais `/api/syntheses-periode/generer` ni `/api/bulletins/generer` —
+l'écran Bulletins restait vide) et **Documents élève** (aucun type de document, aucun document
+créé). Statistiques et Tableau de bord n'ont volontairement pas de section dédiée : ils recalculent
+tout en direct depuis les autres modules déjà peuplés (audit §60) — rien à y ajouter.
+
+**Construit** :
+- Section **Bulletins**, insérée après Évaluations : pour chaque classe notée × chacune des 3
+  périodes, génère la synthèse de période (`POST /api/syntheses-periode/generer`, préalable
+  obligatoire du handler, sinon `ErreurValidationException`) puis le bulletin
+  (`POST /api/bulletins/generer`), puis publie ~80 % des bulletins du 1er trimestre
+  (`POST /api/bulletins/{id}/publier`) — le reste et les 2e/3e trimestres restent au statut
+  "Généré", pour que le bouton "Publier" reste manuellement testable.
+- Section **Documents élève**, insérée après Stages : 5 types de document (Acte de naissance,
+  Certificat médical, Photo d'identité, Certificat de scolarité précédente, Extrait de casier
+  judiciaire), puis un document par (élève × type) — 2000 au total — avec ~82 % marqués fournis
+  (chemin de fichier fictif) et ~18 % non fournis, pour tester l'indicateur de document manquant.
+
+**Régression découverte et corrigée en testant le script** (pas une régression du script
+lui-même — une conséquence du chantier Examens §59 rencontrant ce script pour la première fois) :
+1. Les 2 migrations EF Core en attente (`AjoutCoursEtHistoriquePresence` §58,
+   `AjoutTypeExamenAssocieNiveauClasse` §59) n'avaient jamais été appliquées à la base Postgres de
+   développement locale — `dotnet ef database update` exécuté, les deux appliquées sans incident.
+2. Depuis §59, `CreerSessionExamenHandler` refuse toute classe dont le niveau n'est pas associé au
+   type d'examen de la session. Le script créait les niveaux "3ème"/"Terminale" sans cette
+   association, donc la section "Sessions d'examen" échouait désormais systématiquement
+   ("n'est pas associée à l'examen Bepc…"). Corrigé : `creer_niveau_et_classes` accepte un 4e
+   paramètre optionnel `type_examen` (0=Bepc, 1=Baccalaureat), transmis dans
+   `POST /api/niveaux-classes` comme `typeExamenAssocie` ; les appels pour "3ème" et "Terminale"
+   le fournissent désormais.
+
+**Tests** : validation en conditions réelles, pas de suite automatisée (script shell hors périmètre
+des 7 suites .NET) — 4 exécutions complètes contre l'Api réelle (localhost:5139 + Postgres dev), sur
+des établissements amorcés à cet effet via `POST /api/amorcage/etablissement` :
+1er run (établissement de référence existant) → échec immédiat sur Niveaux (migrations non
+appliquées, cause réelle découverte ci-dessus) ; 2e run (nouvel établissement vierge) → même échec,
+confirmant que ce n'était pas un problème de données préexistantes ; migrations appliquées ; 3e run
+→ échec plus loin, sur Sessions d'examen (régression niveau↔examen découverte) ; script corrigé ;
+4e run → **succès complet de bout en bout**, résumé final : 400 élèves, 38 classes, 50 enseignants,
+15 matières, 406 inscriptions, 500 présences, 180 affectations, 360 créneaux EDT, 540 évaluations,
+6000 notes, 36 classes × 3 périodes de bulletins (328/400 publiés au 1er trimestre), 250
+échéanciers, 187 paiements, 2 sessions d'examen (BEPC 18 candidats, Baccalauréat 16 candidats), 79
+stages, 2000 documents élève (1639 fournis), 7 utilisateurs.
+
+## 62. Audit "Utilisateurs" : mot de passe généré par le serveur, Rôles retirée (fausse fonctionnalité), Désactiver/Réinitialiser câblés (2026-10-06)
+
+**Demande** : même audit équipe pluridisciplinaire, sur le module "Utilisateurs" — écrans "Nouvel
+utilisateur", liste et fiche.
+
+**Constat (non-dynamique/non-fonctionnel, et un risque de confiance cité)** :
+- **Champ "Mot de passe" tapé par l'administrateur à la création** — en plus d'une mauvaise pratique
+  de sécurité ordinaire (mot de passe choisi par un tiers, souvent faible ou réutilisé), rien ne
+  forçait l'utilisateur créé à le changer à sa première connexion : `DoitChangerMotDePasse` n'était
+  jamais posé à `true`, alors que l'écran `PremiereConnexionViewModel` qui l'exploite existait déjà et
+  fonctionnait.
+- **Carte "Rôles et accès" (10 cases + ComboBox "rôle principal") entièrement interactive et validée,
+  mais silencieusement jetée à la soumission** — aucune Api Rôle/UtilisateurRole n'existe ; l'écran
+  mentait sur ce qu'il faisait réellement. Même constat pour le bouton "Modifier les rôles" de la
+  Fiche.
+- **`Utilisateur.Telephone`/`Email` existent en base et sur l'entité Domain, mais aucun moyen de les
+  renseigner n'existait nulle part** (pas même un mutateur) — colonnes mortes en pratique.
+- **Recherche, filtre de statut et tri de colonne purement visuels** sur la liste — aucun n'altérait
+  réellement l'affichage.
+- **Bouton "Exporter" de la barre de sélection inerte** — aucun gestionnaire câblé.
+- **"Désactiver ce compte" absent de la Fiche malgré une capacité serveur déjà en place** :
+  `Utilisateur.Desactiver()`/`Activer()` existent sur l'entité Domain et la permission
+  `utilisateur.desactiver` est déjà semée — mais aucune Command/Handler Application, aucun endpoint
+  Api, aucun câblage Client n'existaient : la capacité était à 100 % morte.
+- **"Réinitialiser le mot de passe" entièrement construit côté serveur
+  (`ReinitialiserMotDePasseCommand`/endpoint) mais injoignable depuis tout écran Client** — la Fiche
+  n'avait aucun bouton pour la déclencher.
+- **Fiche : Téléphone/Email/Dernière connexion/Tentatives d'échec/Verrouillé jusqu'à codés en dur dans
+  le XAML** — alors que l'entité trace réellement ces 5 informations.
+
+**Décision d'équipe** : le mot de passe de création devient **généré par le serveur**
+(`IGenerateurMotDePasse`, 16 caractères, alphabet sans caractères ambigus, `RandomNumberGenerator`
+cryptographiquement sûr) plutôt que fourni par l'administrateur — affiché une seule fois dans un
+panneau dédié ("Copier" + fermeture explicite "J'ai transmis ce mot de passe", jamais d'auto-
+disparition), `DoitChangerMotDePasse` posé à `true` à la création : réutilise directement l'écran de
+premier changement déjà existant et déjà fonctionnel, sans construire de nouvel écran. Même refonte
+appliquée à `ReinitialiserMotDePasseCommand` (le serveur génère, ne reçoit plus jamais de mot de
+passe en clair de l'appelant) et le même panneau de révélation réutilisé sur la Fiche. La carte
+"Rôles et accès" et "Modifier les rôles" sont **retirées entièrement** plutôt que laissées en place :
+une fonctionnalité convaincante mais fictive est un risque de confiance plus grave qu'une
+fonctionnalité absente. Une RBAC complète (rôles/permissions réellement persistés et appliqués) est
+explicitement différée à un chantier futur séparé, plus large, non entamé ici. "Désactiver ce
+compte" est construit de bout en bout en reproduisant exactement le patron déjà validé de
+`ChangerStatutActifEnseignant` (Command/Handler/Validator/Api `PUT {id}/statut`/service Client),
+plutôt qu'en inventant un nouveau mécanisme.
+
+**Construit** :
+- **Domain** : `IGenerateurMotDePasse` (nouvelle interface) ; constructeur `Utilisateur` étendu
+  (`telephone`, `email`, `doitChangerMotDePasse`, tous optionnels — les appelants existants, dont
+  l'amorçage d'établissement, restent inchangés).
+- **Infrastructure/Client.Data** : `GenerateurMotDePasse`/`LocalGenerateurMotDePasse` (même algorithme
+  des deux côtés, convention "Local" habituelle de l'offline-first).
+- **Application** : `CreerUtilisateurCommand` ne reçoit plus de mot de passe (`Telephone`/`Email`
+  ajoutés) ; le Handler génère, hache et renvoie le mot de passe une seule fois
+  (`CreerUtilisateurResult.MotDePasseTemporaire`), jamais persisté en clair ni récupérable ensuite.
+  Même refonte sur `ReinitialiserMotDePasseCommand`/Handler. Nouveau
+  `ChangerStatutActifUtilisateurCommand`/Handler/Validator (calque de
+  `ChangerStatutActifEnseignant`). `UtilisateurResumeDto` étendu (Téléphone/Email/Dernière
+  connexion/Tentatives d'échec/Verrouillé jusqu'à).
+- **Api** : `UtilisateursController.Creer` renvoie le mot de passe généré ; `ReinitialiserMotDePasse`
+  ne prend plus de corps et renvoie le nouveau mot de passe ; nouvel endpoint
+  `PUT /api/utilisateurs/{id}/statut` (permission `utilisateur.desactiver`).
+- **Client — Services** : `IUtilisateurRepository`/`ServiceUtilisateurs` (HTTP) et
+  `ServiceUtilisateursLocal` (offline, reproduit fidèlement la génération et le hachage côté client)
+  étendus aux 2 nouvelles opérations et au nouveau contrat de création/réinitialisation.
+- **Client — Nouvel utilisateur** : champ "Mot de passe" et carte "Rôles et accès" retirés ; panneau
+  "Mot de passe temporaire" ajouté (Copier via le presse-papiers Avalonia, fermeture explicite) ;
+  "Annuler" et le fil d'Ariane réellement câblés (`IDemandeNavigation`).
+- **Client — Liste** : recherche/filtre de statut/tri réellement appliqués
+  (`LignesAffichees`, même convention que Matières/Examens) ; "Exporter" câblé (CSV, même patron
+  `SaveFilePickerAsync` que Statistiques/Matières).
+- **Client — Fiche** : carte "Rôles" et "Modifier les rôles" retirées ; menu "…" avec
+  "Réinitialiser le mot de passe" et "Désactiver/Réactiver" réellement câblés (confirmation via
+  `ServiceModal.ConfirmerAsync`) ; Téléphone/Email/Dernière connexion/Tentatives d'échec/Verrouillé
+  jusqu'à liés aux vraies données ; même panneau de révélation du mot de passe que "Nouvel
+  utilisateur".
+
+**Tests** : `UtilisateurTests` +2 (constructeur étendu) ; `CreerUtilisateurHandlerTests` réécrits (+1 :
+génération + `DoitChangerMotDePasse`) ; `ReinitialiserMotDePasseHandlerTests` réécrits ;
+`ChangerStatutActifUtilisateurHandlerTests` (nouveau, 3 tests) ; `UtilisateursControllerTests` +3
+(création → connexion possible + changement exigé, réinitialisation → connexion possible,
+désactivation puis réactivation, via un établissement réel bout en bout) ; côté Client :
+`UtilisateursListeViewModelTests`, `UtilisateursFicheViewModelTests` réécrits,
+`UtilisateursNouveauViewModelTests` (nouveau, 7 tests) — 22 tests Utilisateurs au total côté Client,
+tous verts. Trois fakes `IUtilisateurRepository` d'autres suites (`PremiereConnexionViewModelTests`,
+`ParametresSecuriteViewModelTests`, `ParametresViewModelTests`) ont dû être mis à jour pour le nouveau
+contrat d'interface (sans rapport fonctionnel avec ces écrans, simple conformité de signature).
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Domain.Tests` — 651 réussis ;
+`GenieSoft.Application.Tests` — 376 réussis ; `GenieSoft.Persistence.Commun.Tests` — 3 réussis ;
+`GenieSoft.Infrastructure.Tests` — 50 réussis ; `GenieSoft.Api.Tests` — 72 réussis ;
+`GenieSoft.Client.Tests` — 788 réussis, 1 ignoré (pré-existant, sans rapport) ;
+`GenieSoft.Client.Data.Tests` — 183 réussis. Aucune régression.
+

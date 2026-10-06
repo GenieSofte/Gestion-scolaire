@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Utilisateurs"
              x:Class="GenieSoft.Client.Views.Utilisateurs.UtilisateursListeView"
              x:DataType="vm:UtilisateursListeViewModel">
@@ -102,8 +103,29 @@
           </controls:PageHeader.Actions>
         </controls:PageHeader>
 
-        <!-- .table-toolbar (utilisateurs.html:89-97). -->
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+        <controls:Banner Classes="success"
+                          IsVisible="{Binding MessageConfirmationExport, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconCheck}"
+                          Text="{Binding MessageConfirmationExport}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
+        <controls:Banner Classes="danger"
+                          IsVisible="{Binding MessageErreurExport, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconAlertCircle}"
+                          Text="{Binding MessageErreurExport}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
+        <!-- .table-toolbar (utilisateurs.html:89-97). Le bouton "Filtrer" de
+             la maquette d'origine est retiré (2026-10-06, §62) : la recherche
+             filtre désormais réellement en direct (OnTermeRechercheChanged),
+             même correctif que MatieresListeView. -->
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"
@@ -111,7 +133,7 @@
           </Grid.Margin>
 
           <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
-            <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher un utilisateur, un rôle…">
+            <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher un utilisateur…">
               <TextBox.Padding>
                 <Binding RelativeSource="{RelativeSource Self}"
                          Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
@@ -129,20 +151,7 @@
             </controls:Icon>
           </Grid>
 
-          <Button Grid.Column="1" Classes="secondary sm">
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <controls:Icon Data="{DynamicResource IconFilter}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="Filtrer" />
-            </StackPanel>
-          </Button>
-
-          <!-- .table-toolbar-spacer (utilisateurs.html:95) : la colonne
-               étoile ci-dessus en tient déjà lieu. -->
-
-          <TextBlock Grid.Column="3" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
-
-          <!-- Bouton de densité : pas dans utilisateurs.html — omis, fidèle
-               à la source. -->
+          <TextBlock Grid.Column="2" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
         </Grid>
 
         <!-- .table-filters (utilisateurs.html:99-101) : UN SEUL chip,
@@ -211,17 +220,21 @@
                 <CheckBox Grid.Column="0" MinHeight="0" HorizontalAlignment="Center" VerticalAlignment="Center"
                           IsChecked="{Binding ToutSelectionne}" />
 
-                <!-- Utilisateur : tri visuel actif, chevron-up en
-                     Sage600Brush. -->
-                <Border Grid.Column="1" VerticalAlignment="Center">
-                  <Border.Padding>
+                <!-- Utilisateur : tri réellement câblé (BasculerTriCommand,
+                     2026-10-06 §62), même convention que MatieresListeView. -->
+                <Button Grid.Column="1" Classes="ghost sm" HorizontalAlignment="Left" HorizontalContentAlignment="Left"
+                        Command="{Binding BasculerTriCommand}">
+                  <Button.Padding>
                     <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
+                  </Button.Padding>
                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
                     <TextBlock Text="Utilisateur" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                    <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
+                    <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}"
+                                   IsVisible="{Binding TriAscendant}" />
+                    <controls:Icon Data="{DynamicResource IconChevronDown}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}"
+                                   IsVisible="{Binding !TriAscendant}" />
                   </StackPanel>
-                </Border>
+                </Button>
 
                 <Border Grid.Column="2" VerticalAlignment="Center">
                   <Border.Padding>
@@ -238,7 +251,7 @@
                  (VirtualizingStackPanel), jamais un ItemsControl nu — voir
                  PerformanceListeTests.cs. -->
             <ListBox x:Name="ListeUtilisateurs"
-                     ItemsSource="{Binding Lignes}"
+                     ItemsSource="{Binding LignesAffichees}"
                      ItemContainerTheme="{StaticResource ConteneurLigneUtilisateur}"
                      Background="Transparent"
                      BorderThickness="0"
@@ -373,9 +386,9 @@
                        FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
                        VerticalAlignment="Center" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <!-- Exporter : inerte, comme le permet explicitement le brief
-                   (aucun écran d'export n'existe encore côté Avalonia). -->
-              <Button Classes="sm">
+              <!-- Exporter : câblé le 2026-10-06 (§62), même patron CSV que
+                   MatieresListeView (SaveFilePickerAsync en code-behind). -->
+              <Button Classes="sm" Click="SurClicExporter">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Exporter" />

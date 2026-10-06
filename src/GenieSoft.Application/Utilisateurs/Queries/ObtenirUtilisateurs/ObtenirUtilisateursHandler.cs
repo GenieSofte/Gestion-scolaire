@@ -13,7 +13,9 @@ public sealed class ObtenirUtilisateursHandler : IRequestHandler<ObtenirUtilisat
     {
         var utilisateurs = await _utilisateurs.ObtenirTousAsync(request.EtablissementId, ct);
         return utilisateurs
-            .Select(u => new UtilisateurResumeDto(u.Id, u.NomUtilisateur, u.NomComplet, u.Actif))
+            .Select(u => new UtilisateurResumeDto(
+                u.Id, u.NomUtilisateur, u.NomComplet, u.Actif,
+                u.Telephone, u.Email, u.DerniereConnexion, u.TentativesEchec, u.VerrouilleJusquA))
             .ToList();
     }
 }

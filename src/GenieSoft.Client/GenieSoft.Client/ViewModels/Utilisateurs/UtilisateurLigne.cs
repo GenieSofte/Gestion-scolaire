@@ -1,20 +1,19 @@
+using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace GenieSoft.Client.ViewModels.Utilisateurs;
 
 /// <summary>
-/// Une ligne de la liste des utilisateurs, réduite aux champs réellement
-/// renvoyés par GET /api/utilisateurs (NomUtilisateur, NomComplet, Actif) —
-/// Rôle et Dernière connexion de la maquette d'origine retirés : aucune des
-/// deux données n'existe côté Api aujourd'hui (UtilisateurResumeDto ne porte
-/// que Id/NomUtilisateur/NomComplet/Actif), même politique que
-/// ClasseCarte/EleveLigne/EnseignantLigne. Actif, lui, EST réel — contrairement
-/// à Matières/Classes, ce badge de statut est donc conservé et branché,
-/// pas retiré (voir [[feedback_conformite_maquette]] en mémoire : ne pas
-/// retirer plus que nécessaire).
+/// Une ligne de la liste des utilisateurs. Depuis le 2026-10-06 (RAPPORT.md
+/// §62), porte aussi Id (nécessaire aux actions de la fiche — désactiver,
+/// réinitialiser le mot de passe) et Telephone/Email/DerniereConnexion/
+/// TentativesEchec/VerrouilleJusquA (désormais réellement exposés par
+/// GET /api/utilisateurs, voir UtilisateurResumeDto) — auparavant du texte
+/// XAML codé en dur sur la fiche.
 /// </summary>
 public partial class UtilisateurLigne : ObservableObject
 {
+    public Guid Id { get; }
     public string Nom { get; }
 
     /// <summary>Initiales affichées dans l'avatar, calculées à partir du nom complet.</summary>
@@ -22,6 +21,12 @@ public partial class UtilisateurLigne : ObservableObject
 
     /// <summary>Identifiant de connexion affiché dans cell-primary-sub (ex. "amadou.souley").</summary>
     public string Identifiant { get; }
+
+    public string? Telephone { get; }
+    public string? Email { get; }
+    public DateTime? DerniereConnexion { get; }
+    public int TentativesEchec { get; }
+    public DateTime? VerrouilleJusquA { get; }
 
     public bool Actif { get; }
     public bool EstActif => Actif;
@@ -31,11 +36,20 @@ public partial class UtilisateurLigne : ObservableObject
     [ObservableProperty]
     public partial bool EstSelectionne { get; set; }
 
-    public UtilisateurLigne(string nomComplet, string identifiant, bool actif)
+    public UtilisateurLigne(
+        Guid id, string nomComplet, string identifiant, bool actif,
+        string? telephone = null, string? email = null, DateTime? derniereConnexion = null,
+        int tentativesEchec = 0, DateTime? verrouilleJusquA = null)
     {
+        Id = id;
         Nom = nomComplet;
         Identifiant = identifiant;
         Actif = actif;
+        Telephone = telephone;
+        Email = email;
+        DerniereConnexion = derniereConnexion;
+        TentativesEchec = tentativesEchec;
+        VerrouilleJusquA = verrouilleJusquA;
         Initiales = CalculerInitiales(nomComplet);
     }
 

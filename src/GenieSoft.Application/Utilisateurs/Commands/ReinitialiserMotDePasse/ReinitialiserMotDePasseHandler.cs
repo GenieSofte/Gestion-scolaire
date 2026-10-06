@@ -8,33 +8,36 @@ using MediatR;
 
 namespace GenieSoft.Application.Utilisateurs.Commands.ReinitialiserMotDePasse;
 
-public sealed class ReinitialiserMotDePasseHandler : IRequestHandler<ReinitialiserMotDePasseCommand, Unit>
+public sealed class ReinitialiserMotDePasseHandler : IRequestHandler<ReinitialiserMotDePasseCommand, ReinitialiserMotDePasseResult>
 {
     private readonly IUtilisateurRepository _utilisateurs;
     private readonly IPasswordHasher _hasher;
+    private readonly IGenerateurMotDePasse _generateurMotDePasse;
     private readonly IDateTimeProvider _horloge;
     private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
 
     public ReinitialiserMotDePasseHandler(
-        IUtilisateurRepository utilisateurs, IPasswordHasher hasher, IDateTimeProvider horloge,
+        IUtilisateurRepository utilisateurs, IPasswordHasher hasher, IGenerateurMotDePasse generateurMotDePasse, IDateTimeProvider horloge,
         IJournalAuditRepository journalAudit, IUnitOfWork uow)
     {
         _utilisateurs = utilisateurs;
         _hasher = hasher;
+        _generateurMotDePasse = generateurMotDePasse;
         _horloge = horloge;
         _journalAudit = journalAudit;
         _uow = uow;
     }
 
-    public async Task<Unit> Handle(ReinitialiserMotDePasseCommand request, CancellationToken ct)
+    public async Task<ReinitialiserMotDePasseResult> Handle(ReinitialiserMotDePasseCommand request, CancellationToken ct)
     {
         // Portée établissement : une cible d'un autre établissement est indiscernable d'un identifiant inexistant.
         var cible = await _utilisateurs.ObtenirParIdAsync(request.UtilisateurCibleId, request.EtablissementId, ct)
             ?? throw new RessourceReferenceeIntrouvableException("Utilisateur");
 
         var maintenant = _horloge.Maintenant;
-        cible.ReinitialiserMotDePasse(_hasher.Hacher(request.MotDePasseTemporaire), maintenant);
+        var motDePasseTemporaire = _generateurMotDePasse.Generer();
+        cible.ReinitialiserMotDePasse(_hasher.Hacher(motDePasseTemporaire), maintenant);
 
         if (request.AdministrateurId != Guid.Empty)
         {
@@ -46,6 +49,6 @@ public sealed class ReinitialiserMotDePasseHandler : IRequestHandler<Reinitialis
 
         await _uow.EnregistrerAsync(ct);
 
-        return Unit.Value;
+        return new ReinitialiserMotDePasseResult(motDePasseTemporaire);
     }
 }

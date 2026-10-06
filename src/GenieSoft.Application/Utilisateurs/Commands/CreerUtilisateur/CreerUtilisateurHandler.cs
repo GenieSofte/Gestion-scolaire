@@ -7,32 +7,40 @@ using MediatR;
 
 namespace GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
 
-public sealed class CreerUtilisateurHandler : IRequestHandler<CreerUtilisateurCommand, Guid>
+public sealed class CreerUtilisateurHandler : IRequestHandler<CreerUtilisateurCommand, CreerUtilisateurResult>
 {
     private readonly IUtilisateurRepository _utilisateurs;
     private readonly IPasswordHasher _hasher;
+    private readonly IGenerateurMotDePasse _generateurMotDePasse;
     private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
 
-    public CreerUtilisateurHandler(IUtilisateurRepository utilisateurs, IPasswordHasher hasher, IJournalAuditRepository journalAudit, IUnitOfWork uow)
+    public CreerUtilisateurHandler(
+        IUtilisateurRepository utilisateurs, IPasswordHasher hasher, IGenerateurMotDePasse generateurMotDePasse,
+        IJournalAuditRepository journalAudit, IUnitOfWork uow)
     {
         _utilisateurs = utilisateurs;
         _hasher = hasher;
+        _generateurMotDePasse = generateurMotDePasse;
         _journalAudit = journalAudit;
         _uow = uow;
     }
 
-    public async Task<Guid> Handle(CreerUtilisateurCommand request, CancellationToken ct)
+    public async Task<CreerUtilisateurResult> Handle(CreerUtilisateurCommand request, CancellationToken ct)
     {
         var existant = await _utilisateurs.ObtenirParNomUtilisateurAsync(request.NomUtilisateur, request.EtablissementId, ct);
         if (existant is not null)
             throw new NomUtilisateurDejaPrisException(request.NomUtilisateur);
 
+        var motDePasseTemporaire = _generateurMotDePasse.Generer();
         var utilisateur = new Utilisateur(
             request.EtablissementId,
             request.NomUtilisateur,
-            _hasher.Hacher(request.MotDePasse),
-            request.NomComplet);
+            _hasher.Hacher(motDePasseTemporaire),
+            request.NomComplet,
+            request.Telephone,
+            request.Email,
+            doitChangerMotDePasse: true);
 
         _utilisateurs.Ajouter(utilisateur);
 
@@ -47,6 +55,6 @@ public sealed class CreerUtilisateurHandler : IRequestHandler<CreerUtilisateurCo
 
         await _uow.EnregistrerAsync(ct);
 
-        return utilisateur.Id;
+        return new CreerUtilisateurResult(utilisateur.Id, motDePasseTemporaire);
     }
 }

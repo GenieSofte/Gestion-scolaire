@@ -1,61 +1,93 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Utilisateurs;
 
 /// <summary>
-/// Alimente UtilisateursFicheView : la fiche détail d'un utilisateur
-/// (utilisateurs-fiche.html, 298 lignes).
+/// Alimente UtilisateursFicheView : la fiche détail d'un utilisateur.
 ///
-/// Recâblée le 2026-09-22 (réplication du patron de navigation paramétrée déjà
-/// posé par ElevesFicheViewModel/EnseignantsFicheViewModel/ClassesFicheViewModel/
-/// MatieresFicheViewModel — "Voir la fiche" ciblait déjà cet écran depuis
-/// UtilisateursListeView, mais restait inerte faute de navigation réelle,
-/// voir son commentaire de tête) : l'identité affichée vient désormais de
-/// ContexteFicheUtilisateur.Prochain quand la navigation arrive de
-/// UtilisateursListeViewModel ; à défaut (sélection depuis le harnais de
-/// démonstration MainViewModel.Ecrans), elle retombe sur l'utilisateur de
-/// démonstration d'origine (Amadou Souley).
-///
-/// Comme MatieresFicheViewModel/EnseignantsFicheViewModel, cette fiche reste
-/// pour le reste démonstrative et statique : aucune section n'a besoin d'une
-/// collection liée (le composant role-list ne porte que 2 lignes fixes,
-/// brief D4) — Rôles/Téléphone/Email/Sécurité du compte restent écrits
-/// directement dans UtilisateursFicheView.axaml, UtilisateurResumeDto (GET
-/// /api/utilisateurs) ne portant aujourd'hui aucune de ces données (voir
-/// UtilisateurLigne). Seuls identité (nom, initiales, identifiant, statut) et
-/// la navigation (aller ET retour) sont désormais réels.
-///
-/// Aucune action (Modifier les rôles -> modal-roles, menu "…" -> Désactiver
-/// ce compte) n'est câblée : toujours hors périmètre, comme documenté dans
-/// le brief D4.
+/// Réécriture du 2026-10-06 (audit équipe pluridisciplinaire, RAPPORT.md
+/// §62) : Téléphone/Email/Dernière connexion/Tentatives d'échec/Verrouillé
+/// jusqu'à sont désormais liés dynamiquement (ces données existent
+/// réellement dans l'entité Domain et sont exposées par
+/// <see cref="UtilisateurApiDto"/> depuis ce même chantier — elles étaient
+/// auparavant du texte XAML codé en dur). "Modifier les rôles" a disparu
+/// (aucune fonctionnalité réelle derrière, même raison que le retrait de la
+/// carte "Rôles et accès" sur l'écran de création). "Désactiver ce compte" /
+/// "Réactiver" et "Réinitialiser le mot de passe" sont désormais câblés —
+/// la première via la modale de confirmation générique déjà établie
+/// (ServiceModal.ConfirmerAsync, même patron qu'EnseignantsFicheViewModel),
+/// la seconde affichant le mot de passe temporaire généré une seule fois,
+/// même panneau que UtilisateursNouveauViewModel.
 /// </summary>
 public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemandeNavigation
 {
-    private readonly UtilisateurLigne? _utilisateur;
+    private readonly IUtilisateurRepository _serviceUtilisateurs;
+    private readonly Guid _utilisateurId;
+    private string? _motDePasseReinitialiseTemp;
 
     public string NomAffiche { get; }
     public string InitialesAffichees { get; }
     public string IdentifiantAffiche { get; }
-    public bool ActifAffiche { get; }
-    public string StatutAffiche { get; }
+    public string TelephoneAffiche { get; }
+    public string EmailAffiche { get; }
+    public string DerniereConnexionAffichee { get; }
+    public string TentativesEchecAffichees { get; }
+    public string VerrouilleJusquAAffiche { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatutAffiche))]
+    [NotifyPropertyChangedFor(nameof(TexteBasculerActif))]
+    public partial bool ActifAffiche { get; set; }
+
+    public string StatutAffiche => ActifAffiche ? "Actif" : "Inactif";
+    public string TexteBasculerActif => ActifAffiche ? "Désactiver ce compte" : "Réactiver ce compte";
+
+    /// <summary>Non nul uniquement entre une réinitialisation réussie et la
+    /// fermeture explicite du panneau — jamais stocké en clair ni
+    /// récupérable ensuite (même garantie que UtilisateursNouveauViewModel).</summary>
+    [ObservableProperty]
+    public partial string? MotDePasseGenere { get; set; }
+
+    [ObservableProperty]
+    public partial bool MotDePasseCopie { get; set; }
 
     /// <summary>Fil d'Ariane (utilisateurs-fiche.html:78-82).</summary>
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; }
 
-    public UtilisateursFicheViewModel()
+    public UtilisateursFicheViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>())
     {
-        _utilisateur = ContexteFicheUtilisateur.Prochain;
+    }
+
+    public UtilisateursFicheViewModel(IUtilisateurRepository serviceUtilisateurs)
+    {
+        _serviceUtilisateurs = serviceUtilisateurs;
+
+        var utilisateur = ContexteFicheUtilisateur.Prochain;
         ContexteFicheUtilisateur.Prochain = null;
 
-        NomAffiche = _utilisateur?.Nom ?? "Amadou Souley";
-        InitialesAffichees = _utilisateur?.Initiales ?? "AS";
-        IdentifiantAffiche = _utilisateur?.Identifiant ?? "amadou.souley";
-        ActifAffiche = _utilisateur?.Actif ?? true;
-        StatutAffiche = _utilisateur?.StatutLibelle ?? "Actif";
+        _utilisateurId = utilisateur?.Id ?? Guid.Empty;
+        NomAffiche = utilisateur?.Nom ?? "Amadou Souley";
+        InitialesAffichees = utilisateur?.Initiales ?? "AS";
+        IdentifiantAffiche = utilisateur?.Identifiant ?? "amadou.souley";
+        ActifAffiche = utilisateur?.Actif ?? true;
+        TelephoneAffiche = utilisateur?.Telephone ?? "Non renseigné";
+        EmailAffiche = utilisateur?.Email ?? "Non renseigné";
+        DerniereConnexionAffichee = utilisateur?.DerniereConnexion is { } derniere
+            ? derniere.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+            : "Jamais connecté";
+        TentativesEchecAffichees = (utilisateur?.TentativesEchec ?? 0).ToString();
+        VerrouilleJusquAAffiche = utilisateur?.VerrouilleJusquA is { } verrou
+            ? verrou.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+            : "—";
 
         FilAriane =
         [
@@ -71,4 +103,60 @@ public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemande
     /// la liste des utilisateurs — même patron que les fiches précédentes.</summary>
     [RelayCommand]
     private void Retour() => NavigationDemandee?.Invoke(this, "utilisateurs");
+
+    private bool PeutAgirSurLeCompte => _utilisateurId != Guid.Empty;
+
+    /// <summary>"Désactiver ce compte" / "Réactiver" (menu "…") : même modale
+    /// de confirmation générique qu'EnseignantsFicheViewModel.BasculerActifAsync
+    /// — gère déjà chargement et erreur réseau sans fermeture prématurée.</summary>
+    [RelayCommand(CanExecute = nameof(PeutAgirSurLeCompte))]
+    private async Task BasculerActifAsync()
+    {
+        var nouvelActif = !ActifAffiche;
+        var titre = nouvelActif ? "Réactiver ce compte ?" : "Désactiver ce compte ?";
+        var message = nouvelActif
+            ? $"{NomAffiche} redeviendra actif et pourra de nouveau se connecter."
+            : $"{NomAffiche} sera marqué comme inactif et ne pourra plus se connecter. Le compte restera consultable et pourra être réactivé plus tard.";
+
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            titre, message,
+            ct => _serviceUtilisateurs.ChangerStatutActifAsync(_utilisateurId, nouvelActif, ct),
+            texteConfirmer: nouvelActif ? "Réactiver" : "Désactiver",
+            destructif: !nouvelActif);
+
+        if (confirme) ActifAffiche = nouvelActif;
+    }
+
+    /// <summary>"Réinitialiser le mot de passe" : le mot de passe temporaire
+    /// généré par le serveur est capturé dans la fermeture passée à la
+    /// modale de confirmation, puis affiché une seule fois dans le même
+    /// panneau que UtilisateursNouveauViewModel.</summary>
+    [RelayCommand(CanExecute = nameof(PeutAgirSurLeCompte))]
+    private async Task ReinitialiserMotDePasseAsync()
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Réinitialiser le mot de passe ?",
+            $"{NomAffiche} devra se connecter avec un nouveau mot de passe temporaire, puis en définir un personnel. L'ancien mot de passe ne fonctionnera plus immédiatement après.",
+            async ct => _motDePasseReinitialiseTemp = await _serviceUtilisateurs.ReinitialiserMotDePasseAsync(_utilisateurId, ct),
+            texteConfirmer: "Réinitialiser");
+
+        if (confirme && _motDePasseReinitialiseTemp is { } motDePasse)
+        {
+            MotDePasseGenere = motDePasse;
+            MotDePasseCopie = false;
+            _motDePasseReinitialiseTemp = null;
+        }
+    }
+
+    /// <summary>Appelée par le code-behind après une écriture réussie dans le
+    /// presse-papiers (dépendance de plateforme — même séparation que
+    /// UtilisateursNouveauViewModel).</summary>
+    public void SignalerMotDePasseCopie() => MotDePasseCopie = true;
+
+    [RelayCommand]
+    private void FermerPanneauMotDePasse()
+    {
+        MotDePasseGenere = null;
+        MotDePasseCopie = false;
+    }
 }

@@ -1,28 +1,65 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 using GenieSoft.Client.ViewModels.Utilisateurs;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
 
 /// <summary>
-/// Couvre le recâblage du 2026-09-22 : l'identité affichée vient désormais de
-/// ContexteFicheUtilisateur.Prochain quand la navigation arrive de
-/// UtilisateursListeViewModel — même patron que ElevesFicheViewModel/
-/// EnseignantsFicheViewModel/ClassesFicheViewModel/MatieresFicheViewModel.
+/// Couvre le recâblage du 2026-09-22 (identité réelle via ContexteFicheUtilisateur)
+/// et la réécriture du 2026-10-06 (RAPPORT.md §62) : Téléphone/Email/Dernière
+/// connexion/Tentatives d'échec/Verrouillé sont désormais réels, et
+/// Désactiver/Réactiver + Réinitialiser le mot de passe sont désormais câblés.
 /// </summary>
 [Collection("État applicatif statique séquentiel")]
 public class UtilisateursFicheViewModelTests
 {
+    private static readonly Guid IdUtilisateur = Guid.NewGuid();
+
+    private sealed class FakeUtilisateurRepository : IUtilisateurRepository
+    {
+        public bool? DernierStatutDemande { get; private set; }
+        public int NombreAppelsReinitialiser { get; private set; }
+        public string MotDePasseARenvoyer { get; set; } = "MotDePasseGenere123!";
+        public Exception? ExceptionAJeter { get; set; }
+
+        public Task<IReadOnlyList<UtilisateurApiDto>> ObtenirUtilisateursAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<CreerUtilisateurResultat> CreerUtilisateurAsync(CreerUtilisateurApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ChangerMonMotDePasseAsync(ChangerMotDePasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, CancellationToken ct)
+        {
+            NombreAppelsReinitialiser++;
+            if (ExceptionAJeter is { } ex) throw ex;
+            return Task.FromResult(MotDePasseARenvoyer);
+        }
+
+        public Task ChangerStatutActifAsync(Guid utilisateurId, bool actif, CancellationToken ct)
+        {
+            DernierStatutDemande = actif;
+            if (ExceptionAJeter is { } ex) throw ex;
+            return Task.CompletedTask;
+        }
+    }
+
+    private static UtilisateurLigne CreerLigne(bool actif = true) => new(
+        IdUtilisateur, "Halima Issoufou", "halima.issoufou", actif,
+        "+227 90000000", "halima.issoufou@ecole.ne", new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc), 2, null);
+
     [Fact]
     public void ConsommeLeContexteEtExposeLIdentiteReelle()
     {
         ContexteFicheUtilisateur.Prochain = null;
         try
         {
-            var ligne = new UtilisateurLigne("Halima Issoufou", "halima.issoufou", true);
-            ContexteFicheUtilisateur.Prochain = ligne;
+            ContexteFicheUtilisateur.Prochain = CreerLigne();
 
-            var vm = new UtilisateursFicheViewModel();
+            var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository());
 
             // Le contexte doit être consommé et remis à null par le constructeur.
             Assert.Null(ContexteFicheUtilisateur.Prochain);
@@ -31,6 +68,9 @@ public class UtilisateursFicheViewModelTests
             Assert.Equal("halima.issoufou", vm.IdentifiantAffiche);
             Assert.True(vm.ActifAffiche);
             Assert.Equal("Actif", vm.StatutAffiche);
+            Assert.Equal("+227 90000000", vm.TelephoneAffiche);
+            Assert.Equal("halima.issoufou@ecole.ne", vm.EmailAffiche);
+            Assert.Equal("2", vm.TentativesEchecAffichees);
             Assert.Equal("Halima Issoufou", vm.FilAriane[1].Texte);
         }
         finally
@@ -44,23 +84,108 @@ public class UtilisateursFicheViewModelTests
     {
         ContexteFicheUtilisateur.Prochain = null;
 
-        var vm = new UtilisateursFicheViewModel();
+        var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository());
 
         Assert.Equal("Amadou Souley", vm.NomAffiche);
         Assert.Equal("amadou.souley", vm.IdentifiantAffiche);
         Assert.True(vm.ActifAffiche);
+        Assert.Equal("Non renseigné", vm.TelephoneAffiche);
+        Assert.Equal("Jamais connecté", vm.DerniereConnexionAffichee);
     }
 
     [Fact]
     public void RetourDemandeLaNavigationVersLaListe()
     {
         ContexteFicheUtilisateur.Prochain = null;
-        var vm = new UtilisateursFicheViewModel();
+        var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository());
         string? ecranDemande = null;
         vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
 
         vm.RetourCommand.Execute(null);
 
         Assert.Equal("utilisateurs", ecranDemande);
+    }
+
+    [Fact]
+    public void SignalerMotDePasseCopieBasculeMotDePasseCopie()
+    {
+        ContexteFicheUtilisateur.Prochain = null;
+        var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository());
+
+        vm.SignalerMotDePasseCopie();
+
+        Assert.True(vm.MotDePasseCopie);
+    }
+
+    [Fact]
+    public void FermerPanneauMotDePasseReinitialiseLEtat()
+    {
+        ContexteFicheUtilisateur.Prochain = null;
+        var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository());
+        vm.SignalerMotDePasseCopie();
+
+        vm.FermerPanneauMotDePasseCommand.Execute(null);
+
+        Assert.Null(vm.MotDePasseGenere);
+        Assert.False(vm.MotDePasseCopie);
+    }
+
+    [Fact]
+    public async Task BasculerActifDesactiveApresConfirmation()
+    {
+        ContexteFicheUtilisateur.Prochain = null;
+        try
+        {
+            ContexteFicheUtilisateur.Prochain = CreerLigne(actif: true);
+            var fake = new FakeUtilisateurRepository();
+            var vm = new UtilisateursFicheViewModel(fake);
+
+            var tache = vm.BasculerActifCommand.ExecuteAsync(null);
+            var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
+            await modal.ConfirmerCommand.ExecuteAsync(null);
+            await tache;
+
+            Assert.Equal(false, fake.DernierStatutDemande);
+            Assert.False(vm.ActifAffiche);
+        }
+        finally
+        {
+            if (ServiceModal.Instance.ModalActif is ConfirmationViewModel m) m.AnnulerCommand.Execute(null);
+            ContexteFicheUtilisateur.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task ReinitialiserMotDePasseAfficheLeMotDePasseGenereApresConfirmation()
+    {
+        ContexteFicheUtilisateur.Prochain = null;
+        try
+        {
+            ContexteFicheUtilisateur.Prochain = CreerLigne();
+            var fake = new FakeUtilisateurRepository { MotDePasseARenvoyer = "Nouveau123Genere!" };
+            var vm = new UtilisateursFicheViewModel(fake);
+
+            var tache = vm.ReinitialiserMotDePasseCommand.ExecuteAsync(null);
+            var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
+            await modal.ConfirmerCommand.ExecuteAsync(null);
+            await tache;
+
+            Assert.Equal(1, fake.NombreAppelsReinitialiser);
+            Assert.Equal("Nouveau123Genere!", vm.MotDePasseGenere);
+        }
+        finally
+        {
+            if (ServiceModal.Instance.ModalActif is ConfirmationViewModel m) m.AnnulerCommand.Execute(null);
+            ContexteFicheUtilisateur.Prochain = null;
+        }
+    }
+
+    [AvaloniaFact]
+    public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
+    {
+        ContexteFicheUtilisateur.Prochain = null;
+        var vm = new UtilisateursFicheViewModel();
+
+        Assert.NotNull(vm);
     }
 }

@@ -1,6 +1,7 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Utilisateurs.Commands.ChangerMonMotDePasse;
+using GenieSoft.Application.Utilisateurs.Commands.ChangerStatutActifUtilisateur;
 using GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
 using GenieSoft.Application.Utilisateurs.Commands.ReinitialiserMotDePasse;
 using GenieSoft.Application.Utilisateurs.Queries.ObtenirUtilisateurs;
@@ -36,17 +37,20 @@ public sealed class UtilisateursController : ControllerBase
         return Ok(resultat);
     }
 
-    /// <summary>Crée un nouvel utilisateur dans l'établissement. Nécessite la permission 'utilisateur.creer'.</summary>
+    /// <summary>Crée un nouvel utilisateur dans l'établissement avec un mot de passe temporaire généré par le
+    /// serveur (RAPPORT.md §62 — l'appelant n'en fournit plus). Nécessite la permission 'utilisateur.creer'.</summary>
     /// <param name="requete">Les données de l'utilisateur à créer.</param>
     /// <param name="ct">Jeton d'annulation.</param>
-    /// <returns>L'identifiant de l'utilisateur créé.</returns>
+    /// <returns>L'identifiant créé et le mot de passe temporaire, à transmettre immédiatement à l'utilisateur (non récupérable ensuite).</returns>
     [HttpPost]
     [RequierPermission("utilisateur.creer")]
-    public async Task<ActionResult<Guid>> Creer(CreerUtilisateurRequeteApi requete, CancellationToken ct)
+    public async Task<ActionResult<CreerUtilisateurResult>> Creer(CreerUtilisateurRequeteApi requete, CancellationToken ct)
     {
-        var commande = new CreerUtilisateurCommand(_utilisateurCourant.EtablissementId!.Value, requete.NomUtilisateur, requete.MotDePasse, requete.NomComplet, _utilisateurCourant.UtilisateurId);
-        var id = await _mediateur.Send(commande, ct);
-        return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
+        var commande = new CreerUtilisateurCommand(
+            _utilisateurCourant.EtablissementId!.Value, requete.NomUtilisateur, requete.NomComplet, requete.Telephone, requete.Email,
+            _utilisateurCourant.UtilisateurId);
+        var resultat = await _mediateur.Send(commande, ct);
+        return CreatedAtAction(nameof(ObtenirListe), new { id = resultat.Id }, resultat);
     }
 
     /// <summary>Change le mot de passe de l'utilisateur connecté (vérifie l'ancien). Utilisable même si un changement est exigé. L'identité provient du jeton.</summary>
@@ -66,32 +70,48 @@ public sealed class UtilisateursController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Réinitialise le mot de passe d'un utilisateur de l'établissement avec un mot de passe temporaire (changement exigé à la connexion). Nécessite la permission 'utilisateur.modifier'.</summary>
+    /// <summary>Réinitialise le mot de passe d'un utilisateur de l'établissement avec un mot de passe temporaire
+    /// généré par le serveur (changement exigé à la connexion). Nécessite la permission 'utilisateur.modifier'.</summary>
     /// <param name="id">Identifiant de l'utilisateur ciblé.</param>
-    /// <param name="requete">Le mot de passe temporaire.</param>
     /// <param name="ct">Jeton d'annulation.</param>
-    /// <returns>204 en cas de succès.</returns>
+    /// <returns>Le mot de passe temporaire généré, à transmettre immédiatement à l'utilisateur (non récupérable ensuite).</returns>
     [HttpPost("{id:guid}/reinitialiser-mot-de-passe")]
     [RequierPermission("utilisateur.modifier")]
-    public async Task<IActionResult> ReinitialiserMotDePasse(Guid id, ReinitialiserMotDePasseRequeteApi requete, CancellationToken ct)
+    public async Task<ActionResult<ReinitialiserMotDePasseResult>> ReinitialiserMotDePasse(Guid id, CancellationToken ct)
     {
-        var commande = new ReinitialiserMotDePasseCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.MotDePasseTemporaire, _utilisateurCourant.UtilisateurId!.Value);
+        var commande = new ReinitialiserMotDePasseCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId!.Value);
+        var resultat = await _mediateur.Send(commande, ct);
+        return Ok(resultat);
+    }
+
+    /// <summary>Active ou désactive un utilisateur de l'établissement. Nécessite la permission 'utilisateur.desactiver'.</summary>
+    /// <param name="id">Identifiant de l'utilisateur ciblé.</param>
+    /// <param name="requete">Le nouveau statut actif/inactif.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>204 en cas de succès.</returns>
+    [HttpPut("{id:guid}/statut")]
+    [RequierPermission("utilisateur.desactiver")]
+    public async Task<IActionResult> ChangerStatut(Guid id, ChangerStatutActifUtilisateurRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new ChangerStatutActifUtilisateurCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.Actif);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
 }
 
-/// <summary>Corps de la requête pour créer un nouvel utilisateur.</summary>
+/// <summary>Corps de la requête pour créer un nouvel utilisateur. Le mot de passe n'est plus fourni ici depuis
+/// le 2026-10-06 (RAPPORT.md §62) — il est généré par le serveur et rendu dans <see cref="CreerUtilisateurResult"/>.</summary>
 /// <param name="NomUtilisateur">Nom d'utilisateur unique pour la connexion.</param>
-/// <param name="MotDePasse">Mot de passe initial de l'utilisateur.</param>
 /// <param name="NomComplet">Nom complet de l'utilisateur (prénom et nom).</param>
-public sealed record CreerUtilisateurRequeteApi(string NomUtilisateur, string MotDePasse, string NomComplet);
+/// <param name="Telephone">Numéro de téléphone (optionnel).</param>
+/// <param name="Email">Adresse courriel (optionnel).</param>
+public sealed record CreerUtilisateurRequeteApi(string NomUtilisateur, string NomComplet, string? Telephone = null, string? Email = null);
 
 /// <summary>Corps de la requête pour changer son propre mot de passe.</summary>
 /// <param name="MotDePasseActuel">Mot de passe actuel.</param>
 /// <param name="NouveauMotDePasse">Nouveau mot de passe (12 caractères minimum, différent de l'actuel).</param>
 public sealed record ChangerMonMotDePasseRequeteApi(string MotDePasseActuel, string NouveauMotDePasse);
 
-/// <summary>Corps de la requête pour réinitialiser le mot de passe d'un utilisateur.</summary>
-/// <param name="MotDePasseTemporaire">Mot de passe temporaire (12 caractères minimum) à communiquer à l'utilisateur.</param>
-public sealed record ReinitialiserMotDePasseRequeteApi(string MotDePasseTemporaire);
+/// <summary>Corps de la requête pour activer/désactiver un utilisateur.</summary>
+/// <param name="Actif">Nouveau statut actif (true) ou désactivé (false).</param>
+public sealed record ChangerStatutActifUtilisateurRequeteApi(bool Actif);

@@ -2,5 +2,22 @@ using MediatR;
 
 namespace GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
 
-public sealed record CreerUtilisateurCommand(Guid EtablissementId, string NomUtilisateur, string MotDePasse, string NomComplet, Guid? CreePar = null)
-    : IRequest<Guid>;
+/// <summary>Le mot de passe n'est plus fourni par l'appelant depuis le
+/// 2026-10-06 (RAPPORT.md §62) : il est généré par le serveur
+/// (<see cref="GenieSoft.Domain.Interfaces.IGenerateurMotDePasse"/>) et rendu
+/// une seule fois dans <see cref="CreerUtilisateurResult"/> — un administrateur
+/// qui invente un mot de passe pour un tiers produit systématiquement des
+/// mots de passe faibles ou réutilisés (NIST 800-63B).</summary>
+public sealed record CreerUtilisateurCommand(
+    Guid EtablissementId, string NomUtilisateur, string NomComplet, string? Telephone, string? Email, Guid? CreePar = null)
+    : IRequest<CreerUtilisateurResult>;
+
+/// <param name="Id">Identifiant de l'utilisateur créé.</param>
+/// <param name="MotDePasseTemporaire">
+/// Mot de passe généré en clair — n'est renvoyé qu'ici, jamais stocké en
+/// clair ni récupérable ensuite. L'appelant doit le transmettre à
+/// l'utilisateur immédiatement ; <see cref="GenieSoft.Domain.Entities.Utilisateur.DoitChangerMotDePasse"/>
+/// est posé à vrai, donc le flux "première connexion" déjà existant du client
+/// force son remplacement avant tout accès au reste de l'application.
+/// </param>
+public sealed record CreerUtilisateurResult(Guid Id, string MotDePasseTemporaire);

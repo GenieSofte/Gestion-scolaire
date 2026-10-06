@@ -8,7 +8,8 @@ public sealed class CreerUtilisateurValidator : AbstractValidator<CreerUtilisate
     {
         RuleFor(x => x.EtablissementId).NotEmpty();
         RuleFor(x => x.NomUtilisateur).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.MotDePasse).NotEmpty().MinimumLength(12);
         RuleFor(x => x.NomComplet).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Telephone).MaximumLength(30);
+        RuleFor(x => x.Email).MaximumLength(200).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
     }
 }
