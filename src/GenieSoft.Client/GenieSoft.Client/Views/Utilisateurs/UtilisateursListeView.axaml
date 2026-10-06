@@ -3,6 +3,7 @@
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Utilisateurs"
+             xmlns:local="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Utilisateurs.UtilisateursListeView"
              x:DataType="vm:UtilisateursListeViewModel">
   <!-- Transcrit utilisateurs.html : en-tête de page, barre d'outils du
@@ -121,11 +122,69 @@
           </controls:Banner.Margin>
         </controls:Banner>
 
+        <!-- Messages des actions de ligne (Réinitialiser le mot de passe,
+             Désactiver/Réactiver) : distincts de ceux de l'export, chaque
+             famille d'action a sa propre bannière (2026-10-06, audit dédié
+             à cet écran). -->
+        <controls:Banner Classes="success"
+                          IsVisible="{Binding MessageConfirmationAction, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconCheck}"
+                          Text="{Binding MessageConfirmationAction}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
+        <controls:Banner Classes="danger"
+                          IsVisible="{Binding MessageErreurAction, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconAlertCircle}"
+                          Text="{Binding MessageErreurAction}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
+        <!-- Panneau "mot de passe temporaire" (2026-10-06, audit dédié) :
+             même convention que UtilisateursFicheView/UtilisateursNouveauView
+             — affiché une seule fois, fermeture explicite requise. -->
+        <Border Classes="card card-pad"
+                IsVisible="{Binding MotDePasseGenere, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1">
+          <Border.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </Border.Margin>
+          <StackPanel Spacing="{DynamicResource Space3}">
+            <TextBlock Classes="card-title" Text="Mot de passe temporaire" />
+            <TextBlock Classes="small" TextWrapping="Wrap">
+              <TextBlock.Text>
+                <MultiBinding StringFormat="{}Transmettez ce mot de passe à {0} dès maintenant : il ne sera plus jamais affiché.">
+                  <Binding Path="NomPourMotDePasseGenere" />
+                </MultiBinding>
+              </TextBlock.Text>
+            </TextBlock>
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource Space2}">
+              <Border Grid.Column="0" Classes="card" Background="{DynamicResource SurfaceSunkenBrush}">
+                <Border.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}" ConverterParameter="Space4,Space3" />
+                </Border.Padding>
+                <TextBlock Text="{Binding MotDePasseGenere}" FontFamily="monospace" FontSize="{DynamicResource TextLg}" />
+              </Border>
+              <Button Grid.Column="1" Classes="secondary" Click="SurClicCopierMotDePasse">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <TextBlock Text="Copier" IsVisible="{Binding !MotDePasseCopie}" />
+                  <TextBlock Text="Copié" IsVisible="{Binding MotDePasseCopie}" />
+                </StackPanel>
+              </Button>
+              <Button Grid.Column="2" Classes="primary" Content="J'ai transmis ce mot de passe" Command="{Binding FermerPanneauMotDePasseCommand}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
         <!-- .table-toolbar (utilisateurs.html:89-97). Le bouton "Filtrer" de
              la maquette d'origine est retiré (2026-10-06, §62) : la recherche
              filtre désormais réellement en direct (OnTermeRechercheChanged),
              même correctif que MatieresListeView. -->
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"
@@ -151,21 +210,20 @@
             </controls:Icon>
           </Grid>
 
-          <TextBlock Grid.Column="2" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
-        </Grid>
+          <!-- Segmented control de statut (2026-10-06, audit dédié) :
+               remplace le chip binaire "Statut : Actif", réellement câblé —
+               même contrôle, même convertisseur qu'EnseignantsListeView. -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="1">
+            <RadioButton GroupName="FiltreStatutUtilisateur" Classes="segment" Content="Tous"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutUtilisateur.Tous}}" />
+            <RadioButton GroupName="FiltreStatutUtilisateur" Classes="segment" Content="Actifs"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutUtilisateur.Actifs}}" />
+            <RadioButton GroupName="FiltreStatutUtilisateur" Classes="segment" Content="Inactifs"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutUtilisateur.Inactifs}}" />
+          </StackPanel>
 
-        <!-- .table-filters (utilisateurs.html:99-101) : UN SEUL chip,
-             "Statut : Actif" — conservé, Actif est une donnée réelle. -->
-        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-          <StackPanel.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space3" />
-          </StackPanel.Margin>
-          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreStatutVisible}" Retire="SurRetraitFiltreStatut">
-            <TextBlock Text="Statut : Actif" />
-          </controls:Chip>
-        </StackPanel>
+          <TextBlock Grid.Column="3" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
+        </Grid>
 
         <!-- Chargement : affiché pendant l'appel GET /api/utilisateurs. -->
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
@@ -177,11 +235,17 @@
           <TextBlock Classes="small" Text="Chargement des utilisateurs…" VerticalAlignment="Center" />
         </StackPanel>
 
-        <!-- Erreur : l'Api a refusé ou échoué la requête (ex. session expirée). -->
+        <!-- Erreur : l'Api a refusé ou échoué la requête (ex. session
+             expirée). "Réessayer" ajouté le 2026-10-06 (audit dédié) : jusque
+             là, aucun recours sans quitter l'écran et y revenir. -->
         <controls:EmptyState IsVisible="{Binding AErreur}"
                               Icon="{DynamicResource IconAlertCircle}"
                               Title="Impossible de charger les utilisateurs"
-                              Text="{Binding ErreurChargement}" />
+                              Text="{Binding ErreurChargement}">
+          <controls:EmptyState.Actions>
+            <Button Classes="secondary sm" Content="Réessayer" Command="{Binding ReessayerCommand}" />
+          </controls:EmptyState.Actions>
+        </controls:EmptyState>
 
         <!-- .table-scroll (utilisateurs.html:103, design-system.css:451). -->
         <Border IsVisible="{Binding EstPret}"
@@ -311,11 +375,13 @@
                                         Content="{Binding StatutLibelle}" />
                       </Border>
 
-                      <!-- .row-actions (utilisateurs.html:127-129) : UNIQUEMENT
-                           "Voir la fiche" — pas de "Modifier" ici, contrairement
-                           à tous les autres modules (brief D4, Écran 1) : il
-                           n'y a pas de modal d'édition rapide depuis la liste
-                           pour les utilisateurs. -->
+                      <!-- .row-actions (utilisateurs.html:127-129). "Réinitialiser
+                           le mot de passe" et "Désactiver"/"Réactiver" ajoutés
+                           le 2026-10-06 (audit dédié) : construits dès §62 mais
+                           jusqu'ici injoignables sans rouvrir la fiche de
+                           chaque utilisateur un par un. Masqués sur son propre
+                           compte via PeutDesactiver/PeutReactiver — garde-fou
+                           anti-auto-verrouillage. -->
                       <Border Grid.Column="3" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button Classes="ghost icon sm">
                           <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
@@ -338,6 +404,31 @@
                                     <TextBlock Text="Voir la fiche" />
                                   </StackPanel>
                                 </Button>
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:UtilisateursListeViewModel)DataContext).ReinitialiserMotDePasseCommand, ElementName=ListeUtilisateurs}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconKey}" />
+                                    <TextBlock Text="Réinitialiser le mot de passe" />
+                                  </StackPanel>
+                                </Button>
+                                <Border Classes="dropdown-sep" />
+                                <Button Classes="dropdown-item danger" IsVisible="{Binding PeutDesactiver}"
+                                        Command="{Binding ((vm:UtilisateursListeViewModel)DataContext).BasculerActifCommand, ElementName=ListeUtilisateurs}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconLock}" />
+                                    <TextBlock Text="Désactiver" />
+                                  </StackPanel>
+                                </Button>
+                                <Button Classes="dropdown-item" IsVisible="{Binding PeutReactiver}"
+                                        Command="{Binding ((vm:UtilisateursListeViewModel)DataContext).BasculerActifCommand, ElementName=ListeUtilisateurs}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconCheck}" />
+                                    <TextBlock Text="Réactiver" />
+                                  </StackPanel>
+                                </Button>
                               </StackPanel>
                             </Flyout>
                           </Button.Flyout>
@@ -351,15 +442,35 @@
           </StackPanel>
         </Border>
 
-        <!-- .pagination (utilisateurs.html:371-373). SEULEMENT le texte
-             pagination-info, désormais dynamique (TexteEnTete, déjà réel). -->
-        <TextBlock Classes="small" Text="{Binding TexteEnTete}" IsVisible="{Binding EstPret}">
-          <TextBlock.Margin>
+        <!-- .pagination (utilisateurs.html:371-373). Réelle depuis le
+             2026-10-06 (audit dédié) : découpe en mémoire de LignesAffichees
+             (la liste complète est déjà chargée, offline-first), 20
+             lignes/page — même convention qu'EnseignantsListeView. -->
+        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding EstPret}">
+          <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeHaute}"
                      ConverterParameter="Space4" />
-          </TextBlock.Margin>
-        </TextBlock>
+          </Grid.Margin>
+          <TextBlock Grid.Column="0" Classes="small" VerticalAlignment="Center"
+                     Text="{Binding TexteAffichage}" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <Button Classes="ghost icon sm" Command="{Binding PagePrecedenteCommand}" ToolTip.Tip="Page précédente">
+              <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
+            </Button>
+            <TextBlock Classes="small" VerticalAlignment="Center">
+              <TextBlock.Text>
+                <MultiBinding StringFormat="Page {0} sur {1}">
+                  <Binding Path="PageActuelle" />
+                  <Binding Path="NombreDePages" />
+                </MultiBinding>
+              </TextBlock.Text>
+            </TextBlock>
+            <Button Classes="ghost icon sm" Command="{Binding PageSuivanteCommand}" ToolTip.Tip="Page suivante">
+              <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </StackPanel>
+        </Grid>
 
         <!-- .bulk-bar (utilisateurs.html:375-381). Seule visibilité
              réellement câblée à l'état des cases à cocher — même patron que

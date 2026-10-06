@@ -11,9 +11,11 @@ using Xunit;
 namespace GenieSoft.Client.Tests;
 
 /// <summary>
-/// Couvre le recâblage du 2026-09-22 ("Voir la fiche" navigue réellement) et
-/// la réécriture du 2026-10-06 (RAPPORT.md §62) : recherche/filtre de
-/// statut/tri désormais réellement appliqués, export CSV câblé.
+/// Couvre le recâblage du 2026-09-22 ("Voir la fiche" navigue réellement),
+/// la réécriture du 2026-10-06 (RAPPORT.md §62 : recherche/filtre/tri/export
+/// réels), et l'audit dédié du même jour (filtre 3 positions, pagination,
+/// "Réessayer", réinitialisation de mot de passe et désactivation depuis la
+/// liste, garde-fou anti-auto-verrouillage).
 /// </summary>
 [Collection("État applicatif statique séquentiel")]
 public class UtilisateursListeViewModelTests
@@ -24,8 +26,16 @@ public class UtilisateursListeViewModelTests
 
     private sealed class FakeUtilisateurRepository(IReadOnlyList<UtilisateurApiDto>? utilisateurs = null) : IUtilisateurRepository
     {
+        public Exception? EchecChargement { get; set; }
+        public Guid? DernierIdDesactive { get; private set; }
+        public bool? DernierStatutApplique { get; private set; }
+        public string MotDePasseARenvoyer { get; set; } = "Temp123!xyz";
+
         public Task<IReadOnlyList<UtilisateurApiDto>> ObtenirUtilisateursAsync(CancellationToken ct)
-            => Task.FromResult(utilisateurs ?? [new UtilisateurApiDto(Guid.NewGuid(), "amadou.souley", "Amadou Souley", true, null, null, null, 0, null)]);
+        {
+            if (EchecChargement is not null) return Task.FromException<IReadOnlyList<UtilisateurApiDto>>(EchecChargement);
+            return Task.FromResult(utilisateurs ?? [new UtilisateurApiDto(Guid.NewGuid(), "amadou.souley", "Amadou Souley", true, null, null, null, 0, null)]);
+        }
 
         public Task<CreerUtilisateurResultat> CreerUtilisateurAsync(CreerUtilisateurApiRequest requete, CancellationToken ct)
             => throw new NotSupportedException("Non utilisé par ce test.");
@@ -33,19 +43,24 @@ public class UtilisateursListeViewModelTests
         public Task ChangerMonMotDePasseAsync(ChangerMotDePasseApiRequest requete, CancellationToken ct)
             => throw new NotSupportedException("Non utilisé par ce test.");
 
-        public Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, CancellationToken ct)
-            => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, CancellationToken ct) => Task.FromResult(MotDePasseARenvoyer);
 
         public Task ChangerStatutActifAsync(Guid utilisateurId, bool actif, CancellationToken ct)
-            => throw new NotSupportedException("Non utilisé par ce test.");
+        {
+            DernierIdDesactive = utilisateurId;
+            DernierStatutApplique = actif;
+            return Task.CompletedTask;
+        }
     }
 
-    private static async Task<UtilisateursListeViewModel> CreerViewModelConnecteAsync(IReadOnlyList<UtilisateurApiDto>? utilisateurs = null)
+    private static async Task<(UtilisateursListeViewModel Vm, FakeUtilisateurRepository Fake)> CreerViewModelConnecteAsync(
+        IReadOnlyList<UtilisateurApiDto>? utilisateurs = null, Guid? idConnecte = null)
     {
-        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-        var vm = new UtilisateursListeViewModel(new FakeUtilisateurRepository(utilisateurs));
+        SessionUtilisateur.Ouvrir("jeton-test", idConnecte ?? Guid.NewGuid(), "Test", []);
+        var fake = new FakeUtilisateurRepository(utilisateurs);
+        var vm = new UtilisateursListeViewModel(fake);
         for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
-        return vm;
+        return (vm, fake);
     }
 
     private static List<UtilisateurApiDto> JeuDeDonneesMixte() =>
@@ -62,7 +77,7 @@ public class UtilisateursListeViewModelTests
         ContexteFicheUtilisateur.Prochain = null;
         try
         {
-            var vm = await CreerViewModelConnecteAsync();
+            var (vm, _) = await CreerViewModelConnecteAsync();
             var ligne = Assert.Single(vm.Lignes);
             string? ecranDemande = null;
             vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
@@ -85,7 +100,7 @@ public class UtilisateursListeViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            var vm = await CreerViewModelConnecteAsync(JeuDeDonneesMixte());
+            var (vm, _) = await CreerViewModelConnecteAsync(JeuDeDonneesMixte());
 
             Assert.Equal(3, vm.Lignes.Count);
             Assert.Equal(2, vm.LignesAffichees.Count);
@@ -98,14 +113,33 @@ public class UtilisateursListeViewModelTests
     }
 
     [Fact]
-    public async Task RetirerFiltreStatutAfficheAussiLesComptesInactifs()
+    public async Task FiltreInactifsNAfficheQueLesComptesInactifs()
     {
         SessionUtilisateur.Fermer();
         try
         {
-            var vm = await CreerViewModelConnecteAsync(JeuDeDonneesMixte());
+            var (vm, _) = await CreerViewModelConnecteAsync(JeuDeDonneesMixte());
 
-            vm.RetirerFiltreStatutCommand.Execute(null);
+            vm.FiltreStatut = FiltreStatutUtilisateur.Inactifs;
+
+            Assert.Equal(1, vm.LignesAffichees.Count);
+            Assert.Equal(IdInactif, vm.LignesAffichees[0].Id);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task FiltreTousAfficheLesComptesActifsEtInactifs()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (vm, _) = await CreerViewModelConnecteAsync(JeuDeDonneesMixte());
+
+            vm.FiltreStatut = FiltreStatutUtilisateur.Tous;
 
             Assert.Equal(3, vm.LignesAffichees.Count);
             Assert.Contains(vm.LignesAffichees, l => l.Id == IdInactif);
@@ -117,17 +151,18 @@ public class UtilisateursListeViewModelTests
     }
 
     [Fact]
-    public async Task RechercheFiltreParNomOuIdentifiant()
+    public async Task RechercheFiltreAussiParTelephoneOuEmail()
     {
         SessionUtilisateur.Fermer();
         try
         {
-            var vm = await CreerViewModelConnecteAsync(JeuDeDonneesMixte());
+            var (vm, _) = await CreerViewModelConnecteAsync(JeuDeDonneesMixte());
+            vm.FiltreStatut = FiltreStatutUtilisateur.Tous;
 
-            vm.TermeRecherche = "moussa";
+            vm.TermeRecherche = "a.diallo@ecole.ne";
 
             Assert.Equal(1, vm.LignesAffichees.Count);
-            Assert.Equal(IdActif2, vm.LignesAffichees[0].Id);
+            Assert.Equal(IdActif1, vm.LignesAffichees[0].Id);
         }
         finally
         {
@@ -136,18 +171,73 @@ public class UtilisateursListeViewModelTests
     }
 
     [Fact]
-    public async Task BasculerTriInverseLOrdreAlphabetique()
+    public async Task PaginationLimiteA20LignesParPage()
     {
         SessionUtilisateur.Fermer();
         try
         {
-            var vm = await CreerViewModelConnecteAsync(JeuDeDonneesMixte());
-            var premierCroissant = vm.LignesAffichees[0].Nom;
+            var donnees = Enumerable.Range(0, 25)
+                .Select(i => new UtilisateurApiDto(Guid.NewGuid(), $"u{i}", $"Utilisateur {i:D2}", true, null, null, null, 0, null))
+                .ToList();
+            var (vm, _) = await CreerViewModelConnecteAsync(donnees);
 
-            vm.BasculerTriCommand.Execute(null);
+            Assert.Equal(20, vm.LignesAffichees.Count);
+            Assert.Equal(2, vm.NombreDePages);
 
-            Assert.NotEqual(premierCroissant, vm.LignesAffichees[0].Nom);
-            Assert.Equal(vm.LignesAffichees.OrderByDescending(l => l.Nom, StringComparer.OrdinalIgnoreCase).Select(l => l.Nom), vm.LignesAffichees.Select(l => l.Nom));
+            vm.PageSuivanteCommand.Execute(null);
+
+            Assert.Equal(2, vm.PageActuelle);
+            Assert.Equal(5, vm.LignesAffichees.Count);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task EchecDeChargementExposeUneErreurEtReessayerRecharge()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var fake = new FakeUtilisateurRepository { EchecChargement = new AppelApiEchoueException("Session expirée.") };
+            var vm = new UtilisateursListeViewModel(fake);
+            for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.True(vm.AErreur);
+            Assert.Equal("Session expirée.", vm.ErreurChargement);
+
+            fake.EchecChargement = null;
+            await vm.ReessayerCommand.ExecuteAsync(null);
+
+            Assert.False(vm.AErreur);
+            Assert.True(vm.EstPret);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task BasculerActifSurSonProprePompteEstRefuseSansAppelerLeService()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var donnees = JeuDeDonneesMixte();
+            var (vm, fake) = await CreerViewModelConnecteAsync(donnees, idConnecte: IdActif1);
+            vm.FiltreStatut = FiltreStatutUtilisateur.Tous;
+            var ligneConnecte = vm.Lignes.Single(l => l.Id == IdActif1);
+            Assert.True(ligneConnecte.EstCompteConnecte);
+            Assert.False(ligneConnecte.PeutDesactiver);
+
+            await vm.BasculerActifCommand.ExecuteAsync(ligneConnecte);
+
+            Assert.Null(fake.DernierIdDesactive);
+            Assert.Equal("Vous ne pouvez pas désactiver votre propre compte.", vm.MessageErreurAction);
         }
         finally
         {
@@ -161,8 +251,8 @@ public class UtilisateursListeViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            var vm = await CreerViewModelConnecteAsync(JeuDeDonneesMixte());
-            vm.RetirerFiltreStatutCommand.Execute(null);
+            var (vm, _) = await CreerViewModelConnecteAsync(JeuDeDonneesMixte());
+            vm.FiltreStatut = FiltreStatutUtilisateur.Tous;
             vm.Lignes.Single(l => l.Id == IdActif1).EstSelectionne = true;
 
             var (nomFichier, contenu) = vm.ConstruireExportCsv();
@@ -171,6 +261,26 @@ public class UtilisateursListeViewModelTests
             Assert.EndsWith(".csv", nomFichier);
             Assert.Contains("Awa Diallo", texte);
             Assert.DoesNotContain("Boubacar Moussa", texte);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task BasculerTriInverseLOrdreAlphabetique()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (vm, _) = await CreerViewModelConnecteAsync(JeuDeDonneesMixte());
+            var premierCroissant = vm.LignesAffichees[0].Nom;
+
+            vm.BasculerTriCommand.Execute(null);
+
+            Assert.NotEqual(premierCroissant, vm.LignesAffichees[0].Nom);
+            Assert.Equal(vm.LignesAffichees.OrderByDescending(l => l.Nom, StringComparer.OrdinalIgnoreCase).Select(l => l.Nom), vm.LignesAffichees.Select(l => l.Nom));
         }
         finally
         {

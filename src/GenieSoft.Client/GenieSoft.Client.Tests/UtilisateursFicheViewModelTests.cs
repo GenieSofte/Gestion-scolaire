@@ -180,6 +180,26 @@ public class UtilisateursFicheViewModelTests
         }
     }
 
+    [Fact]
+    public void BasculerActifEstDesactiveSurSonProprePompte()
+    {
+        ContexteFicheUtilisateur.Prochain = null;
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", IdUtilisateur, "Test", []);
+            ContexteFicheUtilisateur.Prochain = CreerLigne(actif: true);
+            var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository());
+
+            Assert.True(vm.EstCompteConnecte);
+            Assert.False(vm.BasculerActifCommand.CanExecute(null));
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteFicheUtilisateur.Prochain = null;
+        }
+    }
+
     [AvaloniaFact]
     public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
     {

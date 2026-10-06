@@ -15,6 +15,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Utilisateurs;
 
+/// <summary>Les 3 positions du segmented control de statut, même idiome que
+/// FiltreStatutEnseignant (Enseignants/EnseignantsListeViewModel).</summary>
+public enum FiltreStatutUtilisateur { Tous, Actifs, Inactifs }
+
 /// <summary>
 /// Alimente UtilisateursListeView avec les utilisateurs réels de
 /// l'établissement du poste (GET /api/utilisateurs via
@@ -26,17 +30,36 @@ namespace GenieSoft.Client.ViewModels.Utilisateurs;
 /// (auparavant purement visuels) — même convention que les listes
 /// précédentes (Matières, Examens…). "Exporter" (barre de sélection) est
 /// désormais câblé, même patron CSV que MatieresListeViewModel.
+///
+/// Deuxième passe du même jour (audit dédié à cet écran) : le chip binaire
+/// "Statut : Actif" devient un segmented control à 3 positions (même idiome
+/// qu'EnseignantsListeViewModel.FiltreStatut), la recherche couvre aussi
+/// Téléphone/Email, une vraie pagination 20/page apparaît (même convention
+/// que Enseignants/Eleves), l'échec de chargement gagne un bouton
+/// "Réessayer", et le menu de chaque ligne gagne "Réinitialiser le mot de
+/// passe" et "Désactiver/Réactiver" — jusqu'ici construits (§62) mais
+/// injoignables sans rouvrir la fiche de chaque utilisateur un par un.
+/// Garde-fou anti-auto-verrouillage : <see cref="UtilisateurLigne.PeutDesactiver"/>/
+/// <see cref="UtilisateurLigne.PeutReactiver"/> excluent déjà le compte
+/// connecté ; <see cref="BasculerActifAsync"/> le revérifie ici par défense
+/// en profondeur.
 /// </summary>
 public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigation
 {
     private readonly IUtilisateurRepository _serviceUtilisateurs;
+    private string? _motDePasseReinitialiseTemp;
+
+    /// <summary>Taille de page de <see cref="LignesAffichees"/> : la liste
+    /// complète est déjà chargée en mémoire (offline-first), paginer n'est
+    /// qu'une découpe locale — même convention qu'EnseignantsListeViewModel.</summary>
+    private const int TaillePage = 20;
 
     /// <summary>Tous les utilisateurs chargés — la sélection
     /// (<see cref="UtilisateurLigne.EstSelectionne"/>) porte sur ces
     /// instances, partagées avec <see cref="LignesAffichees"/>.</summary>
     public ObservableCollection<UtilisateurLigne> Lignes { get; } = [];
 
-    /// <summary>Sous-ensemble filtré (recherche + statut) et trié de
+    /// <summary>Page courante, après filtre/recherche/tri, de
     /// <see cref="Lignes"/> — c'est cette collection que l'ItemsSource de la
     /// ListBox lie.</summary>
     public ObservableCollection<UtilisateurLigne> LignesAffichees { get; } = [];
@@ -44,16 +67,39 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
 
-    partial void OnTermeRechercheChanged(string value) => AppliquerFiltreEtTri();
+    partial void OnTermeRechercheChanged(string value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltreEtTri();
+    }
 
-    /// <summary>Chip "Statut : Actif" — réellement appliqué désormais :
-    /// visible (par défaut), seuls les comptes actifs sont affichés ; retiré
-    /// (<see cref="RetirerFiltreStatut"/>), tous les comptes le sont.</summary>
+    /// <summary>Position du segmented control de statut (remplace le chip
+    /// binaire "Statut : Actif" — 2026-10-06, audit dédié à cet écran).
+    /// Par défaut "Actifs" pour préserver le comportement déjà en place,
+    /// désormais explorable vers Inactifs/Tous.</summary>
     [ObservableProperty]
-    public partial bool FiltreStatutVisible { get; set; } = true;
+    public partial FiltreStatutUtilisateur FiltreStatut { get; set; } = FiltreStatutUtilisateur.Actifs;
+
+    partial void OnFiltreStatutChanged(FiltreStatutUtilisateur value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltreEtTri();
+    }
 
     [ObservableProperty]
     public partial bool TriAscendant { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PagePrecedenteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteCommand))]
+    public partial int PageActuelle { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteCommand))]
+    public partial int NombreDePages { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial string TexteAffichage { get; set; } = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstPret))]
@@ -78,6 +124,29 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
 
     [ObservableProperty]
     public partial string? MessageConfirmationExport { get; set; }
+
+    /// <summary>Message distinct de l'export (2026-10-06, audit dédié) :
+    /// chaque famille d'action a sa propre bannière, jamais un message
+    /// générique partagé — succès de "Réinitialiser le mot de passe" ou de
+    /// "Désactiver/Réactiver".</summary>
+    [ObservableProperty]
+    public partial string? MessageConfirmationAction { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageErreurAction { get; set; }
+
+    /// <summary>Mot de passe temporaire révélé une seule fois après
+    /// "Réinitialiser le mot de passe" depuis cette liste — même panneau et
+    /// même garantie (jamais stocké en clair, jamais récupérable ensuite)
+    /// que UtilisateursFicheViewModel/UtilisateursNouveauViewModel.</summary>
+    [ObservableProperty]
+    public partial string? MotDePasseGenere { get; set; }
+
+    [ObservableProperty]
+    public partial string? NomPourMotDePasseGenere { get; set; }
+
+    [ObservableProperty]
+    public partial bool MotDePasseCopie { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BarreSelectionVisible))]
@@ -162,22 +231,49 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
         }
     }
 
+    /// <summary>"Réessayer" (état d'échec de chargement, 2026-10-06, audit
+    /// dédié) : jusqu'ici, un échec réseau au chargement initial n'avait
+    /// aucun recours sans quitter l'écran et y revenir.</summary>
+    [RelayCommand]
+    private async Task Reessayer() => await ChargerUtilisateursAsync();
+
     private void AppliquerFiltreEtTri()
     {
-        IEnumerable<UtilisateurLigne> filtrees = Lignes;
-        if (FiltreStatutVisible) filtrees = filtrees.Where(l => l.Actif);
+        IEnumerable<UtilisateurLigne> filtrees = FiltreStatut switch
+        {
+            FiltreStatutUtilisateur.Actifs => Lignes.Where(l => l.Actif),
+            FiltreStatutUtilisateur.Inactifs => Lignes.Where(l => !l.Actif),
+            _ => Lignes.AsEnumerable(),
+        };
 
         var terme = TermeRecherche.Trim();
         if (terme.Length > 0)
-            filtrees = filtrees.Where(l => l.Nom.Contains(terme, StringComparison.OrdinalIgnoreCase) || l.Identifiant.Contains(terme, StringComparison.OrdinalIgnoreCase));
+        {
+            filtrees = filtrees.Where(l =>
+                l.Nom.Contains(terme, StringComparison.OrdinalIgnoreCase) ||
+                l.Identifiant.Contains(terme, StringComparison.OrdinalIgnoreCase) ||
+                (l.Telephone is not null && l.Telephone.Contains(terme, StringComparison.OrdinalIgnoreCase)) ||
+                (l.Email is not null && l.Email.Contains(terme, StringComparison.OrdinalIgnoreCase)));
+        }
 
         filtrees = TriAscendant
             ? filtrees.OrderBy(l => l.Nom, StringComparer.OrdinalIgnoreCase)
             : filtrees.OrderByDescending(l => l.Nom, StringComparer.OrdinalIgnoreCase);
 
+        var filtreesListe = filtrees.ToList();
+        var total = filtreesListe.Count;
+        NombreDePages = Math.Max(1, (int)Math.Ceiling(total / (double)TaillePage));
+        if (PageActuelle > NombreDePages) PageActuelle = NombreDePages;
+        if (PageActuelle < 1) PageActuelle = 1;
+
         LignesAffichees.Clear();
-        foreach (var ligne in filtrees) LignesAffichees.Add(ligne);
-        TexteToolbar = $"{LignesAffichees.Count} sur {Lignes.Count}";
+        foreach (var ligne in filtreesListe.Skip((PageActuelle - 1) * TaillePage).Take(TaillePage))
+            LignesAffichees.Add(ligne);
+
+        TexteToolbar = $"{total} sur {Lignes.Count}";
+        TexteAffichage = total == 0
+            ? "Aucun utilisateur ne correspond à ces critères"
+            : $"Affichage de {(PageActuelle - 1) * TaillePage + 1} à {Math.Min(PageActuelle * TaillePage, total)} sur {total} utilisateur(s)";
         OnPropertyChanged(nameof(ToutSelectionne));
     }
 
@@ -187,21 +283,35 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
         OnPropertyChanged(nameof(ToutSelectionne));
     }
 
-    [RelayCommand]
-    private void RetirerFiltreStatut()
-    {
-        FiltreStatutVisible = false;
-        AppliquerFiltreEtTri();
-    }
-
     /// <summary>Tête de colonne "Utilisateur" : tri réellement câblé, même
-    /// convention que MatieresListeViewModel.BasculerTri.</summary>
+    /// convention que MatieresListeViewModel.BasculerTri. "Statut" reste
+    /// délibérément non triable (indicateur binaire déjà isolable par le
+    /// segmented control, même raisonnement qu'EnseignantsListeViewModel).</summary>
     [RelayCommand]
     private void BasculerTri()
     {
         TriAscendant = !TriAscendant;
+        PageActuelle = 1;
         AppliquerFiltreEtTri();
     }
+
+    [RelayCommand(CanExecute = nameof(PeutPagePrecedente))]
+    private void PagePrecedente()
+    {
+        PageActuelle--;
+        AppliquerFiltreEtTri();
+    }
+
+    private bool PeutPagePrecedente() => PageActuelle > 1;
+
+    [RelayCommand(CanExecute = nameof(PeutPageSuivante))]
+    private void PageSuivante()
+    {
+        PageActuelle++;
+        AppliquerFiltreEtTri();
+    }
+
+    private bool PeutPageSuivante() => PageActuelle < NombreDePages;
 
     [RelayCommand]
     private void AnnulerSelection()
@@ -259,5 +369,83 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
     {
         ContexteFicheUtilisateur.Prochain = ligne;
         NavigationDemandee?.Invoke(this, "utilisateurs-fiche");
+    }
+
+    /// <summary>"Désactiver"/"Réactiver" (menu "…" de chaque ligne, 2026-10-06,
+    /// audit dédié) : jusqu'ici construit (§62) mais injoignable sans rouvrir
+    /// la fiche. Même modale de confirmation générique qu'EnseignantsListeViewModel.
+    /// Garde-fou anti-auto-verrouillage revérifié ici par défense en
+    /// profondeur, même si le bouton correspondant est déjà masqué
+    /// (UtilisateurLigne.PeutDesactiver/PeutReactiver).</summary>
+    [RelayCommand]
+    private async Task BasculerActifAsync(UtilisateurLigne ligne)
+    {
+        if (ligne.EstCompteConnecte)
+        {
+            MessageErreurAction = "Vous ne pouvez pas désactiver votre propre compte.";
+            return;
+        }
+
+        var nouvelActif = !ligne.Actif;
+        var titre = nouvelActif ? "Réactiver ce compte ?" : "Désactiver ce compte ?";
+        var message = nouvelActif
+            ? $"{ligne.Nom} redeviendra actif et pourra de nouveau se connecter."
+            : $"{ligne.Nom} sera marqué comme inactif et ne pourra plus se connecter. Le compte restera consultable et pourra être réactivé plus tard.";
+
+        MessageConfirmationAction = null;
+        MessageErreurAction = null;
+
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            titre, message,
+            ct => _serviceUtilisateurs.ChangerStatutActifAsync(ligne.Id, nouvelActif, ct),
+            texteConfirmer: nouvelActif ? "Réactiver" : "Désactiver",
+            destructif: !nouvelActif);
+
+        if (confirme)
+        {
+            await ChargerUtilisateursAsync();
+            MessageConfirmationAction = nouvelActif
+                ? $"{ligne.Nom} a été réactivé."
+                : $"{ligne.Nom} a été désactivé.";
+        }
+    }
+
+    /// <summary>"Réinitialiser le mot de passe" (menu "…" de chaque ligne,
+    /// 2026-10-06, audit dédié) : même patron que
+    /// UtilisateursFicheViewModel.ReinitialiserMotDePasseAsync — le mot de
+    /// passe temporaire généré par le serveur est capturé dans la fermeture
+    /// passée à la modale de confirmation, puis révélé une seule fois.</summary>
+    [RelayCommand]
+    private async Task ReinitialiserMotDePasseAsync(UtilisateurLigne ligne)
+    {
+        MessageConfirmationAction = null;
+        MessageErreurAction = null;
+
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Réinitialiser le mot de passe ?",
+            $"{ligne.Nom} devra se connecter avec un nouveau mot de passe temporaire, puis en définir un personnel. L'ancien mot de passe ne fonctionnera plus immédiatement après.",
+            async ct => _motDePasseReinitialiseTemp = await _serviceUtilisateurs.ReinitialiserMotDePasseAsync(ligne.Id, ct),
+            texteConfirmer: "Réinitialiser");
+
+        if (confirme && _motDePasseReinitialiseTemp is { } motDePasse)
+        {
+            MotDePasseGenere = motDePasse;
+            NomPourMotDePasseGenere = ligne.Nom;
+            MotDePasseCopie = false;
+            _motDePasseReinitialiseTemp = null;
+        }
+    }
+
+    /// <summary>Appelée par le code-behind après une écriture réussie dans le
+    /// presse-papiers (dépendance de plateforme — même séparation que
+    /// UtilisateursFicheViewModel/UtilisateursNouveauViewModel).</summary>
+    public void SignalerMotDePasseCopie() => MotDePasseCopie = true;
+
+    [RelayCommand]
+    private void FermerPanneauMotDePasse()
+    {
+        MotDePasseGenere = null;
+        NomPourMotDePasseGenere = null;
+        MotDePasseCopie = false;
     }
 }

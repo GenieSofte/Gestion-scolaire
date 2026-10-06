@@ -104,12 +104,25 @@ public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemande
     [RelayCommand]
     private void Retour() => NavigationDemandee?.Invoke(this, "utilisateurs");
 
+    /// <summary>Vrai si cette fiche est celle du compte actuellement connecté
+    /// — garde-fou anti-auto-verrouillage (2026-10-06, audit équipe
+    /// pluridisciplinaire) : jusqu'ici absent, un administrateur pouvait se
+    /// désactiver lui-même depuis sa propre fiche sans aucun avertissement.</summary>
+    public bool EstCompteConnecte => _utilisateurId != Guid.Empty && _utilisateurId == SessionUtilisateur.UtilisateurId;
+
+    /// <summary>Couvre "Réinitialiser le mot de passe" : réinitialiser son
+    /// propre mot de passe n'a rien de dangereux (aucun risque de
+    /// verrouillage), reste donc permis même sur son propre compte.</summary>
     private bool PeutAgirSurLeCompte => _utilisateurId != Guid.Empty;
+
+    /// <summary>Couvre "Désactiver ce compte"/"Réactiver" uniquement — exclut
+    /// le compte connecté, contrairement à <see cref="PeutAgirSurLeCompte"/>.</summary>
+    private bool PeutBasculerActif => _utilisateurId != Guid.Empty && !EstCompteConnecte;
 
     /// <summary>"Désactiver ce compte" / "Réactiver" (menu "…") : même modale
     /// de confirmation générique qu'EnseignantsFicheViewModel.BasculerActifAsync
     /// — gère déjà chargement et erreur réseau sans fermeture prématurée.</summary>
-    [RelayCommand(CanExecute = nameof(PeutAgirSurLeCompte))]
+    [RelayCommand(CanExecute = nameof(PeutBasculerActif))]
     private async Task BasculerActifAsync()
     {
         var nouvelActif = !ActifAffiche;

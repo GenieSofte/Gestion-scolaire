@@ -75,7 +75,12 @@
                         <TextBlock Text="Réinitialiser le mot de passe" />
                       </StackPanel>
                     </Button>
-                    <Button Classes="dropdown-item danger" Command="{Binding BasculerActifCommand}">
+                    <!-- Masqué sur son propre compte (2026-10-06, audit équipe
+                         pluridisciplinaire) : garde-fou anti-auto-verrouillage,
+                         un administrateur ne doit jamais pouvoir se désactiver
+                         lui-même par erreur. -->
+                    <Button Classes="dropdown-item danger" Command="{Binding BasculerActifCommand}"
+                            IsVisible="{Binding !EstCompteConnecte}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconLock}" />
                         <TextBlock Text="{Binding TexteBasculerActif}" />

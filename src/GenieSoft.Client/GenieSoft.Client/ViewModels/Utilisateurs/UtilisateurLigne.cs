@@ -1,5 +1,6 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
+using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.ViewModels.Utilisateurs;
 
@@ -33,6 +34,17 @@ public partial class UtilisateurLigne : ObservableObject
     public bool EstInactif => !Actif;
     public string StatutLibelle => Actif ? "Actif" : "Inactif";
 
+    /// <summary>Vrai si cette ligne représente le compte actuellement connecté
+    /// sur ce poste — garde-fou anti-auto-verrouillage (2026-10-06, audit
+    /// Liste) : un administrateur ne doit jamais pouvoir se désactiver
+    /// lui-même par erreur, ce qui lui couperait l'accès instantanément.</summary>
+    public bool EstCompteConnecte { get; }
+
+    /// <summary>"Désactiver"/"Réactiver" (menu de ligne) ne sont proposés que
+    /// si l'action a un sens ET que la ligne n'est pas le compte connecté.</summary>
+    public bool PeutDesactiver => EstActif && !EstCompteConnecte;
+    public bool PeutReactiver => EstInactif && !EstCompteConnecte;
+
     [ObservableProperty]
     public partial bool EstSelectionne { get; set; }
 
@@ -50,6 +62,7 @@ public partial class UtilisateurLigne : ObservableObject
         DerniereConnexion = derniereConnexion;
         TentativesEchec = tentativesEchec;
         VerrouilleJusquA = verrouilleJusquA;
+        EstCompteConnecte = id == SessionUtilisateur.UtilisateurId;
         Initiales = CalculerInitiales(nomComplet);
     }
 

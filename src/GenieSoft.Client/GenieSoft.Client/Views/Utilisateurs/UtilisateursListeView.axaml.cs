@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
@@ -14,12 +15,21 @@ public partial class UtilisateursListeView : UserControl
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
-    /// <summary>Chip "Statut : Actif" (utilisateurs.html:100). Chip.Retire est
-    /// un évènement .NET ordinaire (Controls/Chip.cs), pas un ICommand : le
-    /// relais vers UtilisateursListeViewModel.RetirerFiltreStatutCommand se
-    /// fait donc ici, même patron que MatieresListeView.axaml.cs.</summary>
-    private void SurRetraitFiltreStatut(object? sender, RoutedEventArgs e)
-        => (DataContext as UtilisateursListeViewModel)?.RetirerFiltreStatutCommand.Execute(null);
+    /// <summary>"Copier" du panneau "mot de passe temporaire" (2026-10-06,
+    /// audit dédié) : même code-behind et même API de presse-papiers
+    /// (TopLevel.Clipboard, dépendance de plateforme) que
+    /// UtilisateursFicheView/UtilisateursNouveauView.</summary>
+    private async void SurClicCopierMotDePasse(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not UtilisateursListeViewModel viewModel || viewModel.MotDePasseGenere is not { } motDePasse) return;
+        var topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel?.Clipboard is null) return;
+
+        using var donnees = new DataTransfer();
+        donnees.Add(DataTransferItem.CreateText(motDePasse));
+        await topLevel.Clipboard.SetDataAsync(donnees);
+        viewModel.SignalerMotDePasseCopie();
+    }
 
     /// <summary>"Exporter" (barre de sélection, 2026-10-06 §62) : le
     /// sélecteur de fichiers du système (Avalonia.Platform.Storage) est une

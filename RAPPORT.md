@@ -5541,3 +5541,72 @@ contrat d'interface (sans rapport fonctionnel avec ces écrans, simple conformit
 `GenieSoft.Client.Tests` — 788 réussis, 1 ignoré (pré-existant, sans rapport) ;
 `GenieSoft.Client.Data.Tests` — 183 réussis. Aucune régression.
 
+## 63. Audit dédié "Liste des utilisateurs" : filtre 3 positions, pagination, actions de ligne, garde-fou anti-auto-verrouillage (2026-10-06)
+
+**Demande** : même audit équipe pluridisciplinaire, repassé spécifiquement sur l'écran Liste des
+utilisateurs (déjà partiellement retravaillé en §62) pour en citer tout le résiduel non-dynamique/
+non-fonctionnel, avec rigueur, sécurité, messages personnalisés et adaptation à tout écran.
+
+**Constat (résiduel après §62)** :
+- Chip de filtre "Statut : Actif" strictement binaire (Actif ↔ Tous), impossible d'isoler les
+  comptes Inactifs.
+- Recherche limitée à Nom/Identifiant, n'exploitait pas Téléphone/Email pourtant réels depuis §62.
+- Aucune pagination réelle (toute la liste en un seul bloc), incohérent avec la convention 20/page
+  de Matières/Présences/Examens/Enseignants.
+- Échec de chargement sans aucun recours (`EmptyState` sans action "Réessayer").
+- Menu de ligne limité à "Voir la fiche" : "Réinitialiser le mot de passe" et "Désactiver/Réactiver"
+  existaient déjà (§62) côté serveur et Fiche, mais injoignables depuis la liste sans rouvrir
+  chaque fiche individuellement.
+- **Faille trouvée en creusant, plus large que la Liste** : `UtilisateursFicheViewModel.PeutAgirSurLeCompte`
+  n'excluait pas l'utilisateur connecté — un administrateur pouvait se désactiver lui-même depuis sa
+  propre fiche, sans aucun avertissement, avec un risque de verrouillage total de l'établissement.
+
+**Décision d'équipe** : segmented control à 3 positions (Tous/Actifs/Inactifs, même idiome
+qu'`EnseignantsListeViewModel.FiltreStatut`) remplaçant le chip binaire ; recherche étendue à
+Téléphone/Email (déjà en mémoire, coût nul) ; pagination 20/page alignée sur la convention déjà en
+place (`PageActuelle`/`NombreDePages`, découpe locale, offline-first inchangé) ; bouton "Réessayer"
+sur l'état d'erreur (même slot `EmptyState.Actions` que Statistiques §60) ; "Réinitialiser le mot de
+passe" et "Désactiver/Réactiver" câblés sur le menu de chaque ligne, sans aucun nouveau code serveur
+(tout existait déjà depuis §62). Garde-fou anti-auto-verrouillage non négociable : exclu à la fois du
+menu de ligne de la Liste (`UtilisateurLigne.PeutDesactiver`/`PeutReactiver`) et corrigé sur la Fiche
+(`PeutBasculerActif`), avec revérification défensive dans le Handler côté ViewModel. L'action groupée
+"Désactiver la sélection" envisagée dans la recommandation initiale a été **écartée** : aucune liste
+de l'application (Enseignants, Élèves) n'a de bulk-action de statut, l'UX pour une sélection mixte
+(actifs + inactifs) serait ambiguë, et l'action de ligne individuelle couvre déjà le besoin réel pour
+des effectifs d'établissement typiquement restreints — ajoutée à la demande explicite de limiter le
+temps de test, ce report évite d'introduire un nouveau patron d'interaction non éprouvé ailleurs. Le
+tri de la colonne "Statut" n'a pas non plus été ajouté, par le même raisonnement déjà posé par
+l'équipe pour Enseignants : un indicateur binaire n'est pas une donnée triable, le segmented control
+remplit déjà ce besoin.
+
+**Construit** :
+- `UtilisateurLigne` : `EstCompteConnecte`/`PeutDesactiver`/`PeutReactiver` (comparaison à
+  `SessionUtilisateur.UtilisateurId`, calculée une fois à la construction de la ligne).
+- `UtilisateursListeViewModel` : `FiltreStatutUtilisateur` (enum, remplace `FiltreStatutVisible`) ;
+  pagination (`TaillePage=20`, `PageActuelle`/`NombreDePages`/`PagePrecedenteCommand`/
+  `PageSuivanteCommand`/`TexteAffichage`) ; `ReessayerCommand` ; `BasculerActifAsync`/
+  `ReinitialiserMotDePasseAsync` (menu de ligne, même patron `ServiceModal.ConfirmerAsync` et même
+  panneau de révélation du mot de passe qu'UtilisateursFicheViewModel) ; messages de confirmation/
+  erreur distincts de ceux de l'export (`MessageConfirmationAction`/`MessageErreurAction`).
+- `UtilisateursFicheViewModel` : `PeutAgirSurLeCompte` (inchangé, couvre "Réinitialiser" — se
+  réinitialiser son propre mot de passe n'est pas dangereux) scindé de `PeutBasculerActif` (exclut
+  désormais le compte connecté) ; `EstCompteConnecte` exposé pour masquer "Désactiver/Réactiver" du
+  menu plutôt que le laisser grisé sans explication.
+- `UtilisateursListeView.axaml` : segmented control, bannières d'action dédiées, panneau de mot de
+  passe temporaire (+ code-behind presse-papiers, même patron `DataTransfer`/`SetDataAsync` que
+  Fiche/Nouveau), actions de menu "Réinitialiser"/"Désactiver"/"Réactiver", pagination réelle.
+- `UtilisateursFicheView.axaml` : "Désactiver/Réactiver" masqué sur son propre compte.
+- Aucun changement serveur (Domain/Application/Api) : tout le câblage réutilise les Commands/Handlers/
+  endpoints déjà construits en §62.
+
+**Tests** : à la demande explicite de limiter le temps d'exécution, limités aux ViewModels concernés
+(aucun changement serveur, donc rien à régresser côté Domain/Application/Infrastructure/Api/
+Persistence) : `UtilisateursListeViewModelTests` réécrits (+5 : filtre Inactifs, filtre Tous,
+recherche par email, pagination 20/page, échec de chargement + Réessayer, garde-fou anti-auto-
+verrouillage refusé sans appel au service) ; `UtilisateursFicheViewModelTests` +1 (garde-fou :
+`BasculerActifCommand.CanExecute` faux sur son propre compte). 27/27 verts
+(`dotnet test --filter "FullyQualifiedName~Utilisateurs"`, ~11 s). Build complet de
+`GenieSoft.Client`/`GenieSoft.Client.Tests` vérifié sans erreur. Suite complète Client.Tests et les 6
+autres suites non ré-exécutées pour ce chantier (périmètre Client uniquement, déjà couvertes par la
+régression complète du §62 qui précède immédiatement).
+
