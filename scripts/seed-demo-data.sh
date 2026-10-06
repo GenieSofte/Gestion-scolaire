@@ -49,7 +49,7 @@
 set -euo pipefail
 
 API="http://localhost:5139"
-ETAB_ID="${1:-23b1a2e9-f845-4b19-b685-805914962d52}"
+ETAB_ID="${1:-d2cf44cf-cf81-4055-9f66-ff4f27d450e6}"
 NOM_UTILISATEUR="admin"
 MOT_DE_PASSE="MotDePasseSolide123!"
 
