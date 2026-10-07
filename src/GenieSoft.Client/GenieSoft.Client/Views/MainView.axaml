@@ -4,10 +4,11 @@
              x:Class="GenieSoft.Client.Views.MainView"
              x:DataType="vm:MainViewModel">
   <Grid Background="{DynamicResource PaperBrush}">
-    <!-- Contenu principal (harnais de démonstration actuel — voir le
-         commentaire de tête de MainViewModel). L'overlay ci-dessous est
-         indépendant de ce qui tourne dans cette grille, pour rester valable
-         quand ce harnais sera remplacé par la vraie navigation. -->
+    <!-- Contenu principal — voir le commentaire de tête de MainViewModel.
+         Le ComboBox ci-dessous (harnais de QA visuelle à 43 écrans) est
+         masqué en build Release (AfficherSelecteurDemo) : Connexion est le
+         seul point d'entrée réel pour un utilisateur final. L'overlay
+         ci-dessous est indépendant de ce qui tourne dans cette grille. -->
     <!-- IsEnabled (revue finale, Fix 3) : le scrim ci-dessous bloque déjà le
          pointeur, mais ne bloquait pas le clavier — Tab pouvait continuer à
          naviguer dans les contrôles du contenu principal pendant qu'une
@@ -21,6 +22,7 @@
     <Grid RowDefinitions="Auto,*"
           IsEnabled="{Binding ModalActif, Converter={x:Static ObjectConverters.IsNull}}">
       <ComboBox Grid.Row="0"
+                IsVisible="{Binding AfficherSelecteurDemo}"
                 ItemsSource="{Binding Ecrans}"
                 SelectedItem="{Binding EcranSelectionne}"
                 DisplayMemberBinding="{Binding Nom}">

@@ -30,17 +30,20 @@ using GenieSoft.Client.Views.Utilisateurs;
 namespace GenieSoft.Client.ViewModels;
 
 /// <summary>
-/// Sélecteur d'écrans (voir <see cref="Ecrans"/>) qui reste la seule façon
-/// d'atteindre les écrans sans item de sidebar dédié (fiches, formulaires,
-/// documents imprimables — 27 des 43 entrées). Depuis le câblage de
-/// navigation ci-dessous, les 16 clés de sidebar réelles
-/// (<see cref="AppShell.NavigationDemandee"/>) sont EN PLUS
-/// réellement routées : cliquer un nav-item dans n'importe quel écran
-/// enveloppé d'un AppShell ramène à l'écran canonique de cette section
-/// (toujours reconstruit à neuf, jamais mis en cache — même convention que
-/// le sélecteur lui-même). Toujours pas de pile d'historique ni de retour
+/// <see cref="Ecrans"/> est le moteur réel de navigation (redirection
+/// post-connexion, post-changement-de-mot-de-passe, et les 16 clés de
+/// sidebar réellement routées via <see cref="AppShell.NavigationDemandee"/>
+/// ci-dessous) : cliquer un nav-item dans un écran enveloppé d'un AppShell
+/// ramène à l'écran canonique de cette section (toujours reconstruit à neuf,
+/// jamais mis en cache). Toujours pas de pile d'historique ni de retour
 /// arrière : chaque clic sidebar est une redirection plein écran vers la
 /// racine de sa section, jamais une navigation hiérarchique.
+///
+/// Le ComboBox de sélection libre parmi les 43 entrées (MainView.axaml),
+/// lui, n'est qu'un harnais de QA visuelle réservé au build Debug (voir
+/// <see cref="AfficherSelecteurDemo"/>) : absent du binaire livré à une
+/// école, où Connexion est le seul point d'entrée possible (2026-10-07,
+/// fermeture du contournement d'authentification — voir RAPPORT.md).
 /// </summary>
 public partial class MainViewModel : ViewModelBase
 {
@@ -257,6 +260,20 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial object? EcranActuel { get; set; }
 
+    /// <summary>Vrai uniquement en build Debug — même garde-fou que
+    /// <see cref="Avalonia.Diagnostics.AttachDeveloperTools"/> dans
+    /// App.axaml.cs. Le sélecteur de 43 écrans de démonstration (ComboBox de
+    /// MainView) contournerait entièrement Connexion et le changement de mot
+    /// de passe obligatoire (voir SurConnexionReussie ci-dessous) : il ne
+    /// doit jamais être visible ni utilisable dans le binaire livré à une
+    /// école. Conservé en Debug comme outil de QA visuelle pour l'équipe.</summary>
+    public bool AfficherSelecteurDemo { get; } =
+#if DEBUG
+        true;
+#else
+        false;
+#endif
+
     /// <summary>Relai en lecture de ServiceModal.Instance.ModalActif — voir
     /// docs/superpowers/specs/2026-09-18-modal-host-avalonia-design.md. Pas
     /// un [ObservableProperty] : la valeur vit dans ServiceModal, ce
@@ -333,7 +350,10 @@ public partial class MainViewModel : ViewModelBase
                 OnPropertyChanged(nameof(ModalActif));
         };
 
-        EcranSelectionne = Ecrans[0];
+        // Démarrage toujours sur Connexion (jamais Ecrans[0]/Galerie de
+        // tokens) — en Debug comme en Release : c'est le seul point d'entrée
+        // réel de l'appli, voir AfficherSelecteurDemo ci-dessus.
+        EcranSelectionne = TrouverEcran("Connexion");
     }
 
     private EntreeEcran TrouverEcran(string nom) => Ecrans.First(e => e.Nom == nom);

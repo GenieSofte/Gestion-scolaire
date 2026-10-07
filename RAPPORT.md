@@ -6086,3 +6086,40 @@ Paramètres/PremièreConnexion + `EnregistrementServicesTests`, build complet 0 
 20/20 (`MigrationsLocalesTests`) + 5/5 (`GenieSoftLocalDbContextMigrationTests`, hors test de
 concurrence), `Api.Tests` 12/12 (`UtilisateursControllerTests` + `RolesControllerTests`).
 
+## 70. Fermeture du contournement d'authentification au lancement (2026-10-07)
+
+**Demande** : pourquoi l'appli démarre-t-elle sur un sélecteur permettant de choisir n'importe quel
+écran (dont "Tableau de bord") sans jamais passer par Connexion ? Fermer l'accès à tous les écrans
+au lancement, afficher uniquement Connexion, et garantir que le changement de mot de passe obligatoire
+d'un nouvel utilisateur (mot de passe temporaire) ne puisse jamais être contourné.
+
+**Constat** : `MainView` affichait, dès le lancement, un `ComboBox` lié à `MainViewModel.Ecrans` — un
+harnais de démonstration à 43 entrées construit au fil du portage progressif de l'appli, qui double
+comme moteur réel de navigation (redirections post-connexion, clics sidebar via
+`_ecranParCleNav`/`AppShell.NavigationDemandee`). Problème : ce `ComboBox` permettait de sélectionner
+directement "Tableau de bord" ou tout autre écran protégé **sans jamais déclencher
+`ConnexionViewModel.ConnexionReussie`**, donc sans jamais évaluer `SessionUtilisateur.DoitChangerMotDePasse`.
+L'écran par défaut au démarrage (`Ecrans[0]`) était en plus la Galerie de tokens, pas Connexion. Le
+garde-fou de changement de mot de passe forcé (`PremiereConnexionView`, aucun bouton
+Annuler/Plus tard) était donc solide une fois **dans** le flux Connexion, mais ce flux lui-même n'était
+pas obligatoire : authentification entièrement contournable depuis l'écran de lancement.
+
+**Décision d'équipe** : ne pas supprimer le catalogue `Ecrans`/`_ecranParCleNav` (moteur réel de
+navigation, encore nécessaire) — retirer uniquement la UI exposée du sélecteur libre en build Release,
+et forcer "Connexion" comme écran de démarrage, en Debug comme en Release. Le sélecteur reste
+disponible en Debug (même garde-fou `#if DEBUG` que `AttachDeveloperTools` dans `App.axaml.cs`) comme
+outil de QA visuelle pour l'équipe, mais est **absent du binaire livré à une école**. Pas de garde
+centralisé supplémentaire : une fois le `ComboBox` retiré, Connexion devient le seul point d'entrée
+possible, le contournement disparaît structurellement.
+
+**Construit** :
+- `MainViewModel` : nouvelle propriété `AfficherSelecteurDemo` (`true` en Debug, `false` en Release,
+  via `#if DEBUG`) ; `EcranSelectionne` initialisé sur `TrouverEcran("Connexion")` au lieu de
+  `Ecrans[0]` (inconditionnel, pas seulement en Release).
+- `MainView.axaml` : `ComboBox.IsVisible` lié à `AfficherSelecteurDemo` — masqué (non rendu, non
+  focusable) dès qu'il n'est pas en Debug.
+
+**Tests** : build Debug et Release du projet Client, 0 erreur dans les deux configurations (confirme
+que `#if DEBUG` compile proprement des deux côtés). Aucun test existant ne dépendait du `ComboBox` ou
+de l'écran par défaut (vérifié par recherche) — pas de test cassé.
+
