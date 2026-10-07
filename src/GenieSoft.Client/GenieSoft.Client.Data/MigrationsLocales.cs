@@ -28,6 +28,8 @@ public static class MigrationsLocales
         (6, Etape6),
         (7, Etape7),
         (8, Etape8),
+        (9, Etape9),
+        (10, Etape10),
     };
 
     public static int DerniereVersion => Etapes[^1].Version;
@@ -226,6 +228,80 @@ public static class MigrationsLocales
         }
     }
 
+    /// <summary>Bug latent trouvé le 2026-10-07 (audit dédié, second passage sur Finances) :
+    /// mode_paiement/type_frais/periode_frais/echeancier/paiement/recu sont créées
+    /// exclusivement par le Up() d'InitialCreate — jamais par une étape de ce pont. Tant
+    /// qu'aucune migration postérieure à InitialCreate ne touchait l'une de ces 6 tables,
+    /// MarquerInitialCreateCommeDejaAppliquee (GenieSoftLocalDbContext) masquait le trou :
+    /// il marque InitialCreate "déjà appliquée" SANS rejouer son DDL, en confiant à ce pont
+    /// la charge de l'avoir déjà posé — ce qu'il ne faisait pas pour ces 6 tables. La toute
+    /// première migration à altérer l'une d'elles après ce point (AjoutReductionEcheancier,
+    /// qui ajoute des colonnes à "echeancier") l'a fait éclater : "no such table: echeancier"
+    /// sur toute base réellement ancienne (créée avant l'introduction de ce pont EF) passée
+    /// par MigrerOuCreer.
+    ///
+    /// 5 des 6 tables se rattrapent sans risque via CreerTableSiAbsente(scriptCreation)
+    /// (modèle courant), exactement comme les étapes 3-8 ci-dessus : aucune migration
+    /// postérieure à InitialCreate ne les retouche. "echeancier" est la seule exception —
+    /// AjoutReductionEcheancier lui ajoute montant_reduction/motif_reduction — et recréer sa
+    /// forme COURANTE ferait donc planter le Migrate() qui suit : "duplicate column name:
+    /// montant_reduction" (tenté puis corrigé en écrivant ce correctif). RetirerColonnesDeReduction
+    /// retire ces 2 colonnes du CREATE TABLE généré avant de l'exécuter, pour que Migrate()
+    /// les pose ensuite normalement via AjoutReductionEcheancier — une seule fois, exactement
+    /// comme sur une base qui n'a jamais eu besoin de ce pont.
+    ///
+    /// Ordre des 6 appels : suit leurs dépendances, sans que SQLite l'exige réellement (les
+    /// clauses FK d'un CREATE TABLE ne sont jamais vérifiées à la création, seulement aux
+    /// écritures ultérieures).</summary>
+    private static void Etape9(DbConnection cx, string scriptCreation)
+    {
+        CreerTableSiAbsente(cx, scriptCreation, "mode_paiement");
+        CreerTableSiAbsente(cx, scriptCreation, "type_frais");
+        CreerTableSiAbsente(cx, scriptCreation, "periode_frais");
+        CreerTableSiAbsente(cx, scriptCreation, "echeancier", RetirerColonnesDeReduction);
+        CreerTableSiAbsente(cx, scriptCreation, "paiement");
+        CreerTableSiAbsente(cx, scriptCreation, "recu");
+    }
+
+    /// <summary>Retire les colonnes montant_reduction/motif_reduction (posées par la
+    /// migration AjoutReductionEcheancier, postérieure à InitialCreate) du CREATE TABLE
+    /// "echeancier" généré depuis le modèle courant — voir le commentaire de tête d'Etape9.
+    /// Chaque colonne du script généré occupe sa propre ligne indentée, terminée par sa
+    /// propre virgule (vérifié empiriquement, même type de constat que celui déjà posé sur
+    /// CreerTableSiAbsente/CreerTableSiAbsente ci-dessous pour le séparateur entre
+    /// instructions) : les retirer entièrement laisse une liste de colonnes toujours valide,
+    /// sans virgule orpheline, qu'elles soient au milieu ou en bout de liste.</summary>
+    private static string RetirerColonnesDeReduction(string createTableEcheancier)
+    {
+        var lignes = createTableEcheancier.Split('\n');
+        var lignesGardees = lignes.Where(ligne =>
+            !ligne.TrimStart().StartsWith("\"montant_reduction\"", StringComparison.Ordinal) &&
+            !ligne.TrimStart().StartsWith("\"motif_reduction\"", StringComparison.Ordinal));
+
+        return string.Join('\n', lignesGardees);
+    }
+
+    /// <summary>Même bug latent qu'Etape9, trouvé en l'écrivant (audit Documents, 2026-10-07) :
+    /// "permission"/"role_permission" sont elles aussi créées exclusivement par le Up()
+    /// d'InitialCreate (HasData), jamais par une étape de ce pont. Deux migrations postérieures
+    /// à InitialCreate leur ajoutaient déjà des lignes (AjoutPermissionsArchiverTypeEtPeriodeFrais,
+    /// AjoutPermissionArchiverModePaiement) avant même celle-ci (AjoutPermissionSupprimerDocumentGenere) —
+    /// cette étape couvre donc aussi ces deux cas, pas seulement le nouveau.
+    ///
+    /// Contrairement à Etape9, CreerTableSiAbsente ne rejoue ici QUE le CREATE TABLE (jamais les
+    /// INSERT de seed HasData, par conception — voir sa doc) : une base vraiment ancienne rattrapée
+    /// récupère donc ces deux tables vides, pas les ~160 permissions/role_permissions d'origine.
+    /// Pas de plantage pour autant (le but de cette étape) et pas d'impasse durable : Permission/
+    /// RolePermission portent ConfigurerColonnesSynchronisation() comme le reste du modèle, donc le
+    /// prochain cycle de synchro en arrière-plan les retire du serveur et comble le trou — même
+    /// logique de "vide puis réconcilié" que mode_paiement/type_frais/periode_frais/paiement/recu
+    /// dans Etape9, qui ne portent eux aucune donnée de seed à perdre.</summary>
+    private static void Etape10(DbConnection cx, string scriptCreation)
+    {
+        CreerTableSiAbsente(cx, scriptCreation, "permission");
+        CreerTableSiAbsente(cx, scriptCreation, "role_permission");
+    }
+
     /// <summary>Rejoue, pour UNE table donnée, les instructions DDL (CREATE
     /// TABLE et ses CREATE INDEX / CREATE UNIQUE INDEX) que
     /// contexte.Database.GenerateCreateScript() a produites pour le modèle
@@ -239,8 +315,13 @@ public static class MigrationsLocales
     /// séparée de la suivante par exactement deux lignes vides (trois "\n"
     /// consécutifs) ; les INSERT de données de seed, eux, ne sont séparés que
     /// par une seule ligne vide — sans conséquence ici puisque seules les
-    /// instructions DDL nous intéressent.</summary>
-    private static void CreerTableSiAbsente(DbConnection cx, string scriptCreation, string table)
+    /// instructions DDL nous intéressent.
+    ///
+    /// transformerCreateTable (ajouté par Etape9, optionnel) : appliqué SEULEMENT à
+    /// l'instruction CREATE TABLE elle-même, jamais à ses CREATE INDEX — pour qu'une étape
+    /// puisse recréer une table sans certaines colonnes posées par une migration postérieure
+    /// à InitialCreate (voir RetirerColonnesDeReduction et le commentaire de tête d'Etape9).</summary>
+    private static void CreerTableSiAbsente(DbConnection cx, string scriptCreation, string table, Func<string, string>? transformerCreateTable = null)
     {
         // COLLATE NOCASE : SQLite résout les noms de table sans distinction de
         // casse à la création (CREATE TABLE) — une comparaison de chaîne
@@ -268,7 +349,12 @@ public static class MigrationsLocales
                 !texte.StartsWith("CREATE TABLE", StringComparison.Ordinal) &&
                 texte.Contains("ON \"" + table + "\" (", StringComparison.Ordinal);
 
-            if (estCreateTablePourCetteTable || estIndexPourCetteTable)
+            if (estCreateTablePourCetteTable)
+            {
+                var sql = transformerCreateTable is null ? texte : transformerCreateTable(texte);
+                Executer(cx, sql.TrimEnd(';'));
+            }
+            else if (estIndexPourCetteTable)
             {
                 Executer(cx, texte.TrimEnd(';'));
             }

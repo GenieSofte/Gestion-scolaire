@@ -137,6 +137,32 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     [ObservableProperty]
     public partial string? ErreurMontant { get; set; }
 
+    /// <summary>Bascule la réduction (2026-10-07, audit dédié) : répond au besoin de tracer
+    /// une bourse/remise accordée à un élève, jusqu'ici impossible autrement qu'en saisissant
+    /// directement un <see cref="Montant"/> plus bas, sans aucun motif. Décochée, <see cref="MontantReduction"/>
+    /// et <see cref="MotifReduction"/> ne sont ni validés ni envoyés.</summary>
+    [ObservableProperty]
+    public partial bool AppliquerReduction { get; set; }
+
+    partial void OnAppliquerReductionChanged(bool value)
+    {
+        if (!value)
+        {
+            MontantReduction = null;
+            MotifReduction = string.Empty;
+            ErreurReduction = null;
+        }
+    }
+
+    [ObservableProperty]
+    public partial decimal? MontantReduction { get; set; }
+
+    [ObservableProperty]
+    public partial string MotifReduction { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? ErreurReduction { get; set; }
+
     [ObservableProperty]
     public partial DateTimeOffset? Echeance { get; set; }
 
@@ -358,7 +384,14 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
             : Montant > 9_999_999_999.99m ? "Le montant total ne peut pas dépasser 9 999 999 999,99."
             : null;
 
-        if (ErreurEleve is not null || ErreurType is not null || ErreurPeriode is not null || ErreurMontant is not null)
+        ErreurReduction = !AppliquerReduction ? null
+            : MontantReduction is null or <= 0 ? "Le montant de la réduction doit être strictement positif."
+            : ErreurMontant is null && MontantReduction > Montant ? "La réduction ne peut pas dépasser le montant total."
+            : string.IsNullOrWhiteSpace(MotifReduction) ? "Le motif de la réduction est obligatoire."
+            : MotifReduction.Trim().Length > 250 ? "Le motif de la réduction ne peut pas dépasser 250 caractères."
+            : null;
+
+        if (ErreurEleve is not null || ErreurType is not null || ErreurPeriode is not null || ErreurMontant is not null || ErreurReduction is not null)
             return;
 
         EstEnCours = true;
@@ -366,7 +399,9 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
         try
         {
             await _serviceEcheanciers.CreerEcheancierAsync(
-                new CreerEcheancierApiRequest(EleveSelectionne!.Id, TypeSelectionne!.Id, PeriodeSelectionnee!.Id, Montant!.Value, Echeance?.DateTime),
+                new CreerEcheancierApiRequest(
+                    EleveSelectionne!.Id, TypeSelectionne!.Id, PeriodeSelectionnee!.Id, Montant!.Value, Echeance?.DateTime,
+                    AppliquerReduction ? MontantReduction!.Value : 0m, AppliquerReduction ? MotifReduction.Trim() : null),
                 CancellationToken.None);
 
             Fermer(true);

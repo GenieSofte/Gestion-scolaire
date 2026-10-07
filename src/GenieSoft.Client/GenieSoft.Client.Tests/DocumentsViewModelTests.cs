@@ -78,18 +78,31 @@ public class DocumentsViewModelTests
         public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
     }
 
-    private sealed class FakeDocumentGenereRepository(IReadOnlyList<DocumentGenereApiDto> documents) : IDocumentGenereRepository
+    private sealed class FakeDocumentGenereRepository(List<DocumentGenereApiDto> documents) : IDocumentGenereRepository
     {
-        public Task<IReadOnlyList<DocumentGenereApiDto>> ObtenirDocumentsGeneresAsync(CancellationToken ct) => Task.FromResult(documents);
+        public Guid? DernierSupprime { get; private set; }
+
+        public Task<IReadOnlyList<DocumentGenereApiDto>> ObtenirDocumentsGeneresAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<DocumentGenereApiDto>>(documents);
+
         public Task<Guid> CreerDocumentGenereAsync(CreerDocumentGenereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task SupprimerDocumentGenereAsync(Guid id, CancellationToken ct)
+        {
+            DernierSupprime = id;
+            documents.RemoveAll(d => d.Id == id);
+            return Task.CompletedTask;
+        }
     }
 
     private static DocumentsViewModel CreerViewModel(
-        IReadOnlyList<RecuApiDto>? recus = null, IReadOnlyList<BulletinApiDto>? bulletins = null, IReadOnlyList<DocumentGenereApiDto>? documentsGeneres = null)
+        IReadOnlyList<RecuApiDto>? recus = null, IReadOnlyList<BulletinApiDto>? bulletins = null,
+        IReadOnlyList<DocumentGenereApiDto>? documentsGeneres = null, FakeDocumentGenereRepository? repositoryDocumentsGeneres = null)
         => new(
             new FakeEleveRepository(), new FakeClasseRepository(), new FakeInscriptionRepository(),
             new FakeRecuRepository(recus ?? []), new FakeBulletinRepository(bulletins ?? []),
-            new FakePeriodeNotationRepository(), new FakeAnneeScolaireRepository(), new FakeDocumentGenereRepository(documentsGeneres ?? []));
+            new FakePeriodeNotationRepository(), new FakeAnneeScolaireRepository(),
+            repositoryDocumentsGeneres ?? new FakeDocumentGenereRepository((documentsGeneres ?? []).ToList()));
 
     private static async Task AttendreChargementAsync(DocumentsViewModel vm)
     {
@@ -225,6 +238,68 @@ public class DocumentsViewModelTests
 
             Assert.Contains("REC-2026-000042", texte);
             Assert.DoesNotContain("Certificat", texte);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Supprimer_un_document_genere_le_retire_et_affiche_un_message_de_confirmation()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var documentGenere = new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "attestation_scolarite", null, new DateTime(2026, 9, 1), null);
+            var repository = new FakeDocumentGenereRepository([documentGenere]);
+            var vm = CreerViewModel(repositoryDocumentsGeneres: repository);
+            await AttendreChargementAsync(vm);
+
+            var ligne = Assert.Single(vm.Lignes);
+
+            // SupprimerAsync attend que la modale de confirmation se ferme (ServiceModal.ConfirmerAsync) :
+            // ne pas l'attendre tout de suite, même patron qu'ElevesListeViewModelReactivationTests.
+            var tache = vm.SupprimerCommand.ExecuteAsync(ligne);
+            var confirmation = Assert.IsType<GenieSoft.Client.ViewModels.Modals.ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
+            await confirmation.ConfirmerCommand.ExecuteAsync(null);
+            await tache;
+
+            Assert.Equal(documentGenere.Id, repository.DernierSupprime);
+            Assert.Empty(vm.Lignes);
+            Assert.NotNull(vm.MessageConfirmation);
+        }
+        finally
+        {
+            if (ServiceModal.Instance.ModalActif is GenieSoft.Client.ViewModels.Modals.ConfirmationViewModel modalRestante)
+                modalRestante.AnnulerCommand.Execute(null);
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Pagination_limite_a_20_lignes_par_page()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var documents = Enumerable.Range(0, 25)
+                .Select(i => new DocumentGenereApiDto(Guid.NewGuid(), IdEleve, "attestation_scolarite", null, new DateTime(2026, 9, 1).AddDays(i), null))
+                .ToList();
+
+            var vm = CreerViewModel(documentsGeneres: documents);
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal(25, vm.Lignes.Count);
+            Assert.Equal(20, vm.LignesAffichees.Count);
+            Assert.Equal(2, vm.NombreDePages);
+
+            vm.PageSuivanteCommand.Execute(null);
+
+            Assert.Equal(2, vm.PageActuelle);
+            Assert.Equal(5, vm.LignesAffichees.Count);
         }
         finally
         {

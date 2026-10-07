@@ -96,4 +96,29 @@ public class DocumentsGeneresControllerTests
 
         Assert.Equal(HttpStatusCode.NotFound, reponse.StatusCode);
     }
+
+    [Fact]
+    public async Task Supprimer_retire_le_document_de_la_liste()
+    {
+        var client = await ObtenirClientAuthentifieAsync("doc-supprimer");
+        var eleveId = await CreerEleveAsync(client, "doc-supprimer");
+        var reponseCreer = await client.PostAsJsonAsync("/api/documents-generes", new CreerDocumentGenereRequeteApi(eleveId, "certificat_scolarite"));
+        var documentId = await reponseCreer.Content.ReadFromJsonAsync<Guid>();
+
+        var reponseSuppression = await client.DeleteAsync($"/api/documents-generes/{documentId}");
+
+        Assert.Equal(HttpStatusCode.NoContent, reponseSuppression.StatusCode);
+        var documents = await client.GetFromJsonAsync<List<DocumentGenereDto>>("/api/documents-generes");
+        Assert.DoesNotContain(documents!, d => d.Id == documentId);
+    }
+
+    [Fact]
+    public async Task Supprimer_refuse_avec_404_un_document_inexistant()
+    {
+        var client = await ObtenirClientAuthentifieAsync("doc-supprimer-404");
+
+        var reponse = await client.DeleteAsync($"/api/documents-generes/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.NotFound, reponse.StatusCode);
+    }
 }

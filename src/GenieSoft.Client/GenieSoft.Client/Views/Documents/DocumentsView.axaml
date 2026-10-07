@@ -118,6 +118,26 @@
           <TextBlock Grid.Column="3" Classes="small" Text="{Binding TexteCompteur}" VerticalAlignment="Center" />
         </Grid>
 
+        <!-- Confirmation après "Générer"/"Supprimer" et échec de téléchargement (audit 2026-10-07) —
+             même mécanisme que MatieresListeView/EnseignantsListeView. -->
+        <controls:Banner Classes="success"
+                          IsVisible="{Binding MessageConfirmation, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconCheckCircle}"
+                          Text="{Binding MessageConfirmation}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
+        <controls:Banner Classes="danger"
+                          IsVisible="{Binding MessageErreurAction, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconAlertCircle}"
+                          Text="{Binding MessageErreurAction}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
+
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
                     Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
           <StackPanel.Margin>
@@ -216,7 +236,7 @@
             </Border>
 
             <ListBox x:Name="ListeDocuments"
-                     ItemsSource="{Binding Lignes}"
+                     ItemsSource="{Binding LignesAffichees}"
                      ItemContainerTheme="{StaticResource ConteneurLigneDocument}"
                      Background="Transparent"
                      BorderThickness="0"
@@ -284,11 +304,12 @@
                         <TextBlock Classes="truncate" Text="{Binding Date}" Foreground="{DynamicResource InkMutedBrush}" />
                       </Border>
 
-                      <!-- Bulletin/Reçu -> "Voir" (navigue vers l'écran de
-                           consultation réel). Attestation/Certificat/
-                           CarteScolaire -> "Télécharger" (fichier texte réel,
-                           voir le code-behind). Un seul bouton visible à la
-                           fois. -->
+                      <!-- Bulletin/Reçu -> "Voir" (navigue vers l'écran de consultation réel) ; ces deux
+                           types sont la source de vérité de leur propre module (Finances/Notes) et ne
+                           peuvent donc pas être supprimés depuis cet écran de consultation agrégée.
+                           Attestation/Certificat/CarteScolaire -> "Télécharger" (fichier texte réel, voir
+                           le code-behind) + "Supprimer" (seuls documents propres à cet écran, voir
+                           DocumentsViewModel.SupprimerAsync, audit 2026-10-07). -->
                       <Border Grid.Column="5" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
                           <Button Classes="ghost icon sm" IsVisible="{Binding EstConsultable}" ToolTip.Tip="Voir"
@@ -300,6 +321,11 @@
                                   Click="SurClicTelechargerLigne">
                             <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
                           </Button>
+                          <Button Classes="ghost icon sm" IsVisible="{Binding EstTelechargeable}" ToolTip.Tip="Supprimer"
+                                  Command="{Binding ((vm:DocumentsViewModel)DataContext).SupprimerCommand, ElementName=ListeDocuments}"
+                                  CommandParameter="{Binding}">
+                            <controls:Icon Data="{DynamicResource IconTrash}" Size="{DynamicResource IconSm}" />
+                          </Button>
                         </StackPanel>
                       </Border>
                     </Grid>
@@ -310,11 +336,30 @@
           </StackPanel>
         </Border>
 
-        <TextBlock Classes="small" Text="{Binding TexteTotal}">
-          <TextBlock.Margin>
+        <!-- .pagination (audit 2026-10-07) : découpe en mémoire de Lignes (la liste complète est déjà
+             chargée, offline-first), 20 lignes/page — même convention que Finances/Utilisateurs. -->
+        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding TableauVisible}">
+          <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
-          </TextBlock.Margin>
-        </TextBlock>
+          </Grid.Margin>
+          <TextBlock Grid.Column="0" Classes="small" VerticalAlignment="Center" Text="{Binding TexteAffichage}" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <Button Classes="ghost icon sm" Command="{Binding PagePrecedenteCommand}" ToolTip.Tip="Page précédente">
+              <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
+            </Button>
+            <TextBlock Classes="small" VerticalAlignment="Center">
+              <TextBlock.Text>
+                <MultiBinding StringFormat="Page {0} sur {1}">
+                  <Binding Path="PageActuelle" />
+                  <Binding Path="NombreDePages" />
+                </MultiBinding>
+              </TextBlock.Text>
+            </TextBlock>
+            <Button Classes="ghost icon sm" Command="{Binding PageSuivanteCommand}" ToolTip.Tip="Page suivante">
+              <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+            </Button>
+          </StackPanel>
+        </Grid>
 
         <!-- .bulk-bar : "Télécharger" produit un vrai CSV combiné (voir le
              code-behind), sur le même principe que l'export de Finances. -->

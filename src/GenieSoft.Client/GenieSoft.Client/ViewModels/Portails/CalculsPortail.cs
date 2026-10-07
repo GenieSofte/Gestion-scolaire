@@ -83,7 +83,9 @@ public static class CalculsPortail
         {
             var echeancier = echeanciersEleve[i];
             var libelle = $"Versement {i + 1} sur {echeanciersEleve.Count}";
-            var montant = $"{FormaterFcfa(echeancier.MontantTotal)} FCFA";
+            var montant = echeancier.MontantReduction > 0
+                ? $"{FormaterFcfa(echeancier.MontantTotal - echeancier.MontantReduction)} FCFA (réduction de {FormaterFcfa(echeancier.MontantReduction)} FCFA appliquée)"
+                : $"{FormaterFcfa(echeancier.MontantTotal)} FCFA";
 
             if (echeancier.Solde <= 0)
             {

@@ -7,7 +7,7 @@ public static class SyntheseFinanciereCalculateur
 {
     public static (decimal TotalDu, decimal TotalPaye, decimal SoldeRestant, StatutPaiementEleve Statut) Calculer(IReadOnlyList<Echeancier> echeanciersEleve)
     {
-        var totalDu = echeanciersEleve.Sum(e => e.MontantTotal);
+        var totalDu = echeanciersEleve.Sum(e => e.MontantTotal - e.MontantReduction);
         var totalPaye = echeanciersEleve.Sum(e => e.MontantPaye);
         var soldeRestant = Math.Max(0m, totalDu - totalPaye);
 

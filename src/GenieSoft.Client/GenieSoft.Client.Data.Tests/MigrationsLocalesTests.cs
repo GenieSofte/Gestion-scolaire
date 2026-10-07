@@ -549,6 +549,95 @@ public class MigrationsLocalesTests
         finally { Nettoyer(chemin); }
     }
 
+    /// <summary>Bug latent trouvé le 2026-10-07 (audit dédié, second passage sur Finances) :
+    /// mode_paiement/type_frais/periode_frais/echeancier/paiement/recu n'avaient jamais eu
+    /// d'étape de rattrapage — créées exclusivement par le Up() d'InitialCreate, jamais rejoué
+    /// par ce pont (MarquerInitialCreateCommeDejaAppliquee se contente de marquer InitialCreate
+    /// "déjà appliquée" sans la rejouer). Resté invisible tant qu'aucune migration postérieure à
+    /// InitialCreate ne touchait l'une de ces 6 tables ; AjoutReductionEcheancier (qui ajoute des
+    /// colonnes à echeancier) l'a fait éclater avec "no such table: echeancier" sur une base
+    /// réellement ancienne passée par GenieSoftLocalDbContext.MigrerOuCreer — voir
+    /// GenieSoftLocalDbContextMigrationTests.Fichier_ancien_en_retard_est_rattrape_puis_adopte.
+    /// Même patron que les étapes 3-7 ci-dessus : EnsureCreated() les crée déjà sur une base
+    /// neuve (le modèle courant les connaît), donc on les supprime après coup puis on recule
+    /// PRAGMA user_version à 8 (juste avant l'étape 9) pour forcer leur ré-application.
+    ///
+    /// echeancier ne doit PAS encore porter montant_reduction à ce stade (Appliquer seul,
+    /// sans Database.Migrate() ensuite) : Etape9 recrée les 5 autres tables depuis le modèle
+    /// courant (scriptCreation) mais retire délibérément montant_reduction/motif_reduction du
+    /// CREATE TABLE "echeancier" via RetirerColonnesDeReduction, pour que la migration
+    /// postérieure (AjoutReductionEcheancier) reste libre de les ajouter normalement —
+    /// recréer directement la forme courante (colonnes incluses) ferait planter le Migrate()
+    /// qui suit avec "duplicate column name: montant_reduction" (bug réellement rencontré en
+    /// écrivant ce correctif). Couvert côté "les deux à la fois" par
+    /// GenieSoftLocalDbContextMigrationTests.Fichier_ancien_en_retard_est_rattrape_puis_adopte,
+    /// qui appelle MigrerOuCreer (Appliquer + Migrate) et vérifie montant_reduction présente.</summary>
+    [Fact]
+    public async Task Une_base_locale_existante_sans_les_6_tables_de_finances_les_recoit_apres_Appliquer()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            contexte.Database.EnsureCreated();
+            MigrationsLocales.Appliquer(contexte);
+
+            foreach (var table in new[] { "recu", "paiement", "echeancier", "periode_frais", "type_frais", "mode_paiement" })
+                await contexte.Database.ExecuteSqlRawAsync($"DROP TABLE IF EXISTS {table}", TestContext.Current.CancellationToken);
+            await contexte.Database.ExecuteSqlRawAsync("PRAGMA user_version = 8", TestContext.Current.CancellationToken);
+
+            MigrationsLocales.Appliquer(contexte);
+
+            Assert.Equal(1, CompterColonne(chemin, "mode_paiement", "libelle"));
+            Assert.Equal(1, CompterColonne(chemin, "mode_paiement", "horodatages_champs"));
+            Assert.Equal(1, CompterColonne(chemin, "type_frais", "nom"));
+            Assert.Equal(1, CompterColonne(chemin, "type_frais", "horodatages_champs"));
+            Assert.Equal(1, CompterColonne(chemin, "periode_frais", "libelle"));
+            Assert.Equal(1, CompterColonne(chemin, "periode_frais", "horodatages_champs"));
+            Assert.Equal(1, CompterColonne(chemin, "echeancier", "montant_total"));
+            Assert.Equal(0, CompterColonne(chemin, "echeancier", "montant_reduction"));
+            Assert.Equal(1, CompterColonne(chemin, "echeancier", "horodatages_champs"));
+            Assert.Equal(1, CompterColonne(chemin, "paiement", "echeancier_id"));
+            Assert.Equal(1, CompterColonne(chemin, "paiement", "horodatages_champs"));
+            Assert.Equal(1, CompterColonne(chemin, "recu", "paiement_id"));
+            Assert.Equal(1, CompterColonne(chemin, "recu", "horodatages_champs"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>Même bug latent, trouvé en écrivant Etape10 (audit Documents, 2026-10-07) :
+    /// "permission"/"role_permission" sont elles aussi créées exclusivement par InitialCreate
+    /// (HasData), jamais par une étape de ce pont — deux migrations postérieures leur ajoutaient
+    /// déjà des lignes avant même celle-ci. Même patron qu'Etape9 : EnsureCreated() les crée déjà
+    /// sur une base neuve, donc on les supprime après coup puis on recule PRAGMA user_version à 9
+    /// (juste avant l'étape 10) pour forcer leur ré-application — vides (CreerTableSiAbsente ne
+    /// rejoue jamais les INSERT de seed, voir sa doc), le prochain cycle de synchro les repeuplera.</summary>
+    [Fact]
+    public async Task Une_base_locale_existante_sans_permission_ni_role_permission_les_recoit_apres_Appliquer()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            contexte.Database.EnsureCreated();
+            MigrationsLocales.Appliquer(contexte);
+
+            foreach (var table in new[] { "role_permission", "permission" })
+                await contexte.Database.ExecuteSqlRawAsync($"DROP TABLE IF EXISTS {table}", TestContext.Current.CancellationToken);
+            await contexte.Database.ExecuteSqlRawAsync("PRAGMA user_version = 9", TestContext.Current.CancellationToken);
+
+            MigrationsLocales.Appliquer(contexte);
+
+            Assert.Equal(1, CompterColonne(chemin, "permission", "module"));
+            Assert.Equal(1, CompterColonne(chemin, "permission", "horodatages_champs"));
+            Assert.Equal(1, CompterColonne(chemin, "role_permission", "permission_id"));
+            Assert.Equal(1, CompterColonne(chemin, "role_permission", "horodatages_champs"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
     /// <summary>
     /// Une base locale peut déjà porter, depuis avant ce correctif, deux
     /// statuts (etablissement_id, code) en double — exactement le défaut

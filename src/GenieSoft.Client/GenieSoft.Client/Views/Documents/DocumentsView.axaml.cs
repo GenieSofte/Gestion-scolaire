@@ -1,3 +1,4 @@
+using System;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -27,17 +28,29 @@ public partial class DocumentsView : UserControl
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel is null) return;
 
+        viewModel.MessageErreurAction = null;
         var (nomFichier, contenu) = viewModel.ConstruireDocumentTexte(ligne);
 
-        var cible = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        try
         {
-            Title = "Télécharger le document",
-            SuggestedFileName = nomFichier,
-        });
-        if (cible is null) return;
+            var cible = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Télécharger le document",
+                SuggestedFileName = nomFichier,
+            });
+            if (cible is null) return; // Annulation utilisateur du sélecteur de fichiers, pas une erreur.
 
-        await using var flux = await cible.OpenWriteAsync();
-        await flux.WriteAsync(contenu);
+            await using var flux = await cible.OpenWriteAsync();
+            await flux.WriteAsync(contenu);
+            viewModel.MessageConfirmation = $"« {ligne.Nom} » a été téléchargé avec succès.";
+        }
+        catch (Exception ex)
+        {
+            // Filet de sécurité (audit 2026-10-07, cet écran n'avait jusqu'ici aucune gestion
+            // d'erreur sur le téléchargement) : disque plein, permission refusée, chemin invalide…
+            // ne doivent jamais remonter comme exception non observée sur le dispatcher UI.
+            viewModel.MessageErreurAction = $"Le téléchargement de « {ligne.Nom} » a échoué : {ex.Message}";
+        }
     }
 
     /// <summary>Barre de sélection groupée, "Télécharger" : un seul CSV
@@ -48,16 +61,25 @@ public partial class DocumentsView : UserControl
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel is null) return;
 
+        viewModel.MessageErreurAction = null;
         var (nomFichier, contenu) = viewModel.ConstruireExportCsv();
 
-        var cible = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        try
         {
-            Title = "Télécharger la sélection",
-            SuggestedFileName = nomFichier,
-        });
-        if (cible is null) return;
+            var cible = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Télécharger la sélection",
+                SuggestedFileName = nomFichier,
+            });
+            if (cible is null) return;
 
-        await using var flux = await cible.OpenWriteAsync();
-        await flux.WriteAsync(contenu);
+            await using var flux = await cible.OpenWriteAsync();
+            await flux.WriteAsync(contenu);
+            viewModel.MessageConfirmation = "La sélection a été téléchargée avec succès.";
+        }
+        catch (Exception ex)
+        {
+            viewModel.MessageErreurAction = $"Le téléchargement de la sélection a échoué : {ex.Message}";
+        }
     }
 }

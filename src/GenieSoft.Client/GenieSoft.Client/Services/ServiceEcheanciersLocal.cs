@@ -20,7 +20,8 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
         var echeanciers = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
         return echeanciers.Select(e => new EcheancierApiDto(
-            e.Id, e.EleveId, e.TypeFraisId, e.PeriodeFraisId, e.MontantTotal, e.Echeance, e.MontantPaye, e.Solde, (StatutEcheancierApi)e.Statut)).ToList();
+            e.Id, e.EleveId, e.TypeFraisId, e.PeriodeFraisId, e.MontantTotal, e.Echeance, e.MontantPaye, e.Solde, (StatutEcheancierApi)e.Statut,
+            e.MontantReduction, e.MotifReduction)).ToList();
     }
 
     /// <summary>Refuse désormais un type/période de frais archivé (2026-10-06, audit dédié) — même
@@ -40,7 +41,7 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
         var repository = new LocalEcheancierRepository(contexte);
         var echeancier = new Echeancier(
             ConfigurationClient.Actuelle.EtablissementId, requete.EleveId, requete.TypeFraisId, requete.PeriodeFraisId,
-            requete.MontantTotal, requete.Echeance);
+            requete.MontantTotal, requete.Echeance, requete.MontantReduction, requete.MotifReduction);
 
         repository.Ajouter(echeancier);
         await contexte.SaveChangesAsync(ct);

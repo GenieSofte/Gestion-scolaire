@@ -37,6 +37,15 @@ public partial class PaiementLigne : ObservableObject
     public decimal TotalPaye { get; }
     public decimal Solde { get; }
 
+    /// <summary>Somme des réductions accordées sur les échéanciers de cet élève
+    /// (2026-10-07, audit dédié) — <see cref="TotalDu"/> est déjà net de cette
+    /// somme ; conservée séparément uniquement pour l'affichage/traçabilité.</summary>
+    public decimal TotalReduction { get; }
+
+    public bool ARecuUneReduction => TotalReduction > 0;
+
+    public string ReductionLibelle => $"Réduction : -{FormaterFcfa(TotalReduction)} FCFA";
+
     /// <summary>Échéance la plus proche parmi les échéanciers non soldés de
     /// cet élève, ou null s'il n'en a aucune (ou aucun échéancier).</summary>
     public DateTime? EcheanceProchaine { get; }
@@ -81,7 +90,8 @@ public partial class PaiementLigne : ObservableObject
 
     public PaiementLigne(
         Guid eleveId, string nom, string initiales, string matricule, string classe,
-        decimal totalDu, decimal totalPaye, decimal solde, DateTime? echeanceProchaine, Guid? dernierRecuId)
+        decimal totalDu, decimal totalPaye, decimal solde, DateTime? echeanceProchaine, Guid? dernierRecuId,
+        decimal totalReduction = 0m)
     {
         EleveId = eleveId;
         Nom = nom;
@@ -93,6 +103,7 @@ public partial class PaiementLigne : ObservableObject
         Solde = solde;
         EcheanceProchaine = echeanceProchaine;
         DernierRecuId = dernierRecuId;
+        TotalReduction = totalReduction;
     }
 
     /// <summary>Espace normal (U+0020) comme séparateur de milliers, pas

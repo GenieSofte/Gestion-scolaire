@@ -42,7 +42,8 @@ public sealed class EcheanciersController : ControllerBase
     public async Task<ActionResult<Guid>> Creer(CreerEcheancierRequeteApi requete, CancellationToken ct)
     {
         var commande = new CreerEcheancierCommand(
-            _utilisateurCourant.EtablissementId!.Value, requete.EleveId, requete.TypeFraisId, requete.PeriodeFraisId, requete.MontantTotal, requete.Echeance);
+            _utilisateurCourant.EtablissementId!.Value, requete.EleveId, requete.TypeFraisId, requete.PeriodeFraisId, requete.MontantTotal, requete.Echeance,
+            requete.MontantReduction, requete.MotifReduction);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
@@ -54,4 +55,8 @@ public sealed class EcheanciersController : ControllerBase
 /// <param name="PeriodeFraisId">Identifiant de la période de frais.</param>
 /// <param name="MontantTotal">Montant total de l'échéancier.</param>
 /// <param name="Echeance">Date d'échéance du paiement (optionnelle).</param>
-public sealed record CreerEcheancierRequeteApi(Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance);
+/// <param name="MontantReduction">Montant de la réduction accordée (bourse, remise familiale…), 0 par défaut.</param>
+/// <param name="MotifReduction">Motif de la réduction — obligatoire si MontantReduction est positif.</param>
+public sealed record CreerEcheancierRequeteApi(
+    Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance,
+    decimal MontantReduction = 0m, string? MotifReduction = null);

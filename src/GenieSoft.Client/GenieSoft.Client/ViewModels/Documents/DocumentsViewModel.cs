@@ -44,6 +44,11 @@ public sealed record OptionFiltreType(string Libelle, TypeDocument? Valeur);
 /// </summary>
 public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
 {
+    /// <summary>Taille de page de LignesAffichees — la liste complète est déjà chargée en mémoire
+    /// (offline-first), paginer n'est qu'une découpe locale — même convention que
+    /// FinancesViewModel/UtilisateursListeViewModel (audit 2026-10-07).</summary>
+    private const int TaillePage = 20;
+
     private readonly IEleveRepository _serviceEleves;
     private readonly IClasseRepository _serviceClasses;
     private readonly IInscriptionRepository _serviceInscriptions;
@@ -94,9 +99,34 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
 
     public ObservableCollection<DocumentLigne> Lignes { get; } = [];
 
+    /// <summary>Sous-ensemble paginé de <see cref="Lignes"/> — c'est cette collection que l'ItemsSource de la
+    /// ListBox lie (audit 2026-10-07, pagination ajoutée).</summary>
+    public ObservableCollection<DocumentLigne> LignesAffichees { get; } = [];
+
     public string TexteEyebrow => $"{_lignesCompletes.Count} document(s) généré(s)";
 
     public string TexteTotal => $"{_lignesCompletes.Count} document(s) au total";
+
+    [ObservableProperty]
+    public partial int PageActuelle { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial int NombreDePages { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial string TexteAffichage { get; set; } = string.Empty;
+
+    /// <summary>Confirmation après "Générer un document"/"Supprimer" (audit 2026-10-07) — même mécanisme
+    /// qu'EnseignantsListeViewModel/MatieresListeViewModel/StagesListeViewModel. Remise à null au rechargement
+    /// suivant.</summary>
+    [ObservableProperty]
+    public partial string? MessageConfirmation { get; set; }
+
+    /// <summary>Message d'échec d'une action de téléchargement (ligne ou sélection groupée) — posé par le
+    /// code-behind (StorageProvider), jamais par le ViewModel lui-même (audit 2026-10-07 : ces deux actions
+    /// n'avaient jusqu'ici aucune gestion d'erreur visible).</summary>
+    [ObservableProperty]
+    public partial string? MessageErreurAction { get; set; }
 
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
@@ -139,10 +169,10 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
 
     public bool ToutSelectionne
     {
-        get => Lignes.Count > 0 && Lignes.All(l => l.EstSelectionne);
+        get => LignesAffichees.Count > 0 && LignesAffichees.All(l => l.EstSelectionne);
         set
         {
-            foreach (var ligne in Lignes) ligne.EstSelectionne = value;
+            foreach (var ligne in LignesAffichees) ligne.EstSelectionne = value;
         }
     }
 
@@ -178,6 +208,8 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
     {
         EstChargement = true;
         ErreurChargement = null;
+        MessageConfirmation = null;
+        MessageErreurAction = null;
 
         if (!SessionUtilisateur.EstConnecte)
         {
@@ -310,12 +342,33 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
         Lignes.Clear();
         foreach (var ligne in requete) Lignes.Add(ligne);
 
-        NombreLignes = Lignes.Count;
+        var total = Lignes.Count;
+        NombreDePages = Math.Max(1, (int)Math.Ceiling(total / (double)TaillePage));
+        if (PageActuelle > NombreDePages) PageActuelle = NombreDePages;
+        if (PageActuelle < 1) PageActuelle = 1;
+
+        LignesAffichees.Clear();
+        foreach (var ligne in Lignes.Skip((PageActuelle - 1) * TaillePage).Take(TaillePage))
+            LignesAffichees.Add(ligne);
+
+        NombreLignes = total;
+        TexteAffichage = total == 0
+            ? "Aucun document ne correspond à ces critères"
+            : $"Affichage de {(PageActuelle - 1) * TaillePage + 1} à {Math.Min(PageActuelle * TaillePage, total)} sur {total} document(s)";
         OnPropertyChanged(nameof(ToutSelectionne));
     }
 
-    partial void OnTermeRechercheChanged(string value) => AppliquerFiltreEtTri();
-    partial void OnOptionFiltreTypeSelectionneeChanged(OptionFiltreType value) => AppliquerFiltreEtTri();
+    partial void OnTermeRechercheChanged(string value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltreEtTri();
+    }
+
+    partial void OnOptionFiltreTypeSelectionneeChanged(OptionFiltreType value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltreEtTri();
+    }
 
     [RelayCommand]
     private void TrierPar(string colonne)
@@ -324,6 +377,24 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
         else { _colonneTri = colonne; _triDescendant = colonne is "date"; }
         AppliquerFiltreEtTri();
     }
+
+    [RelayCommand(CanExecute = nameof(PeutPagePrecedente))]
+    private void PagePrecedente()
+    {
+        PageActuelle--;
+        AppliquerFiltreEtTri();
+    }
+
+    private bool PeutPagePrecedente() => PageActuelle > 1;
+
+    [RelayCommand(CanExecute = nameof(PeutPageSuivante))]
+    private void PageSuivante()
+    {
+        PageActuelle++;
+        AppliquerFiltreEtTri();
+    }
+
+    private bool PeutPageSuivante() => PageActuelle < NombreDePages;
 
     private void RecalculerSelection()
     {
@@ -339,7 +410,10 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
 
     /// <summary>Bouton d'en-tête "Générer un document" : ouvre la modale qui
     /// enregistre réellement l'évènement (POST /api/documents-generes) puis
-    /// recharge la liste.</summary>
+    /// recharge tout l'écran — pas seulement _documentsGeneres (audit
+    /// 2026-10-07 : corrige le cache élèves/reçus/bulletins potentiellement
+    /// périmé si un autre écran a modifié ces données en parallèle) — et
+    /// affiche un message de succès personnalisé.</summary>
     [RelayCommand]
     private async Task GenererDocumentAsync()
     {
@@ -347,8 +421,31 @@ public partial class DocumentsViewModel : ViewModelBase, IDemandeNavigation
         var cree = await ServiceModal.Instance.OuvrirAsync(vm);
         if (cree == true)
         {
+            await ChargerDonneesInitialesAsync();
+            MessageConfirmation = "Le document a été généré avec succès.";
+        }
+    }
+
+    /// <summary>"Supprimer" (Attestation/Certificat/CarteScolaire uniquement, voir
+    /// DocumentLigne.EstTelechargeable) : suppression définitive avec confirmation, jamais pour un
+    /// Reçu/Bulletin (gérés depuis leur module d'origine — Finances/Notes, voir la remarque de tête
+    /// de ce fichier). Même mécanisme que MatieresListeViewModel.ArchiverAsync.</summary>
+    [RelayCommand]
+    private async Task SupprimerAsync(DocumentLigne ligne)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Supprimer ce document ?",
+            $"« {ligne.Nom} » sera définitivement supprimé pour {ligne.NomEleve}. Cette action est irréversible.",
+            ct => _serviceDocumentsGeneres.SupprimerDocumentGenereAsync(ligne.Id, ct),
+            texteConfirmer: "Supprimer",
+            destructif: true);
+
+        if (confirme)
+        {
+            var nom = ligne.Nom;
             _documentsGeneres = await _serviceDocumentsGeneres.ObtenirDocumentsGeneresAsync(CancellationToken.None);
             RafraichirLignes();
+            MessageConfirmation = $"« {nom} » a été supprimé.";
         }
     }
 

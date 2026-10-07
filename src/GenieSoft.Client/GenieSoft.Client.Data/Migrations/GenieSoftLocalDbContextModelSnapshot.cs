@@ -1312,9 +1312,18 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("decimal(12,2)")
                         .HasColumnName("montant_paye");
 
+                    b.Property<decimal>("MontantReduction")
+                        .HasColumnType("decimal(12,2)")
+                        .HasColumnName("montant_reduction");
+
                     b.Property<decimal>("MontantTotal")
                         .HasColumnType("decimal(12,2)")
                         .HasColumnName("montant_total");
+
+                    b.Property<string>("MotifReduction")
+                        .HasMaxLength(250)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("motif_reduction");
 
                     b.Property<Guid>("PeriodeFraisId")
                         .HasColumnType("TEXT")
@@ -5220,6 +5229,15 @@ namespace GenieSoft.Client.Data.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             Module = "depense"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000161"),
+                            Action = "supprimer",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "document_genere"
                         });
                 });
 
@@ -6985,6 +7003,15 @@ namespace GenieSoft.Client.Data.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000160"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000161"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000161"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         });
                 });

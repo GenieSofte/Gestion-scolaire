@@ -46,4 +46,15 @@ public sealed class ServiceDocumentsGeneres : ServiceApiBase, IDocumentGenereRep
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
     }
+
+    /// <summary>Supprime définitivement un document généré.</summary>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task SupprimerDocumentGenereAsync(Guid id, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Delete, $"api/documents-generes/{id}");
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
 }

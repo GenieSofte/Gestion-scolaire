@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Metadata;
 using CommunityToolkit.Mvvm.Input;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.Controls;
 
@@ -82,10 +86,14 @@ public class AppShell : TemplatedControl
 {
     /// <summary>Reprise exacte d'eleves.html:25-53 : mêmes groupes, mêmes
     /// libellés, mêmes icônes (clés de Resources/Icons.axaml), même ordre.
-    /// "Finances" est le seul item à porter un badge (:44, "47"). Déclaré en
-    /// tout premier dans la classe : les initialiseurs de champ statique
-    /// s'exécutent dans l'ordre du texte, et NavGroupsProperty ci-dessous en
-    /// a besoin déjà construit pour sa propre valeur par défaut.</summary>
+    /// "Finances" est le seul item à porter un badge (:44) — Badge=null ici
+    /// (2026-10-07, audit dédié : le "47" figé en dur a été retiré) ;
+    /// <see cref="ChargerBadgeFinancesAsync"/> le remplace par le vrai nombre
+    /// d'échéanciers en retard une fois cette instance construite, ou le
+    /// laisse absent s'il n'y en a aucun. Déclaré en tout premier dans la
+    /// classe : les initialiseurs de champ statique s'exécutent dans l'ordre
+    /// du texte, et NavGroupsProperty ci-dessous en a besoin déjà construit
+    /// pour sa propre valeur par défaut.</summary>
     private static readonly IReadOnlyList<NavGroupe> GroupesParDefaut =
     [
         new(null,
@@ -121,7 +129,7 @@ public class AppShell : TemplatedControl
         ]),
         new("Administration",
         [
-            new("finances", "Finances", "IconWallet", Badge: "47"),
+            new("finances", "Finances", "IconWallet"),
             new("documents", "Documents", "IconFileText"),
             new("statistiques", "Statistiques", "IconBarChart"),
         ]),
@@ -238,7 +246,38 @@ public class AppShell : TemplatedControl
         });
 
         EtatSynchronisation.Changed += SurEtatSynchronisationChange;
+
+        _ = ChargerBadgeFinancesAsync();
     }
+
+    /// <summary>Calcule le vrai badge de "Finances" (2026-10-07, audit dédié) : le
+    /// nombre d'échéanciers en retard (solde restant, échéance dépassée) — remplace
+    /// le "47" figé en dur qui s'affichait jusqu'ici quel que soit l'état réel des
+    /// finances. Résolution DI tolérante : AppShell est parfois construit hors
+    /// contexte applicatif complet (galerie de démonstration) ou hors ligne sans
+    /// établissement encore configuré ; toute erreur ici doit seulement laisser le
+    /// badge absent, jamais faire planter l'écran qui l'héberge.</summary>
+    private async Task ChargerBadgeFinancesAsync()
+    {
+        try
+        {
+            var repository = ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>();
+            var echeanciers = await repository.ObtenirEcheanciersAsync(CancellationToken.None);
+            var maintenant = DateTime.UtcNow;
+            var enRetard = echeanciers.Count(e => e.Solde > 0 && e.Echeance is { } echeance && echeance < maintenant);
+
+            if (enRetard > 0) AppliquerBadgeFinances(enRetard.ToString());
+        }
+        catch
+        {
+            // Badge décoratif seulement : jamais bloquant pour l'écran hôte.
+        }
+    }
+
+    private void AppliquerBadgeFinances(string badge) =>
+        NavGroups = NavGroups
+            .Select(g => new NavGroupe(g.Libelle, g.Elements.Select(e => e.Cle == "finances" ? e with { Badge = badge } : e).ToList()))
+            .ToList();
 
     /// <summary>Désabonnement obligatoire : une nouvelle instance d'AppShell
     /// est créée à chaque navigation (voir le commentaire de tête de la

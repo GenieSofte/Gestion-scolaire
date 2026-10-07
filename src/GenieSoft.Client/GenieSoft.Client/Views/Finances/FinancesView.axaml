@@ -21,7 +21,17 @@
        segmented control de statut à 4 positions (remplace le chip binaire),
        filtre de classe dédié, 2 nouvelles cartes de stats, nouvel onglet
        "Dépenses" (facture d'eau, d'électricité, travaux…) avec sa propre
-       recherche/filtre/pagination/export. -->
+       recherche/filtre/pagination/export.
+
+       Second audit du même jour (retour utilisateur direct sur cette
+       écriture) : page sortie de ContentMax (même raisonnement que
+       ElevesListeView — un écran à données denses profite de tout l'écran
+       plutôt que de laisser des bandes mortes à gauche/droite sur un grand
+       moniteur), ScrollViewer racine désormais défilable horizontalement
+       (plutôt que de clipper silencieusement le tableau sur un petit
+       écran), cartes de stats posées dans un WrapPanel (StatCardW,
+       Dimensions.axaml) au lieu de deux Grid à 3 colonnes fixes — elles
+       s'empilent proprement sur une fenêtre étroite au lieu de s'écraser. -->
   <UserControl.DataContext>
     <vm:FinancesViewModel />
   </UserControl.DataContext>
@@ -65,8 +75,8 @@
     </Style>
   </UserControl.Styles>
 
-  <ScrollViewer>
-    <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
+  <ScrollViewer HorizontalScrollBarVisibility="Auto">
+    <Border>
       <Border.Padding>
         <Binding RelativeSource="{RelativeSource Self}"
                  Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
@@ -112,14 +122,17 @@
         </controls:PageHeader>
 
         <!-- .stat-grid : 5 cartes réelles (FinancesViewModel.RecalculerStats), 2 nouvelles
-             depuis le 2026-10-07 (audit dédié) : "Dépenses" et "Solde net". Rangée 2 à 3
-             colonnes (3e vide) pour garder la même largeur de carte que la rangée 1. -->
-        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}">
-          <Grid.Margin>
+             depuis le 2026-10-07 (audit dédié) : "Dépenses" et "Solde net". WrapPanel plutôt
+             que Grid à colonnes fixes (second audit du même jour, retour utilisateur direct) :
+             chaque carte garde sa largeur propre (StatCardW) et la rangée s'empile sur une
+             fenêtre étroite au lieu de s'écraser — même idiome que ParametresView
+             (.cycle-toggle-row, ItemSpacing/LineSpacing posés directement sur l'instance). -->
+        <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space4}" LineSpacing="{DynamicResource Space4}">
+          <WrapPanel.Margin>
             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space6" />
-          </Grid.Margin>
+          </WrapPanel.Margin>
 
-          <controls:StatCard Grid.Column="0"
+          <controls:StatCard Width="{DynamicResource StatCardW}"
                               Classes="attention"
                               Foreground="{DynamicResource HoneyInkBrush}"
                               Label="Paiements en retard"
@@ -128,35 +141,29 @@
                               Delta="{Binding TexteEnRetardDelta}"
                               DeltaVariante="honey" />
 
-          <controls:StatCard Grid.Column="1"
+          <controls:StatCard Width="{DynamicResource StatCardW}"
                               Label="Encaissé"
                               Icon="{DynamicResource IconCloudCheck}"
                               Valeur="{Binding TexteEncaisseStat}"
                               Delta="{Binding TexteEncaisseDelta}" />
 
-          <controls:StatCard Grid.Column="2"
+          <controls:StatCard Width="{DynamicResource StatCardW}"
                               Label="Reçus émis"
                               Icon="{DynamicResource IconFileText}"
                               Valeur="{Binding TexteRecusStat}" />
-        </Grid>
 
-        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}">
-          <Grid.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
-          </Grid.Margin>
-
-          <controls:StatCard Grid.Column="0"
+          <controls:StatCard Width="{DynamicResource StatCardW}"
                               Label="Dépenses"
                               Icon="{DynamicResource IconWallet}"
                               Valeur="{Binding TexteDepensesStat}"
                               Delta="{Binding TexteDepensesDelta}" />
 
-          <controls:StatCard Grid.Column="1"
+          <controls:StatCard Width="{DynamicResource StatCardW}"
                               Label="Solde net"
                               Icon="{DynamicResource IconCloudCheck}"
                               Valeur="{Binding TexteSoldeNetStat}"
                               Delta="{Binding TexteSoldeNetDelta}" />
-        </Grid>
+        </WrapPanel>
 
         <!-- Segmented control d'onglets (2026-10-07, audit dédié). -->
         <StackPanel Orientation="Horizontal" Spacing="1">
@@ -389,12 +396,16 @@
                           <TextBlock Classes="truncate" Text="{Binding Classe}" />
                         </Border>
 
-                        <Border Grid.Column="3" VerticalAlignment="Center">
-                          <Border.Padding>
+                        <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                          <StackPanel.Margin>
                             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                          </Border.Padding>
+                          </StackPanel.Margin>
                           <TextBlock Classes="truncate" Text="{Binding PayeDuLibelle}" />
-                        </Border>
+                          <!-- Indicateur de réduction (2026-10-07, audit dédié) : visible seulement
+                               si une bourse/remise a été accordée — voir AssignerFraisViewModel. -->
+                          <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" Text="{Binding ReductionLibelle}"
+                                     IsVisible="{Binding ARecuUneReduction}" ToolTip.Tip="Réduction déjà déduite du montant dû" />
+                        </StackPanel>
 
                         <Border Grid.Column="4" VerticalAlignment="Center">
                           <Border.Padding>

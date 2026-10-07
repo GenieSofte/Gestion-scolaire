@@ -295,7 +295,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         AucuneSituationFinanciere = echeanciersEleve.Count == 0;
         if (AucuneSituationFinanciere) return;
 
-        var totalDu = echeanciersEleve.Sum(e => e.MontantTotal);
+        var totalDu = echeanciersEleve.Sum(e => e.MontantTotal - e.MontantReduction);
         var totalPaye = echeanciersEleve.Sum(e => e.MontantPaye);
         var solde = Math.Max(0m, totalDu - totalPaye);
         var nombreSoldes = echeanciersEleve.Count(e => e.Solde <= 0);
@@ -524,7 +524,9 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         {
             var echeancier = echeanciersTries[i];
             var libelle = $"Versement {i + 1} sur {echeanciersTries.Count}";
-            var montant = $"{FormaterFcfa(echeancier.MontantTotal)} FCFA";
+            var montant = echeancier.MontantReduction > 0
+                ? $"{FormaterFcfa(echeancier.MontantTotal - echeancier.MontantReduction)} FCFA (réduction de {FormaterFcfa(echeancier.MontantReduction)} FCFA appliquée)"
+                : $"{FormaterFcfa(echeancier.MontantTotal)} FCFA";
 
             if (echeancier.Solde <= 0)
             {

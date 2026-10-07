@@ -189,6 +189,27 @@
         </controls:Field>
       </Grid>
 
+      <!-- Réduction de frais (2026-10-07, audit dédié) : trace une bourse/remise
+           accordée à l'élève au moment où le frais est assigné, avec motif
+           obligatoire — jamais une simple baisse silencieuse du montant brut. -->
+      <CheckBox IsChecked="{Binding AppliquerReduction}" Content="Accorder une réduction (bourse, remise familiale…)">
+        <CheckBox.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+        </CheckBox.Margin>
+      </CheckBox>
+
+      <Grid IsVisible="{Binding AppliquerReduction}" ColumnDefinitions="1*,1*" ColumnSpacing="{DynamicResource Space4}">
+        <Grid.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </Grid.Margin>
+        <controls:Field Grid.Column="0" Label="Montant de la réduction (FCFA)" Error="{Binding ErreurReduction}" IsRequired="True">
+          <NumericUpDown Value="{Binding MontantReduction}" Minimum="0" Maximum="9999999999.99" Increment="1000" FormatString="0" HorizontalAlignment="Stretch" />
+        </controls:Field>
+        <controls:Field Grid.Column="1" Label="Motif" IsRequired="True">
+          <TextBox Text="{Binding MotifReduction}" MaxLength="250" PlaceholderText="Ex. Bourse au mérite" />
+        </controls:Field>
+      </Grid>
+
       <controls:Banner Classes="danger"
                         IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
                         Icon="{DynamicResource IconAlertCircle}"

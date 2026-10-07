@@ -127,4 +127,59 @@ public class EcheancierTests
         var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 9_999_999_999.99m, null);
         Assert.Equal(9_999_999_999.99m, echeancier.MontantTotal);
     }
+
+    [Fact]
+    public void Constructeur_applique_la_reduction_au_solde_initial_et_trim_le_motif()
+    {
+        var echeancier = new Echeancier(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, 10000m, "  Bourse au mérite  ");
+
+        Assert.Equal(50000m, echeancier.MontantTotal);
+        Assert.Equal(10000m, echeancier.MontantReduction);
+        Assert.Equal("Bourse au mérite", echeancier.MotifReduction);
+        Assert.Equal(40000m, echeancier.Solde);
+        Assert.Equal(StatutEcheancier.Actif, echeancier.Statut);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_reduction_sans_motif()
+    {
+        Assert.Throws<DomainException>(() => new Echeancier(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, 10000m, null));
+        Assert.Throws<DomainException>(() => new Echeancier(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, 10000m, "   "));
+    }
+
+    [Fact]
+    public void Constructeur_refuse_une_reduction_negative_ou_superieure_au_montant_total()
+    {
+        Assert.Throws<DomainException>(() => new Echeancier(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, -1m, "Motif"));
+        Assert.Throws<DomainException>(() => new Echeancier(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, 50001m, "Motif"));
+    }
+
+    [Fact]
+    public void Constructeur_avec_reduction_egale_au_montant_total_passe_directement_au_statut_Solde()
+    {
+        var echeancier = new Echeancier(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, 50000m, "Bourse complète");
+
+        Assert.Equal(0m, echeancier.Solde);
+        Assert.Equal(StatutEcheancier.Solde, echeancier.Statut);
+    }
+
+    [Fact]
+    public void RetirerPaiement_recalcule_le_solde_net_de_la_reduction()
+    {
+        var echeancier = new Echeancier(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, 10000m, "Bourse");
+        echeancier.AppliquerPaiement(40000m, DateTime.UtcNow);
+
+        echeancier.RetirerPaiement(15000m, DateTime.UtcNow);
+
+        Assert.Equal(25000m, echeancier.MontantPaye);
+        Assert.Equal(15000m, echeancier.Solde);
+        Assert.Equal(StatutEcheancier.Actif, echeancier.Statut);
+    }
 }

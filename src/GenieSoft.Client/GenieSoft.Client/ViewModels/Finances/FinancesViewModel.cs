@@ -413,7 +413,8 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             var eleve = _eleves.FirstOrDefault(e => e.Id == groupe.Key);
             if (eleve is null) continue;
 
-            var totalDu = groupe.Sum(e => e.MontantTotal);
+            var totalReduction = groupe.Sum(e => e.MontantReduction);
+            var totalDu = groupe.Sum(e => e.MontantTotal) - totalReduction;
             var totalPaye = groupe.Sum(e => e.MontantPaye);
             var solde = Math.Max(0m, totalDu - totalPaye);
             var echeanceProchaine = groupe.Where(e => e.Solde > 0 && e.Echeance.HasValue).OrderBy(e => e.Echeance).FirstOrDefault()?.Echeance;
@@ -428,7 +429,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
 
             lignes.Add(new PaiementLigne(
                 eleve.Id, $"{eleve.Prenom} {eleve.Nom}", CalculerInitiales(eleve.Prenom, eleve.Nom), eleve.NumeroMatricule,
-                classe?.Nom ?? "—", totalDu, totalPaye, solde, echeanceProchaine, dernierRecu?.Id));
+                classe?.Nom ?? "—", totalDu, totalPaye, solde, echeanceProchaine, dernierRecu?.Id, totalReduction));
         }
 
         foreach (var ligne in lignes)

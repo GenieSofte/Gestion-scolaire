@@ -26,6 +26,8 @@ public class GenererDocumentViewModelTests
             DernierDocument = requete;
             return Task.FromResult(Guid.NewGuid());
         }
+
+        public Task SupprimerDocumentGenereAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
     }
 
     [Fact]

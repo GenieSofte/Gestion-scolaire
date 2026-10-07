@@ -1,6 +1,7 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.DocumentsGeneres.Commands.CreerDocumentGenere;
+using GenieSoft.Application.DocumentsGeneres.Commands.SupprimerDocumentGenere;
 using GenieSoft.Application.DocumentsGeneres.Queries.ObtenirDocumentsGeneres;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -46,6 +47,18 @@ public sealed class DocumentsGeneresController : ControllerBase
             _utilisateurCourant.EtablissementId!.Value, requete.EleveId, requete.TypeDocument, _utilisateurCourant.UtilisateurId!.Value);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
+    }
+
+    /// <summary>Supprime définitivement un document généré (attestation/certificat/carte scolaire). Retourne 404
+    /// si le document n'existe pas dans l'établissement courant.</summary>
+    /// <param name="id">Identifiant du document généré à supprimer.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpDelete("{id:guid}")]
+    [RequierPermission("document_genere.supprimer")]
+    public async Task<IActionResult> Supprimer(Guid id, CancellationToken ct)
+    {
+        await _mediateur.Send(new SupprimerDocumentGenereCommand(_utilisateurCourant.EtablissementId!.Value, id), ct);
+        return NoContent();
     }
 }
 

@@ -5885,3 +5885,136 @@ verts (compteur 5→6, confirmé ; le 6ᵉ test de concurrence non ré-exécuté
 montré 27 échecs, tous `SynchronisationBoutEnBoutTests` par timeout Testcontainers/Docker
 (environnemental, aucun rapport avec ce chantier, 155 autres tests verts).
 
+## 67. Finances : réduction de frais sur échéancier, badge sidebar dynamique, layout responsive, bug latent du pont SQLite trouvé sur les 6 tables Finances (2026-10-07)
+
+**Demande** : même audit équipe pluridisciplinaire que les §64/§65/§66, sur l'écran principal du
+module Finances déjà audité au §66 — en plus des manques déjà corrigés là (pagination, filtre,
+onglet Dépenses), trois nouveaux points soulevés par l'utilisateur : (1) le tableau Paiements était
+trop étroit avec de l'espace perdu à gauche/droite, l'écran doit occuper tout l'espace disponible et
+s'adapter aux petits comme aux grands écrans ; (2) le badge "47" sur l'item de navigation "Finances"
+de la sidebar est figé en dur, il doit être dynamique ; (3) certaines écoles accordent des réductions
+de frais à certains élèves — où doit se gérer cette réduction ("Assigner des frais" ou "Enregistrer
+un paiement") ?
+
+**Constat** :
+- `FinancesView.axaml` centrait son contenu dans un conteneur `MaxWidth="{DynamicResource ContentMax}"`
+  avec deux grilles de cartes à colonnes fixes — même symptôme déjà résolu sur `ElevesListeView`
+  (2026-09-19) et sur `ParametresView` (`.cycle-toggle-row`), jamais appliqué ici.
+- `AppShell.cs` : `new("finances", "Finances", "IconWallet", Badge: "47")` — chaîne littérale, aucune
+  donnée réelle derrière.
+- Aucune notion de réduction/remise nulle part dans `Echeancier`/`CreerEcheancierCommand` ni dans les
+  calculs de synthèse financière (`SyntheseFinanciereCalculateur`, dupliqué côté client dans
+  `ServicePaiementsLocal`) — vérifié par recherche exhaustive.
+
+**Décision d'équipe** : réduction tracée sur l'échéancier (à l'assignation des frais), pas sur le
+paiement — `MontantReduction`/`MotifReduction` sur `Echeancier`, motif obligatoire si réduction > 0,
+même convention que `MotifAnnulation` sur `Depense`/`Recu`. Badge Finances calculé dynamiquement
+(nombre d'échéanciers en retard, résolu via `ConteneurApplication.Fournisseur` dans le constructeur
+d'`AppShell`, fire-and-forget, purement décoratif — jamais bloquant si la résolution échoue). Layout :
+sortie de `ContentMax` (même pattern qu'`ElevesListeView`), `WrapPanel` pour les cartes de stats (même
+pattern que `ParametresView`), `ScrollViewer.HorizontalScrollBarVisibility="Auto"` comme filet pour
+les petits écrans plutôt qu'un rognage silencieux.
+
+**Construit** :
+- Domain : `Echeancier` — `MontantReduction`/`MotifReduction` (constructeur validé), `Solde`/`Statut`
+  nets de la réduction, `RetirerPaiement` recalculé.
+- Application : `CreerEcheancierCommand`/`Validator`/`Handler`, `EcheancierDto`/`ObtenirEcheanciersHandler`
+  étendus ; `SyntheseFinanciereCalculateur.Calculer` corrigé (`totalDu` net de la réduction) — même
+  correctif dupliqué côté client dans `ServicePaiementsLocal` (parité hors-ligne).
+- Api/Persistence.Commun : `EcheanciersController`/`EcheancierConfiguration` étendus (colonnes
+  `montant_reduction`/`motif_reduction`), migration EF générée des deux côtés (`AjoutReductionEcheancier`,
+  Postgres et SQLite).
+- Client : `ServiceEcheanciers`/`ServiceEcheanciersLocal` étendus ; `AssignerFraisViewModel` — case
+  "Accorder une réduction" + champs Montant/Motif + validation ; `ElevesFicheViewModel`/`CalculsPortail`
+  (affichage du montant net + annotation de réduction sur les versements, portails élève/parent) ;
+  `PaiementLigne`/`FinancesViewModel` (indicateur de réduction inline) ; `AppShell` (badge dynamique,
+  `Badge=null` par défaut) ; `Dimensions.axaml` (`StatCardW`) ; `FinancesView.axaml` (sortie de
+  `ContentMax`, `WrapPanel` de cartes, `ScrollViewer` auto).
+- **Bug latent du pont SQLite découvert en construisant la migration** : `mode_paiement`/`type_frais`/
+  `periode_frais`/`echeancier`/`paiement`/`recu` sont créées exclusivement par le `Up()` d'`InitialCreate`,
+  jamais par une étape de `MigrationsLocales` — invisible tant qu'aucune migration postérieure ne les
+  touchait, démasqué par `AjoutReductionEcheancier` (première à altérer `echeancier`) : "no such table:
+  echeancier" sur toute base réellement ancienne. `MigrationsLocales.Etape9` rattrape les 6 tables via
+  `CreerTableSiAbsente` ; `echeancier` seule reçoit un filtrage de colonnes (`RetirerColonnesDeReduction`,
+  retire `montant_reduction`/`motif_reduction` du `CREATE TABLE` généré) pour laisser `Migrate()` les
+  poser ensuite normalement sans collision ("duplicate column name").
+
+**Tests** : `EcheancierTests` (+5), `CreerEcheancierHandlerTests` (+1), `AssignerFraisViewModelTests`
+(+4) — tous verts (17/17, 14/14, 70/70 sur le périmètre Finances/AssignerFrais/portails/Recu).
+`MigrationsLocalesTests` (+1, rattrapage des 6 tables) : 19/19 vert. `GenieSoftLocalDbContextMigrationTests`
+(compteur `__EFMigrationsHistory` 6→7) : les 5 tests rapides verts, le test de concurrence non
+ré-exécuté — même raisonnement qu'aux chantiers précédents.
+
+## 68. Audit dédié à l'interface principale du module Documents : pagination, suppression des documents générés, gestion d'erreur et messages de succès sur le téléchargement, bug latent du pont SQLite trouvé sur `permission`/`role_permission` (2026-10-07)
+
+**Demande** : même audit équipe pluridisciplinaire que les §64/§65/§66, sur l'écran principal du
+module Documents (liste de tout document) — citer tout ce qui n'est pas dynamique/fonctionnel
+(boutons, champs, filtres, liste), recommandation puis implémentation. Exigences inchangées :
+hors-ligne, validation rigoureuse, gestion d'erreur et messages de succès/échec personnalisés par
+action, responsive.
+
+**Constat** : contrairement aux audits précédents, cet écran (réécrit le 2026-09-20) s'est révélé
+déjà largement fonctionnel — aucun bouton no-op, aucune donnée en dur, recherche/filtre/tri réels,
+layout déjà responsive (mêmes ressources dynamiques que Finances). Manques réels identifiés :
+- Aucune pagination — toute la liste (reçus + bulletins + documents générés) rendue en un bloc.
+- Aucun `try/catch` sur les deux actions "Télécharger" (ligne et sélection groupée) : une erreur
+  d'écriture disque (disque plein, permission refusée) n'était ni interceptée ni montrée à
+  l'utilisateur.
+- Aucun message de succès après génération ou téléchargement — confirmé transversal à toute
+  l'application (aucune infrastructure de toast/notification n'existe nulle part), pas spécifique à
+  cet écran.
+- Actions "Éditer"/"Supprimer"/"Partager" absentes des lignes sans justification écrite, contrairement
+  à l'absence d'impression qui elle est documentée en commentaire.
+
+**Décision d'équipe** : pagination réelle 20/page (`Lignes` complet + `LignesAffichees` paginé, même
+convention que Finances/Utilisateurs/Enseignants). Pas d'"Éditer"/"Supprimer" pour Reçus/Bulletins :
+cet écran est une vue de consultation agrégée au-dessus de données dont la source de vérité vit
+ailleurs (Finances pour les reçus, Notes pour les bulletins) — y ajouter une suppression créerait un
+second chemin de modification pour des pièces qui doivent rester traçables. Seuls les "documents
+générés" (attestations/certificats/cartes scolaires, qui n'existent nulle part ailleurs) reçoivent un
+vrai bouton "Supprimer" avec confirmation (suppression physique, pas de motif à conserver puisque
+rien ne le lit ensuite — contrairement à `Recu.Annuler`/`Depense.Annuler`, ces documents n'ont pas de
+valeur comptable). Messages de succès/échec réutilisent le mécanisme déjà établi (`MessageConfirmation`
++ `controls:Banner`, même patron que Matières/Enseignants/Stages, §53) plutôt que d'inventer un
+système de toast global — hors périmètre de cet audit. Après "Générer un document", rechargement
+complet de l'écran (pas seulement `_documentsGeneres`) pour éviter un cache élèves/reçus/bulletins
+périmé.
+
+**Construit** :
+- Domain : `IDocumentGenereRepository.Supprimer` (nouveau membre).
+- Infrastructure/Client.Data : `EfDocumentGenereRepository.Supprimer`/`LocalDocumentGenereRepository.Supprimer`.
+- Application : `SupprimerDocumentGenereCommand`/`Handler`/`Validator` (même patron que
+  `ArchiverMatiere` : 404 `RessourceReferenceeIntrouvableException` si le document n'appartient pas à
+  l'établissement).
+- Api : `DELETE /api/documents-generes/{id}`, nouvelle permission `document_genere.supprimer`
+  (`PermissionConfiguration`/`RolePermissionConfiguration`, accordée à Administrateur), migration EF
+  générée **des deux côtés** (`AjoutPermissionSupprimerDocumentGenere`, Postgres et SQLite).
+- Client : `IDocumentGenereRepository.SupprimerDocumentGenereAsync` (+ implémentations HTTP et SQLite
+  locale) ; `DocumentsViewModel` : pagination (`LignesAffichees`/`PageActuelle`/`NombreDePages`/
+  `TexteAffichage`), `SupprimerCommand` (confirmation via `ServiceModal.ConfirmerAsync`, même patron
+  que `MatieresListeViewModel.ArchiverAsync`), `MessageConfirmation`/`MessageErreurAction`,
+  `GenererDocumentAsync` rechargeant tout l'écran. `DocumentsView.axaml` : bannières succès/échec,
+  bouton "Supprimer" (visible uniquement pour les documents générés, même garde qu'`EstTelechargeable`),
+  bloc de pagination (identique à Finances). `DocumentsView.axaml.cs` : `try/catch` sur les deux
+  actions "Télécharger", message d'erreur personnalisé par cause, message de succès après écriture
+  réussie (l'annulation du sélecteur de fichiers par l'utilisateur reste silencieuse, pas une erreur).
+- **Bug latent du pont SQLite trouvé en écrivant la migration** (même famille que le bug §67 sur
+  Finances, pas corrigé à l'époque car hors périmètre de cet audit-ci) : `permission`/`role_permission`
+  sont elles aussi créées exclusivement par le `Up()` d'`InitialCreate` (`HasData`), jamais par une
+  étape de `MigrationsLocales` — deux migrations antérieures à celle-ci (`AjoutPermissionsArchiverTypeEtPeriodeFrais`,
+  `AjoutPermissionArchiverModePaiement`) y ajoutaient déjà des lignes sans qu'aucun test ne l'ait
+  détecté. `MigrationsLocales.Etape10` les rattrape désormais via `CreerTableSiAbsente` (vides — les
+  ~160 permissions/role_permissions d'origine ne sont pas rejouées, par conception de cette fonction —
+  le prochain cycle de synchro en arrière-plan les repeuple, `Permission`/`RolePermission` portant
+  `ConfigurerColonnesSynchronisation()` comme le reste du modèle).
+
+**Tests** : `SupprimerDocumentGenereHandlerTests` (nouveau, 2) ; `DocumentsViewModelTests` (+2 :
+suppression avec confirmation, pagination 25 documents → 2 pages) ; `DocumentsGeneresControllerTests`
+(+2 : suppression réelle via Postgres, 404 sur un document inexistant) ; `MigrationsLocalesTests`
+(+1 : `permission`/`role_permission` rattrapées par Etape10) ; `GenieSoftLocalDbContextMigrationTests`
+(compteur `__EFMigrationsHistory` 7→8, confirmé sur les 5 tests rapides, le test de concurrence non
+ré-exécuté — même raisonnement qu'aux §64/§65/§66). Tout vert : `Application.Tests` 6/6 (périmètre
+Documents), `Client.Tests` 10/10 (périmètre Documents), `Client.Data.Tests` 20/20
+(`MigrationsLocalesTests`) + 5/5 (`GenieSoftLocalDbContextMigrationTests`, hors test de concurrence),
+`Api.Tests` 5/5 (`DocumentsGeneresControllerTests`, Postgres réel via Testcontainers).
+

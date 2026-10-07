@@ -42,7 +42,9 @@ public sealed class CreerEcheancierHandler : IRequestHandler<CreerEcheancierComm
         if (periodeFrais.EstSupprime)
             throw new ErreurValidationException([$"« {periodeFrais.Libelle} » a été archivée et ne peut plus être utilisée."]);
 
-        var echeancier = new Echeancier(request.EtablissementId, request.EleveId, request.TypeFraisId, request.PeriodeFraisId, request.MontantTotal, request.Echeance);
+        var echeancier = new Echeancier(
+            request.EtablissementId, request.EleveId, request.TypeFraisId, request.PeriodeFraisId, request.MontantTotal, request.Echeance,
+            request.MontantReduction, request.MotifReduction);
 
         _echeanciers.Ajouter(echeancier);
         await _uow.EnregistrerAsync(ct);

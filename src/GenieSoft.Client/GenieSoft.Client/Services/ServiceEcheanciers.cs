@@ -24,10 +24,15 @@ public enum StatutEcheancierApi
 /// <summary>Un échéancier tel que renvoyé par GET /api/echeanciers.</summary>
 public sealed record EcheancierApiDto(
     Guid Id, Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance,
-    decimal MontantPaye, decimal Solde, StatutEcheancierApi Statut);
+    decimal MontantPaye, decimal Solde, StatutEcheancierApi Statut,
+    decimal MontantReduction = 0m, string? MotifReduction = null);
 
-/// <summary>Corps de la requête POST /api/echeanciers.</summary>
-public sealed record CreerEcheancierApiRequest(Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance);
+/// <summary>Corps de la requête POST /api/echeanciers. MontantReduction/MotifReduction
+/// (2026-10-07, audit dédié) : trace une remise (bourse, réduction familiale…) au moment
+/// même où le frais est assigné, plutôt que de la confondre avec le montant brut.</summary>
+public sealed record CreerEcheancierApiRequest(
+    Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance,
+    decimal MontantReduction = 0m, string? MotifReduction = null);
 
 /// <summary>Appelle les endpoints de gestion des échéanciers de l'Api GénieSoft.</summary>
 public sealed class ServiceEcheanciers : ServiceApiBase, IEcheancierRepository

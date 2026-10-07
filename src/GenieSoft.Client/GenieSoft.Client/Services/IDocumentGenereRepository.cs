@@ -13,4 +13,5 @@ public interface IDocumentGenereRepository
 {
     Task<IReadOnlyList<DocumentGenereApiDto>> ObtenirDocumentsGeneresAsync(CancellationToken ct);
     Task<Guid> CreerDocumentGenereAsync(CreerDocumentGenereApiRequest requete, CancellationToken ct);
+    Task SupprimerDocumentGenereAsync(Guid id, CancellationToken ct);
 }

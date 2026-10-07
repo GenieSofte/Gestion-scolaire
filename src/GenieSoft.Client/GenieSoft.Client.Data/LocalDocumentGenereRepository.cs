@@ -18,4 +18,6 @@ public sealed class LocalDocumentGenereRepository : IDocumentGenereRepository
         await _contexte.DocumentsGeneres.Where(d => d.EtablissementId == etablissementId).ToListAsync(ct);
 
     public void Ajouter(DocumentGenere document) => _contexte.DocumentsGeneres.Add(document);
+
+    public void Supprimer(DocumentGenere document) => _contexte.DocumentsGeneres.Remove(document);
 }

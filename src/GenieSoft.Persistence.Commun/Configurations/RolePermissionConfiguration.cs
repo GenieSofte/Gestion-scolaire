@@ -186,7 +186,8 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             PermissionConfiguration.IdCategorieDepenseArchiver,
             PermissionConfiguration.IdDepenseConsulter,
             PermissionConfiguration.IdDepenseCreer,
-            PermissionConfiguration.IdDepenseAnnuler
+            PermissionConfiguration.IdDepenseAnnuler,
+            PermissionConfiguration.IdDocumentGenereSupprimer
         };
 
         builder.HasData(permissionIds.Select((permissionId, index) => new

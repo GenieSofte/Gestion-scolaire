@@ -253,6 +253,87 @@ public class AssignerFraisViewModelTests
         Assert.Equal(60000m, echeanciers.DernierEcheancier.MontantTotal);
     }
 
+    /// <summary>Second audit du même jour (retour utilisateur direct) : une réduction
+    /// (bourse, remise familiale…) cochée avec un montant et un motif valides doit être
+    /// transmise avec l'échéancier.</summary>
+    [Fact]
+    public async Task AssignerAsync_transmet_la_reduction_quand_elle_est_appliquee()
+    {
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var echeanciers = new FakeEcheancierRepository();
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers)
+        {
+            Montant = 60000m,
+            AppliquerReduction = true,
+            MontantReduction = 15000m,
+            MotifReduction = "Bourse au mérite",
+        };
+
+        await vm.AssignerCommand.ExecuteAsync(null);
+
+        Assert.NotNull(echeanciers.DernierEcheancier);
+        Assert.Equal(15000m, echeanciers.DernierEcheancier!.MontantReduction);
+        Assert.Equal("Bourse au mérite", echeanciers.DernierEcheancier.MotifReduction);
+    }
+
+    [Fact]
+    public async Task AssignerAsync_refuse_une_reduction_sans_motif()
+    {
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var echeanciers = new FakeEcheancierRepository();
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers)
+        {
+            Montant = 60000m,
+            AppliquerReduction = true,
+            MontantReduction = 15000m,
+        };
+
+        await vm.AssignerCommand.ExecuteAsync(null);
+
+        Assert.NotNull(vm.ErreurReduction);
+        Assert.Null(echeanciers.DernierEcheancier);
+    }
+
+    [Fact]
+    public async Task AssignerAsync_refuse_une_reduction_superieure_au_montant()
+    {
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var echeanciers = new FakeEcheancierRepository();
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers)
+        {
+            Montant = 60000m,
+            AppliquerReduction = true,
+            MontantReduction = 70000m,
+            MotifReduction = "Bourse",
+        };
+
+        await vm.AssignerCommand.ExecuteAsync(null);
+
+        Assert.NotNull(vm.ErreurReduction);
+        Assert.Null(echeanciers.DernierEcheancier);
+    }
+
+    /// <summary>Décocher la case doit redonner un formulaire propre (pas de résidu
+    /// de saisie envoyé par erreur si l'utilisateur recoche puis valide sans ressaisir).</summary>
+    [Fact]
+    public void OnAppliquerReductionChanged_decocher_efface_les_champs_de_reduction()
+    {
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository())
+        {
+            AppliquerReduction = true,
+            MontantReduction = 15000m,
+            MotifReduction = "Bourse",
+        };
+
+        vm.AppliquerReduction = false;
+
+        Assert.Null(vm.MontantReduction);
+        Assert.Equal(string.Empty, vm.MotifReduction);
+    }
+
     [Fact]
     public async Task AssignerAsync_catche_DomainException()
     {

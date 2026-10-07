@@ -20,6 +20,8 @@ public sealed class EcheancierConfiguration : IEntityTypeConfiguration<Echeancie
         builder.Property(e => e.MontantPaye).HasColumnName("montant_paye").HasColumnType("decimal(12,2)").IsRequired();
         builder.Property(e => e.Solde).HasColumnName("solde").HasColumnType("decimal(12,2)").IsRequired();
         builder.Property(e => e.Statut).HasColumnName("statut").HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(e => e.MontantReduction).HasColumnName("montant_reduction").HasColumnType("decimal(12,2)").IsRequired();
+        builder.Property(e => e.MotifReduction).HasColumnName("motif_reduction").HasMaxLength(250);
         builder.Property(e => e.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(e => e.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();

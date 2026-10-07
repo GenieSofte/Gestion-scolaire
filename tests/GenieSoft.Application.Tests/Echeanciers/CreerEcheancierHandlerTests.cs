@@ -89,4 +89,28 @@ public class CreerEcheancierHandlerTests
 
         await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(commande, CancellationToken.None));
     }
+
+    /// <summary>Second audit du même jour (retour utilisateur direct) : une réduction (bourse,
+    /// remise familiale…) saisie dans "Assigner des frais" doit créer l'échéancier avec un solde
+    /// déjà net, et conserver le montant brut + le motif pour la traçabilité.</summary>
+    [Fact]
+    public async Task Handle_cree_un_echeancier_avec_reduction_et_solde_net()
+    {
+        var (echeanciers, eleves, typesFrais, periodesFrais, uow, handler) = CreerHandler();
+        var etablissementId = Guid.NewGuid();
+        eleves.Setup(e => e.ObtenirParIdAsync(It.IsAny<Guid>(), etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Eleve(etablissementId, "MAT-004", "Zeinab", "Garba", new DateTime(2012, 1, 1, 0, 0, 0, DateTimeKind.Utc), Guid.NewGuid()));
+        typesFrais.Setup(t => t.ObtenirParIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TypeFrais("Scolarité", null, true, true, null, true, null));
+        periodesFrais.Setup(p => p.ObtenirParIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PeriodeFrais("ANNUEL", "Annuel", true, null));
+
+        var commande = new CreerEcheancierCommand(
+            etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null, 10000m, "Bourse au mérite");
+        var id = await handler.Handle(commande, CancellationToken.None);
+
+        echeanciers.Verify(r => r.Ajouter(It.Is<Echeancier>(e =>
+            e.Id == id && e.MontantTotal == 50000m && e.MontantReduction == 10000m && e.MotifReduction == "Bourse au mérite" && e.Solde == 40000m)), Times.Once);
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

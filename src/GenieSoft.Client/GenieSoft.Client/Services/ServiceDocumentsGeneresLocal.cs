@@ -37,4 +37,15 @@ public sealed class ServiceDocumentsGeneresLocal : IDocumentGenereRepository
 
         return document.Id;
     }
+
+    public async Task SupprimerDocumentGenereAsync(Guid id, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalDocumentGenereRepository(contexte);
+        var document = await repository.ObtenirParIdAsync(id, ConfigurationClient.Actuelle.EtablissementId, ct);
+        if (document is null) return;
+
+        repository.Supprimer(document);
+        await contexte.SaveChangesAsync(ct);
+    }
 }
