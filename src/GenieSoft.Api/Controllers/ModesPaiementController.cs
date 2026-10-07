@@ -1,5 +1,6 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.ModesPaiement.Commands.ArchiverModePaiement;
 using GenieSoft.Application.ModesPaiement.Commands.CreerModePaiement;
 using GenieSoft.Application.ModesPaiement.Queries.ObtenirModesPaiement;
 using MediatR;
@@ -44,6 +45,19 @@ public sealed class ModesPaiementController : ControllerBase
         var commande = new CreerModePaiementCommand(requete.Code, requete.Libelle, Systeme: false, _utilisateurCourant.EtablissementId!.Value);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
+    }
+
+    /// <summary>Archive (supprime logiquement) un mode de paiement personnalisé de l'établissement
+    /// courant. Un mode système ne peut pas être archivé. Requiert la permission "mode_paiement.archiver".</summary>
+    /// <param name="id">Identifiant du mode de paiement à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpDelete("{id:guid}")]
+    [RequierPermission("mode_paiement.archiver")]
+    public async Task<IActionResult> Archiver(Guid id, CancellationToken ct)
+    {
+        var commande = new ArchiverModePaiementCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
     }
 }
 

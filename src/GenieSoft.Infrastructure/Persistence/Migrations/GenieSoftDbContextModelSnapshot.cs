@@ -5020,6 +5020,33 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             Module = "stage"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000152"),
+                            Action = "archiver",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "type_frais"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000153"),
+                            Action = "archiver",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "periode_frais"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000154"),
+                            Action = "archiver",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "mode_paiement"
                         });
                 });
 
@@ -6704,6 +6731,33 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000151"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000152"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000152"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000153"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000153"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000154"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000154"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         });
                 });

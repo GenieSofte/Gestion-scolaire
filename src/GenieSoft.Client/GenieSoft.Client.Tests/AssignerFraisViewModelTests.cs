@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
+using GenieSoft.Domain.Exceptions;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
@@ -11,9 +13,14 @@ namespace GenieSoft.Client.Tests;
 /// <summary>
 /// Couvre la modale "Assigner des frais" (2026-09-20) : crée un échéancier
 /// réel, avec création à la volée du type de frais et/ou de la période si
-/// aucun n'existe encore — sans quoi une installation neuve (zéro type de
-/// frais, zéro période) serait une impasse.
+/// aucun n'existe encore. Étendue le 2026-10-06 (audit équipe
+/// pluridisciplinaire dédié) : recherche d'élève (voir AssignerFraisView,
+/// hors périmètre de ces tests ViewModel-only), rejet des doublons de nom
+/// (type/période), archivage d'un type/période créé par erreur,
+/// DomainException catchée sur les 3 actions réseau, garde-fou de
+/// concurrence sur "Assigner" pendant un "Ajouter" en cours.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class AssignerFraisViewModelTests
 {
     private static readonly Guid IdEleve = Guid.NewGuid();
@@ -21,31 +28,58 @@ public class AssignerFraisViewModelTests
     private sealed class FakeTypeFraisRepository : ITypeFraisRepository
     {
         public List<CreerTypeFraisApiRequest> Creations { get; } = [];
+        public Guid? DernierIdArchive { get; private set; }
+        public Exception? EchecCreation { get; set; }
+        public Exception? EchecArchivage { get; set; }
+
         public Task<IReadOnlyList<TypeFraisApiDto>> ObtenirTypesFraisAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<TypeFraisApiDto>>([]);
+
         public Task<Guid> CreerTypeFraisAsync(CreerTypeFraisApiRequest requete, CancellationToken ct)
         {
+            if (EchecCreation is { } ex) return Task.FromException<Guid>(ex);
             Creations.Add(requete);
             return Task.FromResult(Guid.NewGuid());
+        }
+
+        public Task ArchiverTypeFraisAsync(Guid id, CancellationToken ct)
+        {
+            if (EchecArchivage is { } ex) return Task.FromException(ex);
+            DernierIdArchive = id;
+            return Task.CompletedTask;
         }
     }
 
     private sealed class FakePeriodeFraisRepository : IPeriodeFraisRepository
     {
         public List<CreerPeriodeFraisApiRequest> Creations { get; } = [];
+        public Guid? DernierIdArchive { get; private set; }
+        public Exception? EchecCreation { get; set; }
+
         public Task<IReadOnlyList<PeriodeFraisApiDto>> ObtenirPeriodesFraisAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<PeriodeFraisApiDto>>([]);
+
         public Task<Guid> CreerPeriodeFraisAsync(CreerPeriodeFraisApiRequest requete, CancellationToken ct)
         {
+            if (EchecCreation is { } ex) return Task.FromException<Guid>(ex);
             Creations.Add(requete);
             return Task.FromResult(Guid.NewGuid());
+        }
+
+        public Task ArchiverPeriodeFraisAsync(Guid id, CancellationToken ct)
+        {
+            DernierIdArchive = id;
+            return Task.CompletedTask;
         }
     }
 
     private sealed class FakeEcheancierRepository : IEcheancierRepository
     {
         public CreerEcheancierApiRequest? DernierEcheancier { get; private set; }
+        public Exception? Echec { get; set; }
         public Task<IReadOnlyList<EcheancierApiDto>> ObtenirEcheanciersAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EcheancierApiDto>>([]);
+
         public Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct)
         {
+            if (Echec is { } ex) return Task.FromException<Guid>(ex);
             DernierEcheancier = requete;
             return Task.FromResult(Guid.NewGuid());
         }
@@ -67,6 +101,78 @@ public class AssignerFraisViewModelTests
         Assert.NotNull(vm.TypeSelectionne);
         Assert.Equal("Cantine", vm.TypeSelectionne!.Nom);
         Assert.Contains(vm.TypeSelectionne, vm.TypesDisponibles);
+        Assert.Equal("Type de frais « Cantine » ajouté.", vm.MessageConfirmationType);
+    }
+
+    [Fact]
+    public async Task AjouterTypeAsync_refuse_un_nom_deja_dans_la_liste_sans_appeler_le_service()
+    {
+        var typeExistant = new TypeFraisApiDto(Guid.NewGuid(), "Cantine", null, true, true, null, false, null);
+        var types = new FakeTypeFraisRepository();
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [typeExistant], [], types, new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+
+        vm.NouveauTypeNom = "  cantine  ";
+        await vm.AjouterTypeCommand.ExecuteAsync(null);
+
+        Assert.Empty(types.Creations);
+        Assert.NotNull(vm.ErreurType);
+    }
+
+    [Fact]
+    public async Task AjouterTypeAsync_catche_DomainException()
+    {
+        var types = new FakeTypeFraisRepository { EchecCreation = new DomainException("Un type de frais nommé « Cantine » existe déjà.") };
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [], [], types, new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+
+        vm.NouveauTypeNom = "Cantine";
+        await vm.AjouterTypeCommand.ExecuteAsync(null);
+
+        Assert.Equal("Un type de frais nommé « Cantine » existe déjà.", vm.ErreurType);
+    }
+
+    [Fact]
+    public async Task ArchiverTypeAsync_retire_le_type_de_la_liste_apres_confirmation()
+    {
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Cantine", null, true, true, null, false, null);
+        var types = new FakeTypeFraisRepository();
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [], types, new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+
+        try
+        {
+            var tache = vm.ArchiverTypeCommand.ExecuteAsync(null);
+            var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
+            await modal.ConfirmerCommand.ExecuteAsync(null);
+            await tache;
+
+            Assert.Equal(type.Id, types.DernierIdArchive);
+            Assert.DoesNotContain(type, vm.TypesDisponibles);
+            Assert.Null(vm.TypeSelectionne);
+        }
+        finally
+        {
+            if (ServiceModal.Instance.ModalActif is ConfirmationViewModel m) m.AnnulerCommand.Execute(null);
+        }
+    }
+
+    [Fact]
+    public void ArchiverTypeCommand_est_desactive_pour_un_type_systeme()
+    {
+        var typeSysteme = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, Systeme: true, EtablissementId: null);
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [typeSysteme], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+
+        Assert.False(vm.ArchiverTypeCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task ConstructeurExclutLesTypesEtPeriodesArchives()
+    {
+        var typeActif = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, false, null);
+        var typeArchive = new TypeFraisApiDto(Guid.NewGuid(), "Ancien", null, true, true, null, false, null, EstArchive: true);
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [typeActif, typeArchive], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+
+        Assert.Single(vm.TypesDisponibles);
+        Assert.Equal(typeActif, vm.TypesDisponibles[0]);
+        await Task.CompletedTask;
     }
 
     [Fact]
@@ -81,6 +187,7 @@ public class AssignerFraisViewModelTests
         Assert.Single(periodes.Creations);
         Assert.Equal("TRIMESTRE_1", periodes.Creations[0].Code);
         Assert.Equal("Trimestre 1", vm.PeriodeSelectionnee!.Libelle);
+        Assert.Equal("Période « Trimestre 1 » ajoutée.", vm.MessageConfirmationPeriode);
     }
 
     [Fact]
@@ -147,6 +254,52 @@ public class AssignerFraisViewModelTests
         Assert.Equal(type.Id, echeanciers.DernierEcheancier.TypeFraisId);
         Assert.Equal(periode.Id, echeanciers.DernierEcheancier.PeriodeFraisId);
         Assert.Equal(60000m, echeanciers.DernierEcheancier.MontantTotal);
+    }
+
+    [Fact]
+    public async Task AssignerAsync_catche_DomainException()
+    {
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var echeanciers = new FakeEcheancierRepository { Echec = new DomainException("Le montant total ne peut pas dépasser 9 999 999 999,99.") };
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers)
+        {
+            Montant = 60000m,
+        };
+
+        await vm.AssignerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Le montant total ne peut pas dépasser 9 999 999 999,99.", vm.MessageErreur);
+    }
+
+    [Fact]
+    public async Task AssignerAsync_refuse_un_montant_superieur_a_la_borne_domain()
+    {
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var echeanciers = new FakeEcheancierRepository();
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers)
+        {
+            Montant = 10_000_000_000m,
+        };
+
+        await vm.AssignerCommand.ExecuteAsync(null);
+
+        Assert.NotNull(vm.ErreurMontant);
+        Assert.Null(echeanciers.DernierEcheancier);
+    }
+
+    [Fact]
+    public void AssignerCommand_est_desactive_pendant_lajout_dun_type_ou_dune_periode()
+    {
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+
+        vm.EstEnCoursAjoutType = true;
+        Assert.False(vm.AssignerCommand.CanExecute(null));
+
+        vm.EstEnCoursAjoutType = false;
+        vm.EstEnCoursAjoutPeriode = true;
+        Assert.False(vm.AssignerCommand.CanExecute(null));
     }
 
     /// <summary>Garde-fou non bloquant (2026-10-01, question de l'utilisateur

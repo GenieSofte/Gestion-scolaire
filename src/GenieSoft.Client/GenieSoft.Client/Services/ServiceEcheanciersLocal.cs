@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.Services;
 
@@ -22,9 +23,20 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
             e.Id, e.EleveId, e.TypeFraisId, e.PeriodeFraisId, e.MontantTotal, e.Echeance, e.MontantPaye, e.Solde, (StatutEcheancierApi)e.Statut)).ToList();
     }
 
+    /// <summary>Refuse désormais un type/période de frais archivé (2026-10-06, audit dédié) — même
+    /// garde-fou que CreerEcheancierHandler côté serveur, jusqu'ici absent de ce miroir hors-ligne.</summary>
     public async Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct)
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+
+        var typeFrais = await new LocalTypeFraisRepository(contexte).ObtenirParIdAsync(requete.TypeFraisId, ct);
+        if (typeFrais is not null && typeFrais.EstSupprime)
+            throw new DomainException($"« {typeFrais.Nom} » a été archivé et ne peut plus être utilisé.");
+
+        var periodeFrais = await new LocalPeriodeFraisRepository(contexte).ObtenirParIdAsync(requete.PeriodeFraisId, ct);
+        if (periodeFrais is not null && periodeFrais.EstSupprime)
+            throw new DomainException($"« {periodeFrais.Libelle} » a été archivée et ne peut plus être utilisée.");
+
         var repository = new LocalEcheancierRepository(contexte);
         var echeancier = new Echeancier(
             ConfigurationClient.Actuelle.EtablissementId, requete.EleveId, requete.TypeFraisId, requete.PeriodeFraisId,

@@ -93,9 +93,10 @@ public class GenieSoftLocalDbContextMigrationTests
             Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
             Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            // 3 = InitialCreate + AjoutCoursEtHistoriquePresence (§58) + AjoutTypeExamenAssocieNiveauClasse (§59)
+            // 5 = InitialCreate + AjoutCoursEtHistoriquePresence (§58) + AjoutTypeExamenAssocieNiveauClasse (§59)
+            // + AjoutPermissionsArchiverTypeEtPeriodeFrais (§64) + AjoutPermissionArchiverModePaiement (§65)
             // — ce nombre suit le total de migrations existantes, à remonter à chaque nouvelle migration.
-            Assert.Equal(3, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(5, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -123,7 +124,7 @@ public class GenieSoftLocalDbContextMigrationTests
 
             Assert.Null(ex);
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            Assert.Equal(3, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(5, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -194,6 +195,30 @@ public class GenieSoftLocalDbContextMigrationTests
                     "nom" TEXT NOT NULL,
                     "cycle" TEXT NOT NULL
                 );
+                CREATE TABLE "permission" (
+                    "permission_id" TEXT NOT NULL PRIMARY KEY,
+                    "module" TEXT NOT NULL,
+                    "action" TEXT NOT NULL,
+                    "portee" TEXT NULL,
+                    "date_creation" TEXT NOT NULL,
+                    "date_modification" TEXT NULL,
+                    "est_supprime" INTEGER NOT NULL DEFAULT 0,
+                    "supprime_le" TEXT NULL,
+                    "supprime_par_id" TEXT NULL,
+                    "horodatages_champs" TEXT NOT NULL
+                );
+                CREATE TABLE "role_permission" (
+                    "role_permission_id" TEXT NOT NULL PRIMARY KEY,
+                    "role_id" TEXT NOT NULL,
+                    "permission_id" TEXT NOT NULL,
+                    "etablissement_id" TEXT NULL,
+                    "date_creation" TEXT NOT NULL,
+                    "date_modification" TEXT NULL,
+                    "est_supprime" INTEGER NOT NULL DEFAULT 0,
+                    "supprime_le" TEXT NULL,
+                    "supprime_par_id" TEXT NULL,
+                    "horodatages_champs" TEXT NOT NULL
+                );
                 """);
 
             using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
@@ -222,7 +247,7 @@ public class GenieSoftLocalDbContextMigrationTests
             var ex = Record.Exception(() => GenieSoftLocalDbContext.MigrerOuCreer(contexte2));
 
             Assert.Null(ex);
-            Assert.Equal(3, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(5, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -268,7 +293,7 @@ public class GenieSoftLocalDbContextMigrationTests
                 }
 
                 Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-                Assert.Equal(3, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+                Assert.Equal(5, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
             }
             finally { Nettoyer(chemin); }
         }

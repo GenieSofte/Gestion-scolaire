@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
@@ -29,7 +30,28 @@ public sealed record EcheancierOptionLigne(Guid EcheancierId, string Libelle, de
 /// Si l'élève choisi n'a aucun échéancier au solde non nul, le formulaire de
 /// paiement s'efface au profit d'un message renvoyant vers "Assigner des
 /// frais" (menu de la ligne) — cette modale ne chaîne jamais vers une autre,
-/// même politique de simplicité que le reste de ce chantier.</summary>
+/// même politique de simplicité que le reste de ce chantier.
+///
+/// Audit équipe pluridisciplinaire dédié à cette modale (2026-10-07, RAPPORT.md) :
+/// - "Élève" : <see cref="ElevesDisponibles"/> est désormais consommé par un
+///   AutoCompleteBox (recherche nom/prénom/matricule), même composant que la
+///   modale "Assigner des frais".
+/// - "Mode de paiement" : doublons désormais rejetés (client + serveur) et
+///   une création par erreur peut être archivée sans quitter la modale (voir
+///   <see cref="ArchiverModeAsync"/>) — même lacune, même traitement que
+///   "Type de frais"/"Période" sur "Assigner des frais".
+/// - "Numéro de reçu" : jusqu'ici un compteur naïf (nombre de reçus + 1),
+///   fragile sous concurrence et carrément IGNORÉ par le chemin hors-ligne
+///   (qui générait son propre numéro, dans un format différent — le numéro
+///   affiché n'était alors jamais celui réellement enregistré). Remplacé par
+///   un format unique, identique en ligne et hors ligne, résistant aux
+///   collisions par construction (horodatage + suffixe aléatoire) — voir
+///   <see cref="GenererNumeroRecu"/>. Toujours modifiable pour les cas
+///   exceptionnels (reçu papier préimprimé), avec un bouton "Régénérer".
+/// - La commande "Enregistrer" catche désormais <see cref="DomainException"/>
+///   (manquant jusqu'ici, plantage possible hors ligne) et ne peut plus être
+///   déclenchée pendant qu'un "Ajouter"/"Archiver" mode est encore en cours.
+/// </summary>
 public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bool>
 {
     private readonly bool _eleveVerrouille;
@@ -74,6 +96,7 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
     public ObservableCollection<ModePaiementApiDto> ModesDisponibles { get; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ArchiverModeCommand))]
     public partial ModePaiementApiDto? ModeSelectionne { get; set; }
 
     [ObservableProperty]
@@ -83,7 +106,15 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
     public partial string NouveauModeLibelle { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(EnregistrerCommand))]
     public partial bool EstEnCoursAjoutMode { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(EnregistrerCommand))]
+    public partial bool EstEnCoursArchiverMode { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageConfirmationMode { get; set; }
 
     [ObservableProperty]
     public partial decimal? Montant { get; set; }
@@ -104,6 +135,7 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
     public partial string? Motif { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(EnregistrerCommand))]
     public partial bool EstEnCours { get; set; }
 
     [ObservableProperty]
@@ -113,7 +145,7 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
         EleveApiDto? eleveInitial, IReadOnlyList<EleveApiDto> elevesDisponibles,
         IReadOnlyList<EcheancierApiDto> tousLesEcheanciers,
         IReadOnlyDictionary<Guid, string> nomsTypeFrais, IReadOnlyDictionary<Guid, string> libellesPeriodeFrais,
-        IReadOnlyList<ModePaiementApiDto> modesPaiement, int nombreRecusExistants,
+        IReadOnlyList<ModePaiementApiDto> modesPaiement,
         IModePaiementRepository serviceModesPaiement, IPaiementRepository servicePaiements)
     {
         _eleveVerrouille = eleveInitial is not null;
@@ -124,12 +156,25 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
         _servicePaiements = servicePaiements;
 
         ElevesDisponibles = elevesDisponibles;
-        ModesDisponibles = new ObservableCollection<ModePaiementApiDto>(modesPaiement);
+        ModesDisponibles = new ObservableCollection<ModePaiementApiDto>(modesPaiement.Where(m => !m.EstArchive));
         ModeSelectionne = ModesDisponibles.FirstOrDefault();
-        NumeroRecu = $"REC-{DateTime.Today.Year}-{nombreRecusExistants + 1:000000}";
+        NumeroRecu = GenererNumeroRecu();
 
         EleveSelectionne = eleveInitial;
         RafraichirEcheanciers();
+    }
+
+    /// <summary>Format unique, identique en ligne et hors ligne (2026-10-07, audit dédié) :
+    /// horodatage à la seconde + 6 caractères aléatoires, résistant aux collisions par
+    /// construction (aucune réservation réseau nécessaire), contrairement à un compteur
+    /// séquentiel qui exigerait une coordination serveur impossible à garantir hors ligne.</summary>
+    private static string GenererNumeroRecu() => $"REC-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
+
+    [RelayCommand]
+    private void RegenererNumeroRecu()
+    {
+        NumeroRecu = GenererNumeroRecu();
+        ErreurNumeroRecu = null;
     }
 
     partial void OnEleveSelectionneChanged(EleveApiDto? value) => RafraichirEcheanciers();
@@ -163,6 +208,8 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
     /// convention que PaiementLigne.FormaterFcfa (ViewModels/Finances).</summary>
     private static string FormaterFcfa(decimal montant) => montant.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ");
 
+    private static string NormaliserPourComparaison(string valeur) => string.Join(' ', valeur.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+
     [RelayCommand]
     private async Task AjouterModeAsync()
     {
@@ -172,11 +219,18 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
             return;
         }
 
+        var libelle = NouveauModeLibelle.Trim();
+        if (ModesDisponibles.Any(m => NormaliserPourComparaison(m.Libelle) == NormaliserPourComparaison(libelle)))
+        {
+            ErreurMode = $"Un mode de paiement nommé « {libelle} » existe déjà — sélectionnez-le dans la liste.";
+            return;
+        }
+
         ErreurMode = null;
+        MessageConfirmationMode = null;
         EstEnCoursAjoutMode = true;
         try
         {
-            var libelle = NouveauModeLibelle.Trim();
             var code = libelle.ToUpperInvariant().Replace(' ', '_');
             var id = await _serviceModesPaiement.CreerModePaiementAsync(new CreerModePaiementApiRequest(code, libelle), CancellationToken.None);
 
@@ -184,8 +238,13 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
             ModesDisponibles.Add(nouveau);
             ModeSelectionne = nouveau;
             NouveauModeLibelle = string.Empty;
+            MessageConfirmationMode = $"Mode de paiement « {libelle} » ajouté.";
         }
         catch (AppelApiEchoueException ex)
+        {
+            ErreurMode = ex.Message;
+        }
+        catch (DomainException ex)
         {
             ErreurMode = ex.Message;
         }
@@ -199,18 +258,56 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
         }
     }
 
-    [RelayCommand]
+    /// <summary>Annule une création par erreur sans quitter la modale (2026-10-07, audit dédié) —
+    /// jusqu'ici, aucun recours n'existait pour retirer un mode de paiement mal nommé.</summary>
+    private bool PeutArchiverMode => ModeSelectionne is not null && !ModeSelectionne.Systeme;
+
+    [RelayCommand(CanExecute = nameof(PeutArchiverMode))]
+    private async Task ArchiverModeAsync()
+    {
+        if (ModeSelectionne is not { } mode) return;
+
+        EstEnCoursArchiverMode = true;
+        try
+        {
+            var confirme = await ServiceModal.Instance.ConfirmerAsync(
+                "Archiver ce mode de paiement ?",
+                $"« {mode.Libelle} » sera retiré de la liste et ne pourra plus être sélectionné. Les paiements déjà enregistrés avec ce mode ne sont pas affectés.",
+                ct => _serviceModesPaiement.ArchiverModePaiementAsync(mode.Id, ct),
+                texteConfirmer: "Archiver",
+                destructif: true);
+
+            if (confirme)
+            {
+                ModesDisponibles.Remove(mode);
+                ModeSelectionne = ModesDisponibles.FirstOrDefault();
+                MessageConfirmationMode = $"Mode de paiement « {mode.Libelle} » archivé.";
+            }
+        }
+        finally
+        {
+            EstEnCoursArchiverMode = false;
+        }
+    }
+
+    private bool PeutEnregistrer => !EstEnCours && !EstEnCoursAjoutMode && !EstEnCoursArchiverMode;
+
+    [RelayCommand(CanExecute = nameof(PeutEnregistrer))]
     private async Task EnregistrerAsync()
     {
         ErreurEleve = EleveSelectionne is null ? "Sélectionnez un élève." : null;
         ErreurEcheancier = EcheancierSelectionne is null ? "Sélectionnez l'échéancier concerné." : null;
         ErreurMode = ModeSelectionne is null ? "Sélectionnez un mode de paiement." : null;
-        ErreurNumeroRecu = string.IsNullOrWhiteSpace(NumeroRecu) ? "Le numéro de reçu est obligatoire." : null;
+        ErreurNumeroRecu = string.IsNullOrWhiteSpace(NumeroRecu)
+            ? "Le numéro de reçu est obligatoire."
+            : NumeroRecu.Trim().Length > 50 ? "Le numéro de reçu ne peut pas dépasser 50 caractères." : null;
         ErreurMontant = Montant is null or <= 0
             ? "Le montant doit être strictement positif."
-            : EcheancierSelectionne is not null && Montant > EcheancierSelectionne.Solde
-                ? "Le montant dépasse le solde de cet échéancier."
-                : null;
+            : Montant > 9_999_999_999.99m
+                ? "Le montant ne peut pas dépasser 9 999 999 999,99."
+                : EcheancierSelectionne is not null && Montant > EcheancierSelectionne.Solde
+                    ? "Le montant dépasse le solde de cet échéancier."
+                    : null;
 
         if (ErreurEleve is not null || ErreurEcheancier is not null || ErreurMode is not null || ErreurNumeroRecu is not null || ErreurMontant is not null)
             return;
@@ -229,6 +326,10 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
             Fermer(true);
         }
         catch (AppelApiEchoueException ex)
+        {
+            MessageErreur = ex.Message;
+        }
+        catch (DomainException ex)
         {
             MessageErreur = ex.Message;
         }

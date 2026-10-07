@@ -12,6 +12,6 @@ public sealed class ObtenirTypesFraisHandler : IRequestHandler<ObtenirTypesFrais
     public async Task<IReadOnlyList<TypeFraisDto>> Handle(ObtenirTypesFraisQuery request, CancellationToken ct)
     {
         var typesFrais = await _typesFrais.ObtenirTousAsync(request.EtablissementId, ct);
-        return typesFrais.Select(t => new TypeFraisDto(t.Id, t.Nom, t.Code, t.Obligatoire, t.Recurrent, t.MontantDefaut, t.Systeme, t.EtablissementId)).ToList();
+        return typesFrais.Select(t => new TypeFraisDto(t.Id, t.Nom, t.Code, t.Obligatoire, t.Recurrent, t.MontantDefaut, t.Systeme, t.EtablissementId, t.EstSupprime)).ToList();
     }
 }

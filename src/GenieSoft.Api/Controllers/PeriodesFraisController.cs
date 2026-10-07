@@ -1,5 +1,6 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.PeriodesFrais.Commands.ArchiverPeriodeFrais;
 using GenieSoft.Application.PeriodesFrais.Commands.CreerPeriodeFrais;
 using GenieSoft.Application.PeriodesFrais.Queries.ObtenirPeriodesFrais;
 using MediatR;
@@ -44,6 +45,19 @@ public sealed class PeriodesFraisController : ControllerBase
         var commande = new CreerPeriodeFraisCommand(requete.Code, requete.Libelle, Systeme: false, _utilisateurCourant.EtablissementId!.Value);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
+    }
+
+    /// <summary>Archive (supprime logiquement) une période de frais personnalisée de l'établissement
+    /// courant. Une période système ne peut pas être archivée. Requiert la permission "periode_frais.archiver".</summary>
+    /// <param name="id">Identifiant de la période de frais à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpDelete("{id:guid}")]
+    [RequierPermission("periode_frais.archiver")]
+    public async Task<IActionResult> Archiver(Guid id, CancellationToken ct)
+    {
+        var commande = new ArchiverPeriodeFraisCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
     }
 }
 

@@ -380,13 +380,16 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     {
         var nomsTypeFrais = _typesFrais.ToDictionary(t => t.Id, t => t.Nom);
         var libellesPeriodeFrais = _periodesFrais.ToDictionary(p => p.Id, p => p.Libelle);
-        var nombreRecusExistants = _recus.Count;
 
         var vm = new EnregistrerPaiementViewModel(
-            eleveInitial, _eleves, _echeanciers, nomsTypeFrais, libellesPeriodeFrais, _modesPaiement, nombreRecusExistants,
+            eleveInitial, _eleves, _echeanciers, nomsTypeFrais, libellesPeriodeFrais, _modesPaiement,
             _serviceModesPaiement, _servicePaiements);
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
-        _modesPaiement = vm.ModesDisponibles;
+        // Recharge depuis le dépôt plutôt que de reprendre vm.ModesDisponibles (2026-10-07, audit
+        // dédié) : cette collection n'expose plus que les modes NON archivés (picker de la
+        // modale), alors que _modesPaiement doit rester complet — même correctif que celui déjà
+        // appliqué à _typesFrais/_periodesFrais le 2026-10-06.
+        _modesPaiement = await _serviceModesPaiement.ObtenirModesPaiementAsync(CancellationToken.None);
         if (enregistre == true) await RechargerDonneesAsync();
     }
 
@@ -408,13 +411,22 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     [RelayCommand]
     private async Task AssignerFraisAsync() => await OuvrirModaleAssignerFraisAsync(null);
 
+    /// <summary>Recharge _typesFrais/_periodesFrais depuis le dépôt plutôt que de reprendre
+    /// TypesDisponibles/PeriodesDisponibles du ViewModel (2026-10-06, audit dédié) : ces deux
+    /// collections n'exposent plus que les types/périodes NON archivés (voir
+    /// AssignerFraisViewModel), alors que _typesFrais/_periodesFrais doivent rester complets — ils
+    /// servent aussi à résoudre le nom affiché des échéanciers existants (ligne ~381), y compris
+    /// ceux créés avec un type/une période depuis archivé.</summary>
     private async Task OuvrirModaleAssignerFraisAsync(EleveApiDto? eleveInitial)
     {
         var vm = new AssignerFraisViewModel(
             eleveInitial, _eleves, _inscriptions, _typesFrais, _periodesFrais, _serviceTypesFrais, _servicePeriodesFrais, _serviceEcheanciers);
         var assigne = await ServiceModal.Instance.OuvrirAsync(vm);
-        _typesFrais = vm.TypesDisponibles;
-        _periodesFrais = vm.PeriodesDisponibles;
+
+        var ct = CancellationToken.None;
+        _typesFrais = await _serviceTypesFrais.ObtenirTypesFraisAsync(ct);
+        _periodesFrais = await _servicePeriodesFrais.ObtenirPeriodesFraisAsync(ct);
+
         if (assigne == true) await RechargerDonneesAsync();
     }
 

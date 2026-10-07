@@ -12,6 +12,6 @@ public sealed class ObtenirModesPaiementHandler : IRequestHandler<ObtenirModesPa
     public async Task<IReadOnlyList<ModePaiementDto>> Handle(ObtenirModesPaiementQuery request, CancellationToken ct)
     {
         var modesPaiement = await _modesPaiement.ObtenirTousAsync(request.EtablissementId, ct);
-        return modesPaiement.Select(m => new ModePaiementDto(m.Id, m.Code, m.Libelle, m.Systeme, m.EtablissementId)).ToList();
+        return modesPaiement.Select(m => new ModePaiementDto(m.Id, m.Code, m.Libelle, m.Systeme, m.EtablissementId, m.EstSupprime)).ToList();
     }
 }

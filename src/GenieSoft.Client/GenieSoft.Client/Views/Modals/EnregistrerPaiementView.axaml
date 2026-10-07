@@ -3,15 +3,18 @@
              xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:services="using:GenieSoft.Client.Services"
+             xmlns:local="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Modals.EnregistrerPaiementView"
              x:DataType="vm:EnregistrerPaiementViewModel">
   <!-- Modale "Enregistrer un paiement" (2026-09-20), remplace #modal-paiement
        de la maquette (purement visuel jusque-là). Même gabarit que
-       AssignerFraisView/NouvelleEvaluationView : ModalWLg (640). -->
+       AssignerFraisView/NouvelleEvaluationView : ModalWLg (640).
+       MaxWidth plutôt que Width fixe (2026-10-07, audit dédié) : s'adapte
+       aux fenêtres étroites, même correctif que AssignerFraisView. -->
   <Border Background="{DynamicResource SurfaceRaisedBrush}"
           CornerRadius="{DynamicResource RadiusFloat}"
           BoxShadow="{DynamicResource ShadowModal}"
-          Width="{DynamicResource ModalWLg}"
+          MaxWidth="{DynamicResource ModalWLg}"
           HorizontalAlignment="Center"
           VerticalAlignment="Center">
     <Border.Padding>
@@ -26,13 +29,18 @@
         </TextBlock.Margin>
       </TextBlock>
 
+      <!-- Recherche réelle (2026-10-07, audit dédié) : AutoCompleteBox plutôt
+           qu'un ComboBox listant tout l'établissement — même composant que
+           AssignerFraisView (recherche par nom, prénom ou matricule). -->
       <controls:Field Label="Élève" Error="{Binding ErreurEleve}" IsRequired="True" IsVisible="{Binding EleveModifiable}">
         <controls:Field.Margin>
           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
         </controls:Field.Margin>
-        <ComboBox ItemsSource="{Binding ElevesDisponibles}" SelectedItem="{Binding EleveSelectionne}"
-                  PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
+        <AutoCompleteBox ItemsSource="{Binding ElevesDisponibles}" SelectedItem="{Binding EleveSelectionne}"
+                         FilterMode="Contains" MinimumPrefixLength="0"
+                         ValueMemberBinding="{Binding Converter={x:Static local:EleveAffichageConverter.Instance}}"
+                         PlaceholderText="Rechercher un élève (nom, prénom ou matricule)…" HorizontalAlignment="Stretch">
+          <AutoCompleteBox.ItemTemplate>
             <DataTemplate DataType="services:EleveApiDto">
               <TextBlock>
                 <TextBlock.Text>
@@ -44,8 +52,8 @@
                 </TextBlock.Text>
               </TextBlock>
             </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
+          </AutoCompleteBox.ItemTemplate>
+        </AutoCompleteBox>
       </controls:Field>
 
       <!-- Aucun échéancier au solde non nul pour l'élève choisi : impasse
@@ -100,34 +108,57 @@
             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
           </Grid.Margin>
 
+          <!-- Maximum aligné sur la borne Domain (Paiement/Recu, 9 999 999 999,99) —
+               retour immédiat plutôt qu'un plantage hors ligne (2026-10-07, audit dédié). -->
           <controls:Field Grid.Column="0" Grid.Row="0" Label="Montant (FCFA)" Error="{Binding ErreurMontant}" IsRequired="True">
-            <NumericUpDown Value="{Binding Montant}" Minimum="0" Increment="1000" FormatString="0" HorizontalAlignment="Stretch" />
+            <NumericUpDown Value="{Binding Montant}" Minimum="0" Maximum="9999999999.99" Increment="1000" FormatString="0" HorizontalAlignment="Stretch" />
           </controls:Field>
 
           <controls:Field Grid.Column="1" Grid.Row="0" Label="Date du paiement" IsRequired="True">
             <DatePicker SelectedDate="{Binding DatePaiement}" HorizontalAlignment="Stretch" />
           </controls:Field>
 
+          <!-- Bouton "Archiver" (2026-10-07, audit dédié) : permet d'annuler une création par
+               erreur sans quitter la modale — jusqu'ici, un mode mal nommé restait définitivement
+               dans la liste. Masqué pour les modes système (ArchiverModeCommand.CanExecute). -->
           <controls:Field Grid.Column="0" Grid.Row="1" Label="Mode de paiement" Error="{Binding ErreurMode}" IsRequired="True">
             <StackPanel Spacing="{DynamicResource Space2}">
-              <ComboBox ItemsSource="{Binding ModesDisponibles}" SelectedItem="{Binding ModeSelectionne}"
-                        PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate DataType="services:ModePaiementApiDto">
-                    <TextBlock Text="{Binding Libelle}" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
-                <TextBox Grid.Column="0" Text="{Binding NouveauModeLibelle}" PlaceholderText="Nouveau (ex. Mobile Money)" />
+                <ComboBox Grid.Column="0" ItemsSource="{Binding ModesDisponibles}" SelectedItem="{Binding ModeSelectionne}"
+                          PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate DataType="services:ModePaiementApiDto">
+                      <TextBlock Text="{Binding Libelle}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="1" Classes="ghost icon sm" ToolTip.Tip="Archiver ce mode de paiement"
+                        Command="{Binding ArchiverModeCommand}">
+                  <controls:Icon Data="{DynamicResource IconTrash}" Size="{DynamicResource IconSm}" />
+                </Button>
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                <TextBox Grid.Column="0" Text="{Binding NouveauModeLibelle}" MaxLength="150" PlaceholderText="Nouveau (ex. Mobile Money)" />
                 <Button Grid.Column="1" Classes="secondary sm" Content="Ajouter"
                         Command="{Binding AjouterModeCommand}" Classes.loading="{Binding EstEnCoursAjoutMode}" />
               </Grid>
+              <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap"
+                         IsVisible="{Binding MessageConfirmationMode, Converter={x:Static ObjectConverters.IsNotNull}}"
+                         Text="{Binding MessageConfirmationMode}" />
             </StackPanel>
           </controls:Field>
 
+          <!-- Numéro généré automatiquement (horodatage + suffixe aléatoire, résistant aux
+               collisions même hors ligne), modifiable pour les cas exceptionnels, avec un bouton
+               "Régénérer" (2026-10-07, audit dédié — jusqu'ici un compteur naïf, ignoré hors ligne). -->
           <controls:Field Grid.Column="1" Grid.Row="1" Label="Numéro de reçu" Error="{Binding ErreurNumeroRecu}" IsRequired="True">
-            <TextBox Text="{Binding NumeroRecu}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+              <TextBox Grid.Column="0" Text="{Binding NumeroRecu}" MaxLength="50" />
+              <Button Grid.Column="1" Classes="ghost icon sm" ToolTip.Tip="Générer un nouveau numéro"
+                      Command="{Binding RegenererNumeroRecuCommand}">
+                <controls:Icon Data="{DynamicResource IconSync}" Size="{DynamicResource IconSm}" />
+              </Button>
+            </Grid>
           </controls:Field>
         </Grid>
 
@@ -135,7 +166,7 @@
           <controls:Field.Margin>
             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
           </controls:Field.Margin>
-          <TextBox Text="{Binding Motif}" PlaceholderText="ex. Frais de scolarité — Trimestre 1" />
+          <TextBox Text="{Binding Motif}" MaxLength="250" PlaceholderText="ex. Frais de scolarité — Trimestre 1" />
         </controls:Field>
       </StackPanel>
 
@@ -150,8 +181,12 @@
 
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
         <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <!-- IsEnabled n'est plus lié qu'à EstEnCours seul (2026-10-07, audit dédié) :
+             EnregistrerCommand.CanExecute couvre désormais aussi EstEnCoursAjoutMode/
+             EstEnCoursArchiverMode — évite un clic "Enregistrer" pendant qu'un
+             "Ajouter"/"Archiver" mode est encore en cours. -->
         <Button Content="Enregistrer le paiement" Classes="primary" Classes.loading="{Binding EstEnCours}"
-                Command="{Binding EnregistrerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+                Command="{Binding EnregistrerCommand}" IsDefault="True" />
       </StackPanel>
     </StackPanel>
   </Border>

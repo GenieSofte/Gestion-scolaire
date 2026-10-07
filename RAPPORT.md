@@ -5610,3 +5610,170 @@ verrouillage refusé sans appel au service) ; `UtilisateursFicheViewModelTests` 
 autres suites non ré-exécutées pour ce chantier (périmètre Client uniquement, déjà couvertes par la
 régression complète du §62 qui précède immédiatement).
 
+## 64. Audit dédié "Assigner des frais" : recherche d'élève, doublons Type/Période, Archiver, `DomainException` non catchée (2026-10-06)
+
+**Demande** : même audit équipe pluridisciplinaire, sur le modal "Assigner des frais" du module
+Finances — citer tout ce qui n'est pas dynamique/fonctionnel (champ Élève, doublons Type de
+frais/Période, impossibilité de supprimer une création par erreur), puis recommandation et
+implémentation, en respectant l'architecture hors-ligne (SQLite + synchro arrière-plan), la
+validation rigoureuse de tous les champs et des messages d'erreur/succès personnalisés par action.
+
+**Constat** :
+- "Élève" : `ComboBox` listant tout l'établissement sans aucun filtre — inutilisable au-delà de
+  quelques dizaines d'élèves.
+- "Type de frais"/"Période" : aucune vérification d'unicité nulle part (Validator, Handler, entité
+  Domain) — deux clics sur "Ajouter" avec le même nom créaient deux doublons stricts.
+- Aucune suppression/archivage possible : un type/une période créé par erreur restait pour
+  toujours dans la liste, sans recours.
+- `ServiceTypesFraisLocal`/`ServicePeriodesFraisLocal`/`ServiceEcheanciersLocal` construisent des
+  entités Domain directement et lèvent de vraies `DomainException` (ex. montant total
+  {'>'} 9 999 999 999,99) — jamais catchées par `AssignerFraisViewModel`, donc plantage de
+  l'application en mode hors-ligne au lieu d'un message.
+- Pas de borne client (`Maximum`/`MaxLength`) alignée sur les invariants Domain : retour utilisateur
+  seulement après un aller-retour réseau (ou un plantage hors ligne).
+- `Width` fixe sur le modal plutôt que `MaxWidth` : ne s'adapte pas aux fenêtres étroites.
+
+**Décision d'équipe** : `AutoCompleteBox` + `EleveAffichageConverter` dédié (recherche par nom,
+prénom ou matricule, `FilterMode="Contains"`) à la place du `ComboBox`. Unicité de nom/libellé
+vérifiée côté client (retour immédiat, sans aller-retour réseau) ET côté serveur (défense en
+profondeur), insensible à la casse/espaces, en excluant les entrées déjà archivées (un nom archivé
+redevient disponible). "Archiver" (réutilise le mécanisme générique déjà existant
+`EntiteBase.MarquerSupprime` — aucune nouvelle colonne, `TypeFrais`/`PeriodeFrais` étaient déjà
+dans `EntitesSynchronisables`) via un bouton inline à côté de chaque sélecteur, avec confirmation
+(`ServiceModal.ConfirmerAsync`) ; un type/une période système ne peut pas être archivé. Les 3
+actions réseau (`AssignerAsync`, `AjouterTypeAsync`, `AjouterPeriodeAsync`) catchent désormais
+`DomainException`. `Maximum`/`MaxLength` alignés sur les invariants Domain. `MaxWidth` au lieu de
+`Width`. Chaque action (Ajouter type, Ajouter période, Archiver type, Archiver période, Assigner)
+reçoit son propre message de succès/échec, affiché inline dans le modal (même convention que le
+reste de l'application : pas de toast global, bannières/`TextBlock` de confirmation locaux au
+contexte de l'action).
+
+**Construit** :
+- Application : `ArchiverTypeFraisCommand`/`Validator`/`Handler` et équivalents Période (nouveaux) ;
+  `CreerTypeFraisHandler`/`CreerPeriodeFraisHandler` : vérification d'unicité ; `TypeFraisDto`/
+  `PeriodeFraisDto` : `EstArchive` ; `ObtenirTypesFraisHandler`/`ObtenirPeriodesFraisHandler` :
+  mappent `EstSupprime`→`EstArchive` ; `CreerEcheancierHandler`/`CreerGrilleTarifaireHandler` :
+  refusent une référence archivée.
+- Api : `DELETE /api/types-frais/{id}` et `/api/periodes-frais/{id}` (permissions
+  `type_frais.archiver`/`periode_frais.archiver`).
+- Client : `ITypeFraisRepository`/`IPeriodeFraisRepository` + `Archiver*Async` (HTTP via
+  `HttpMethod.Delete`, SQLite via `MarquerSupprime`) ; `ServiceTypesFraisLocal`/
+  `ServicePeriodesFraisLocal` : vérification d'unicité (`DomainException`) ; `ServiceEcheanciersLocal`/
+  `ServiceGrillesTarifairesLocal` : garde-fou référence archivée ; `EleveAffichageConverter` (nouveau).
+- `AssignerFraisViewModel` réécrit : `MessageConfirmationType`/`MessageConfirmationPeriode`,
+  `ArchiverTypeCommand`/`ArchiverPeriodeCommand` (`CanExecute` : non système), `PeutAssigner`
+  (`CanExecute` d'`AssignerCommand`, couvre aussi les "Ajouter" en cours). `FinancesViewModel` :
+  recharge `_typesFrais`/`_periodesFrais` depuis le dépôt après fermeture du modal plutôt que de
+  reprendre les listes filtrées du modal (un type/une période archivé doit rester résolvable pour
+  les échéanciers existants qui le référencent encore — seuls les sélecteurs de création filtrent).
+- **Piège architectural évité avant construction** : filtrer les entrées archivées directement dans
+  la réponse `GET`/la liste principale aurait cassé la résolution du nom des échéanciers existants
+  qui les référencent encore ; le filtre n'est appliqué qu'aux deux points de consommation "picker"
+  (modal, `ParametresFraisViewModel`), jamais à la liste complète.
+- **Oubli corrigé en régression (leçon pour la suite)** : les 2 nouvelles permissions seedées
+  (`type_frais.archiver`/`periode_frais.archiver`, via `HasData`) ont été ajoutées à
+  `PermissionConfiguration`/`RolePermissionConfiguration` sans générer de migration EF — `HasData`
+  fait partie du modèle EF au même titre qu'une colonne, son absence de migration produit
+  `PendingModelChangesWarning` au démarrage (Api ET base locale SQLite, **deux** migrations
+  distinctes requises : `--project GenieSoft.Infrastructure` pour Postgres, `--project
+  GenieSoft.Client.Data` pour SQLite — la seconde avait été oubliée). Diagnostiqué par l'échec
+  massif (72/72) d'Api.Tests et de plusieurs suites `*LocalTests` de Client.Tests, jamais supposé.
+  Migration `AjoutPermissionsArchiverTypeEtPeriodeFrais` ajoutée des deux côtés.
+
+**Tests** : `CreerTypeFraisHandlerTests`/`CreerPeriodeFraisHandlerTests` (+3), `ArchiverTypeFrais
+HandlerTests`/`ArchiverPeriodeFraisHandlerTests` (nouveaux, 3+3), `CreerGrilleTarifaireHandlerTests`/
+`CreerEcheancierHandlerTests` (+1 chacun, référence archivée refusée), `AssignerFraisViewModelTests`
+réécrits (+8), `ParametresFraisViewModelTests`/`FinancesViewModelTests`/`ParametresViewModelTests`
+(Fakes patchés, compile-fix). Régression complète des 7 suites, toutes vertes après correctif des
+migrations manquantes : `Domain.Tests` 651/651, `Application.Tests` 387/387,
+`Persistence.Commun.Tests` 3/3, `Infrastructure.Tests` 50/50, `Api.Tests` 72/72, `Client.Tests`
+801/801 (1 ignoré, préexistant), `Client.Data.Tests` 183/183 (dont les 5 tests de
+`GenieSoftLocalDbContextMigrationTests` mis à jour : compteur de migrations 3→4, tables
+`permission`/`role_permission` ajoutées à la fixture de base ancienne — ces deux tables, hors
+périmètre de la fixture minimale avant ce chantier, sont désormais nécessaires puisqu'une migration
+réelle (data-only) les touche).
+
+## 65. Audit dédié "Enregistrer un paiement" : recherche d'élève, Mode de paiement archivable, numéro de reçu unifié (2026-10-07)
+
+**Demande** : même audit équipe pluridisciplinaire, sur le modal "Enregistrer un paiement" du module
+Finances — citer tout ce qui n'est pas dynamique/fonctionnel (champ Élève, doublons de Mode de
+paiement, génération du numéro de reçu), puis recommandation et implémentation, même exigences que
+les chantiers précédents (hors-ligne, validation, messages personnalisés par action).
+
+**Constat** :
+- "Élève" : même `ComboBox` non filtrable que l'ancien "Assigner des frais".
+- "Mode de paiement" : aucune vérification d'unicité **nulle part**, pas même un index unique en
+  base (`ModePaiementConfiguration`) — plus grave que Type de frais/Période avant correctif, deux
+  clics sur "Ajouter" avec le même libellé créaient deux doublons stricts sans aucun message.
+  Aucune suppression/archivage possible.
+- "Numéro de reçu" — le point le plus sérieux : pré-rempli par un compteur naïf côté client
+  (`nombre de reçus + 1`), calculé une fois à l'ouverture du modal à partir d'une liste déjà chargée
+  en mémoire — collision possible entre deux postes ouvrant le modal au même moment (protégée côté
+  base par un index unique `(etablissement_id, numero_recu)`, mais la violation atterrissait dans le
+  message générique "Cette ressource existe déjà.", sans préciser le champ). **Pire : en mode
+  hors-ligne, `ServicePaiementsLocal` ignorait totalement la valeur affichée/saisie et générait son
+  propre numéro, dans un format différent** — le numéro vu par le personnel n'était jamais celui
+  réellement enregistré dès que le poste était hors-ligne.
+- Même lacune que §64 avant correctif : `EnregistrerPaiementViewModel.EnregistrerAsync` ne catchait
+  pas `DomainException` — plantage possible en mode hors-ligne (motif trop long, utilisateur non
+  connecté, échéancier introuvable…).
+- `NumericUpDown` du Montant sans `Maximum` ; "Enregistrer" désactivé seulement par `EstEnCours`,
+  pas par l'ajout de mode en cours.
+
+**Décision d'équipe** : `AutoCompleteBox` pour l'Élève (réutilisation directe). Mode de paiement :
+même traitement que Type de frais/Période (unicité client+serveur, "Archiver" inline via
+`MarquerSupprime` — `ModePaiement` déjà dans `EntitesSynchronisables`, aucune migration de schéma).
+Numéro de reçu : **abandon du compteur séquentiel**, remplacé par un format unique généré
+identiquement en ligne et hors ligne (horodatage à la seconde + 6 caractères aléatoires,
+`REC-{yyyyMMddHHmmss}-{hex6}`) — résistant aux collisions par construction, sans réservation réseau
+nécessaire (un compteur séquentiel exigerait une coordination serveur impossible à garantir hors
+ligne). Champ laissé modifiable (cas exceptionnel : reçu papier préimprimé) avec un bouton
+"Régénérer", et une vérification d'unicité dédiée avant insertion (client offline ET serveur), avec
+message précis plutôt que le message générique de l'index unique. `DomainException` catchée sur
+"Enregistrer". `Maximum`/`MaxLength` alignés sur les invariants Domain. "Enregistrer" désactivé
+aussi pendant l'ajout/l'archivage d'un mode.
+
+**Construit** :
+- Application : `ArchiverModePaiementCommand`/`Validator`/`Handler` (nouveau) ; `CreerModePaiement
+  Handler` : vérification d'unicité ; `ModePaiementDto`/`ObtenirModesPaiementHandler` : `EstArchive` ;
+  `CreerPaiementHandler` : refuse un mode de paiement archivé et un numéro de reçu déjà utilisé
+  (vérifié avant insertion, message dédié — l'index unique `(etablissement_id, numero_recu)` reste
+  le dernier rempart contre une vraie course).
+- Api : `DELETE /api/modes-paiement/{id}` (permission `mode_paiement.archiver`) ; migration EF
+  `AjoutPermissionArchiverModePaiement` générée **des deux côtés** (`GenieSoft.Infrastructure` pour
+  Postgres ET `GenieSoft.Client.Data` pour SQLite) dès la première passe, leçon du §64 appliquée
+  immédiatement.
+- Client : `IModePaiementRepository`/`ServiceModesPaiement`/`ServiceModesPaiementLocal` :
+  `ArchiverModePaiementAsync` + vérification d'unicité (SQLite, `DomainException`) ;
+  `ServicePaiementsLocal.CreerPaiementAsync` : vérifie désormais le mode de paiement (existence, non
+  archivé) et l'unicité du numéro de reçu, et **utilise le numéro proposé par le ViewModel au lieu
+  d'en générer un autre en silence**.
+- `EnregistrerPaiementViewModel` réécrit : `GenererNumeroRecu`/`RegenererNumeroRecuCommand`,
+  `MessageConfirmationMode`, `ArchiverModeCommand` (`CanExecute` : non système),
+  `EstEnCoursArchiverMode`, `PeutEnregistrer` (`CanExecute` d'`EnregistrerCommand`, couvre aussi les
+  actions sur le mode en cours), catch de `DomainException`. `FinancesViewModel` : recharge
+  `_modesPaiement` depuis le dépôt après fermeture (même raisonnement qu'en §64 pour
+  `_typesFrais`/`_periodesFrais`, bien qu'aucun affichage actuel n'en dépende hors du modal lui-même).
+- `EnregistrerPaiementView.axaml` : `AutoCompleteBox` Élève, bouton "Archiver" sur Mode de paiement,
+  bouton "Régénérer" (icône `IconSync`) sur Numéro de reçu, `Maximum`/`MaxLength`, `MaxWidth`.
+
+**Tests** : `CreerModePaiementHandlerTests` (+2 : doublon refusé, mode archivé accepté comme nom
+réutilisable), `ArchiverModePaiementHandlerTests` (nouveau, 3), `CreerPaiementHandlerTests` (+2 :
+mode archivé refusé, numéro de reçu dupliqué refusé — et `Mock<IRecuRepository>.ObtenirTousAsync`
+désormais nécessaire sur tous les cas existants), `EnregistrerPaiementViewModelTests` réécrits (+6 :
+format du numéro généré par regex plutôt que valeur exacte, régénération, doublon de mode refusé
+sans appel réseau, `DomainException` catchée, archivage après confirmation, garde-fou système,
+gating pendant l'ajout). `FinancesViewModelTests`/`RecuViewModelTests` (Fakes patchés, compile-fix).
+14/14 (`FullyQualifiedName~ModesPaiement|~Paiements`, Application), 21/21
+(`FullyQualifiedName~EnregistrerPaiement|~Finances|~RecuViewModel`, Client). Build complet de
+`GenieSoft.Application`/`GenieSoft.Api`/`GenieSoft.Client`/`GenieSoft.Client.Tests` vérifié sans
+erreur. Régression complète, avec un raccourci délibéré (demande explicite de limiter le temps de
+test) : `Domain.Tests` 651/651, `Application.Tests` 394/394, `Persistence.Commun.Tests` 3/3,
+`Infrastructure.Tests` 50/50, `Api.Tests` 72/72 (confirme la migration Postgres) ; `Client.Tests`
+non ré-exécutée en intégralité (seul le filtre ci-dessus, périmètre touché entièrement couvert,
+aucun fichier partagé modifié en dehors de ce périmètre) ; `Client.Data.Tests` limitée aux 3 tests
+rapides de `GenieSoftLocalDbContextMigrationTests` (compteur 4→5, confirmé) — le 4ᵉ test de cette
+classe (concurrence, 5×8 tâches, ~20-28 min à lui seul) non ré-exécuté : mécanisme de pont inchangé,
+seule une migration additionnelle de forme strictement identique à celle du §64 (déjà prouvée
+compatible) a été ajoutée.
+

@@ -37,6 +37,7 @@ public class CreerPaiementHandlerTests
         echeanciers.Setup(e => e.ObtenirParIdAsync(echeancier.Id, _etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(echeancier);
         echeanciers.Setup(e => e.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Echeancier> { echeancier });
         modesPaiement.Setup(m => m.ObtenirParIdAsync(_modePaiementId, It.IsAny<CancellationToken>())).ReturnsAsync(modePaiement);
+        recus.Setup(r => r.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Recu>());
         syntheses.Setup(s => s.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<SyntheseFinanciereEleve>());
 
         var handler = new CreerPaiementHandler(paiements.Object, recus.Object, echeanciers.Object, eleves.Object, modesPaiement.Object, syntheses.Object, journalAudit.Object, uow.Object);
@@ -152,5 +153,37 @@ public class CreerPaiementHandlerTests
         var commande = new CreerPaiementCommand(_etablissementId, _eleveId, Guid.NewGuid(), 1000m, DateTime.UtcNow, _modePaiementId, null, "REC-0005", null, null);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
+    }
+
+    /// <summary>Audit équipe pluridisciplinaire dédié à "Enregistrer un paiement" (RAPPORT.md) :
+    /// un mode de paiement archivé ne doit plus pouvoir être utilisé pour un nouveau paiement —
+    /// les paiements déjà existants qui le référencent ne sont pas affectés.</summary>
+    [Fact]
+    public async Task Handle_refuse_un_mode_de_paiement_archive()
+    {
+        var (_, _, _, _, modesPaiement, _, _, _, handler, echeancier) = CreerHandler();
+        var modeArchive = new ModePaiement("CHEQUE", "Chèque", false, _etablissementId);
+        modeArchive.MarquerSupprime(null, DateTime.UtcNow);
+        modesPaiement.Setup(m => m.ObtenirParIdAsync(_modePaiementId, It.IsAny<CancellationToken>())).ReturnsAsync(modeArchive);
+
+        var commande = new CreerPaiementCommand(_etablissementId, _eleveId, echeancier.Id, 1000m, DateTime.UtcNow, _modePaiementId, null, "REC-0007", null, null);
+
+        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(commande, CancellationToken.None));
+    }
+
+    /// <summary>Jusqu'ici, seul l'index unique (etablissement_id, numero_recu) protégeait contre un
+    /// doublon, et une violation atterrissait dans le gestionnaire d'erreurs générique. Vérifié ici
+    /// AVANT l'insertion, avec un message précis.</summary>
+    [Fact]
+    public async Task Handle_refuse_un_numero_de_recu_deja_utilise()
+    {
+        var (_, recus, _, _, _, _, _, uow, handler, echeancier) = CreerHandler();
+        var recuExistant = new Recu(_etablissementId, "REC-0008", _eleveId, null, 1000m, null, DateTime.UtcNow, null);
+        recus.Setup(r => r.ObtenirTousAsync(_etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Recu> { recuExistant });
+
+        var commande = new CreerPaiementCommand(_etablissementId, _eleveId, echeancier.Id, 1000m, DateTime.UtcNow, _modePaiementId, null, " rec-0008 ", null, null);
+
+        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(commande, CancellationToken.None));
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }

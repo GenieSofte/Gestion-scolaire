@@ -7,8 +7,11 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>Un type de frais tel que renvoyé par GET /api/types-frais.</summary>
-public sealed record TypeFraisApiDto(Guid Id, string Nom, string? Code, bool Obligatoire, bool Recurrent, decimal? MontantDefaut, bool Systeme, Guid? EtablissementId);
+/// <summary>Un type de frais tel que renvoyé par GET /api/types-frais. EstArchive (2026-10-06,
+/// audit dédié à "Assigner des frais") : reflète TypeFrais.EstSupprime côté Domain — un type
+/// archivé reste dans cette liste (résolution des noms des échéanciers existants qui le
+/// référencent encore) mais doit être exclu de tout sélecteur de création.</summary>
+public sealed record TypeFraisApiDto(Guid Id, string Nom, string? Code, bool Obligatoire, bool Recurrent, decimal? MontantDefaut, bool Systeme, Guid? EtablissementId, bool EstArchive = false);
 
 /// <summary>Corps de la requête POST /api/types-frais.</summary>
 public sealed record CreerTypeFraisApiRequest(string Nom, string? Code, bool Obligatoire, bool Recurrent, decimal? MontantDefaut);
@@ -44,5 +47,18 @@ public sealed class ServiceTypesFrais : ServiceApiBase, ITypeFraisRepository
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+
+    /// <summary>Archive un type de frais personnalisé.</summary>
+    /// <param name="id">Identifiant du type de frais à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête (ex. type système).</exception>
+    public async Task ArchiverTypeFraisAsync(Guid id, CancellationToken ct)
+    {
+        using var requete = CreerRequeteAuthentifiee(HttpMethod.Delete, $"api/types-frais/{id}");
+        using var reponse = await Http.SendAsync(requete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
 }

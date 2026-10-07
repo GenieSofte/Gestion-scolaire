@@ -35,6 +35,8 @@ public sealed class ServiceGrillesTarifairesLocal : IGrilleTarifaireRepository
             (SecteurApi)g.Secteur, (TypeEnseignementApi)g.TypeEnseignement, g.Montant)).ToList();
     }
 
+    /// <summary>Refuse désormais un type/période de frais archivé (2026-10-06, audit dédié) — même
+    /// garde-fou que CreerGrilleTarifaireHandler côté serveur.</summary>
     public async Task<Guid> CreerGrilleTarifaireAsync(CreerGrilleTarifaireApiRequest requete, CancellationToken ct)
     {
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
@@ -42,6 +44,15 @@ public sealed class ServiceGrillesTarifairesLocal : IGrilleTarifaireRepository
         var typeEnseignement = (TypeEnseignement)requete.TypeEnseignement;
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+
+        var typeFrais = await new LocalTypeFraisRepository(contexte).ObtenirParIdAsync(requete.TypeFraisId, ct);
+        if (typeFrais is not null && typeFrais.EstSupprime)
+            throw new DomainException($"« {typeFrais.Nom} » a été archivé et ne peut plus être utilisé.");
+
+        var periodeFrais = await new LocalPeriodeFraisRepository(contexte).ObtenirParIdAsync(requete.PeriodeFraisId, ct);
+        if (periodeFrais is not null && periodeFrais.EstSupprime)
+            throw new DomainException($"« {periodeFrais.Libelle} » a été archivée et ne peut plus être utilisée.");
+
         var repository = new LocalGrilleTarifaireRepository(contexte);
 
         var existante = await repository.ObtenirParCombinaisonAsync(

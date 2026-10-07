@@ -1,5 +1,6 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.TypesFrais.Commands.ArchiverTypeFrais;
 using GenieSoft.Application.TypesFrais.Commands.CreerTypeFrais;
 using GenieSoft.Application.TypesFrais.Queries.ObtenirTypesFrais;
 using MediatR;
@@ -45,6 +46,19 @@ public sealed class TypesFraisController : ControllerBase
             requete.Nom, requete.Code, requete.Obligatoire, requete.Recurrent, requete.MontantDefaut, Systeme: false, _utilisateurCourant.EtablissementId!.Value);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
+    }
+
+    /// <summary>Archive (supprime logiquement) un type de frais personnalisé de l'établissement
+    /// courant. Un type système ne peut pas être archivé. Requiert la permission "type_frais.archiver".</summary>
+    /// <param name="id">Identifiant du type de frais à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpDelete("{id:guid}")]
+    [RequierPermission("type_frais.archiver")]
+    public async Task<IActionResult> Archiver(Guid id, CancellationToken ct)
+    {
+        var commande = new ArchiverTypeFraisCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
     }
 }
 

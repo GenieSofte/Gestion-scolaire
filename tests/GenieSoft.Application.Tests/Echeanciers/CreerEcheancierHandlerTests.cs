@@ -70,4 +70,23 @@ public class CreerEcheancierHandlerTests
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
     }
+
+    /// <summary>Audit équipe pluridisciplinaire dédié à "Assigner des frais" (RAPPORT.md) : un
+    /// type de frais archivé ne doit plus pouvoir être utilisé pour créer un nouvel échéancier —
+    /// les échéanciers déjà existants qui le référencent ne sont pas affectés.</summary>
+    [Fact]
+    public async Task Handle_refuse_un_type_de_frais_archive()
+    {
+        var (_, eleves, typesFrais, periodesFrais, _, handler) = CreerHandler();
+        var etablissementId = Guid.NewGuid();
+        eleves.Setup(e => e.ObtenirParIdAsync(It.IsAny<Guid>(), etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Eleve(etablissementId, "MAT-003", "Halima", "Issoufou", new DateTime(2012, 1, 1, 0, 0, 0, DateTimeKind.Utc), Guid.NewGuid()));
+        var typeFraisArchive = new TypeFrais("Cantine", null, false, false, null, false, etablissementId);
+        typeFraisArchive.MarquerSupprime(null, DateTime.UtcNow);
+        typesFrais.Setup(t => t.ObtenirParIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(typeFraisArchive);
+
+        var commande = new CreerEcheancierCommand(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1000m, null);
+
+        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(commande, CancellationToken.None));
+    }
 }

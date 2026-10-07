@@ -83,12 +83,18 @@ public partial class ParametresFraisViewModel : ViewModelBase
     {
         try
         {
+            // Les types/périodes archivés (2026-10-06, audit dédié à "Assigner des
+            // frais") sont exclus de ces deux sélecteurs — une grille tarifaire ne
+            // doit plus pouvoir être créée avec une référence qu'un établissement
+            // a volontairement retirée.
             TypesFraisDisponibles.Clear();
-            foreach (var type in await _serviceTypesFrais.ObtenirTypesFraisAsync(CancellationToken.None)) TypesFraisDisponibles.Add(type);
+            foreach (var type in await _serviceTypesFrais.ObtenirTypesFraisAsync(CancellationToken.None))
+                if (!type.EstArchive) TypesFraisDisponibles.Add(type);
             TypeFraisSelectionne = TypesFraisDisponibles.FirstOrDefault();
 
             PeriodesFraisDisponibles.Clear();
-            foreach (var periode in await _servicePeriodesFrais.ObtenirPeriodesFraisAsync(CancellationToken.None)) PeriodesFraisDisponibles.Add(periode);
+            foreach (var periode in await _servicePeriodesFrais.ObtenirPeriodesFraisAsync(CancellationToken.None))
+                if (!periode.EstArchive) PeriodesFraisDisponibles.Add(periode);
             PeriodeFraisSelectionnee = PeriodesFraisDisponibles.FirstOrDefault();
 
             GrillesTarifaires.Clear();

@@ -157,6 +157,9 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     public static readonly Guid IdStageCreer = Guid.Parse("00000000-0000-0000-0003-000000000149");
     public static readonly Guid IdStageModifier = Guid.Parse("00000000-0000-0000-0003-000000000150");
     public static readonly Guid IdStageArchiver = Guid.Parse("00000000-0000-0000-0003-000000000151");
+    public static readonly Guid IdTypeFraisArchiver = Guid.Parse("00000000-0000-0000-0003-000000000152");
+    public static readonly Guid IdPeriodeFraisArchiver = Guid.Parse("00000000-0000-0000-0003-000000000153");
+    public static readonly Guid IdModePaiementArchiver = Guid.Parse("00000000-0000-0000-0003-000000000154");
     private static readonly DateTime DateSeed = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public void Configure(EntityTypeBuilder<Permission> builder)
@@ -324,7 +327,10 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
             Seed(IdStageConsulter, "stage", "consulter"),
             Seed(IdStageCreer, "stage", "creer"),
             Seed(IdStageModifier, "stage", "modifier"),
-            Seed(IdStageArchiver, "stage", "archiver"));
+            Seed(IdStageArchiver, "stage", "archiver"),
+            Seed(IdTypeFraisArchiver, "type_frais", "archiver"),
+            Seed(IdPeriodeFraisArchiver, "periode_frais", "archiver"),
+            Seed(IdModePaiementArchiver, "mode_paiement", "archiver"));
     }
 
     private static object Seed(Guid id, string module, string action) => new

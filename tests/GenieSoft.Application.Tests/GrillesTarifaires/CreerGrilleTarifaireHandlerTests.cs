@@ -91,4 +91,31 @@ public class CreerGrilleTarifaireHandlerTests
 
         grilles.Verify(g => g.Ajouter(It.IsAny<GrilleTarifaire>()), Times.Never);
     }
+
+    /// <summary>Audit équipe pluridisciplinaire dédié à "Assigner des frais" (RAPPORT.md) : un
+    /// type/une période archivé ne doit plus pouvoir être utilisé pour créer une nouvelle grille
+    /// tarifaire.</summary>
+    [Fact]
+    public async Task Handle_refuse_un_type_de_frais_archive()
+    {
+        var etablissementId = Guid.NewGuid();
+        var typeFrais = new TypeFrais("Cantine", null, false, false, null, false, etablissementId);
+        typeFrais.MarquerSupprime(null, DateTime.UtcNow);
+        var periodeFrais = PeriodeFraisSysteme();
+
+        var grilles = new Mock<IGrilleTarifaireRepository>();
+        var typesFrais = new Mock<ITypeFraisRepository>();
+        typesFrais.Setup(r => r.ObtenirParIdAsync(typeFrais.Id, It.IsAny<CancellationToken>())).ReturnsAsync(typeFrais);
+        var periodesFrais = new Mock<IPeriodeFraisRepository>();
+        periodesFrais.Setup(r => r.ObtenirParIdAsync(periodeFrais.Id, It.IsAny<CancellationToken>())).ReturnsAsync(periodeFrais);
+
+        var uow = new Mock<IUnitOfWork>();
+        var handler = new CreerGrilleTarifaireHandler(grilles.Object, typesFrais.Object, periodesFrais.Object, uow.Object);
+
+        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(
+            new CreerGrilleTarifaireCommand(etablissementId, typeFrais.Id, periodeFrais.Id, Secteur.Public, TypeEnseignement.General, 25000m),
+            CancellationToken.None));
+
+        grilles.Verify(g => g.Ajouter(It.IsAny<GrilleTarifaire>()), Times.Never);
+    }
 }

@@ -3,16 +3,21 @@
              xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:services="using:GenieSoft.Client.Services"
+             xmlns:local="using:GenieSoft.Client.Converters"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              x:Class="GenieSoft.Client.Views.Modals.AssignerFraisView"
              x:DataType="vm:AssignerFraisViewModel">
   <!-- Modale "Assigner des frais" (2026-09-20), même gabarit que
-       NouvelleEvaluationView/ModifierMatiereView : ModalWLg (640),
-       form-grid 2 colonnes, ajout inline de Type de frais/Période sans
-       modale séparée (même idiome que MatieresFicheViewModel.Coefficients). -->
+       NouvelleEvaluationView/ModifierMatiereView : form-grid 2 colonnes,
+       ajout inline de Type de frais/Période sans modale séparée (même
+       idiome que MatieresFicheViewModel.Coefficients).
+       MaxWidth plutôt que Width fixe (2026-10-06, audit dédié) : s'adapte
+       aux fenêtres étroites, même correctif déjà appliqué à
+       NouvelleSessionExamenView (§59). -->
   <Border Background="{DynamicResource SurfaceRaisedBrush}"
           CornerRadius="{DynamicResource RadiusFloat}"
           BoxShadow="{DynamicResource ShadowModal}"
-          Width="{DynamicResource ModalWLg}"
+          MaxWidth="{DynamicResource ModalWLg}"
           HorizontalAlignment="Center"
           VerticalAlignment="Center">
     <Border.Padding>
@@ -33,13 +38,20 @@
         </TextBlock.Margin>
       </TextBlock>
 
+      <!-- Recherche réelle (2026-10-06, audit dédié) : AutoCompleteBox plutôt
+           qu'un ComboBox listant tout l'établissement — FilterMode="Contains"
+           comparé à ValueMemberBinding (format "Prénom Nom (Matricule)", voir
+           EleveAffichageConverter) retrouve un élève par nom, prénom OU
+           matricule, sans logique de filtre dédiée. -->
       <controls:Field Label="Élève" Error="{Binding ErreurEleve}" IsRequired="True" IsVisible="{Binding EleveModifiable}">
         <controls:Field.Margin>
           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
         </controls:Field.Margin>
-        <ComboBox ItemsSource="{Binding ElevesDisponibles}" SelectedItem="{Binding EleveSelectionne}"
-                  PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
+        <AutoCompleteBox ItemsSource="{Binding ElevesDisponibles}" SelectedItem="{Binding EleveSelectionne}"
+                         FilterMode="Contains" MinimumPrefixLength="0"
+                         ValueMemberBinding="{Binding Converter={x:Static local:EleveAffichageConverter.Instance}}"
+                         PlaceholderText="Rechercher un élève (nom, prénom ou matricule)…" HorizontalAlignment="Stretch">
+          <AutoCompleteBox.ItemTemplate>
             <DataTemplate DataType="services:EleveApiDto">
               <TextBlock>
                 <TextBlock.Text>
@@ -51,8 +63,8 @@
                 </TextBlock.Text>
               </TextBlock>
             </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
+          </AutoCompleteBox.ItemTemplate>
+        </AutoCompleteBox>
       </controls:Field>
 
       <!-- Non bloquant : un échéancier reste légitime sans inscription
@@ -77,44 +89,69 @@
           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
         </Grid.Margin>
 
+        <!-- Bouton "Archiver" (2026-10-06, audit dédié) : permet d'annuler une
+             création par erreur sans quitter la modale — jusqu'ici, un type/
+             une période mal nommé restait définitivement dans la liste. Masqué
+             pour les types/périodes système (ArchiverTypeCommand.CanExecute). -->
         <controls:Field Grid.Column="0" Grid.Row="0" Label="Type de frais" Error="{Binding ErreurType}" IsRequired="True">
           <StackPanel Spacing="{DynamicResource Space2}">
-            <ComboBox ItemsSource="{Binding TypesDisponibles}" SelectedItem="{Binding TypeSelectionne}"
-                      PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
-                <DataTemplate DataType="services:TypeFraisApiDto">
-                  <TextBlock Text="{Binding Nom}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
-              <TextBox Grid.Column="0" Text="{Binding NouveauTypeNom}" PlaceholderText="Nouveau type (ex. Scolarité)" />
+              <ComboBox Grid.Column="0" ItemsSource="{Binding TypesDisponibles}" SelectedItem="{Binding TypeSelectionne}"
+                        PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate DataType="services:TypeFraisApiDto">
+                    <TextBlock Text="{Binding Nom}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <Button Grid.Column="1" Classes="ghost icon sm" ToolTip.Tip="Archiver ce type de frais"
+                      Command="{Binding ArchiverTypeCommand}">
+                <controls:Icon Data="{DynamicResource IconTrash}" Size="{DynamicResource IconSm}" />
+              </Button>
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+              <TextBox Grid.Column="0" Text="{Binding NouveauTypeNom}" MaxLength="150" PlaceholderText="Nouveau type (ex. Scolarité)" />
               <Button Grid.Column="1" Classes="secondary sm" Content="Ajouter"
                       Command="{Binding AjouterTypeCommand}" Classes.loading="{Binding EstEnCoursAjoutType}" />
             </Grid>
+            <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap"
+                       IsVisible="{Binding MessageConfirmationType, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                       Text="{Binding MessageConfirmationType}" />
           </StackPanel>
         </controls:Field>
 
         <controls:Field Grid.Column="1" Grid.Row="0" Label="Période" Error="{Binding ErreurPeriode}" IsRequired="True">
           <StackPanel Spacing="{DynamicResource Space2}">
-            <ComboBox ItemsSource="{Binding PeriodesDisponibles}" SelectedItem="{Binding PeriodeSelectionnee}"
-                      PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
-                <DataTemplate DataType="services:PeriodeFraisApiDto">
-                  <TextBlock Text="{Binding Libelle}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
-              <TextBox Grid.Column="0" Text="{Binding NouvellePeriodeLibelle}" PlaceholderText="Nouvelle (ex. Trimestre 1)" />
+              <ComboBox Grid.Column="0" ItemsSource="{Binding PeriodesDisponibles}" SelectedItem="{Binding PeriodeSelectionnee}"
+                        PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate DataType="services:PeriodeFraisApiDto">
+                    <TextBlock Text="{Binding Libelle}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <Button Grid.Column="1" Classes="ghost icon sm" ToolTip.Tip="Archiver cette période"
+                      Command="{Binding ArchiverPeriodeCommand}">
+                <controls:Icon Data="{DynamicResource IconTrash}" Size="{DynamicResource IconSm}" />
+              </Button>
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+              <TextBox Grid.Column="0" Text="{Binding NouvellePeriodeLibelle}" MaxLength="150" PlaceholderText="Nouvelle (ex. Trimestre 1)" />
               <Button Grid.Column="1" Classes="secondary sm" Content="Ajouter"
                       Command="{Binding AjouterPeriodeCommand}" Classes.loading="{Binding EstEnCoursAjoutPeriode}" />
             </Grid>
+            <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap"
+                       IsVisible="{Binding MessageConfirmationPeriode, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                       Text="{Binding MessageConfirmationPeriode}" />
           </StackPanel>
         </controls:Field>
 
+        <!-- Maximum aligné sur la borne Domain (Echeancier, 9 999 999 999,99) —
+             retour immédiat plutôt qu'un aller-retour réseau ou, hors ligne,
+             un plantage (2026-10-06, audit dédié). -->
         <controls:Field Grid.Column="0" Grid.Row="1" Label="Montant (FCFA)" Error="{Binding ErreurMontant}" IsRequired="True">
-          <NumericUpDown Value="{Binding Montant}" Minimum="0" Increment="1000" FormatString="0" HorizontalAlignment="Stretch" />
+          <NumericUpDown Value="{Binding Montant}" Minimum="0" Maximum="9999999999.99" Increment="1000" FormatString="0" HorizontalAlignment="Stretch" />
         </controls:Field>
 
         <controls:Field Grid.Column="1" Grid.Row="1" Label="Échéance (optionnelle)">
@@ -133,8 +170,12 @@
 
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
         <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <!-- IsEnabled n'est plus lié qu'à EstEnCours seul (2026-10-06, audit dédié) :
+             AssignerCommand.CanExecute couvre désormais aussi EstEnCoursAjoutType/
+             EstEnCoursAjoutPeriode — évite un clic "Assigner" pendant qu'un
+             "Ajouter" est encore en cours (état transitoire incohérent). -->
         <Button Content="Assigner" Classes="primary" Classes.loading="{Binding EstEnCours}"
-                Command="{Binding AssignerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+                Command="{Binding AssignerCommand}" IsDefault="True" />
       </StackPanel>
     </StackPanel>
   </Border>

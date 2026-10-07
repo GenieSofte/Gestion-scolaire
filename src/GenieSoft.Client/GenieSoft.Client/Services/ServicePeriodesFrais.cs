@@ -7,8 +7,9 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>Une période de frais telle que renvoyée par GET /api/periodes-frais.</summary>
-public sealed record PeriodeFraisApiDto(Guid Id, string Code, string Libelle, bool Systeme, Guid? EtablissementId);
+/// <summary>Une période de frais telle que renvoyée par GET /api/periodes-frais. EstArchive
+/// (2026-10-06, audit dédié) : même raisonnement que TypeFraisApiDto.EstArchive.</summary>
+public sealed record PeriodeFraisApiDto(Guid Id, string Code, string Libelle, bool Systeme, Guid? EtablissementId, bool EstArchive = false);
 
 /// <summary>Corps de la requête POST /api/periodes-frais.</summary>
 public sealed record CreerPeriodeFraisApiRequest(string Code, string Libelle);
@@ -44,5 +45,18 @@ public sealed class ServicePeriodesFrais : ServiceApiBase, IPeriodeFraisReposito
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+
+    /// <summary>Archive une période de frais personnalisée.</summary>
+    /// <param name="id">Identifiant de la période de frais à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête (ex. période système).</exception>
+    public async Task ArchiverPeriodeFraisAsync(Guid id, CancellationToken ct)
+    {
+        using var requete = CreerRequeteAuthentifiee(HttpMethod.Delete, $"api/periodes-frais/{id}");
+        using var reponse = await Http.SendAsync(requete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
 }

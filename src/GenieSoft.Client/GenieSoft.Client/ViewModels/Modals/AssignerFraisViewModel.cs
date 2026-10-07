@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
@@ -15,10 +16,29 @@ namespace GenieSoft.Client.ViewModels.Modals;
 /// Modale "Assigner des frais" (2026-09-20) — crée un échéancier réel
 /// (POST /api/echeanciers) pour un élève, avec création à la volée du type
 /// de frais et/ou de la période de frais si aucun n'existe encore (une
-/// installation neuve n'en a par défaut aucun, la gestion complète — modifier,
-/// archiver — restant en Phase 2/Paramètres financiers). Sans ce petit
-/// formulaire inline, "Enregistrer un paiement" serait une impasse tant que
-/// personne n'a créé la moindre référence.
+/// installation neuve n'en a par défaut aucun).
+///
+/// Audit équipe pluridisciplinaire dédié à cette modale (2026-10-06, RAPPORT.md) :
+/// - "Élève" : <see cref="ElevesDisponibles"/> est désormais consommé par un
+///   AutoCompleteBox (recherche nom/prénom/matricule, voir AssignerFraisView)
+///   plutôt qu'un ComboBox listant tout l'établissement.
+/// - "Type de frais"/"Période" : les doublons créés par erreur (aucune
+///   vérification d'unicité n'existait nulle part) sont désormais rejetés
+///   côté serveur (CreerTypeFraisHandler/CreerPeriodeFraisHandler) — ce
+///   ViewModel affiche directement le message renvoyé. Une création par
+///   erreur peut désormais être annulée via <see cref="ArchiverTypeAsync"/>/
+///   <see cref="ArchiverPeriodeAsync"/> (bouton dédié à côté de chaque
+///   sélecteur), ce qui répond à la lacune "aucune suppression possible" —
+///   la gestion complète (Modifier, etc.) reste hors périmètre de cette
+///   modale, déjà couverte ailleurs pour les grilles tarifaires
+///   (ParametresFraisViewModel).
+/// - <see cref="TypesDisponibles"/>/<see cref="PeriodesDisponibles"/>
+///   n'affichent plus les types/périodes déjà archivés.
+/// - Les 3 actions réseau catchent désormais <see cref="DomainException"/> —
+///   jusqu'ici manquant, un dépassement de borne Domain (ex. montant total
+///   {'>'} 9 999 999 999,99) en mode hors-ligne faisait planter l'application
+///   plutôt que d'afficher un message (même défaut que celui déjà corrigé
+///   sur Matières début octobre).
 /// </summary>
 public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
 {
@@ -55,6 +75,7 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     public ObservableCollection<TypeFraisApiDto> TypesDisponibles { get; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ArchiverTypeCommand))]
     public partial TypeFraisApiDto? TypeSelectionne { get; set; }
 
     [ObservableProperty]
@@ -64,11 +85,16 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     public partial string NouveauTypeNom { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AssignerCommand))]
     public partial bool EstEnCoursAjoutType { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageConfirmationType { get; set; }
 
     public ObservableCollection<PeriodeFraisApiDto> PeriodesDisponibles { get; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ArchiverPeriodeCommand))]
     public partial PeriodeFraisApiDto? PeriodeSelectionnee { get; set; }
 
     [ObservableProperty]
@@ -78,7 +104,11 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     public partial string NouvellePeriodeLibelle { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AssignerCommand))]
     public partial bool EstEnCoursAjoutPeriode { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageConfirmationPeriode { get; set; }
 
     [ObservableProperty]
     public partial decimal? Montant { get; set; }
@@ -90,6 +120,7 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     public partial DateTimeOffset? Echeance { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AssignerCommand))]
     public partial bool EstEnCours { get; set; }
 
     [ObservableProperty]
@@ -108,8 +139,8 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
 
         ElevesDisponibles = elevesDisponibles;
         EleveSelectionne = eleveInitial;
-        TypesDisponibles = new ObservableCollection<TypeFraisApiDto>(typesFrais);
-        PeriodesDisponibles = new ObservableCollection<PeriodeFraisApiDto>(periodesFrais);
+        TypesDisponibles = new ObservableCollection<TypeFraisApiDto>(typesFrais.Where(t => !t.EstArchive));
+        PeriodesDisponibles = new ObservableCollection<PeriodeFraisApiDto>(periodesFrais.Where(p => !p.EstArchive));
         TypeSelectionne = TypesDisponibles.FirstOrDefault();
         PeriodeSelectionnee = PeriodesDisponibles.FirstOrDefault();
     }
@@ -123,11 +154,18 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
             return;
         }
 
+        var nom = NouveauTypeNom.Trim();
+        if (TypesDisponibles.Any(t => NormaliserPourComparaison(t.Nom) == NormaliserPourComparaison(nom)))
+        {
+            ErreurType = $"Un type de frais nommé « {nom} » existe déjà — sélectionnez-le dans la liste.";
+            return;
+        }
+
         ErreurType = null;
+        MessageConfirmationType = null;
         EstEnCoursAjoutType = true;
         try
         {
-            var nom = NouveauTypeNom.Trim();
             var id = await _serviceTypesFrais.CreerTypeFraisAsync(
                 new CreerTypeFraisApiRequest(nom, null, Obligatoire: true, Recurrent: true, MontantDefaut: null), CancellationToken.None);
 
@@ -135,8 +173,13 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
             TypesDisponibles.Add(nouveau);
             TypeSelectionne = nouveau;
             NouveauTypeNom = string.Empty;
+            MessageConfirmationType = $"Type de frais « {nom} » ajouté.";
         }
         catch (AppelApiEchoueException ex)
+        {
+            ErreurType = ex.Message;
+        }
+        catch (DomainException ex)
         {
             ErreurType = ex.Message;
         }
@@ -150,6 +193,30 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
         }
     }
 
+    /// <summary>Annule une création par erreur sans quitter la modale (2026-10-06, audit dédié) —
+    /// jusqu'ici, aucun recours n'existait pour retirer un type de frais mal nommé.</summary>
+    private bool PeutArchiverType => TypeSelectionne is not null && !TypeSelectionne.Systeme;
+
+    [RelayCommand(CanExecute = nameof(PeutArchiverType))]
+    private async Task ArchiverTypeAsync()
+    {
+        if (TypeSelectionne is not { } type) return;
+
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver ce type de frais ?",
+            $"« {type.Nom} » sera retiré de la liste et ne pourra plus être sélectionné. Les échéanciers déjà créés avec ce type ne sont pas affectés.",
+            ct => _serviceTypesFrais.ArchiverTypeFraisAsync(type.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            TypesDisponibles.Remove(type);
+            TypeSelectionne = TypesDisponibles.FirstOrDefault();
+            MessageConfirmationType = $"Type de frais « {type.Nom} » archivé.";
+        }
+    }
+
     [RelayCommand]
     private async Task AjouterPeriodeAsync()
     {
@@ -159,11 +226,18 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
             return;
         }
 
+        var libelle = NouvellePeriodeLibelle.Trim();
+        if (PeriodesDisponibles.Any(p => NormaliserPourComparaison(p.Libelle) == NormaliserPourComparaison(libelle)))
+        {
+            ErreurPeriode = $"Une période nommée « {libelle} » existe déjà — sélectionnez-la dans la liste.";
+            return;
+        }
+
         ErreurPeriode = null;
+        MessageConfirmationPeriode = null;
         EstEnCoursAjoutPeriode = true;
         try
         {
-            var libelle = NouvellePeriodeLibelle.Trim();
             var code = DeriverCode(libelle);
             var id = await _servicePeriodesFrais.CreerPeriodeFraisAsync(new CreerPeriodeFraisApiRequest(code, libelle), CancellationToken.None);
 
@@ -171,8 +245,13 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
             PeriodesDisponibles.Add(nouvelle);
             PeriodeSelectionnee = nouvelle;
             NouvellePeriodeLibelle = string.Empty;
+            MessageConfirmationPeriode = $"Période « {libelle} » ajoutée.";
         }
         catch (AppelApiEchoueException ex)
+        {
+            ErreurPeriode = ex.Message;
+        }
+        catch (DomainException ex)
         {
             ErreurPeriode = ex.Message;
         }
@@ -186,13 +265,39 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
         }
     }
 
-    [RelayCommand]
+    private bool PeutArchiverPeriode => PeriodeSelectionnee is not null && !PeriodeSelectionnee.Systeme;
+
+    [RelayCommand(CanExecute = nameof(PeutArchiverPeriode))]
+    private async Task ArchiverPeriodeAsync()
+    {
+        if (PeriodeSelectionnee is not { } periode) return;
+
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver cette période ?",
+            $"« {periode.Libelle} » sera retirée de la liste et ne pourra plus être sélectionnée. Les échéanciers déjà créés avec cette période ne sont pas affectés.",
+            ct => _servicePeriodesFrais.ArchiverPeriodeFraisAsync(periode.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            PeriodesDisponibles.Remove(periode);
+            PeriodeSelectionnee = PeriodesDisponibles.FirstOrDefault();
+            MessageConfirmationPeriode = $"Période « {periode.Libelle} » archivée.";
+        }
+    }
+
+    private bool PeutAssigner => !EstEnCours && !EstEnCoursAjoutType && !EstEnCoursAjoutPeriode;
+
+    [RelayCommand(CanExecute = nameof(PeutAssigner))]
     private async Task AssignerAsync()
     {
         ErreurEleve = EleveSelectionne is null ? "Sélectionnez un élève." : null;
         ErreurType = TypeSelectionne is null ? "Sélectionnez ou ajoutez un type de frais." : null;
         ErreurPeriode = PeriodeSelectionnee is null ? "Sélectionnez ou ajoutez une période." : null;
-        ErreurMontant = Montant is null or <= 0 ? "Le montant doit être strictement positif." : null;
+        ErreurMontant = Montant is null or <= 0 ? "Le montant doit être strictement positif."
+            : Montant > 9_999_999_999.99m ? "Le montant total ne peut pas dépasser 9 999 999 999,99."
+            : null;
 
         if (ErreurEleve is not null || ErreurType is not null || ErreurPeriode is not null || ErreurMontant is not null)
             return;
@@ -211,6 +316,10 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
         {
             MessageErreur = ex.Message;
         }
+        catch (DomainException ex)
+        {
+            MessageErreur = ex.Message;
+        }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
             MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
@@ -226,6 +335,13 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     {
         if (!EstEnCours) Fermer(false);
     }
+
+    /// <summary>Compare deux noms/libellés en ignorant la casse et en normalisant les espaces
+    /// (ex. "Trimestre  1" / "trimestre 1" sont considérés identiques) — même logique que
+    /// CreerTypeFraisHandler/CreerPeriodeFraisHandler côté serveur, appliquée ici pour un retour
+    /// immédiat sans aller-retour réseau.</summary>
+    private static string NormaliserPourComparaison(string valeur) =>
+        string.Join(' ', valeur.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
 
     /// <summary>Dérive un code technique à partir d'un libellé saisi
     /// librement (ex. "Trimestre 1" -&gt; "TRIMESTRE_1") : CreerPeriodeFraisApiRequest

@@ -68,6 +68,7 @@ public class RecuViewModelTests
         public Task<IReadOnlyList<ModePaiementApiDto>> ObtenirModesPaiementAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<ModePaiementApiDto>>([new ModePaiementApiDto(IdModePaiement, "AIRTEL", "Airtel Money", true, null)]);
         public Task<Guid> CreerModePaiementAsync(CreerModePaiementApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverModePaiementAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeEcheancierRepository : IEcheancierRepository

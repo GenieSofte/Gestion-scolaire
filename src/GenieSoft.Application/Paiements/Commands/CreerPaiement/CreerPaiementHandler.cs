@@ -50,6 +50,17 @@ public sealed class CreerPaiementHandler : IRequestHandler<CreerPaiementCommand,
         var modePaiement = await _modesPaiement.ObtenirParIdAsync(request.ModePaiementId, ct);
         if (modePaiement is null || (!modePaiement.Systeme && modePaiement.EtablissementId != request.EtablissementId))
             throw new RessourceReferenceeIntrouvableException("mode de paiement");
+        if (modePaiement.EstSupprime)
+            throw new ErreurValidationException([$"« {modePaiement.Libelle} » a été archivé et ne peut plus être utilisé pour un nouveau paiement."]);
+
+        // Audit équipe pluridisciplinaire dédié à "Enregistrer un paiement" (RAPPORT.md) : vérifie
+        // l'unicité du numéro de reçu AVANT l'insertion, avec un message précis — jusqu'ici seul
+        // l'index unique (etablissement_id, numero_recu) protégeait la base, et une violation
+        // atterrissait dans le gestionnaire d'erreurs générique ("Cette ressource existe déjà.",
+        // sans préciser quel champ). L'index reste le dernier rempart contre une vraie course.
+        var recusExistants = await _recus.ObtenirTousAsync(request.EtablissementId, ct);
+        if (recusExistants.Any(r => string.Equals(r.NumeroRecu.Trim(), request.NumeroRecu.Trim(), StringComparison.OrdinalIgnoreCase)))
+            throw new ErreurValidationException([$"Le numéro de reçu « {request.NumeroRecu.Trim()} » est déjà utilisé. Générez-en un nouveau."]);
 
         var maintenant = DateTime.UtcNow;
 

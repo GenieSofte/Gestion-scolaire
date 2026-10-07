@@ -12,14 +12,14 @@ using GenieSoft.Domain.Exceptions;
 namespace GenieSoft.Client.Services;
 
 /// <summary>Implémentation locale (SQLite) d'IPaiementRepository. CreerPaiementAsync
-/// reproduit fidèlement CreerPaiementHandler (Application, côté serveur) : applique
-/// le paiement sur l'échéancier (lève DomainException AVANT toute mutation en cas de
-/// surpaiement), crée le paiement et son reçu, recalcule la synthèse financière de
-/// l'élève — le tout dans une seule transaction locale (un seul SaveChangesAsync).
+/// reproduit fidèlement CreerPaiementHandler (Application, côté serveur) : vérifie le mode de
+/// paiement (existence, non archivé) et l'unicité du numéro de reçu, applique le paiement sur
+/// l'échéancier (lève DomainException AVANT toute mutation en cas de surpaiement), crée le
+/// paiement et son reçu, recalcule la synthèse financière de l'élève — le tout dans une seule
+/// transaction locale (un seul SaveChangesAsync).
 ///
-/// Ne revérifie PAS l'existence de l'élève ni du mode de paiement (portée réduite
-/// assumée, voir les Global Constraints du plan) : l'échéancier et le mode de
-/// paiement viennent tous deux de collections déjà chargées localement par
+/// Ne revérifie PAS l'existence de l'élève (portée réduite assumée, voir les Global Constraints
+/// du plan) : l'échéancier vient d'une collection déjà chargée localement par
 /// FinancesViewModel.</summary>
 public sealed class ServicePaiementsLocal : IPaiementRepository
 {
@@ -56,6 +56,20 @@ public sealed class ServicePaiementsLocal : IPaiementRepository
         if (echeancier.EleveId != requete.EleveId)
             throw new DomainException("L'élève du paiement doit correspondre à l'élève de l'échéancier.");
 
+        var modePaiement = await new LocalModePaiementRepository(contexte).ObtenirParIdAsync(requete.ModePaiementId, ct)
+            ?? throw new DomainException("Mode de paiement introuvable.");
+        if (modePaiement.EstSupprime)
+            throw new DomainException($"« {modePaiement.Libelle} » a été archivé et ne peut plus être utilisé pour un nouveau paiement.");
+
+        // Audit équipe pluridisciplinaire dédié à "Enregistrer un paiement" (RAPPORT.md) : utilise
+        // désormais le numéro de reçu proposé par le ViewModel (horodatage + suffixe aléatoire,
+        // résistant aux collisions même sans réseau) au lieu d'en générer un autre en silence —
+        // jusqu'ici, le numéro affiché à l'écran n'était jamais celui réellement enregistré hors
+        // ligne. Vérification d'unicité avant insertion, même raisonnement que CreerPaiementHandler.
+        var recusExistants = await recus.ObtenirTousAsync(etablissementId, ct);
+        if (recusExistants.Any(r => string.Equals(r.NumeroRecu.Trim(), requete.NumeroRecu.Trim(), StringComparison.OrdinalIgnoreCase)))
+            throw new DomainException($"Le numéro de reçu « {requete.NumeroRecu.Trim()} » est déjà utilisé. Générez-en un nouveau.");
+
         var maintenant = DateTime.UtcNow;
 
         // Lève DomainException AVANT toute mutation si le montant dépasse le solde — surpaiement refusé, même règle que CreerPaiementHandler/Echeancier.AppliquerPaiement.
@@ -66,8 +80,7 @@ public sealed class ServicePaiementsLocal : IPaiementRepository
             requete.ModePaiementId, requete.ReferenceTransaction, enregistrePar);
         paiements.Ajouter(paiement);
 
-        var numeroRecu = $"REC-{maintenant:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
-        var recu = new Recu(etablissementId, numeroRecu, requete.EleveId, paiement.Id, requete.Montant, requete.MotifRecu, requete.DatePaiement, enregistrePar);
+        var recu = new Recu(etablissementId, requete.NumeroRecu.Trim(), requete.EleveId, paiement.Id, requete.Montant, requete.MotifRecu, requete.DatePaiement, enregistrePar);
         recus.Ajouter(recu);
         paiement.LierRecu(recu.Id, maintenant);
 

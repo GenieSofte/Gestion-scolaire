@@ -12,4 +12,8 @@ public interface ITypeFraisRepository
 {
     Task<IReadOnlyList<TypeFraisApiDto>> ObtenirTypesFraisAsync(CancellationToken ct);
     Task<Guid> CreerTypeFraisAsync(CreerTypeFraisApiRequest requete, CancellationToken ct);
+
+    /// <summary>Archive un type de frais personnalisé (2026-10-06, audit dédié) — un type système
+    /// ne peut pas être archivé.</summary>
+    Task ArchiverTypeFraisAsync(Guid id, CancellationToken ct);
 }

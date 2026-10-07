@@ -13,4 +13,5 @@ public interface IModePaiementRepository
 {
     Task<IReadOnlyList<ModePaiementApiDto>> ObtenirModesPaiementAsync(CancellationToken ct);
     Task<Guid> CreerModePaiementAsync(CreerModePaiementApiRequest requete, CancellationToken ct);
+    Task ArchiverModePaiementAsync(Guid id, CancellationToken ct);
 }

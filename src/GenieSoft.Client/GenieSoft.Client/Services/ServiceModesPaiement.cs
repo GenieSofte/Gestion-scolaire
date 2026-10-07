@@ -7,8 +7,11 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>Un mode de paiement tel que renvoyé par GET /api/modes-paiement.</summary>
-public sealed record ModePaiementApiDto(Guid Id, string Code, string Libelle, bool Systeme, Guid? EtablissementId);
+/// <summary>Un mode de paiement tel que renvoyé par GET /api/modes-paiement. EstArchive (2026-10-07,
+/// audit dédié à "Enregistrer un paiement") : reflète ModePaiement.EstSupprime côté Domain — un
+/// mode archivé reste dans cette liste (résolution des paiements existants qui le référencent
+/// encore) mais doit être exclu de tout sélecteur de création.</summary>
+public sealed record ModePaiementApiDto(Guid Id, string Code, string Libelle, bool Systeme, Guid? EtablissementId, bool EstArchive = false);
 
 /// <summary>Corps de la requête POST /api/modes-paiement.</summary>
 public sealed record CreerModePaiementApiRequest(string Code, string Libelle);
@@ -44,5 +47,18 @@ public sealed class ServiceModesPaiement : ServiceApiBase, IModePaiementReposito
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+
+    /// <summary>Archive un mode de paiement personnalisé.</summary>
+    /// <param name="id">Identifiant du mode de paiement à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête (ex. mode système).</exception>
+    public async Task ArchiverModePaiementAsync(Guid id, CancellationToken ct)
+    {
+        using var requete = CreerRequeteAuthentifiee(HttpMethod.Delete, $"api/modes-paiement/{id}");
+        using var reponse = await Http.SendAsync(requete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
 }
