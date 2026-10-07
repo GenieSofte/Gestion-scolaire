@@ -160,6 +160,12 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     public static readonly Guid IdTypeFraisArchiver = Guid.Parse("00000000-0000-0000-0003-000000000152");
     public static readonly Guid IdPeriodeFraisArchiver = Guid.Parse("00000000-0000-0000-0003-000000000153");
     public static readonly Guid IdModePaiementArchiver = Guid.Parse("00000000-0000-0000-0003-000000000154");
+    public static readonly Guid IdCategorieDepenseConsulter = Guid.Parse("00000000-0000-0000-0003-000000000155");
+    public static readonly Guid IdCategorieDepenseCreer = Guid.Parse("00000000-0000-0000-0003-000000000156");
+    public static readonly Guid IdCategorieDepenseArchiver = Guid.Parse("00000000-0000-0000-0003-000000000157");
+    public static readonly Guid IdDepenseConsulter = Guid.Parse("00000000-0000-0000-0003-000000000158");
+    public static readonly Guid IdDepenseCreer = Guid.Parse("00000000-0000-0000-0003-000000000159");
+    public static readonly Guid IdDepenseAnnuler = Guid.Parse("00000000-0000-0000-0003-000000000160");
     private static readonly DateTime DateSeed = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public void Configure(EntityTypeBuilder<Permission> builder)
@@ -330,7 +336,13 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
             Seed(IdStageArchiver, "stage", "archiver"),
             Seed(IdTypeFraisArchiver, "type_frais", "archiver"),
             Seed(IdPeriodeFraisArchiver, "periode_frais", "archiver"),
-            Seed(IdModePaiementArchiver, "mode_paiement", "archiver"));
+            Seed(IdModePaiementArchiver, "mode_paiement", "archiver"),
+            Seed(IdCategorieDepenseConsulter, "categorie_depense", "consulter"),
+            Seed(IdCategorieDepenseCreer, "categorie_depense", "creer"),
+            Seed(IdCategorieDepenseArchiver, "categorie_depense", "archiver"),
+            Seed(IdDepenseConsulter, "depense", "consulter"),
+            Seed(IdDepenseCreer, "depense", "creer"),
+            Seed(IdDepenseAnnuler, "depense", "annuler"));
     }
 
     private static object Seed(Guid id, string module, string action) => new

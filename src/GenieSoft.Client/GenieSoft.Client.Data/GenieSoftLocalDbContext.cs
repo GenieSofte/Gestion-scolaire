@@ -92,6 +92,8 @@ public sealed class GenieSoftLocalDbContext : DbContext
     public DbSet<GrilleTarifaire> GrillesTarifaires => Set<GrilleTarifaire>();
     public DbSet<Recu> Recus => Set<Recu>();
     public DbSet<Paiement> Paiements => Set<Paiement>();
+    public DbSet<CategorieDepense> CategoriesDepense => Set<CategorieDepense>();
+    public DbSet<Depense> Depenses => Set<Depense>();
     public DbSet<SyntheseFinanciereEleve> SynthesesFinancieresEleve => Set<SyntheseFinanciereEleve>();
     public DbSet<GabaritBulletin> GabaritsBulletin => Set<GabaritBulletin>();
     public DbSet<Bulletin> Bulletins => Set<Bulletin>();
@@ -381,6 +383,8 @@ public sealed class GenieSoftLocalDbContext : DbContext
         modelBuilder.ApplyConfiguration(new GrilleTarifaireConfiguration());
         modelBuilder.ApplyConfiguration(new RecuConfiguration());
         modelBuilder.ApplyConfiguration(new PaiementConfiguration());
+        modelBuilder.ApplyConfiguration(new CategorieDepenseConfiguration());
+        modelBuilder.ApplyConfiguration(new DepenseConfiguration());
         modelBuilder.ApplyConfiguration(new SyntheseFinanciereEleveConfiguration());
         modelBuilder.ApplyConfiguration(new GabaritBulletinConfiguration());
         modelBuilder.ApplyConfiguration(new BulletinConfiguration());

@@ -34,12 +34,13 @@ public class FinancesViewModelTests
 
     private sealed class FakeEleveRepository : IEleveRepository
     {
-        public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<EleveApiDto>>([
-                new EleveApiDto(IdEleveAJour, "NE-0001", "Aïcha", "Moussa", Guid.NewGuid(), true),
-                new EleveApiDto(IdEleveEnRetard, "NE-0002", "Boubacar", "Issa", Guid.NewGuid(), true),
-                new EleveApiDto(IdEleveImpaye, "NE-0003", "Halima", "Garba", Guid.NewGuid(), true),
-            ]);
+        public List<EleveApiDto> Eleves { get; set; } =
+        [
+            new EleveApiDto(IdEleveAJour, "NE-0001", "Aïcha", "Moussa", Guid.NewGuid(), true),
+            new EleveApiDto(IdEleveEnRetard, "NE-0002", "Boubacar", "Issa", Guid.NewGuid(), true),
+            new EleveApiDto(IdEleveImpaye, "NE-0003", "Halima", "Garba", Guid.NewGuid(), true),
+        ];
+        public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EleveApiDto>>(Eleves.ToList());
         public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
@@ -108,12 +109,29 @@ public class FinancesViewModelTests
         public Task<IReadOnlyList<RecuApiDto>> ObtenirRecusAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<RecuApiDto>>(Recus.ToList());
     }
 
+    private sealed class FakeCategorieDepenseRepository : ICategorieDepenseRepository
+    {
+        public List<CategorieDepenseApiDto> Categories { get; set; } = [];
+        public Task<IReadOnlyList<CategorieDepenseApiDto>> ObtenirCategoriesDepenseAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<CategorieDepenseApiDto>>(Categories.ToList());
+        public Task<Guid> CreerCategorieDepenseAsync(CreerCategorieDepenseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverCategorieDepenseAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeDepenseRepository : IDepenseRepository
+    {
+        public List<DepenseApiDto> Depenses { get; set; } = [];
+        public Task<IReadOnlyList<DepenseApiDto>> ObtenirDepensesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<DepenseApiDto>>(Depenses.ToList());
+        public Task<Guid> CreerDepenseAsync(CreerDepenseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task AnnulerDepenseAsync(Guid id, string motifAnnulation, CancellationToken ct) => throw new NotSupportedException();
+    }
+
     private static async Task<FinancesViewModel> CreerViewModelPretAsync(FakeEcheancierRepository echeanciers, FakeRecuRepository? recus = null)
     {
         SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
         var vm = new FinancesViewModel(
             new FakeEleveRepository(), new FakeClasseRepository(), new FakeInscriptionRepository(), new FakeTypeFraisRepository(),
-            new FakePeriodeFraisRepository(), new FakeModePaiementRepository(), echeanciers, new FakePaiementRepository(), recus ?? new FakeRecuRepository());
+            new FakePeriodeFraisRepository(), new FakeModePaiementRepository(), echeanciers, new FakePaiementRepository(), recus ?? new FakeRecuRepository(),
+            new FakeCategorieDepenseRepository(), new FakeDepenseRepository());
 
         for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
         return vm;
@@ -141,8 +159,7 @@ public class FinancesViewModelTests
             };
             var vm = await CreerViewModelPretAsync(echeanciers);
 
-            // FiltreStatutVisible=true par défaut : seuls En retard/Impayé apparaissent.
-            vm.FiltreStatutVisible = false;
+            // FiltreStatut=Tous par défaut (2026-10-07, audit dédié) : les 3 lignes apparaissent.
             Assert.Equal(3, vm.Lignes.Count);
 
             var ligneAJour = vm.Lignes.Single(l => l.EleveId == IdEleveAJour);
@@ -161,8 +178,10 @@ public class FinancesViewModelTests
         }
     }
 
+    /// <summary>Segmented control à 4 positions (2026-10-07, audit dédié) : remplace le chip
+    /// binaire d'origine — isole désormais "À jour" seul, et distingue "En retard" d'"Impayé".</summary>
     [Fact]
-    public async Task FiltreStatutParDefaut_ne_montre_que_les_lignes_non_a_jour()
+    public async Task FiltreStatut_isole_chaque_position_independamment()
     {
         try
         {
@@ -172,13 +191,63 @@ public class FinancesViewModelTests
                 [
                     Echeancier(IdEleveAJour, 60000, 60000, DateTime.Today.AddDays(-30)),
                     Echeancier(IdEleveEnRetard, 60000, 20000, DateTime.Today.AddDays(-5)),
+                    Echeancier(IdEleveImpaye, 60000, 0, DateTime.Today.AddDays(-5)),
                 ],
             };
             var vm = await CreerViewModelPretAsync(echeanciers);
 
-            Assert.True(vm.FiltreStatutVisible);
-            Assert.Single(vm.Lignes);
-            Assert.Equal(IdEleveEnRetard, vm.Lignes[0].EleveId);
+            Assert.Equal(FiltreStatutPaiement.Tous, vm.FiltreStatut);
+            Assert.Equal(3, vm.LignesAffichees.Count);
+
+            vm.FiltreStatut = FiltreStatutPaiement.AJour;
+            Assert.Single(vm.LignesAffichees);
+            Assert.Equal(IdEleveAJour, vm.LignesAffichees[0].EleveId);
+
+            vm.FiltreStatut = FiltreStatutPaiement.EnRetard;
+            Assert.Single(vm.LignesAffichees);
+            Assert.Equal(IdEleveEnRetard, vm.LignesAffichees[0].EleveId);
+
+            vm.FiltreStatut = FiltreStatutPaiement.Impaye;
+            Assert.Single(vm.LignesAffichees);
+            Assert.Equal(IdEleveImpaye, vm.LignesAffichees[0].EleveId);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>Pagination réelle 20/page (2026-10-07, audit dédié) — même convention
+    /// qu'Utilisateurs/Enseignants/Élèves.</summary>
+    [Fact]
+    public async Task Pagination_decoupe_les_lignes_par_20()
+    {
+        try
+        {
+            // 26 élèves réels (connus du FakeEleveRepository), chacun avec un échéancier distinct —
+            // RafraichirLignes ignore tout échéancier dont l'élève n'est pas dans _eleves.
+            var eleves = Enumerable.Range(0, 26).Select(i => new EleveApiDto(Guid.NewGuid(), $"NE-{i:0000}", "Prenom", $"Nom{i}", Guid.NewGuid(), true)).ToList();
+            var echeanciers = new FakeEcheancierRepository
+            {
+                Echeanciers = eleves.Select(e => Echeancier(e.Id, 60000, 0, DateTime.Today.AddDays(-5))).ToList(),
+            };
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+            var vm = new FinancesViewModel(
+                new FakeEleveRepository { Eleves = eleves }, new FakeClasseRepository(), new FakeInscriptionRepository(), new FakeTypeFraisRepository(),
+                new FakePeriodeFraisRepository(), new FakeModePaiementRepository(), echeanciers, new FakePaiementRepository(), new FakeRecuRepository(),
+                new FakeCategorieDepenseRepository(), new FakeDepenseRepository());
+            for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.Equal(26, vm.NombreLignes);
+            Assert.Equal(2, vm.NombreDePages);
+            Assert.Equal(20, vm.LignesAffichees.Count);
+
+            vm.PageSuivanteCommand.Execute(null);
+            Assert.Equal(2, vm.PageActuelle);
+            Assert.Equal(6, vm.LignesAffichees.Count);
+
+            vm.PagePrecedenteCommand.Execute(null);
+            Assert.Equal(1, vm.PageActuelle);
         }
         finally
         {
@@ -200,11 +269,11 @@ public class FinancesViewModelTests
                 ],
             };
             var vm = await CreerViewModelPretAsync(echeanciers);
-            Assert.Equal(2, vm.Lignes.Count);
+            Assert.Equal(2, vm.LignesAffichees.Count);
 
             vm.TermeRecherche = "Garba";
-            Assert.Single(vm.Lignes);
-            Assert.Equal(IdEleveImpaye, vm.Lignes[0].EleveId);
+            Assert.Single(vm.LignesAffichees);
+            Assert.Equal(IdEleveImpaye, vm.LignesAffichees[0].EleveId);
         }
         finally
         {
@@ -228,10 +297,10 @@ public class FinancesViewModelTests
             var vm = await CreerViewModelPretAsync(echeanciers);
 
             vm.TrierParCommand.Execute("solde");
-            Assert.Equal(IdEleveImpaye, vm.Lignes[0].EleveId); // solde décroissant par défaut
+            Assert.Equal(IdEleveImpaye, vm.LignesAffichees[0].EleveId); // solde décroissant par défaut
 
             vm.TrierParCommand.Execute("solde");
-            Assert.Equal(IdEleveEnRetard, vm.Lignes[0].EleveId); // second clic inverse
+            Assert.Equal(IdEleveEnRetard, vm.LignesAffichees[0].EleveId); // second clic inverse
         }
         finally
         {
@@ -248,7 +317,6 @@ public class FinancesViewModelTests
             var echeanciers = new FakeEcheancierRepository { Echeanciers = [Echeancier(IdEleveAJour, 60000, 60000, null)] };
             var recus = new FakeRecuRepository { Recus = [new RecuApiDto(idRecu, "REC-2026-000001", IdEleveAJour, Guid.NewGuid(), 60000, null, DateTime.Today, null, false, null)] };
             var vm = await CreerViewModelPretAsync(echeanciers, recus);
-            vm.FiltreStatutVisible = false;
             var ligne = vm.Lignes.Single(l => l.EleveId == IdEleveAJour);
             Assert.True(ligne.EstPaye);
             Assert.Equal(idRecu, ligne.DernierRecuId);
@@ -302,5 +370,85 @@ public class FinancesViewModelTests
         var vm = new FinancesViewModel();
 
         Assert.NotNull(vm);
+    }
+
+    /// <summary>Nouvel onglet "Dépenses" (2026-10-07, audit équipe pluridisciplinaire dédié à
+    /// l'interface principale du module Finances, RAPPORT.md) : jusqu'ici, ce module ne traçait
+    /// que l'argent qui rentre, jamais celui qui sort.</summary>
+    [Fact]
+    public async Task OngletDepenses_affiche_les_depenses_reelles_et_les_exclut_du_csv_paiements()
+    {
+        try
+        {
+            var idCategorie = Guid.NewGuid();
+            var echeanciers = new FakeEcheancierRepository { Echeanciers = [Echeancier(IdEleveAJour, 60000, 60000, null)] };
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+            var vm = new FinancesViewModel(
+                new FakeEleveRepository(), new FakeClasseRepository(), new FakeInscriptionRepository(), new FakeTypeFraisRepository(),
+                new FakePeriodeFraisRepository(), new FakeModePaiementRepository(), echeanciers, new FakePaiementRepository(), new FakeRecuRepository(),
+                new FakeCategorieDepenseRepository { Categories = [new CategorieDepenseApiDto(idCategorie, "Eau", false, IdEtablissement)] },
+                new FakeDepenseRepository { Depenses = [new DepenseApiDto(Guid.NewGuid(), idCategorie, IdModePaiement, 15000, DateTime.Today, "SONABEL", "FAC-1", null, null, null, false, null)] });
+            for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.Equal(OngletFinances.Paiements, vm.OngletActif);
+            vm.AfficherOngletDepensesCommand.Execute(null);
+            Assert.True(vm.EstOngletDepenses);
+
+            Assert.Single(vm.LignesDepensesAffichees);
+            var ligne = vm.LignesDepensesAffichees[0];
+            Assert.Equal("Eau", ligne.CategorieNom);
+            Assert.Equal("SONABEL", ligne.Fournisseur);
+            Assert.Equal("Espèces", ligne.ModePaiementLibelle);
+
+            Assert.Equal("15 000 FCFA", vm.TexteDepensesStat);
+            Assert.Equal("45 000 FCFA", vm.TexteSoldeNetStat); // 60000 encaissé - 15000 dépenses
+
+            ligne.EstSelectionne = true;
+            var (nomFichier, contenu) = vm.ConstruireExportCsv();
+            var texte = System.Text.Encoding.UTF8.GetString(contenu);
+
+            Assert.Equal($"depenses-{DateTime.Today:yyyy-MM-dd}.csv", nomFichier);
+            Assert.Contains("SONABEL", texte);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>Filtre de classe dédié (2026-10-07, audit dédié) — jusqu'ici, "classe" n'était
+    /// qu'un terme de recherche libre parmi d'autres.</summary>
+    [Fact]
+    public async Task FiltreClasse_isole_reellement_les_lignes()
+    {
+        try
+        {
+            var echeanciers = new FakeEcheancierRepository
+            {
+                Echeanciers =
+                [
+                    Echeancier(IdEleveAJour, 60000, 60000, DateTime.Today.AddDays(-30)),
+                    Echeancier(IdEleveEnRetard, 60000, 20000, DateTime.Today.AddDays(-5)),
+                ],
+            };
+            var vm = await CreerViewModelPretAsync(echeanciers);
+
+            Assert.Equal(2, vm.LignesAffichees.Count);
+            Assert.Contains("Toutes les classes", vm.ClassesDisponibles);
+            Assert.Contains("3ème A", vm.ClassesDisponibles);
+
+            vm.ClasseFiltre = "3ème A";
+            Assert.Equal(2, vm.LignesAffichees.Count); // les deux élèves de ce jeu de données sont dans cette classe
+
+            vm.ClasseFiltre = "Classe inexistante";
+            Assert.Empty(vm.LignesAffichees);
+
+            vm.ClasseFiltre = "Toutes les classes";
+            Assert.Equal(2, vm.LignesAffichees.Count);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
     }
 }

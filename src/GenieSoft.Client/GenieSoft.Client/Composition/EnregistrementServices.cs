@@ -22,9 +22,11 @@ public static class EnregistrementServices
         services.AddSingleton<IAppareilRepository, ServiceAppareilsLocal>();
         services.AddSingleton<IBulletinRepository, ServiceBulletinsLocal>();
         services.AddSingleton<IClasseRepository, ServiceClassesLocal>();
+        services.AddSingleton<ICategorieDepenseRepository, ServiceCategoriesDepenseLocal>();
         services.AddSingleton<ICoefficientMatiereRepository, ServiceCoefficientsMatiereLocal>();
         services.AddSingleton<IChangementsSortantsRepository, ServiceChangementsSortantsLocal>();
         services.AddSingleton<ICreneauEdtRepository, ServiceCreneauxEdtLocal>();
+        services.AddSingleton<IDepenseRepository, ServiceDepensesLocal>();
         services.AddSingleton<IDocumentEleveRepository, ServiceDocumentsEleveLocal>();
         services.AddSingleton<IDocumentGenereRepository, ServiceDocumentsGeneresLocal>();
         services.AddSingleton<IEcheancierRepository, ServiceEcheanciersLocal>();

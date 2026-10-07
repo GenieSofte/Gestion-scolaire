@@ -70,6 +70,8 @@ public static class EntitesSynchronisables
         typeof(Echeancier),
         typeof(Recu),
         typeof(Paiement),
+        typeof(CategorieDepense),
+        typeof(Depense),
         typeof(SyntheseFinanciereEleve),
         typeof(GabaritBulletin),
         typeof(Bulletin),

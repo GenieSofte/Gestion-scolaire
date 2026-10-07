@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.AnnulerDepenseView"
+             x:DataType="vm:AnnulerDepenseViewModel">
+  <!-- Modale "Annuler une dépense" — motif obligatoire, jamais de suppression physique. Même
+       gabarit que ConfirmationView (ModalW, 480), avec un champ de motif en plus. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel>
+      <TextBlock Text="Annuler cette dépense ?" Classes="card-title" Foreground="{DynamicResource InkBrush}">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <TextBlock Text="{Binding Recapitulatif}" Classes="body" TextWrapping="Wrap" Foreground="{DynamicResource InkMutedBrush}">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <controls:Field Label="Motif de l'annulation" Error="{Binding ErreurMotif}" IsRequired="True">
+        <controls:Field.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Field.Margin>
+        <TextBox Text="{Binding MotifAnnulation}" MaxLength="250" AcceptsReturn="True" TextWrapping="Wrap" Height="70"
+                 PlaceholderText="ex. Saisie en double, montant erroné…" />
+      </controls:Field>
+
+      <controls:Banner Classes="danger"
+                        IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding MessageErreur}">
+        <controls:Banner.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Banner.Margin>
+      </controls:Banner>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" IsDefault="True" />
+        <Button Content="Confirmer l'annulation" Classes="destructive" Classes.loading="{Binding EstEnCours}"
+                Command="{Binding ConfirmerCommand}" IsEnabled="{Binding !EstEnCours}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

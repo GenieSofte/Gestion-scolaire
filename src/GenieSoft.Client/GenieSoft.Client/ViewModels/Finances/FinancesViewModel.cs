@@ -15,6 +15,17 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Finances;
 
+/// <summary>Les 4 positions du segmented control de statut de paiement — audit équipe
+/// pluridisciplinaire dédié à l'interface principale du module Finances (RAPPORT.md) : remplace
+/// le chip binaire "En retard ou impayé" (impossible jusqu'ici d'isoler "À jour" seul, ni de
+/// distinguer "En retard" d'"Impayé"). Même idiome que FiltreStatutUtilisateur.</summary>
+public enum FiltreStatutPaiement { Tous, AJour, EnRetard, Impaye }
+
+/// <summary>Les 2 onglets de FinancesView — "Dépenses" (eau, électricité, travaux…) est nouveau
+/// (audit équipe pluridisciplinaire, RAPPORT.md) : jusqu'ici, ce module ne traçait que l'argent
+/// qui rentre, jamais celui qui sort.</summary>
+public enum OngletFinances { Paiements, Depenses }
+
 /// <summary>
 /// Alimente FinancesView : le tableau réel des élèves ayant des frais
 /// assignés (échéanciers réels), les cartes de stats et la modale
@@ -37,9 +48,25 @@ namespace GenieSoft.Client.ViewModels.Finances;
 /// Phase 2 — Paramètres financiers ; cet écran offre juste assez de création
 /// à la volée (modales AssignerFraisView/EnregistrerPaiementView) pour ne
 /// pas être une impasse sur une installation neuve.
+///
+/// Réécriture du 2026-10-07 (audit équipe pluridisciplinaire dédié à l'interface principale du
+/// module Finances, RAPPORT.md) : (1) pagination réelle 20/page sur le tableau Paiements (même
+/// convention qu'Utilisateurs/Enseignants/Élèves), (2) le chip binaire devient un segmented
+/// control à 4 positions (<see cref="FiltreStatutPaiement"/>), (3) un filtre de classe dédié
+/// apparaît, (4) un nouvel onglet "Dépenses" trace désormais l'argent qui sort (factures d'eau,
+/// d'électricité, travaux…), avec sa propre recherche/filtre/pagination, (5) deux nouvelles cartes
+/// de stats ("Dépenses" et "Solde net") complètent les 3 déjà réelles.
 /// </summary>
 public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
 {
+    /// <summary>Taille de page de LignesAffichees/LignesDepensesAffichees — la liste complète est
+    /// déjà chargée en mémoire (offline-first), paginer n'est qu'une découpe locale — même
+    /// convention qu'UtilisateursListeViewModel/EnseignantsListeViewModel.</summary>
+    private const int TaillePage = 20;
+
+    private const string ToutesLesClasses = "Toutes les classes";
+    private const string ToutesLesCategories = "Toutes les catégories";
+
     private readonly IEleveRepository _serviceEleves;
     private readonly IClasseRepository _serviceClasses;
     private readonly IInscriptionRepository _serviceInscriptions;
@@ -49,6 +76,8 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     private readonly IEcheancierRepository _serviceEcheanciers;
     private readonly IPaiementRepository _servicePaiements;
     private readonly IRecuRepository _serviceRecus;
+    private readonly ICategorieDepenseRepository _serviceCategoriesDepense;
+    private readonly IDepenseRepository _serviceDepenses;
 
     private IReadOnlyList<EleveApiDto> _eleves = [];
     private IReadOnlyList<InscriptionApiDto> _inscriptions = [];
@@ -57,7 +86,10 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     private IReadOnlyList<ModePaiementApiDto> _modesPaiement = [];
     private IReadOnlyList<EcheancierApiDto> _echeanciers = [];
     private IReadOnlyList<RecuApiDto> _recus = [];
+    private IReadOnlyList<CategorieDepenseApiDto> _categoriesDepense = [];
+    private IReadOnlyList<DepenseApiDto> _depenses = [];
     private List<PaiementLigne> _lignesCompletes = [];
+    private List<DepenseLigne> _lignesDepensesCompletes = [];
 
     private string _colonneTri = "nom";
     private bool _triDescendant;
@@ -69,6 +101,8 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     [NotifyPropertyChangedFor(nameof(EstPret))]
     [NotifyPropertyChangedFor(nameof(EstVide))]
     [NotifyPropertyChangedFor(nameof(TableauVisible))]
+    [NotifyPropertyChangedFor(nameof(EstVideDepenses))]
+    [NotifyPropertyChangedFor(nameof(TableauDepensesVisible))]
     public partial bool EstChargement { get; set; } = true;
 
     [ObservableProperty]
@@ -76,12 +110,31 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     [NotifyPropertyChangedFor(nameof(AErreur))]
     [NotifyPropertyChangedFor(nameof(EstVide))]
     [NotifyPropertyChangedFor(nameof(TableauVisible))]
+    [NotifyPropertyChangedFor(nameof(EstVideDepenses))]
+    [NotifyPropertyChangedFor(nameof(TableauDepensesVisible))]
     public partial string? ErreurChargement { get; set; }
 
     public bool EstPret => !EstChargement && ErreurChargement is null;
     public bool AErreur => ErreurChargement is not null;
 
+    // ---------- Onglets ----------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstOngletPaiements))]
+    [NotifyPropertyChangedFor(nameof(EstOngletDepenses))]
+    public partial OngletFinances OngletActif { get; set; } = OngletFinances.Paiements;
+
+    public bool EstOngletPaiements => OngletActif == OngletFinances.Paiements;
+    public bool EstOngletDepenses => OngletActif == OngletFinances.Depenses;
+
+    [RelayCommand]
+    private void AfficherOngletPaiements() => OngletActif = OngletFinances.Paiements;
+
+    [RelayCommand]
+    private void AfficherOngletDepenses() => OngletActif = OngletFinances.Depenses;
+
     public ObservableCollection<PaiementLigne> Lignes { get; } = [];
+    public ObservableCollection<PaiementLigne> LignesAffichees { get; } = [];
 
     // ---------- Cartes de stats ----------
 
@@ -103,17 +156,62 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial string TexteRecusStat { get; set; } = "0";
 
-    // ---------- Tableau ----------
+    /// <summary>Carte "Dépenses" (2026-10-07, audit dédié) : total des dépenses non annulées,
+    /// même échelle (cumul depuis le début, pas "ce mois") que la carte "Encaissé" existante.</summary>
+    [ObservableProperty]
+    public partial string TexteDepensesStat { get; set; } = "0 FCFA";
+
+    [ObservableProperty]
+    public partial string TexteDepensesDelta { get; set; } = string.Empty;
+
+    /// <summary>Carte "Solde net" (2026-10-07, audit dédié) : Encaissé − Dépenses, la question à
+    /// laquelle aucune des 3 cartes d'origine ne répondait directement.</summary>
+    [ObservableProperty]
+    public partial string TexteSoldeNetStat { get; set; } = "0 FCFA";
+
+    [ObservableProperty]
+    public partial string TexteSoldeNetDelta { get; set; } = string.Empty;
+
+    // ---------- Tableau Paiements ----------
 
     [ObservableProperty]
     public partial string TermeRecherche { get; set; } = string.Empty;
 
-    /// <summary>Chip "Statut : En retard" — contrairement à la maquette
-    /// d'origine (purement visuelle), filtre réellement le tableau aux
-    /// lignes non "À jour" quand il est visible : le statut est désormais
-    /// une vraie donnée calculée, autant s'en servir.</summary>
+    /// <summary>Segmented control à 4 positions (2026-10-07, audit dédié) — remplace le chip
+    /// binaire d'origine (voir la remarque de tête de cette classe).</summary>
     [ObservableProperty]
-    public partial bool FiltreStatutVisible { get; set; } = true;
+    public partial FiltreStatutPaiement FiltreStatut { get; set; } = FiltreStatutPaiement.Tous;
+
+    partial void OnFiltreStatutChanged(FiltreStatutPaiement value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltreEtTri();
+    }
+
+    /// <summary>Filtre de classe dédié (2026-10-07, audit dédié) — jusqu'ici, "classe" n'était
+    /// qu'un terme de recherche libre parmi d'autres, sans sélecteur dédié.</summary>
+    public ObservableCollection<string> ClassesDisponibles { get; } = [ToutesLesClasses];
+
+    [ObservableProperty]
+    public partial string ClasseFiltre { get; set; } = ToutesLesClasses;
+
+    partial void OnClasseFiltreChanged(string value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltreEtTri();
+    }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PagePrecedenteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteCommand))]
+    public partial int PageActuelle { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteCommand))]
+    public partial int NombreDePages { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial string TexteAffichage { get; set; } = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstVide))]
@@ -137,15 +235,77 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
 
     public bool ToutSelectionne
     {
-        get => Lignes.Count > 0 && Lignes.All(l => l.EstSelectionne);
+        get => LignesAffichees.Count > 0 && LignesAffichees.All(l => l.EstSelectionne);
         set
         {
-            foreach (var ligne in Lignes) ligne.EstSelectionne = value;
+            foreach (var ligne in LignesAffichees) ligne.EstSelectionne = value;
         }
     }
 
     [ObservableProperty]
     public partial string StatutAction { get; set; } = string.Empty;
+
+    // ---------- Tableau Dépenses ----------
+
+    public ObservableCollection<DepenseLigne> LignesDepenses { get; } = [];
+    public ObservableCollection<DepenseLigne> LignesDepensesAffichees { get; } = [];
+
+    [ObservableProperty]
+    public partial string TermeRechercheDepenses { get; set; } = string.Empty;
+
+    partial void OnTermeRechercheDepensesChanged(string value)
+    {
+        PageActuelleDepenses = 1;
+        AppliquerFiltreDepenses();
+    }
+
+    public ObservableCollection<string> CategoriesFiltreDisponibles { get; } = [ToutesLesCategories];
+
+    [ObservableProperty]
+    public partial string CategorieFiltreDepense { get; set; } = ToutesLesCategories;
+
+    partial void OnCategorieFiltreDepenseChanged(string value)
+    {
+        PageActuelleDepenses = 1;
+        AppliquerFiltreDepenses();
+    }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PagePrecedenteDepensesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteDepensesCommand))]
+    public partial int PageActuelleDepenses { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PageSuivanteDepensesCommand))]
+    public partial int NombreDePagesDepenses { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial string TexteAffichageDepenses { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstVideDepenses))]
+    [NotifyPropertyChangedFor(nameof(TableauDepensesVisible))]
+    public partial int NombreLignesDepenses { get; set; }
+
+    public bool EstVideDepenses => EstPret && NombreLignesDepenses == 0;
+    public bool TableauDepensesVisible => EstPret && NombreLignesDepenses > 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BarreSelectionDepensesVisible))]
+    [NotifyPropertyChangedFor(nameof(TexteSelectionDepenses))]
+    public partial int NombreSelectionnesDepenses { get; set; }
+
+    public bool BarreSelectionDepensesVisible => NombreSelectionnesDepenses > 0;
+    public string TexteSelectionDepenses => $"{NombreSelectionnesDepenses} dépense(s) sélectionnée(s)";
+
+    public bool ToutSelectionneDepenses
+    {
+        get => LignesDepensesAffichees.Count > 0 && LignesDepensesAffichees.All(l => l.EstSelectionne);
+        set
+        {
+            foreach (var ligne in LignesDepensesAffichees) ligne.EstSelectionne = value;
+        }
+    }
 
     public FinancesViewModel()
         : this(
@@ -153,14 +313,16 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             ConteneurApplication.Fournisseur.GetRequiredService<ITypeFraisRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeFraisRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IModePaiementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPaiementRepository>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<IRecuRepository>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IRecuRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ICategorieDepenseRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IDepenseRepository>())
     {
     }
 
     public FinancesViewModel(
         IEleveRepository serviceEleves, IClasseRepository serviceClasses, IInscriptionRepository serviceInscriptions,
         ITypeFraisRepository serviceTypesFrais, IPeriodeFraisRepository servicePeriodesFrais, IModePaiementRepository serviceModesPaiement,
-        IEcheancierRepository serviceEcheanciers, IPaiementRepository servicePaiements, IRecuRepository serviceRecus)
+        IEcheancierRepository serviceEcheanciers, IPaiementRepository servicePaiements, IRecuRepository serviceRecus,
+        ICategorieDepenseRepository serviceCategoriesDepense, IDepenseRepository serviceDepenses)
     {
         _serviceEleves = serviceEleves;
         _serviceClasses = serviceClasses;
@@ -171,6 +333,8 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         _serviceEcheanciers = serviceEcheanciers;
         _servicePaiements = servicePaiements;
         _serviceRecus = serviceRecus;
+        _serviceCategoriesDepense = serviceCategoriesDepense;
+        _serviceDepenses = serviceDepenses;
 
         _classesParId = [];
         _ = ChargerDonneesInitialesAsync();
@@ -201,9 +365,11 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             var tacheModesPaiement = _serviceModesPaiement.ObtenirModesPaiementAsync(ct);
             var tacheEcheanciers = _serviceEcheanciers.ObtenirEcheanciersAsync(ct);
             var tacheRecus = _serviceRecus.ObtenirRecusAsync(ct);
+            var tacheCategoriesDepense = _serviceCategoriesDepense.ObtenirCategoriesDepenseAsync(ct);
+            var tacheDepenses = _serviceDepenses.ObtenirDepensesAsync(ct);
             await Task.WhenAll(
                 tacheEleves, tacheClasses, tacheInscriptions, tacheTypesFrais, tachePeriodesFrais,
-                tacheModesPaiement, tacheEcheanciers, tacheRecus);
+                tacheModesPaiement, tacheEcheanciers, tacheRecus, tacheCategoriesDepense, tacheDepenses);
 
             _eleves = tacheEleves.Result;
             _classesParId = tacheClasses.Result.ToDictionary(c => c.Id);
@@ -213,8 +379,11 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             _modesPaiement = tacheModesPaiement.Result;
             _echeanciers = tacheEcheanciers.Result;
             _recus = tacheRecus.Result;
+            _categoriesDepense = tacheCategoriesDepense.Result;
+            _depenses = tacheDepenses.Result;
 
             RafraichirLignes();
+            RafraichirLignesDepenses();
             RecalculerStats();
         }
         catch (AppelApiEchoueException ex)
@@ -271,15 +440,37 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         }
 
         _lignesCompletes = lignes;
+
+        // Filtre de classe (2026-10-07, audit dédié) : reconstruit la liste des classes
+        // distinctes à chaque rechargement — une classe qui n'a plus aucun élève avec des frais
+        // disparaît naturellement de la liste plutôt que de laisser un filtre mort sélectionnable.
+        var classeSelectionnee = ClasseFiltre;
+        ClassesDisponibles.Clear();
+        ClassesDisponibles.Add(ToutesLesClasses);
+        foreach (var classe in lignes.Select(l => l.Classe).Where(c => c != "—").Distinct().OrderBy(c => c, StringComparer.OrdinalIgnoreCase))
+            ClassesDisponibles.Add(classe);
+        ClasseFiltre = ClassesDisponibles.Contains(classeSelectionnee) ? classeSelectionnee : ToutesLesClasses;
+
+        Lignes.Clear();
+        foreach (var ligne in lignes) Lignes.Add(ligne);
+
         AppliquerFiltreEtTri();
     }
 
     private void AppliquerFiltreEtTri()
     {
-        IEnumerable<PaiementLigne> requete = _lignesCompletes;
+        IEnumerable<PaiementLigne> requete = Lignes;
 
-        if (FiltreStatutVisible)
-            requete = requete.Where(l => l.Statut != StatutPaiementCalcule.AJour);
+        requete = FiltreStatut switch
+        {
+            FiltreStatutPaiement.AJour => requete.Where(l => l.Statut == StatutPaiementCalcule.AJour),
+            FiltreStatutPaiement.EnRetard => requete.Where(l => l.Statut == StatutPaiementCalcule.EnRetard),
+            FiltreStatutPaiement.Impaye => requete.Where(l => l.Statut == StatutPaiementCalcule.Impaye),
+            _ => requete,
+        };
+
+        if (ClasseFiltre != ToutesLesClasses)
+            requete = requete.Where(l => l.Classe == ClasseFiltre);
 
         if (!string.IsNullOrWhiteSpace(TermeRecherche))
         {
@@ -297,18 +488,28 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             _ => _triDescendant ? requete.OrderByDescending(l => l.Nom) : requete.OrderBy(l => l.Nom),
         };
 
-        Lignes.Clear();
-        foreach (var ligne in requete) Lignes.Add(ligne);
+        var liste = requete.ToList();
+        var total = liste.Count;
+        NombreDePages = Math.Max(1, (int)Math.Ceiling(total / (double)TaillePage));
+        if (PageActuelle > NombreDePages) PageActuelle = NombreDePages;
+        if (PageActuelle < 1) PageActuelle = 1;
 
-        NombreLignes = Lignes.Count;
+        LignesAffichees.Clear();
+        foreach (var ligne in liste.Skip((PageActuelle - 1) * TaillePage).Take(TaillePage))
+            LignesAffichees.Add(ligne);
+
+        NombreLignes = total;
+        TexteAffichage = total == 0
+            ? "Aucun élève ne correspond à ces critères"
+            : $"Affichage de {(PageActuelle - 1) * TaillePage + 1} à {Math.Min(PageActuelle * TaillePage, total)} sur {total} élève(s)";
         OnPropertyChanged(nameof(ToutSelectionne));
     }
 
-    partial void OnTermeRechercheChanged(string value) => AppliquerFiltreEtTri();
-    partial void OnFiltreStatutVisibleChanged(bool value) => AppliquerFiltreEtTri();
-
-    [RelayCommand]
-    private void RetirerFiltreStatut() => FiltreStatutVisible = false;
+    partial void OnTermeRechercheChanged(string value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltreEtTri();
+    }
 
     [RelayCommand]
     private void TrierPar(string colonne)
@@ -317,6 +518,111 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         else { _colonneTri = colonne; _triDescendant = colonne is "solde"; }
         AppliquerFiltreEtTri();
     }
+
+    [RelayCommand(CanExecute = nameof(PeutPagePrecedente))]
+    private void PagePrecedente()
+    {
+        PageActuelle--;
+        AppliquerFiltreEtTri();
+    }
+
+    private bool PeutPagePrecedente() => PageActuelle > 1;
+
+    [RelayCommand(CanExecute = nameof(PeutPageSuivante))]
+    private void PageSuivante()
+    {
+        PageActuelle++;
+        AppliquerFiltreEtTri();
+    }
+
+    private bool PeutPageSuivante() => PageActuelle < NombreDePages;
+
+    /// <summary>Reconstruit _lignesDepensesCompletes à partir des dépenses réelles (2026-10-07,
+    /// audit dédié) — résout catégorie/mode de paiement depuis les listes déjà chargées, même
+    /// patron que RafraichirLignes pour les paiements.</summary>
+    private void RafraichirLignesDepenses()
+    {
+        var nomsCategories = _categoriesDepense.ToDictionary(c => c.Id, c => c.Nom);
+        var libellesModes = _modesPaiement.ToDictionary(m => m.Id, m => m.Libelle);
+
+        var lignes = _depenses.Select(d => new DepenseLigne(
+            d.Id, d.DateDepense, nomsCategories.GetValueOrDefault(d.CategorieDepenseId, "—"), d.Fournisseur,
+            libellesModes.GetValueOrDefault(d.ModePaiementId, "—"), d.Montant, d.ReferenceFacture, d.Description,
+            d.Annulee, d.MotifAnnulation)).ToList();
+
+        foreach (var ligne in lignes)
+        {
+            ligne.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(DepenseLigne.EstSelectionne)) RecalculerSelectionDepenses();
+            };
+        }
+
+        _lignesDepensesCompletes = lignes;
+
+        var categorieSelectionnee = CategorieFiltreDepense;
+        CategoriesFiltreDisponibles.Clear();
+        CategoriesFiltreDisponibles.Add(ToutesLesCategories);
+        foreach (var categorie in lignes.Select(l => l.CategorieNom).Where(c => c != "—").Distinct().OrderBy(c => c, StringComparer.OrdinalIgnoreCase))
+            CategoriesFiltreDisponibles.Add(categorie);
+        CategorieFiltreDepense = CategoriesFiltreDisponibles.Contains(categorieSelectionnee) ? categorieSelectionnee : ToutesLesCategories;
+
+        LignesDepenses.Clear();
+        foreach (var ligne in lignes) LignesDepenses.Add(ligne);
+
+        AppliquerFiltreDepenses();
+    }
+
+    private void AppliquerFiltreDepenses()
+    {
+        IEnumerable<DepenseLigne> requete = LignesDepenses.OrderByDescending(l => l.DateDepense);
+
+        if (CategorieFiltreDepense != ToutesLesCategories)
+            requete = requete.Where(l => l.CategorieNom == CategorieFiltreDepense);
+
+        if (!string.IsNullOrWhiteSpace(TermeRechercheDepenses))
+        {
+            var terme = TermeRechercheDepenses.Trim();
+            requete = requete.Where(l =>
+                l.Fournisseur.Contains(terme, StringComparison.OrdinalIgnoreCase) ||
+                (l.ReferenceFacture is not null && l.ReferenceFacture.Contains(terme, StringComparison.OrdinalIgnoreCase)) ||
+                (l.Description is not null && l.Description.Contains(terme, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        var liste = requete.ToList();
+        var total = liste.Count;
+        NombreDePagesDepenses = Math.Max(1, (int)Math.Ceiling(total / (double)TaillePage));
+        if (PageActuelleDepenses > NombreDePagesDepenses) PageActuelleDepenses = NombreDePagesDepenses;
+        if (PageActuelleDepenses < 1) PageActuelleDepenses = 1;
+
+        LignesDepensesAffichees.Clear();
+        foreach (var ligne in liste.Skip((PageActuelleDepenses - 1) * TaillePage).Take(TaillePage))
+            LignesDepensesAffichees.Add(ligne);
+
+        NombreLignesDepenses = total;
+        TexteAffichageDepenses = total == 0
+            ? "Aucune dépense ne correspond à ces critères"
+            : $"Affichage de {(PageActuelleDepenses - 1) * TaillePage + 1} à {Math.Min(PageActuelleDepenses * TaillePage, total)} sur {total} dépense(s)";
+        OnPropertyChanged(nameof(ToutSelectionneDepenses));
+    }
+
+    [RelayCommand(CanExecute = nameof(PeutPagePrecedenteDepenses))]
+    private void PagePrecedenteDepenses()
+    {
+        PageActuelleDepenses--;
+        AppliquerFiltreDepenses();
+    }
+
+    private bool PeutPagePrecedenteDepenses() => PageActuelleDepenses > 1;
+
+    [RelayCommand(CanExecute = nameof(PeutPageSuivanteDepenses))]
+    private void PageSuivanteDepenses()
+    {
+        PageActuelleDepenses++;
+        AppliquerFiltreDepenses();
+    }
+
+    private bool PeutPageSuivanteDepenses() => PageActuelleDepenses < NombreDePagesDepenses;
 
     private void RecalculerStats()
     {
@@ -333,6 +639,18 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
 
         var recusValides = _recus.Count(r => !r.Annule);
         TexteRecusStat = recusValides.ToString(CultureInfo.InvariantCulture);
+
+        // Cartes "Dépenses"/"Solde net" (2026-10-07, audit dédié) : cumul depuis le début, même
+        // échelle que "Encaissé" ci-dessus — les dépenses annulées (traçabilité comptable, jamais
+        // supprimées) ne comptent pas dans le total.
+        var depensesValides = _depenses.Where(d => !d.Annulee).ToList();
+        var totalDepenses = depensesValides.Sum(d => d.Montant);
+        TexteDepensesStat = $"{FormaterFcfa(totalDepenses)} FCFA";
+        TexteDepensesDelta = depensesValides.Count switch { 0 => "Aucune dépense enregistrée", 1 => "1 dépense enregistrée", _ => $"{depensesValides.Count} dépenses enregistrées" };
+
+        var soldeNet = totalPaye - totalDepenses;
+        TexteSoldeNetStat = $"{(soldeNet < 0 ? "-" : string.Empty)}{FormaterFcfa(Math.Abs(soldeNet))} FCFA";
+        TexteSoldeNetDelta = "Encaissé − Dépenses";
     }
 
     private void RecalculerSelection()
@@ -341,10 +659,22 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         OnPropertyChanged(nameof(ToutSelectionne));
     }
 
+    private void RecalculerSelectionDepenses()
+    {
+        NombreSelectionnesDepenses = LignesDepenses.Count(l => l.EstSelectionne);
+        OnPropertyChanged(nameof(ToutSelectionneDepenses));
+    }
+
     [RelayCommand]
     private void AnnulerSelection()
     {
         foreach (var ligne in Lignes) ligne.EstSelectionne = false;
+    }
+
+    [RelayCommand]
+    private void AnnulerSelectionDepenses()
+    {
+        foreach (var ligne in LignesDepenses) ligne.EstSelectionne = false;
     }
 
     private static string CalculerInitiales(string prenom, string nom)
@@ -361,7 +691,9 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         var ct = CancellationToken.None;
         _echeanciers = await _serviceEcheanciers.ObtenirEcheanciersAsync(ct);
         _recus = await _serviceRecus.ObtenirRecusAsync(ct);
+        _depenses = await _serviceDepenses.ObtenirDepensesAsync(ct);
         RafraichirLignes();
+        RafraichirLignesDepenses();
         RecalculerStats();
     }
 
@@ -391,6 +723,32 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         // appliqué à _typesFrais/_periodesFrais le 2026-10-06.
         _modesPaiement = await _serviceModesPaiement.ObtenirModesPaiementAsync(CancellationToken.None);
         if (enregistre == true) await RechargerDonneesAsync();
+    }
+
+    /// <summary>Bouton d'en-tête "Enregistrer une dépense" (2026-10-07, audit dédié) — même
+    /// patron qu'EnregistrerPaiementAsync.</summary>
+    [RelayCommand]
+    private async Task EnregistrerDepenseAsync()
+    {
+        var vm = new EnregistrerDepenseViewModel(_categoriesDepense, _modesPaiement, _serviceCategoriesDepense, _serviceDepenses);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        // Recharge depuis le dépôt (2026-10-07, même raisonnement que les modes de paiement
+        // ci-dessus) : _categoriesDepense doit rester complet pour résoudre le nom des dépenses
+        // existantes, y compris celles créées avec une catégorie depuis archivée.
+        _categoriesDepense = await _serviceCategoriesDepense.ObtenirCategoriesDepenseAsync(CancellationToken.None);
+        if (enregistre == true) await RechargerDonneesAsync();
+    }
+
+    /// <summary>"Annuler" du menu d'une ligne de dépense (2026-10-07, audit dédié) : motif
+    /// obligatoire, jamais de suppression physique — même raisonnement que l'annulation d'un
+    /// reçu.</summary>
+    [RelayCommand]
+    private async Task AnnulerDepensePourLigneAsync(DepenseLigne ligne)
+    {
+        var recapitulatif = $"{ligne.Fournisseur} — {ligne.MontantAffiche} — {ligne.DateAffichee}";
+        var vm = new AnnulerDepenseViewModel(ligne.Id, recapitulatif, _serviceDepenses);
+        var annulee = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (annulee == true) await RechargerDonneesAsync();
     }
 
     /// <summary>"Assigner des frais" du menu d'une ligne : élève déjà connu,
@@ -444,18 +802,37 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     /// CSV des lignes cochées — le code-behind se charge du sélecteur de
     /// fichiers du système (Avalonia.Platform.Storage), qui n'a rien à
     /// faire ici (même séparation que EnseignantsFicheViewModel/
-    /// TelechargerDocumentAsync).</summary>
+    /// TelechargerDocumentAsync). Dispatché selon l'onglet actif (2026-10-07,
+    /// audit dédié) : la barre de sélection n'est jamais visible pour les deux
+    /// onglets en même temps, un seul bouton "Exporter" suffit.</summary>
     public (string NomFichier, byte[] Contenu) ConstruireExportCsv()
     {
-        var selection = Lignes.Where(l => l.EstSelectionne).ToList();
         var builder = new StringBuilder();
-        builder.AppendLine("Nom;Matricule;Classe;Paye;Du;Solde;Statut");
-        foreach (var ligne in selection)
+        string nomFichier;
+
+        if (OngletActif == OngletFinances.Depenses)
         {
-            builder.AppendLine($"{ligne.Nom};{ligne.Matricule};{ligne.Classe};{ligne.TotalPaye};{ligne.TotalDu};{ligne.Solde};{ligne.StatutLibelle}");
+            var selection = LignesDepenses.Where(l => l.EstSelectionne).ToList();
+            builder.AppendLine("Date;Categorie;Fournisseur;ModePaiement;Montant;ReferenceFacture;Statut");
+            foreach (var ligne in selection)
+            {
+                builder.AppendLine($"{ligne.DateDepense:yyyy-MM-dd};{ligne.CategorieNom};{ligne.Fournisseur};{ligne.ModePaiementLibelle};{ligne.Montant};{ligne.ReferenceFacture};{ligne.StatutLibelle}");
+            }
+
+            nomFichier = $"depenses-{DateTime.Today:yyyy-MM-dd}.csv";
+        }
+        else
+        {
+            var selection = Lignes.Where(l => l.EstSelectionne).ToList();
+            builder.AppendLine("Nom;Matricule;Classe;Paye;Du;Solde;Statut");
+            foreach (var ligne in selection)
+            {
+                builder.AppendLine($"{ligne.Nom};{ligne.Matricule};{ligne.Classe};{ligne.TotalPaye};{ligne.TotalDu};{ligne.Solde};{ligne.StatutLibelle}");
+            }
+
+            nomFichier = $"finances-{DateTime.Today:yyyy-MM-dd}.csv";
         }
 
-        var nomFichier = $"finances-{DateTime.Today:yyyy-MM-dd}.csv";
         return (nomFichier, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(builder.ToString())).ToArray());
     }
 }

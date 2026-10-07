@@ -65,6 +65,8 @@ public sealed class GenieSoftDbContext : DbContext
     public DbSet<GrilleTarifaire> GrillesTarifaires => Set<GrilleTarifaire>();
     public DbSet<Recu> Recus => Set<Recu>();
     public DbSet<Paiement> Paiements => Set<Paiement>();
+    public DbSet<CategorieDepense> CategoriesDepense => Set<CategorieDepense>();
+    public DbSet<Depense> Depenses => Set<Depense>();
     public DbSet<GabaritBulletin> GabaritsBulletin => Set<GabaritBulletin>();
     public DbSet<Bulletin> Bulletins => Set<Bulletin>();
     public DbSet<LigneBulletin> LignesBulletin => Set<LigneBulletin>();

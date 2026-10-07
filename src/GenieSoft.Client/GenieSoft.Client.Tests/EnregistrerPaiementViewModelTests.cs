@@ -196,7 +196,11 @@ public class EnregistrerPaiementViewModelTests
     }
 
     /// <summary>Annule une création par erreur sans quitter la modale (2026-10-07, audit dédié) —
-    /// jusqu'ici, aucun recours n'existait pour retirer un mode de paiement mal nommé.</summary>
+    /// jusqu'ici, aucun recours n'existait pour retirer un mode de paiement mal nommé. Confirmation
+    /// désormais INLINE (2026-10-07, correctif) : ArchiverModeCommand n'ouvre plus de deuxième
+    /// modale (ServiceModal n'en autorise qu'une à la fois — ouvrir une ConfirmationViewModel alors
+    /// que cette modale est déjà la modale active levait InvalidOperationException dans
+    /// l'application réelle).</summary>
     [Fact]
     public async Task ArchiverModeAsync_retire_le_mode_de_la_liste_apres_confirmation()
     {
@@ -205,20 +209,27 @@ public class EnregistrerPaiementViewModelTests
         await vm.AjouterModeCommand.ExecuteAsync(null);
         var mode = vm.ModeSelectionne!;
 
-        try
-        {
-            var tache = vm.ArchiverModeCommand.ExecuteAsync(null);
-            var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
-            await modal.ConfirmerCommand.ExecuteAsync(null);
-            await tache;
+        vm.ArchiverModeCommand.Execute(null);
+        Assert.True(vm.DemandeConfirmationArchiverMode);
 
-            Assert.Equal(mode.Id, modes.DernierIdArchive);
-            Assert.DoesNotContain(mode, vm.ModesDisponibles);
-        }
-        finally
-        {
-            if (ServiceModal.Instance.ModalActif is ConfirmationViewModel m) m.AnnulerCommand.Execute(null);
-        }
+        await vm.ConfirmerArchiverModeCommand.ExecuteAsync(null);
+
+        Assert.Equal(mode.Id, modes.DernierIdArchive);
+        Assert.DoesNotContain(mode, vm.ModesDisponibles);
+        Assert.False(vm.DemandeConfirmationArchiverMode);
+    }
+
+    [Fact]
+    public void AnnulerArchiverModeCommand_referme_la_confirmation_sans_archiver()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out var modes);
+        vm.ArchiverModeCommand.Execute(null);
+        Assert.True(vm.DemandeConfirmationArchiverMode);
+
+        vm.AnnulerArchiverModeCommand.Execute(null);
+
+        Assert.False(vm.DemandeConfirmationArchiverMode);
+        Assert.Null(modes.DernierIdArchive);
     }
 
     [Fact]

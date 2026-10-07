@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Finances"
+             xmlns:local="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Finances.FinancesView"
              x:DataType="vm:FinancesViewModel">
   <!-- Réécriture complète du 2026-09-20 (recommandation UX/UI validée) :
@@ -12,7 +13,15 @@
        réels. "Envoyer un rappel" (ligne et barre groupée) et le bouton
        "Filtrer" isolé sont retirés (voir le commentaire de tête de
        FinancesViewModel). La sidebar est hors périmètre : cette vue est
-       faite pour être enveloppée dans un AppShell NavActif="finances". -->
+       faite pour être enveloppée dans un AppShell NavActif="finances".
+
+       Réécriture du 2026-10-07 (audit équipe pluridisciplinaire dédié à
+       l'interface principale du module Finances, RAPPORT.md) : segmented
+       control d'onglets (Paiements/Dépenses), pagination réelle 20/page,
+       segmented control de statut à 4 positions (remplace le chip binaire),
+       filtre de classe dédié, 2 nouvelles cartes de stats, nouvel onglet
+       "Dépenses" (facture d'eau, d'électricité, travaux…) avec sa propre
+       recherche/filtre/pagination/export. -->
   <UserControl.DataContext>
     <vm:FinancesViewModel />
   </UserControl.DataContext>
@@ -75,35 +84,36 @@
           <controls:PageHeader.Actions>
             <!-- PageHeader.Actions n'accepte qu'un seul enfant (AVLN3000 si
                  plusieurs éléments directs) — StackPanel obligatoire dès 2
-                 boutons, même patron que ElevesListeView/ClassesListeView. -->
+                 boutons, même patron que ElevesListeView/ClassesListeView.
+                 Boutons dépendants de l'onglet actif (2026-10-07, audit dédié) :
+                 "Assigner des frais"/"Enregistrer un paiement" sur l'onglet
+                 Paiements, "Enregistrer une dépense" sur l'onglet Dépenses. -->
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-              <!-- "Assigner des frais" (2026-09-30) : avant, cette action
-                   n'existait que dans le menu "…" d'une ligne déjà existante —
-                   aucun moyen d'assigner les tout premiers frais d'un élève,
-                   malgré le message de l'état vide ci-dessous qui promettait
-                   ce parcours. Bouton visible ici, comme "Enregistrer un
-                   paiement". -->
-              <Button Classes="secondary" Command="{Binding AssignerFraisCommand}">
+              <Button Classes="secondary" Command="{Binding AssignerFraisCommand}" IsVisible="{Binding EstOngletPaiements}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Assigner des frais" />
                 </StackPanel>
               </Button>
-              <Button Classes="primary" Command="{Binding EnregistrerPaiementCommand}">
+              <Button Classes="primary" Command="{Binding EnregistrerPaiementCommand}" IsVisible="{Binding EstOngletPaiements}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                   <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                   <TextBlock Text="Enregistrer un paiement" />
+                </StackPanel>
+              </Button>
+              <Button Classes="primary" Command="{Binding EnregistrerDepenseCommand}" IsVisible="{Binding EstOngletDepenses}">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Enregistrer une dépense" />
                 </StackPanel>
               </Button>
             </StackPanel>
           </controls:PageHeader.Actions>
         </controls:PageHeader>
 
-        <!-- .stat-grid : 3 cartes, valeurs réelles (FinancesViewModel.
-             RecalculerStats). "Ce trimestre" retiré du libellé des cartes 2
-             et 3 : aucune notion de trimestre calendaire n'existe pour les
-             frais scolaires (PeriodeFrais est un simple libellé, pas une
-             plage de dates), contrairement aux périodes de notation. -->
+        <!-- .stat-grid : 5 cartes réelles (FinancesViewModel.RecalculerStats), 2 nouvelles
+             depuis le 2026-10-07 (audit dédié) : "Dépenses" et "Solde net". Rangée 2 à 3
+             colonnes (3e vide) pour garder la même largeur de carte que la rangée 1. -->
         <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space6" />
@@ -130,331 +140,680 @@
                               Valeur="{Binding TexteRecusStat}" />
         </Grid>
 
-        <!-- .table-toolbar : bouton "Filtrer" retiré (collapse honnête, ne
-             recouvrait aucun filtre réel au-delà du chip ci-dessous). -->
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{DynamicResource Space4}">
           <Grid.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
           </Grid.Margin>
 
-          <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
-            <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher un élève, une classe…">
-              <TextBox.Padding>
-                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingGaucheDroite}" ConverterParameter="Space8,Space3" />
-              </TextBox.Padding>
-            </TextBox>
-            <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
-                           Foreground="{DynamicResource InkFaintBrush}"
-                           IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
-              <controls:Icon.Margin>
-                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space3" />
-              </controls:Icon.Margin>
-            </controls:Icon>
-          </Grid>
+          <controls:StatCard Grid.Column="0"
+                              Label="Dépenses"
+                              Icon="{DynamicResource IconWallet}"
+                              Valeur="{Binding TexteDepensesStat}"
+                              Delta="{Binding TexteDepensesDelta}" />
 
-          <TextBlock Grid.Column="2" Classes="small" Text="{Binding NombreLignes}" VerticalAlignment="Center" />
+          <controls:StatCard Grid.Column="1"
+                              Label="Solde net"
+                              Icon="{DynamicResource IconCloudCheck}"
+                              Valeur="{Binding TexteSoldeNetStat}"
+                              Delta="{Binding TexteSoldeNetDelta}" />
         </Grid>
 
-        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+        <!-- Segmented control d'onglets (2026-10-07, audit dédié). -->
+        <StackPanel Orientation="Horizontal" Spacing="1">
           <StackPanel.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
           </StackPanel.Margin>
-          <controls:Chip IsRemovable="True" IsVisible="{Binding FiltreStatutVisible}" Retire="SurRetraitFiltreStatut">
-            <TextBlock Text="Statut : En retard ou impayé" />
-          </controls:Chip>
+          <RadioButton GroupName="OngletFinances" Classes="segment" Content="Paiements"
+                       IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Paiements}}" />
+          <RadioButton GroupName="OngletFinances" Classes="segment" Content="Dépenses"
+                       IsChecked="{Binding OngletActif, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:OngletFinances.Depenses}}" />
         </StackPanel>
 
-        <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
-                    Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
-          <StackPanel.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
-          </StackPanel.Margin>
-          <controls:Spinner />
-          <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
-        </StackPanel>
+        <!-- ================= Onglet Paiements ================= -->
+        <StackPanel IsVisible="{Binding EstOngletPaiements}">
 
-        <controls:EmptyState IsVisible="{Binding AErreur}"
-                              Icon="{DynamicResource IconAlertCircle}"
-                              Title="Impossible de charger les finances"
-                              Text="{Binding ErreurChargement}" />
+          <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+            <Grid.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            </Grid.Margin>
 
-        <controls:EmptyState IsVisible="{Binding EstVide}" Icon="{DynamicResource IconWallet}"
-                              Title="Aucun frais assigné pour le moment"
-                              Text="Assignez des frais à un élève pour lui donner son premier échéancier.">
-          <controls:EmptyState.Actions>
-            <Button Classes="primary sm" Content="Assigner des frais" Command="{Binding AssignerFraisCommand}" />
-          </controls:EmptyState.Actions>
-        </controls:EmptyState>
+            <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
+              <TextBox Text="{Binding TermeRecherche}" PlaceholderText="Rechercher un élève, une classe…">
+                <TextBox.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingGaucheDroite}" ConverterParameter="Space8,Space3" />
+                </TextBox.Padding>
+              </TextBox>
+              <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
+                             Foreground="{DynamicResource InkFaintBrush}"
+                             IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <controls:Icon.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space3" />
+                </controls:Icon.Margin>
+              </controls:Icon>
+            </Grid>
 
-        <Border IsVisible="{Binding TableauVisible}"
-                MinWidth="{DynamicResource TableMinW}"
-                Background="{DynamicResource SurfaceBrush}"
-                BorderBrush="{DynamicResource LineBrush}"
-                BorderThickness="1"
-                CornerRadius="{DynamicResource RadiusCard}"
-                ClipToBounds="True">
-          <StackPanel>
+            <!-- Segmented control de statut à 4 positions (2026-10-07, audit dédié) : remplace
+                 le chip binaire "Statut : En retard" — isole désormais "À jour" seul, et
+                 distingue "En retard" d'"Impayé". -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="1">
+              <RadioButton GroupName="FiltreStatutPaiement" Classes="segment" Content="Tous"
+                           IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutPaiement.Tous}}" />
+              <RadioButton GroupName="FiltreStatutPaiement" Classes="segment" Content="À jour"
+                           IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutPaiement.AJour}}" />
+              <RadioButton GroupName="FiltreStatutPaiement" Classes="segment" Content="En retard"
+                           IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutPaiement.EnRetard}}" />
+              <RadioButton GroupName="FiltreStatutPaiement" Classes="segment" Content="Impayé"
+                           IsChecked="{Binding FiltreStatut, Converter={x:Static local:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutPaiement.Impaye}}" />
+            </StackPanel>
 
-            <Border Background="{DynamicResource SurfaceSunkenBrush}"
-                    BorderBrush="{DynamicResource LineBrush}"
-                    BorderThickness="0,0,0,1"
-                    Height="{DynamicResource RowHeightHeader}">
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition>
-                    <ColumnDefinition.Width>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
-                    </ColumnDefinition.Width>
-                  </ColumnDefinition>
-                  <ColumnDefinition Width="2.2*" />
-                  <ColumnDefinition Width="0.9*" />
-                  <ColumnDefinition Width="1.6*" />
-                  <ColumnDefinition Width="1*" />
-                  <ColumnDefinition Width="1.3*" />
-                  <ColumnDefinition Width="1*" />
-                  <ColumnDefinition>
-                    <ColumnDefinition.Width>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
-                    </ColumnDefinition.Width>
-                  </ColumnDefinition>
-                </Grid.ColumnDefinitions>
+            <!-- Filtre de classe dédié (2026-10-07, audit dédié). -->
+            <ComboBox Grid.Column="2" ItemsSource="{Binding ClassesDisponibles}" SelectedItem="{Binding ClasseFiltre}" />
 
-                <CheckBox Grid.Column="0" MinHeight="0" HorizontalAlignment="Center" VerticalAlignment="Center"
-                          IsChecked="{Binding ToutSelectionne}" />
+            <TextBlock Grid.Column="4" Classes="small" Text="{Binding NombreLignes}" VerticalAlignment="Center" />
+          </Grid>
 
-                <!-- Élève : tri réellement câblé (même politique que
-                     Présences — voir sa remarque, icône décorative). -->
-                <Button Grid.Column="1" Classes="ghost" Padding="0" HorizontalContentAlignment="Left" VerticalAlignment="Stretch"
-                        Command="{Binding TrierParCommand}" CommandParameter="nom">
-                  <Border VerticalAlignment="Center">
-                    <Border.Padding>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                    </Border.Padding>
-                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                      <TextBlock Text="Élève" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
-                      <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
-                    </StackPanel>
-                  </Border>
-                </Button>
-
-                <Border Grid.Column="2" VerticalAlignment="Center">
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
-                  <TextBlock Text="Classe" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                </Border>
-
-                <Border Grid.Column="3" VerticalAlignment="Center">
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
-                  <TextBlock Text="Payé / Dû" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                </Border>
-
-                <Button Grid.Column="4" Classes="ghost" Padding="0" HorizontalContentAlignment="Left" VerticalAlignment="Stretch"
-                        Command="{Binding TrierParCommand}" CommandParameter="solde">
-                  <Border VerticalAlignment="Center">
-                    <Border.Padding>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                    </Border.Padding>
-                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                      <TextBlock Text="Solde" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                      <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
-                    </StackPanel>
-                  </Border>
-                </Button>
-
-                <Border Grid.Column="5" VerticalAlignment="Center">
-                  <Border.Padding>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                  </Border.Padding>
-                  <TextBlock Text="Échéance" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                </Border>
-
-                <Button Grid.Column="6" Classes="ghost" Padding="0" HorizontalContentAlignment="Left" VerticalAlignment="Stretch"
-                        Command="{Binding TrierParCommand}" CommandParameter="statut">
-                  <Border VerticalAlignment="Center">
-                    <Border.Padding>
-                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                    </Border.Padding>
-                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-                      <TextBlock Text="Statut" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
-                      <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
-                    </StackPanel>
-                  </Border>
-                </Button>
-              </Grid>
-            </Border>
-
-            <ListBox x:Name="ListePaiements"
-                     ItemsSource="{Binding Lignes}"
-                     ItemContainerTheme="{StaticResource ConteneurLignePaiement}"
-                     Background="Transparent"
-                     BorderThickness="0"
-                     SelectionMode="Multiple">
-              <ListBox.ItemTemplate>
-                <DataTemplate DataType="vm:PaiementLigne">
-                  <Border Classes="data-row" Classes.selectionnee="{Binding EstSelectionne}"
-                          Height="{DynamicResource RowHeightComfortable}"
-                          BorderBrush="{DynamicResource LineBrush}"
-                          BorderThickness="0,0,0,1">
-                    <Grid>
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition>
-                          <ColumnDefinition.Width>
-                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
-                          </ColumnDefinition.Width>
-                        </ColumnDefinition>
-                        <ColumnDefinition Width="2.2*" />
-                        <ColumnDefinition Width="0.9*" />
-                        <ColumnDefinition Width="1.6*" />
-                        <ColumnDefinition Width="1*" />
-                        <ColumnDefinition Width="1.3*" />
-                        <ColumnDefinition Width="1*" />
-                        <ColumnDefinition>
-                          <ColumnDefinition.Width>
-                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
-                          </ColumnDefinition.Width>
-                        </ColumnDefinition>
-                      </Grid.ColumnDefinitions>
-
-                      <CheckBox Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                IsChecked="{Binding EstSelectionne}" />
-
-                      <Border Grid.Column="1" VerticalAlignment="Center">
-                        <Border.Padding>
-                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                        </Border.Padding>
-                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
-                          <Border Classes="avatar avatar-sm">
-                            <TextBlock Text="{Binding Initiales}" />
-                          </Border>
-                          <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
-                            <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
-                            <TextBlock Classes="truncate xs" Text="{Binding Matricule}" />
-                          </StackPanel>
-                        </StackPanel>
-                      </Border>
-
-                      <Border Grid.Column="2" VerticalAlignment="Center">
-                        <Border.Padding>
-                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                        </Border.Padding>
-                        <TextBlock Classes="truncate" Text="{Binding Classe}" />
-                      </Border>
-
-                      <Border Grid.Column="3" VerticalAlignment="Center">
-                        <Border.Padding>
-                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                        </Border.Padding>
-                        <TextBlock Classes="truncate" Text="{Binding PayeDuLibelle}" />
-                      </Border>
-
-                      <Border Grid.Column="4" VerticalAlignment="Center">
-                        <Border.Padding>
-                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                        </Border.Padding>
-                        <TextBlock Classes="truncate" Text="{Binding SoldeLibelle}" />
-                      </Border>
-
-                      <Border Grid.Column="5" VerticalAlignment="Center">
-                        <Border.Padding>
-                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                        </Border.Padding>
-                        <TextBlock Classes="truncate" Text="{Binding EcheanceAffichee}" Foreground="{DynamicResource InkMutedBrush}" />
-                      </Border>
-
-                      <Border Grid.Column="6" VerticalAlignment="Center" HorizontalAlignment="Left">
-                        <Border.Padding>
-                          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
-                        </Border.Padding>
-                        <controls:Badge Classes.success="{Binding EstAJour}"
-                                        Classes.warn="{Binding EstEnRetard}"
-                                        Classes.danger="{Binding EstImpaye}"
-                                        Content="{Binding StatutLibelle}" />
-                      </Border>
-
-                      <!-- .row-actions : "Voir le reçu" (EstPaye), "Assigner
-                           des frais", "Enregistrer un paiement" — "Envoyer un
-                           rappel" retiré (voir le commentaire de tête). -->
-                      <Border Grid.Column="7" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <Button Classes="ghost icon sm">
-                          <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
-                          <Button.Flyout>
-                            <Flyout>
-                              <StackPanel>
-                                <Button Classes="dropdown-item" IsVisible="{Binding EstPaye}"
-                                        Command="{Binding ((vm:FinancesViewModel)DataContext).VoirRecuCommand, ElementName=ListePaiements}"
-                                        CommandParameter="{Binding}">
-                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                                    <controls:Icon Data="{DynamicResource IconFileText}" />
-                                    <TextBlock Text="Voir le reçu" />
-                                  </StackPanel>
-                                </Button>
-                                <Button Classes="dropdown-item"
-                                        Command="{Binding ((vm:FinancesViewModel)DataContext).AssignerFraisPourLigneCommand, ElementName=ListePaiements}"
-                                        CommandParameter="{Binding}">
-                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                                    <controls:Icon Data="{DynamicResource IconPlus}" />
-                                    <TextBlock Text="Assigner des frais" />
-                                  </StackPanel>
-                                </Button>
-                                <Button Classes="dropdown-item"
-                                        Command="{Binding ((vm:FinancesViewModel)DataContext).EnregistrerPaiementPourLigneCommand, ElementName=ListePaiements}"
-                                        CommandParameter="{Binding}">
-                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                                    <controls:Icon Data="{DynamicResource IconWallet}" />
-                                    <TextBlock Text="Enregistrer un paiement" />
-                                  </StackPanel>
-                                </Button>
-                              </StackPanel>
-                            </Flyout>
-                          </Button.Flyout>
-                        </Button>
-                      </Border>
-                    </Grid>
-                  </Border>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
+          <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                      Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+            <StackPanel.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+            </StackPanel.Margin>
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
           </StackPanel>
-        </Border>
 
-        <TextBlock Classes="small" Text="{Binding StatutAction}" IsVisible="{Binding StatutAction, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-          <TextBlock.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
-          </TextBlock.Margin>
-        </TextBlock>
+          <controls:EmptyState IsVisible="{Binding AErreur}"
+                                Icon="{DynamicResource IconAlertCircle}"
+                                Title="Impossible de charger les finances"
+                                Text="{Binding ErreurChargement}" />
 
-        <!-- .bulk-bar : "Envoyer un rappel" retiré ; "Exporter" devient réel
-             (CSV téléchargeable, code-behind FinancesView.axaml.cs). -->
-        <Border Classes="bulk-bar"
-                IsVisible="{Binding BarreSelectionVisible}"
-                Background="{DynamicResource Sage700Brush}"
-                TextElement.Foreground="{DynamicResource PaperBrush}"
-                CornerRadius="{DynamicResource RadiusCard}"
-                BoxShadow="{DynamicResource ShadowFloat}">
-          <Border.Padding>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-          </Border.Padding>
-          <Border.Margin>
-            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
-          </Border.Margin>
-          <Grid ColumnDefinitions="Auto,*,Auto">
-            <TextBlock Grid.Column="0" Text="{Binding TexteSelection}"
-                       FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
-                       VerticalAlignment="Center" />
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-              <Button Classes="sm" Click="SurClicExporter">
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                  <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
-                  <TextBlock Text="Exporter" />
-                </StackPanel>
+          <controls:EmptyState IsVisible="{Binding EstVide}" Icon="{DynamicResource IconWallet}"
+                                Title="Aucun frais assigné pour le moment"
+                                Text="Assignez des frais à un élève pour lui donner son premier échéancier.">
+            <controls:EmptyState.Actions>
+              <Button Classes="primary sm" Content="Assigner des frais" Command="{Binding AssignerFraisCommand}" />
+            </controls:EmptyState.Actions>
+          </controls:EmptyState>
+
+          <Border IsVisible="{Binding TableauVisible}"
+                  MinWidth="{DynamicResource TableMinW}"
+                  Background="{DynamicResource SurfaceBrush}"
+                  BorderBrush="{DynamicResource LineBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{DynamicResource RadiusCard}"
+                  ClipToBounds="True">
+            <StackPanel>
+
+              <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                      BorderBrush="{DynamicResource LineBrush}"
+                      BorderThickness="0,0,0,1"
+                      Height="{DynamicResource RowHeightHeader}">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition>
+                      <ColumnDefinition.Width>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                      </ColumnDefinition.Width>
+                    </ColumnDefinition>
+                    <ColumnDefinition Width="2.2*" />
+                    <ColumnDefinition Width="0.9*" />
+                    <ColumnDefinition Width="1.6*" />
+                    <ColumnDefinition Width="1*" />
+                    <ColumnDefinition Width="1.3*" />
+                    <ColumnDefinition Width="1*" />
+                    <ColumnDefinition>
+                      <ColumnDefinition.Width>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                      </ColumnDefinition.Width>
+                    </ColumnDefinition>
+                  </Grid.ColumnDefinitions>
+
+                  <CheckBox Grid.Column="0" MinHeight="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            IsChecked="{Binding ToutSelectionne}" />
+
+                  <Button Grid.Column="1" Classes="ghost" Padding="0" HorizontalContentAlignment="Left" VerticalAlignment="Stretch"
+                          Command="{Binding TrierParCommand}" CommandParameter="nom">
+                    <Border VerticalAlignment="Center">
+                      <Border.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                      </Border.Padding>
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                        <TextBlock Text="Élève" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" />
+                        <controls:Icon Data="{DynamicResource IconChevronUp}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource Sage600Brush}" />
+                      </StackPanel>
+                    </Border>
+                  </Button>
+
+                  <Border Grid.Column="2" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Classe" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+
+                  <Border Grid.Column="3" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Payé / Dû" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+
+                  <Button Grid.Column="4" Classes="ghost" Padding="0" HorizontalContentAlignment="Left" VerticalAlignment="Stretch"
+                          Command="{Binding TrierParCommand}" CommandParameter="solde">
+                    <Border VerticalAlignment="Center">
+                      <Border.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                      </Border.Padding>
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                        <TextBlock Text="Solde" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                        <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
+                      </StackPanel>
+                    </Border>
+                  </Button>
+
+                  <Border Grid.Column="5" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Échéance" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+
+                  <Button Grid.Column="6" Classes="ghost" Padding="0" HorizontalContentAlignment="Left" VerticalAlignment="Stretch"
+                          Command="{Binding TrierParCommand}" CommandParameter="statut">
+                    <Border VerticalAlignment="Center">
+                      <Border.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                      </Border.Padding>
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                        <TextBlock Text="Statut" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                        <controls:Icon Data="{DynamicResource IconSort}" Size="{DynamicResource IconXs}" Foreground="{DynamicResource InkFaintBrush}" />
+                      </StackPanel>
+                    </Border>
+                  </Button>
+                </Grid>
+              </Border>
+
+              <ListBox x:Name="ListePaiements"
+                       ItemsSource="{Binding LignesAffichees}"
+                       ItemContainerTheme="{StaticResource ConteneurLignePaiement}"
+                       Background="Transparent"
+                       BorderThickness="0"
+                       SelectionMode="Multiple">
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="vm:PaiementLigne">
+                    <Border Classes="data-row" Classes.selectionnee="{Binding EstSelectionne}"
+                            Height="{DynamicResource RowHeightComfortable}"
+                            BorderBrush="{DynamicResource LineBrush}"
+                            BorderThickness="0,0,0,1">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition>
+                            <ColumnDefinition.Width>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                            </ColumnDefinition.Width>
+                          </ColumnDefinition>
+                          <ColumnDefinition Width="2.2*" />
+                          <ColumnDefinition Width="0.9*" />
+                          <ColumnDefinition Width="1.6*" />
+                          <ColumnDefinition Width="1*" />
+                          <ColumnDefinition Width="1.3*" />
+                          <ColumnDefinition Width="1*" />
+                          <ColumnDefinition>
+                            <ColumnDefinition.Width>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                            </ColumnDefinition.Width>
+                          </ColumnDefinition>
+                        </Grid.ColumnDefinitions>
+
+                        <CheckBox Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  IsChecked="{Binding EstSelectionne}" />
+
+                        <Border Grid.Column="1" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+                            <Border Classes="avatar avatar-sm">
+                              <TextBlock Text="{Binding Initiales}" />
+                            </Border>
+                            <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
+                              <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
+                              <TextBlock Classes="truncate xs" Text="{Binding Matricule}" />
+                            </StackPanel>
+                          </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <TextBlock Classes="truncate" Text="{Binding Classe}" />
+                        </Border>
+
+                        <Border Grid.Column="3" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <TextBlock Classes="truncate" Text="{Binding PayeDuLibelle}" />
+                        </Border>
+
+                        <Border Grid.Column="4" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <TextBlock Classes="truncate" Text="{Binding SoldeLibelle}" />
+                        </Border>
+
+                        <Border Grid.Column="5" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <TextBlock Classes="truncate" Text="{Binding EcheanceAffichee}" Foreground="{DynamicResource InkMutedBrush}" />
+                        </Border>
+
+                        <Border Grid.Column="6" VerticalAlignment="Center" HorizontalAlignment="Left">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <controls:Badge Classes.success="{Binding EstAJour}"
+                                          Classes.warn="{Binding EstEnRetard}"
+                                          Classes.danger="{Binding EstImpaye}"
+                                          Content="{Binding StatutLibelle}" />
+                        </Border>
+
+                        <!-- .row-actions : "Voir le reçu" (EstPaye), "Assigner
+                             des frais", "Enregistrer un paiement" — "Envoyer un
+                             rappel" retiré (voir le commentaire de tête). -->
+                        <Border Grid.Column="7" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
+                          <Button Classes="ghost icon sm">
+                            <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+                            <Button.Flyout>
+                              <Flyout>
+                                <StackPanel>
+                                  <Button Classes="dropdown-item" IsVisible="{Binding EstPaye}"
+                                          Command="{Binding ((vm:FinancesViewModel)DataContext).VoirRecuCommand, ElementName=ListePaiements}"
+                                          CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                      <controls:Icon Data="{DynamicResource IconFileText}" />
+                                      <TextBlock Text="Voir le reçu" />
+                                    </StackPanel>
+                                  </Button>
+                                  <Button Classes="dropdown-item"
+                                          Command="{Binding ((vm:FinancesViewModel)DataContext).AssignerFraisPourLigneCommand, ElementName=ListePaiements}"
+                                          CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                      <controls:Icon Data="{DynamicResource IconPlus}" />
+                                      <TextBlock Text="Assigner des frais" />
+                                    </StackPanel>
+                                  </Button>
+                                  <Button Classes="dropdown-item"
+                                          Command="{Binding ((vm:FinancesViewModel)DataContext).EnregistrerPaiementPourLigneCommand, ElementName=ListePaiements}"
+                                          CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                      <controls:Icon Data="{DynamicResource IconWallet}" />
+                                      <TextBlock Text="Enregistrer un paiement" />
+                                    </StackPanel>
+                                  </Button>
+                                </StackPanel>
+                              </Flyout>
+                            </Button.Flyout>
+                          </Button>
+                        </Border>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+          </Border>
+
+          <!-- .pagination (2026-10-07, audit dédié) : découpe en mémoire de LignesAffichees (la
+               liste complète est déjà chargée, offline-first), 20 lignes/page — même convention
+               qu'Utilisateurs/Enseignants/Élèves. -->
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding TableauVisible}">
+            <Grid.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+            </Grid.Margin>
+            <TextBlock Grid.Column="0" Classes="small" VerticalAlignment="Center" Text="{Binding TexteAffichage}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <Button Classes="ghost icon sm" Command="{Binding PagePrecedenteCommand}" ToolTip.Tip="Page précédente">
+                <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
               </Button>
-              <Button Classes="sm" Content="Annuler" Command="{Binding AnnulerSelectionCommand}" />
+              <TextBlock Classes="small" VerticalAlignment="Center">
+                <TextBlock.Text>
+                  <MultiBinding StringFormat="Page {0} sur {1}">
+                    <Binding Path="PageActuelle" />
+                    <Binding Path="NombreDePages" />
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
+              <Button Classes="ghost icon sm" Command="{Binding PageSuivanteCommand}" ToolTip.Tip="Page suivante">
+                <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+              </Button>
             </StackPanel>
           </Grid>
-        </Border>
+
+          <TextBlock Classes="small" Text="{Binding StatutAction}" IsVisible="{Binding StatutAction, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
+            </TextBlock.Margin>
+          </TextBlock>
+
+          <!-- .bulk-bar : "Envoyer un rappel" retiré ; "Exporter" devient réel
+               (CSV téléchargeable, code-behind FinancesView.axaml.cs). -->
+          <Border Classes="bulk-bar"
+                  IsVisible="{Binding BarreSelectionVisible}"
+                  Background="{DynamicResource Sage700Brush}"
+                  TextElement.Foreground="{DynamicResource PaperBrush}"
+                  CornerRadius="{DynamicResource RadiusCard}"
+                  BoxShadow="{DynamicResource ShadowFloat}">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+            </Border.Padding>
+            <Border.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+            </Border.Margin>
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <TextBlock Grid.Column="0" Text="{Binding TexteSelection}"
+                         FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
+                         VerticalAlignment="Center" />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <Button Classes="sm" Click="SurClicExporter">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                    <TextBlock Text="Exporter" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="sm" Content="Annuler" Command="{Binding AnnulerSelectionCommand}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </StackPanel>
+
+        <!-- ================= Onglet Dépenses ================= -->
+        <StackPanel IsVisible="{Binding EstOngletDepenses}">
+
+          <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+            <Grid.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space3" />
+            </Grid.Margin>
+
+            <Grid Grid.Column="0" Width="{DynamicResource SearchFieldW}">
+              <TextBox Text="{Binding TermeRechercheDepenses}" PlaceholderText="Rechercher un fournisseur, une référence…">
+                <TextBox.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnPaddingGaucheDroite}" ConverterParameter="Space8,Space3" />
+                </TextBox.Padding>
+              </TextBox>
+              <controls:Icon Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}"
+                             Foreground="{DynamicResource InkFaintBrush}"
+                             IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <controls:Icon.Margin>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space3" />
+                </controls:Icon.Margin>
+              </controls:Icon>
+            </Grid>
+
+            <ComboBox Grid.Column="1" ItemsSource="{Binding CategoriesFiltreDisponibles}" SelectedItem="{Binding CategorieFiltreDepense}" />
+
+            <TextBlock Grid.Column="3" Classes="small" Text="{Binding NombreLignesDepenses}" VerticalAlignment="Center" />
+          </Grid>
+
+          <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
+                      Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+            <StackPanel.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space8" />
+            </StackPanel.Margin>
+            <controls:Spinner />
+            <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <controls:EmptyState IsVisible="{Binding EstVideDepenses}" Icon="{DynamicResource IconWallet}"
+                                Title="Aucune dépense enregistrée"
+                                Text="Enregistrez une dépense (facture d'eau, d'électricité, travaux…) pour commencer à la tracer.">
+            <controls:EmptyState.Actions>
+              <Button Classes="primary sm" Content="Enregistrer une dépense" Command="{Binding EnregistrerDepenseCommand}" />
+            </controls:EmptyState.Actions>
+          </controls:EmptyState>
+
+          <Border IsVisible="{Binding TableauDepensesVisible}"
+                  MinWidth="{DynamicResource TableMinW}"
+                  Background="{DynamicResource SurfaceBrush}"
+                  BorderBrush="{DynamicResource LineBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{DynamicResource RadiusCard}"
+                  ClipToBounds="True">
+            <StackPanel>
+
+              <Border Background="{DynamicResource SurfaceSunkenBrush}"
+                      BorderBrush="{DynamicResource LineBrush}"
+                      BorderThickness="0,0,0,1"
+                      Height="{DynamicResource RowHeightHeader}">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition>
+                      <ColumnDefinition.Width>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                      </ColumnDefinition.Width>
+                    </ColumnDefinition>
+                    <ColumnDefinition Width="1*" />
+                    <ColumnDefinition Width="1.2*" />
+                    <ColumnDefinition Width="1.6*" />
+                    <ColumnDefinition Width="1.2*" />
+                    <ColumnDefinition Width="1.2*" />
+                    <ColumnDefinition Width="1*" />
+                    <ColumnDefinition>
+                      <ColumnDefinition.Width>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                      </ColumnDefinition.Width>
+                    </ColumnDefinition>
+                  </Grid.ColumnDefinitions>
+
+                  <CheckBox Grid.Column="0" MinHeight="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            IsChecked="{Binding ToutSelectionneDepenses}" />
+
+                  <Border Grid.Column="1" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Date" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+
+                  <Border Grid.Column="2" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Catégorie" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+
+                  <Border Grid.Column="3" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Fournisseur" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+
+                  <Border Grid.Column="4" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Mode" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+
+                  <Border Grid.Column="5" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Montant" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+
+                  <Border Grid.Column="6" VerticalAlignment="Center">
+                    <Border.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                    </Border.Padding>
+                    <TextBlock Text="Statut" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkMutedBrush}" />
+                  </Border>
+                </Grid>
+              </Border>
+
+              <ListBox x:Name="ListeDepenses"
+                       ItemsSource="{Binding LignesDepensesAffichees}"
+                       ItemContainerTheme="{StaticResource ConteneurLignePaiement}"
+                       Background="Transparent"
+                       BorderThickness="0"
+                       SelectionMode="Multiple">
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="vm:DepenseLigne">
+                    <Border Classes="data-row" Classes.selectionnee="{Binding EstSelectionne}"
+                            Height="{DynamicResource RowHeightComfortable}"
+                            BorderBrush="{DynamicResource LineBrush}"
+                            BorderThickness="0,0,0,1">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition>
+                            <ColumnDefinition.Width>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                            </ColumnDefinition.Width>
+                          </ColumnDefinition>
+                          <ColumnDefinition Width="1*" />
+                          <ColumnDefinition Width="1.2*" />
+                          <ColumnDefinition Width="1.6*" />
+                          <ColumnDefinition Width="1.2*" />
+                          <ColumnDefinition Width="1.2*" />
+                          <ColumnDefinition Width="1*" />
+                          <ColumnDefinition>
+                            <ColumnDefinition.Width>
+                              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnGridLength}" ConverterParameter="TapTarget" />
+                            </ColumnDefinition.Width>
+                          </ColumnDefinition>
+                        </Grid.ColumnDefinitions>
+
+                        <CheckBox Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  IsChecked="{Binding EstSelectionne}" />
+
+                        <Border Grid.Column="1" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <TextBlock Classes="truncate" Text="{Binding DateAffichee}" />
+                        </Border>
+
+                        <Border Grid.Column="2" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <TextBlock Classes="truncate" Text="{Binding CategorieNom}" />
+                        </Border>
+
+                        <Border Grid.Column="3" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
+                            <TextBlock Classes="truncate" Text="{Binding Fournisseur}" FontWeight="{DynamicResource WeightMedium}" />
+                            <TextBlock Classes="truncate xs" Text="{Binding ReferenceFacture}" IsVisible="{Binding ReferenceFacture, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="4" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <TextBlock Classes="truncate" Text="{Binding ModePaiementLibelle}" />
+                        </Border>
+
+                        <Border Grid.Column="5" VerticalAlignment="Center">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <TextBlock Classes="truncate" Text="{Binding MontantAffiche}" />
+                        </Border>
+
+                        <Border Grid.Column="6" VerticalAlignment="Center" HorizontalAlignment="Left">
+                          <Border.Padding>
+                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnPaddingHorizontal}" ConverterParameter="Space4" />
+                          </Border.Padding>
+                          <controls:Badge Classes.success="{Binding !Annulee}"
+                                          Classes.danger="{Binding Annulee}"
+                                          Content="{Binding StatutLibelle}" />
+                        </Border>
+
+                        <Border Grid.Column="7" Classes="row-actions" HorizontalAlignment="Right" VerticalAlignment="Center">
+                          <Button Classes="ghost icon sm" IsVisible="{Binding !Annulee}">
+                            <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+                            <Button.Flyout>
+                              <Flyout>
+                                <StackPanel>
+                                  <Button Classes="dropdown-item"
+                                          Command="{Binding ((vm:FinancesViewModel)DataContext).AnnulerDepensePourLigneCommand, ElementName=ListeDepenses}"
+                                          CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                      <controls:Icon Data="{DynamicResource IconTrash}" />
+                                      <TextBlock Text="Annuler" />
+                                    </StackPanel>
+                                  </Button>
+                                </StackPanel>
+                              </Flyout>
+                            </Button.Flyout>
+                          </Button>
+                        </Border>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+          </Border>
+
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding TableauDepensesVisible}">
+            <Grid.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+            </Grid.Margin>
+            <TextBlock Grid.Column="0" Classes="small" VerticalAlignment="Center" Text="{Binding TexteAffichageDepenses}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <Button Classes="ghost icon sm" Command="{Binding PagePrecedenteDepensesCommand}" ToolTip.Tip="Page précédente">
+                <controls:Icon Data="{DynamicResource IconChevronLeft}" Size="{DynamicResource IconSm}" />
+              </Button>
+              <TextBlock Classes="small" VerticalAlignment="Center">
+                <TextBlock.Text>
+                  <MultiBinding StringFormat="Page {0} sur {1}">
+                    <Binding Path="PageActuelleDepenses" />
+                    <Binding Path="NombreDePagesDepenses" />
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
+              <Button Classes="ghost icon sm" Command="{Binding PageSuivanteDepensesCommand}" ToolTip.Tip="Page suivante">
+                <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+              </Button>
+            </StackPanel>
+          </Grid>
+
+          <Border Classes="bulk-bar"
+                  IsVisible="{Binding BarreSelectionDepensesVisible}"
+                  Background="{DynamicResource Sage700Brush}"
+                  TextElement.Foreground="{DynamicResource PaperBrush}"
+                  CornerRadius="{DynamicResource RadiusCard}"
+                  BoxShadow="{DynamicResource ShadowFloat}">
+            <Border.Padding>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
+            </Border.Padding>
+            <Border.Margin>
+              <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+            </Border.Margin>
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <TextBlock Grid.Column="0" Text="{Binding TexteSelectionDepenses}"
+                         FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightSemibold}"
+                         VerticalAlignment="Center" />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <Button Classes="sm" Click="SurClicExporter">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                    <TextBlock Text="Exporter" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="sm" Content="Annuler" Command="{Binding AnnulerSelectionDepensesCommand}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </StackPanel>
 
       </StackPanel>
     </Border>

@@ -130,6 +130,9 @@ public class AssignerFraisViewModelTests
         Assert.Equal("Un type de frais nommé « Cantine » existe déjà.", vm.ErreurType);
     }
 
+    /// <summary>Confirmation désormais INLINE (2026-10-07, correctif) : ArchiverTypeCommand
+    /// n'ouvre plus de deuxième modale — ServiceModal n'en autorise qu'une à la fois, ce
+    /// qui levait InvalidOperationException dans l'application réelle.</summary>
     [Fact]
     public async Task ArchiverTypeAsync_retire_le_type_de_la_liste_apres_confirmation()
     {
@@ -137,21 +140,15 @@ public class AssignerFraisViewModelTests
         var types = new FakeTypeFraisRepository();
         var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [], types, new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
 
-        try
-        {
-            var tache = vm.ArchiverTypeCommand.ExecuteAsync(null);
-            var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
-            await modal.ConfirmerCommand.ExecuteAsync(null);
-            await tache;
+        vm.ArchiverTypeCommand.Execute(null);
+        Assert.True(vm.DemandeConfirmationArchiverType);
 
-            Assert.Equal(type.Id, types.DernierIdArchive);
-            Assert.DoesNotContain(type, vm.TypesDisponibles);
-            Assert.Null(vm.TypeSelectionne);
-        }
-        finally
-        {
-            if (ServiceModal.Instance.ModalActif is ConfirmationViewModel m) m.AnnulerCommand.Execute(null);
-        }
+        await vm.ConfirmerArchiverTypeCommand.ExecuteAsync(null);
+
+        Assert.Equal(type.Id, types.DernierIdArchive);
+        Assert.DoesNotContain(type, vm.TypesDisponibles);
+        Assert.Null(vm.TypeSelectionne);
+        Assert.False(vm.DemandeConfirmationArchiverType);
     }
 
     [Fact]

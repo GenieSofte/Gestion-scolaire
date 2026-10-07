@@ -117,6 +117,22 @@
             <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap"
                        IsVisible="{Binding MessageConfirmationType, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
                        Text="{Binding MessageConfirmationType}" />
+            <!-- Confirmation INLINE (2026-10-07, correctif) : jamais une deuxième modale —
+                 ServiceModal n'en autorise qu'une à la fois. -->
+            <Border IsVisible="{Binding DemandeConfirmationArchiverType}"
+                    Background="{DynamicResource DangerTintBrush}"
+                    CornerRadius="{DynamicResource RadiusCard}">
+              <Border.Padding>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space3" />
+              </Border.Padding>
+              <StackPanel Spacing="{DynamicResource Space2}">
+                <TextBlock Classes="xs" TextWrapping="Wrap" Text="Archiver ce type de frais ? Les échéanciers déjà créés avec ce type ne sont pas affectés." />
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <Button Classes="destructive sm" Content="Archiver" Command="{Binding ConfirmerArchiverTypeCommand}" Classes.loading="{Binding EstEnCoursArchiverType}" />
+                  <Button Classes="secondary sm" Content="Annuler" Command="{Binding AnnulerArchiverTypeCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </controls:Field>
 
@@ -144,6 +160,20 @@
             <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap"
                        IsVisible="{Binding MessageConfirmationPeriode, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
                        Text="{Binding MessageConfirmationPeriode}" />
+            <Border IsVisible="{Binding DemandeConfirmationArchiverPeriode}"
+                    Background="{DynamicResource DangerTintBrush}"
+                    CornerRadius="{DynamicResource RadiusCard}">
+              <Border.Padding>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space3" />
+              </Border.Padding>
+              <StackPanel Spacing="{DynamicResource Space2}">
+                <TextBlock Classes="xs" TextWrapping="Wrap" Text="Archiver cette période ? Les échéanciers déjà créés avec cette période ne sont pas affectés." />
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <Button Classes="destructive sm" Content="Archiver" Command="{Binding ConfirmerArchiverPeriodeCommand}" Classes.loading="{Binding EstEnCoursArchiverPeriode}" />
+                  <Button Classes="secondary sm" Content="Annuler" Command="{Binding AnnulerArchiverPeriodeCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </controls:Field>
 

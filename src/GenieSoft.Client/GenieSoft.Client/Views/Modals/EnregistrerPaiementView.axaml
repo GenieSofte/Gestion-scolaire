@@ -145,6 +145,22 @@
               <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap"
                          IsVisible="{Binding MessageConfirmationMode, Converter={x:Static ObjectConverters.IsNotNull}}"
                          Text="{Binding MessageConfirmationMode}" />
+              <!-- Confirmation INLINE (2026-10-07, correctif) : jamais une deuxième modale —
+                   ServiceModal n'en autorise qu'une à la fois, voir sa remarque de tête. -->
+              <Border IsVisible="{Binding DemandeConfirmationArchiverMode}"
+                      Background="{DynamicResource DangerTintBrush}"
+                      CornerRadius="{DynamicResource RadiusCard}">
+                <Border.Padding>
+                  <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space3" />
+                </Border.Padding>
+                <StackPanel Spacing="{DynamicResource Space2}">
+                  <TextBlock Classes="xs" TextWrapping="Wrap" Text="Archiver ce mode de paiement ? Il ne pourra plus être sélectionné pour un nouveau paiement." />
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <Button Classes="destructive sm" Content="Archiver" Command="{Binding ConfirmerArchiverModeCommand}" Classes.loading="{Binding EstEnCoursArchiverMode}" />
+                    <Button Classes="secondary sm" Content="Annuler" Command="{Binding AnnulerArchiverModeCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
             </StackPanel>
           </controls:Field>
 

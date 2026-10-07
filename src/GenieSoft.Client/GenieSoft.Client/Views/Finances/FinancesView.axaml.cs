@@ -12,13 +12,6 @@ public partial class FinancesView : UserControl
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
-    /// <summary>Chip "Statut : En retard ou impayé". Chip.Retire est un
-    /// évènement .NET ordinaire (Controls/Chip.cs), pas un ICommand : le
-    /// relais vers FinancesViewModel.RetirerFiltreStatutCommand se fait donc
-    /// ici, même patron que PresencesView/ElevesListeView.</summary>
-    private void SurRetraitFiltreStatut(object? sender, RoutedEventArgs e)
-        => (DataContext as FinancesViewModel)?.RetirerFiltreStatutCommand.Execute(null);
-
     /// <summary>Barre de sélection groupée, "Exporter" (2026-09-20) : le
     /// sélecteur de fichiers du système (Avalonia.Platform.Storage) est une
     /// dépendance de plateforme, elle n'a rien à faire dans

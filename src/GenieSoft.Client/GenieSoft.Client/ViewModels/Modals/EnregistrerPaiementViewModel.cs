@@ -116,6 +116,15 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
     [ObservableProperty]
     public partial string? MessageConfirmationMode { get; set; }
 
+    /// <summary>Confirmation d'archivage INLINE, pas une deuxième modale (2026-10-07, correctif) :
+    /// <see cref="Services.ServiceModal"/> n'autorise qu'une seule modale active à la fois (voir
+    /// sa remarque de tête) — ouvrir une ConfirmationViewModel alors que CETTE modale est déjà la
+    /// modale active levait systématiquement InvalidOperationException dans l'application réelle,
+    /// jamais détecté par les tests existants (qui invoquaient la commande sans d'abord ouvrir ce
+    /// ViewModel via ServiceModal.OuvrirAsync, laissant ModalActif à null).</summary>
+    [ObservableProperty]
+    public partial bool DemandeConfirmationArchiverMode { get; set; }
+
     [ObservableProperty]
     public partial decimal? Montant { get; set; }
 
@@ -259,30 +268,43 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
     }
 
     /// <summary>Annule une création par erreur sans quitter la modale (2026-10-07, audit dédié) —
-    /// jusqu'ici, aucun recours n'existait pour retirer un mode de paiement mal nommé.</summary>
+    /// jusqu'ici, aucun recours n'existait pour retirer un mode de paiement mal nommé. Le bouton
+    /// "Archiver" (icône corbeille) n'exécute plus l'archivage directement : il demande une
+    /// confirmation INLINE (<see cref="DemandeConfirmationArchiverMode"/>), jamais une deuxième
+    /// modale (voir sa remarque de tête).</summary>
     private bool PeutArchiverMode => ModeSelectionne is not null && !ModeSelectionne.Systeme;
 
     [RelayCommand(CanExecute = nameof(PeutArchiverMode))]
-    private async Task ArchiverModeAsync()
+    private void ArchiverMode() => DemandeConfirmationArchiverMode = true;
+
+    [RelayCommand]
+    private void AnnulerArchiverMode() => DemandeConfirmationArchiverMode = false;
+
+    [RelayCommand(CanExecute = nameof(PeutArchiverMode))]
+    private async Task ConfirmerArchiverModeAsync()
     {
         if (ModeSelectionne is not { } mode) return;
 
+        DemandeConfirmationArchiverMode = false;
         EstEnCoursArchiverMode = true;
         try
         {
-            var confirme = await ServiceModal.Instance.ConfirmerAsync(
-                "Archiver ce mode de paiement ?",
-                $"« {mode.Libelle} » sera retiré de la liste et ne pourra plus être sélectionné. Les paiements déjà enregistrés avec ce mode ne sont pas affectés.",
-                ct => _serviceModesPaiement.ArchiverModePaiementAsync(mode.Id, ct),
-                texteConfirmer: "Archiver",
-                destructif: true);
-
-            if (confirme)
-            {
-                ModesDisponibles.Remove(mode);
-                ModeSelectionne = ModesDisponibles.FirstOrDefault();
-                MessageConfirmationMode = $"Mode de paiement « {mode.Libelle} » archivé.";
-            }
+            await _serviceModesPaiement.ArchiverModePaiementAsync(mode.Id, CancellationToken.None);
+            ModesDisponibles.Remove(mode);
+            ModeSelectionne = ModesDisponibles.FirstOrDefault();
+            MessageConfirmationMode = $"Mode de paiement « {mode.Libelle} » archivé.";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurMode = ex.Message;
+        }
+        catch (DomainException ex)
+        {
+            ErreurMode = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurMode = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

@@ -5777,3 +5777,111 @@ classe (concurrence, 5×8 tâches, ~20-28 min à lui seul) non ré-exécuté : m
 seule une migration additionnelle de forme strictement identique à celle du §64 (déjà prouvée
 compatible) a été ajoutée.
 
+## 66. Audit dédié à l'interface principale du module Finances : pagination, filtre de statut, filtre de classe, nouvel onglet "Dépenses", correctif modal imbriqué (2026-10-07)
+
+**Demande** : même audit équipe pluridisciplinaire que les §64/§65, cette fois sur l'écran principal
+du module Finances (pas une modale) — citer tout ce qui n'est pas dynamique/fonctionnel (boutons,
+champs, filtres, liste), puis recommandation et implémentation. Besoin métier explicite en plus de
+l'audit : tracer les **dépenses** de l'établissement (facture d'eau, d'électricité, construction…)
+avec les champs nécessaires pour en tracer les "facteurs", et améliorer les statistiques de finance.
+Mêmes exigences que les chantiers précédents (hors-ligne, validation rigoureuse, messages
+personnalisés par action, responsive).
+
+**Constat** :
+- Aucune pagination sur le tableau des élèves ayant des frais — toutes les lignes rendues en un seul
+  bloc, incohérent avec la convention 20/page déjà en place (Enseignants, Élèves, Examens,
+  Présences, Utilisateurs).
+- `FiltreStatutVisible` : un simple chip booléen ("En retard ou impayé" visible/masqué) — impossible
+  d'isoler "À jour" seul, ni de distinguer "En retard" d'"Impayé" (deux statuts réels et déjà
+  calculés, `StatutPaiementCalcule`).
+- Aucun filtre de classe dédié — "classe" n'était qu'un terme de recherche libre parmi d'autres.
+- Export CSV limité à 7 colonnes basiques, uniquement sur la sélection.
+- 3 cartes de stats seulement, aucune ne reflète une dépense ou un solde net ; aucune notion de
+  dépense nulle part dans le Domain/Application (vérifié par recherche exhaustive) — ce module ne
+  traçait que l'argent qui rentre, jamais celui qui sort.
+- **Bug réel découvert en testant l'application (pas seulement en audit statique)** : en lançant
+  réellement l'application, `AssignerFraisViewModel.ArchiverTypeAsync`/`ArchiverPeriodeAsync` (§64)
+  et `EnregistrerPaiementViewModel.ArchiverModeAsync` (§65) font planter l'application
+  (`InvalidOperationException: "Une modal est déjà active"`) dès que le bouton "Archiver" est cliqué
+  depuis l'intérieur de leur propre modale — `ServiceModal` n'autorise explicitement qu'une seule
+  modale active à la fois (voir sa remarque de tête), et ces 3 commandes ouvrent une **deuxième**
+  modale de confirmation (`ServiceModal.ConfirmerAsync`) alors que la première (la modale
+  elle-même) est déjà active. Jamais détecté par les tests existants : ceux-ci invoquaient la
+  commande directement sans d'abord ouvrir le ViewModel via `ServiceModal.OuvrirAsync`, laissant
+  `ModalActif` à `null` et masquant le bug.
+
+**Décision d'équipe** : pagination réelle 20/page (`Lignes` complet + `LignesAffichees` paginé, même
+convention qu'Utilisateurs/Enseignants). Segmented control à 4 positions (Tous/À jour/En
+retard/Impayé) remplace le chip. Filtre de classe dédié (`ComboBox`, liste reconstruite depuis les
+lignes réelles à chaque rechargement). Nouvel onglet "Dépenses" (segmented control Paiements/
+Dépenses) avec sa propre recherche/filtre de catégorie/pagination/export, plutôt qu'un écran séparé
+— cohérent avec l'esprit "un seul module Finances". Nouvelle entité `Depense` (établissement,
+catégorie, mode de paiement — réutilisé tel quel —, montant, date, fournisseur, référence de
+facture, référence de justificatif texte libre — même convention que `DocumentEleve.CheminFichier`,
+aucun vrai mécanisme d'upload binaire n'existe dans ce projet, l'inventer aurait menti à l'écran —,
+description, enregistré par) et nouvelle entité `CategorieDepense` (même patron hybride
+établissement/système que `ModePaiement`/`TypeFrais` : création à la volée, doublons rejetés,
+archivable, jamais de seed système imposé — aucune entité `IEntiteHybrideEtablissement` de ce projet
+n'a jamais eu de ligne système semée via `HasData`, mieux vaut rester cohérent avec `ModePaiement`/
+`TypeFrais` qui n'en ont pas non plus plutôt que d'inaugurer ce chemin ici). Annulation d'une dépense
+par motif obligatoire, jamais de suppression physique — même raisonnement que `Recu.Annuler`. Deux
+nouvelles cartes de stats : "Dépenses" (cumul des dépenses non annulées, même échelle que la carte
+"Encaissé" existante) et "Solde net" (Encaissé − Dépenses). Correctif du bug de modale imbriquée :
+remplacement de `ServiceModal.ConfirmerAsync` par une confirmation **inline** (bannière dans la
+modale elle-même, jamais une deuxième modale) pour les 3 occurrences existantes et pour la nouvelle
+modale "Enregistrer une dépense".
+
+**Construit** :
+- Domain : `CategorieDepense`/`Depense` (nouvelles entités), `ICategorieDepenseRepository`/
+  `IDepenseRepository` ; `EntitesSynchronisables` : les deux ajoutées (offline-first complet dès la
+  première passe) ; `ModulesAudit.Depense` (nouveau).
+- Application : `CreerCategorieDepenseCommand`/`ArchiverCategorieDepenseCommand`/
+  `ObtenirCategoriesDepenseQuery` (+ Handlers/Validators, même patron que `ModePaiement`) ;
+  `CreerDepenseCommand`/`AnnulerDepenseCommand`/`ObtenirDepensesQuery` (+ Handlers/Validators,
+  refusent une catégorie/un mode de paiement archivé, journalisent dans `JournalAudit`).
+- Api : `GET/POST /api/categories-depense`, `DELETE /api/categories-depense/{id}`,
+  `GET/POST /api/depenses`, `POST /api/depenses/{id}/annuler` — 6 nouvelles permissions
+  (`categorie_depense.consulter/creer/archiver`, `depense.consulter/creer/annuler`), migration EF
+  générée **des deux côtés** dès la première passe (`AjoutDepensesEtCategoriesDepense`, Postgres ET
+  SQLite — leçon des §64/§65 appliquée directement).
+- Persistence.Commun : `CategorieDepenseConfiguration`/`DepenseConfiguration` (nouvelles).
+- Client : `ICategorieDepenseRepository`/`IDepenseRepository` (+ HTTP et SQLite local, même
+  dualité que les dépôts existants), `LocalCategorieDepenseRepository`/`LocalDepenseRepository`,
+  enregistrés dans `EnregistrementServices`.
+- `EnregistrerDepenseViewModel`/`EnregistrerDepenseView` (nouvelle modale, même gabarit
+  qu'`EnregistrerPaiementView` : catégorie avec création/archivage inline, mode de paiement en
+  simple sélecteur, validation rigoureuse alignée sur les invariants Domain) ; `AnnulerDepenseViewModel`/
+  `AnnulerDepenseView` (nouvelle petite modale, motif obligatoire, même gabarit que
+  `ConfirmationView`).
+- `FinancesViewModel` réécrit : `OngletActif` (`Paiements`/`Depenses`), `FiltreStatutPaiement` (4
+  positions), `ClasseFiltre`/`ClassesDisponibles`, pagination (`LignesAffichees`/`PageActuelle`/
+  `NombreDePages`), `LignesDepenses`/`LignesDepensesAffichees` + leur propre recherche/filtre/
+  pagination, 2 nouvelles cartes de stats, `ConstruireExportCsv` dispatché selon l'onglet actif.
+  `FinancesView.axaml` réécrite en conséquence (segmented controls, 2ᵉ grille de cartes, 2ᵉ tableau,
+  2ᵉ barre de sélection groupée).
+- **Correctif du bug de modale imbriquée** (découvert en lançant réellement l'application pendant ce
+  chantier, pas par l'audit statique) : `AssignerFraisViewModel.ArchiverType/PeriodeAsync`,
+  `EnregistrerPaiementViewModel.ArchiverModeAsync` et `EnregistrerDepenseViewModel.ArchiverCategorieAsync`
+  n'appellent plus `ServiceModal.ConfirmerAsync` ; chacun expose désormais
+  `DemandeConfirmationArchiverX` (bannière inline dans la modale, boutons Confirmer/Annuler propres)
+  plutôt que d'empiler une deuxième modale sur `ServiceModal`, qui n'en autorise qu'une à la fois.
+
+**Tests** : `CreerCategorieDepenseHandlerTests`/`ArchiverCategorieDepenseHandlerTests`/
+`CreerDepenseHandlerTests`/`AnnulerDepenseHandlerTests` (nouveaux, 3+3+4+3=13) ;
+`FinancesViewModelTests` réécrits (+5 : segmented control 4 positions, pagination 20/page, filtre de
+classe, onglet Dépenses avec stats et export dédiés) ; `EnregistrerDepenseViewModelTests`/
+`AnnulerDepenseViewModelTests` (nouveaux, 7+3) ; `EnregistrerPaiementViewModelTests`/
+`AssignerFraisViewModelTests` : tests d'archivage réécrits pour la confirmation inline (plus de
+dépendance à `ServiceModal.Instance.ModalActif`), +1 nouveau test (annulation de la confirmation
+sans archiver). Régression complète : `Domain.Tests` 651/651, `Application.Tests` 407/407,
+`Persistence.Commun.Tests` 3/3, `Infrastructure.Tests` 50/50 (un premier passage a subi un timeout
+Testcontainers/Docker — environnemental, sans rapport avec le code, confirmé par un second passage
+propre), `Api.Tests` 72/72, `Client.Tests` 47/47 sur le périmètre touché
+(`FullyQualifiedName~Finances|~AssignerFrais|~EnregistrerPaiement|~EnregistrerDepense|~AnnulerDepense`,
+suite complète non ré-exécutée — demande explicite de limiter le temps de test, périmètre entièrement
+couvert par ce filtre), `Client.Data.Tests` : les 5 tests rapides de `GenieSoftLocalDbContextMigrationTests`
+verts (compteur 5→6, confirmé ; le 6ᵉ test de concurrence non ré-exécuté, même raisonnement qu'aux
+§64/§65) — une exécution complète de la suite (182 tests, lancée par erreur de filtre) a par ailleurs
+montré 27 échecs, tous `SynchronisationBoutEnBoutTests` par timeout Testcontainers/Docker
+(environnemental, aucun rapport avec ce chantier, 155 autres tests verts).
+

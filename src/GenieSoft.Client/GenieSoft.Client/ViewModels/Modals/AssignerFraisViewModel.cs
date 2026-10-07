@@ -89,7 +89,20 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     public partial bool EstEnCoursAjoutType { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AssignerCommand))]
+    public partial bool EstEnCoursArchiverType { get; set; }
+
+    [ObservableProperty]
     public partial string? MessageConfirmationType { get; set; }
+
+    /// <summary>Confirmation d'archivage INLINE, pas une deuxième modale (2026-10-07, correctif) :
+    /// ServiceModal n'autorise qu'une seule modale active à la fois — ouvrir une
+    /// ConfirmationViewModel alors que CETTE modale est déjà la modale active levait
+    /// systématiquement InvalidOperationException dans l'application réelle, jamais détecté par
+    /// les tests existants (qui invoquaient la commande sans d'abord ouvrir ce ViewModel via
+    /// ServiceModal.OuvrirAsync, laissant ModalActif à null).</summary>
+    [ObservableProperty]
+    public partial bool DemandeConfirmationArchiverType { get; set; }
 
     public ObservableCollection<PeriodeFraisApiDto> PeriodesDisponibles { get; }
 
@@ -108,7 +121,15 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     public partial bool EstEnCoursAjoutPeriode { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AssignerCommand))]
+    public partial bool EstEnCoursArchiverPeriode { get; set; }
+
+    [ObservableProperty]
     public partial string? MessageConfirmationPeriode { get; set; }
+
+    /// <summary>Même correctif que <see cref="DemandeConfirmationArchiverType"/> ci-dessus.</summary>
+    [ObservableProperty]
+    public partial bool DemandeConfirmationArchiverPeriode { get; set; }
 
     [ObservableProperty]
     public partial decimal? Montant { get; set; }
@@ -194,26 +215,46 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     }
 
     /// <summary>Annule une création par erreur sans quitter la modale (2026-10-06, audit dédié) —
-    /// jusqu'ici, aucun recours n'existait pour retirer un type de frais mal nommé.</summary>
+    /// jusqu'ici, aucun recours n'existait pour retirer un type de frais mal nommé. Confirmation
+    /// INLINE (2026-10-07, correctif), jamais une deuxième modale — voir la remarque de tête de
+    /// <see cref="DemandeConfirmationArchiverType"/>.</summary>
     private bool PeutArchiverType => TypeSelectionne is not null && !TypeSelectionne.Systeme;
 
     [RelayCommand(CanExecute = nameof(PeutArchiverType))]
-    private async Task ArchiverTypeAsync()
+    private void ArchiverType() => DemandeConfirmationArchiverType = true;
+
+    [RelayCommand]
+    private void AnnulerArchiverType() => DemandeConfirmationArchiverType = false;
+
+    [RelayCommand(CanExecute = nameof(PeutArchiverType))]
+    private async Task ConfirmerArchiverTypeAsync()
     {
         if (TypeSelectionne is not { } type) return;
 
-        var confirme = await ServiceModal.Instance.ConfirmerAsync(
-            "Archiver ce type de frais ?",
-            $"« {type.Nom} » sera retiré de la liste et ne pourra plus être sélectionné. Les échéanciers déjà créés avec ce type ne sont pas affectés.",
-            ct => _serviceTypesFrais.ArchiverTypeFraisAsync(type.Id, ct),
-            texteConfirmer: "Archiver",
-            destructif: true);
-
-        if (confirme)
+        DemandeConfirmationArchiverType = false;
+        EstEnCoursArchiverType = true;
+        try
         {
+            await _serviceTypesFrais.ArchiverTypeFraisAsync(type.Id, CancellationToken.None);
             TypesDisponibles.Remove(type);
             TypeSelectionne = TypesDisponibles.FirstOrDefault();
             MessageConfirmationType = $"Type de frais « {type.Nom} » archivé.";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurType = ex.Message;
+        }
+        catch (DomainException ex)
+        {
+            ErreurType = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurType = TraducteurErreurs.VersMessageHumain(ex);
+        }
+        finally
+        {
+            EstEnCoursArchiverType = false;
         }
     }
 
@@ -268,26 +309,44 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     private bool PeutArchiverPeriode => PeriodeSelectionnee is not null && !PeriodeSelectionnee.Systeme;
 
     [RelayCommand(CanExecute = nameof(PeutArchiverPeriode))]
-    private async Task ArchiverPeriodeAsync()
+    private void ArchiverPeriode() => DemandeConfirmationArchiverPeriode = true;
+
+    [RelayCommand]
+    private void AnnulerArchiverPeriode() => DemandeConfirmationArchiverPeriode = false;
+
+    [RelayCommand(CanExecute = nameof(PeutArchiverPeriode))]
+    private async Task ConfirmerArchiverPeriodeAsync()
     {
         if (PeriodeSelectionnee is not { } periode) return;
 
-        var confirme = await ServiceModal.Instance.ConfirmerAsync(
-            "Archiver cette période ?",
-            $"« {periode.Libelle} » sera retirée de la liste et ne pourra plus être sélectionnée. Les échéanciers déjà créés avec cette période ne sont pas affectés.",
-            ct => _servicePeriodesFrais.ArchiverPeriodeFraisAsync(periode.Id, ct),
-            texteConfirmer: "Archiver",
-            destructif: true);
-
-        if (confirme)
+        DemandeConfirmationArchiverPeriode = false;
+        EstEnCoursArchiverPeriode = true;
+        try
         {
+            await _servicePeriodesFrais.ArchiverPeriodeFraisAsync(periode.Id, CancellationToken.None);
             PeriodesDisponibles.Remove(periode);
             PeriodeSelectionnee = PeriodesDisponibles.FirstOrDefault();
             MessageConfirmationPeriode = $"Période « {periode.Libelle} » archivée.";
         }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurPeriode = ex.Message;
+        }
+        catch (DomainException ex)
+        {
+            ErreurPeriode = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurPeriode = TraducteurErreurs.VersMessageHumain(ex);
+        }
+        finally
+        {
+            EstEnCoursArchiverPeriode = false;
+        }
     }
 
-    private bool PeutAssigner => !EstEnCours && !EstEnCoursAjoutType && !EstEnCoursAjoutPeriode;
+    private bool PeutAssigner => !EstEnCours && !EstEnCoursAjoutType && !EstEnCoursAjoutPeriode && !EstEnCoursArchiverType && !EstEnCoursArchiverPeriode;
 
     [RelayCommand(CanExecute = nameof(PeutAssigner))]
     private async Task AssignerAsync()

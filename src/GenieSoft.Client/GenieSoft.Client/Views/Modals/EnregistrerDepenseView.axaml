@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:services="using:GenieSoft.Client.Services"
+             x:Class="GenieSoft.Client.Views.Modals.EnregistrerDepenseView"
+             x:DataType="vm:EnregistrerDepenseViewModel">
+  <!-- Modale "Enregistrer une dépense" — audit équipe pluridisciplinaire dédié à l'interface
+       principale du module Finances (RAPPORT.md). Même gabarit que EnregistrerPaiementView :
+       ModalWLg (640), MaxWidth plutôt que Width fixe (s'adapte aux fenêtres étroites). -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          MaxWidth="{DynamicResource ModalWLg}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+               ConverterParameter="Space6,Space6" />
+    </Border.Padding>
+    <StackPanel>
+      <TextBlock Text="Enregistrer une dépense" Classes="card-title" Foreground="{DynamicResource InkBrush}">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </TextBlock.Margin>
+      </TextBlock>
+
+      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+        <Grid.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </Grid.Margin>
+
+        <!-- Catégorie : même traitement que "Mode de paiement" sur EnregistrerPaiementView —
+             création à la volée (doublons rejetés) et archivage sans quitter la modale. -->
+        <controls:Field Grid.Column="0" Grid.Row="0" Label="Catégorie" Error="{Binding ErreurCategorie}" IsRequired="True">
+          <StackPanel Spacing="{DynamicResource Space2}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+              <ComboBox Grid.Column="0" ItemsSource="{Binding CategoriesDisponibles}" SelectedItem="{Binding CategorieSelectionnee}"
+                        PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate DataType="services:CategorieDepenseApiDto">
+                    <TextBlock Text="{Binding Nom}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <Button Grid.Column="1" Classes="ghost icon sm" ToolTip.Tip="Archiver cette catégorie"
+                      Command="{Binding ArchiverCategorieCommand}">
+                <controls:Icon Data="{DynamicResource IconTrash}" Size="{DynamicResource IconSm}" />
+              </Button>
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+              <TextBox Grid.Column="0" Text="{Binding NouvelleCategorieNom}" MaxLength="150" PlaceholderText="Nouvelle (ex. Eau, Électricité)" />
+              <Button Grid.Column="1" Classes="secondary sm" Content="Ajouter"
+                      Command="{Binding AjouterCategorieCommand}" Classes.loading="{Binding EstEnCoursAjoutCategorie}" />
+            </Grid>
+            <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap"
+                       IsVisible="{Binding MessageConfirmationCategorie, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Text="{Binding MessageConfirmationCategorie}" />
+            <!-- Confirmation INLINE, jamais une deuxième modale — ServiceModal n'en autorise
+                 qu'une à la fois (voir la remarque de tête de DemandeConfirmationArchiverCategorie). -->
+            <Border IsVisible="{Binding DemandeConfirmationArchiverCategorie}"
+                    Background="{DynamicResource DangerTintBrush}"
+                    CornerRadius="{DynamicResource RadiusCard}">
+              <Border.Padding>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space3" />
+              </Border.Padding>
+              <StackPanel Spacing="{DynamicResource Space2}">
+                <TextBlock Classes="xs" TextWrapping="Wrap" Text="Archiver cette catégorie ? Les dépenses déjà enregistrées avec cette catégorie ne sont pas affectées." />
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <Button Classes="destructive sm" Content="Archiver" Command="{Binding ConfirmerArchiverCategorieCommand}" Classes.loading="{Binding EstEnCoursArchiverCategorie}" />
+                  <Button Classes="secondary sm" Content="Annuler" Command="{Binding AnnulerArchiverCategorieCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="0" Label="Mode de paiement" Error="{Binding ErreurMode}" IsRequired="True">
+          <ComboBox ItemsSource="{Binding ModesDisponibles}" SelectedItem="{Binding ModeSelectionne}"
+                    PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate DataType="services:ModePaiementApiDto">
+                <TextBlock Text="{Binding Libelle}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </controls:Field>
+
+        <!-- Maximum aligné sur la borne Domain (Depense, 9 999 999 999,99). -->
+        <controls:Field Grid.Column="0" Grid.Row="1" Label="Montant (FCFA)" Error="{Binding ErreurMontant}" IsRequired="True">
+          <NumericUpDown Value="{Binding Montant}" Minimum="0" Maximum="9999999999.99" Increment="1000" FormatString="0" HorizontalAlignment="Stretch" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="1" Label="Date de la dépense" Error="{Binding ErreurDateDepense}" IsRequired="True">
+          <DatePicker SelectedDate="{Binding DateDepense}" HorizontalAlignment="Stretch" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="0" Grid.Row="2" Label="Fournisseur / bénéficiaire" Error="{Binding ErreurFournisseur}" IsRequired="True">
+          <TextBox Text="{Binding Fournisseur}" MaxLength="150" PlaceholderText="ex. SONABEL" />
+        </controls:Field>
+
+        <controls:Field Grid.Column="1" Grid.Row="2" Label="Référence de facture (optionnel)" Error="{Binding ErreurReferenceFacture}">
+          <TextBox Text="{Binding ReferenceFacture}" MaxLength="50" PlaceholderText="ex. FAC-2026-0458" />
+        </controls:Field>
+      </Grid>
+
+      <controls:Field Label="Référence du justificatif (optionnel)">
+        <controls:Field.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Field.Margin>
+        <TextBox Text="{Binding ReferenceJustificatif}" MaxLength="500" PlaceholderText="ex. classeur Factures 2026, page 12" />
+      </controls:Field>
+
+      <controls:Field Label="Description (optionnel)">
+        <controls:Field.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Field.Margin>
+        <TextBox Text="{Binding Description}" MaxLength="250" PlaceholderText="ex. Réparation toiture bloc B" />
+      </controls:Field>
+
+      <controls:Banner Classes="danger"
+                        IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding MessageErreur}">
+        <controls:Banner.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Banner.Margin>
+      </controls:Banner>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <Button Content="Enregistrer la dépense" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                Command="{Binding EnregistrerCommand}" IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>
