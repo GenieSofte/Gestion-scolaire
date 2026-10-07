@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -29,14 +31,19 @@ namespace GenieSoft.Client.ViewModels.Utilisateurs;
 /// client (PremiereConnexionViewModel) force son remplacement avant tout
 /// accès au reste de l'application — aucun nouveau flux à construire.
 ///
-/// Le groupe "Rôles et accès" (10 cases + rôle principal) a été retiré : il
-/// était interactif et validé, mais ne correspondait à aucune fonctionnalité
-/// réelle (aucune Api n'expose encore Role/UtilisateurRole, ni en lecture ni
-/// en écriture) — un formulaire qui donne l'impression d'assigner un rôle
-/// sans jamais le faire est une régression de confiance, pas une fidélité de
-/// maquette à préserver. Téléphone/Email restent et sont désormais
-/// réellement transmis à l'Api (l'entité Domain les supporte depuis ce même
-/// chantier).
+/// Le groupe "Rôles et accès" (10 cases + rôle principal) a été retiré le
+/// 2026-10-06 : il était interactif et validé, mais ne correspondait à aucune
+/// fonctionnalité réelle (aucune Api n'exposait encore Role/UtilisateurRole).
+/// Téléphone/Email restent et sont désormais réellement transmis à l'Api
+/// (l'entité Domain les supporte depuis ce même chantier).
+///
+/// Audit RBAC du 2026-10-07 (RAPPORT.md) : une simple ComboBox "Rôle" (choix
+/// unique parmi les rôles système réels — Administrateur/Enseignant/
+/// Secrétariat/Comptable/Vie scolaire) remplace l'ancienne carte à 10 cases,
+/// cette fois réellement persistée (POST /api/utilisateurs crée désormais la
+/// UtilisateurRole dans la même transaction). Obligatoire : un utilisateur
+/// créé sans rôle n'a aucune permission, un compte fonctionnel en apparence
+/// mais inutilisable.
 /// </summary>
 public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -50,6 +57,7 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
     private static readonly Regex CaractereNonRetenu = new(@"[^a-z\s]", RegexOptions.Compiled);
 
     private readonly IUtilisateurRepository _serviceUtilisateurs;
+    private readonly IRoleRepository _serviceRoles;
 
     /// <summary>Drapeau <c>identifiantTouched</c> du JS source (:262) : passe
     /// à vrai dès la première frappe RÉELLE de l'utilisateur dans le champ
@@ -95,6 +103,16 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
     [ObservableProperty]
     public partial string? EmailErreur { get; set; }
 
+    // ---------- Rôle (audit RBAC, 2026-10-07) ----------
+
+    public ObservableCollection<RoleApiDto> RolesDisponibles { get; } = [];
+
+    [ObservableProperty]
+    public partial RoleApiDto? RoleSelectionne { get; set; }
+
+    [ObservableProperty]
+    public partial string? RoleErreur { get; set; }
+
     // ---------- Barre d'action ----------
 
     [ObservableProperty]
@@ -123,13 +141,34 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
     [ObservableProperty]
     public partial bool MotDePasseCopie { get; set; }
 
-    public UtilisateursNouveauViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>())
+    public UtilisateursNouveauViewModel()
+        : this(
+            ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IRoleRepository>())
     {
     }
 
-    public UtilisateursNouveauViewModel(IUtilisateurRepository serviceUtilisateurs)
+    public UtilisateursNouveauViewModel(IUtilisateurRepository serviceUtilisateurs, IRoleRepository serviceRoles)
     {
         _serviceUtilisateurs = serviceUtilisateurs;
+        _serviceRoles = serviceRoles;
+        _ = ChargerRolesAsync();
+    }
+
+    private async Task ChargerRolesAsync()
+    {
+        try
+        {
+            var roles = await _serviceRoles.ObtenirRolesAsync(CancellationToken.None);
+            RolesDisponibles.Clear();
+            foreach (var role in roles.OrderBy(r => r.Nom)) RolesDisponibles.Add(role);
+        }
+        catch (AppelApiEchoueException)
+        {
+            // Purement décoratif si la liste échoue à charger : le ComboBox reste vide, RoleErreur
+            // ("Le rôle est obligatoire.") empêchera simplement la soumission tant que l'administrateur
+            // ne réessaie pas (même esprit que le badge Finances de AppShell, jamais bloquant).
+        }
     }
 
     // ---------- markDirty (utilisateurs-nouveau.html:248-250) ----------
@@ -210,11 +249,12 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
     {
         NomCompletErreur = string.IsNullOrWhiteSpace(NomComplet) ? "Le nom complet est obligatoire." : null;
         IdentifiantErreur = string.IsNullOrWhiteSpace(Identifiant) ? "Le nom d'utilisateur est obligatoire." : null;
+        RoleErreur = RoleSelectionne is null ? "Le rôle est obligatoire." : null;
 
         var email = Email.Trim();
         EmailErreur = email.Length > 0 && !FormatEmailSimple.IsMatch(email) ? "Cette adresse email n'est pas valide." : null;
 
-        if (NomCompletErreur is not null || IdentifiantErreur is not null || EmailErreur is not null)
+        if (NomCompletErreur is not null || IdentifiantErreur is not null || RoleErreur is not null || EmailErreur is not null)
         {
             // utilisateurs-nouveau.html:328 : apostrophe typographique '’', pas '.
             StatutFormulaire = "Corrigez les champs en rouge avant d’enregistrer";
@@ -227,7 +267,7 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
         {
             var telephone = Telephone.Trim();
             var requete = new CreerUtilisateurApiRequest(
-                Identifiant, NomComplet, telephone.Length > 0 ? telephone : null, email.Length > 0 ? email : null);
+                Identifiant, NomComplet, RoleSelectionne!.Id, telephone.Length > 0 ? telephone : null, email.Length > 0 ? email : null);
             var resultat = await _serviceUtilisateurs.CreerUtilisateurAsync(requete, CancellationToken.None);
 
             NomUtilisateurCree = NomComplet;
@@ -295,6 +335,8 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
         Identifiant = string.Empty;
         Telephone = string.Empty;
         Email = string.Empty;
+        RoleSelectionne = null;
+        RoleErreur = null;
         _identifiantModifieManuel = false;
         StatutFormulaire = "Aucune modification enregistrée";
     }

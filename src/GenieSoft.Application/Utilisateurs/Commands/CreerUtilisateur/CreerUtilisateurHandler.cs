@@ -10,16 +10,21 @@ namespace GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
 public sealed class CreerUtilisateurHandler : IRequestHandler<CreerUtilisateurCommand, CreerUtilisateurResult>
 {
     private readonly IUtilisateurRepository _utilisateurs;
+    private readonly IRoleRepository _roles;
+    private readonly IUtilisateurRoleRepository _utilisateurRoles;
     private readonly IPasswordHasher _hasher;
     private readonly IGenerateurMotDePasse _generateurMotDePasse;
     private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
 
     public CreerUtilisateurHandler(
-        IUtilisateurRepository utilisateurs, IPasswordHasher hasher, IGenerateurMotDePasse generateurMotDePasse,
+        IUtilisateurRepository utilisateurs, IRoleRepository roles, IUtilisateurRoleRepository utilisateurRoles,
+        IPasswordHasher hasher, IGenerateurMotDePasse generateurMotDePasse,
         IJournalAuditRepository journalAudit, IUnitOfWork uow)
     {
         _utilisateurs = utilisateurs;
+        _roles = roles;
+        _utilisateurRoles = utilisateurRoles;
         _hasher = hasher;
         _generateurMotDePasse = generateurMotDePasse;
         _journalAudit = journalAudit;
@@ -32,6 +37,10 @@ public sealed class CreerUtilisateurHandler : IRequestHandler<CreerUtilisateurCo
         if (existant is not null)
             throw new NomUtilisateurDejaPrisException(request.NomUtilisateur);
 
+        var role = await _roles.ObtenirParIdAsync(request.RoleId, ct);
+        if (role is null || (!role.Systeme && role.EtablissementId != request.EtablissementId))
+            throw new RessourceReferenceeIntrouvableException("rôle");
+
         var motDePasseTemporaire = _generateurMotDePasse.Generer();
         var utilisateur = new Utilisateur(
             request.EtablissementId,
@@ -43,6 +52,7 @@ public sealed class CreerUtilisateurHandler : IRequestHandler<CreerUtilisateurCo
             doitChangerMotDePasse: true);
 
         _utilisateurs.Ajouter(utilisateur);
+        _utilisateurRoles.Ajouter(new UtilisateurRole(request.EtablissementId, utilisateur.Id, request.RoleId, rolePrincipal: true, request.CreePar));
 
         if (request.CreePar is { } creePar && creePar != Guid.Empty)
         {

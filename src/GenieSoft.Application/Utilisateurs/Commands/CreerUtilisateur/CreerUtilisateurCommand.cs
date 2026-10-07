@@ -8,8 +8,11 @@ namespace GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
 /// une seule fois dans <see cref="CreerUtilisateurResult"/> — un administrateur
 /// qui invente un mot de passe pour un tiers produit systématiquement des
 /// mots de passe faibles ou réutilisés (NIST 800-63B).</summary>
+/// <summary>RoleId ajouté le 2026-10-07 (audit RBAC, RAPPORT.md) : jusqu'ici aucun utilisateur créé
+/// via cet écran ne recevait de rôle, donc aucune permission — un compte fonctionnel en apparence
+/// (connexion possible) mais inutilisable (chaque action protégée refusée). Obligatoire désormais.</summary>
 public sealed record CreerUtilisateurCommand(
-    Guid EtablissementId, string NomUtilisateur, string NomComplet, string? Telephone, string? Email, Guid? CreePar = null)
+    Guid EtablissementId, string NomUtilisateur, string NomComplet, Guid RoleId, string? Telephone, string? Email, Guid? CreePar = null)
     : IRequest<CreerUtilisateurResult>;
 
 /// <param name="Id">Identifiant de l'utilisateur créé.</param>

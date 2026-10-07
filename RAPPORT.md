@@ -6018,3 +6018,71 @@ Documents), `Client.Tests` 10/10 (périmètre Documents), `Client.Data.Tests` 20
 (`MigrationsLocalesTests`) + 5/5 (`GenieSoftLocalDbContextMigrationTests`, hors test de concurrence),
 `Api.Tests` 5/5 (`DocumentsGeneresControllerTests`, Postgres réel via Testcontainers).
 
+## 69. RBAC : 4 rôles système (Enseignant/Secrétariat/Comptable/Vie scolaire), attribution réelle à la création et depuis la Fiche, bug latent du pont SQLite étendu à `role` (2026-10-07)
+
+**Demande** : pourquoi la carte "Rôles et accès" a-t-elle disparu de l'écran "Nouvel utilisateur" et
+de la Fiche (§62) — et comment attribue-t-on un rôle maintenant ? Puis, après l'audit équipe
+pluridisciplinaire : implémenter la meilleure recommandation, Administrateur conservant tous ses
+pouvoirs actuels (aucune régression sur ce rôle).
+
+**Constat** : la carte avait été retirée au §62 parce qu'elle ne persistait jamais rien (aucune Api
+Role/UtilisateurRole n'existait). En creusant le Domain, l'équipe a trouvé la fondation déjà posée et
+jamais branchée : `Role` distingue déjà rôle **système** (`Systeme=true`, global) et rôle
+**personnalisé par établissement** ; `UtilisateurRole` trace déjà `RolePrincipal`/`AttribuePar` ;
+`AuthentifierUtilisateurHandler` résout déjà les permissions génériquement depuis n'importe quel
+`RoleId`. Mais un seul rôle était semé (Administrateur) et **aucune Command n'a jamais existé pour
+assigner un rôle** — tout utilisateur créé via "Nouvel utilisateur" depuis le §62 a donc zéro
+permission, un compte qui se connecte mais ne peut rien faire.
+
+**Décision d'équipe** : pas de constructeur de rôle à 162 cases à cocher (sur-ingénierie pour un
+directeur d'école qui pense en métiers, pas en permissions atomiques) — 4 nouveaux rôles **système**
+pré-remplis par bundle métier réel (Enseignant, Secrétariat/Scolarité, Comptable/Finances, Vie
+scolaire/Surveillance), une simple `ComboBox` "Rôle" (sélection unique) sur "Nouvel utilisateur" et
+sur la Fiche. Un utilisateur n'a qu'un seul rôle principal à la fois : tout changement remplace
+l'ancien plutôt que de le cumuler. La création de rôles personnalisés par établissement reste
+différée (`Role.Systeme=false` le permettra sans migration de schéma le jour où ce besoin apparaît
+réellement) — documenté comme choix délibéré, pas une omission.
+
+**Construit** :
+- Domain : `IRoleRepository.ObtenirDisponiblesAsync` (rôles système + personnalisés de
+  l'établissement) ; `IUtilisateurRoleRepository.Retirer` (nouveau membre).
+- Infrastructure/Client.Data : `EfRoleRepository`/`LocalRoleRepository` (nouveau miroir) et
+  `Ef`/`LocalUtilisateurRoleRepository.Retirer`.
+- Persistence.Commun : `RoleConfiguration` — 4 rôles système (`IdRoleEnseignant`/`Secretariat`/
+  `Comptable`/`VieScolaire`) ; nouvelle permission `role.consulter` ; `RolePermissionConfiguration` —
+  bundle de chaque nouveau rôle (34/30/28/24 permissions respectivement, détaillées en commentaire),
+  `role.consulter` accordé à Administrateur. Migration EF générée **des deux côtés dès la première
+  passe** (`AjoutRolesSystemeRbac`, Postgres et SQLite).
+- Application : `ObtenirRolesQuery`/`RoleDto`/Handler (nouveau) ; `AssignerRoleUtilisateurCommand`/
+  Handler/Validator (nouveau — retire tout rôle existant avant d'ajouter le nouveau, 404 si
+  l'utilisateur ou le rôle n'appartient pas à l'établissement) ; `CreerUtilisateurCommand`/Handler/
+  Validator étendus : `RoleId` désormais obligatoire, crée la `UtilisateurRole` dans la même
+  transaction ; `UtilisateurResumeDto`/`ObtenirUtilisateursHandler` étendus (RoleId/RoleNom résolus).
+- Api : `GET /api/roles` (nouveau `RolesController`, permission `role.consulter`) ;
+  `PUT /api/utilisateurs/{id}/role` (permission `utilisateur.modifier`) ; `POST /api/utilisateurs`
+  exige désormais `RoleId`.
+- Client : `IRoleRepository`/`RoleApiDto`/`ServiceRoles`(HTTP)/`ServiceRolesLocal` (nouveau, même
+  dualité que les autres dépôts) ; `IUtilisateurRepository.AssignerRoleAsync` (+ implémentations) ;
+  `UtilisateurApiDto`/`CreerUtilisateurApiRequest` étendus. `UtilisateursNouveauViewModel` : ComboBox
+  "Rôle" obligatoire, chargée au démarrage. `UtilisateursFicheViewModel` : rôle affiché, nouvelle
+  commande "Changer de rôle" (menu "…") ouvrant `ChangerRoleViewModel`/`ChangerRoleView` (nouvelle
+  modale, ComboBox + Confirmer/Annuler, même gabarit qu'`AnnulerDepenseView`). `UtilisateurLigne`
+  étendu (RoleId/RoleAffiche, affiché aussi dans la liste). `EnregistrementServices` : `IRoleRepository`
+  enregistré.
+- **Bug latent du pont SQLite étendu** : `AjoutRolesSystemeRbac` est la première migration à toucher
+  la table `role` elle-même (jusqu'ici jamais retouchée depuis InitialCreate, même famille que le bug
+  §67/§68 sur `permission`/`role_permission`) — `MigrationsLocales.Etape10` étendue pour couvrir
+  aussi `role`.
+
+**Tests** : `ObtenirRolesHandlerTests` (nouveau, 1) ; `AssignerRoleUtilisateurHandlerTests` (nouveau,
+4) ; `CreerUtilisateurHandlerTests` (+1 : rôle inexistant refusé) ; `UtilisateursNouveauViewModelTests`
+réécrits (+1 : rôle obligatoire) ; `UtilisateursFicheViewModelTests`/`UtilisateursListeViewModelTests`
+mis à jour pour le nouveau contrat ; `UtilisateursControllerTests` (+1, bout en bout : création avec
+rôle → liste → changement de rôle → liste) ; `RolesControllerTests` (nouveau, 1) ;
+`MigrationsLocalesTests` (+1 : `role` rattrapée par Etape10 étendue) ; compteur
+`__EFMigrationsHistory` 8→9. Tout vert : `Domain.Tests` 656/656, `Application.Tests` 416/416,
+`Persistence.Commun.Tests` 3/3, `Infrastructure.Tests` 50/50, `Client.Tests` (périmètre Utilisateurs/
+Paramètres/PremièreConnexion + `EnregistrementServicesTests`, build complet 0 erreur), `Client.Data.Tests`
+20/20 (`MigrationsLocalesTests`) + 5/5 (`GenieSoftLocalDbContextMigrationTests`, hors test de
+concurrence), `Api.Tests` 12/12 (`UtilisateursControllerTests` + `RolesControllerTests`).
+

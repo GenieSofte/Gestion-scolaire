@@ -359,6 +359,10 @@
                           <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
                             <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
                             <TextBlock Classes="truncate xs" Text="{Binding Identifiant}" />
+                            <!-- Rôle (audit RBAC, 2026-10-07) : "Aucun rôle" tant qu'aucun n'a été
+                                 attribué (cas hérité) — visible directement dans la liste, pas
+                                 seulement sur la fiche. -->
+                            <TextBlock Classes="truncate xs" Text="{Binding RoleAffiche}" Foreground="{DynamicResource InkMutedBrush}" />
                           </StackPanel>
                         </StackPanel>
                       </Border>

@@ -5238,6 +5238,15 @@ namespace GenieSoft.Client.Data.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             Module = "document_genere"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0003-000000000162"),
+                            Action = "consulter",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "role"
                         });
                 });
 
@@ -5501,6 +5510,50 @@ namespace GenieSoft.Client.Data.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             Nom = "Administrateur",
+                            Systeme = true
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0002-000000000002"),
+                            Code = "ENSEIGNANT",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Notes, évaluations, présences et bulletins de ses classes",
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Nom = "Enseignant",
+                            Systeme = true
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0002-000000000003"),
+                            Code = "SECRETARIAT",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Dossiers élèves, inscriptions, documents administratifs",
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Nom = "Secrétariat / Scolarité",
+                            Systeme = true
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0002-000000000004"),
+                            Code = "COMPTABLE",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Frais, paiements, reçus et dépenses de l'établissement",
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Nom = "Comptable / Finances",
+                            Systeme = true
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0002-000000000005"),
+                            Code = "VIE_SCOLAIRE",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Présences, absences, autorisations de sortie et discipline",
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Nom = "Vie scolaire / Surveillance",
                             Systeme = true
                         });
                 });
@@ -7013,6 +7066,1059 @@ namespace GenieSoft.Client.Data.Migrations
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000161"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000162"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000162"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010001"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000029"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010002"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000021"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010003"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000031"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010004"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000017"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010005"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000041"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010006"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000042"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010007"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000123"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010008"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000043"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010009"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000045"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010010"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000046"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010011"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000047"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010012"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000039"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010013"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000037"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010014"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000035"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010015"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000062"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010016"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000063"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010017"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000124"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010018"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000064"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010019"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000060"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010020"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000100"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010021"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000033"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010022"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000109"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010023"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000023"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010024"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000119"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010025"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000120"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010026"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000065"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010027"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000066"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010028"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000068"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010029"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000069"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010030"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000073"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010031"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000074"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010032"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000071"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010033"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000125"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000010034"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000129"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020001"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000029"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020002"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000030"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020003"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000135"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020004"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000058"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020005"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000027"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020006"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000031"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020007"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000032"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020008"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000021"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020009"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000048"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020010"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000049"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020011"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000050"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020012"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000051"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020013"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000054"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020014"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000055"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020015"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000052"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020016"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000112"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020017"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000113"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020018"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000161"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020019"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000056"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020020"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000057"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020021"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000059"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020022"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000065"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020023"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000066"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020024"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000067"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020025"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000007"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020026"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000033"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020027"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000100"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020028"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000148"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020029"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000149"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000020030"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000150"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030001"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000029"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030002"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000021"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030003"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000083"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030004"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000084"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030005"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000152"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030006"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000085"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030007"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000086"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030008"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000153"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030009"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000087"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030010"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000088"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030011"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000154"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030012"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000089"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030013"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000090"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030014"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000091"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030015"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000092"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030016"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000093"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030017"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000094"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030018"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000095"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030019"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000155"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030020"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000156"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030021"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000157"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030022"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000158"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030023"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000159"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030024"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000160"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030025"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000132"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030026"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000133"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030027"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000146"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030028"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000147"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040001"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000029"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040002"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000021"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040003"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000062"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040004"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000063"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040005"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000124"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040006"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000064"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040007"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000060"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040008"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000061"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040009"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000065"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040010"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000066"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040011"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000067"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040012"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000068"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040013"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000069"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040014"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000070"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040015"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000071"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040016"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000072"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040017"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000073"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040018"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000074"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040019"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000075"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040020"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000076"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040021"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000077"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040022"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000078"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040023"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000079"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000040024"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000080"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000005")
                         });
                 });
 

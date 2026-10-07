@@ -606,15 +606,16 @@ public class MigrationsLocalesTests
         finally { Nettoyer(chemin); }
     }
 
-    /// <summary>Même bug latent, trouvé en écrivant Etape10 (audit Documents, 2026-10-07) :
-    /// "permission"/"role_permission" sont elles aussi créées exclusivement par InitialCreate
-    /// (HasData), jamais par une étape de ce pont — deux migrations postérieures leur ajoutaient
-    /// déjà des lignes avant même celle-ci. Même patron qu'Etape9 : EnsureCreated() les crée déjà
-    /// sur une base neuve, donc on les supprime après coup puis on recule PRAGMA user_version à 9
-    /// (juste avant l'étape 10) pour forcer leur ré-application — vides (CreerTableSiAbsente ne
-    /// rejoue jamais les INSERT de seed, voir sa doc), le prochain cycle de synchro les repeuplera.</summary>
+    /// <summary>Même bug latent, trouvé en écrivant Etape10 (audit Documents puis RBAC, 2026-10-07) :
+    /// "permission"/"role"/"role_permission" sont elles aussi créées exclusivement par InitialCreate
+    /// (HasData), jamais par une étape de ce pont — plusieurs migrations postérieures leur ajoutaient
+    /// déjà des lignes avant même celle-ci (dont AjoutRolesSystemeRbac, la première à toucher "role"
+    /// lui-même). Même patron qu'Etape9 : EnsureCreated() les crée déjà sur une base neuve, donc on
+    /// les supprime après coup puis on recule PRAGMA user_version à 9 (juste avant l'étape 10) pour
+    /// forcer leur ré-application — vides (CreerTableSiAbsente ne rejoue jamais les INSERT de seed,
+    /// voir sa doc), le prochain cycle de synchro les repeuplera.</summary>
     [Fact]
-    public async Task Une_base_locale_existante_sans_permission_ni_role_permission_les_recoit_apres_Appliquer()
+    public async Task Une_base_locale_existante_sans_permission_ni_role_ni_role_permission_les_recoit_apres_Appliquer()
     {
         var chemin = CheminTemporaire();
         try
@@ -623,7 +624,7 @@ public class MigrationsLocalesTests
             contexte.Database.EnsureCreated();
             MigrationsLocales.Appliquer(contexte);
 
-            foreach (var table in new[] { "role_permission", "permission" })
+            foreach (var table in new[] { "role_permission", "permission", "role" })
                 await contexte.Database.ExecuteSqlRawAsync($"DROP TABLE IF EXISTS {table}", TestContext.Current.CancellationToken);
             await contexte.Database.ExecuteSqlRawAsync("PRAGMA user_version = 9", TestContext.Current.CancellationToken);
 
@@ -631,6 +632,8 @@ public class MigrationsLocalesTests
 
             Assert.Equal(1, CompterColonne(chemin, "permission", "module"));
             Assert.Equal(1, CompterColonne(chemin, "permission", "horodatages_champs"));
+            Assert.Equal(1, CompterColonne(chemin, "role", "code"));
+            Assert.Equal(1, CompterColonne(chemin, "role", "horodatages_champs"));
             Assert.Equal(1, CompterColonne(chemin, "role_permission", "permission_id"));
             Assert.Equal(1, CompterColonne(chemin, "role_permission", "horodatages_champs"));
             Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));

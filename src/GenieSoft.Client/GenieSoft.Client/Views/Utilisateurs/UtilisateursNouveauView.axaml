@@ -3,6 +3,7 @@
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Utilisateurs"
+             xmlns:services="using:GenieSoft.Client.Services"
              x:Class="GenieSoft.Client.Views.Utilisateurs.UtilisateursNouveauView"
              x:DataType="vm:UtilisateursNouveauViewModel">
   <!-- Transcrit utilisateurs-nouveau.html à l'origine ; réécriture du
@@ -119,6 +120,20 @@
 
                 <controls:Field Grid.Column="1" Grid.Row="1" Label="Email" Error="{Binding EmailErreur}">
                   <TextBox Text="{Binding Email}" PlaceholderText="ex. prenom.nom@gmail.com" />
+                </controls:Field>
+
+                <!-- Rôle (audit RBAC, 2026-10-07) : remplace l'ancienne carte "Rôles et accès" à 10
+                     cases, retirée le 2026-10-06 car purement fictive (voir le commentaire de tête du
+                     ViewModel). Obligatoire — un utilisateur sans rôle n'a aucune permission. -->
+                <controls:Field Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="2" Label="Rôle" Error="{Binding RoleErreur}" IsRequired="True">
+                  <ComboBox ItemsSource="{Binding RolesDisponibles}" SelectedItem="{Binding RoleSelectionne}"
+                            PlaceholderText="Sélectionner un rôle" HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate DataType="services:RoleApiDto">
+                        <TextBlock Text="{Binding Nom}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
                 </controls:Field>
               </Grid>
             </StackPanel>

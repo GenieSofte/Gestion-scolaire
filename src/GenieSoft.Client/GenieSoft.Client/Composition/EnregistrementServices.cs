@@ -53,6 +53,7 @@ public static class EnregistrementServices
         services.AddSingleton<IPeriodeNotationRepository, ServicePeriodesNotationLocal>();
         services.AddSingleton<IPresenceRepository, ServicePresencesLocal>();
         services.AddSingleton<IRecuRepository, ServiceRecusLocal>();
+        services.AddSingleton<IRoleRepository, ServiceRolesLocal>();
         services.AddSingleton<ISessionExamenRepository, ServiceSessionsExamenLocal>();
         services.AddSingleton<IStageRepository, ServiceStagesLocal>();
         services.AddSingleton<IStatutEleveRepository, ServiceStatutsElevesLocal>();

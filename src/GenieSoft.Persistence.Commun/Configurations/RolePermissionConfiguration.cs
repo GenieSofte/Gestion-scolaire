@@ -187,7 +187,8 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             PermissionConfiguration.IdDepenseConsulter,
             PermissionConfiguration.IdDepenseCreer,
             PermissionConfiguration.IdDepenseAnnuler,
-            PermissionConfiguration.IdDocumentGenereSupprimer
+            PermissionConfiguration.IdDocumentGenereSupprimer,
+            PermissionConfiguration.IdRoleConsulter
         };
 
         builder.HasData(permissionIds.Select((permissionId, index) => new
@@ -203,5 +204,170 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             SupprimeParId = (Guid?)null,
             HorodatagesChamps = "{}"
         }));
+
+        // 4 rôles système ajoutés (audit RBAC, 2026-10-07) : bundles pensés par métier scolaire réel
+        // (voir RAPPORT.md) plutôt qu'un constructeur de permissions à la carte. Chaque bundle utilise
+        // sa propre tranche d'identifiants (10000/20000/30000/40000) pour ne jamais entrer en
+        // collision avec les identifiants 1..161 déjà attribués à Administrateur ci-dessus.
+        builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleEnseignant, PermissionsEnseignant, 10000));
+        builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleSecretariat, PermissionsSecretariat, 20000));
+        builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleComptable, PermissionsComptable, 30000));
+        builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleVieScolaire, PermissionsVieScolaire, 40000));
     }
+
+    /// <summary>Enseignant : ses propres classes — notes/évaluations, présences, consultation des
+    /// bulletins, documents qu'il émet, et les signaux de vie scolaire de premier niveau (autorisation
+    /// de sortie, alerte d'absence, incident) qu'un enseignant déclenche réellement en classe.</summary>
+    private static readonly Guid[] PermissionsEnseignant =
+    [
+        PermissionConfiguration.IdEleveConsulter,
+        PermissionConfiguration.IdClasseConsulter,
+        PermissionConfiguration.IdInscriptionConsulter,
+        PermissionConfiguration.IdMatiereConsulter,
+        PermissionConfiguration.IdEvaluationConsulter,
+        PermissionConfiguration.IdEvaluationCreer,
+        PermissionConfiguration.IdEvaluationModifier,
+        PermissionConfiguration.IdEvaluationSoumettre,
+        PermissionConfiguration.IdNoteConsulter,
+        PermissionConfiguration.IdNoteCreer,
+        PermissionConfiguration.IdNoteModifier,
+        PermissionConfiguration.IdTypeEvaluationConsulter,
+        PermissionConfiguration.IdBaremeNotationConsulter,
+        PermissionConfiguration.IdCoefficientMatiereConsulter,
+        PermissionConfiguration.IdPresenceConsulter,
+        PermissionConfiguration.IdPresenceCreer,
+        PermissionConfiguration.IdPresenceModifier,
+        PermissionConfiguration.IdPresenceJustifier,
+        PermissionConfiguration.IdMotifAbsenceConsulter,
+        PermissionConfiguration.IdBulletinConsulter,
+        PermissionConfiguration.IdPeriodeNotationConsulter,
+        PermissionConfiguration.IdCreneauEdtConsulter,
+        PermissionConfiguration.IdAffectationEnseignantConsulter,
+        PermissionConfiguration.IdDocumentEnseignantConsulter,
+        PermissionConfiguration.IdDocumentEnseignantCreer,
+        PermissionConfiguration.IdAutorisationSortieConsulter,
+        PermissionConfiguration.IdAutorisationSortieCreer,
+        PermissionConfiguration.IdAlerteAbsenceConsulter,
+        PermissionConfiguration.IdAlerteAbsenceCreer,
+        PermissionConfiguration.IdIncidentDisciplinaireConsulter,
+        PermissionConfiguration.IdIncidentDisciplinaireCreer,
+        PermissionConfiguration.IdTypeIncidentConsulter,
+        PermissionConfiguration.IdSessionExamenConsulter,
+        PermissionConfiguration.IdCandidatExamenEnregistrerResultat,
+    ];
+
+    /// <summary>Secrétariat / Scolarité : admissions, dossiers élèves, documents administratifs —
+    /// jamais les finances ni les notes.</summary>
+    private static readonly Guid[] PermissionsSecretariat =
+    [
+        PermissionConfiguration.IdEleveConsulter,
+        PermissionConfiguration.IdEleveCreer,
+        PermissionConfiguration.IdEleveModifier,
+        PermissionConfiguration.IdEleveChangerStatut,
+        PermissionConfiguration.IdStatutEleveConsulter,
+        PermissionConfiguration.IdInscriptionConsulter,
+        PermissionConfiguration.IdInscriptionCreer,
+        PermissionConfiguration.IdClasseConsulter,
+        PermissionConfiguration.IdTuteurConsulter,
+        PermissionConfiguration.IdTuteurCreer,
+        PermissionConfiguration.IdEleveTuteurConsulter,
+        PermissionConfiguration.IdEleveTuteurCreer,
+        PermissionConfiguration.IdDocumentEleveConsulter,
+        PermissionConfiguration.IdDocumentEleveCreer,
+        PermissionConfiguration.IdTypeDocumentConsulter,
+        PermissionConfiguration.IdDocumentGenereConsulter,
+        PermissionConfiguration.IdDocumentGenereCreer,
+        PermissionConfiguration.IdDocumentGenereSupprimer,
+        PermissionConfiguration.IdHistoriqueScolaireConsulter,
+        PermissionConfiguration.IdHistoriqueScolaireCreer,
+        PermissionConfiguration.IdHistoriqueStatutEleveConsulter,
+        PermissionConfiguration.IdAutorisationSortieConsulter,
+        PermissionConfiguration.IdAutorisationSortieCreer,
+        PermissionConfiguration.IdAutorisationSortieChangerStatut,
+        PermissionConfiguration.IdAnneeScolaireConsulter,
+        PermissionConfiguration.IdPeriodeNotationConsulter,
+        PermissionConfiguration.IdBulletinConsulter,
+        PermissionConfiguration.IdStageConsulter,
+        PermissionConfiguration.IdStageCreer,
+        PermissionConfiguration.IdStageModifier,
+    ];
+
+    /// <summary>Comptable / Finances : tout ce qui touche à l'argent qui rentre et qui sort — jamais
+    /// les dossiers pédagogiques (note/évaluation/présence).</summary>
+    private static readonly Guid[] PermissionsComptable =
+    [
+        PermissionConfiguration.IdEleveConsulter,
+        PermissionConfiguration.IdClasseConsulter,
+        PermissionConfiguration.IdTypeFraisConsulter,
+        PermissionConfiguration.IdTypeFraisCreer,
+        PermissionConfiguration.IdTypeFraisArchiver,
+        PermissionConfiguration.IdPeriodeFraisConsulter,
+        PermissionConfiguration.IdPeriodeFraisCreer,
+        PermissionConfiguration.IdPeriodeFraisArchiver,
+        PermissionConfiguration.IdModePaiementConsulter,
+        PermissionConfiguration.IdModePaiementCreer,
+        PermissionConfiguration.IdModePaiementArchiver,
+        PermissionConfiguration.IdEcheancierConsulter,
+        PermissionConfiguration.IdEcheancierCreer,
+        PermissionConfiguration.IdPaiementConsulter,
+        PermissionConfiguration.IdPaiementCreer,
+        PermissionConfiguration.IdRecuConsulter,
+        PermissionConfiguration.IdRecuAnnuler,
+        PermissionConfiguration.IdSyntheseFinanciereConsulter,
+        PermissionConfiguration.IdCategorieDepenseConsulter,
+        PermissionConfiguration.IdCategorieDepenseCreer,
+        PermissionConfiguration.IdCategorieDepenseArchiver,
+        PermissionConfiguration.IdDepenseConsulter,
+        PermissionConfiguration.IdDepenseCreer,
+        PermissionConfiguration.IdDepenseAnnuler,
+        PermissionConfiguration.IdGrilleTarifaireConsulter,
+        PermissionConfiguration.IdGrilleTarifaireCreer,
+        PermissionConfiguration.IdGrilleTarifaireModifier,
+        PermissionConfiguration.IdGrilleTarifaireArchiver,
+    ];
+
+    /// <summary>Vie scolaire / Surveillance : présences, absences, autorisations de sortie, discipline
+    /// — jamais les notes ni les finances.</summary>
+    private static readonly Guid[] PermissionsVieScolaire =
+    [
+        PermissionConfiguration.IdEleveConsulter,
+        PermissionConfiguration.IdClasseConsulter,
+        PermissionConfiguration.IdPresenceConsulter,
+        PermissionConfiguration.IdPresenceCreer,
+        PermissionConfiguration.IdPresenceModifier,
+        PermissionConfiguration.IdPresenceJustifier,
+        PermissionConfiguration.IdMotifAbsenceConsulter,
+        PermissionConfiguration.IdMotifAbsenceCreer,
+        PermissionConfiguration.IdAutorisationSortieConsulter,
+        PermissionConfiguration.IdAutorisationSortieCreer,
+        PermissionConfiguration.IdAutorisationSortieChangerStatut,
+        PermissionConfiguration.IdAlerteAbsenceConsulter,
+        PermissionConfiguration.IdAlerteAbsenceCreer,
+        PermissionConfiguration.IdAlerteAbsenceChangerStatut,
+        PermissionConfiguration.IdTypeIncidentConsulter,
+        PermissionConfiguration.IdTypeIncidentCreer,
+        PermissionConfiguration.IdIncidentDisciplinaireConsulter,
+        PermissionConfiguration.IdIncidentDisciplinaireCreer,
+        PermissionConfiguration.IdIncidentDisciplinaireChangerStatut,
+        PermissionConfiguration.IdTypeSanctionConsulter,
+        PermissionConfiguration.IdTypeSanctionCreer,
+        PermissionConfiguration.IdSanctionConsulter,
+        PermissionConfiguration.IdSanctionCreer,
+        PermissionConfiguration.IdSanctionChangerStatut,
+    ];
+
+    private static IEnumerable<object> ConstruireAttributions(Guid roleId, Guid[] permissionIds, int baseIndex) =>
+        permissionIds.Select((permissionId, index) => new
+        {
+            Id = Guid.Parse($"00000000-0000-0000-0004-{baseIndex + index + 1:000000000000}"),
+            RoleId = roleId,
+            PermissionId = permissionId,
+            EtablissementId = (Guid?)null,
+            DateCreation = DateSeed,
+            DateModification = (DateTime?)null,
+            EstSupprime = false,
+            SupprimeLe = (DateTime?)null,
+            SupprimeParId = (Guid?)null,
+            HorodatagesChamps = "{}"
+        });
 }

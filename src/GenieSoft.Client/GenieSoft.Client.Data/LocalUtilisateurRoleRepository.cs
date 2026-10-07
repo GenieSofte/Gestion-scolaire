@@ -15,4 +15,6 @@ public sealed class LocalUtilisateurRoleRepository : IUtilisateurRoleRepository
         await _contexte.UtilisateurRoles.Where(ur => ur.UtilisateurId == utilisateurId).ToListAsync(ct);
 
     public void Ajouter(UtilisateurRole utilisateurRole) => _contexte.UtilisateurRoles.Add(utilisateurRole);
+
+    public void Retirer(UtilisateurRole utilisateurRole) => _contexte.UtilisateurRoles.Remove(utilisateurRole);
 }

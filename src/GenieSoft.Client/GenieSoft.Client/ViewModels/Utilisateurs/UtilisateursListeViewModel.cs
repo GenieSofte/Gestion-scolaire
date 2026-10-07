@@ -197,7 +197,8 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
             {
                 var ligne = new UtilisateurLigne(
                     utilisateur.Id, utilisateur.NomComplet, utilisateur.NomUtilisateur, utilisateur.Actif,
-                    utilisateur.Telephone, utilisateur.Email, utilisateur.DerniereConnexion, utilisateur.TentativesEchec, utilisateur.VerrouilleJusquA);
+                    utilisateur.Telephone, utilisateur.Email, utilisateur.DerniereConnexion, utilisateur.TentativesEchec, utilisateur.VerrouilleJusquA,
+                    utilisateur.RoleId, utilisateur.RoleNom);
                 ligne.PropertyChanged += (_, e) =>
                 {
                     if (e.PropertyName == nameof(UtilisateurLigne.EstSelectionne)) RecalculerSelection();

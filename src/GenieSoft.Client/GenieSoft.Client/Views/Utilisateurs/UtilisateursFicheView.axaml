@@ -61,14 +61,22 @@
           </StackPanel>
 
           <!-- Menu "…" : Désactiver/Réactiver et Réinitialiser le mot de
-               passe, câblés le 2026-10-06 (§62) — "Modifier les rôles" a
-               disparu (aucune fonctionnalité réelle derrière). -->
+               passe, câblés le 2026-10-06 (§62). "Changer de rôle" ajouté le
+               2026-10-07 (audit RBAC) — remplace l'ancienne carte "Modifier
+               les rôles" (retirée car fictive), cette fois réellement
+               persisté. -->
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
             <Button Classes="ghost icon" ToolTip.Tip="Plus d'actions">
               <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
                   <StackPanel>
+                    <Button Classes="dropdown-item" Command="{Binding ChangerRoleCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconShieldCheck}" />
+                        <TextBlock Text="Changer de rôle" />
+                      </StackPanel>
+                    </Button>
                     <Button Classes="dropdown-item" Command="{Binding ReinitialiserMotDePasseCommand}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconKey}" />
@@ -137,7 +145,7 @@
             <Border Classes="card card-pad">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="Identité" />
-                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto"
                       ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
                   <Grid.Margin>
                     <Binding RelativeSource="{RelativeSource Self}"
@@ -159,6 +167,12 @@
                   <StackPanel Grid.Column="1" Grid.Row="1" Spacing="0">
                     <TextBlock Classes="xs" Text="Email" />
                     <TextBlock Classes="body" Text="{Binding EmailAffiche}" />
+                  </StackPanel>
+                  <!-- Rôle (audit RBAC, 2026-10-07) : "Aucun rôle" tant qu'aucun n'a été attribué
+                       (cas hérité) — "Changer de rôle" vit dans le menu "…" ci-dessus. -->
+                  <StackPanel Grid.Column="0" Grid.Row="2" Spacing="0">
+                    <TextBlock Classes="xs" Text="Rôle" />
+                    <TextBlock Classes="body" Text="{Binding RoleAffiche}" />
                   </StackPanel>
                 </Grid>
               </StackPanel>

@@ -10,14 +10,18 @@ namespace GenieSoft.Client.Tests;
 
 /// <summary>
 /// Couvre la réécriture du 2026-10-06 (audit équipe pluridisciplinaire,
-/// RAPPORT.md §62) : le champ "Mot de passe" et la carte "Rôles et accès"
-/// ont disparu, Téléphone/Email sont réellement transmis, le mot de passe
-/// temporaire généré par le serveur est affiché une seule fois puis la
-/// fermeture explicite du panneau réinitialise le formulaire.
+/// RAPPORT.md §62) : le champ "Mot de passe" et la carte "Rôles et accès" à
+/// 10 cases ont disparu, Téléphone/Email sont réellement transmis, le mot de
+/// passe temporaire généré par le serveur est affiché une seule fois puis la
+/// fermeture explicite du panneau réinitialise le formulaire. Et l'audit RBAC
+/// du 2026-10-07 : une ComboBox "Rôle" (réellement persistée cette fois) est
+/// redevenue obligatoire.
 /// </summary>
 [Collection("État applicatif statique séquentiel")]
 public class UtilisateursNouveauViewModelTests
 {
+    private static readonly RoleApiDto RoleEnseignant = new(Guid.NewGuid(), "ENSEIGNANT", "Enseignant", null, true);
+
     private sealed class FakeUtilisateurRepository : IUtilisateurRepository
     {
         public CreerUtilisateurApiRequest? DerniereRequete { get; private set; }
@@ -28,6 +32,7 @@ public class UtilisateursNouveauViewModelTests
         public Task ChangerMonMotDePasseAsync(ChangerMotDePasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, CancellationToken ct) => throw new NotSupportedException();
         public Task ChangerStatutActifAsync(Guid utilisateurId, bool actif, CancellationToken ct) => throw new NotSupportedException();
+        public Task AssignerRoleAsync(Guid utilisateurId, Guid roleId, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<CreerUtilisateurResultat> CreerUtilisateurAsync(CreerUtilisateurApiRequest requete, CancellationToken ct)
         {
@@ -37,20 +42,32 @@ public class UtilisateursNouveauViewModelTests
         }
     }
 
+    private sealed class FakeRoleRepository : IRoleRepository
+    {
+        public Task<IReadOnlyList<RoleApiDto>> ObtenirRolesAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<RoleApiDto>>([RoleEnseignant]);
+    }
+
+    /// <summary>ChargerRolesAsync (fire-and-forget dans le constructeur) complète de façon
+    /// synchrone ici : FakeRoleRepository renvoie une tâche déjà terminée, donc RolesDisponibles
+    /// est déjà peuplé au retour du constructeur — pas besoin d'attendre.</summary>
+    private static UtilisateursNouveauViewModel CreerViewModel(IUtilisateurRepository fake) =>
+        new(fake, new FakeRoleRepository());
+
     [Fact]
     public async Task Creer_transmet_telephone_et_email_et_affiche_le_mot_de_passe_genere()
     {
         var fake = new FakeUtilisateurRepository { MotDePasseARenvoyer = "Genere123Secret!" };
-        var vm = new UtilisateursNouveauViewModel(fake)
-        {
-            NomComplet = "Rabi Idrissa",
-            Telephone = "+227 90000000",
-            Email = "rabi.idrissa@ecole.ne",
-        };
+        var vm = CreerViewModel(fake);
+        vm.NomComplet = "Rabi Idrissa";
+        vm.Telephone = "+227 90000000";
+        vm.Email = "rabi.idrissa@ecole.ne";
+        vm.RoleSelectionne = RoleEnseignant;
 
         await vm.CreerCommand.ExecuteAsync(null);
 
         Assert.Equal("rabi.idrissa", fake.DerniereRequete!.NomUtilisateur);
+        Assert.Equal(RoleEnseignant.Id, fake.DerniereRequete.RoleId);
         Assert.Equal("+227 90000000", fake.DerniereRequete.Telephone);
         Assert.Equal("rabi.idrissa@ecole.ne", fake.DerniereRequete.Email);
         Assert.Equal("Genere123Secret!", vm.MotDePasseGenere);
@@ -61,7 +78,9 @@ public class UtilisateursNouveauViewModelTests
     public async Task Creer_sans_telephone_ni_email_transmet_null()
     {
         var fake = new FakeUtilisateurRepository();
-        var vm = new UtilisateursNouveauViewModel(fake) { NomComplet = "Sans Contact" };
+        var vm = CreerViewModel(fake);
+        vm.NomComplet = "Sans Contact";
+        vm.RoleSelectionne = RoleEnseignant;
 
         await vm.CreerCommand.ExecuteAsync(null);
 
@@ -73,7 +92,10 @@ public class UtilisateursNouveauViewModelTests
     public async Task Creer_refuse_un_email_invalide_sans_appeler_lApi()
     {
         var fake = new FakeUtilisateurRepository();
-        var vm = new UtilisateursNouveauViewModel(fake) { NomComplet = "Test Email", Email = "pas-un-email" };
+        var vm = CreerViewModel(fake);
+        vm.NomComplet = "Test Email";
+        vm.Email = "pas-un-email";
+        vm.RoleSelectionne = RoleEnseignant;
 
         await vm.CreerCommand.ExecuteAsync(null);
 
@@ -82,10 +104,25 @@ public class UtilisateursNouveauViewModelTests
     }
 
     [Fact]
+    public async Task Creer_refuse_sans_role_selectionne_sans_appeler_lApi()
+    {
+        var fake = new FakeUtilisateurRepository();
+        var vm = CreerViewModel(fake);
+        vm.NomComplet = "Sans Role";
+
+        await vm.CreerCommand.ExecuteAsync(null);
+
+        Assert.NotNull(vm.RoleErreur);
+        Assert.Null(fake.DerniereRequete);
+    }
+
+    [Fact]
     public async Task Creer_echoue_affiche_un_message_dedie_et_ne_vide_pas_le_formulaire()
     {
         var fake = new FakeUtilisateurRepository { ExceptionAJeter = new AppelApiEchoueException("Ce nom d'utilisateur est déjà pris.") };
-        var vm = new UtilisateursNouveauViewModel(fake) { NomComplet = "Doublon Test" };
+        var vm = CreerViewModel(fake);
+        vm.NomComplet = "Doublon Test";
+        vm.RoleSelectionne = RoleEnseignant;
 
         await vm.CreerCommand.ExecuteAsync(null);
 
@@ -98,12 +135,11 @@ public class UtilisateursNouveauViewModelTests
     public async Task FermerPanneauMotDePasse_reinitialise_le_formulaire()
     {
         var fake = new FakeUtilisateurRepository();
-        var vm = new UtilisateursNouveauViewModel(fake)
-        {
-            NomComplet = "Rabi Idrissa",
-            Telephone = "+227 90000000",
-            Email = "rabi.idrissa@ecole.ne",
-        };
+        var vm = CreerViewModel(fake);
+        vm.NomComplet = "Rabi Idrissa";
+        vm.Telephone = "+227 90000000";
+        vm.Email = "rabi.idrissa@ecole.ne";
+        vm.RoleSelectionne = RoleEnseignant;
         await vm.CreerCommand.ExecuteAsync(null);
 
         vm.FermerPanneauMotDePasseCommand.Execute(null);
@@ -114,12 +150,13 @@ public class UtilisateursNouveauViewModelTests
         Assert.Equal(string.Empty, vm.Identifiant);
         Assert.Equal(string.Empty, vm.Telephone);
         Assert.Equal(string.Empty, vm.Email);
+        Assert.Null(vm.RoleSelectionne);
     }
 
     [Fact]
     public void Annuler_demande_la_navigation_vers_la_liste()
     {
-        var vm = new UtilisateursNouveauViewModel(new FakeUtilisateurRepository());
+        var vm = CreerViewModel(new FakeUtilisateurRepository());
         string? ecranDemande = null;
         vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
 
@@ -131,7 +168,8 @@ public class UtilisateursNouveauViewModelTests
     [Fact]
     public void NomComplet_genere_lidentifiant_tant_quil_nest_pas_modifie_manuellement()
     {
-        var vm = new UtilisateursNouveauViewModel(new FakeUtilisateurRepository()) { NomComplet = "Rabi Idrissa" };
+        var vm = CreerViewModel(new FakeUtilisateurRepository());
+        vm.NomComplet = "Rabi Idrissa";
 
         Assert.Equal("rabi.idrissa", vm.Identifiant);
     }

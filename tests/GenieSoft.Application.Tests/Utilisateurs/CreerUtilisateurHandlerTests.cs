@@ -10,10 +10,17 @@ namespace GenieSoft.Application.Tests.Utilisateurs;
 
 public class CreerUtilisateurHandlerTests
 {
+    private static readonly Guid RoleId = Guid.NewGuid();
+    private static readonly Role RoleEnseignant = new("ENSEIGNANT", "Enseignant", true, null);
+
     private static CreerUtilisateurHandler CreerHandler(
-        Mock<IUtilisateurRepository> utilisateurs, Mock<IPasswordHasher>? hasher = null, Mock<IGenerateurMotDePasse>? generateur = null,
+        Mock<IUtilisateurRepository> utilisateurs, Mock<IRoleRepository>? roles = null, Mock<IUtilisateurRoleRepository>? utilisateurRoles = null,
+        Mock<IPasswordHasher>? hasher = null, Mock<IGenerateurMotDePasse>? generateur = null,
         Mock<IJournalAuditRepository>? journalAudit = null, Mock<IUnitOfWork>? uow = null)
     {
+        roles ??= new Mock<IRoleRepository>();
+        roles.Setup(r => r.ObtenirParIdAsync(RoleId, It.IsAny<CancellationToken>())).ReturnsAsync(RoleEnseignant);
+        utilisateurRoles ??= new Mock<IUtilisateurRoleRepository>();
         hasher ??= new Mock<IPasswordHasher>();
         hasher.Setup(h => h.Hacher(It.IsAny<string>())).Returns("hash-fictif");
         generateur ??= new Mock<IGenerateurMotDePasse>();
@@ -21,7 +28,7 @@ public class CreerUtilisateurHandlerTests
         journalAudit ??= new Mock<IJournalAuditRepository>();
         uow ??= new Mock<IUnitOfWork>();
 
-        return new CreerUtilisateurHandler(utilisateurs.Object, hasher.Object, generateur.Object, journalAudit.Object, uow.Object);
+        return new CreerUtilisateurHandler(utilisateurs.Object, roles.Object, utilisateurRoles.Object, hasher.Object, generateur.Object, journalAudit.Object, uow.Object);
     }
 
     [Fact]
@@ -34,15 +41,17 @@ public class CreerUtilisateurHandlerTests
 
         var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
-        var handler = CreerHandler(utilisateurs, journalAudit: journalAudit, uow: uow);
+        var utilisateurRoles = new Mock<IUtilisateurRoleRepository>();
+        var handler = CreerHandler(utilisateurs, utilisateurRoles: utilisateurRoles, journalAudit: journalAudit, uow: uow);
 
         var resultat = await handler.Handle(
-            new CreerUtilisateurCommand(etablissementId, "m.issoufou", "Moussa Issoufou", null, null),
+            new CreerUtilisateurCommand(etablissementId, "m.issoufou", "Moussa Issoufou", RoleId, null, null),
             CancellationToken.None);
 
         Assert.NotEqual(Guid.Empty, resultat.Id);
         Assert.Equal("MotDePasseGenere123!", resultat.MotDePasseTemporaire);
         utilisateurs.Verify(r => r.Ajouter(It.IsAny<Utilisateur>()), Times.Once);
+        utilisateurRoles.Verify(r => r.Ajouter(It.Is<UtilisateurRole>(ur => ur.RoleId == RoleId && ur.RolePrincipal)), Times.Once);
         uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
         journalAudit.Verify(j => j.Ajouter(It.IsAny<GenieSoft.Domain.Entities.JournalAudit>()), Times.Never);
     }
@@ -60,7 +69,7 @@ public class CreerUtilisateurHandlerTests
 
         var handler = CreerHandler(utilisateurs);
 
-        await handler.Handle(new CreerUtilisateurCommand(etablissementId, "m.issoufou", "Moussa Issoufou", "+227 90000000", "m.issoufou@ecole.ne"), CancellationToken.None);
+        await handler.Handle(new CreerUtilisateurCommand(etablissementId, "m.issoufou", "Moussa Issoufou", RoleId, "+227 90000000", "m.issoufou@ecole.ne"), CancellationToken.None);
 
         Assert.NotNull(cree);
         Assert.True(cree!.DoitChangerMotDePasse);
@@ -83,10 +92,10 @@ public class CreerUtilisateurHandlerTests
         generateur.Setup(g => g.Generer()).Returns("MotDePasseGenereSecret1!");
 
         var journalAudit = new Mock<IJournalAuditRepository>();
-        var handler = CreerHandler(utilisateurs, hasher, generateur, journalAudit);
+        var handler = CreerHandler(utilisateurs, hasher: hasher, generateur: generateur, journalAudit: journalAudit);
 
         var resultat = await handler.Handle(
-            new CreerUtilisateurCommand(etablissementId, "m.issoufou", "Moussa Issoufou", null, null, creePar),
+            new CreerUtilisateurCommand(etablissementId, "m.issoufou", "Moussa Issoufou", RoleId, null, null, creePar),
             CancellationToken.None);
 
         journalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a =>
@@ -112,7 +121,26 @@ public class CreerUtilisateurHandlerTests
         var handler = CreerHandler(utilisateurs);
 
         await Assert.ThrowsAsync<NomUtilisateurDejaPrisException>(() => handler.Handle(
-            new CreerUtilisateurCommand(etablissementId, "m.issoufou", "Un Autre Nom", null, null),
+            new CreerUtilisateurCommand(etablissementId, "m.issoufou", "Un Autre Nom", RoleId, null, null),
+            CancellationToken.None));
+
+        utilisateurs.Verify(r => r.Ajouter(It.IsAny<Utilisateur>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_un_role_inexistant()
+    {
+        var etablissementId = Guid.NewGuid();
+        var utilisateurs = new Mock<IUtilisateurRepository>();
+        utilisateurs.Setup(r => r.ObtenirParNomUtilisateurAsync("m.issoufou", etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Utilisateur?)null);
+
+        var roles = new Mock<IRoleRepository>();
+        roles.Setup(r => r.ObtenirParIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync((Role?)null);
+        var handler = CreerHandler(utilisateurs, roles: roles);
+
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
+            new CreerUtilisateurCommand(etablissementId, "m.issoufou", "Moussa Issoufou", Guid.NewGuid(), null, null),
             CancellationToken.None));
 
         utilisateurs.Verify(r => r.Ajouter(It.IsAny<Utilisateur>()), Times.Never);

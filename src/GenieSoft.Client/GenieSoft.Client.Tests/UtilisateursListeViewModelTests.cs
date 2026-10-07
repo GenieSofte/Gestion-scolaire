@@ -34,7 +34,7 @@ public class UtilisateursListeViewModelTests
         public Task<IReadOnlyList<UtilisateurApiDto>> ObtenirUtilisateursAsync(CancellationToken ct)
         {
             if (EchecChargement is not null) return Task.FromException<IReadOnlyList<UtilisateurApiDto>>(EchecChargement);
-            return Task.FromResult(utilisateurs ?? [new UtilisateurApiDto(Guid.NewGuid(), "amadou.souley", "Amadou Souley", true, null, null, null, 0, null)]);
+            return Task.FromResult(utilisateurs ?? [new UtilisateurApiDto(Guid.NewGuid(), "amadou.souley", "Amadou Souley", true, null, null, null, 0, null, null, null)]);
         }
 
         public Task<CreerUtilisateurResultat> CreerUtilisateurAsync(CreerUtilisateurApiRequest requete, CancellationToken ct)
@@ -51,6 +51,8 @@ public class UtilisateursListeViewModelTests
             DernierStatutApplique = actif;
             return Task.CompletedTask;
         }
+
+        public Task AssignerRoleAsync(Guid utilisateurId, Guid roleId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
     private static async Task<(UtilisateursListeViewModel Vm, FakeUtilisateurRepository Fake)> CreerViewModelConnecteAsync(
@@ -65,9 +67,9 @@ public class UtilisateursListeViewModelTests
 
     private static List<UtilisateurApiDto> JeuDeDonneesMixte() =>
     [
-        new(IdActif1, "a.diallo", "Awa Diallo", true, "+227 90000001", "a.diallo@ecole.ne", null, 0, null),
-        new(IdActif2, "b.moussa", "Boubacar Moussa", true, null, null, null, 0, null),
-        new(IdInactif, "c.sankara", "Clarisse Sankara", false, null, null, null, 0, null),
+        new(IdActif1, "a.diallo", "Awa Diallo", true, "+227 90000001", "a.diallo@ecole.ne", null, 0, null, null, null),
+        new(IdActif2, "b.moussa", "Boubacar Moussa", true, null, null, null, 0, null, null, null),
+        new(IdInactif, "c.sankara", "Clarisse Sankara", false, null, null, null, 0, null, null, null),
     ];
 
     [Fact]
@@ -177,7 +179,7 @@ public class UtilisateursListeViewModelTests
         try
         {
             var donnees = Enumerable.Range(0, 25)
-                .Select(i => new UtilisateurApiDto(Guid.NewGuid(), $"u{i}", $"Utilisateur {i:D2}", true, null, null, null, 0, null))
+                .Select(i => new UtilisateurApiDto(Guid.NewGuid(), $"u{i}", $"Utilisateur {i:D2}", true, null, null, null, 0, null, null, null))
                 .ToList();
             var (vm, _) = await CreerViewModelConnecteAsync(donnees);
 

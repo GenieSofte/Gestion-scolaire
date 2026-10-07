@@ -45,6 +45,14 @@ public class UtilisateursFicheViewModelTests
             if (ExceptionAJeter is { } ex) throw ex;
             return Task.CompletedTask;
         }
+
+        public Task AssignerRoleAsync(Guid utilisateurId, Guid roleId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeRoleRepository : IRoleRepository
+    {
+        public Task<IReadOnlyList<RoleApiDto>> ObtenirRolesAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<RoleApiDto>>([]);
     }
 
     private static UtilisateurLigne CreerLigne(bool actif = true) => new(
@@ -59,7 +67,7 @@ public class UtilisateursFicheViewModelTests
         {
             ContexteFicheUtilisateur.Prochain = CreerLigne();
 
-            var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository());
+            var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository(), new FakeRoleRepository());
 
             // Le contexte doit être consommé et remis à null par le constructeur.
             Assert.Null(ContexteFicheUtilisateur.Prochain);
@@ -84,7 +92,7 @@ public class UtilisateursFicheViewModelTests
     {
         ContexteFicheUtilisateur.Prochain = null;
 
-        var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository());
+        var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository(), new FakeRoleRepository());
 
         Assert.Equal("Amadou Souley", vm.NomAffiche);
         Assert.Equal("amadou.souley", vm.IdentifiantAffiche);
@@ -97,7 +105,7 @@ public class UtilisateursFicheViewModelTests
     public void RetourDemandeLaNavigationVersLaListe()
     {
         ContexteFicheUtilisateur.Prochain = null;
-        var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository());
+        var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository(), new FakeRoleRepository());
         string? ecranDemande = null;
         vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
 
@@ -110,7 +118,7 @@ public class UtilisateursFicheViewModelTests
     public void SignalerMotDePasseCopieBasculeMotDePasseCopie()
     {
         ContexteFicheUtilisateur.Prochain = null;
-        var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository());
+        var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository(), new FakeRoleRepository());
 
         vm.SignalerMotDePasseCopie();
 
@@ -121,7 +129,7 @@ public class UtilisateursFicheViewModelTests
     public void FermerPanneauMotDePasseReinitialiseLEtat()
     {
         ContexteFicheUtilisateur.Prochain = null;
-        var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository());
+        var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository(), new FakeRoleRepository());
         vm.SignalerMotDePasseCopie();
 
         vm.FermerPanneauMotDePasseCommand.Execute(null);
@@ -138,7 +146,7 @@ public class UtilisateursFicheViewModelTests
         {
             ContexteFicheUtilisateur.Prochain = CreerLigne(actif: true);
             var fake = new FakeUtilisateurRepository();
-            var vm = new UtilisateursFicheViewModel(fake);
+            var vm = new UtilisateursFicheViewModel(fake, new FakeRoleRepository());
 
             var tache = vm.BasculerActifCommand.ExecuteAsync(null);
             var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
@@ -163,7 +171,7 @@ public class UtilisateursFicheViewModelTests
         {
             ContexteFicheUtilisateur.Prochain = CreerLigne();
             var fake = new FakeUtilisateurRepository { MotDePasseARenvoyer = "Nouveau123Genere!" };
-            var vm = new UtilisateursFicheViewModel(fake);
+            var vm = new UtilisateursFicheViewModel(fake, new FakeRoleRepository());
 
             var tache = vm.ReinitialiserMotDePasseCommand.ExecuteAsync(null);
             var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
@@ -188,7 +196,7 @@ public class UtilisateursFicheViewModelTests
         {
             SessionUtilisateur.Ouvrir("jeton-test", IdUtilisateur, "Test", []);
             ContexteFicheUtilisateur.Prochain = CreerLigne(actif: true);
-            var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository());
+            var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository(), new FakeRoleRepository());
 
             Assert.True(vm.EstCompteConnecte);
             Assert.False(vm.BasculerActifCommand.CanExecute(null));

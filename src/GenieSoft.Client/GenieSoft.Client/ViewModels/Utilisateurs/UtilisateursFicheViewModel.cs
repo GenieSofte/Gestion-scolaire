@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Utilisateurs;
@@ -31,6 +32,7 @@ namespace GenieSoft.Client.ViewModels.Utilisateurs;
 public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemandeNavigation
 {
     private readonly IUtilisateurRepository _serviceUtilisateurs;
+    private readonly IRoleRepository _serviceRoles;
     private readonly Guid _utilisateurId;
     private string? _motDePasseReinitialiseTemp;
 
@@ -42,6 +44,12 @@ public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemande
     public string DerniereConnexionAffichee { get; }
     public string TentativesEchecAffichees { get; }
     public string VerrouilleJusquAAffiche { get; }
+
+    [ObservableProperty]
+    public partial string RoleAffiche { get; set; }
+
+    [ObservableProperty]
+    public partial Guid? RoleIdAffiche { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatutAffiche))]
@@ -63,13 +71,17 @@ public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemande
     /// <summary>Fil d'Ariane (utilisateurs-fiche.html:78-82).</summary>
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; }
 
-    public UtilisateursFicheViewModel() : this(ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>())
+    public UtilisateursFicheViewModel()
+        : this(
+            ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IRoleRepository>())
     {
     }
 
-    public UtilisateursFicheViewModel(IUtilisateurRepository serviceUtilisateurs)
+    public UtilisateursFicheViewModel(IUtilisateurRepository serviceUtilisateurs, IRoleRepository serviceRoles)
     {
         _serviceUtilisateurs = serviceUtilisateurs;
+        _serviceRoles = serviceRoles;
 
         var utilisateur = ContexteFicheUtilisateur.Prochain;
         ContexteFicheUtilisateur.Prochain = null;
@@ -88,6 +100,8 @@ public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemande
         VerrouilleJusquAAffiche = utilisateur?.VerrouilleJusquA is { } verrou
             ? verrou.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
             : "—";
+        RoleAffiche = utilisateur?.RoleAffiche ?? "Aucun rôle";
+        RoleIdAffiche = utilisateur?.RoleId;
 
         FilAriane =
         [
@@ -158,6 +172,21 @@ public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemande
             MotDePasseGenere = motDePasse;
             MotDePasseCopie = false;
             _motDePasseReinitialiseTemp = null;
+        }
+    }
+
+    /// <summary>"Changer de rôle" (menu "…", audit RBAC 2026-10-07) : ouvre la modale dédiée
+    /// (ComboBox, pas la carte à 10 cases retirée le 2026-10-06) — remplace immédiatement le rôle
+    /// actuel, voir AssignerRoleUtilisateurHandler.</summary>
+    [RelayCommand(CanExecute = nameof(PeutAgirSurLeCompte))]
+    private async Task ChangerRoleAsync()
+    {
+        var vm = new ChangerRoleViewModel(_utilisateurId, NomAffiche, RoleIdAffiche, _serviceUtilisateurs, _serviceRoles);
+        var confirme = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (confirme == true && vm.RoleSelectionne is { } role)
+        {
+            RoleAffiche = role.Nom;
+            RoleIdAffiche = role.Id;
         }
     }
 

@@ -10,11 +10,16 @@ namespace GenieSoft.Client.Services;
 /// <summary>Un utilisateur tel que renvoyé par GET /api/utilisateurs (voir backend/README.md, section Utilisateurs).</summary>
 public sealed record UtilisateurApiDto(
     Guid Id, string NomUtilisateur, string NomComplet, bool Actif,
-    string? Telephone, string? Email, DateTime? DerniereConnexion, int TentativesEchec, DateTime? VerrouilleJusquA);
+    string? Telephone, string? Email, DateTime? DerniereConnexion, int TentativesEchec, DateTime? VerrouilleJusquA,
+    Guid? RoleId, string? RoleNom);
 
 /// <summary>Corps de la requête POST /api/utilisateurs (voir backend/README.md, section Utilisateurs). Le mot
-/// de passe n'est plus fourni ici depuis le 2026-10-06 (RAPPORT.md §62) — il est généré par le serveur.</summary>
-public sealed record CreerUtilisateurApiRequest(string NomUtilisateur, string NomComplet, string? Telephone, string? Email);
+/// de passe n'est plus fourni ici depuis le 2026-10-06 (RAPPORT.md §62) — il est généré par le serveur.
+/// RoleId obligatoire depuis le 2026-10-07 (audit RBAC).</summary>
+public sealed record CreerUtilisateurApiRequest(string NomUtilisateur, string NomComplet, Guid RoleId, string? Telephone, string? Email);
+
+/// <summary>Corps de la requête PUT /api/utilisateurs/{id}/role.</summary>
+public sealed record AssignerRoleUtilisateurApiRequest(Guid RoleId);
 
 /// <summary>Réponse de POST /api/utilisateurs : l'identifiant créé et le mot de passe temporaire généré,
 /// à transmettre immédiatement à l'utilisateur — jamais récupérable ensuite.</summary>
@@ -106,6 +111,21 @@ public sealed class ServiceUtilisateurs : ServiceApiBase, IUtilisateurRepository
     {
         using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Put, $"api/utilisateurs/{utilisateurId}/statut");
         httpRequete.Content = JsonContent.Create(new ChangerStatutActifUtilisateurApiRequest(actif));
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    /// <summary>Attribue (ou remplace) le rôle principal d'un utilisateur.</summary>
+    /// <param name="utilisateurId">Identifiant de l'utilisateur ciblé.</param>
+    /// <param name="roleId">Identifiant du rôle à attribuer.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task AssignerRoleAsync(Guid utilisateurId, Guid roleId, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Put, $"api/utilisateurs/{utilisateurId}/role");
+        httpRequete.Content = JsonContent.Create(new AssignerRoleUtilisateurApiRequest(roleId));
         using var reponse = await Http.SendAsync(httpRequete, ct);
 
         if (!reponse.IsSuccessStatusCode)

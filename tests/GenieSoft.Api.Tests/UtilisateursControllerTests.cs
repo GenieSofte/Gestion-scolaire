@@ -3,10 +3,12 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using GenieSoft.Api.Controllers;
 using GenieSoft.Application.Amorcage.Commands.AmorcerEtablissement;
+using GenieSoft.Application.Roles.Queries.ObtenirRoles;
 using GenieSoft.Application.Utilisateurs.Commands.AuthentifierUtilisateur;
 using GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
 using GenieSoft.Application.Utilisateurs.Commands.ReinitialiserMotDePasse;
 using GenieSoft.Application.Utilisateurs.Queries.ObtenirUtilisateurs;
+using GenieSoft.Persistence.Commun.Configurations;
 using Xunit;
 
 namespace GenieSoft.Api.Tests;
@@ -157,7 +159,7 @@ public class UtilisateursControllerTests
         var jetonAdmin = await ObtenirJetonAdministrateurAsync(client, "creeok");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jetonAdmin);
 
-        var reponse = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("s.secretaire", "Secrétaire Test"));
+        var reponse = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("s.secretaire", "Secrétaire Test", RoleConfiguration.IdRoleAdministrateur));
         Assert.Equal(HttpStatusCode.Created, reponse.StatusCode);
         var resultat = await reponse.Content.ReadFromJsonAsync<CreerUtilisateurResult>();
         Assert.NotEqual(Guid.Empty, resultat!.Id);
@@ -179,7 +181,7 @@ public class UtilisateursControllerTests
         var jetonAdmin = await ObtenirJetonAdministrateurAsync(client, "reinitok");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jetonAdmin);
 
-        var reponseCreation = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("s.reinit", "Secrétaire Réinit"));
+        var reponseCreation = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("s.reinit", "Secrétaire Réinit", RoleConfiguration.IdRoleAdministrateur));
         var utilisateurCree = await reponseCreation.Content.ReadFromJsonAsync<CreerUtilisateurResult>();
 
         var reponse = await client.PostAsync($"/api/utilisateurs/{utilisateurCree!.Id}/reinitialiser-mot-de-passe", null);
@@ -201,7 +203,7 @@ public class UtilisateursControllerTests
         var jetonAdmin = await ObtenirJetonAdministrateurAsync(client, "statutok");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jetonAdmin);
 
-        var reponseCreation = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("s.statut", "Secrétaire Statut"));
+        var reponseCreation = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("s.statut", "Secrétaire Statut", RoleConfiguration.IdRoleAdministrateur));
         var utilisateurCree = await reponseCreation.Content.ReadFromJsonAsync<CreerUtilisateurResult>();
 
         var reponseDesactiver = await client.PutAsJsonAsync($"/api/utilisateurs/{utilisateurCree!.Id}/statut", new ChangerStatutActifUtilisateurRequeteApi(false));
@@ -215,6 +217,32 @@ public class UtilisateursControllerTests
 
         liste = await (await client.GetAsync("/api/utilisateurs")).Content.ReadFromJsonAsync<List<UtilisateurResumeDto>>();
         Assert.True(liste!.Single(u => u.Id == utilisateurCree.Id).Actif);
+    }
+
+    /// <summary>Audit RBAC (2026-10-07) : un utilisateur créé avec un rôle en a un autre après
+    /// AssignerRole — jamais un cumul des deux (voir AssignerRoleUtilisateurHandler).</summary>
+    [Fact]
+    public async Task AssignerRole_remplace_le_role_principal()
+    {
+        var client = _fabrique.CreateClient();
+        var jetonAdmin = await ObtenirJetonAdministrateurAsync(client, "role");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jetonAdmin);
+
+        var roles = await (await client.GetAsync("/api/roles")).Content.ReadFromJsonAsync<List<RoleDto>>();
+        var roleEnseignant = roles!.Single(r => r.Code == "ENSEIGNANT");
+        var roleComptable = roles!.Single(r => r.Code == "COMPTABLE");
+
+        var reponseCreation = await client.PostAsJsonAsync("/api/utilisateurs", new CreerUtilisateurRequeteApi("e.enseignant", "Elhadji Enseignant", roleEnseignant.Id));
+        var utilisateurCree = await reponseCreation.Content.ReadFromJsonAsync<CreerUtilisateurResult>();
+
+        var liste = await (await client.GetAsync("/api/utilisateurs")).Content.ReadFromJsonAsync<List<UtilisateurResumeDto>>();
+        Assert.Equal(roleEnseignant.Id, liste!.Single(u => u.Id == utilisateurCree!.Id).RoleId);
+
+        var reponseAssignation = await client.PutAsJsonAsync($"/api/utilisateurs/{utilisateurCree!.Id}/role", new AssignerRoleUtilisateurRequeteApi(roleComptable.Id));
+        Assert.Equal(HttpStatusCode.NoContent, reponseAssignation.StatusCode);
+
+        liste = await (await client.GetAsync("/api/utilisateurs")).Content.ReadFromJsonAsync<List<UtilisateurResumeDto>>();
+        Assert.Equal(roleComptable.Id, liste!.Single(u => u.Id == utilisateurCree.Id).RoleId);
     }
 
     private static Guid ObtenirEtablissementIdDepuisJeton(string jetonAdmin)

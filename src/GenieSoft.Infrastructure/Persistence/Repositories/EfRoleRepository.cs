@@ -16,5 +16,8 @@ public sealed class EfRoleRepository : IRoleRepository
     public Task<Role?> ObtenirParCodeSystemeAsync(string code, CancellationToken ct) =>
         _contexte.Roles.SingleOrDefaultAsync(r => r.Code == code && r.Systeme, ct);
 
+    public async Task<IReadOnlyList<Role>> ObtenirDisponiblesAsync(Guid etablissementId, CancellationToken ct) =>
+        await _contexte.Roles.Where(r => r.Systeme || r.EtablissementId == etablissementId).ToListAsync(ct);
+
     public void Ajouter(Role role) => _contexte.Roles.Add(role);
 }

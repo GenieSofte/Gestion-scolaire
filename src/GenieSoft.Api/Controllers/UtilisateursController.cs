@@ -1,5 +1,6 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.Utilisateurs.Commands.AssignerRoleUtilisateur;
 using GenieSoft.Application.Utilisateurs.Commands.ChangerMonMotDePasse;
 using GenieSoft.Application.Utilisateurs.Commands.ChangerStatutActifUtilisateur;
 using GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
@@ -47,7 +48,7 @@ public sealed class UtilisateursController : ControllerBase
     public async Task<ActionResult<CreerUtilisateurResult>> Creer(CreerUtilisateurRequeteApi requete, CancellationToken ct)
     {
         var commande = new CreerUtilisateurCommand(
-            _utilisateurCourant.EtablissementId!.Value, requete.NomUtilisateur, requete.NomComplet, requete.Telephone, requete.Email,
+            _utilisateurCourant.EtablissementId!.Value, requete.NomUtilisateur, requete.NomComplet, requete.RoleId, requete.Telephone, requete.Email,
             _utilisateurCourant.UtilisateurId);
         var resultat = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id = resultat.Id }, resultat);
@@ -97,15 +98,32 @@ public sealed class UtilisateursController : ControllerBase
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
+
+    /// <summary>Attribue (ou remplace) le rôle principal d'un utilisateur. Nécessite la permission
+    /// 'utilisateur.modifier'. Un utilisateur n'a qu'un seul rôle à la fois — tout rôle déjà attribué
+    /// est remplacé, jamais cumulé.</summary>
+    /// <param name="id">Identifiant de l'utilisateur ciblé.</param>
+    /// <param name="requete">Le nouveau rôle.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>204 en cas de succès.</returns>
+    [HttpPut("{id:guid}/role")]
+    [RequierPermission("utilisateur.modifier")]
+    public async Task<IActionResult> AssignerRole(Guid id, AssignerRoleUtilisateurRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new AssignerRoleUtilisateurCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.RoleId, _utilisateurCourant.UtilisateurId);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
 }
 
 /// <summary>Corps de la requête pour créer un nouvel utilisateur. Le mot de passe n'est plus fourni ici depuis
 /// le 2026-10-06 (RAPPORT.md §62) — il est généré par le serveur et rendu dans <see cref="CreerUtilisateurResult"/>.</summary>
 /// <param name="NomUtilisateur">Nom d'utilisateur unique pour la connexion.</param>
 /// <param name="NomComplet">Nom complet de l'utilisateur (prénom et nom).</param>
+/// <param name="RoleId">Rôle attribué à la création (obligatoire depuis le 2026-10-07, audit RBAC).</param>
 /// <param name="Telephone">Numéro de téléphone (optionnel).</param>
 /// <param name="Email">Adresse courriel (optionnel).</param>
-public sealed record CreerUtilisateurRequeteApi(string NomUtilisateur, string NomComplet, string? Telephone = null, string? Email = null);
+public sealed record CreerUtilisateurRequeteApi(string NomUtilisateur, string NomComplet, Guid RoleId, string? Telephone = null, string? Email = null);
 
 /// <summary>Corps de la requête pour changer son propre mot de passe.</summary>
 /// <param name="MotDePasseActuel">Mot de passe actuel.</param>
@@ -115,3 +133,7 @@ public sealed record ChangerMonMotDePasseRequeteApi(string MotDePasseActuel, str
 /// <summary>Corps de la requête pour activer/désactiver un utilisateur.</summary>
 /// <param name="Actif">Nouveau statut actif (true) ou désactivé (false).</param>
 public sealed record ChangerStatutActifUtilisateurRequeteApi(bool Actif);
+
+/// <summary>Corps de la requête pour attribuer un rôle.</summary>
+/// <param name="RoleId">Identifiant du rôle à attribuer.</param>
+public sealed record AssignerRoleUtilisateurRequeteApi(Guid RoleId);

@@ -27,4 +27,7 @@ public interface IUtilisateurRepository
 
     /// <summary>Active ou désactive un utilisateur (2026-10-06, RAPPORT.md §62).</summary>
     Task ChangerStatutActifAsync(Guid utilisateurId, bool actif, CancellationToken ct);
+
+    /// <summary>Attribue (ou remplace) le rôle principal d'un utilisateur (audit RBAC, 2026-10-07).</summary>
+    Task AssignerRoleAsync(Guid utilisateurId, Guid roleId, CancellationToken ct);
 }

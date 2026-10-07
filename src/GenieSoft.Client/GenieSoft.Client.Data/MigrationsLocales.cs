@@ -282,23 +282,27 @@ public static class MigrationsLocales
     }
 
     /// <summary>Même bug latent qu'Etape9, trouvé en l'écrivant (audit Documents, 2026-10-07) :
-    /// "permission"/"role_permission" sont elles aussi créées exclusivement par le Up()
-    /// d'InitialCreate (HasData), jamais par une étape de ce pont. Deux migrations postérieures
+    /// "permission"/"role"/"role_permission" sont elles aussi créées exclusivement par le Up()
+    /// d'InitialCreate (HasData), jamais par une étape de ce pont. Plusieurs migrations postérieures
     /// à InitialCreate leur ajoutaient déjà des lignes (AjoutPermissionsArchiverTypeEtPeriodeFrais,
-    /// AjoutPermissionArchiverModePaiement) avant même celle-ci (AjoutPermissionSupprimerDocumentGenere) —
-    /// cette étape couvre donc aussi ces deux cas, pas seulement le nouveau.
+    /// AjoutPermissionArchiverModePaiement, AjoutPermissionSupprimerDocumentGenere,
+    /// AjoutRolesSystemeRbac — cette dernière la première à toucher "role" lui-même, jusqu'ici
+    /// jamais retouchée depuis InitialCreate) — cette étape couvre donc tous ces cas, pas seulement
+    /// le plus récent.
     ///
     /// Contrairement à Etape9, CreerTableSiAbsente ne rejoue ici QUE le CREATE TABLE (jamais les
     /// INSERT de seed HasData, par conception — voir sa doc) : une base vraiment ancienne rattrapée
-    /// récupère donc ces deux tables vides, pas les ~160 permissions/role_permissions d'origine.
-    /// Pas de plantage pour autant (le but de cette étape) et pas d'impasse durable : Permission/
-    /// RolePermission portent ConfigurerColonnesSynchronisation() comme le reste du modèle, donc le
-    /// prochain cycle de synchro en arrière-plan les retire du serveur et comble le trou — même
-    /// logique de "vide puis réconcilié" que mode_paiement/type_frais/periode_frais/paiement/recu
-    /// dans Etape9, qui ne portent eux aucune donnée de seed à perdre.</summary>
+    /// récupère donc ces trois tables vides, pas le rôle Administrateur ni les ~160 permissions/
+    /// role_permissions d'origine. Pas de plantage pour autant (le but de cette étape) et pas
+    /// d'impasse durable : Permission/Role/RolePermission portent ConfigurerColonnesSynchronisation()
+    /// comme le reste du modèle, donc le prochain cycle de synchro en arrière-plan les retire du
+    /// serveur et comble le trou — même logique de "vide puis réconcilié" que mode_paiement/
+    /// type_frais/periode_frais/paiement/recu dans Etape9, qui ne portent eux aucune donnée de seed
+    /// à perdre.</summary>
     private static void Etape10(DbConnection cx, string scriptCreation)
     {
         CreerTableSiAbsente(cx, scriptCreation, "permission");
+        CreerTableSiAbsente(cx, scriptCreation, "role");
         CreerTableSiAbsente(cx, scriptCreation, "role_permission");
     }
 

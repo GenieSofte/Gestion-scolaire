@@ -29,6 +29,11 @@ public partial class UtilisateurLigne : ObservableObject
     public int TentativesEchec { get; }
     public DateTime? VerrouilleJusquA { get; }
 
+    /// <summary>Ajoutés le 2026-10-07 (audit RBAC) : null tant qu'aucun rôle n'a jamais été attribué
+    /// (cas hérité). RoleNom affiché tel quel, pas de traduction supplémentaire nécessaire.</summary>
+    public Guid? RoleId { get; }
+    public string RoleAffiche { get; }
+
     public bool Actif { get; }
     public bool EstActif => Actif;
     public bool EstInactif => !Actif;
@@ -51,7 +56,7 @@ public partial class UtilisateurLigne : ObservableObject
     public UtilisateurLigne(
         Guid id, string nomComplet, string identifiant, bool actif,
         string? telephone = null, string? email = null, DateTime? derniereConnexion = null,
-        int tentativesEchec = 0, DateTime? verrouilleJusquA = null)
+        int tentativesEchec = 0, DateTime? verrouilleJusquA = null, Guid? roleId = null, string? roleNom = null)
     {
         Id = id;
         Nom = nomComplet;
@@ -62,6 +67,8 @@ public partial class UtilisateurLigne : ObservableObject
         DerniereConnexion = derniereConnexion;
         TentativesEchec = tentativesEchec;
         VerrouilleJusquA = verrouilleJusquA;
+        RoleId = roleId;
+        RoleAffiche = roleNom ?? "Aucun rôle";
         EstCompteConnecte = id == SessionUtilisateur.UtilisateurId;
         Initiales = CalculerInitiales(nomComplet);
     }
