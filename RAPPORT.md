@@ -6341,3 +6341,55 @@ propriétés d'erreur/succès par champ) + nouveau test sur l'ajout d'un niveau 
 Suite complète `Client.Tests` : 834 réussis, 1 échec préexistant sans rapport (`GalerieTokensTests`,
 déjà documenté au §70), 1 ignoré, total 836. Aucune régression.
 
+## 77. Audit équipe pluridisciplinaire — écran Anomalies de synchronisation (2026-10-08)
+
+**Demande** : même traitement d'audit que les §73/§75/§76, appliqué à l'écran « Anomalies de
+synchronisation » (groupe Système — onglets Conflits/Quarantaine) — citer tout ce qui n'est pas
+dynamique/fonctionnel, puis recommandation et implémentation complète, en respectant l'architecture
+hors-ligne. Retours complémentaires : aérer textes/boutons mal placés, messages d'erreur non
+techniques. Le gabarit « cycle Jardin d'enfants » du retour-type ne s'applique pas à cet écran (pas
+de notion de cycle scolaire ici) — écarté sans objet plutôt que forcé.
+
+**Constat de l'audit** : catch filtré n'interceptant que
+`AppelApiEchoueException`/`HttpRequestException`/`TaskCanceledException` sur le chargement des
+conflits ET sur Résoudre/Ignorer — une `DomainException` métier (ex. conflit déjà résolu par un autre
+poste) remontait donc non gérée, exactement l'anti-motif déjà corrigé ailleurs dans ce chantier ;
+aucun message de succès après Résoudre/Ignorer (seul le badge de statut change, facile à manquer
+dans une longue liste) ; aucun état « en cours » sur ces deux boutons (pas de protection anti
+double-clic, aucun retour visuel pendant l'appel réseau) ; identifiant d'enregistrement affiché comme
+un GUID brut dans les deux tableaux (Conflits et Quarantaine) — un détail d'implémentation sans sens
+pour qui lit l'écran ; états vides en simple `TextBlock` plutôt que le `controls:EmptyState` déjà
+standard ailleurs. Le champ « Dernière erreur » de la Quarantaine a été vérifié séparément : il
+provient d'un champ `Motif` dédié renvoyé par le serveur dans la réponse de synchro (pas une
+exception .NET brute capturée côté client) — jugé acceptable en l'état, aucune modification apportée
+à ce canal.
+
+**Décision** : chaîne de catch harmonisée (`HttpRequestException`/`TaskCanceledException` →
+`AppelApiEchoueException` → `DomainException` → `Exception` générique via `TraducteurErreurs`), même
+patron que les §74-76. GUID : tronqué à l'affichage (8 premiers caractères + « … ») avec l'identifiant
+complet conservé en infobulle plutôt que résolu en libellé métier — une résolution complète
+nécessiterait une requête supplémentaire par ligne vers potentiellement 19 tables différentes pour un
+gain marginal sur un écran de diagnostic technique, jugé disproportionné par l'équipe ; l'infobulle
+garde l'identifiant exploitable pour qui doit le recouper avec un ticket ou un journal.
+
+**Construit** :
+- `AnomaliesSynchronisationViewModel.cs` : chaîne de catch harmonisée sur `ChargerConflitsAsync` et
+  `ChangerStatutAsync` ; `MessageSuccesAction` (nouveau, différencié d'`ErreurAction`) ; `EstEnCours`
+  posé/levé sur la ligne concernée autour de l'appel réseau ; `TronquerId` (nouveau helper) appliqué
+  aux deux projections (Conflits et Quarantaine).
+- `AnomalieConflitLigne.cs` / `AnomalieQuarantaineLigne.cs` : nouvelle propriété
+  `EnregistrementIdComplet` (GUID intégral, jamais affiché directement) ; `EstEnCours`
+  (`AnomalieConflitLigne`, `[ObservableProperty]`).
+- `AnomaliesSynchronisationView.axaml` : `ToolTip.Tip` avec l'identifiant complet sur la colonne
+  « Enregistrement » des deux tableaux ; `Classes.loading`/`IsEnabled="{Binding !EstEnCours}"` sur les
+  boutons Résoudre/Ignorer ; bannière succès (`Classes="success"`, `IconCheck`) ajoutée à côté de la
+  bannière d'échec existante ; les deux états vides (Conflits/Quarantaine) passés en
+  `controls:EmptyState` (`IconCloudCheck`) à la place d'un `TextBlock` nu.
+
+**Tests** : `AnomalieConflitLigneTests` (constructeur mis à jour) ; `AnomaliesSynchronisationViewModelTests`
+— assertions GUID tronqué/complet mises à jour sur les deux tableaux, assertions `MessageSuccesAction`/
+`EstEnCours` ajoutées au test de succès existant, nouveau test
+`IgnorerCommand_affiche_le_message_dune_erreur_metier` couvrant la `DomainException` désormais
+interceptée. Build `Client.Tests` propre (0 erreur, 31 avertissements xUnit1051/xUnit2013 préexistants
+sans rapport).
+

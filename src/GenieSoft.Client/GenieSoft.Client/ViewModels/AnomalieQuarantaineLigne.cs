@@ -14,6 +14,11 @@ public sealed class AnomalieQuarantaineLigne
     public Guid Id { get; }
     public string TableAffichee { get; }
     public string EnregistrementIdAffiche { get; }
+
+    /// <summary>Identifiant complet (RAPPORT.md §77) — voir le commentaire
+    /// jumeau sur AnomalieConflitLigne.</summary>
+    public string EnregistrementIdComplet { get; }
+
     public string TypeOperationAffiche { get; }
     public string DateEnregistrementAffichee { get; }
     public int NbTentatives { get; }
@@ -21,13 +26,14 @@ public sealed class AnomalieQuarantaineLigne
     public string DateQuarantaineAffichee { get; }
 
     public AnomalieQuarantaineLigne(
-        Guid id, string tableAffichee, string enregistrementIdAffiche, string typeOperationAffiche,
-        string dateEnregistrementAffichee, int nbTentatives, string derniereErreurAffichee,
-        string dateQuarantaineAffichee)
+        Guid id, string tableAffichee, string enregistrementIdAffiche, string enregistrementIdComplet,
+        string typeOperationAffiche, string dateEnregistrementAffichee, int nbTentatives,
+        string derniereErreurAffichee, string dateQuarantaineAffichee)
     {
         Id = id;
         TableAffichee = tableAffichee;
         EnregistrementIdAffiche = enregistrementIdAffiche;
+        EnregistrementIdComplet = enregistrementIdComplet;
         TypeOperationAffiche = typeOperationAffiche;
         DateEnregistrementAffichee = dateEnregistrementAffichee;
         NbTentatives = nbTentatives;

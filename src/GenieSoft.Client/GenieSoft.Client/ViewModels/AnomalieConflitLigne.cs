@@ -63,6 +63,13 @@ public sealed partial class AnomalieConflitLigne : ObservableObject
     public Guid Id { get; }
     public string TableAffichee { get; }
     public string EnregistrementIdAffiche { get; }
+
+    /// <summary>Identifiant complet (RAPPORT.md §77) — jamais affiché
+    /// directement (EnregistrementIdAffiche le tronque), disponible via
+    /// l'infobulle posée sur la colonne "Enregistrement" pour qui a besoin
+    /// de le recouper avec un ticket ou un journal technique.</summary>
+    public string EnregistrementIdComplet { get; }
+
     public string DetecteLeAffiche { get; }
 
     [ObservableProperty]
@@ -76,6 +83,13 @@ public sealed partial class AnomalieConflitLigne : ObservableObject
 
     [ObservableProperty]
     public partial string? ResoluLeAffiche { get; set; }
+
+    /// <summary>Un Résoudre/Ignorer est en cours sur CETTE ligne (RAPPORT.md
+    /// §77) — désactive les deux boutons pendant l'appel réseau, pour
+    /// empêcher un double-clic et donner un retour visuel (Classes.loading,
+    /// voir AnomaliesSynchronisationView.axaml).</summary>
+    [ObservableProperty]
+    public partial bool EstEnCours { get; set; }
 
     public string StatutAffiche => Statut switch
     {
@@ -97,12 +111,13 @@ public sealed partial class AnomalieConflitLigne : ObservableObject
     public bool EstIgnore => Statut == StatutConflitApi.Ignore;
 
     public AnomalieConflitLigne(
-        Guid id, string tableAffichee, string enregistrementIdAffiche, StatutConflitApi statut,
-        string detecteLeAffiche, string? resoluLeAffiche)
+        Guid id, string tableAffichee, string enregistrementIdAffiche, string enregistrementIdComplet,
+        StatutConflitApi statut, string detecteLeAffiche, string? resoluLeAffiche)
     {
         Id = id;
         TableAffichee = tableAffichee;
         EnregistrementIdAffiche = enregistrementIdAffiche;
+        EnregistrementIdComplet = enregistrementIdComplet;
         Statut = statut;
         DetecteLeAffiche = detecteLeAffiche;
         ResoluLeAffiche = resoluLeAffiche;

@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels;
 
@@ -74,6 +75,12 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? ErreurAction { get; set; }
 
+    /// <summary>Confirmation différenciée après un Résoudre/Ignorer réussi —
+    /// sans elle, un clic qui réussit ne produit qu'un changement de badge
+    /// dans une longue liste, facile à manquer (RAPPORT.md §77).</summary>
+    [ObservableProperty]
+    public partial string? MessageSuccesAction { get; set; }
+
     [ObservableProperty]
     public partial FiltreStatutConflit FiltreStatut { get; set; } = FiltreStatutConflit.Tous;
 
@@ -129,11 +136,24 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
             Lignes.Clear();
             foreach (var conflit in conflits) Lignes.Add(Projeter(conflit));
         }
-        catch (Exception ex) when (ex is AppelApiEchoueException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            ErreurChargement = ex is AppelApiEchoueException
-                ? ex.Message
-                : "Serveur injoignable — les conflits ne peuvent pas être consultés hors connexion.";
+            ErreurChargement = "Serveur injoignable — les conflits ne peuvent pas être consultés hors connexion.";
+            Lignes.Clear();
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurChargement = ex.Message;
+            Lignes.Clear();
+        }
+        catch (DomainException ex)
+        {
+            ErreurChargement = ex.Message;
+            Lignes.Clear();
+        }
+        catch (Exception ex)
+        {
+            ErreurChargement = TraducteurErreurs.VersMessageHumain(ex);
             Lignes.Clear();
         }
         finally
@@ -174,8 +194,14 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Un GUID brut n'a aucun sens pour la personne qui lit cet
+    /// écran (RAPPORT.md §77) — version courte affichée dans le tableau,
+    /// identifiant complet toujours disponible via l'infobulle posée sur la
+    /// colonne "Enregistrement" (AnomaliesSynchronisationView.axaml).</summary>
+    private static string TronquerId(Guid id) => id.ToString()[..8] + "…";
+
     private static AnomalieQuarantaineLigne Projeter(ElementQuarantaineDto dto) => new(
-        dto.Id, LibellesTablesConflit.ObtenirLibelle(dto.NomTable), dto.EnregistrementId.ToString(),
+        dto.Id, LibellesTablesConflit.ObtenirLibelle(dto.NomTable), TronquerId(dto.EnregistrementId), dto.EnregistrementId.ToString(),
         dto.TypeOperation == "Creation" ? "Création" : "Modification", FormaterDate(dto.DateEnregistrement),
         dto.NbTentatives, dto.DerniereErreur ?? "—",
         dto.DateQuarantaine is { } dateQuarantaine ? FormaterDate(dateQuarantaine) : "—");
@@ -190,7 +216,7 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
     };
 
     private static AnomalieConflitLigne Projeter(JournalConflitApiDto dto) => new(
-        dto.Id, LibellesTablesConflit.ObtenirLibelle(dto.NomTable), dto.EnregistrementId.ToString(),
+        dto.Id, LibellesTablesConflit.ObtenirLibelle(dto.NomTable), TronquerId(dto.EnregistrementId), dto.EnregistrementId.ToString(),
         dto.Statut, FormaterDate(dto.DetecteLe), dto.ResoluLe is { } resoluLe ? FormaterDate(resoluLe) : null);
 
     private static string FormaterDate(DateTime date)
@@ -205,26 +231,45 @@ public partial class AnomaliesSynchronisationViewModel : ViewModelBase
     /// <summary>"Résoudre" d'une ligne encore actionnable (Détecté/En
     /// analyse) — voir AnomalieConflitLigne.ActionsVisibles.</summary>
     [RelayCommand]
-    private Task Resoudre(AnomalieConflitLigne ligne) => ChangerStatutAsync(ligne, StatutConflitApi.Resolu);
+    private Task Resoudre(AnomalieConflitLigne ligne) =>
+        ChangerStatutAsync(ligne, StatutConflitApi.Resolu, "Conflit marqué comme résolu.");
 
     /// <summary>"Ignorer" d'une ligne encore actionnable.</summary>
     [RelayCommand]
-    private Task Ignorer(AnomalieConflitLigne ligne) => ChangerStatutAsync(ligne, StatutConflitApi.Ignore);
+    private Task Ignorer(AnomalieConflitLigne ligne) =>
+        ChangerStatutAsync(ligne, StatutConflitApi.Ignore, "Conflit ignoré.");
 
-    private async Task ChangerStatutAsync(AnomalieConflitLigne ligne, StatutConflitApi nouveauStatut)
+    private async Task ChangerStatutAsync(AnomalieConflitLigne ligne, StatutConflitApi nouveauStatut, string messageSucces)
     {
+        ligne.EstEnCours = true;
+        ErreurAction = null;
+        MessageSuccesAction = null;
         try
         {
             await _serviceJournauxConflit.ChangerStatutAsync(ligne.Id, nouveauStatut, CancellationToken.None);
             ligne.Statut = nouveauStatut;
             ligne.ResoluLeAffiche = FormaterDate(DateTime.UtcNow);
-            ErreurAction = null;
+            MessageSuccesAction = messageSucces;
         }
-        catch (Exception ex) when (ex is AppelApiEchoueException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            ErreurAction = ex is AppelApiEchoueException
-                ? ex.Message
-                : "Serveur injoignable — l'action n'a pas pu être enregistrée.";
+            ErreurAction = "Serveur injoignable — l'action n'a pas pu être enregistrée.";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurAction = ex.Message;
+        }
+        catch (DomainException ex)
+        {
+            ErreurAction = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            ErreurAction = TraducteurErreurs.VersMessageHumain(ex);
+        }
+        finally
+        {
+            ligne.EstEnCours = false;
         }
     }
 }

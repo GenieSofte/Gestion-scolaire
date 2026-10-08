@@ -37,7 +37,7 @@ public class LibellesTablesConflitTests
 public class AnomalieConflitLigneTests
 {
     private static AnomalieConflitLigne CreerLigne(StatutConflitApi statut) => new(
-        Guid.NewGuid(), "Élève", Guid.NewGuid().ToString(), statut, "Aujourd'hui, 10:00", null);
+        Guid.NewGuid(), "Élève", "a1b2c3d4…", Guid.NewGuid().ToString(), statut, "Aujourd'hui, 10:00", null);
 
     [Theory]
     [InlineData(StatutConflitApi.Detecte, true)]

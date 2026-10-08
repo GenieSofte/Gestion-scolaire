@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels;
+using GenieSoft.Domain.Exceptions;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
@@ -79,7 +80,8 @@ public class AnomaliesSynchronisationViewModelTests
             Assert.Null(vm.ErreurChargement);
             Assert.Single(vm.Lignes);
             Assert.Equal("Élève", vm.Lignes[0].TableAffichee);
-            Assert.Equal(idEnregistrement.ToString(), vm.Lignes[0].EnregistrementIdAffiche);
+            Assert.Equal(idEnregistrement.ToString()[..8] + "…", vm.Lignes[0].EnregistrementIdAffiche);
+            Assert.Equal(idEnregistrement.ToString(), vm.Lignes[0].EnregistrementIdComplet);
             Assert.True(vm.Lignes[0].ActionsVisibles);
             Assert.Null(service.FiltresDemandes[0]);
         }
@@ -134,6 +136,8 @@ public class AnomaliesSynchronisationViewModelTests
             Assert.False(ligne.ActionsVisibles);
             Assert.NotNull(ligne.ResoluLeAffiche);
             Assert.Null(vm.ErreurAction);
+            Assert.Equal("Conflit marqué comme résolu.", vm.MessageSuccesAction);
+            Assert.False(ligne.EstEnCours);
         }
         finally
         {
@@ -162,6 +166,42 @@ public class AnomaliesSynchronisationViewModelTests
 
             Assert.Equal("Vous n'avez pas la permission nécessaire pour cette action.", vm.ErreurAction);
             Assert.Equal(StatutConflitApi.EnAnalyse, ligne.Statut);
+            Assert.Null(vm.MessageSuccesAction);
+            Assert.False(ligne.EstEnCours);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>Refus métier (ex. conflit déjà résolu entre-temps par un
+    /// autre poste) — distinct d'un échec réseau, RAPPORT.md §77 : avant ce
+    /// correctif, le catch filtré n'interceptait que
+    /// AppelApiEchoueException/HttpRequestException/TaskCanceledException,
+    /// une DomainException levée par l'Api remontait donc non gérée.</summary>
+    [Fact]
+    public async Task IgnorerCommand_affiche_le_message_dune_erreur_metier()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var id = Guid.NewGuid();
+            var service = new FakeJournalConflitRepository
+            {
+                Conflits = [new JournalConflitApiDto(id, "note", Guid.NewGuid(), StatutConflitApi.EnAnalyse, DateTime.UtcNow, null)],
+                EchecChangementStatut = new DomainException("Ce conflit a déjà été résolu par un autre poste."),
+            };
+            var vm = CreerVm(service);
+            await AttendreChargementAsync(vm);
+            var ligne = vm.Lignes[0];
+
+            await vm.IgnorerCommand.ExecuteAsync(ligne);
+
+            Assert.Equal("Ce conflit a déjà été résolu par un autre poste.", vm.ErreurAction);
+            Assert.Equal(StatutConflitApi.EnAnalyse, ligne.Statut);
+            Assert.False(ligne.EstEnCours);
         }
         finally
         {
@@ -336,7 +376,8 @@ public class AnomaliesSynchronisationViewModelTests
             Assert.Single(vm.LignesQuarantaine);
             var ligne = vm.LignesQuarantaine[0];
             Assert.Equal("Élève", ligne.TableAffichee);
-            Assert.Equal(idEnregistrement.ToString(), ligne.EnregistrementIdAffiche);
+            Assert.Equal(idEnregistrement.ToString()[..8] + "…", ligne.EnregistrementIdAffiche);
+            Assert.Equal(idEnregistrement.ToString(), ligne.EnregistrementIdComplet);
             Assert.Equal("Modification", ligne.TypeOperationAffiche);
             Assert.Equal(5, ligne.NbTentatives);
             Assert.Equal("42701: colonne inconnue", ligne.DerniereErreurAffichee);
