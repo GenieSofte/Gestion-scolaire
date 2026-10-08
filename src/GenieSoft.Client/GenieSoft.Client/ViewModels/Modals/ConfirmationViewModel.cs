@@ -71,14 +71,24 @@ public sealed partial class ConfirmationViewModel : ModalViewModelBase<bool>
         }
         catch (Exception ex)
         {
-            // Filet de sécurité générique : HttpRequestException (Api
+            // Filet de sécurité générique : DomainException (ex. "Grille
+            // tarifaire introuvable."), HttpRequestException (Api
             // injoignable), TaskCanceledException hors annulation utilisateur
             // (timeout HttpClient), etc. — tout ce qui n'est ni
             // AppelApiEchoueException ni une annulation volontaire ne doit
             // JAMAIS s'échapper d'une commande [RelayCommand] async, sous
             // peine de remonter comme exception non observée sur le
             // dispatcher UI d'Avalonia et de faire planter le processus.
-            MessageErreur = "L'action a échoué : " + ex.Message;
+            // TraducteurErreurs (2026-10-08, RAPPORT.md §74, audit Frais de
+            // scolarité) : auparavant ex.Message brut, qui pouvait laisser
+            // fuiter un message technique (HttpRequestException anglais/bas
+            // niveau) jusqu'à l'utilisateur — la méthode gère déjà
+            // DomainException en repassant son message humain tel quel, donc
+            // ce correctif ne change rien pour ce cas, seulement pour les
+            // erreurs vraiment techniques. Ce composant est partagé par
+            // TOUTE confirmation destructive de l'app (Archiver/Désactiver/
+            // Supprimer), donc ce correctif profite à tous ses appelants.
+            MessageErreur = "L'action a échoué : " + TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {

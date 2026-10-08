@@ -281,6 +281,7 @@ public sealed class GenieSoftLocalDbContext : DbContext
                 {
                     MigrationsLocales.Appliquer(contexte);
                     MarquerInitialCreateCommeDejaAppliquee(contexte);
+                    MarquerAjoutNiveauClasseSurGrilleTarifaireSiDejaPresente(contexte, connexion);
                 }
 
                 SupprimerVerrouDeMigrationPerime(connexion);
@@ -324,6 +325,46 @@ public sealed class GenieSoftLocalDbContext : DbContext
             // ligne entre notre vérification et notre insertion — la clé
             // primaire (MigrationId) refuse le doublon. L'état visé (la
             // ligne existe) est déjà atteint, rien d'autre à faire.
+        }
+    }
+
+    /// <summary>RAPPORT.md §74 : cas découvert en testant une base très ancienne,
+    /// jamais rattrapée, dont la table grille_tarifaire n'existe pas encore
+    /// (antérieure à son introduction, Étape 5 de MigrationsLocales). Contrairement
+    /// à InitialCreate, CreerTableSiAbsente ne fige PAS le schéma de la table au
+    /// moment de l'Étape : elle génère son script depuis le modèle COURANT
+    /// (contexte.Database.GenerateCreateScript(), voir MigrationsLocales.Appliquer) —
+    /// donc grille_tarifaire est alors créée directement avec niveau_classe_id,
+    /// son index unique incluant déjà la colonne, et sa FK. AjoutNiveauClasseSurGrilleTarifaire
+    /// (datée après InitialCreate, donc toujours rejouée par le Migrate() qui suit)
+    /// tenterait alors de recréer ce qui existe déjà et planterait ("no such index"
+    /// en Debug, aurait planté différemment en Release). Même pont que
+    /// MarquerInitialCreateCommeDejaAppliquee, mais conditionné à la présence réelle
+    /// de la colonne plutôt qu'inconditionnel : une base qui avait déjà grille_tarifaire
+    /// SANS niveau_classe_id (cas le plus courant, couvert par
+    /// Fichier_ancien_deja_a_jour_est_adopte_sans_rejouer_de_ddl) doit, elle, toujours
+    /// passer par cette migration normalement.</summary>
+    private static void MarquerAjoutNiveauClasseSurGrilleTarifaireSiDejaPresente(GenieSoftLocalDbContext contexte, System.Data.Common.DbConnection connexion)
+    {
+        var colonnePresente = Convert.ToInt64(ExecuterScalaire(connexion,
+            "SELECT COUNT(*) FROM pragma_table_info('grille_tarifaire') WHERE name = 'niveau_classe_id'")) > 0;
+        if (!colonnePresente)
+        {
+            return;
+        }
+
+        var fournisseur = ((IInfrastructure<IServiceProvider>)contexte).Instance;
+        var historique = fournisseur.GetRequiredService<IHistoryRepository>();
+        var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
+        var migrationId = migrations.Migrations.Keys.Single(id => id.EndsWith("_AjoutNiveauClasseSurGrilleTarifaire", StringComparison.Ordinal));
+
+        try
+        {
+            contexte.Database.ExecuteSqlRaw(historique.GetInsertScript(new HistoryRow(migrationId, "10.0.12")));
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == 19) // SQLITE_CONSTRAINT
+        {
+            // Même cas de concurrence que MarquerInitialCreateCommeDejaAppliquee.
         }
     }
 

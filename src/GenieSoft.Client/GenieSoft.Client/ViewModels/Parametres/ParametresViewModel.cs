@@ -115,7 +115,7 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
         Academique = new ParametresAcademiqueViewModel(
             serviceEtablissement, serviceAnneesScolaires, servicePeriodesNotation, serviceNiveauxClasses,
             serviceTypesEvaluation, serviceTypesFilieres, serviceFilieres, serviceStatutsEleves, serviceStatutsEnseignants);
-        Frais = new ParametresFraisViewModel(serviceTypesFrais, servicePeriodesFrais, serviceGrillesTarifaires);
+        Frais = new ParametresFraisViewModel(serviceTypesFrais, servicePeriodesFrais, serviceGrillesTarifaires, serviceNiveauxClasses);
         Securite = new ParametresSecuriteViewModel(serviceUtilisateurs, serviceAppareils);
     }
 }

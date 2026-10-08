@@ -180,7 +180,8 @@
         <!-- Maximum aligné sur la borne Domain (Echeancier, 9 999 999 999,99) —
              retour immédiat plutôt qu'un aller-retour réseau ou, hors ligne,
              un plantage (2026-10-06, audit dédié). -->
-        <controls:Field Grid.Column="0" Grid.Row="1" Label="Montant (FCFA)" Error="{Binding ErreurMontant}" IsRequired="True">
+        <controls:Field Grid.Column="0" Grid.Row="1" Label="Montant (FCFA)" Error="{Binding ErreurMontant}"
+                        Help="{Binding TexteAideMontant}" IsRequired="True">
           <NumericUpDown Value="{Binding Montant}" Minimum="0" Maximum="9999999999.99" Increment="1000" FormatString="0" HorizontalAlignment="Stretch" />
         </controls:Field>
 

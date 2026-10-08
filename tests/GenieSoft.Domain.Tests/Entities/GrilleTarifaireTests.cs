@@ -32,6 +32,36 @@ public class GrilleTarifaireTests
         Assert.Throws<DomainException>(() => new GrilleTarifaire(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Secteur.Prive, TypeEnseignement.General, -1m));
     }
 
+    /// <summary>RAPPORT.md §74 : borne manquante jusqu'ici (contrairement à
+    /// TypeFrais.MontantDefaut, qui l'a toujours eue) — un montant dépassant la colonne
+    /// decimal(12,2) doit être refusé dans le domaine, pas remonter comme une exception
+    /// technique EF/SQLite au moment d'enregistrer.</summary>
+    [Fact]
+    public void Constructeur_refuse_un_montant_qui_depasse_la_borne_decimal_12_2()
+    {
+        Assert.Throws<DomainException>(() => new GrilleTarifaire(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Secteur.Prive, TypeEnseignement.General, 10_000_000_000m));
+    }
+
+    /// <summary>RAPPORT.md §74 : un niveau de classe optionnel rend cette grille spécifique à
+    /// ce niveau (prioritaire sur la grille générique de la même combinaison) — voir
+    /// ResoudreMontantGrilleTarifaireHandler.</summary>
+    [Fact]
+    public void Constructeur_accepte_un_niveau_de_classe_optionnel()
+    {
+        var niveauClasseId = Guid.NewGuid();
+
+        var grille = new GrilleTarifaire(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Secteur.Prive, TypeEnseignement.General, 150000m, niveauClasseId);
+
+        Assert.Equal(niveauClasseId, grille.NiveauClasseId);
+    }
+
+    [Fact]
+    public void Constructeur_refuse_un_niveau_de_classe_vide()
+    {
+        Assert.Throws<DomainException>(() => new GrilleTarifaire(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Secteur.Prive, TypeEnseignement.General, 1000m, Guid.Empty));
+    }
+
     [Fact]
     public void Constructeur_refuse_un_type_de_frais_ou_une_periode_vide()
     {
@@ -62,6 +92,14 @@ public class GrilleTarifaireTests
 
         Assert.Throws<DomainException>(() => grille.Modifier(0m, DateTime.UtcNow));
         Assert.Throws<DomainException>(() => grille.Modifier(-500m, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Modifier_refuse_un_montant_qui_depasse_la_borne_decimal_12_2()
+    {
+        var grille = new GrilleTarifaire(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Secteur.Prive, TypeEnseignement.General, 25000m);
+
+        Assert.Throws<DomainException>(() => grille.Modifier(10_000_000_000m, DateTime.UtcNow));
     }
 
     [Fact]

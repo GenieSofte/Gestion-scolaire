@@ -4,6 +4,7 @@ using GenieSoft.Application.GrillesTarifaires.Commands.ArchiverGrilleTarifaire;
 using GenieSoft.Application.GrillesTarifaires.Commands.CreerGrilleTarifaire;
 using GenieSoft.Application.GrillesTarifaires.Commands.ModifierGrilleTarifaire;
 using GenieSoft.Application.GrillesTarifaires.Queries.ObtenirGrillesTarifaires;
+using GenieSoft.Application.GrillesTarifaires.Queries.ResoudreMontantGrilleTarifaire;
 using GenieSoft.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -45,9 +46,28 @@ public sealed class GrillesTarifairesController : ControllerBase
     public async Task<ActionResult<Guid>> Creer(CreerGrilleTarifaireRequeteApi requete, CancellationToken ct)
     {
         var commande = new CreerGrilleTarifaireCommand(
-            _utilisateurCourant.EtablissementId!.Value, requete.TypeFraisId, requete.PeriodeFraisId, requete.Secteur, requete.TypeEnseignement, requete.Montant);
+            _utilisateurCourant.EtablissementId!.Value, requete.TypeFraisId, requete.PeriodeFraisId, requete.Secteur, requete.TypeEnseignement,
+            requete.Montant, requete.NiveauClasseId);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
+    }
+
+    /// <summary>Résout le montant suggéré pour un type de frais/une période donnés et la classe
+    /// d'un élève (priorité à la grille du niveau de cette classe, repli sur la grille
+    /// générique du secteur × type d'enseignement) — RAPPORT.md §74. Requiert la permission
+    /// "grille_tarifaire.consulter" (lecture seule).</summary>
+    /// <param name="typeFraisId">Le type de frais à assigner.</param>
+    /// <param name="periodeFraisId">La période de frais concernée.</param>
+    /// <param name="classeId">La classe actuelle de l'élève.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <returns>Le montant suggéré, ou <see langword="null"/> si aucune grille ne s'applique.</returns>
+    [HttpGet("resoudre")]
+    [RequierPermission("grille_tarifaire.consulter")]
+    public async Task<ActionResult<decimal?>> Resoudre([FromQuery] Guid typeFraisId, [FromQuery] Guid periodeFraisId, [FromQuery] Guid classeId, CancellationToken ct)
+    {
+        var resultat = await _mediateur.Send(
+            new ResoudreMontantGrilleTarifaireQuery(_utilisateurCourant.EtablissementId!.Value, typeFraisId, periodeFraisId, classeId), ct);
+        return Ok(resultat);
     }
 
     /// <summary>Modifie le montant d'une grille tarifaire existante. La combinaison secteur ×
@@ -78,8 +98,11 @@ public sealed class GrillesTarifairesController : ControllerBase
     }
 }
 
-/// <summary>Corps de la requête pour créer une grille tarifaire.</summary>
-public sealed record CreerGrilleTarifaireRequeteApi(Guid TypeFraisId, Guid PeriodeFraisId, Secteur Secteur, TypeEnseignement TypeEnseignement, decimal Montant);
+/// <summary>Corps de la requête pour créer une grille tarifaire. NiveauClasseId (optionnel,
+/// RAPPORT.md §74) : null pour un tarif générique du secteur × type d'enseignement, ou
+/// l'identifiant d'un niveau pour un tarif spécifique à ce niveau (ex. Terminale ≠ 6ème).</summary>
+public sealed record CreerGrilleTarifaireRequeteApi(
+    Guid TypeFraisId, Guid PeriodeFraisId, Secteur Secteur, TypeEnseignement TypeEnseignement, decimal Montant, Guid? NiveauClasseId = null);
 
 /// <summary>Corps de la requête pour modifier le montant d'une grille tarifaire existante.</summary>
 public sealed record ModifierGrilleTarifaireRequeteApi(decimal Montant);

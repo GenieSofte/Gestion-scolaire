@@ -40,8 +40,8 @@ public class ParametresFraisViewModelTests
         public List<GrilleTarifaireApiDto> Grilles { get; } = [];
 
         /// <summary>Simule le refus de ServiceGrillesTarifairesLocal pour un
-        /// doublon (type de frais + période + secteur + type d'enseignement)
-        /// — DomainException, jamais AppelApiEchoueException.</summary>
+        /// doublon (type de frais + période + secteur + type d'enseignement
+        /// + niveau) — DomainException, jamais AppelApiEchoueException.</summary>
         public bool DoitRefuserCommeDoublon { get; set; }
 
         public Task<IReadOnlyList<GrilleTarifaireApiDto>> ObtenirGrillesTarifairesAsync(CancellationToken ct)
@@ -50,9 +50,11 @@ public class ParametresFraisViewModelTests
         public Task<Guid> CreerGrilleTarifaireAsync(CreerGrilleTarifaireApiRequest requete, CancellationToken ct)
         {
             if (DoitRefuserCommeDoublon)
-                throw new GenieSoft.Domain.Exceptions.DomainException("Une grille tarifaire existe déjà pour cette combinaison de type de frais, période, secteur et type d'enseignement.");
+                throw new GenieSoft.Domain.Exceptions.DomainException("Une grille tarifaire existe déjà pour cette combinaison de type de frais, période, secteur, type d'enseignement et niveau.");
 
-            var dto = new GrilleTarifaireApiDto(Guid.NewGuid(), requete.TypeFraisId, "Scolarité", requete.PeriodeFraisId, "Annuel", requete.Secteur, requete.TypeEnseignement, requete.Montant);
+            var dto = new GrilleTarifaireApiDto(
+                Guid.NewGuid(), requete.TypeFraisId, "Scolarité", requete.PeriodeFraisId, "Annuel", requete.Secteur, requete.TypeEnseignement,
+                requete.Montant, requete.NiveauClasseId, requete.NiveauClasseId is not null ? "Terminale" : null);
             Grilles.Add(dto);
             return Task.FromResult(dto.Id);
         }
@@ -62,12 +64,26 @@ public class ParametresFraisViewModelTests
 
         public Task ArchiverGrilleTarifaireAsync(Guid grilleTarifaireId, CancellationToken ct)
             => throw new NotSupportedException();
+
+        public Task<decimal?> ResoudreMontantSuggereAsync(Guid typeFraisId, Guid periodeFraisId, Guid classeId, CancellationToken ct)
+            => throw new NotSupportedException();
+    }
+
+    private sealed class FakeNiveauClasseRepository : INiveauClasseRepository
+    {
+        public List<NiveauClasseApiDto> Niveaux { get; } = [];
+
+        public Task<IReadOnlyList<NiveauClasseApiDto>> ObtenirNiveauxClassesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<NiveauClasseApiDto>>(Niveaux.ToList());
+        public Task<Guid> CreerNiveauClasseAsync(CreerNiveauClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierNiveauClasseAsync(Guid niveauClasseId, ModifierNiveauClasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverNiveauClasseAsync(Guid niveauClasseId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private static (ParametresFraisViewModel vm, FakeGrilleTarifaireRepository grilles) CreerViewModel()
     {
         var grilles = new FakeGrilleTarifaireRepository();
-        var vm = new ParametresFraisViewModel(new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), grilles);
+        var vm = new ParametresFraisViewModel(new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), grilles, new FakeNiveauClasseRepository());
         return (vm, grilles);
     }
 
@@ -85,7 +101,7 @@ public class ParametresFraisViewModelTests
 
         await vm.AjouterGrilleTarifaireCommand.ExecuteAsync(null);
 
-        Assert.Equal("Le montant doit être strictement positif.", vm.ErreurGrilleTarifaire);
+        Assert.Equal("Le montant doit être strictement positif.", vm.NouvelleGrilleMontantErreur);
         Assert.Empty(grilles.Grilles);
     }
 
@@ -105,7 +121,28 @@ public class ParametresFraisViewModelTests
         Assert.Contains("Annuel", ligne.Nom);
         Assert.Equal("Public", ligne.Secteur);
         Assert.Equal(["Général"], ligne.TypesEnseignement);
+        Assert.Null(ligne.NiveauNom);
         Assert.Null(vm.ErreurGrilleTarifaire);
+        Assert.Equal("Grille tarifaire ajoutée avec succès.", vm.MessageSuccesGrilleTarifaire);
+    }
+
+    /// <summary>Tarification par niveau (2026-10-08, RAPPORT.md §74, retour utilisateur :
+    /// les établissements privés tarifient réellement par niveau de classe).</summary>
+    [Fact]
+    public async Task AjouterGrilleTarifaireAsync_transmet_le_niveau_de_classe_selectionne()
+    {
+        var niveau = new NiveauClasseApiDto(Guid.NewGuid(), "Terminale", CycleApi.Lycee);
+        var (vm, grilles) = CreerViewModel();
+        await AttendreAsync(() => vm.TypesFraisDisponibles.Count > 0 && vm.PeriodesFraisDisponibles.Count > 0);
+        vm.NouvelleGrilleMontant = 150000m;
+        vm.NouvelleGrilleNiveauSelectionne = niveau;
+
+        await vm.AjouterGrilleTarifaireCommand.ExecuteAsync(null);
+
+        Assert.Single(grilles.Grilles);
+        Assert.Equal(niveau.Id, grilles.Grilles[0].NiveauClasseId);
+        var ligne = Assert.Single(vm.GrillesTarifaires);
+        Assert.Equal("Terminale", ligne.NiveauNom);
     }
 
     /// <summary>Corrige un trou trouvé en balayant le projet pour le même
@@ -124,7 +161,7 @@ public class ParametresFraisViewModelTests
         await vm.AjouterGrilleTarifaireCommand.ExecuteAsync(null);
 
         Assert.Equal(
-            "Une grille tarifaire existe déjà pour cette combinaison de type de frais, période, secteur et type d'enseignement.",
+            "Une grille tarifaire existe déjà pour cette combinaison de type de frais, période, secteur, type d'enseignement et niveau.",
             vm.ErreurGrilleTarifaire);
         Assert.False(vm.EstEnCoursAjoutGrilleTarifaire);
         Assert.Empty(grilles.Grilles);

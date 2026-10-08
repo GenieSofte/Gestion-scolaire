@@ -47,6 +47,20 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     private readonly ITypeFraisRepository _serviceTypesFrais;
     private readonly IPeriodeFraisRepository _servicePeriodesFrais;
     private readonly IEcheancierRepository _serviceEcheanciers;
+    private readonly IGrilleTarifaireRepository _serviceGrillesTarifaires;
+
+    /// <summary>Vrai dès que l'utilisateur modifie <see cref="Montant"/> lui-même —
+    /// <see cref="SuggererMontantAsync"/> ne l'écrase alors plus jamais, même si
+    /// l'élève/le type/la période changent à nouveau ensuite (même patron que
+    /// UtilisateursNouveauViewModel._identifiantModifieManuel).</summary>
+    private bool _montantModifieManuel;
+
+    /// <summary>Distingue une écriture programmatique de <see cref="Montant"/> (faite
+    /// par <see cref="SuggererMontantAsync"/> elle-même) d'une vraie saisie
+    /// utilisateur — sans ce drapeau, OnMontantChanged positionnerait
+    /// <see cref="_montantModifieManuel"/> à vrai dès la toute première suggestion
+    /// automatique, empêchant toute suggestion future.</summary>
+    private bool _enTrainDeSuggererMontant;
 
     public IReadOnlyList<EleveApiDto> ElevesDisponibles { get; }
 
@@ -65,10 +79,13 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     [ObservableProperty]
     public partial string? AvertissementEleveNonInscrit { get; set; }
 
-    partial void OnEleveSelectionneChanged(EleveApiDto? value) =>
+    partial void OnEleveSelectionneChanged(EleveApiDto? value)
+    {
         AvertissementEleveNonInscrit = value is not null && !_inscriptions.Any(i => i.EleveId == value.Id)
             ? "Cet élève n'a aucune inscription enregistrée — vérifiez qu'il s'agit bien de l'élève concerné avant de continuer."
             : null;
+        _ = SuggererMontantAsync();
+    }
 
     public bool EleveModifiable => !_eleveVerrouille;
 
@@ -137,6 +154,66 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     [ObservableProperty]
     public partial string? ErreurMontant { get; set; }
 
+    /// <summary>Vrai tant que <see cref="Montant"/> vient d'une grille tarifaire
+    /// résolue automatiquement (RAPPORT.md §74) et n'a pas encore été modifié à la
+    /// main — pilote un texte d'aide informatif, jamais un verrouillage du champ :
+    /// le montant suggéré reste toujours modifiable (bourse, cas particulier…).</summary>
+    [ObservableProperty]
+    public partial bool MontantEstSuggere { get; set; }
+
+    public string? TexteAideMontant => MontantEstSuggere
+        ? "Montant suggéré automatiquement par la grille tarifaire — modifiable."
+        : null;
+
+    partial void OnMontantEstSuggereChanged(bool value) => OnPropertyChanged(nameof(TexteAideMontant));
+
+    partial void OnMontantChanged(decimal? value)
+    {
+        if (_enTrainDeSuggererMontant) return;
+        _montantModifieManuel = true;
+        MontantEstSuggere = false;
+    }
+
+    partial void OnTypeSelectionneChanged(TypeFraisApiDto? value) => _ = SuggererMontantAsync();
+
+    partial void OnPeriodeSelectionneeChanged(PeriodeFraisApiDto? value) => _ = SuggererMontantAsync();
+
+    /// <summary>Résout automatiquement le montant suggéré pour le type/la période
+    /// sélectionnés et la classe actuelle de l'élève (RAPPORT.md §74) — priorité à
+    /// la grille du niveau de cette classe, repli sur la grille générique du
+    /// secteur × type d'enseignement. N'écrase jamais une saisie manuelle
+    /// (<see cref="_montantModifieManuel"/>), et reste purement une commodité :
+    /// si la résolution échoue ou ne trouve rien, la saisie manuelle reste
+    /// pleinement possible — jamais bloquant, même esprit que
+    /// UtilisateursNouveauViewModel.ChargerRolesAsync.</summary>
+    private async Task SuggererMontantAsync()
+    {
+        if (_montantModifieManuel) return;
+        if (EleveSelectionne is null || TypeSelectionne is null || PeriodeSelectionnee is null) return;
+
+        var inscription = _inscriptions
+            .Where(i => i.EleveId == EleveSelectionne.Id)
+            .OrderByDescending(i => i.DateCreation)
+            .FirstOrDefault();
+        if (inscription is null) return;
+
+        try
+        {
+            var suggestion = await _serviceGrillesTarifaires.ResoudreMontantSuggereAsync(
+                TypeSelectionne.Id, PeriodeSelectionnee.Id, inscription.ClasseId, CancellationToken.None);
+            if (suggestion is null || _montantModifieManuel) return;
+
+            _enTrainDeSuggererMontant = true;
+            Montant = suggestion;
+            _enTrainDeSuggererMontant = false;
+            MontantEstSuggere = true;
+        }
+        catch (Exception)
+        {
+            // Purement une commodité, voir le commentaire de tête.
+        }
+    }
+
     /// <summary>Bascule la réduction (2026-10-07, audit dédié) : répond au besoin de tracer
     /// une bourse/remise accordée à un élève, jusqu'ici impossible autrement qu'en saisissant
     /// directement un <see cref="Montant"/> plus bas, sans aucun motif. Décochée, <see cref="MontantReduction"/>
@@ -176,13 +253,15 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     public AssignerFraisViewModel(
         EleveApiDto? eleveInitial, IReadOnlyList<EleveApiDto> elevesDisponibles, IReadOnlyList<InscriptionApiDto> inscriptions,
         IReadOnlyList<TypeFraisApiDto> typesFrais, IReadOnlyList<PeriodeFraisApiDto> periodesFrais,
-        ITypeFraisRepository serviceTypesFrais, IPeriodeFraisRepository servicePeriodesFrais, IEcheancierRepository serviceEcheanciers)
+        ITypeFraisRepository serviceTypesFrais, IPeriodeFraisRepository servicePeriodesFrais, IEcheancierRepository serviceEcheanciers,
+        IGrilleTarifaireRepository serviceGrillesTarifaires)
     {
         _eleveVerrouille = eleveInitial is not null;
         _inscriptions = inscriptions;
         _serviceTypesFrais = serviceTypesFrais;
         _servicePeriodesFrais = servicePeriodesFrais;
         _serviceEcheanciers = serviceEcheanciers;
+        _serviceGrillesTarifaires = serviceGrillesTarifaires;
 
         ElevesDisponibles = elevesDisponibles;
         EleveSelectionne = eleveInitial;

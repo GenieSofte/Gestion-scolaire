@@ -10,15 +10,17 @@ public sealed class CreerGrilleTarifaireHandler : IRequestHandler<CreerGrilleTar
     private readonly IGrilleTarifaireRepository _grillesTarifaires;
     private readonly ITypeFraisRepository _typesFrais;
     private readonly IPeriodeFraisRepository _periodesFrais;
+    private readonly INiveauClasseRepository _niveauxClasses;
     private readonly IUnitOfWork _uow;
 
     public CreerGrilleTarifaireHandler(
         IGrilleTarifaireRepository grillesTarifaires, ITypeFraisRepository typesFrais,
-        IPeriodeFraisRepository periodesFrais, IUnitOfWork uow)
+        IPeriodeFraisRepository periodesFrais, INiveauClasseRepository niveauxClasses, IUnitOfWork uow)
     {
         _grillesTarifaires = grillesTarifaires;
         _typesFrais = typesFrais;
         _periodesFrais = periodesFrais;
+        _niveauxClasses = niveauxClasses;
         _uow = uow;
     }
 
@@ -36,12 +38,23 @@ public sealed class CreerGrilleTarifaireHandler : IRequestHandler<CreerGrilleTar
         if (periodeFrais.EstSupprime)
             throw new ErreurValidationException([$"« {periodeFrais.Libelle} » a été archivée et ne peut plus être utilisée."]);
 
+        // Niveau de classe optionnel (RAPPORT.md §74) : null = tarif générique pour
+        // tout le secteur × type d'enseignement, comme avant ce chantier.
+        if (request.NiveauClasseId is { } niveauClasseId)
+        {
+            var niveauClasse = await _niveauxClasses.ObtenirParIdAsync(niveauClasseId, request.EtablissementId, ct);
+            if (niveauClasse is null)
+                throw new RessourceReferenceeIntrouvableException("niveau de classe");
+        }
+
         var existante = await _grillesTarifaires.ObtenirParCombinaisonAsync(
-            request.EtablissementId, request.TypeFraisId, request.PeriodeFraisId, request.Secteur, request.TypeEnseignement, ct);
+            request.EtablissementId, request.TypeFraisId, request.PeriodeFraisId, request.Secteur, request.TypeEnseignement, request.NiveauClasseId, ct);
         if (existante is not null)
             throw new GrilleTarifaireDejaExistanteException();
 
-        var grille = new GrilleTarifaire(request.EtablissementId, request.TypeFraisId, request.PeriodeFraisId, request.Secteur, request.TypeEnseignement, request.Montant);
+        var grille = new GrilleTarifaire(
+            request.EtablissementId, request.TypeFraisId, request.PeriodeFraisId, request.Secteur, request.TypeEnseignement,
+            request.Montant, request.NiveauClasseId);
 
         _grillesTarifaires.Ajouter(grille);
         await _uow.EnregistrerAsync(ct);

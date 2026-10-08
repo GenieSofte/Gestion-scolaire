@@ -15,42 +15,66 @@ namespace GenieSoft.Client.ViewModels.Parametres;
 /// Onglet « Frais de scolarité » de Paramètres (parametres.html:284-349),
 /// extrait de ParametresViewModel (découpage du 2026-09-28) : grille
 /// tarifaire (montant par défaut pour une combinaison type de frais ×
-/// période × secteur × type d'enseignement). Contenu déplacé tel quel —
-/// aucun comportement changé, voir RAPPORT.md pour l'historique de
-/// conception.
+/// période × secteur × type d'enseignement). Revue complète du 2026-10-08
+/// (RAPPORT.md §74, audit équipe pluridisciplinaire) : tarification par
+/// niveau de classe (retour utilisateur — les établissements privés
+/// tarifient réellement par niveau, ex. Terminale ≠ 6ème), validation par
+/// champ, messages de succès/échec différenciés, borne supérieure sur le
+/// montant (Garde.Montant, jusqu'ici absente côté domaine pour cette
+/// entité).
 /// </summary>
 public partial class ParametresFraisViewModel : ViewModelBase
 {
+    /// <summary>Même borne que GenieSoft.Domain.Common.Garde.Montant(montant, 12, 2, ...) —
+    /// reproduite ici pour un retour immédiat, avant même l'appel au service.</summary>
+    private const decimal MontantMaximum = 9_999_999_999.99m;
+
     private readonly ITypeFraisRepository _serviceTypesFrais;
     private readonly IPeriodeFraisRepository _servicePeriodesFrais;
     private readonly IGrilleTarifaireRepository _serviceGrillesTarifaires;
+    private readonly INiveauClasseRepository _serviceNiveauxClasses;
 
     public ParametresFraisViewModel(
         ITypeFraisRepository serviceTypesFrais, IPeriodeFraisRepository servicePeriodesFrais,
-        IGrilleTarifaireRepository serviceGrillesTarifaires)
+        IGrilleTarifaireRepository serviceGrillesTarifaires, INiveauClasseRepository serviceNiveauxClasses)
     {
         _serviceTypesFrais = serviceTypesFrais;
         _servicePeriodesFrais = servicePeriodesFrais;
         _serviceGrillesTarifaires = serviceGrillesTarifaires;
+        _serviceNiveauxClasses = serviceNiveauxClasses;
 
         _ = ChargerGrillesTarifairesAsync();
     }
 
     // Grille réelle (GET/POST /api/grilles-tarifaires) : montant par défaut
     // pour une combinaison type de frais × période × secteur × type
-    // d'enseignement. GrillesTarifaires reste une collection de projections
-    // d'affichage (GrilleTarifaireLigne) pour ne pas modifier le DataTemplate
-    // existant ; AjouterGrilleTarifaireAsync reconstruit la ligne après coup.
+    // d'enseignement × niveau (optionnel). GrillesTarifaires reste une
+    // collection de projections d'affichage (GrilleTarifaireLigne) pour ne
+    // pas modifier le DataTemplate existant ; AjouterGrilleTarifaireAsync
+    // reconstruit la ligne après coup.
     public ObservableCollection<GrilleTarifaireLigne> GrillesTarifaires { get; } = [];
 
     public ObservableCollection<TypeFraisApiDto> TypesFraisDisponibles { get; } = [];
     public ObservableCollection<PeriodeFraisApiDto> PeriodesFraisDisponibles { get; } = [];
 
+    /// <summary>Niveaux de classe de l'établissement (même source que l'onglet
+    /// Académique), pour le sélecteur optionnel "Niveau" du formulaire —
+    /// aucune case ne pilote de filtre archivé/actif ici : NiveauClasseApiDto
+    /// n'expose pas ce concept (ObtenirNiveauxClassesAsync ne renvoie déjà que
+    /// les niveaux actifs, voir EfNiveauClasseRepository/LocalNiveauClasseRepository).</summary>
+    public ObservableCollection<NiveauClasseApiDto> NiveauxDisponibles { get; } = [];
+
     [ObservableProperty]
     public partial TypeFraisApiDto? TypeFraisSelectionne { get; set; }
 
     [ObservableProperty]
+    public partial string? TypeFraisErreur { get; set; }
+
+    [ObservableProperty]
     public partial PeriodeFraisApiDto? PeriodeFraisSelectionnee { get; set; }
+
+    [ObservableProperty]
+    public partial string? PeriodeFraisErreur { get; set; }
 
     [ObservableProperty]
     public partial bool NouvelleGrilleSecteurEstPublic { get; set; } = true;
@@ -58,11 +82,29 @@ public partial class ParametresFraisViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool NouvelleGrilleTypeEstGeneral { get; set; } = true;
 
+    /// <summary><see langword="null"/> = tarif générique pour tout le secteur
+    /// × type d'enseignement (comportement d'origine, inchangé) ; un niveau
+    /// sélectionné rend cette grille spécifique à ce niveau, prioritaire sur
+    /// la générique (voir ResoudreMontantGrilleTarifaireHandler côté
+    /// Application, consommé par AssignerFraisViewModel).</summary>
+    [ObservableProperty]
+    public partial NiveauClasseApiDto? NouvelleGrilleNiveauSelectionne { get; set; }
+
     [ObservableProperty]
     public partial decimal? NouvelleGrilleMontant { get; set; }
 
     [ObservableProperty]
+    public partial string? NouvelleGrilleMontantErreur { get; set; }
+
+    /// <summary>Message d'échec de l'OPÉRATION (appel réseau/domaine — ex.
+    /// doublon de combinaison, échec de chargement) : distinct des erreurs
+    /// de champ ci-dessus, qui ne nécessitent aucun aller-retour pour être
+    /// détectées.</summary>
+    [ObservableProperty]
     public partial string? ErreurGrilleTarifaire { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageSuccesGrilleTarifaire { get; set; }
 
     [ObservableProperty]
     public partial bool EstEnCoursAjoutGrilleTarifaire { get; set; }
@@ -97,6 +139,10 @@ public partial class ParametresFraisViewModel : ViewModelBase
                 if (!periode.EstArchive) PeriodesFraisDisponibles.Add(periode);
             PeriodeFraisSelectionnee = PeriodesFraisDisponibles.FirstOrDefault();
 
+            NiveauxDisponibles.Clear();
+            foreach (var niveau in await _serviceNiveauxClasses.ObtenirNiveauxClassesAsync(CancellationToken.None))
+                NiveauxDisponibles.Add(niveau);
+
             GrillesTarifaires.Clear();
             foreach (var grille in await _serviceGrillesTarifaires.ObtenirGrillesTarifairesAsync(CancellationToken.None))
                 GrillesTarifaires.Add(ProjeterGrilleTarifaire(grille));
@@ -105,7 +151,7 @@ public partial class ParametresFraisViewModel : ViewModelBase
         {
             ErreurGrilleTarifaire = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurGrilleTarifaire = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -116,33 +162,53 @@ public partial class ParametresFraisViewModel : ViewModelBase
         $"{grille.TypeFraisNom} — {grille.PeriodeFraisLibelle}",
         grille.Secteur == SecteurApi.Public ? "Public" : "Privé",
         [grille.TypeEnseignement == TypeEnseignementApi.General ? "Général" : "Professionnel"],
+        grille.NiveauClasseNom,
         $"{grille.Montant:N0} FCFA".Replace(",", " "),
         grille.Montant);
+
+    /// <summary>Valide chaque champ du formulaire indépendamment (RAPPORT.md §74) —
+    /// le niveau reste volontairement sans validation, il est toujours optionnel.
+    /// Renvoie faux si au moins un champ est en erreur.</summary>
+    private bool Valider()
+    {
+        TypeFraisErreur = TypeFraisSelectionne is null ? "Sélectionnez un type de frais." : null;
+        PeriodeFraisErreur = PeriodeFraisSelectionnee is null ? "Sélectionnez une période." : null;
+        NouvelleGrilleMontantErreur = NouvelleGrilleMontant is null or <= 0 ? "Le montant doit être strictement positif."
+            : NouvelleGrilleMontant > MontantMaximum ? "Le montant ne peut pas dépasser 9 999 999 999,99."
+            : null;
+
+        return TypeFraisErreur is null && PeriodeFraisErreur is null && NouvelleGrilleMontantErreur is null;
+    }
 
     [RelayCommand]
     private async Task AjouterGrilleTarifaireAsync()
     {
-        ErreurGrilleTarifaire = TypeFraisSelectionne is null ? "Sélectionnez un type de frais."
-            : PeriodeFraisSelectionnee is null ? "Sélectionnez une période."
-            : NouvelleGrilleMontant is null or <= 0 ? "Le montant doit être strictement positif."
-            : null;
-        if (ErreurGrilleTarifaire is not null) return;
+        MessageSuccesGrilleTarifaire = null;
+        if (!Valider())
+        {
+            ErreurGrilleTarifaire = "Corrigez les champs en rouge avant d'ajouter.";
+            return;
+        }
 
         EstEnCoursAjoutGrilleTarifaire = true;
+        ErreurGrilleTarifaire = null;
         try
         {
             var secteur = NouvelleGrilleSecteurEstPublic ? SecteurApi.Public : SecteurApi.Prive;
             var type = NouvelleGrilleTypeEstGeneral ? TypeEnseignementApi.General : TypeEnseignementApi.Professionnel;
             var montant = NouvelleGrilleMontant!.Value;
+            var niveau = NouvelleGrilleNiveauSelectionne;
 
             var id = await _serviceGrillesTarifaires.CreerGrilleTarifaireAsync(
-                new CreerGrilleTarifaireApiRequest(TypeFraisSelectionne!.Id, PeriodeFraisSelectionnee!.Id, secteur, type, montant),
+                new CreerGrilleTarifaireApiRequest(TypeFraisSelectionne!.Id, PeriodeFraisSelectionnee!.Id, secteur, type, montant, niveau?.Id),
                 CancellationToken.None);
 
             GrillesTarifaires.Add(ProjeterGrilleTarifaire(new GrilleTarifaireApiDto(
                 id, TypeFraisSelectionne.Id, TypeFraisSelectionne.Nom, PeriodeFraisSelectionnee!.Id, PeriodeFraisSelectionnee.Libelle,
-                secteur, type, montant)));
+                secteur, type, montant, niveau?.Id, niveau?.Nom)));
             NouvelleGrilleMontant = null;
+            NouvelleGrilleNiveauSelectionne = null;
+            MessageSuccesGrilleTarifaire = "Grille tarifaire ajoutée avec succès.";
         }
         catch (AppelApiEchoueException ex)
         {
@@ -154,12 +220,13 @@ public partial class ParametresFraisViewModel : ViewModelBase
             // double" (2026-10-01, ViewModels/Matieres/MatieresFicheViewModel) :
             // ServiceGrillesTarifairesLocal.CreerGrilleTarifaireAsync lève
             // DomainException pour un doublon (type de frais + période +
-            // secteur + type d'enseignement), jamais AppelApiEchoueException
-            // — ce catch manquait, trouvé en balayant le projet pour la même
-            // classe de bug après le correctif des coefficients.
+            // secteur + type d'enseignement + niveau), jamais
+            // AppelApiEchoueException — ce catch manquait, trouvé en
+            // balayant le projet pour la même classe de bug après le
+            // correctif des coefficients.
             ErreurGrilleTarifaire = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurGrilleTarifaire = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -179,6 +246,7 @@ public partial class ParametresFraisViewModel : ViewModelBase
         if (enregistre == true)
         {
             await ChargerGrillesTarifairesAsync();
+            MessageSuccesGrilleTarifaire = "Montant modifié avec succès.";
         }
     }
 
@@ -197,6 +265,7 @@ public partial class ParametresFraisViewModel : ViewModelBase
         if (confirme)
         {
             await ChargerGrillesTarifairesAsync();
+            MessageSuccesGrilleTarifaire = "Grille tarifaire archivée avec succès.";
         }
     }
 }

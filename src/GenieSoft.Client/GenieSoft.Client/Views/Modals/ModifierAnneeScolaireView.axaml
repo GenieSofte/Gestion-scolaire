@@ -4,9 +4,11 @@
              xmlns:controls="using:GenieSoft.Client.Controls"
              x:Class="GenieSoft.Client.Views.Modals.ModifierAnneeScolaireView"
              x:DataType="vm:ModifierAnneeScolaireViewModel">
-  <!-- Modale à 3 champs (refonte Paramètres, 2026-09-21) : libellé pleine
-       largeur puis les 2 dates côte à côte, même agencement que la section
-       "Créer une nouvelle année scolaire" de ParametresView. -->
+  <!-- Modale à 3 champs (refonte Paramètres, 2026-09-21). RAPPORT.md §76 :
+       les 2 dates étaient côte à côte — corrigé en les empilant, comme
+       StageView.axaml (DatePicker impose ~270px pour ses 3 roues, plus que
+       la moitié de ModalW une fois la gouttière soustraite ; l'année se
+       retrouvait tronquée). -->
   <Border Background="{DynamicResource SurfaceRaisedBrush}"
           CornerRadius="{DynamicResource RadiusFloat}"
           BoxShadow="{DynamicResource ShadowModal}"
@@ -36,19 +38,22 @@
         <TextBox Text="{Binding Libelle}" />
       </controls:Field>
 
-      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto" ColumnSpacing="{DynamicResource Space4}">
-        <Grid.Margin>
+      <controls:Field Label="Date de début" IsRequired="True">
+        <controls:Field.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space3" />
+        </controls:Field.Margin>
+        <DatePicker SelectedDate="{Binding DateDebut}" HorizontalAlignment="Stretch" />
+      </controls:Field>
+      <controls:Field Label="Date de fin" IsRequired="True">
+        <controls:Field.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourceEnMargeBasse}"
                    ConverterParameter="Space4" />
-        </Grid.Margin>
-        <controls:Field Grid.Column="0" Grid.Row="0" Label="Date de début" IsRequired="True">
-          <DatePicker SelectedDate="{Binding DateDebut}" HorizontalAlignment="Stretch" />
-        </controls:Field>
-        <controls:Field Grid.Column="1" Grid.Row="0" Label="Date de fin" IsRequired="True">
-          <DatePicker SelectedDate="{Binding DateFin}" HorizontalAlignment="Stretch" />
-        </controls:Field>
-      </Grid>
+        </controls:Field.Margin>
+        <DatePicker SelectedDate="{Binding DateFin}" HorizontalAlignment="Stretch" />
+      </controls:Field>
 
       <controls:Banner Classes="danger"
                         IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"

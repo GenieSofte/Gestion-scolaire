@@ -72,6 +72,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     private readonly IInscriptionRepository _serviceInscriptions;
     private readonly ITypeFraisRepository _serviceTypesFrais;
     private readonly IPeriodeFraisRepository _servicePeriodesFrais;
+    private readonly IGrilleTarifaireRepository _serviceGrillesTarifaires;
     private readonly IModePaiementRepository _serviceModesPaiement;
     private readonly IEcheancierRepository _serviceEcheanciers;
     private readonly IPaiementRepository _servicePaiements;
@@ -312,6 +313,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<ITypeFraisRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeFraisRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IGrilleTarifaireRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IModePaiementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPaiementRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IRecuRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ICategorieDepenseRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IDepenseRepository>())
@@ -320,7 +322,8 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
 
     public FinancesViewModel(
         IEleveRepository serviceEleves, IClasseRepository serviceClasses, IInscriptionRepository serviceInscriptions,
-        ITypeFraisRepository serviceTypesFrais, IPeriodeFraisRepository servicePeriodesFrais, IModePaiementRepository serviceModesPaiement,
+        ITypeFraisRepository serviceTypesFrais, IPeriodeFraisRepository servicePeriodesFrais, IGrilleTarifaireRepository serviceGrillesTarifaires,
+        IModePaiementRepository serviceModesPaiement,
         IEcheancierRepository serviceEcheanciers, IPaiementRepository servicePaiements, IRecuRepository serviceRecus,
         ICategorieDepenseRepository serviceCategoriesDepense, IDepenseRepository serviceDepenses)
     {
@@ -329,6 +332,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
         _serviceInscriptions = serviceInscriptions;
         _serviceTypesFrais = serviceTypesFrais;
         _servicePeriodesFrais = servicePeriodesFrais;
+        _serviceGrillesTarifaires = serviceGrillesTarifaires;
         _serviceModesPaiement = serviceModesPaiement;
         _serviceEcheanciers = serviceEcheanciers;
         _servicePaiements = servicePaiements;
@@ -779,7 +783,8 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
     private async Task OuvrirModaleAssignerFraisAsync(EleveApiDto? eleveInitial)
     {
         var vm = new AssignerFraisViewModel(
-            eleveInitial, _eleves, _inscriptions, _typesFrais, _periodesFrais, _serviceTypesFrais, _servicePeriodesFrais, _serviceEcheanciers);
+            eleveInitial, _eleves, _inscriptions, _typesFrais, _periodesFrais, _serviceTypesFrais, _servicePeriodesFrais, _serviceEcheanciers,
+            _serviceGrillesTarifaires);
         var assigne = await ServiceModal.Instance.OuvrirAsync(vm);
 
         var ct = CancellationToken.None;

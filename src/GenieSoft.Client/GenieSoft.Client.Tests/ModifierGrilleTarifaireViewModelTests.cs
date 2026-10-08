@@ -40,13 +40,16 @@ public class ModifierGrilleTarifaireViewModelTests
 
         public Task ArchiverGrilleTarifaireAsync(Guid grilleTarifaireId, CancellationToken ct)
             => throw new NotSupportedException("Non utilisé par ce test.");
+
+        public Task<decimal?> ResoudreMontantSuggereAsync(Guid typeFraisId, Guid periodeFraisId, Guid classeId, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
     [Fact]
     public async Task EnregistrerAsync_affiche_un_message_clair_si_la_grille_a_disparu_au_lieu_de_planter()
     {
         var grilles = new FakeGrilleTarifaireRepository { DoitRefuserCommeIntrouvable = true };
-        var ligne = new GrilleTarifaireLigne(Guid.NewGuid(), "Scolarité — Annuel", "Public", ["Général"], "—", 25000m);
+        var ligne = new GrilleTarifaireLigne(Guid.NewGuid(), "Scolarité — Annuel", "Public", ["Général"], null, "—", 25000m);
         var vm = new ModifierGrilleTarifaireViewModel(ligne, grilles);
         vm.Montant = 30000m;
 

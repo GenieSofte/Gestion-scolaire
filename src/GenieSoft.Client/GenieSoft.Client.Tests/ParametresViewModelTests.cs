@@ -340,6 +340,9 @@ public class ParametresViewModelTests
             Grilles.RemoveAll(g => g.Id == grilleTarifaireId);
             return Task.CompletedTask;
         }
+
+        public Task<decimal?> ResoudreMontantSuggereAsync(Guid typeFraisId, Guid periodeFraisId, Guid classeId, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
     private static (ParametresViewModel vm, FakeEtablissementRepository etab, FakeTypeEnseignementRepository typesEns,
@@ -439,6 +442,7 @@ public class ParametresViewModelTests
         var (vm, _, _, _, _, _, _, _, niveaux, _, _, _, _, _) = CreerViewModel();
         vm.OngletCle = "academique";
         vm.Academique.NouveauNiveauNom = "6ème";
+        vm.Academique.DefinirNouveauNiveauCycleCollegeCommand.Execute(null);
         await vm.Academique.AjouterNiveauClasseCommand.ExecuteAsync(null);
         Assert.Single(vm.Academique.NiveauxCollege);
 

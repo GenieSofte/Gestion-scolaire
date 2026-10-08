@@ -10,7 +10,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Modals;
-using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.ViewModels.Parametres;
 
@@ -62,12 +61,11 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
 
     // ---------- 1. Année scolaire — réel (2026-09-21) ----------
     //
-    // Le backend ne permet QUE de créer une année scolaire ou une période de
-    // notation (aucun endpoint de modification/suppression n'existe,
-    // vérifié) : plutôt que de faire semblant d'éditer les dates de l'année
-    // "courante", cette carte liste les années déjà créées et propose d'en
-    // créer une nouvelle — honnête vis-à-vis de ce que le serveur sait
-    // vraiment faire.
+    // RAPPORT.md §76 : le commentaire d'origine affirmait "aucun endpoint de
+    // modification/suppression n'existe" — c'était vrai le 2026-09-21, plus
+    // depuis l'ajout de Modifier/Archiver (commit 504eb7f). ModifierAnneeScolaireAsync/
+    // ArchiverAnneeScolaireAsync ci-dessous couvrent ce flux ; cette section ne
+    // porte plus que sur la création.
 
     public ObservableCollection<AnneeScolaireApiDto> AnneesScolaires { get; } = [];
 
@@ -84,7 +82,19 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     public partial DateTimeOffset? NouvelleAnneeFin { get; set; }
 
     [ObservableProperty]
+    public partial string? NouvelleAnneeLibelleErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string? NouvelleAnneeDebutErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string? NouvelleAnneeFinErreur { get; set; }
+
+    [ObservableProperty]
     public partial string? ErreurAnneeScolaire { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageSuccesAnneeScolaire { get; set; }
 
     [ObservableProperty]
     public partial bool EstEnCoursAjoutAnneeScolaire { get; set; }
@@ -104,7 +114,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurAnneeScolaire = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurAnneeScolaire = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -113,13 +123,16 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     [RelayCommand]
     private async Task AjouterAnneeScolaireAsync()
     {
-        ErreurAnneeScolaire = string.IsNullOrWhiteSpace(NouvelleAnneeLibelle) ? "Le libellé est obligatoire (ex. « 2027-2028 »)."
-            : NouvelleAnneeDebut is null || NouvelleAnneeFin is null ? "Les deux dates sont obligatoires."
-            : NouvelleAnneeFin <= NouvelleAnneeDebut ? "La date de fin doit être postérieure à la date de début."
+        NouvelleAnneeLibelleErreur = string.IsNullOrWhiteSpace(NouvelleAnneeLibelle) ? "Le libellé est obligatoire (ex. « 2027-2028 »)." : null;
+        NouvelleAnneeDebutErreur = NouvelleAnneeDebut is null ? "La date de début est obligatoire." : null;
+        NouvelleAnneeFinErreur = NouvelleAnneeFin is null ? "La date de fin est obligatoire."
+            : NouvelleAnneeDebut is not null && NouvelleAnneeFin <= NouvelleAnneeDebut ? "La date de fin doit être postérieure à la date de début."
             : null;
-        if (ErreurAnneeScolaire is not null) return;
+        if (NouvelleAnneeLibelleErreur is not null || NouvelleAnneeDebutErreur is not null || NouvelleAnneeFinErreur is not null) return;
 
         EstEnCoursAjoutAnneeScolaire = true;
+        ErreurAnneeScolaire = null;
+        MessageSuccesAnneeScolaire = null;
         try
         {
             var libelle = NouvelleAnneeLibelle.Trim();
@@ -130,6 +143,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
             var nouvelle = new AnneeScolaireApiDto(id, libelle, debut, fin);
             AnneesScolaires.Insert(0, nouvelle);
             AnneeScolaireSelectionnee = nouvelle;
+            MessageSuccesAnneeScolaire = $"Année scolaire « {libelle} » créée.";
             NouvelleAnneeLibelle = string.Empty;
             NouvelleAnneeDebut = null;
             NouvelleAnneeFin = null;
@@ -138,7 +152,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurAnneeScolaire = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurAnneeScolaire = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -181,12 +195,11 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
 
     // ---------- Trimestres (périodes de notation) — réel (2026-09-21) ----------
     //
-    // Même constat que l'année scolaire : créer une période fonctionne
-    // (POST /api/periodes-notation), la modifier/la retirer n'existe pas.
-    // Les périodes déjà créées s'affichent donc en lecture seule, seul
-    // l'ajout est un vrai formulaire. Le contrôle de chevauchement reste une
-    // aide cliente (le serveur ne le vérifie pas) : mieux vaut prévenir
-    // l'utilisateur avant l'envoi qu'échouer silencieusement après.
+    // RAPPORT.md §76 : Modifier/Archiver existent bien (voir ModifierTrimestreAsync/
+    // ArchiverTrimestreAsync ci-dessous, commit 504eb7f) — cette section ne porte
+    // plus que sur la création. Le contrôle de chevauchement reste une aide
+    // cliente (le serveur ne le vérifie pas) : mieux vaut prévenir l'utilisateur
+    // avant l'envoi qu'échouer silencieusement après.
 
     public ObservableCollection<PeriodeNotationApiDto> PeriodesNotation { get; } = [];
 
@@ -200,7 +213,19 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     public partial DateTimeOffset? NouveauTrimestreFin { get; set; }
 
     [ObservableProperty]
+    public partial string? NouveauTrimestreNomErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string? NouveauTrimestreDebutErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string? NouveauTrimestreFinErreur { get; set; }
+
+    [ObservableProperty]
     public partial string? ErreurTrimestre { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageSuccesTrimestre { get; set; }
 
     [ObservableProperty]
     public partial bool EstEnCoursAjoutTrimestre { get; set; }
@@ -220,7 +245,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurTrimestre = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurTrimestre = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -235,15 +260,18 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
             return;
         }
 
-        ErreurTrimestre = string.IsNullOrWhiteSpace(NouveauTrimestreNom) ? "Le nom est obligatoire (ex. « Trimestre 1 »)."
-            : NouveauTrimestreDebut is null || NouveauTrimestreFin is null ? "Les deux dates sont obligatoires."
-            : NouveauTrimestreFin <= NouveauTrimestreDebut ? "La date de fin doit être postérieure à la date de début."
-            : PeriodesNotation.Any(p => NouveauTrimestreDebut!.Value.UtcDateTime <= p.DateFin && p.DateDebut <= NouveauTrimestreFin!.Value.UtcDateTime)
+        NouveauTrimestreNomErreur = string.IsNullOrWhiteSpace(NouveauTrimestreNom) ? "Le nom est obligatoire (ex. « Trimestre 1 »)." : null;
+        NouveauTrimestreDebutErreur = NouveauTrimestreDebut is null ? "La date de début est obligatoire." : null;
+        NouveauTrimestreFinErreur = NouveauTrimestreFin is null ? "La date de fin est obligatoire."
+            : NouveauTrimestreDebut is not null && NouveauTrimestreFin <= NouveauTrimestreDebut ? "La date de fin doit être postérieure à la date de début."
+            : NouveauTrimestreDebut is not null && PeriodesNotation.Any(p => NouveauTrimestreDebut!.Value.UtcDateTime <= p.DateFin && p.DateDebut <= NouveauTrimestreFin!.Value.UtcDateTime)
                 ? "Cette période chevauche un trimestre déjà créé pour cette année scolaire."
             : null;
-        if (ErreurTrimestre is not null) return;
+        if (NouveauTrimestreNomErreur is not null || NouveauTrimestreDebutErreur is not null || NouveauTrimestreFinErreur is not null) return;
 
         EstEnCoursAjoutTrimestre = true;
+        ErreurTrimestre = null;
+        MessageSuccesTrimestre = null;
         try
         {
             var nom = NouveauTrimestreNom.Trim();
@@ -253,6 +281,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
                 new CreerPeriodeNotationApiRequest(AnneeScolaireSelectionnee.Id, nom, debut, fin), CancellationToken.None);
 
             PeriodesNotation.Add(new PeriodeNotationApiDto(id, AnneeScolaireSelectionnee.Id, nom, debut, fin, Cloturee: false, EnCours: false));
+            MessageSuccesTrimestre = $"Trimestre « {nom} » créé.";
             NouveauTrimestreNom = string.Empty;
             NouveauTrimestreDebut = null;
             NouveauTrimestreFin = null;
@@ -261,7 +290,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurTrimestre = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurTrimestre = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -328,7 +357,10 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     public partial bool EstEnCoursEnregistrementParametresAcademiques { get; set; }
 
     [ObservableProperty]
-    public partial string? MessageParametresAcademiques { get; set; }
+    public partial string? MessageSuccesParametresAcademiques { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErreurParametresAcademiques { get; set; }
 
     /// <summary>Charge les 5 champs académiques de l'établissement (GET
     /// /api/etablissement) au démarrage — même endpoint que
@@ -348,11 +380,11 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         }
         catch (AppelApiEchoueException ex)
         {
-            MessageParametresAcademiques = ex.Message;
+            ErreurParametresAcademiques = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
-            MessageParametresAcademiques = TraducteurErreurs.VersMessageHumain(ex);
+            ErreurParametresAcademiques = TraducteurErreurs.VersMessageHumain(ex);
         }
     }
 
@@ -366,22 +398,23 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     private async Task EnregistrerParametresAcademiquesAsync()
     {
         EstEnCoursEnregistrementParametresAcademiques = true;
-        MessageParametresAcademiques = null;
+        MessageSuccesParametresAcademiques = null;
+        ErreurParametresAcademiques = null;
         try
         {
             await _serviceEtablissement.ModifierParametresAcademiquesAsync(
                 new ModifierParametresAcademiquesEtablissementApiRequest(
                     SeuilMoyennePassage, DelaiJustificationAbsenceJours, CapaciteMaxClasse, BlocageBulletinImpaye, MatriculeAutomatique),
                 CancellationToken.None);
-            MessageParametresAcademiques = "Paramètres enregistrés.";
+            MessageSuccesParametresAcademiques = "Paramètres enregistrés.";
         }
         catch (AppelApiEchoueException ex)
         {
-            MessageParametresAcademiques = ex.Message;
+            ErreurParametresAcademiques = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
-            MessageParametresAcademiques = TraducteurErreurs.VersMessageHumain(ex);
+            ErreurParametresAcademiques = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {
@@ -399,6 +432,12 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
 
     public ObservableCollection<NiveauClasseApiDto> NiveauxClasses { get; } = [];
 
+    /// <summary>RAPPORT.md §76 : avant ce correctif, seuls 3 des 4 cycles étaient
+    /// représentés ici (Primaire/Collège/Lycée) — un NiveauClasse en Préscolaire,
+    /// pourtant chargé depuis le serveur, restait invisible. En tête, comme le
+    /// Jardin d'enfants dans l'onglet Identité (voir EtablissementCycleActif
+    /// §74).</summary>
+    public IReadOnlyList<NiveauClasseApiDto> NiveauxPrescolaire => NiveauxClasses.Where(n => n.Cycle == CycleApi.Prescolaire).ToList();
     public IReadOnlyList<NiveauClasseApiDto> NiveauxPrimaire => NiveauxClasses.Where(n => n.Cycle == CycleApi.Primaire).ToList();
     public IReadOnlyList<NiveauClasseApiDto> NiveauxCollege => NiveauxClasses.Where(n => n.Cycle == CycleApi.College).ToList();
     public IReadOnlyList<NiveauClasseApiDto> NiveauxLycee => NiveauxClasses.Where(n => n.Cycle == CycleApi.Lycee).ToList();
@@ -407,13 +446,22 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     public partial string NouveauNiveauNom { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial CycleApi NouveauNiveauCycle { get; set; } = CycleApi.College;
+    public partial CycleApi NouveauNiveauCycle { get; set; } = CycleApi.Primaire;
+
+    [ObservableProperty]
+    public partial string? NouveauNiveauNomErreur { get; set; }
 
     [ObservableProperty]
     public partial string? ErreurNiveauClasse { get; set; }
 
     [ObservableProperty]
+    public partial string? MessageSuccesNiveauClasse { get; set; }
+
+    [ObservableProperty]
     public partial bool EstEnCoursAjoutNiveauClasse { get; set; }
+
+    [RelayCommand]
+    private void DefinirNouveauNiveauCyclePrescolaire() => NouveauNiveauCycle = CycleApi.Prescolaire;
 
     [RelayCommand]
     private void DefinirNouveauNiveauCyclePrimaire() => NouveauNiveauCycle = CycleApi.Primaire;
@@ -437,7 +485,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurNiveauClasse = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurNiveauClasse = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -445,6 +493,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
 
     private void NotifierNiveauxParCycle()
     {
+        OnPropertyChanged(nameof(NiveauxPrescolaire));
         OnPropertyChanged(nameof(NiveauxPrimaire));
         OnPropertyChanged(nameof(NiveauxCollege));
         OnPropertyChanged(nameof(NiveauxLycee));
@@ -453,23 +502,26 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     [RelayCommand]
     private async Task AjouterNiveauClasseAsync()
     {
-        ErreurNiveauClasse = string.IsNullOrWhiteSpace(NouveauNiveauNom) ? "Le nom est obligatoire (ex. « 6ème »)." : null;
-        if (ErreurNiveauClasse is not null) return;
+        NouveauNiveauNomErreur = string.IsNullOrWhiteSpace(NouveauNiveauNom) ? "Le nom est obligatoire (ex. « 6ème »)." : null;
+        if (NouveauNiveauNomErreur is not null) return;
 
         EstEnCoursAjoutNiveauClasse = true;
+        ErreurNiveauClasse = null;
+        MessageSuccesNiveauClasse = null;
         try
         {
             var nom = NouveauNiveauNom.Trim();
             var id = await _serviceNiveauxClasses.CreerNiveauClasseAsync(new CreerNiveauClasseApiRequest(nom, NouveauNiveauCycle), CancellationToken.None);
             NiveauxClasses.Add(new NiveauClasseApiDto(id, nom, NouveauNiveauCycle));
             NotifierNiveauxParCycle();
+            MessageSuccesNiveauClasse = $"Niveau « {nom} » créé.";
             NouveauNiveauNom = string.Empty;
         }
         catch (AppelApiEchoueException ex)
         {
             ErreurNiveauClasse = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurNiveauClasse = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -527,7 +579,16 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     public partial string NouveauTypeEvaluationLibelle { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial string? NouveauTypeEvaluationCodeErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string? NouveauTypeEvaluationLibelleErreur { get; set; }
+
+    [ObservableProperty]
     public partial string? ErreurTypeEvaluation { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageSuccesTypeEvaluation { get; set; }
 
     [ObservableProperty]
     public partial bool EstEnCoursAjoutTypeEvaluation { get; set; }
@@ -544,7 +605,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurTypeEvaluation = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurTypeEvaluation = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -553,18 +614,20 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     [RelayCommand]
     private async Task AjouterTypeEvaluationAsync()
     {
-        ErreurTypeEvaluation = string.IsNullOrWhiteSpace(NouveauTypeEvaluationCode) ? "Le code est obligatoire (ex. « TP »)."
-            : string.IsNullOrWhiteSpace(NouveauTypeEvaluationLibelle) ? "Le libellé est obligatoire (ex. « Travaux pratiques »)."
-            : null;
-        if (ErreurTypeEvaluation is not null) return;
+        NouveauTypeEvaluationCodeErreur = string.IsNullOrWhiteSpace(NouveauTypeEvaluationCode) ? "Le code est obligatoire (ex. « TP »)." : null;
+        NouveauTypeEvaluationLibelleErreur = string.IsNullOrWhiteSpace(NouveauTypeEvaluationLibelle) ? "Le libellé est obligatoire (ex. « Travaux pratiques »)." : null;
+        if (NouveauTypeEvaluationCodeErreur is not null || NouveauTypeEvaluationLibelleErreur is not null) return;
 
         EstEnCoursAjoutTypeEvaluation = true;
+        ErreurTypeEvaluation = null;
+        MessageSuccesTypeEvaluation = null;
         try
         {
             var code = NouveauTypeEvaluationCode.Trim();
             var libelle = NouveauTypeEvaluationLibelle.Trim();
             var id = await _serviceTypesEvaluation.CreerTypeEvaluationAsync(new CreerTypeEvaluationApiRequest(code, libelle), CancellationToken.None);
             TypesEvaluation.Add(new TypeEvaluationApiDto(id, code, libelle, Systeme: false));
+            MessageSuccesTypeEvaluation = $"Type d'évaluation « {libelle} » créé.";
             NouveauTypeEvaluationCode = string.Empty;
             NouveauTypeEvaluationLibelle = string.Empty;
         }
@@ -572,7 +635,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurTypeEvaluation = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurTypeEvaluation = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -632,7 +695,16 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     public partial string NouvelleFiliereNom { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial string? NouvelleFiliereTypeErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string? NouvelleFiliereNomErreur { get; set; }
+
+    [ObservableProperty]
     public partial string? ErreurFiliere { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageSuccesFiliere { get; set; }
 
     [ObservableProperty]
     public partial bool EstEnCoursAjoutFiliere { get; set; }
@@ -644,7 +716,16 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     public partial string NouveauTypeFiliereNom { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial string? NouveauTypeFiliereCodeErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string? NouveauTypeFiliereNomErreur { get; set; }
+
+    [ObservableProperty]
     public partial string? ErreurTypeFiliere { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageSuccesTypeFiliere { get; set; }
 
     [ObservableProperty]
     public partial bool EstEnCoursAjoutTypeFiliere { get; set; }
@@ -666,7 +747,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurFiliere = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurFiliere = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -675,13 +756,12 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     [RelayCommand]
     private async Task AjouterTypeFiliereAsync()
     {
-        if (string.IsNullOrWhiteSpace(NouveauTypeFiliereCode) || string.IsNullOrWhiteSpace(NouveauTypeFiliereNom))
-        {
-            ErreurTypeFiliere = "Entrez un code et un nom avant d'ajouter.";
-            return;
-        }
+        NouveauTypeFiliereCodeErreur = string.IsNullOrWhiteSpace(NouveauTypeFiliereCode) ? "Le code est obligatoire (ex. « CFPT »)." : null;
+        NouveauTypeFiliereNomErreur = string.IsNullOrWhiteSpace(NouveauTypeFiliereNom) ? "Le nom est obligatoire (ex. « Formation prof. courte »)." : null;
+        if (NouveauTypeFiliereCodeErreur is not null || NouveauTypeFiliereNomErreur is not null) return;
 
         ErreurTypeFiliere = null;
+        MessageSuccesTypeFiliere = null;
         EstEnCoursAjoutTypeFiliere = true;
         try
         {
@@ -692,6 +772,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
             var nouveau = new TypeFiliereApiDto(id, code, nom, Systeme: false);
             TypesFilieres.Add(nouveau);
             TypeFiliereSelectionne = nouveau;
+            MessageSuccesTypeFiliere = $"Type de filière « {nom} » créé.";
             NouveauTypeFiliereCode = string.Empty;
             NouveauTypeFiliereNom = string.Empty;
         }
@@ -699,7 +780,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurTypeFiliere = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurTypeFiliere = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -712,24 +793,26 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     [RelayCommand]
     private async Task AjouterFiliereAsync()
     {
-        ErreurFiliere = TypeFiliereSelectionne is null ? "Ajoutez d'abord un type de filière."
-            : string.IsNullOrWhiteSpace(NouvelleFiliereNom) ? "Entrez un nom avant d'ajouter."
-            : null;
-        if (ErreurFiliere is not null) return;
+        NouvelleFiliereTypeErreur = TypeFiliereSelectionne is null ? "Ajoutez d'abord un type de filière." : null;
+        NouvelleFiliereNomErreur = string.IsNullOrWhiteSpace(NouvelleFiliereNom) ? "Le nom est obligatoire (ex. « Électricité »)." : null;
+        if (NouvelleFiliereTypeErreur is not null || NouvelleFiliereNomErreur is not null) return;
 
         EstEnCoursAjoutFiliere = true;
+        ErreurFiliere = null;
+        MessageSuccesFiliere = null;
         try
         {
             var nom = NouvelleFiliereNom.Trim();
             var id = await _serviceFilieres.CreerFiliereAsync(new CreerFiliereApiRequest(nom, TypeFiliereSelectionne!.Id), CancellationToken.None);
             Filieres.Add(new FiliereApiDto(id, nom, TypeFiliereSelectionne.Id));
+            MessageSuccesFiliere = $"Filière « {nom} » créée.";
             NouvelleFiliereNom = string.Empty;
         }
         catch (AppelApiEchoueException ex)
         {
             ErreurFiliere = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurFiliere = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -804,7 +887,13 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     public partial bool NouveauStatutCompteCommeActif { get; set; }
 
     [ObservableProperty]
+    public partial string? NouveauStatutLibelleErreur { get; set; }
+
+    [ObservableProperty]
     public partial string? ErreurStatutEleve { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageSuccesStatutEleve { get; set; }
 
     [ObservableProperty]
     public partial bool EstEnCoursAjoutStatutEleve { get; set; }
@@ -821,7 +910,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurStatutEleve = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurStatutEleve = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -832,14 +921,16 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     {
         var libelle = NouveauStatutLibelle.Trim();
         var code = GenererCodeDepuisLibelle(libelle);
-        ErreurStatutEleve = string.IsNullOrWhiteSpace(libelle) ? "Le libellé est obligatoire (ex. « Transféré »)."
+        NouveauStatutLibelleErreur = string.IsNullOrWhiteSpace(libelle) ? "Le libellé est obligatoire (ex. « Transféré »)."
             : libelle.Length > 100 ? "Le libellé ne doit pas dépasser 100 caractères."
             : code.Length == 0 ? "Ce libellé doit contenir au moins une lettre ou un chiffre."
             : StatutsEleves.Any(s => s.Code == code) ? "Un statut équivalent existe déjà."
             : null;
-        if (ErreurStatutEleve is not null) return;
+        if (NouveauStatutLibelleErreur is not null) return;
 
         EstEnCoursAjoutStatutEleve = true;
+        ErreurStatutEleve = null;
+        MessageSuccesStatutEleve = null;
         try
         {
             var compteCommeActif = NouveauStatutCompteCommeActif;
@@ -847,6 +938,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
                 new CreerStatutEleveApiRequest(code, libelle, compteCommeActif), CancellationToken.None);
 
             StatutsEleves.Add(new StatutEleveApiDto(id, code, libelle, Systeme: false, compteCommeActif));
+            MessageSuccesStatutEleve = $"Statut « {libelle} » créé.";
             NouveauStatutLibelle = string.Empty;
             NouveauStatutCompteCommeActif = false;
         }
@@ -854,13 +946,9 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurStatutEleve = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurStatutEleve = TraducteurErreurs.VersMessageHumain(ex);
-        }
-        catch (DbUpdateException)
-        {
-            ErreurStatutEleve = "Un statut équivalent existe déjà.";
         }
         finally
         {
@@ -914,7 +1002,13 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     public partial string NouveauStatutEnseignantLibelle { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial string? NouveauStatutEnseignantLibelleErreur { get; set; }
+
+    [ObservableProperty]
     public partial string? ErreurStatutEnseignant { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageSuccesStatutEnseignant { get; set; }
 
     [ObservableProperty]
     public partial bool EstEnCoursAjoutStatutEnseignant { get; set; }
@@ -931,7 +1025,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
         {
             ErreurStatutEnseignant = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurStatutEnseignant = TraducteurErreurs.VersMessageHumain(ex);
         }
@@ -942,33 +1036,32 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
     {
         var libelle = NouveauStatutEnseignantLibelle.Trim();
         var code = GenererCodeDepuisLibelle(libelle);
-        ErreurStatutEnseignant = string.IsNullOrWhiteSpace(libelle) ? "Le libellé est obligatoire (ex. « Vacataire »)."
+        NouveauStatutEnseignantLibelleErreur = string.IsNullOrWhiteSpace(libelle) ? "Le libellé est obligatoire (ex. « Vacataire »)."
             : libelle.Length > 100 ? "Le libellé ne doit pas dépasser 100 caractères."
             : code.Length == 0 ? "Ce libellé doit contenir au moins une lettre ou un chiffre."
             : StatutsEnseignants.Any(s => s.Code == code) ? "Un statut équivalent existe déjà."
             : null;
-        if (ErreurStatutEnseignant is not null) return;
+        if (NouveauStatutEnseignantLibelleErreur is not null) return;
 
         EstEnCoursAjoutStatutEnseignant = true;
+        ErreurStatutEnseignant = null;
+        MessageSuccesStatutEnseignant = null;
         try
         {
             var id = await _serviceStatutsEnseignants.CreerStatutEnseignantAsync(
                 new CreerStatutEnseignantApiRequest(code, libelle), CancellationToken.None);
 
             StatutsEnseignants.Add(new StatutEnseignantApiDto(id, code, libelle, Systeme: false));
+            MessageSuccesStatutEnseignant = $"Statut « {libelle} » créé.";
             NouveauStatutEnseignantLibelle = string.Empty;
         }
         catch (AppelApiEchoueException ex)
         {
             ErreurStatutEnseignant = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ErreurStatutEnseignant = TraducteurErreurs.VersMessageHumain(ex);
-        }
-        catch (DbUpdateException)
-        {
-            ErreurStatutEnseignant = "Un statut équivalent existe déjà.";
         }
         finally
         {

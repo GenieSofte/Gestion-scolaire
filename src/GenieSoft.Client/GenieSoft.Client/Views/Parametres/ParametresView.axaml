@@ -505,10 +505,9 @@
                   ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
                   ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
 
-              <!-- 1. Année scolaire & trimestres — réel : seule la création
-                   existe côté serveur (pas de modification/suppression),
-                   donc les années/trimestres déjà créés s'affichent en
-                   lecture seule, seul l'ajout est un vrai formulaire. -->
+              <!-- 1. Année scolaire & trimestres — réel : Modifier/Archiver
+                   existent (menu « … »), seule la création est un vrai
+                   formulaire en ligne ici. -->
               <Border Grid.Column="0" Grid.Row="0" Classes="card card-pad">
                 <StackPanel>
                   <TextBlock Classes="card-title" Text="Année scolaire" />
@@ -621,19 +620,32 @@
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
                     </TextBlock.Margin>
                   </TextBlock>
-                  <!-- RowDefinitions explicite (corrigé le 2026-09-21) : sans
-                       elle, la 2e rangée (DatePickers) se superposait
-                       exactement sur la 1ère (TextBox du nom) — voir le
-                       commentaire détaillé sur la grille Académique
-                       ci-dessus. -->
-                  <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space2}" RowSpacing="{DynamicResource Space2}">
-                    <Grid.Margin>
+                  <!-- Champs empilés en 1 colonne, pas sur 2 (RAPPORT.md §76) :
+                       DatePicker impose ~270px pour ses 3 roues jour/mois/année —
+                       bien plus que la largeur disponible dans une carte qui
+                       n'occupe déjà que la moitié de l'onglet. Même correctif que
+                       StageView.axaml (où le même débordement avait été constaté
+                       au contrôle visuel). -->
+                  <StackPanel>
+                    <StackPanel.Margin>
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
-                    </Grid.Margin>
-                    <TextBox Grid.Row="0" Grid.ColumnSpan="2" Text="{Binding NouveauTrimestreNom}" PlaceholderText="Nom (ex. Trimestre 1)" />
-                    <DatePicker Grid.Row="1" Grid.Column="0" SelectedDate="{Binding NouveauTrimestreDebut}" HorizontalAlignment="Stretch" />
-                    <DatePicker Grid.Row="1" Grid.Column="1" SelectedDate="{Binding NouveauTrimestreFin}" HorizontalAlignment="Stretch" />
-                  </Grid>
+                    </StackPanel.Margin>
+                    <controls:Field Label="Nom du trimestre" Error="{Binding NouveauTrimestreNomErreur}" IsRequired="True">
+                      <controls:Field.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
+                      </controls:Field.Margin>
+                      <TextBox Text="{Binding NouveauTrimestreNom}" PlaceholderText="ex. Trimestre 1" />
+                    </controls:Field>
+                    <controls:Field Label="Date de début" Error="{Binding NouveauTrimestreDebutErreur}" IsRequired="True">
+                      <controls:Field.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
+                      </controls:Field.Margin>
+                      <DatePicker SelectedDate="{Binding NouveauTrimestreDebut}" HorizontalAlignment="Stretch" />
+                    </controls:Field>
+                    <controls:Field Label="Date de fin" Error="{Binding NouveauTrimestreFinErreur}" IsRequired="True">
+                      <DatePicker SelectedDate="{Binding NouveauTrimestreFin}" HorizontalAlignment="Stretch" />
+                    </controls:Field>
+                  </StackPanel>
                   <Button Classes="ghost sm" Command="{Binding AjouterTrimestreCommand}"
                           IsEnabled="{Binding !EstEnCoursAjoutTrimestre}" HorizontalAlignment="Left">
                     <Button.Margin>
@@ -644,6 +656,9 @@
                       <TextBlock Text="Ajouter un trimestre" />
                     </StackPanel>
                   </Button>
+                  <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" Margin="0,4,0,0"
+                             Text="{Binding MessageSuccesTrimestre}"
+                             IsVisible="{Binding MessageSuccesTrimestre, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
                   <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,4,0,0"
                              Text="{Binding ErreurTrimestre}"
                              IsVisible="{Binding ErreurTrimestre, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
@@ -653,14 +668,26 @@
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
                     </TextBlock.Margin>
                   </TextBlock>
-                  <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space2}" RowSpacing="{DynamicResource Space2}">
-                    <Grid.Margin>
+                  <StackPanel>
+                    <StackPanel.Margin>
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
-                    </Grid.Margin>
-                    <TextBox Grid.Row="0" Grid.ColumnSpan="2" Text="{Binding NouvelleAnneeLibelle}" PlaceholderText="Libellé (ex. 2027-2028)" />
-                    <DatePicker Grid.Row="1" Grid.Column="0" SelectedDate="{Binding NouvelleAnneeDebut}" HorizontalAlignment="Stretch" />
-                    <DatePicker Grid.Row="1" Grid.Column="1" SelectedDate="{Binding NouvelleAnneeFin}" HorizontalAlignment="Stretch" />
-                  </Grid>
+                    </StackPanel.Margin>
+                    <controls:Field Label="Libellé" Error="{Binding NouvelleAnneeLibelleErreur}" IsRequired="True">
+                      <controls:Field.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
+                      </controls:Field.Margin>
+                      <TextBox Text="{Binding NouvelleAnneeLibelle}" PlaceholderText="ex. 2027-2028" />
+                    </controls:Field>
+                    <controls:Field Label="Date de début" Error="{Binding NouvelleAnneeDebutErreur}" IsRequired="True">
+                      <controls:Field.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
+                      </controls:Field.Margin>
+                      <DatePicker SelectedDate="{Binding NouvelleAnneeDebut}" HorizontalAlignment="Stretch" />
+                    </controls:Field>
+                    <controls:Field Label="Date de fin" Error="{Binding NouvelleAnneeFinErreur}" IsRequired="True">
+                      <DatePicker SelectedDate="{Binding NouvelleAnneeFin}" HorizontalAlignment="Stretch" />
+                    </controls:Field>
+                  </StackPanel>
                   <Button Classes="ghost sm" Command="{Binding AjouterAnneeScolaireCommand}"
                           IsEnabled="{Binding !EstEnCoursAjoutAnneeScolaire}" HorizontalAlignment="Left">
                     <Button.Margin>
@@ -671,6 +698,9 @@
                       <TextBlock Text="Créer l'année scolaire" />
                     </StackPanel>
                   </Button>
+                  <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" Margin="0,4,0,0"
+                             Text="{Binding MessageSuccesAnneeScolaire}"
+                             IsVisible="{Binding MessageSuccesAnneeScolaire, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
                   <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,4,0,0"
                              Text="{Binding ErreurAnneeScolaire}"
                              IsVisible="{Binding ErreurAnneeScolaire, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
@@ -736,7 +766,12 @@
                     </StackPanel.Margin>
                     <Button Classes="primary" Content="Enregistrer" Command="{Binding EnregistrerParametresAcademiquesCommand}"
                             IsEnabled="{Binding !EstEnCoursEnregistrementParametresAcademiques}" />
-                    <TextBlock Classes="xs" VerticalAlignment="Center" Text="{Binding MessageParametresAcademiques}" />
+                    <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center"
+                               Text="{Binding MessageSuccesParametresAcademiques}"
+                               IsVisible="{Binding MessageSuccesParametresAcademiques, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
+                    <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Center"
+                               Text="{Binding ErreurParametresAcademiques}"
+                               IsVisible="{Binding ErreurParametresAcademiques, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
                   </StackPanel>
                 </StackPanel>
               </Border>
@@ -749,7 +784,49 @@
                   <TextBlock Classes="xs" Margin="0,-8,0,8"
                              Text="Propres à cet établissement — créez les niveaux que vous utilisez réellement." />
 
-                  <TextBlock Classes="small" Text="Primaire" FontWeight="{DynamicResource WeightSemibold}" Margin="0,0,0,4" />
+                  <!-- Jardin d'enfants/Préscolaire en tête (RAPPORT.md §76,
+                       même ordre que les Cycles actifs de l'onglet Identité,
+                       §74) : avant ce correctif, ce cycle n'avait aucune
+                       section ici malgré des niveaux potentiellement déjà
+                       créés côté serveur. -->
+                  <TextBlock Classes="small" Text="Jardin d'enfants" FontWeight="{DynamicResource WeightSemibold}" Margin="0,0,0,4" />
+                  <ItemsControl ItemsSource="{Binding NiveauxPrescolaire}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="services:NiveauClasseApiDto">
+                        <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="{DynamicResource RadiusPill}">
+                          <controls:Badge Classes="neutral" Content="{Binding LibelleAffiche}" />
+                          <Button.Flyout>
+                            <Flyout>
+                              <StackPanel>
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).Academique.ModifierNiveauClasseCommand, ElementName=RacineParametres}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconEdit}" />
+                                    <TextBlock Text="Modifier" />
+                                  </StackPanel>
+                                </Button>
+                                <Border Classes="dropdown-sep" />
+                                <Button Classes="dropdown-item danger"
+                                        Command="{Binding ((vm:ParametresViewModel)DataContext).Academique.ArchiverNiveauClasseCommand, ElementName=RacineParametres}"
+                                        CommandParameter="{Binding}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconTrash}" />
+                                    <TextBlock Text="Archiver" />
+                                  </StackPanel>
+                                </Button>
+                              </StackPanel>
+                            </Flyout>
+                          </Button.Flyout>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <TextBlock Classes="small" Text="Primaire" FontWeight="{DynamicResource WeightSemibold}" Margin="0,12,0,4" />
                   <!-- Chaque niveau est cliquable (refonte Paramètres, 2026-09-21) :
                        Badge enveloppé d'un Button "ghost" sans chrome propre (Padding=0,
                        Background transparent) — visuellement identique au Badge au repos,
@@ -864,25 +941,42 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
 
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
-                    <Grid.Margin>
+                  <StackPanel>
+                    <StackPanel.Margin>
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
-                    </Grid.Margin>
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="1" VerticalAlignment="Center">
-                      <RadioButton GroupName="NouveauNiveauCycle" Classes="segment" Content="Primaire"
-                                   IsChecked="{Binding NouveauNiveauCycle, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static services:CycleApi.Primaire}, Mode=OneWay}"
-                                   Command="{Binding DefinirNouveauNiveauCyclePrimaireCommand}" />
-                      <RadioButton GroupName="NouveauNiveauCycle" Classes="segment" Content="Collège"
-                                   IsChecked="{Binding NouveauNiveauCycle, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static services:CycleApi.College}, Mode=OneWay}"
-                                   Command="{Binding DefinirNouveauNiveauCycleCollegeCommand}" />
-                      <RadioButton GroupName="NouveauNiveauCycle" Classes="segment" Content="Lycée"
-                                   IsChecked="{Binding NouveauNiveauCycle, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static services:CycleApi.Lycee}, Mode=OneWay}"
-                                   Command="{Binding DefinirNouveauNiveauCycleLyceeCommand}" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Text="{Binding NouveauNiveauNom}" PlaceholderText="ex. 6ème" />
-                    <Button Grid.Column="2" Classes="secondary" Command="{Binding AjouterNiveauClasseCommand}"
-                            IsEnabled="{Binding !EstEnCoursAjoutNiveauClasse}" Content="Ajouter" />
-                  </Grid>
+                    </StackPanel.Margin>
+                    <controls:Field Label="Cycle">
+                      <controls:Field.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
+                      </controls:Field.Margin>
+                      <WrapPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="1">
+                          <RadioButton GroupName="NouveauNiveauCycle" Classes="segment" Content="Jardin d'enfants"
+                                       IsChecked="{Binding NouveauNiveauCycle, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static services:CycleApi.Prescolaire}, Mode=OneWay}"
+                                       Command="{Binding DefinirNouveauNiveauCyclePrescolaireCommand}" />
+                          <RadioButton GroupName="NouveauNiveauCycle" Classes="segment" Content="Primaire"
+                                       IsChecked="{Binding NouveauNiveauCycle, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static services:CycleApi.Primaire}, Mode=OneWay}"
+                                       Command="{Binding DefinirNouveauNiveauCyclePrimaireCommand}" />
+                          <RadioButton GroupName="NouveauNiveauCycle" Classes="segment" Content="Collège"
+                                       IsChecked="{Binding NouveauNiveauCycle, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static services:CycleApi.College}, Mode=OneWay}"
+                                       Command="{Binding DefinirNouveauNiveauCycleCollegeCommand}" />
+                          <RadioButton GroupName="NouveauNiveauCycle" Classes="segment" Content="Lycée"
+                                       IsChecked="{Binding NouveauNiveauCycle, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static services:CycleApi.Lycee}, Mode=OneWay}"
+                                       Command="{Binding DefinirNouveauNiveauCycleLyceeCommand}" />
+                        </StackPanel>
+                      </WrapPanel>
+                    </controls:Field>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                      <controls:Field Grid.Column="0" Label="Nom du niveau" Error="{Binding NouveauNiveauNomErreur}" IsRequired="True">
+                        <TextBox Text="{Binding NouveauNiveauNom}" PlaceholderText="ex. 6ème" />
+                      </controls:Field>
+                      <Button Grid.Column="1" Classes="secondary" Command="{Binding AjouterNiveauClasseCommand}"
+                              IsEnabled="{Binding !EstEnCoursAjoutNiveauClasse}" Content="Ajouter" VerticalAlignment="Bottom" />
+                    </Grid>
+                  </StackPanel>
+                  <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" Margin="0,8,0,0"
+                             Text="{Binding MessageSuccesNiveauClasse}"
+                             IsVisible="{Binding MessageSuccesNiveauClasse, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
                   <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0"
                              Text="{Binding ErreurNiveauClasse}"
                              IsVisible="{Binding ErreurNiveauClasse, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
@@ -951,20 +1045,33 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
 
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}" MaxWidth="480" HorizontalAlignment="Left">
-                    <Grid.Margin>
+                  <StackPanel MaxWidth="480" HorizontalAlignment="Left">
+                    <StackPanel.Margin>
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
-                    </Grid.Margin>
-                    <TextBox Grid.Column="0" Text="{Binding NouveauTypeEvaluationCode}" PlaceholderText="Code (ex. TP)" MinWidth="100" />
-                    <TextBox Grid.Column="1" Text="{Binding NouveauTypeEvaluationLibelle}" PlaceholderText="Libellé (ex. Travaux pratiques)" />
-                    <Button Grid.Column="2" Classes="secondary" Command="{Binding AjouterTypeEvaluationCommand}"
-                            IsEnabled="{Binding !EstEnCoursAjoutTypeEvaluation}">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
-                        <TextBlock Text="Ajouter" />
-                      </StackPanel>
-                    </Button>
-                  </Grid>
+                    </StackPanel.Margin>
+                    <controls:Field Label="Code" Error="{Binding NouveauTypeEvaluationCodeErreur}" IsRequired="True">
+                      <controls:Field.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
+                      </controls:Field.Margin>
+                      <TextBox Text="{Binding NouveauTypeEvaluationCode}" PlaceholderText="ex. TP" />
+                    </controls:Field>
+                    <controls:Field Label="Libellé" Error="{Binding NouveauTypeEvaluationLibelleErreur}" IsRequired="True">
+                      <TextBox Text="{Binding NouveauTypeEvaluationLibelle}" PlaceholderText="ex. Travaux pratiques" />
+                    </controls:Field>
+                  </StackPanel>
+                  <Button Classes="ghost sm" Command="{Binding AjouterTypeEvaluationCommand}"
+                          IsEnabled="{Binding !EstEnCoursAjoutTypeEvaluation}" HorizontalAlignment="Left">
+                    <Button.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
+                    </Button.Margin>
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                      <TextBlock Text="Ajouter" />
+                    </StackPanel>
+                  </Button>
+                  <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" Margin="0,8,0,0"
+                             Text="{Binding MessageSuccesTypeEvaluation}"
+                             IsVisible="{Binding MessageSuccesTypeEvaluation, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
                   <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0"
                              Text="{Binding ErreurTypeEvaluation}"
                              IsVisible="{Binding ErreurTypeEvaluation, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
@@ -1022,40 +1129,70 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
 
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}" MaxWidth="560" HorizontalAlignment="Left">
-                    <Grid.Margin>
+                  <StackPanel MaxWidth="400" HorizontalAlignment="Left">
+                    <StackPanel.Margin>
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
-                    </Grid.Margin>
-                    <ComboBox Grid.Column="0" ItemsSource="{Binding TypesFilieres}" SelectedItem="{Binding TypeFiliereSelectionne}"
-                              PlaceholderText="Type" MinWidth="140">
-                      <ComboBox.ItemTemplate>
-                        <DataTemplate DataType="services:TypeFiliereApiDto">
-                          <TextBlock Text="{Binding Nom}" />
-                        </DataTemplate>
-                      </ComboBox.ItemTemplate>
-                    </ComboBox>
-                    <TextBox Grid.Column="1" Text="{Binding NouvelleFiliereNom}" PlaceholderText="ex. Électricité" />
-                    <Button Grid.Column="2" Classes="secondary" Command="{Binding AjouterFiliereCommand}"
-                            IsEnabled="{Binding !EstEnCoursAjoutFiliere}">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
-                        <TextBlock Text="Ajouter" />
-                      </StackPanel>
-                    </Button>
-                  </Grid>
-
-                  <TextBlock Classes="xs muted" Text="Nouveau type de filière :" Margin="0,8,0,4" />
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}" MaxWidth="560" HorizontalAlignment="Left">
-                    <TextBox Grid.Column="0" Text="{Binding NouveauTypeFiliereCode}" PlaceholderText="Code (ex. CFPT)" MinWidth="140" />
-                    <TextBox Grid.Column="1" Text="{Binding NouveauTypeFiliereNom}" PlaceholderText="Nom (ex. Formation prof. courte)" />
-                    <Button Grid.Column="2" Classes="secondary" Command="{Binding AjouterTypeFiliereCommand}"
-                            IsEnabled="{Binding !EstEnCoursAjoutTypeFiliere}" Content="Ajouter" />
-                  </Grid>
-
-                  <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0"
+                    </StackPanel.Margin>
+                    <controls:Field Label="Type de filière" Error="{Binding NouvelleFiliereTypeErreur}" IsRequired="True">
+                      <controls:Field.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
+                      </controls:Field.Margin>
+                      <ComboBox ItemsSource="{Binding TypesFilieres}" SelectedItem="{Binding TypeFiliereSelectionne}"
+                                PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate DataType="services:TypeFiliereApiDto">
+                            <TextBlock Text="{Binding Nom}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </controls:Field>
+                    <controls:Field Label="Nom de la filière" Error="{Binding NouvelleFiliereNomErreur}" IsRequired="True">
+                      <TextBox Text="{Binding NouvelleFiliereNom}" PlaceholderText="ex. Électricité" />
+                    </controls:Field>
+                  </StackPanel>
+                  <Button Classes="ghost sm" Command="{Binding AjouterFiliereCommand}"
+                          IsEnabled="{Binding !EstEnCoursAjoutFiliere}" HorizontalAlignment="Left">
+                    <Button.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
+                    </Button.Margin>
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                      <TextBlock Text="Ajouter la filière" />
+                    </StackPanel>
+                  </Button>
+                  <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" Margin="0,4,0,0"
+                             Text="{Binding MessageSuccesFiliere}"
+                             IsVisible="{Binding MessageSuccesFiliere, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
+                  <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,4,0,0"
                              Text="{Binding ErreurFiliere}"
                              IsVisible="{Binding ErreurFiliere, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
-                  <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}"
+
+                  <TextBlock Classes="xs muted" Text="Nouveau type de filière :" Margin="0,12,0,4" />
+                  <StackPanel MaxWidth="400" HorizontalAlignment="Left">
+                    <controls:Field Label="Code" Error="{Binding NouveauTypeFiliereCodeErreur}" IsRequired="True">
+                      <controls:Field.Margin>
+                        <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space2" />
+                      </controls:Field.Margin>
+                      <TextBox Text="{Binding NouveauTypeFiliereCode}" PlaceholderText="ex. CFPT" />
+                    </controls:Field>
+                    <controls:Field Label="Nom" Error="{Binding NouveauTypeFiliereNomErreur}" IsRequired="True">
+                      <TextBox Text="{Binding NouveauTypeFiliereNom}" PlaceholderText="ex. Formation prof. courte" />
+                    </controls:Field>
+                  </StackPanel>
+                  <Button Classes="ghost sm" Command="{Binding AjouterTypeFiliereCommand}"
+                          IsEnabled="{Binding !EstEnCoursAjoutTypeFiliere}" HorizontalAlignment="Left">
+                    <Button.Margin>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space2" />
+                    </Button.Margin>
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                      <TextBlock Text="Ajouter le type" />
+                    </StackPanel>
+                  </Button>
+                  <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" Margin="0,4,0,0"
+                             Text="{Binding MessageSuccesTypeFiliere}"
+                             IsVisible="{Binding MessageSuccesTypeFiliere, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
+                  <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,4,0,0"
                              Text="{Binding ErreurTypeFiliere}"
                              IsVisible="{Binding ErreurTypeFiliere, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
                 </StackPanel>
@@ -1097,15 +1234,20 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
 
-                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource Space2}" MaxWidth="560" HorizontalAlignment="Left">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}" MaxWidth="480" HorizontalAlignment="Left">
                     <Grid.Margin>
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
                     </Grid.Margin>
-                    <TextBox Grid.Column="0" Text="{Binding NouveauStatutLibelle}" PlaceholderText="Libellé (ex. Transféré)" />
-                    <CheckBox Grid.Column="1" Content="Compte comme actif" IsChecked="{Binding NouveauStatutCompteCommeActif}" VerticalAlignment="Center" />
-                    <Button Grid.Column="2" Classes="secondary" Command="{Binding AjouterStatutEleveCommand}"
-                            IsEnabled="{Binding !EstEnCoursAjoutStatutEleve}" Content="Ajouter" />
+                    <controls:Field Grid.Column="0" Label="Libellé" Error="{Binding NouveauStatutLibelleErreur}" IsRequired="True">
+                      <TextBox Text="{Binding NouveauStatutLibelle}" PlaceholderText="ex. Transféré" />
+                    </controls:Field>
+                    <Button Grid.Column="1" Classes="secondary" Command="{Binding AjouterStatutEleveCommand}"
+                            IsEnabled="{Binding !EstEnCoursAjoutStatutEleve}" Content="Ajouter" VerticalAlignment="Bottom" />
                   </Grid>
+                  <CheckBox Content="Compte comme actif" IsChecked="{Binding NouveauStatutCompteCommeActif}" Margin="0,8,0,0" />
+                  <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" Margin="0,8,0,0"
+                             Text="{Binding MessageSuccesStatutEleve}"
+                             IsVisible="{Binding MessageSuccesStatutEleve, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
                   <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0"
                              Text="{Binding ErreurStatutEleve}"
                              IsVisible="{Binding ErreurStatutEleve, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
@@ -1143,14 +1285,19 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
 
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}" MaxWidth="560" HorizontalAlignment="Left">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}" MaxWidth="480" HorizontalAlignment="Left">
                     <Grid.Margin>
                       <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
                     </Grid.Margin>
-                    <TextBox Grid.Column="0" Text="{Binding NouveauStatutEnseignantLibelle}" PlaceholderText="Libellé (ex. Vacataire)" />
+                    <controls:Field Grid.Column="0" Label="Libellé" Error="{Binding NouveauStatutEnseignantLibelleErreur}" IsRequired="True">
+                      <TextBox Text="{Binding NouveauStatutEnseignantLibelle}" PlaceholderText="ex. Vacataire" />
+                    </controls:Field>
                     <Button Grid.Column="1" Classes="secondary" Command="{Binding AjouterStatutEnseignantCommand}"
-                            IsEnabled="{Binding !EstEnCoursAjoutStatutEnseignant}" Content="Ajouter" />
+                            IsEnabled="{Binding !EstEnCoursAjoutStatutEnseignant}" Content="Ajouter" VerticalAlignment="Bottom" />
                   </Grid>
+                  <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" Margin="0,8,0,0"
+                             Text="{Binding MessageSuccesStatutEnseignant}"
+                             IsVisible="{Binding MessageSuccesStatutEnseignant, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
                   <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0"
                              Text="{Binding ErreurStatutEnseignant}"
                              IsVisible="{Binding ErreurStatutEnseignant, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
@@ -1189,7 +1336,7 @@
                      littéral CSS non tokenisé, copié tel quel (brief H3,
                      décision 5). -->
                 <TextBlock Classes="xs" Margin="0,2,0,0"
-                           Text="Chaque grille s'applique à une combinaison secteur × type d'enseignement, et se déclenche automatiquement selon la classe de l'élève." />
+                           Text="Chaque grille s'applique à une combinaison secteur × type d'enseignement, éventuellement affinée par niveau de classe, et se déclenche automatiquement lors de l'assignation de frais à un élève." />
 
                 <!-- .device-list (:293-343, parametres.css:42-51, Style
                      Border.device-row défini dans UserControl.Styles
@@ -1269,6 +1416,11 @@
                                   </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                               </ItemsControl>
+                              <!-- Niveau de classe (RAPPORT.md §74) : absent pour une grille
+                                   générique, affiché seulement quand cette grille est
+                                   spécifique à un niveau. -->
+                              <controls:Badge Classes="neutral" Content="{Binding NiveauNom}"
+                                               IsVisible="{Binding NiveauNom, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             </WrapPanel>
 
                             <TextBlock Classes="xs muted" Text="{Binding SousTexte}" />
@@ -1314,13 +1466,23 @@
                      que la modale "Assigner des frais" de l'écran
                      Finances). -->
                 <TextBlock Classes="card-title" Text="Nouvelle grille tarifaire" Margin="0,16,0,8" />
-                <!-- RowDefinitions explicite (corrigé le 2026-09-21) : sans
-                     elle, les 3 rangées (Type/Période, Secteur/Type
-                     d'enseignement, Montant/bouton) se superposaient — voir
-                     le commentaire détaillé sur la grille Académique
-                     ci-dessus. -->
-                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space3}" RowSpacing="{DynamicResource Space3}" MaxWidth="640" HorizontalAlignment="Left">
-                  <controls:Field Grid.Column="0" Grid.Row="0" Label="Type de frais">
+                <!-- Classes="form-grid" (2026-10-08, RAPPORT.md §74, retour
+                     utilisateur) : remplace l'ancienne Grid figée
+                     (ColumnDefinitions="*,*" + MaxWidth="640") — seul
+                     formulaire de cet écran qui ne repassait jamais en 1
+                     colonne sous 640px, incohérent avec le reste de
+                     Paramètres (voir GrilleFormulaire/Utilitaires.axaml).
+                     Grid.Row/Grid.Column posés ci-dessous restent purement
+                     documentaires une fois EstActif=True (voir le
+                     commentaire de tête de GrilleFormulaire). -->
+                <Grid Classes="form-grid">
+                  <Grid.Margin>
+                    <Binding RelativeSource="{RelativeSource Self}"
+                             Converter="{StaticResource RessourceEnMargeHaute}"
+                             ConverterParameter="Space4" />
+                  </Grid.Margin>
+
+                  <controls:Field Grid.Column="0" Grid.Row="0" Label="Type de frais" Error="{Binding TypeFraisErreur}">
                     <ComboBox ItemsSource="{Binding TypesFraisDisponibles}" SelectedItem="{Binding TypeFraisSelectionne}"
                               HorizontalAlignment="Stretch" PlaceholderText="Aucun type de frais">
                       <ComboBox.ItemTemplate>
@@ -1330,7 +1492,7 @@
                       </ComboBox.ItemTemplate>
                     </ComboBox>
                   </controls:Field>
-                  <controls:Field Grid.Column="1" Grid.Row="0" Label="Période">
+                  <controls:Field Grid.Column="1" Grid.Row="0" Label="Période" Error="{Binding PeriodeFraisErreur}">
                     <ComboBox ItemsSource="{Binding PeriodesFraisDisponibles}" SelectedItem="{Binding PeriodeFraisSelectionnee}"
                               HorizontalAlignment="Stretch" PlaceholderText="Aucune période">
                       <ComboBox.ItemTemplate>
@@ -1362,17 +1524,38 @@
                     </StackPanel>
                   </controls:Field>
 
-                  <controls:Field Grid.Column="0" Grid.Row="2" Label="Montant (FCFA)">
-                    <NumericUpDown Value="{Binding NouvelleGrilleMontant}" Minimum="0" FormatString="N0" ShowButtonSpinner="False" />
+                  <!-- Niveau de classe optionnel (RAPPORT.md §74, retour
+                       utilisateur : "pour les établissements privés, les
+                       tarifs sont en fonction du niveau") : null = grille
+                       générique pour tout le secteur × type d'enseignement,
+                       comme avant ce chantier. Pleine largeur (ColumnSpan=2) :
+                       un seul sélecteur, pas de paire à aligner à côté. -->
+                  <controls:Field Grid.Column="0" Grid.Row="2" Grid.ColumnSpan="2" Label="Niveau de classe (optionnel)"
+                                  Help="Laissez vide pour un tarif unique applicable à tous les niveaux de ce secteur et type d'enseignement — ou choisissez un niveau pour un tarif qui lui est propre (ex. Terminale plus cher que 6ème).">
+                    <ComboBox ItemsSource="{Binding NiveauxDisponibles}" SelectedItem="{Binding NouvelleGrilleNiveauSelectionne}"
+                              HorizontalAlignment="Stretch" PlaceholderText="Tous les niveaux">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate DataType="services:NiveauClasseApiDto">
+                          <TextBlock Text="{Binding Nom}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
                   </controls:Field>
-                  <StackPanel Grid.Column="1" Grid.Row="2" VerticalAlignment="Bottom">
+
+                  <controls:Field Grid.Column="0" Grid.Row="3" Label="Montant (FCFA)" Error="{Binding NouvelleGrilleMontantErreur}">
+                    <NumericUpDown Value="{Binding NouvelleGrilleMontant}" Minimum="0" Maximum="9999999999.99" FormatString="N0" ShowButtonSpinner="False" />
+                  </controls:Field>
+                  <StackPanel Grid.Column="1" Grid.Row="3" VerticalAlignment="Bottom">
                     <Button Classes="primary" Content="Ajouter la grille" Command="{Binding AjouterGrilleTarifaireCommand}"
-                            IsEnabled="{Binding !EstEnCoursAjoutGrilleTarifaire}" />
+                            IsEnabled="{Binding !EstEnCoursAjoutGrilleTarifaire}" Classes.loading="{Binding EstEnCoursAjoutGrilleTarifaire}" />
                   </StackPanel>
                 </Grid>
-                <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0"
+                <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Text="{Binding MessageSuccesGrilleTarifaire}"
+                           IsVisible="{Binding MessageSuccesGrilleTarifaire, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0" TextWrapping="Wrap"
                            Text="{Binding ErreurGrilleTarifaire}"
-                           IsVisible="{Binding ErreurGrilleTarifaire, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
+                           IsVisible="{Binding ErreurGrilleTarifaire, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
             </Border>
             <!-- Onglet « Compte et sécurité » — réécrit le 2026-09-21
@@ -1397,14 +1580,14 @@
                 <StackPanel>
                   <TextBlock Classes="card-title" Text="Mot de passe" />
                   <Grid Classes="form-grid">
-                    <controls:Field Grid.Column="0" Grid.Row="0" Label="Mot de passe actuel" Error="{Binding MotDePasseActuelErreur}">
+                    <controls:Field Grid.Column="0" Grid.Row="0" Label="Mot de passe actuel" Error="{Binding MotDePasseActuelErreur}" IsRequired="True">
                       <TextBox Text="{Binding MotDePasseActuel}" PasswordChar="•" PlaceholderText="••••••••••" />
                     </controls:Field>
                     <Border Grid.Column="1" Grid.Row="0" />
-                    <controls:Field Grid.Column="0" Grid.Row="1" Label="Nouveau mot de passe" Error="{Binding NouveauMotDePasseErreur}" Help="12 caractères minimum.">
+                    <controls:Field Grid.Column="0" Grid.Row="1" Label="Nouveau mot de passe" Error="{Binding NouveauMotDePasseErreur}" Help="12 caractères minimum." IsRequired="True">
                       <TextBox Text="{Binding NouveauMotDePasse}" PasswordChar="•" PlaceholderText="••••••••••" />
                     </controls:Field>
-                    <controls:Field Grid.Column="1" Grid.Row="1" Label="Confirmer le mot de passe" Error="{Binding ConfirmationNouveauMotDePasseErreur}">
+                    <controls:Field Grid.Column="1" Grid.Row="1" Label="Confirmer le mot de passe" Error="{Binding ConfirmationNouveauMotDePasseErreur}" IsRequired="True">
                       <TextBox Text="{Binding ConfirmationNouveauMotDePasse}" PasswordChar="•" PlaceholderText="••••••••••" />
                     </controls:Field>
                   </Grid>
@@ -1416,7 +1599,12 @@
                     </StackPanel.Margin>
                     <Button Classes="secondary" Content="Mettre à jour le mot de passe" Command="{Binding ChangerMotDePasseCommand}"
                             IsEnabled="{Binding !EstEnCoursChangementMotDePasse}" />
-                    <TextBlock Classes="xs" VerticalAlignment="Center" Text="{Binding MessageMotDePasse}" />
+                    <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center"
+                               Text="{Binding MessageSuccesMotDePasse}"
+                               IsVisible="{Binding MessageSuccesMotDePasse, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
+                    <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Center"
+                               Text="{Binding ErreurMotDePasse}"
+                               IsVisible="{Binding ErreurMotDePasse, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
                   </StackPanel>
                 </StackPanel>
               </Border>
@@ -1428,6 +1616,13 @@
                   <TextBlock Classes="card-title" Text="Postes synchronisés" />
                   <TextBlock Classes="xs" Margin="0,-8,0,8"
                              Text="Les postes de l'établissement qui se synchronisent avec ce serveur, et la dernière fois où ils l'ont fait." />
+                  <controls:EmptyState IsVisible="{Binding !PostesSynchronises.Count}"
+                                        Icon="{DynamicResource IconSync}"
+                                        Text="Aucun poste synchronisé pour le moment.">
+                    <controls:EmptyState.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space6" />
+                    </controls:EmptyState.Padding>
+                  </controls:EmptyState>
                   <ItemsControl ItemsSource="{Binding PostesSynchronises}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>

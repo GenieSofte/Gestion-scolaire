@@ -79,13 +79,51 @@ public class LocalGrilleTarifaireRepositoryTests
             await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
 
             var trouvee = await repository.ObtenirParCombinaisonAsync(
-                etablissementId, typeFraisId, periodeFraisId, Secteur.Prive, TypeEnseignement.Professionnel, TestContext.Current.CancellationToken);
+                etablissementId, typeFraisId, periodeFraisId, Secteur.Prive, TypeEnseignement.Professionnel, null, TestContext.Current.CancellationToken);
             Assert.NotNull(trouvee);
             Assert.Equal(grille.Id, trouvee!.Id);
 
             var autreSecteur = await repository.ObtenirParCombinaisonAsync(
-                etablissementId, typeFraisId, periodeFraisId, Secteur.Public, TypeEnseignement.Professionnel, TestContext.Current.CancellationToken);
+                etablissementId, typeFraisId, periodeFraisId, Secteur.Public, TypeEnseignement.Professionnel, null, TestContext.Current.CancellationToken);
             Assert.Null(autreSecteur);
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+
+    /// <summary>RAPPORT.md §74 : une grille générique (niveau=null) et une grille spécifique à
+    /// un niveau peuvent coexister pour la même combinaison type de frais × période × secteur ×
+    /// type d'enseignement — ObtenirParCombinaisonAsync doit distinguer les deux.</summary>
+    [Fact]
+    public async Task ObtenirParCombinaisonAsync_distingue_la_grille_generique_de_la_grille_specifique_a_un_niveau()
+    {
+        var (contexte, chemin) = await CreerContexteAsync();
+        try
+        {
+            var etablissementId = Guid.NewGuid();
+            var typeFraisId = Guid.NewGuid();
+            var periodeFraisId = Guid.NewGuid();
+            var niveauClasseId = Guid.NewGuid();
+            var repository = new LocalGrilleTarifaireRepository(contexte);
+
+            var generique = new GrilleTarifaire(etablissementId, typeFraisId, periodeFraisId, Secteur.Prive, TypeEnseignement.General, 90000m);
+            var specifique = new GrilleTarifaire(etablissementId, typeFraisId, periodeFraisId, Secteur.Prive, TypeEnseignement.General, 150000m, niveauClasseId);
+            repository.Ajouter(generique);
+            repository.Ajouter(specifique);
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var trouveeGenerique = await repository.ObtenirParCombinaisonAsync(
+                etablissementId, typeFraisId, periodeFraisId, Secteur.Prive, TypeEnseignement.General, null, TestContext.Current.CancellationToken);
+            var trouveeSpecifique = await repository.ObtenirParCombinaisonAsync(
+                etablissementId, typeFraisId, periodeFraisId, Secteur.Prive, TypeEnseignement.General, niveauClasseId, TestContext.Current.CancellationToken);
+
+            Assert.Equal(generique.Id, trouveeGenerique!.Id);
+            Assert.Equal(specifique.Id, trouveeSpecifique!.Id);
+            Assert.Equal(90000m, trouveeGenerique.Montant);
+            Assert.Equal(150000m, trouveeSpecifique.Montant);
         }
         finally
         {

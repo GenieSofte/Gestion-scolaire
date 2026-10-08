@@ -225,7 +225,7 @@ public class ParametresAcademiqueViewModelTests
 
         await vm.AjouterFiliereCommand.ExecuteAsync(null);
 
-        Assert.Equal("Ajoutez d'abord un type de filière.", vm.ErreurFiliere);
+        Assert.Equal("Ajoutez d'abord un type de filière.", vm.NouvelleFiliereTypeErreur);
         Assert.Empty(filieres.Filieres);
     }
 
@@ -248,6 +248,7 @@ public class ParametresAcademiqueViewModelTests
         Assert.Single(filieres.Filieres);
         Assert.Equal("Électricité", filieres.Filieres[0].Nom);
         Assert.Null(vm.ErreurFiliere);
+        Assert.Equal("Filière « Électricité » créée.", vm.MessageSuccesFiliere);
     }
 
     [Fact]
@@ -281,7 +282,7 @@ public class ParametresAcademiqueViewModelTests
         Assert.Equal(50, etab.DerniereModificationAcademique.CapaciteMaxClasse);
         Assert.False(etab.DerniereModificationAcademique.BlocageBulletinSiImpaye);
         Assert.False(etab.DerniereModificationAcademique.GenerationMatriculeAutomatique);
-        Assert.Equal("Paramètres enregistrés.", vm.MessageParametresAcademiques);
+        Assert.Equal("Paramètres enregistrés.", vm.MessageSuccesParametresAcademiques);
     }
 
     [Fact]
@@ -300,6 +301,26 @@ public class ParametresAcademiqueViewModelTests
         Assert.Equal("6ème", vm.NiveauxCollege[0].Nom);
     }
 
+    /// <summary>RAPPORT.md §76 : avant ce correctif, le cycle Préscolaire
+    /// n'avait aucune section ni aucun moyen de création dans cet écran — un
+    /// niveau créé avec ce cycle restait invisible dans NiveauxPrescolaire.</summary>
+    [Fact]
+    public async Task AjouterNiveauClasseAsync_ajoute_le_niveau_dans_le_cycle_prescolaire()
+    {
+        var (vm, _, _, _, niveaux, _, _, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => true);
+
+        vm.NouveauNiveauNom = "Grande section";
+        vm.DefinirNouveauNiveauCyclePrescolaireCommand.Execute(null);
+        await vm.AjouterNiveauClasseCommand.ExecuteAsync(null);
+
+        Assert.Single(niveaux.Niveaux);
+        Assert.Single(vm.NiveauxPrescolaire);
+        Assert.Empty(vm.NiveauxPrimaire);
+        Assert.Equal("Grande section", vm.NiveauxPrescolaire[0].Nom);
+        Assert.Equal("Niveau « Grande section » créé.", vm.MessageSuccesNiveauClasse);
+    }
+
     [Fact]
     public async Task AjouterTypeEvaluationAsync_refuse_un_code_vide()
     {
@@ -309,7 +330,7 @@ public class ParametresAcademiqueViewModelTests
 
         await vm.AjouterTypeEvaluationCommand.ExecuteAsync(null);
 
-        Assert.Equal("Le code est obligatoire (ex. « TP »).", vm.ErreurTypeEvaluation);
+        Assert.Equal("Le code est obligatoire (ex. « TP »).", vm.NouveauTypeEvaluationCodeErreur);
         Assert.Empty(typesEval.Types);
     }
 
@@ -359,7 +380,7 @@ public class ParametresAcademiqueViewModelTests
         vm.NouveauTrimestreFin = new DateTimeOffset(2028, 3, 1, 0, 0, 0, TimeSpan.Zero);
         await vm.AjouterTrimestreCommand.ExecuteAsync(null);
 
-        Assert.Equal("Cette période chevauche un trimestre déjà créé pour cette année scolaire.", vm.ErreurTrimestre);
+        Assert.Equal("Cette période chevauche un trimestre déjà créé pour cette année scolaire.", vm.NouveauTrimestreFinErreur);
     }
 
     /// <summary>Couvre le nouvel écran "Statuts des élèves" (2026-10-02,
@@ -406,7 +427,7 @@ public class ParametresAcademiqueViewModelTests
 
         await vm.AjouterStatutEleveCommand.ExecuteAsync(null);
 
-        Assert.Equal("Le libellé est obligatoire (ex. « Transféré »).", vm.ErreurStatutEleve);
+        Assert.Equal("Le libellé est obligatoire (ex. « Transféré »).", vm.NouveauStatutLibelleErreur);
         Assert.Empty(statuts.Statuts);
     }
 
@@ -421,7 +442,7 @@ public class ParametresAcademiqueViewModelTests
         vm.NouveauStatutLibelle = "abandon"; // même code dérivé (ABANDON), casse différente
         await vm.AjouterStatutEleveCommand.ExecuteAsync(null);
 
-        Assert.Equal("Un statut équivalent existe déjà.", vm.ErreurStatutEleve);
+        Assert.Equal("Un statut équivalent existe déjà.", vm.NouveauStatutLibelleErreur);
         Assert.Single(statuts.Statuts);
     }
 
@@ -448,7 +469,7 @@ public class ParametresAcademiqueViewModelTests
 
         await vm.AjouterStatutEnseignantCommand.ExecuteAsync(null);
 
-        Assert.Equal("Le libellé est obligatoire (ex. « Vacataire »).", vm.ErreurStatutEnseignant);
+        Assert.Equal("Le libellé est obligatoire (ex. « Vacataire »).", vm.NouveauStatutEnseignantLibelleErreur);
         Assert.Empty(statutsEns.Statuts);
     }
 
@@ -463,7 +484,7 @@ public class ParametresAcademiqueViewModelTests
         vm.NouveauStatutEnseignantLibelle = "permanent"; // même code dérivé (PERMANENT), casse différente
         await vm.AjouterStatutEnseignantCommand.ExecuteAsync(null);
 
-        Assert.Equal("Un statut équivalent existe déjà.", vm.ErreurStatutEnseignant);
+        Assert.Equal("Un statut équivalent existe déjà.", vm.NouveauStatutEnseignantLibelleErreur);
         Assert.Single(statutsEns.Statuts);
     }
 }

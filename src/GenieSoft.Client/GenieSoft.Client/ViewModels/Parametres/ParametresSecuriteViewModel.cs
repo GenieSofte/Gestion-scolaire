@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Parametres;
 
@@ -60,7 +61,10 @@ public partial class ParametresSecuriteViewModel : ViewModelBase
     public partial bool EstEnCoursChangementMotDePasse { get; set; }
 
     [ObservableProperty]
-    public partial string? MessageMotDePasse { get; set; }
+    public partial string? MessageSuccesMotDePasse { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErreurMotDePasse { get; set; }
 
     [RelayCommand]
     private async Task ChangerMotDePasseAsync()
@@ -71,23 +75,28 @@ public partial class ParametresSecuriteViewModel : ViewModelBase
         if (MotDePasseActuelErreur is not null || NouveauMotDePasseErreur is not null || ConfirmationNouveauMotDePasseErreur is not null) return;
 
         EstEnCoursChangementMotDePasse = true;
-        MessageMotDePasse = null;
+        MessageSuccesMotDePasse = null;
+        ErreurMotDePasse = null;
         try
         {
             await _serviceUtilisateurs.ChangerMonMotDePasseAsync(
                 new ChangerMotDePasseApiRequest(MotDePasseActuel, NouveauMotDePasse), CancellationToken.None);
-            MessageMotDePasse = "Mot de passe mis à jour.";
+            MessageSuccesMotDePasse = "Mot de passe mis à jour.";
             MotDePasseActuel = string.Empty;
             NouveauMotDePasse = string.Empty;
             ConfirmationNouveauMotDePasse = string.Empty;
         }
         catch (AppelApiEchoueException ex)
         {
-            MessageMotDePasse = ex.Message;
+            ErreurMotDePasse = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (DomainException ex)
         {
-            MessageMotDePasse = TraducteurErreurs.VersMessageHumain(ex);
+            ErreurMotDePasse = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            ErreurMotDePasse = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally
         {
@@ -121,7 +130,11 @@ public partial class ParametresSecuriteViewModel : ViewModelBase
         {
             ErreurPostesSynchronises = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (DomainException ex)
+        {
+            ErreurPostesSynchronises = ex.Message;
+        }
+        catch (Exception ex)
         {
             ErreurPostesSynchronises = TraducteurErreurs.VersMessageHumain(ex);
         }

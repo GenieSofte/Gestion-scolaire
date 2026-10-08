@@ -85,13 +85,27 @@ public class AssignerFraisViewModelTests
         }
     }
 
+    /// <summary>RAPPORT.md §74 : résout un montant suggéré pour la suggestion automatique
+    /// (SuggererMontantAsync) — par défaut aucune grille configurée (renvoie null), les tests
+    /// qui veulent une suggestion positionnent <see cref="MontantSuggere"/>.</summary>
+    private sealed class FakeGrilleTarifaireRepository : IGrilleTarifaireRepository
+    {
+        public decimal? MontantSuggere { get; set; }
+
+        public Task<IReadOnlyList<GrilleTarifaireApiDto>> ObtenirGrillesTarifairesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<GrilleTarifaireApiDto>>([]);
+        public Task<Guid> CreerGrilleTarifaireAsync(CreerGrilleTarifaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierGrilleTarifaireAsync(Guid grilleTarifaireId, ModifierGrilleTarifaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverGrilleTarifaireAsync(Guid grilleTarifaireId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<decimal?> ResoudreMontantSuggereAsync(Guid typeFraisId, Guid periodeFraisId, Guid classeId, CancellationToken ct) => Task.FromResult(MontantSuggere);
+    }
+
     private static readonly EleveApiDto Eleve = new(IdEleve, "NE-0001", "Aïcha", "Moussa", Guid.NewGuid(), true);
 
     [Fact]
     public async Task AjouterTypeAsync_cree_le_type_et_le_selectionne()
     {
         var types = new FakeTypeFraisRepository();
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [], [], types, new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [], [], types, new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), new FakeGrilleTarifaireRepository());
 
         vm.NouveauTypeNom = "Cantine";
         await vm.AjouterTypeCommand.ExecuteAsync(null);
@@ -109,7 +123,7 @@ public class AssignerFraisViewModelTests
     {
         var typeExistant = new TypeFraisApiDto(Guid.NewGuid(), "Cantine", null, true, true, null, false, null);
         var types = new FakeTypeFraisRepository();
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [typeExistant], [], types, new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [typeExistant], [], types, new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), new FakeGrilleTarifaireRepository());
 
         vm.NouveauTypeNom = "  cantine  ";
         await vm.AjouterTypeCommand.ExecuteAsync(null);
@@ -122,7 +136,7 @@ public class AssignerFraisViewModelTests
     public async Task AjouterTypeAsync_catche_DomainException()
     {
         var types = new FakeTypeFraisRepository { EchecCreation = new DomainException("Un type de frais nommé « Cantine » existe déjà.") };
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [], [], types, new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [], [], types, new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), new FakeGrilleTarifaireRepository());
 
         vm.NouveauTypeNom = "Cantine";
         await vm.AjouterTypeCommand.ExecuteAsync(null);
@@ -138,7 +152,7 @@ public class AssignerFraisViewModelTests
     {
         var type = new TypeFraisApiDto(Guid.NewGuid(), "Cantine", null, true, true, null, false, null);
         var types = new FakeTypeFraisRepository();
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [], types, new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [], types, new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), new FakeGrilleTarifaireRepository());
 
         vm.ArchiverTypeCommand.Execute(null);
         Assert.True(vm.DemandeConfirmationArchiverType);
@@ -155,7 +169,7 @@ public class AssignerFraisViewModelTests
     public void ArchiverTypeCommand_est_desactive_pour_un_type_systeme()
     {
         var typeSysteme = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, Systeme: true, EtablissementId: null);
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [typeSysteme], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [typeSysteme], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), new FakeGrilleTarifaireRepository());
 
         Assert.False(vm.ArchiverTypeCommand.CanExecute(null));
     }
@@ -165,7 +179,7 @@ public class AssignerFraisViewModelTests
     {
         var typeActif = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, false, null);
         var typeArchive = new TypeFraisApiDto(Guid.NewGuid(), "Ancien", null, true, true, null, false, null, EstArchive: true);
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [typeActif, typeArchive], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [typeActif, typeArchive], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), new FakeGrilleTarifaireRepository());
 
         Assert.Single(vm.TypesDisponibles);
         Assert.Equal(typeActif, vm.TypesDisponibles[0]);
@@ -176,7 +190,7 @@ public class AssignerFraisViewModelTests
     public async Task AjouterPeriodeAsync_derive_un_code_et_cree_la_periode()
     {
         var periodes = new FakePeriodeFraisRepository();
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [], [], new FakeTypeFraisRepository(), periodes, new FakeEcheancierRepository());
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [], [], new FakeTypeFraisRepository(), periodes, new FakeEcheancierRepository(), new FakeGrilleTarifaireRepository());
 
         vm.NouvellePeriodeLibelle = "Trimestre 1";
         await vm.AjouterPeriodeCommand.ExecuteAsync(null);
@@ -198,7 +212,7 @@ public class AssignerFraisViewModelTests
         // = null : l'utilisateur doit choisir l'élève dans la modale elle-même.
         var autreEleve = new EleveApiDto(Guid.NewGuid(), "NE-0002", "Boubacar", "Sani", Guid.NewGuid(), true);
         var vm = new AssignerFraisViewModel(
-            null, [Eleve, autreEleve], [], [], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+            null, [Eleve, autreEleve], [], [], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), new FakeGrilleTarifaireRepository());
 
         Assert.Null(vm.EleveSelectionne);
         Assert.Equal(2, vm.ElevesDisponibles.Count);
@@ -211,7 +225,7 @@ public class AssignerFraisViewModelTests
     {
         var echeanciers = new FakeEcheancierRepository();
         var vm = new AssignerFraisViewModel(
-            null, [Eleve], [], [], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers);
+            null, [Eleve], [], [], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, new FakeGrilleTarifaireRepository());
 
         await vm.AssignerCommand.ExecuteAsync(null);
 
@@ -225,7 +239,7 @@ public class AssignerFraisViewModelTests
         var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
         var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
         var echeanciers = new FakeEcheancierRepository();
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers);
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, new FakeGrilleTarifaireRepository());
 
         await vm.AssignerCommand.ExecuteAsync(null);
 
@@ -239,7 +253,7 @@ public class AssignerFraisViewModelTests
         var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
         var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
         var echeanciers = new FakeEcheancierRepository();
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers)
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, new FakeGrilleTarifaireRepository())
         {
             Montant = 60000m,
         };
@@ -262,7 +276,7 @@ public class AssignerFraisViewModelTests
         var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
         var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
         var echeanciers = new FakeEcheancierRepository();
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers)
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, new FakeGrilleTarifaireRepository())
         {
             Montant = 60000m,
             AppliquerReduction = true,
@@ -283,7 +297,7 @@ public class AssignerFraisViewModelTests
         var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
         var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
         var echeanciers = new FakeEcheancierRepository();
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers)
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, new FakeGrilleTarifaireRepository())
         {
             Montant = 60000m,
             AppliquerReduction = true,
@@ -302,7 +316,7 @@ public class AssignerFraisViewModelTests
         var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
         var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
         var echeanciers = new FakeEcheancierRepository();
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers)
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, new FakeGrilleTarifaireRepository())
         {
             Montant = 60000m,
             AppliquerReduction = true,
@@ -321,7 +335,7 @@ public class AssignerFraisViewModelTests
     [Fact]
     public void OnAppliquerReductionChanged_decocher_efface_les_champs_de_reduction()
     {
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository())
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), new FakeGrilleTarifaireRepository())
         {
             AppliquerReduction = true,
             MontantReduction = 15000m,
@@ -340,7 +354,7 @@ public class AssignerFraisViewModelTests
         var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
         var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
         var echeanciers = new FakeEcheancierRepository { Echec = new DomainException("Le montant total ne peut pas dépasser 9 999 999 999,99.") };
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers)
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, new FakeGrilleTarifaireRepository())
         {
             Montant = 60000m,
         };
@@ -356,7 +370,7 @@ public class AssignerFraisViewModelTests
         var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
         var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
         var echeanciers = new FakeEcheancierRepository();
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers)
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, new FakeGrilleTarifaireRepository())
         {
             Montant = 10_000_000_000m,
         };
@@ -370,7 +384,7 @@ public class AssignerFraisViewModelTests
     [Fact]
     public void AssignerCommand_est_desactive_pendant_lajout_dun_type_ou_dune_periode()
     {
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), new FakeGrilleTarifaireRepository());
 
         vm.EstEnCoursAjoutType = true;
         Assert.False(vm.AssignerCommand.CanExecute(null));
@@ -391,7 +405,7 @@ public class AssignerFraisViewModelTests
         var inscription = new InscriptionApiDto(Guid.NewGuid(), IdEleve, Guid.NewGuid(), Guid.NewGuid(), TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive);
         var autreEleve = new EleveApiDto(Guid.NewGuid(), "NE-0002", "Boubacar", "Sani", Guid.NewGuid(), true);
         var vm = new AssignerFraisViewModel(
-            null, [Eleve, autreEleve], [inscription], [], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository());
+            null, [Eleve, autreEleve], [inscription], [], [], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), new FakeGrilleTarifaireRepository());
 
         vm.EleveSelectionne = autreEleve;
         Assert.Equal("Cet élève n'a aucune inscription enregistrée — vérifiez qu'il s'agit bien de l'élève concerné avant de continuer.", vm.AvertissementEleveNonInscrit);
@@ -400,13 +414,60 @@ public class AssignerFraisViewModelTests
         Assert.Null(vm.AvertissementEleveNonInscrit);
     }
 
+    private static async Task AttendreAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 100 && !condition(); i++) await Task.Delay(10);
+    }
+
+    /// <summary>RAPPORT.md §74 : le montant se pré-remplit automatiquement depuis la grille
+    /// tarifaire résolue pour la classe de l'élève — toujours modifiable, jamais bloquant.</summary>
+    [Fact]
+    public async Task Montant_se_suggere_automatiquement_quand_une_grille_tarifaire_sapplique()
+    {
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var inscription = new InscriptionApiDto(Guid.NewGuid(), IdEleve, Guid.NewGuid(), Guid.NewGuid(), TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive);
+        var grilles = new FakeGrilleTarifaireRepository { MontantSuggere = 150000m };
+        var vm = new AssignerFraisViewModel(
+            Eleve, [Eleve], [inscription], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), grilles);
+
+        await AttendreAsync(() => vm.Montant is not null);
+
+        Assert.Equal(150000m, vm.Montant);
+        Assert.True(vm.MontantEstSuggere);
+        Assert.NotNull(vm.TexteAideMontant);
+    }
+
+    /// <summary>Une fois modifié à la main, le montant ne doit plus jamais être écrasé par une
+    /// suggestion ultérieure (même changer le type/la période ne doit rien écraser).</summary>
+    [Fact]
+    public async Task Montant_modifie_manuellement_nest_plus_jamais_ecrase_par_une_suggestion()
+    {
+        var type1 = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var type2 = new TypeFraisApiDto(Guid.NewGuid(), "Cantine", null, true, true, null, true, null);
+        var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var inscription = new InscriptionApiDto(Guid.NewGuid(), IdEleve, Guid.NewGuid(), Guid.NewGuid(), TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive);
+        var grilles = new FakeGrilleTarifaireRepository { MontantSuggere = 150000m };
+        var vm = new AssignerFraisViewModel(
+            Eleve, [Eleve], [inscription], [type1, type2], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), grilles);
+        await AttendreAsync(() => vm.Montant is not null);
+
+        vm.Montant = 5000m;
+        grilles.MontantSuggere = 200000m;
+        vm.TypeSelectionne = type2;
+        await Task.Delay(20);
+
+        Assert.Equal(5000m, vm.Montant);
+        Assert.False(vm.MontantEstSuggere);
+    }
+
     [Fact]
     public async Task AssignerAsync_nest_pas_bloque_par_lavertissement_de_non_inscription()
     {
         var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
         var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
         var echeanciers = new FakeEcheancierRepository();
-        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers)
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, new FakeGrilleTarifaireRepository())
         {
             Montant = 60000m,
         };

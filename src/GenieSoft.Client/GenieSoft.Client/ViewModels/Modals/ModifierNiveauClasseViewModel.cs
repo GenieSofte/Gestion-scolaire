@@ -65,7 +65,7 @@ public sealed partial class ModifierNiveauClasseViewModel : ModalViewModelBase<b
         {
             MessageErreur = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
         }

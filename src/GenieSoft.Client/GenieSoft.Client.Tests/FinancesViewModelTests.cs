@@ -81,6 +81,17 @@ public class FinancesViewModelTests
         public Task ArchiverPeriodeFraisAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
     }
 
+    /// <summary>RAPPORT.md §74 : non exercée par les tests de ce fichier (aucun n'ouvre la
+    /// modale "Assigner des frais"), seule consommatrice de cette dépendance.</summary>
+    private sealed class FakeGrilleTarifaireRepository : IGrilleTarifaireRepository
+    {
+        public Task<IReadOnlyList<GrilleTarifaireApiDto>> ObtenirGrillesTarifairesAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<Guid> CreerGrilleTarifaireAsync(CreerGrilleTarifaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierGrilleTarifaireAsync(Guid grilleTarifaireId, ModifierGrilleTarifaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverGrilleTarifaireAsync(Guid grilleTarifaireId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<decimal?> ResoudreMontantSuggereAsync(Guid typeFraisId, Guid periodeFraisId, Guid classeId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
     private sealed class FakeModePaiementRepository : IModePaiementRepository
     {
         public Task<IReadOnlyList<ModePaiementApiDto>> ObtenirModesPaiementAsync(CancellationToken ct)
@@ -130,7 +141,7 @@ public class FinancesViewModelTests
         SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
         var vm = new FinancesViewModel(
             new FakeEleveRepository(), new FakeClasseRepository(), new FakeInscriptionRepository(), new FakeTypeFraisRepository(),
-            new FakePeriodeFraisRepository(), new FakeModePaiementRepository(), echeanciers, new FakePaiementRepository(), recus ?? new FakeRecuRepository(),
+            new FakePeriodeFraisRepository(), new FakeGrilleTarifaireRepository(), new FakeModePaiementRepository(), echeanciers, new FakePaiementRepository(), recus ?? new FakeRecuRepository(),
             new FakeCategorieDepenseRepository(), new FakeDepenseRepository());
 
         for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
@@ -234,7 +245,7 @@ public class FinancesViewModelTests
             SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
             var vm = new FinancesViewModel(
                 new FakeEleveRepository { Eleves = eleves }, new FakeClasseRepository(), new FakeInscriptionRepository(), new FakeTypeFraisRepository(),
-                new FakePeriodeFraisRepository(), new FakeModePaiementRepository(), echeanciers, new FakePaiementRepository(), new FakeRecuRepository(),
+                new FakePeriodeFraisRepository(), new FakeGrilleTarifaireRepository(), new FakeModePaiementRepository(), echeanciers, new FakePaiementRepository(), new FakeRecuRepository(),
                 new FakeCategorieDepenseRepository(), new FakeDepenseRepository());
             for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
 
@@ -385,7 +396,7 @@ public class FinancesViewModelTests
             SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
             var vm = new FinancesViewModel(
                 new FakeEleveRepository(), new FakeClasseRepository(), new FakeInscriptionRepository(), new FakeTypeFraisRepository(),
-                new FakePeriodeFraisRepository(), new FakeModePaiementRepository(), echeanciers, new FakePaiementRepository(), new FakeRecuRepository(),
+                new FakePeriodeFraisRepository(), new FakeGrilleTarifaireRepository(), new FakeModePaiementRepository(), echeanciers, new FakePaiementRepository(), new FakeRecuRepository(),
                 new FakeCategorieDepenseRepository { Categories = [new CategorieDepenseApiDto(idCategorie, "Eau", false, IdEtablissement)] },
                 new FakeDepenseRepository { Depenses = [new DepenseApiDto(Guid.NewGuid(), idCategorie, IdModePaiement, 15000, DateTime.Today, "SONABEL", "FAC-1", null, null, null, false, null)] });
             for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);

@@ -25,18 +25,22 @@ public sealed class ServiceGrillesTarifairesLocal : IGrilleTarifaireRepository
         var grilles = await new LocalGrilleTarifaireRepository(contexte).ObtenirToutesAsync(etablissementId, ct);
         var typesFrais = await new LocalTypeFraisRepository(contexte).ObtenirTousAsync(etablissementId, ct);
         var periodesFrais = await new LocalPeriodeFraisRepository(contexte).ObtenirTousAsync(etablissementId, ct);
+        var niveauxClasses = await new LocalNiveauClasseRepository(contexte).ObtenirTousAsync(etablissementId, ct);
 
         var typesFraisParId = typesFrais.ToDictionary(t => t.Id, t => t.Nom);
         var periodesFraisParId = periodesFrais.ToDictionary(p => p.Id, p => p.Libelle);
+        var niveauxClassesParId = niveauxClasses.ToDictionary(n => n.Id, n => n.Nom);
 
         return grilles.Select(g => new GrilleTarifaireApiDto(
             g.Id, g.TypeFraisId, typesFraisParId.GetValueOrDefault(g.TypeFraisId, "?"),
             g.PeriodeFraisId, periodesFraisParId.GetValueOrDefault(g.PeriodeFraisId, "?"),
-            (SecteurApi)g.Secteur, (TypeEnseignementApi)g.TypeEnseignement, g.Montant)).ToList();
+            (SecteurApi)g.Secteur, (TypeEnseignementApi)g.TypeEnseignement, g.Montant,
+            g.NiveauClasseId, g.NiveauClasseId is { } id ? niveauxClassesParId.GetValueOrDefault(id, "?") : null)).ToList();
     }
 
     /// <summary>Refuse désormais un type/période de frais archivé (2026-10-06, audit dédié) — même
-    /// garde-fou que CreerGrilleTarifaireHandler côté serveur.</summary>
+    /// garde-fou que CreerGrilleTarifaireHandler côté serveur. Niveau de classe optionnel
+    /// (RAPPORT.md §74) : null = tarif générique, comme avant ce chantier.</summary>
     public async Task<Guid> CreerGrilleTarifaireAsync(CreerGrilleTarifaireApiRequest requete, CancellationToken ct)
     {
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
@@ -53,19 +57,54 @@ public sealed class ServiceGrillesTarifairesLocal : IGrilleTarifaireRepository
         if (periodeFrais is not null && periodeFrais.EstSupprime)
             throw new DomainException($"« {periodeFrais.Libelle} » a été archivée et ne peut plus être utilisée.");
 
+        if (requete.NiveauClasseId is { } niveauClasseId)
+        {
+            var niveauClasse = await new LocalNiveauClasseRepository(contexte).ObtenirParIdAsync(niveauClasseId, etablissementId, ct);
+            if (niveauClasse is null)
+                throw new DomainException("Le niveau de classe sélectionné est introuvable.");
+        }
+
         var repository = new LocalGrilleTarifaireRepository(contexte);
 
         var existante = await repository.ObtenirParCombinaisonAsync(
-            etablissementId, requete.TypeFraisId, requete.PeriodeFraisId, secteur, typeEnseignement, ct);
+            etablissementId, requete.TypeFraisId, requete.PeriodeFraisId, secteur, typeEnseignement, requete.NiveauClasseId, ct);
         if (existante is not null)
-            throw new DomainException("Une grille tarifaire existe déjà pour cette combinaison de type de frais, période, secteur et type d'enseignement.");
+            throw new DomainException("Une grille tarifaire existe déjà pour cette combinaison de type de frais, période, secteur, type d'enseignement et niveau.");
 
-        var grille = new GrilleTarifaire(etablissementId, requete.TypeFraisId, requete.PeriodeFraisId, secteur, typeEnseignement, requete.Montant);
+        var grille = new GrilleTarifaire(
+            etablissementId, requete.TypeFraisId, requete.PeriodeFraisId, secteur, typeEnseignement, requete.Montant, requete.NiveauClasseId);
 
         repository.Ajouter(grille);
         await contexte.SaveChangesAsync(ct);
 
         return grille.Id;
+    }
+
+    /// <summary>Résolution locale (RAPPORT.md §74) : priorité à la grille du niveau de la classe
+    /// de l'élève, repli sur la grille générique de la même combinaison secteur × type
+    /// d'enseignement. Jamais d'exception pour "rien trouvé" — l'assignation de frais reste
+    /// possible en saisie manuelle.</summary>
+    public async Task<decimal?> ResoudreMontantSuggereAsync(Guid typeFraisId, Guid periodeFraisId, Guid classeId, CancellationToken ct)
+    {
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+
+        var classe = await new LocalClasseRepository(contexte).ObtenirParIdAsync(classeId, etablissementId, ct);
+        if (classe is null) return null;
+
+        var etablissement = await new LocalEtablissementRepository(contexte).ObtenirParIdAsync(etablissementId, ct);
+        if (etablissement is null) return null;
+
+        var repository = new LocalGrilleTarifaireRepository(contexte);
+
+        var specifique = await repository.ObtenirParCombinaisonAsync(
+            etablissementId, typeFraisId, periodeFraisId, etablissement.Secteur, classe.TypeEnseignement, classe.NiveauClasseId, ct);
+        if (specifique is not null) return specifique.Montant;
+
+        var generique = await repository.ObtenirParCombinaisonAsync(
+            etablissementId, typeFraisId, periodeFraisId, etablissement.Secteur, classe.TypeEnseignement, null, ct);
+        return generique?.Montant;
     }
 
     public async Task ModifierGrilleTarifaireAsync(Guid grilleTarifaireId, ModifierGrilleTarifaireApiRequest requete, CancellationToken ct)

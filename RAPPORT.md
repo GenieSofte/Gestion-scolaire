@@ -6224,3 +6224,120 @@ d'affichage (en premier dans la liste) reste indépendant de l'ordre de stockage
 `Client.Tests` 829/831 (1 échec préexistant sans rapport, `GalerieTokensTests`, déjà documenté au
 §70 ; 1 ignoré, inchangé). Aucune régression.
 
+## 74. Grille tarifaire par niveau de classe, module Frais de scolarité (2026-10-08)
+
+**Demande** : la grille tarifaire (montants dus par type de frais/période) était la même pour tous
+les élèves d'un établissement, sans distinction de niveau de classe (un élève de Terminale et un
+élève de CP payaient le même montant suggéré) — ajouter la dimension « niveau de classe » à la grille
+et proposer un montant suggéré résolu automatiquement lors de l'assignation d'un frais à un élève.
+
+**Décision** : ajouter `NiveauClasseId` (nullable, une ligne sans niveau reste une règle « tous
+niveaux », rétrocompatible avec les grilles existantes) sur `GrilleTarifaireLigne`, plutôt que de
+dupliquer une grille entière par niveau. La résolution du montant suggéré (`ResoudreMontantSuggereAsync`)
+cherche d'abord une ligne qui correspond exactement au niveau de l'élève, puis retombe sur la ligne
+« tous niveaux » si aucune règle spécifique n'existe — l'utilisateur garde la possibilité de surcharger
+le montant suggéré à la main, la suggestion n'étant jamais bloquante.
+
+**Construit** :
+- Domaine/Application : `GrilleTarifaireLigne` (+ `NiveauClasseId`/`NiveauNom`), `CreerGrilleTarifaireCommand`/
+  `Handler`/`Validator`, `GrilleTarifaireDto`, `ObtenirGrillesTarifairesHandler` — prise en charge du
+  niveau de classe de bout en bout (commande de création, requête de lecture, validation).
+- Api : `GrillesTarifairesController` — expose le niveau de classe sur les routes existantes.
+- Client : `ServiceGrillesTarifaires`/`ServiceGrillesTarifairesLocal`/`LocalGrilleTarifaireRepository`
+  — nouvelle méthode `ResoudreMontantSuggereAsync` sur `IGrilleTarifaireRepository`, implémentée
+  côté SQLite local (cohérent avec l'architecture hors-ligne, aucun appel réseau nécessaire pour
+  suggérer un montant) ; `ModifierGrilleTarifaireViewModel`, `ParametresFraisViewModel`,
+  `AssignerFraisViewModel`, `FinancesViewModel` — consomment la résolution et affichent le niveau.
+- Migration EF `AjoutNiveauClasseSurGrilleTarifaire` + bridge SQLite : ajout de
+  `GenieSoftLocalDbContext.MarquerAjoutNiveauClasseSurGrilleTarifaireSiDejaPresente` — un très vieux
+  fichier SQLite jamais migré, en train d'être rattrapé, voit sa table `grille_tarifaire` recréée par
+  `MigrationsLocales` avec le modèle EF **actuel** (donc déjà avec `niveau_classe_id` et le nouvel
+  index) avant que la migration `AjoutNiveauClasseSurGrilleTarifaire` ne s'exécute à son tour et
+  cherche à renommer l'ancien index — corrigé en marquant cette migration comme déjà appliquée
+  (sans rejouer son DDL) dès que la colonne est détectée présente via `pragma_table_info`, exactement
+  sur le même principe que `MarquerInitialCreateCommeDejaAppliquee`.
+
+**Tests** : `Domain.Tests` 660/660, `Application.Tests` 422/422, `Client.Data.Tests` 186/186 (bug de
+migration SQLite ci-dessus détecté puis corrigé via ces tests), `Api.Tests` 76/76 (isolé, contention
+Testcontainers constatée puis écartée en relançant seul). `Client.Tests` partagé avec le §75, voir
+ce paragraphe.
+
+## 75. Audit équipe pluridisciplinaire — écran Compte et sécurité, module Paramètres (2026-10-08)
+
+**Demande** : même traitement d'audit que le §73, appliqué à l'onglet « Compte et sécurité » —
+citer tout ce qui n'est pas dynamique/fonctionnel, puis recommandation et implémentation complète
+(validation, erreurs personnalisées, messages différenciés, responsive), en respectant l'architecture
+hors-ligne. Retours complémentaires : aérer certains textes/boutons mal placés, messages d'erreur non
+techniques.
+
+**Constat de l'audit** : changement de mot de passe sans catch de `DomainException` (un refus métier,
+par ex. mot de passe actuel incorrect, remontait tel quel ou passait par le message technique brut),
+message succès/échec unique non différencié visuellement, aucun champ marqué obligatoire, liste des
+postes synchronisés sans état vide géré (`ItemsControl` simplement absent visuellement si la liste
+est vide, sans explication pour l'utilisateur).
+
+**Décision** : appliquer la chaîne de catch déjà établie ailleurs dans l'application
+(`AppelApiEchoueException` → `DomainException` → `Exception` générique via `TraducteurErreurs`) plutôt
+que d'inventer un nouveau mécanisme, pour rester cohérent avec le reste du code. État vide traité avec
+le contrôle `controls:EmptyState` déjà existant (même patron que `EnseignantsFicheView`).
+
+**Construit** :
+- `ParametresSecuriteViewModel.cs` : `MessageMotDePasse` scindé en `MessageSuccesMotDePasse`/
+  `ErreurMotDePasse` ; catch `DomainException` ajouté avant le catch générique ; même traitement sur
+  le chargement des postes synchronisés.
+- `ParametresView.axaml` : 3 champs mot de passe marqués `IsRequired`, messages succès (`SuccessBrush`)/
+  échec (`DangerBrush`) différenciés, `controls:EmptyState` ajouté sur la liste des postes synchronisés
+  quand elle est vide.
+
+**Tests** : `ParametresSecuriteViewModelTests` 6/6 (nouveau test sur le refus de mot de passe
+incorrect). Suite complète `Client.Tests` partagée avec le §74 et le §76 : 834/836 (1 échec préexistant
+sans rapport, `GalerieTokensTests`, déjà documenté au §70 ; 1 ignoré). Aucune régression.
+
+## 76. Audit équipe pluridisciplinaire — écran Académique, module Paramètres (2026-10-08)
+
+**Demande** : même traitement d'audit que les §73/§75, appliqué à l'onglet « Académique » — citer
+tout ce qui n'est pas dynamique/fonctionnel, puis recommandation et implémentation complète. Retours
+complémentaires : textes/boutons mal aérés et mal placés, messages d'erreur non techniques, **champs
+débordés et mélangés — en particulier les champs de date — à organiser et positionner très
+rigoureusement**, et ajout d'un cycle « Jardin d'enfants » avant Primaire (déjà fait au §73 pour
+l'écran Identité, manquant ici).
+
+**Constat de l'audit** : 6 formulaires (année scolaire, trimestre, niveau scolaire, type d'évaluation,
+filière/type de filière, statuts élève/enseignant) sans validation par champ ni messages différenciés ;
+2 écrans et 2 modales (« Modifier l'année scolaire », « Modifier le trimestre ») avec 2 `DatePicker`
+côte à côte dans un conteneur trop étroit (carte Paramètres à moitié largeur, ou modale `ModalW`) —
+chaque `DatePicker` réclamant ~270px pour ses 3 roues jour/mois/année, ils se tronquaient ou se
+chevauchaient ; 2 catch morts (`DbUpdateException`, inatteignable côté client HTTP) ; aucun cycle
+« Jardin d'enfants » sur les niveaux scolaires, contrairement à l'écran Identité.
+
+**Décision** : pour les dates, reprendre le correctif déjà éprouvé sur `StageView.axaml` — empiler
+les 2 `controls:Field` verticalement plutôt que d'utiliser l'attache responsive `form-grid` (pensée
+pour des formulaires larges multi-colonnes, pas pour des mini-formulaires déjà étroits). Pour le
+cycle manquant, dupliquer le patron des 3 cycles existants (section, propriété calculée, commande,
+bouton radio) en plaçant « Jardin d'enfants » en première position, comme sur l'écran Identité ;
+valeur par défaut du formulaire « Nouveau niveau » changée de Collège à Primaire (plus cohérent
+pour un nouvel établissement qui commence sa saisie par les petites classes).
+
+**Construit** :
+- `ParametresAcademiqueViewModel.cs` : validation par champ et messages succès/échec différenciés sur
+  les 6 formulaires (année scolaire, trimestre, niveau scolaire, type d'évaluation, filière, type de
+  filière, statuts élève/enseignant) ; `NiveauxPrescolaire` (nouvelle propriété calculée) ; retrait des
+  2 catch morts `DbUpdateException` ; chaîne de catch harmonisée (`AppelApiEchoueException` →
+  `DomainException` → `Exception` générique) sur toutes les méthodes `Ajouter*Async`/`Charger*Async`.
+- `ParametresView.axaml` : section « Jardin d'enfants » ajoutée en premier sur les niveaux scolaires ;
+  2 `DatePicker` (année scolaire, trimestre) empilés au lieu de côte à côte ; formulaires restructurés
+  en colonne unique avec bouton aligné en bas de la carte (`VerticalAlignment="Bottom"`, patron déjà
+  utilisé sur `PresencesView`) ; messages succès (`SuccessBrush`)/échec (`DangerBrush`) différenciés
+  partout.
+- `ModifierAnneeScolaireView.axaml` / `ModifierPeriodeNotationView.axaml` : mêmes 2 `DatePicker`
+  empilés qu'au-dessus, dans les modales.
+- `ModifierAnneeScolaireViewModel.cs` / `ModifierNiveauClasseViewModel.cs` / `ModifierFiliereViewModel.cs`
+  / `ModifierPeriodeNotationViewModel.cs` / `ModifierTypeEvaluationViewModel.cs` : catch générique
+  déjà filtré (`HttpRequestException`/`TaskCanceledException`) élargi en catch non filtré, pour ne
+  plus avaler silencieusement une `DomainException`.
+
+**Tests** : `ParametresAcademiqueViewModelTests` mis à jour (8 assertions migrées vers les nouvelles
+propriétés d'erreur/succès par champ) + nouveau test sur l'ajout d'un niveau en cycle Préscolaire.
+Suite complète `Client.Tests` : 834 réussis, 1 échec préexistant sans rapport (`GalerieTokensTests`,
+déjà documenté au §70), 1 ignoré, total 836. Aucune régression.
+

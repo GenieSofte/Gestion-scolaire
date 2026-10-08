@@ -12,10 +12,10 @@ public sealed class LocalGrilleTarifaireRepository : IGrilleTarifaireRepository
 
     public LocalGrilleTarifaireRepository(GenieSoftLocalDbContext contexte) => _contexte = contexte;
 
-    public Task<GrilleTarifaire?> ObtenirParCombinaisonAsync(Guid etablissementId, Guid typeFraisId, Guid periodeFraisId, Secteur secteur, TypeEnseignement typeEnseignement, CancellationToken ct) =>
+    public Task<GrilleTarifaire?> ObtenirParCombinaisonAsync(Guid etablissementId, Guid typeFraisId, Guid periodeFraisId, Secteur secteur, TypeEnseignement typeEnseignement, Guid? niveauClasseId, CancellationToken ct) =>
         _contexte.GrillesTarifaires.SingleOrDefaultAsync(g =>
             g.EtablissementId == etablissementId && g.TypeFraisId == typeFraisId && g.PeriodeFraisId == periodeFraisId &&
-            g.Secteur == secteur && g.TypeEnseignement == typeEnseignement && !g.EstSupprime, ct);
+            g.Secteur == secteur && g.TypeEnseignement == typeEnseignement && g.NiveauClasseId == niveauClasseId && !g.EstSupprime, ct);
 
     public Task<GrilleTarifaire?> ObtenirParIdAsync(Guid id, Guid etablissementId, CancellationToken ct) =>
         _contexte.GrillesTarifaires.SingleOrDefaultAsync(g => g.Id == id && g.EtablissementId == etablissementId && !g.EstSupprime, ct);

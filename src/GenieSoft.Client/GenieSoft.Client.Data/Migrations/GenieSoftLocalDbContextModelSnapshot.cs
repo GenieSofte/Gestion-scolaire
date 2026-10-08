@@ -2242,6 +2242,10 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("decimal(12,2)")
                         .HasColumnName("montant");
 
+                    b.Property<Guid?>("NiveauClasseId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("niveau_classe_id");
+
                     b.Property<Guid>("PeriodeFraisId")
                         .HasColumnType("TEXT")
                         .HasColumnName("periode_frais_id");
@@ -2272,11 +2276,13 @@ namespace GenieSoft.Client.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("NiveauClasseId");
+
                     b.HasIndex("PeriodeFraisId");
 
                     b.HasIndex("TypeFraisId");
 
-                    b.HasIndex("EtablissementId", "TypeFraisId", "PeriodeFraisId", "Secteur", "TypeEnseignement")
+                    b.HasIndex("EtablissementId", "TypeFraisId", "PeriodeFraisId", "Secteur", "TypeEnseignement", "NiveauClasseId")
                         .IsUnique()
                         .HasFilter("est_supprime = false");
 
@@ -9948,6 +9954,11 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasForeignKey("EtablissementId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GenieSoft.Domain.Entities.NiveauClasse", null)
+                        .WithMany()
+                        .HasForeignKey("NiveauClasseId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GenieSoft.Domain.Entities.PeriodeFrais", null)
                         .WithMany()

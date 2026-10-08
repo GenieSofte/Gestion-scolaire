@@ -12,5 +12,6 @@ public sealed class CreerGrilleTarifaireValidator : AbstractValidator<CreerGrill
         RuleFor(x => x.Secteur).IsInEnum();
         RuleFor(x => x.TypeEnseignement).IsInEnum();
         RuleFor(x => x.Montant).GreaterThan(0);
+        RuleFor(x => x.NiveauClasseId).NotEqual(Guid.Empty).When(x => x.NiveauClasseId.HasValue);
     }
 }

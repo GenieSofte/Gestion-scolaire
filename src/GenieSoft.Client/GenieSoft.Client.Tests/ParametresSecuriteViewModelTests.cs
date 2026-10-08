@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Parametres;
+using GenieSoft.Domain.Exceptions;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
@@ -80,9 +81,32 @@ public class ParametresSecuriteViewModelTests
         await vm.ChangerMotDePasseCommand.ExecuteAsync(null);
 
         Assert.NotNull(utilisateurs.DerniereDemande);
-        Assert.Equal("Mot de passe mis à jour.", vm.MessageMotDePasse);
+        Assert.Equal("Mot de passe mis à jour.", vm.MessageSuccesMotDePasse);
+        Assert.Null(vm.ErreurMotDePasse);
         Assert.Equal(string.Empty, vm.MotDePasseActuel);
         Assert.Equal(string.Empty, vm.NouveauMotDePasse);
+    }
+
+    /// <summary>RAPPORT.md §75 : l'implémentation réellement branchée en DI
+    /// (ServiceUtilisateursLocal) lève une DomainException quand le mot de
+    /// passe actuel est incorrect — avant ce correctif, aucun catch de
+    /// ChangerMotDePasseAsync ne l'interceptait et l'utilisateur ne voyait
+    /// strictement aucun message.</summary>
+    [Fact]
+    public async Task ChangerMotDePasseAsync_affiche_le_message_si_le_mot_de_passe_actuel_est_incorrect()
+    {
+        var (vm, utilisateurs) = CreerViewModel();
+        await AttendreAsync(() => true);
+        utilisateurs.Echec = new DomainException("Le mot de passe actuel est incorrect.");
+        vm.MotDePasseActuel = "mauvais-mdp";
+        vm.NouveauMotDePasse = "NouveauMotDePasseSolide123!";
+        vm.ConfirmationNouveauMotDePasse = "NouveauMotDePasseSolide123!";
+
+        await vm.ChangerMotDePasseCommand.ExecuteAsync(null);
+
+        Assert.Equal("Le mot de passe actuel est incorrect.", vm.ErreurMotDePasse);
+        Assert.Null(vm.MessageSuccesMotDePasse);
+        Assert.False(vm.EstEnCoursChangementMotDePasse);
     }
 
     [Fact]
