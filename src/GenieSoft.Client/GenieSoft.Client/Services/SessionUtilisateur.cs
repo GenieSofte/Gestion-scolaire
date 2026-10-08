@@ -20,6 +20,12 @@ public static class SessionUtilisateur
     /// <summary>Nom complet de l'utilisateur connecté.</summary>
     public static string? NomComplet { get; private set; }
 
+    /// <summary>Nom du rôle principal de l'utilisateur connecté (ex. "Secrétariat"),
+    /// ou null s'il n'a aucun rôle attribué — affiché dans le badge du pied de
+    /// sidebar (Controls/AppShell). Jamais un code technique de permission :
+    /// voir AuthentifierUtilisateurResult.RoleNom côté Api.</summary>
+    public static string? RoleAffiche { get; private set; }
+
     /// <summary>Codes de permission accordés à l'utilisateur connecté.</summary>
     public static IReadOnlyList<string> Permissions { get; private set; } = [];
 
@@ -33,13 +39,14 @@ public static class SessionUtilisateur
     public static bool DoitChangerMotDePasse { get; private set; }
 
     /// <summary>Enregistre la session après une connexion réussie.</summary>
-    public static void Ouvrir(string? jeton, Guid utilisateurId, string nomComplet, IReadOnlyList<string> permissions, bool doitChangerMotDePasse = false)
+    public static void Ouvrir(string? jeton, Guid utilisateurId, string nomComplet, IReadOnlyList<string> permissions, bool doitChangerMotDePasse = false, string? roleAffiche = null)
     {
         Jeton = jeton;
         UtilisateurId = utilisateurId;
         NomComplet = nomComplet;
         Permissions = permissions;
         DoitChangerMotDePasse = doitChangerMotDePasse;
+        RoleAffiche = roleAffiche;
     }
 
     /// <summary>Efface la session (déconnexion).</summary>
@@ -50,5 +57,6 @@ public static class SessionUtilisateur
         NomComplet = null;
         Permissions = [];
         DoitChangerMotDePasse = false;
+        RoleAffiche = null;
     }
 }

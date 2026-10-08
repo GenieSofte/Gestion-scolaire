@@ -6493,3 +6493,92 @@ Validé indirectement par la même suite de tests que ci-dessus : `AppShellSyncF
 gabarit complet d'`AppShell` (donc le panneau sidebar recoloré et son `Border.Resources`) sans
 erreur.
 
+## 79. Audit équipe pluridisciplinaire — badge utilisateur, pied de sidebar (2026-10-08)
+
+**Demande** : auditer le badge en bas de la sidebar (nom/profil + menu "Mon profil" / "Changer
+d'établissement" / "Thème sombre" / "Se déconnecter") et le rendre entièrement dynamique/fonctionnel,
+avec la même rigueur que les chantiers précédents (validation, erreurs personnalisées, messages
+différenciés succès/échec, hors-ligne, responsive, UI/UX moderne). L'utilisateur soupçonnait déjà
+"Changer d'établissement" d'être à supprimer.
+
+**Audit (avant correctif)** : les 4 options du menu étaient du pur habillage. Nom ("Halima Garba"),
+rôle ("Secrétariat") et initiales ("HG") figés en dur dans le XAML, sans rapport avec qui est
+réellement connecté. Aucun des 4 boutons n'avait de `Command` — y compris "Se déconnecter", qui ne
+faisait donc littéralement rien au clic. "Changer d'établissement" n'avait aucune contrepartie dans
+l'architecture (`ServiceEtablissement`/`ServiceSessionPersistante` : un poste = un seul
+établissement, fixé à l'Amorçage) — rien à réparer, seulement à supprimer. "Thème sombre" était
+inerte avec un commentaire expliquant qu'aucun mécanisme de bascule n'existait "ailleurs dans le
+projet" — faux en réalité : `ParametresApparenceViewModel` (onglet Paramètres > Apparence) a un
+sélecteur de thème clair/sombre/système RÉELLEMENT fonctionnel depuis le 2026-09-21, ce commentaire
+avait simplement été écrit sans le retrouver. "Mon profil" n'avait aucun écran "Profil" vers lequel
+naviguer dans tout le projet.
+
+**Décision de l'équipe** :
+- **Nom/rôle/initiales** : lus sur `SessionUtilisateur` (déjà alimentée à la connexion), jamais
+  recalculés côté serveur à la demande. Le rôle n'était pas dans la réponse de connexion : ajouté
+  (`AuthentifierUtilisateurResult.RoleNom`, même motif que `UtilisateurResumeDto.RoleNom` ajouté le
+  2026-10-07 pour l'écran Utilisateurs — rôle principal marqué `RolePrincipal` sinon le premier
+  attribué, résolu via `IRoleRepository`). `SessionUtilisateur.RoleAffiche` reprend le même libellé
+  "Aucun rôle" que `UtilisateurLigne.RoleAffiche` (Utilisateurs) pour un compte sans rôle. Masqué
+  (pas vide) sur les écrans de démonstration hors session.
+- **"Changer d'établissement"** : supprimé — confirmé par l'audit, et par l'intuition de
+  l'utilisateur, qu'aucune notion de multi-établissement n'existe dans l'architecture actuelle.
+- **"Thème sombre"** : transformé en bascule rapide clair/sombre (icône Lune/Soleil +
+  `ToggleSwitch` miroir, libellé qui annonce toujours l'ACTION du clic — "Thème sombre"/"Thème
+  clair" — jamais seulement l'état). La logique réelle (appliquer `RequestedThemeVariant`, persister
+  dans `preferences.json`) a été EXTRAITE de `ParametresApparenceViewModel` vers un nouveau service
+  statique `ServiceTheme` (même esprit que `SessionUtilisateur`/`EtatSynchronisation`), pour que le
+  badge et l'onglet complet Paramètres > Apparence partagent une seule source de vérité au lieu de
+  dupliquer la logique. La bascule force toujours une valeur explicite ("light"/"dark", jamais
+  "system") même si le thème actuel suivait le système — même patron que l'éclairage nocturne de
+  Windows, qui outrepasse explicitement l'automatique plutôt que de simplement le couper.
+- **"Mon profil"** : navigue vers Paramètres, onglet "Compte et sécurité" directement (nouveau
+  `ContexteParametres.OngletInitial`, même patron que `ContextePremiereConnexion`) — aucun écran
+  "Profil" séparé créé : cet onglet porte déjà l'identité/la sécurité du compte connecté, un doublon
+  aurait été une régression UX (deux écrans pour la même chose).
+- **"Se déconnecter"** : câblé pour de vrai — confirmation obligatoire (`ServiceModal.ConfirmerAsync`,
+  `destructif: true`, même patron que les bascules actif/inactif d'Élèves/Utilisateurs), puis vide la
+  session (RAM via `SessionUtilisateur.Fermer()`, cache disque via `ServiceSessionPersistante.
+  Effacer()`) et arrête la synchronisation en tâche de fond (`ServiceSynchronisationArrierePlan.
+  Arreter()`, résolu via le même conteneur DI que "Synchroniser maintenant", §78) avant de naviguer
+  vers Connexion. Aucun appel réseau : le jeton JWT expire de lui-même côté serveur, rien à révoquer
+  explicitement — respecte le mode hors-ligne (une déconnexion reste possible sans réseau).
+
+**Construit** :
+- `src/GenieSoft.Application/Utilisateurs/Commands/AuthentifierUtilisateur/
+  AuthentifierUtilisateurCommand.cs`/`Handler.cs` : `AuthentifierUtilisateurResult.RoleNom` (string?),
+  handler injecte désormais `IRoleRepository` et résout le rôle principal.
+- `GenieSoft.Client/Services/SessionUtilisateur.cs` : nouvelle propriété `RoleAffiche`.
+- `ServiceAuthentification.cs`/`ServiceAuthLocale.cs` : `ReponseConnexion.RoleNom` (en ligne) et
+  résolution locale équivalente via `IRoleRepository`/`LocalRoleRepository` (connexion hors-ligne et
+  restauration de session persistée reflètent aussi le rôle).
+- `GenieSoft.Client/Services/ServiceTheme.cs` (nouveau) : source de vérité statique du thème,
+  extraite de `ParametresApparenceViewModel` (désormais un simple relais).
+- `GenieSoft.Client/Services/ContexteParametres.cs` (nouveau) : onglet initial de Paramètres, posé par
+  "Mon profil".
+- `Controls/AppShell.cs` : `NomUtilisateurAffiche`/`RoleUtilisateurAffiche`/`InitialesUtilisateur`,
+  `EstThemeSombre`/`LibelleBasculeTheme`/`IconeBasculeTheme`, `VoirMonProfilCommand`/
+  `BasculerThemeCommand`/`SeDeconnecterCommand` ; abonnement à `ServiceTheme.Changed` (même garde
+  `Dispatcher.UIThread`/`CheckAccess()` que `EtatSynchronisation.Changed`, désabonnement dans
+  `OnDetachedFromVisualTree`).
+- `Resources/Controls/AppShell.axaml` : bloc "org-switcher" réécrit (nom/rôle/initiales liés,
+  "Changer d'établissement" retiré, bascule de thème avec `ToggleSwitch`, 3 boutons reliés via
+  `RelativeSource TemplatedParent` — même nécessité que "Synchroniser maintenant"/§78, le Flyout est un
+  Popup séparé de l'arbre visuel d'AppShell).
+- `ViewModels/MainViewModel.cs` : nouvelle clé `"deconnexion"` → écran "Connexion".
+- `ViewModels/Parametres/ParametresViewModel.cs` : lit `ContexteParametres.OngletInitial` au
+  constructeur (une fois, puis remis à null).
+
+**Tests** : `AuthentifierUtilisateurHandlerTests` (+2, rôle principal/absence de rôle),
+`ServiceAuthLocaleTests` (assertion rôle ajoutée au test de connexion existant), nouveaux
+`ServiceThemeTests` (4) et `AppShellBadgeUtilisateurTests` (7 — nom/rôle/initiales connecté/déconnecté/
+sans rôle, "Mon profil", bascule de thème, "Se déconnecter" confirmé/annulé), `ParametresViewModelTests`
+(+2, onglet initial posé/absent). `ParametresApparenceViewModelTests` rejoint la collection séquentielle
+(délègue maintenant à `ServiceTheme`, état statique partagé).
+
+**Résultat des suites complètes (régression)** : `GenieSoft.Application.Tests` — 424/424, aucun échec.
+`GenieSoft.Client.Tests` — 856 réussis, 1 ignoré, 2 échecs, tous deux préexistants et sans rapport
+(`PerformanceListeTests.LaPremiereMiseEnPageDeCinqCentsLignesEstRapide`, sonde de performance sensible
+à la charge machine, documentée depuis le §39.17 ; `GalerieTokensTests.
+LaGalerieMontreChaqueDimensionDeDimensionsAxaml`, déjà documenté au §70). Aucune régression.
+

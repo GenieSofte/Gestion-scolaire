@@ -31,6 +31,11 @@ public sealed class ServiceAuthLocale : IServiceAuthentification, IServiceRestau
     private readonly GenieSoft.Domain.Interfaces.IUtilisateurRepository _utilisateurs;
     private readonly IUtilisateurRoleRepository _utilisateurRoles;
     private readonly IPermissionRepository _permissions;
+
+    // Pleinement qualifié : même raison que IUtilisateurRepository ci-dessus,
+    // GenieSoft.Client.Services déclare aussi un IRoleRepository homonyme
+    // sans rapport (abstraction HTTP).
+    private readonly GenieSoft.Domain.Interfaces.IRoleRepository _roles;
     private readonly IPasswordHasher _hasher;
     private readonly IDateTimeProvider _horloge;
     private readonly IUnitOfWork _uow;
@@ -44,6 +49,7 @@ public sealed class ServiceAuthLocale : IServiceAuthentification, IServiceRestau
             new LocalUtilisateurRepository(contexte),
             new LocalUtilisateurRoleRepository(contexte),
             new LocalPermissionRepository(contexte),
+            new LocalRoleRepository(contexte),
             new LocalPasswordHasher(),
             new LocalDateTimeProvider(),
             new LocalUnitOfWork(contexte))
@@ -54,6 +60,7 @@ public sealed class ServiceAuthLocale : IServiceAuthentification, IServiceRestau
         GenieSoft.Domain.Interfaces.IUtilisateurRepository utilisateurs,
         IUtilisateurRoleRepository utilisateurRoles,
         IPermissionRepository permissions,
+        GenieSoft.Domain.Interfaces.IRoleRepository roles,
         IPasswordHasher hasher,
         IDateTimeProvider horloge,
         IUnitOfWork uow)
@@ -61,6 +68,7 @@ public sealed class ServiceAuthLocale : IServiceAuthentification, IServiceRestau
         _utilisateurs = utilisateurs;
         _utilisateurRoles = utilisateurRoles;
         _permissions = permissions;
+        _roles = roles;
         _hasher = hasher;
         _horloge = horloge;
         _uow = uow;
@@ -126,6 +134,11 @@ public sealed class ServiceAuthLocale : IServiceAuthentification, IServiceRestau
         var permissions = await _permissions.ObtenirParRolesAsync(roleIds, ct);
         var codes = permissions.Select(p => p.Code).Distinct().ToList();
 
-        SessionUtilisateur.Ouvrir(jeton: null, utilisateur.Id, utilisateur.NomComplet, codes, utilisateur.DoitChangerMotDePasse);
+        // Même motif que AuthentifierUtilisateurHandler (GenieSoft.Application) :
+        // le rôle marqué RolePrincipal s'il y en a un, sinon le premier attribué.
+        var rolePrincipal = rolesUtilisateur.FirstOrDefault(r => r.RolePrincipal) ?? rolesUtilisateur.FirstOrDefault();
+        var roleNom = rolePrincipal is not null ? (await _roles.ObtenirParIdAsync(rolePrincipal.RoleId, ct))?.Nom : null;
+
+        SessionUtilisateur.Ouvrir(jeton: null, utilisateur.Id, utilisateur.NomComplet, codes, utilisateur.DoitChangerMotDePasse, roleNom);
     }
 }

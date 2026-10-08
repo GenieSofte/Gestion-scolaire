@@ -37,6 +37,14 @@ namespace GenieSoft.Client.Tests;
 /// <see cref="GenieSoft.Client.Composition.ConteneurApplication"/> reste
 /// isolée séparément (voir `ConteneurApplicationTests`) : aucun fichier ne
 /// pontait les deux au moment de cette revue (2026-09-28).
+///
+/// Rejoint par <see cref="GenieSoft.Client.Services.ServiceTheme"/> et
+/// <see cref="GenieSoft.Client.Services.ContexteParametres"/> (badge du pied
+/// de sidebar, RAPPORT.md) : ServiceTheme.ThemeSelectionne est un état
+/// statique partagé exactement comme SessionUtilisateur, et des tests
+/// d'AppShell touchent déjà les deux à la fois (SessionUtilisateur pour le
+/// nom/rôle affiché, ServiceTheme pour la bascule rapide) — même raison
+/// qu'avant d'isoler ensemble plutôt que séparément.
 /// </summary>
 [CollectionDefinition("État applicatif statique séquentiel", DisableParallelization = true)]
 public class EtatApplicatifStatiqueCollection;

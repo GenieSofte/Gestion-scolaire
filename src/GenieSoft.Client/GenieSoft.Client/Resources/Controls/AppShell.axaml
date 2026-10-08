@@ -319,24 +319,41 @@
                 </Button>
 
                 <!-- .org-switcher (:158-163) déclenche le Flyout ; son
-                     contenu (:61-66) reprend Mon profil / Changer
-                     d'établissement / bascule de thème (inerte, voir plus
-                     bas) / séparateur / Se déconnecter (danger). Placement
-                     "TopEdgeAlignedLeft" : le CSS ouvre ce dropdown vers le
-                     HAUT (:186, bottom: calc(100% + space-1)), pas vers le
-                     bas comme un Flyout par défaut — seul dropdown de toute
-                     la coquille dans ce cas, les autres s'ouvriraient sous
-                     leur déclencheur. -->
+                     contenu (:61-66) reprend Mon profil / bascule rapide de
+                     thème / séparateur / Se déconnecter (danger) — "Changer
+                     d'établissement" retiré (audit équipe pluridisciplinaire,
+                     RAPPORT.md) : aucune notion de multi-établissement
+                     n'existe dans l'architecture (un poste = un seul
+                     établissement, voir ConfigurationClient), fonctionnalité
+                     qui n'avait donc rien à réparer, seulement à supprimer.
+                     Placement "TopEdgeAlignedLeft" : le CSS ouvre ce dropdown
+                     vers le HAUT (:186, bottom: calc(100% + space-1)), pas
+                     vers le bas comme un Flyout par défaut — seul dropdown de
+                     toute la coquille dans ce cas, les autres s'ouvriraient
+                     sous leur déclencheur.
+
+                     Nom/rôle/initiales : désormais lus sur SessionUtilisateur
+                     (AppShell.NomUtilisateurAffiche/RoleUtilisateurAffiche/
+                     InitialesUtilisateur), jusqu'ici figés en dur ("Halima
+                     Garba"/"Secrétariat"/"HG") quel que soit l'utilisateur
+                     réellement connecté. RoleUtilisateurAffiche masqué
+                     (IsNotNull) plutôt qu'affiché vide sur les écrans de
+                     démonstration hors session (ex. galerie de tokens). Ce
+                     bloc n'est PAS dans le Flyout (c'est son déclencheur) :
+                     TemplateBinding y fonctionne normalement, contrairement
+                     au contenu du Flyout ci-dessous (popup séparé — voir le
+                     commentaire sur "Synchroniser maintenant" plus haut). -->
                 <Button Classes="org-switcher">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
                     <Border Grid.Column="0" Classes="avatar">
-                      <TextBlock Text="HG" />
+                      <TextBlock Text="{TemplateBinding InitialesUtilisateur}" />
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center" MinWidth="0">
-                      <TextBlock Classes="truncate" Text="Halima Garba"
+                      <TextBlock Classes="truncate" Text="{TemplateBinding NomUtilisateurAffiche}"
                                  FontSize="{DynamicResource TextSm}"
                                  FontWeight="{DynamicResource WeightMedium}" />
-                      <TextBlock Classes="truncate" Text="Secrétariat"
+                      <TextBlock Classes="truncate" Text="{TemplateBinding RoleUtilisateurAffiche}"
+                                 IsVisible="{TemplateBinding RoleUtilisateurAffiche, Converter={x:Static ObjectConverters.IsNotNull}}"
                                  FontSize="{DynamicResource TextXs}"
                                  Foreground="{DynamicResource InkFaintBrush}" />
                     </StackPanel>
@@ -345,35 +362,47 @@
                   <Button.Flyout>
                     <Flyout Placement="TopEdgeAlignedLeft">
                       <StackPanel>
-                        <Button Classes="dropdown-item">
+                        <!-- "Mon profil" (RAPPORT.md) : navigue vers
+                             Paramètres > Compte et sécurité (AppShell pose
+                             ContexteParametres.OngletInitial avant de lever
+                             NavigationDemandee) — aucun écran "Profil" séparé,
+                             celui-ci porte déjà l'identité/la sécurité du
+                             compte connecté. RelativeSource TemplatedParent
+                             obligatoire ici (popup séparé de l'arbre visuel
+                             d'AppShell, voir AppShellSyncFlyoutTests). -->
+                        <Button Classes="dropdown-item"
+                                Command="{Binding VoirMonProfilCommand, RelativeSource={RelativeSource TemplatedParent}}">
                           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                             <controls:Icon Data="{DynamicResource IconUserCircle}" />
                             <TextBlock Text="Mon profil" />
                           </StackPanel>
                         </Button>
-                        <Button Classes="dropdown-item">
-                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                            <controls:Icon Data="{DynamicResource IconBuilding}" />
-                            <TextBlock Text="Changer d'établissement" />
-                          </StackPanel>
-                        </Button>
-                        <!-- Bascule de thème : aucun mécanisme de bascule de
-                             thème n'existe encore ailleurs dans le projet
-                             (recherché avant d'écrire ceci — seul
-                             RequestedThemeVariant="Default" figé dans
-                             App.axaml). Construire cette logique serait hors
-                             périmètre de cette tâche (l'énoncé l'exclut
-                             explicitement) : le bouton reste visuellement
-                             présent, sans Command, donc inerte au clic —
-                             comme .sidebar-search plus haut. -->
-                        <Button Classes="dropdown-item">
-                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                            <controls:Icon Data="{DynamicResource IconMoon}" />
-                            <TextBlock Text="Thème sombre" />
-                          </StackPanel>
+                        <!-- Bascule rapide clair/sombre (RAPPORT.md) : la
+                             vraie logique (appliquer + persister) vit dans
+                             ServiceTheme, partagée avec le sélecteur complet
+                             de Paramètres > Apparence — jamais dupliquée ici.
+                             Libellé/icône/ToggleSwitch reflètent toujours ce
+                             que le CLIC va faire (voir
+                             AppShell.LibelleBasculeTheme), jamais seulement
+                             l'état actuel tout seul. HorizontalContentAlignment
+                             ="Stretch" en local (pas dans le style partagé,
+                             qui reste "Left" pour les 3 autres items) : sans
+                             lui, la colonne "*" ci-dessous n'aurait aucun
+                             espace à donner au ToggleSwitch. -->
+                        <Button Classes="dropdown-item" HorizontalContentAlignment="Stretch"
+                                Command="{Binding BasculerThemeCommand, RelativeSource={RelativeSource TemplatedParent}}">
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                            <controls:Icon Grid.Column="0"
+                                            Data="{Binding IconeBasculeTheme, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource RessourceEnGeometrie}}" />
+                            <TextBlock Grid.Column="1" VerticalAlignment="Center"
+                                       Text="{Binding LibelleBasculeTheme, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <ToggleSwitch Grid.Column="2" IsHitTestVisible="False" VerticalAlignment="Center"
+                                          IsChecked="{Binding EstThemeSombre, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}" />
+                          </Grid>
                         </Button>
                         <Border Classes="dropdown-sep" />
-                        <Button Classes="dropdown-item danger">
+                        <Button Classes="dropdown-item danger"
+                                Command="{Binding SeDeconnecterCommand, RelativeSource={RelativeSource TemplatedParent}}">
                           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                             <controls:Icon Data="{DynamicResource IconLogOut}" />
                             <TextBlock Text="Se déconnecter" />

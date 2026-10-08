@@ -18,7 +18,8 @@ public class AuthentifierUtilisateurHandlerTests
         new(etablissementId, "a.souley", HashValide, "Aminata Souleymane");
 
     private static (AuthentifierUtilisateurHandler handler, Mock<IUtilisateurRepository> utilisateurs, Mock<IUnitOfWork> uow) CreerHandler(
-        Utilisateur? utilisateur, bool motDePasseValide, IReadOnlyList<string>? permissions = null)
+        Utilisateur? utilisateur, bool motDePasseValide, IReadOnlyList<string>? permissions = null,
+        IReadOnlyList<UtilisateurRole>? rolesUtilisateur = null, Role? rolePrincipal = null)
     {
         var utilisateurs = new Mock<IUtilisateurRepository>();
         utilisateurs.Setup(r => r.ObtenirParNomUtilisateurAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
@@ -26,7 +27,7 @@ public class AuthentifierUtilisateurHandlerTests
 
         var utilisateurRoles = new Mock<IUtilisateurRoleRepository>();
         utilisateurRoles.Setup(r => r.ObtenirParUtilisateurAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Array.Empty<UtilisateurRole>());
+            .ReturnsAsync(rolesUtilisateur ?? Array.Empty<UtilisateurRole>());
 
         var permissionsRepo = new Mock<IPermissionRepository>();
         permissionsRepo.Setup(r => r.ObtenirParRolesAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
@@ -35,6 +36,10 @@ public class AuthentifierUtilisateurHandlerTests
                 var parties = c.Split('.');
                 return new Permission(parties[0], parties[1]);
             }).ToList());
+
+        var roles = new Mock<IRoleRepository>();
+        roles.Setup(r => r.ObtenirParIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(rolePrincipal);
 
         var hasher = new Mock<IPasswordHasher>();
         hasher.Setup(h => h.Verifier(MotDePasseClair, HashValide)).Returns(motDePasseValide);
@@ -48,7 +53,7 @@ public class AuthentifierUtilisateurHandlerTests
         var uow = new Mock<IUnitOfWork>();
 
         var handler = new AuthentifierUtilisateurHandler(
-            utilisateurs.Object, utilisateurRoles.Object, permissionsRepo.Object,
+            utilisateurs.Object, utilisateurRoles.Object, permissionsRepo.Object, roles.Object,
             hasher.Object, jwt.Object, horloge.Object, uow.Object);
 
         return (handler, utilisateurs, uow);
@@ -126,5 +131,35 @@ public class AuthentifierUtilisateurHandlerTests
 
         await Assert.ThrowsAsync<CompteDesactiveException>(() =>
             handler.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, utilisateur.EtablissementId), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_le_resultat_porte_le_nom_du_role_principal()
+    {
+        var etablissementId = Guid.NewGuid();
+        var utilisateur = CreerUtilisateurActif(etablissementId);
+        var roleId = Guid.NewGuid();
+        var roleSecondaire = new UtilisateurRole(etablissementId, utilisateur.Id, Guid.NewGuid(), rolePrincipal: false, attribuePar: null);
+        var rolePrincipalLien = new UtilisateurRole(etablissementId, utilisateur.Id, roleId, rolePrincipal: true, attribuePar: null);
+        var role = new Role("SECRETARIAT", "Secrétariat", systeme: true, etablissementId: null);
+
+        var (handler, _, _) = CreerHandler(
+            utilisateur, motDePasseValide: true,
+            rolesUtilisateur: [roleSecondaire, rolePrincipalLien], rolePrincipal: role);
+
+        var resultat = await handler.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, etablissementId), CancellationToken.None);
+
+        Assert.Equal("Secrétariat", resultat.RoleNom);
+    }
+
+    [Fact]
+    public async Task Handle_le_resultat_na_aucun_role_si_lutilisateur_nen_a_aucun()
+    {
+        var utilisateur = CreerUtilisateurActif(Guid.NewGuid());
+        var (handler, _, _) = CreerHandler(utilisateur, motDePasseValide: true);
+
+        var resultat = await handler.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, utilisateur.EtablissementId), CancellationToken.None);
+
+        Assert.Null(resultat.RoleNom);
     }
 }

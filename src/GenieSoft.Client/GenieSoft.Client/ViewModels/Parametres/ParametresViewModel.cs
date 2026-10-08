@@ -117,5 +117,16 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
             serviceTypesEvaluation, serviceTypesFilieres, serviceFilieres, serviceStatutsEleves, serviceStatutsEnseignants);
         Frais = new ParametresFraisViewModel(serviceTypesFrais, servicePeriodesFrais, serviceGrillesTarifaires, serviceNiveauxClasses);
         Securite = new ParametresSecuriteViewModel(serviceUtilisateurs, serviceAppareils);
+
+        // "Mon profil" (badge du pied de sidebar, Controls/AppShell) pose cet
+        // onglet juste avant de naviguer ici — même patron que
+        // ContextePremiereConnexion.MotDePasseActuel (MainViewModel), lu une
+        // seule fois puis remis à null pour ne pas s'imposer sur une
+        // prochaine ouverture normale (clic sur l'item de nav "Paramètres").
+        if (ContexteParametres.OngletInitial is { } ongletInitial)
+        {
+            OngletCle = ongletInitial;
+            ContexteParametres.OngletInitial = null;
+        }
     }
 }

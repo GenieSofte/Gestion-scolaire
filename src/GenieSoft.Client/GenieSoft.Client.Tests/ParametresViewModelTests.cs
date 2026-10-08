@@ -421,6 +421,38 @@ public class ParametresViewModelTests
     // dans ParametresApparenceViewModelTests.cs (découpage du 2026-09-28,
     // onglet Apparence extrait dans sa propre classe).
 
+    /// <summary>"Mon profil" du badge du pied de sidebar (Controls/AppShell,
+    /// RAPPORT.md) pose ContexteParametres.OngletInitial juste avant de
+    /// naviguer ici — le constructeur doit le lire une seule fois puis le
+    /// remettre à null, même patron que ContextePremiereConnexion.</summary>
+    [Fact]
+    public void Constructeur_souvre_sur_longlet_pose_par_ContexteParametres()
+    {
+        ContexteParametres.OngletInitial = "securite";
+        try
+        {
+            var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+
+            Assert.Equal("securite", vm.OngletCle);
+            Assert.True(vm.OngletEstSecurite);
+            Assert.Null(ContexteParametres.OngletInitial);
+        }
+        finally
+        {
+            ContexteParametres.OngletInitial = null;
+        }
+    }
+
+    [Fact]
+    public void Constructeur_reste_sur_longlet_general_sans_ContexteParametres()
+    {
+        ContexteParametres.OngletInitial = null;
+
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+
+        Assert.Equal("general", vm.OngletCle);
+    }
+
     /// <summary>Même préoccupation que ElevesListeViewFlyoutTests (Fix 7) :
     /// les menus "…" ajoutés le 2026-09-21 (refonte Paramètres) relient leurs
     /// Command via <c>((vm:ParametresViewModel)DataContext).XCommand,

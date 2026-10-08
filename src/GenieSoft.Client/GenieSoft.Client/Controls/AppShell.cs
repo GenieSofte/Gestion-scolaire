@@ -80,8 +80,10 @@ public sealed record NavGroupeAffiche(string? Libelle, IReadOnlyList<NavElementA
 ///
 /// HORS PÉRIMÈTRE (voir le rapport de tâche pour le détail) : repli de la
 /// sidebar (is-sidebar-collapsed), tiroir mobile (.drawer-scrim,
-/// .mobile-topbar), palette de commandes réelle derrière .sidebar-search,
-/// vrai changement de thème depuis le menu du pied de sidebar.
+/// .mobile-topbar), palette de commandes réelle derrière .sidebar-search.
+/// Le changement de thème depuis le menu du pied de sidebar (bascule rapide
+/// clair/sombre) est désormais dans le périmètre — voir
+/// <see cref="BasculerThemeCommand"/>/RAPPORT.md.
 /// </summary>
 public class AppShell : TemplatedControl
 {
@@ -202,6 +204,39 @@ public class AppShell : TemplatedControl
     public static readonly DirectProperty<AppShell, string?> ErreurSynchroManuelleProperty =
         AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(ErreurSynchroManuelle), o => o.ErreurSynchroManuelle);
 
+    /// <summary>Badge du pied de sidebar (audit équipe pluridisciplinaire,
+    /// RAPPORT.md) : nom/rôle/initiales affichés, jusqu'ici figés en dur
+    /// ("Halima Garba"/"Secrétariat"/"HG") — désormais lus sur
+    /// <see cref="SessionUtilisateur"/>, remplie par ServiceAuthentification/
+    /// ServiceAuthLocale à la connexion. Pas de StyledProperty pour la source
+    /// (SessionUtilisateur n'est jamais un paramètre externe, comme
+    /// EtatSynchronisation plus haut) : juste des DirectProperty en
+    /// lecture, recalculées à la construction (une AppShell par navigation,
+    /// jamais réutilisée).</summary>
+    public static readonly DirectProperty<AppShell, string> NomUtilisateurAfficheProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string>(nameof(NomUtilisateurAffiche), o => o.NomUtilisateurAffiche);
+
+    /// <summary>Null si non connecté (écrans de démonstration hors session,
+    /// ex. galerie de tokens) — masque la 2e ligne du badge plutôt que
+    /// d'inventer un rôle, voir Resources/Controls/AppShell.axaml.</summary>
+    public static readonly DirectProperty<AppShell, string?> RoleUtilisateurAfficheProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(RoleUtilisateurAffiche), o => o.RoleUtilisateurAffiche);
+
+    public static readonly DirectProperty<AppShell, string> InitialesUtilisateurProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string>(nameof(InitialesUtilisateur), o => o.InitialesUtilisateur);
+
+    /// <summary>Bascule rapide clair/sombre du badge (RAPPORT.md) — voir
+    /// <see cref="ServiceTheme"/>, source de vérité partagée avec l'onglet
+    /// complet Paramètres &gt; Apparence.</summary>
+    public static readonly DirectProperty<AppShell, bool> EstThemeSombreProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(EstThemeSombre), o => o.EstThemeSombre);
+
+    public static readonly DirectProperty<AppShell, string> LibelleBasculeThemeProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string>(nameof(LibelleBasculeTheme), o => o.LibelleBasculeTheme);
+
+    public static readonly DirectProperty<AppShell, string> IconeBasculeThemeProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string>(nameof(IconeBasculeTheme), o => o.IconeBasculeTheme);
+
     private IReadOnlyList<NavGroupeAffiche> _navGroupsAffiches = ProjeterGroupes(GroupesParDefaut, null);
 
     private string _etatSynchroIcone = DeterminerIcone(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.EstEnCours);
@@ -213,6 +248,13 @@ public class AppShell : TemplatedControl
     private string? _changementsEnAttenteTexte;
     private string? _anomaliesTexte;
     private string? _erreurSynchroManuelle;
+
+    private string _nomUtilisateurAffiche = CalculerNomAffiche();
+    private string? _roleUtilisateurAffiche = CalculerRoleAffiche();
+    private string _initialesUtilisateur = CalculerInitiales();
+    private bool _estThemeSombre = ServiceTheme.EstSombreActuellement();
+    private string _libelleBasculeTheme = DeterminerLibelleBasculeTheme(ServiceTheme.EstSombreActuellement());
+    private string _iconeBasculeTheme = DeterminerIconeBasculeTheme(ServiceTheme.EstSombreActuellement());
 
     /// <summary>Contenu de la page hôte, affiché dans la colonne principale
     /// (à droite de la sidebar).</summary>
@@ -335,8 +377,67 @@ public class AppShell : TemplatedControl
         private set => SetAndRaise(ErreurSynchroManuelleProperty, ref _erreurSynchroManuelle, value);
     }
 
+    /// <summary>Nom affiché dans le badge du pied de sidebar — voir
+    /// <see cref="NomUtilisateurAfficheProperty"/>.</summary>
+    public string NomUtilisateurAffiche
+    {
+        get => _nomUtilisateurAffiche;
+        private set => SetAndRaise(NomUtilisateurAfficheProperty, ref _nomUtilisateurAffiche, value);
+    }
+
+    /// <summary>Voir <see cref="RoleUtilisateurAfficheProperty"/>.</summary>
+    public string? RoleUtilisateurAffiche
+    {
+        get => _roleUtilisateurAffiche;
+        private set => SetAndRaise(RoleUtilisateurAfficheProperty, ref _roleUtilisateurAffiche, value);
+    }
+
+    /// <summary>Voir <see cref="InitialesUtilisateurProperty"/>.</summary>
+    public string InitialesUtilisateur
+    {
+        get => _initialesUtilisateur;
+        private set => SetAndRaise(InitialesUtilisateurProperty, ref _initialesUtilisateur, value);
+    }
+
+    /// <summary>Voir <see cref="EstThemeSombreProperty"/>.</summary>
+    public bool EstThemeSombre
+    {
+        get => _estThemeSombre;
+        private set => SetAndRaise(EstThemeSombreProperty, ref _estThemeSombre, value);
+    }
+
+    /// <summary>Texte de l'item "Thème sombre"/"Thème clair" du badge — reflète
+    /// toujours l'ACTION que le clic va effectuer, jamais l'état actuel tout
+    /// seul (sans quoi "Thème sombre" pourrait autant signifier "le thème est
+    /// sombre" que "passer en sombre" — ambigu).</summary>
+    public string LibelleBasculeTheme
+    {
+        get => _libelleBasculeTheme;
+        private set => SetAndRaise(LibelleBasculeThemeProperty, ref _libelleBasculeTheme, value);
+    }
+
+    public string IconeBasculeTheme
+    {
+        get => _iconeBasculeTheme;
+        private set => SetAndRaise(IconeBasculeThemeProperty, ref _iconeBasculeTheme, value);
+    }
+
     /// <summary>Commande du bouton "Synchroniser maintenant" du Flyout.</summary>
     public ICommand SynchroniserMaintenantCommand { get; }
+
+    /// <summary>"Mon profil" du badge (RAPPORT.md) : navigue vers Paramètres
+    /// directement sur l'onglet "Compte et sécurité" — aucun écran "Profil"
+    /// séparé n'existe, et n'en créer un ferait doublon avec cet onglet qui
+    /// porte déjà l'identité/la sécurité du compte connecté.</summary>
+    public ICommand VoirMonProfilCommand { get; }
+
+    /// <summary>Bascule rapide clair/sombre du badge — voir <see cref="ServiceTheme"/>.</summary>
+    public ICommand BasculerThemeCommand { get; }
+
+    /// <summary>"Se déconnecter" du badge — demande confirmation, puis vide
+    /// la session (RAM + cache disque), arrête la synchro en tâche de fond et
+    /// ramène à l'écran de connexion.</summary>
+    public ICommand SeDeconnecterCommand { get; }
 
     /// <summary>Levé quand un nav-item est cliqué, avec sa Cle. Point
     /// d'extension pour la vraie navigation (voir le commentaire de tête de
@@ -362,7 +463,18 @@ public class AppShell : TemplatedControl
         // vers "anomalies-synchronisation", exactement comme un nav-item.
         SynchroniserMaintenantCommand = new AsyncRelayCommand(SynchroniserMaintenantAsync);
 
+        VoirMonProfilCommand = new RelayCommand(() =>
+        {
+            ContexteParametres.OngletInitial = "securite";
+            NavigationDemandee?.Invoke(this, "parametres");
+        });
+
+        BasculerThemeCommand = new RelayCommand(() => ServiceTheme.Basculer());
+
+        SeDeconnecterCommand = new AsyncRelayCommand(SeDeconnecterAsync);
+
         EtatSynchronisation.Changed += SurEtatSynchronisationChange;
+        ServiceTheme.Changed += SurThemeChange;
 
         _ = ChargerBadgeFinancesAsync();
         _ = ChargerCompteursAsync();
@@ -481,6 +593,7 @@ public class AppShell : TemplatedControl
     {
         base.OnDetachedFromVisualTree(e);
         EtatSynchronisation.Changed -= SurEtatSynchronisationChange;
+        ServiceTheme.Changed -= SurThemeChange;
     }
 
     /// <summary>EtatSynchronisation.Changed peut être levé depuis le thread
@@ -512,6 +625,97 @@ public class AppShell : TemplatedControl
         EtatSynchroIcone = DeterminerIcone(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.EstEnCours);
         EtatSynchroTexte = DeterminerTexte(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.DerniereSynchroReussieLe, EtatSynchronisation.EstEnCours);
         _ = ChargerCompteursAsync();
+    }
+
+    /// <summary>Même préoccupation que <see cref="SurEtatSynchronisationChange"/> :
+    /// ServiceTheme.Changed peut en théorie être levé par n'importe quel
+    /// appelant de ServiceTheme.Definir, pas garanti sur le thread UI — même
+    /// parade par prudence, même si en pratique les deux seules sources
+    /// (ce badge et Paramètres &gt; Apparence) sont toujours des clics.</summary>
+    private void SurThemeChange(object? sender, EventArgs e)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            AppliquerTheme();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(AppliquerTheme);
+        }
+    }
+
+    private void AppliquerTheme()
+    {
+        var estSombre = ServiceTheme.EstSombreActuellement();
+        EstThemeSombre = estSombre;
+        LibelleBasculeTheme = DeterminerLibelleBasculeTheme(estSombre);
+        IconeBasculeTheme = DeterminerIconeBasculeTheme(estSombre);
+    }
+
+    private static string DeterminerLibelleBasculeTheme(bool estSombre) => estSombre ? "Thème clair" : "Thème sombre";
+
+    private static string DeterminerIconeBasculeTheme(bool estSombre) => estSombre ? "IconSun" : "IconMoon";
+
+    private static string CalculerNomAffiche() => SessionUtilisateur.NomComplet ?? "Utilisateur";
+
+    /// <summary>Null si personne n'est connecté (écrans de démonstration hors
+    /// session) — masque la 2e ligne du badge plutôt que d'inventer un rôle,
+    /// voir Resources/Controls/AppShell.axaml. "Aucun rôle" reprend le même
+    /// libellé que UtilisateurLigne.RoleAffiche (Utilisateurs) pour un
+    /// utilisateur connecté sans rôle attribué.</summary>
+    private static string? CalculerRoleAffiche() => SessionUtilisateur.EstConnecte ? SessionUtilisateur.RoleAffiche ?? "Aucun rôle" : null;
+
+    /// <summary>Deux premières initiales (prénom + nom) à partir du nom
+    /// complet, en MAJUSCULES — "?" si personne n'est connecté/le nom est
+    /// vide, jamais une chaîne vide dans l'avatar.</summary>
+    private static string CalculerInitiales()
+    {
+        var nom = SessionUtilisateur.NomComplet;
+        if (string.IsNullOrWhiteSpace(nom)) return "?";
+
+        var mots = nom.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return mots.Length switch
+        {
+            0 => "?",
+            1 => mots[0][..1].ToUpperInvariant(),
+            _ => (mots[0][..1] + mots[^1][..1]).ToUpperInvariant(),
+        };
+    }
+
+    /// <summary>"Se déconnecter" (RAPPORT.md) : confirmation obligatoire (action
+    /// peu fréquente mais coûteuse à déclencher par erreur), puis nettoyage
+    /// 100% local — jamais d'appel réseau (le jeton JWT expire de lui-même
+    /// côté serveur, rien à révoquer explicitement ici) — respecte donc le
+    /// mode hors-ligne : une déconnexion reste possible sans réseau.</summary>
+    private async Task SeDeconnecterAsync()
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Se déconnecter",
+            "Vous allez être déconnecté de ce poste. Voulez-vous continuer ?",
+            _ =>
+            {
+                try
+                {
+                    var synchronisation = ConteneurApplication.Fournisseur.GetRequiredService<ServiceSynchronisationArrierePlan>();
+                    synchronisation.Arreter();
+                }
+                catch
+                {
+                    // DI parfois indisponible (galerie de démonstration) : la
+                    // déconnexion elle-même ne doit jamais en dépendre.
+                }
+
+                new ServiceSessionPersistante().Effacer();
+                SessionUtilisateur.Fermer();
+                return Task.CompletedTask;
+            },
+            texteConfirmer: "Se déconnecter",
+            destructif: true);
+
+        if (confirme)
+        {
+            NavigationDemandee?.Invoke(this, "deconnexion");
+        }
     }
 
     private static string DeterminerIcone(bool? dernierCycleReussi, bool estEnCours) =>

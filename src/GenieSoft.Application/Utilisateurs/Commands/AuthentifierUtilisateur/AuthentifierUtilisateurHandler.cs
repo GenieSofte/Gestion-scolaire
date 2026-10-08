@@ -13,6 +13,7 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
     private readonly IUtilisateurRepository _utilisateurs;
     private readonly IUtilisateurRoleRepository _utilisateurRoles;
     private readonly IPermissionRepository _permissions;
+    private readonly IRoleRepository _roles;
     private readonly IPasswordHasher _hasher;
     private readonly IJwtTokenGenerator _jwt;
     private readonly IDateTimeProvider _horloge;
@@ -22,6 +23,7 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
         IUtilisateurRepository utilisateurs,
         IUtilisateurRoleRepository utilisateurRoles,
         IPermissionRepository permissions,
+        IRoleRepository roles,
         IPasswordHasher hasher,
         IJwtTokenGenerator jwt,
         IDateTimeProvider horloge,
@@ -30,6 +32,7 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
         _utilisateurs = utilisateurs;
         _utilisateurRoles = utilisateurRoles;
         _permissions = permissions;
+        _roles = roles;
         _hasher = hasher;
         _jwt = jwt;
         _horloge = horloge;
@@ -66,6 +69,13 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
 
         var token = _jwt.GenererToken(utilisateur, codes);
 
-        return new AuthentifierUtilisateurResult(token, utilisateur.Id, utilisateur.NomComplet, codes, utilisateur.DoitChangerMotDePasse);
+        // Rôle principal affiché côté client (badge du pied de sidebar,
+        // RAPPORT.md) — même motif que ObtenirUtilisateursHandler (RoleNom) :
+        // le rôle marqué RolePrincipal s'il y en a un, sinon le premier
+        // rôle attribué, sinon aucun rôle affiché.
+        var rolePrincipal = rolesUtilisateur.FirstOrDefault(r => r.RolePrincipal) ?? rolesUtilisateur.FirstOrDefault();
+        var roleNom = rolePrincipal is not null ? (await _roles.ObtenirParIdAsync(rolePrincipal.RoleId, ct))?.Nom : null;
+
+        return new AuthentifierUtilisateurResult(token, utilisateur.Id, utilisateur.NomComplet, codes, utilisateur.DoitChangerMotDePasse, roleNom);
     }
 }

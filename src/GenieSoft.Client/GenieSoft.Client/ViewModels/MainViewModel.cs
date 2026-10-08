@@ -329,6 +329,11 @@ public partial class MainViewModel : ViewModelBase
             ["utilisateurs-nouveau"] = TrouverEcran("Nouvel utilisateur"),
             ["utilisateurs-fiche"] = TrouverEcran("Fiche utilisateur"),
             ["premiere-connexion"] = TrouverEcran("Première connexion"),
+            // "Se déconnecter" du badge du pied de sidebar (Controls/AppShell,
+            // RAPPORT.md) : ramène au même écran "Connexion" que le démarrage
+            // de l'application, après qu'AppShell a lui-même vidé
+            // SessionUtilisateur et le cache de session persistée.
+            ["deconnexion"] = TrouverEcran("Connexion"),
         };
 
         ServiceModal.Instance.PropertyChanged += (_, e) =>

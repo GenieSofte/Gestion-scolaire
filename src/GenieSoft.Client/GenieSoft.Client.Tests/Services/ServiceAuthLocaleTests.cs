@@ -21,6 +21,7 @@ public class ServiceAuthLocaleTests
         new LocalUtilisateurRepository(contexte),
         new LocalUtilisateurRoleRepository(contexte),
         new LocalPermissionRepository(contexte),
+        new LocalRoleRepository(contexte),
         new LocalPasswordHasher(),
         new LocalDateTimeProvider(),
         new LocalUnitOfWork(contexte));
@@ -59,6 +60,7 @@ public class ServiceAuthLocaleTests
             Assert.Null(SessionUtilisateur.Jeton);
             Assert.Equal(utilisateur.Id, SessionUtilisateur.UtilisateurId);
             Assert.NotEmpty(SessionUtilisateur.Permissions);
+            Assert.Equal("Administrateur", SessionUtilisateur.RoleAffiche);
         }
         finally
         {
