@@ -23,6 +23,7 @@ public sealed class ServiceSynchronisationArrierePlan
 {
     private readonly TimeSpan _intervalle;
     private readonly Guid _appareilId;
+    private readonly SemaphoreSlim _verrouCycle = new(1, 1);
     private CancellationTokenSource? _cts;
     private Task? _boucle;
     private long _curseurActuel;
@@ -58,6 +59,14 @@ public sealed class ServiceSynchronisationArrierePlan
         _boucle = null;
     }
 
+    /// <summary>Déclenche un cycle immédiatement, sans attendre le prochain
+    /// tour de la boucle automatique — "Synchroniser maintenant" du pied de
+    /// sidebar (RAPPORT.md §78). Passe par le même verrou que la boucle
+    /// automatique (<see cref="_verrouCycle"/>) : si un cycle automatique est
+    /// déjà en cours, celui-ci attend simplement son tour plutôt que de
+    /// s'exécuter en parallèle sur le même curseur.</summary>
+    public Task SynchroniserMaintenantAsync(CancellationToken ct) => ExecuterUnCycleAsync(ct);
+
     private async Task ExecuterBoucleAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
@@ -77,6 +86,8 @@ public sealed class ServiceSynchronisationArrierePlan
 
     private async Task ExecuterUnCycleAsync(CancellationToken ct)
     {
+        await _verrouCycle.WaitAsync(ct);
+        EtatSynchronisation.DemarrerCycle();
         try
         {
             await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
@@ -129,6 +140,16 @@ public sealed class ServiceSynchronisationArrierePlan
             // réessaiera. Voir la doc de classe. EtatSynchronisation ne
             // stocke jamais le détail de l'exception, seulement le binaire.
             EtatSynchronisation.EnregistrerEchec();
+        }
+        finally
+        {
+            // Filet de sécurité pour le retour anticipé "session absente"
+            // (ci-dessus) : ce chemin ne passe par aucun des deux catch ni
+            // par EnregistrerReussite, donc rien d'autre ne lèverait
+            // EstEnCours — TerminerCycle() est idempotent (sans effet si
+            // EnregistrerReussite/EnregistrerEchec l'a déjà fait).
+            EtatSynchronisation.TerminerCycle();
+            _verrouCycle.Release();
         }
     }
 }

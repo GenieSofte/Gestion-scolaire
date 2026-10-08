@@ -1,3 +1,4 @@
+using System;
 using GenieSoft.Client.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -65,6 +66,15 @@ public static class EnregistrementServices
         services.AddSingleton<ITypeFiliereRepository, ServiceTypesFilieresLocal>();
         services.AddSingleton<ITypeFraisRepository, ServiceTypesFraisLocal>();
         services.AddSingleton<IUtilisateurRepository, ServiceUtilisateursLocal>();
+
+        // Seul enregistrement de cette méthode qui n'est pas Singleton "par
+        // commodité" comme les repositories ci-dessus : ServiceSynchronisationArrierePlan
+        // porte un vrai état mutable partagé (boucle de fond, curseur,
+        // verrou de cycle) et DOIT rester une seule et même instance pour
+        // tout le processus — RAPPORT.md §78, nécessaire pour que
+        // l'indicateur du pied de sidebar (AppShell) et MainViewModel
+        // (qui l'a démarré à la connexion) parlent bien du même cycle.
+        services.AddSingleton(_ => new ServiceSynchronisationArrierePlan(intervalle: TimeSpan.FromMinutes(5)));
 
         return services;
     }

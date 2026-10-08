@@ -18,4 +18,7 @@ public sealed class LocalChangementSortantRepository : IChangementSortantReposit
             .Where(c => c.EnQuarantaine)
             .OrderByDescending(c => c.DateQuarantaine)
             .ToListAsync(ct);
+
+    public Task<int> ObtenirNombreEnAttenteAsync(CancellationToken ct) =>
+        _contexte.ChangementsSortants.CountAsync(c => !c.EstEnvoye && !c.EnQuarantaine, ct);
 }

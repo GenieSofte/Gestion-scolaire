@@ -3,7 +3,14 @@
              xmlns:vm="using:GenieSoft.Client.ViewModels"
              x:Class="GenieSoft.Client.Views.MainView"
              x:DataType="vm:MainViewModel">
-  <Grid Background="{DynamicResource PaperBrush}">
+  <Grid Background="{DynamicResource SageTintStrongBrush}">
+    <!-- Background sur SageTintStrongBrush plutôt que PaperBrush (thème
+         système, RAPPORT.md §77, demande explicite de l'utilisateur) : fond
+         légèrement teinté de vert derrière chaque écran (cartes blanches/
+         SurfaceBrush en relief dessus), plutôt que neutre. PaperBrush
+         lui-même n'est PAS redéfini (des dizaines d'usages ailleurs dans
+         l'appli, ex. texte "G" sur badge coloré) — seul ce site d'usage
+         précis change de jeton. -->
     <!-- Contenu principal — voir le commentaire de tête de MainViewModel.
          Connexion est le seul point d'entrée réel : aucun sélecteur d'écran
          visible, en Debug comme en Release (2026-10-08, retour utilisateur

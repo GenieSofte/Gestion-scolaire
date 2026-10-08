@@ -11,4 +11,9 @@ namespace GenieSoft.Client.Services;
 public interface IChangementsSortantsRepository
 {
     Task<IReadOnlyList<ElementQuarantaineDto>> ObtenirEnQuarantaineAsync(CancellationToken ct);
+
+    /// <summary>Nombre de changements en attente du prochain cycle de
+    /// synchronisation (RAPPORT.md §78) — voir le commentaire jumeau sur
+    /// <see cref="GenieSoft.Client.Data.IChangementSortantRepository"/>.</summary>
+    Task<int> ObtenirNombreEnAttenteAsync(CancellationToken ct);
 }

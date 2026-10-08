@@ -20,4 +20,11 @@ public sealed class ServiceChangementsSortantsLocal : IChangementsSortantsReposi
             e.Id, e.NomTable, e.EnregistrementId, e.TypeOperation, e.DateEnregistrement,
             e.NbTentatives, e.DerniereErreur, e.DateQuarantaine)).ToList();
     }
+
+    public async Task<int> ObtenirNombreEnAttenteAsync(CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalChangementSortantRepository(contexte);
+        return await repository.ObtenirNombreEnAttenteAsync(ct);
+    }
 }

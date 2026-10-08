@@ -7,6 +7,7 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Metadata;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
@@ -165,10 +166,53 @@ public class AppShell : TemplatedControl
     public static readonly DirectProperty<AppShell, string> EtatSynchroTexteProperty =
         AvaloniaProperty.RegisterDirect<AppShell, string>(nameof(EtatSynchroTexte), o => o.EtatSynchroTexte);
 
+    /// <summary>RAPPORT.md §78 : le pied de sidebar devient un vrai panneau
+    /// interactif (Flyout), plus un chip muet — ces propriétés portent ce
+    /// que ce panneau affiche en plus du statut brut ci-dessus.</summary>
+    public static readonly DirectProperty<AppShell, bool> EstSynchroEnCoursProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(EstSynchroEnCours), o => o.EstSynchroEnCours);
+
+    /// <summary>Simple négation d'<see cref="EstSynchroEnCours"/>, posée en
+    /// propriété à part plutôt qu'avec l'opérateur "!" dans le gabarit : pas
+    /// de précédent dans ce fichier pour "!" combiné à TemplateBinding
+    /// (seulement vu avec Binding ordinaire ailleurs), donc écarté par
+    /// prudence plutôt que supposé fonctionner.</summary>
+    public static readonly DirectProperty<AppShell, bool> EstSynchroDisponibleProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(EstSynchroDisponible), o => o.EstSynchroDisponible);
+
+    public static readonly DirectProperty<AppShell, int> NombreChangementsEnAttenteProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, int>(nameof(NombreChangementsEnAttente), o => o.NombreChangementsEnAttente);
+
+    public static readonly DirectProperty<AppShell, int> NombreAnomaliesProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, int>(nameof(NombreAnomalies), o => o.NombreAnomalies);
+
+    /// <summary>Texte affiché dans le Flyout — null si 0 (alors masqué),
+    /// jamais recalculé par le gabarit : AvaloniaProperty n'a pas
+    /// l'équivalent d'un getter calculé notifiant seul sur un changement
+    /// d'une AUTRE propriété (contrairement à CommunityToolkit.Mvvm côté
+    /// ViewModel), donc posé explicitement à chaque changement de
+    /// <see cref="NombreChangementsEnAttente"/>/<see cref="NombreAnomalies"/>
+    /// (voir ChargerCompteursAsync).</summary>
+    public static readonly DirectProperty<AppShell, string?> ChangementsEnAttenteTexteProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(ChangementsEnAttenteTexte), o => o.ChangementsEnAttenteTexte);
+
+    public static readonly DirectProperty<AppShell, string?> AnomaliesTexteProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(AnomaliesTexte), o => o.AnomaliesTexte);
+
+    public static readonly DirectProperty<AppShell, string?> ErreurSynchroManuelleProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(ErreurSynchroManuelle), o => o.ErreurSynchroManuelle);
+
     private IReadOnlyList<NavGroupeAffiche> _navGroupsAffiches = ProjeterGroupes(GroupesParDefaut, null);
 
-    private string _etatSynchroIcone = DeterminerIcone(EtatSynchronisation.DernierCycleReussi);
-    private string _etatSynchroTexte = DeterminerTexte(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.DerniereSynchroReussieLe);
+    private string _etatSynchroIcone = DeterminerIcone(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.EstEnCours);
+    private string _etatSynchroTexte = DeterminerTexte(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.DerniereSynchroReussieLe, EtatSynchronisation.EstEnCours);
+    private bool _estSynchroEnCours = EtatSynchronisation.EstEnCours;
+    private bool _estSynchroDisponible = !EtatSynchronisation.EstEnCours;
+    private int _nombreChangementsEnAttente;
+    private int _nombreAnomalies;
+    private string? _changementsEnAttenteTexte;
+    private string? _anomaliesTexte;
+    private string? _erreurSynchroManuelle;
 
     /// <summary>Contenu de la page hôte, affiché dans la colonne principale
     /// (à droite de la sidebar).</summary>
@@ -227,6 +271,73 @@ public class AppShell : TemplatedControl
         private set => SetAndRaise(EtatSynchroTexteProperty, ref _etatSynchroTexte, value);
     }
 
+    /// <summary>Un cycle (automatique ou manuel) tourne en ce moment — désactive
+    /// le bouton "Synchroniser maintenant" du Flyout et y affiche son spinner
+    /// (Classes.loading, Resources/Controls/AppShellStyles.axaml).</summary>
+    public bool EstSynchroEnCours
+    {
+        get => _estSynchroEnCours;
+        private set => SetAndRaise(EstSynchroEnCoursProperty, ref _estSynchroEnCours, value);
+    }
+
+    /// <summary>Voir <see cref="EstSynchroDisponibleProperty"/>.</summary>
+    public bool EstSynchroDisponible
+    {
+        get => _estSynchroDisponible;
+        private set => SetAndRaise(EstSynchroDisponibleProperty, ref _estSynchroDisponible, value);
+    }
+
+    /// <summary>Nombre de changements dans l'Outbox local, pas encore envoyés
+    /// (ni en quarantaine) — affiché dans le Flyout du pied de sidebar.
+    /// 0 par défaut jusqu'à ce que <see cref="ChargerCompteursAsync"/>
+    /// réponde (jamais -1/null : avant la première réponse, le Flyout ne
+    /// montre simplement aucune ligne "en attente", jamais une valeur
+    /// inventée).</summary>
+    public int NombreChangementsEnAttente
+    {
+        get => _nombreChangementsEnAttente;
+        private set => SetAndRaise(NombreChangementsEnAttenteProperty, ref _nombreChangementsEnAttente, value);
+    }
+
+    /// <summary>Nombre d'éléments en quarantaine (voir l'écran "Anomalies de
+    /// synchronisation") — volontairement limité à la quarantaine locale,
+    /// jamais aux conflits serveur (JournalConflit) : ce compteur est
+    /// recalculé à chaque navigation (AppShell recréé, voir le commentaire de
+    /// tête de la classe) et doit rester 100% local/hors-ligne, sans appel
+    /// réseau sur le chemin critique de chaque changement d'écran.</summary>
+    public int NombreAnomalies
+    {
+        get => _nombreAnomalies;
+        private set => SetAndRaise(NombreAnomaliesProperty, ref _nombreAnomalies, value);
+    }
+
+    /// <summary>Accord singulier/pluriel posé ici plutôt qu'en XAML (pas de
+    /// MultiBinding StringFormat propre pour un pluriel conditionnel) — voir
+    /// le commentaire de <see cref="ChangementsEnAttenteTexteProperty"/>.</summary>
+    public string? ChangementsEnAttenteTexte
+    {
+        get => _changementsEnAttenteTexte;
+        private set => SetAndRaise(ChangementsEnAttenteTexteProperty, ref _changementsEnAttenteTexte, value);
+    }
+
+    public string? AnomaliesTexte
+    {
+        get => _anomaliesTexte;
+        private set => SetAndRaise(AnomaliesTexteProperty, ref _anomaliesTexte, value);
+    }
+
+    /// <summary>Message d'échec du déclenchement manuel ("Synchroniser
+    /// maintenant") — jamais le détail technique brut d'une exception, voir
+    /// <see cref="SynchroniserMaintenantAsync"/>.</summary>
+    public string? ErreurSynchroManuelle
+    {
+        get => _erreurSynchroManuelle;
+        private set => SetAndRaise(ErreurSynchroManuelleProperty, ref _erreurSynchroManuelle, value);
+    }
+
+    /// <summary>Commande du bouton "Synchroniser maintenant" du Flyout.</summary>
+    public ICommand SynchroniserMaintenantCommand { get; }
+
     /// <summary>Levé quand un nav-item est cliqué, avec sa Cle. Point
     /// d'extension pour la vraie navigation (voir le commentaire de tête de
     /// la classe) — AppShell ne s'y abonne jamais lui-même.</summary>
@@ -245,9 +356,16 @@ public class AppShell : TemplatedControl
             if (!string.IsNullOrEmpty(cle)) NavigationDemandee?.Invoke(this, cle);
         });
 
+        // "Voir le détail" du Flyout de synchro (Resources/Controls/
+        // AppShell.axaml) réutilise NaviguerCommand plutôt qu'une 2e
+        // commande : un clic dessus n'est rien d'autre qu'une navigation
+        // vers "anomalies-synchronisation", exactement comme un nav-item.
+        SynchroniserMaintenantCommand = new AsyncRelayCommand(SynchroniserMaintenantAsync);
+
         EtatSynchronisation.Changed += SurEtatSynchronisationChange;
 
         _ = ChargerBadgeFinancesAsync();
+        _ = ChargerCompteursAsync();
     }
 
     /// <summary>Calcule le vrai badge de "Finances" (2026-10-07, audit dédié) : le
@@ -279,6 +397,80 @@ public class AppShell : TemplatedControl
             .Select(g => new NavGroupe(g.Libelle, g.Elements.Select(e => e.Cle == "finances" ? e with { Badge = badge } : e).ToList()))
             .ToList();
 
+    /// <summary>RAPPORT.md §78 : nombre de changements en attente d'envoi et
+    /// d'éléments en quarantaine — même patron tolérant que
+    /// <see cref="ChargerBadgeFinancesAsync"/> (DI parfois indisponible,
+    /// jamais bloquant pour l'écran hôte). Rappelée à chaque
+    /// EtatSynchronisation.Changed (<see cref="SurEtatSynchronisationChange"/>) :
+    /// un cycle qui vient de tourner peut avoir vidé l'Outbox ou, au
+    /// contraire, mis un nouveau changement en quarantaine.</summary>
+    private async Task ChargerCompteursAsync()
+    {
+        try
+        {
+            var repository = ConteneurApplication.Fournisseur.GetRequiredService<IChangementsSortantsRepository>();
+
+            NombreChangementsEnAttente = await repository.ObtenirNombreEnAttenteAsync(CancellationToken.None);
+            ChangementsEnAttenteTexte = NombreChangementsEnAttente switch
+            {
+                0 => null,
+                1 => "1 changement en attente d'envoi",
+                _ => $"{NombreChangementsEnAttente} changements en attente d'envoi",
+            };
+
+            var enQuarantaine = await repository.ObtenirEnQuarantaineAsync(CancellationToken.None);
+            NombreAnomalies = enQuarantaine.Count;
+            AnomaliesTexte = NombreAnomalies switch
+            {
+                0 => null,
+                1 => "1 anomalie nécessite votre attention",
+                _ => $"{NombreAnomalies} anomalies nécessitent votre attention",
+            };
+            if (NombreAnomalies > 0) AppliquerBadgeAnomalies(NombreAnomalies.ToString());
+        }
+        catch
+        {
+            // Compteurs décoratifs seulement : jamais bloquants pour l'écran hôte.
+        }
+    }
+
+    private void AppliquerBadgeAnomalies(string badge) =>
+        NavGroups = NavGroups
+            .Select(g => new NavGroupe(g.Libelle, g.Elements.Select(e => e.Cle == "anomalies-synchronisation" ? e with { Badge = badge } : e).ToList()))
+            .ToList();
+
+    /// <summary>"Synchroniser maintenant" (RAPPORT.md §78) — passe par le
+    /// même verrou que la boucle automatique (voir
+    /// ServiceSynchronisationArrierePlan.ExecuterUnCycleAsync), donc jamais
+    /// deux cycles en parallèle sur le même curseur. ExecuterUnCycleAsync
+    /// n'y laisse déjà rien remonter sur un échec réseau — il appelle lui-même
+    /// EtatSynchronisation.EnregistrerEchec() en interne — donc le seul signal
+    /// de réussite/échec observable ici est EtatSynchronisation.DernierCycleReussi
+    /// une fois l'appel revenu ; le catch ci-dessous couvre le reste (DI
+    /// indisponible, etc.), jamais un message technique brut.</summary>
+    private async Task SynchroniserMaintenantAsync()
+    {
+        ErreurSynchroManuelle = null;
+        try
+        {
+            var service = ConteneurApplication.Fournisseur.GetRequiredService<ServiceSynchronisationArrierePlan>();
+            await service.SynchroniserMaintenantAsync(CancellationToken.None);
+
+            if (EtatSynchronisation.DernierCycleReussi == false)
+            {
+                ErreurSynchroManuelle = "Synchronisation impossible pour le moment — vérifiez votre connexion.";
+            }
+            else
+            {
+                _ = ChargerCompteursAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            ErreurSynchroManuelle = TraducteurErreurs.VersMessageHumain(ex);
+        }
+    }
+
     /// <summary>Désabonnement obligatoire : une nouvelle instance d'AppShell
     /// est créée à chaque navigation (voir le commentaire de tête de la
     /// classe) — sans ce désabonnement, EtatSynchronisation.Changed
@@ -291,21 +483,51 @@ public class AppShell : TemplatedControl
         EtatSynchronisation.Changed -= SurEtatSynchronisationChange;
     }
 
+    /// <summary>EtatSynchronisation.Changed peut être levé depuis le thread
+    /// du cycle de synchro, pas forcément le thread UI (en pratique, il
+    /// tourne aujourd'hui sur le contexte de synchronisation capturé par
+    /// ServiceSynchronisationArrierePlan.Demarrer(), appelé depuis le thread
+    /// UI — mais c'est un détail d'implémentation fragile, pas une garantie :
+    /// trouvé en écrivant RAPPORT.md §78, un appel direct à
+    /// SynchroniserMaintenantAsync depuis un contexte sans thread UI capturé
+    /// plante sur le SetAndRaise ci-dessous si on ne repasse pas par
+    /// Dispatcher.UIThread). CheckAccess() évite un Post asynchrone inutile
+    /// dans le cas normal (déjà sur le thread UI).</summary>
     private void SurEtatSynchronisationChange(object? sender, EventArgs e)
     {
-        EtatSynchroIcone = DeterminerIcone(EtatSynchronisation.DernierCycleReussi);
-        EtatSynchroTexte = DeterminerTexte(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.DerniereSynchroReussieLe);
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            AppliquerEtatSynchronisation();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(AppliquerEtatSynchronisation);
+        }
     }
 
-    private static string DeterminerIcone(bool? dernierCycleReussi) =>
-        dernierCycleReussi == true ? "IconCloudCheck" : "IconCloudOff";
-
-    private static string DeterminerTexte(bool? dernierCycleReussi, DateTime? derniereSynchroReussieLe) => dernierCycleReussi switch
+    private void AppliquerEtatSynchronisation()
     {
-        true => $"Synchronisé à {derniereSynchroReussieLe!.Value.ToLocalTime():HH:mm}",
-        false => "Hors ligne · vos données sont en sécurité",
-        null => "Jamais synchronisé",
-    };
+        EstSynchroEnCours = EtatSynchronisation.EstEnCours;
+        EstSynchroDisponible = !EtatSynchronisation.EstEnCours;
+        EtatSynchroIcone = DeterminerIcone(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.EstEnCours);
+        EtatSynchroTexte = DeterminerTexte(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.DerniereSynchroReussieLe, EtatSynchronisation.EstEnCours);
+        _ = ChargerCompteursAsync();
+    }
+
+    private static string DeterminerIcone(bool? dernierCycleReussi, bool estEnCours) =>
+        estEnCours ? "IconSync" : dernierCycleReussi == true ? "IconCloudCheck" : "IconCloudOff";
+
+    private static string DeterminerTexte(bool? dernierCycleReussi, DateTime? derniereSynchroReussieLe, bool estEnCours)
+    {
+        if (estEnCours) return "Synchronisation en cours…";
+
+        return dernierCycleReussi switch
+        {
+            true => $"Synchronisé à {derniereSynchroReussieLe!.Value.ToLocalTime():HH:mm}",
+            false => "Hors ligne · vos données sont en sécurité",
+            null => "Jamais synchronisé",
+        };
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

@@ -23,21 +23,50 @@ public static class EtatSynchronisation
     /// ligne" tout en sachant depuis quand des données ont pu partir).</summary>
     public static DateTime? DerniereSynchroReussieLe { get; private set; }
 
-    /// <summary>Levé après chaque EnregistrerReussite/EnregistrerEchec —
+    /// <summary>Un cycle (automatique ou déclenché manuellement depuis le
+    /// pied de sidebar) est en train de s'exécuter — RAPPORT.md §78. Jamais
+    /// vrai en même temps pour deux cycles : <see cref="ServiceSynchronisationArrierePlan"/>
+    /// protège son unique cycle par un verrou (voir sa doc de classe).</summary>
+    public static bool EstEnCours { get; private set; }
+
+    /// <summary>Levé après chaque DemarrerCycle/EnregistrerReussite/EnregistrerEchec —
     /// AppShell s'y abonne pour rafraîchir son indicateur sans attendre la
     /// prochaine navigation.</summary>
     public static event EventHandler? Changed;
+
+    public static void DemarrerCycle()
+    {
+        EstEnCours = true;
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>Filet de sécurité appelé à la fin de CHAQUE cycle (voir
+    /// <see cref="ServiceSynchronisationArrierePlan"/>), même sur un chemin
+    /// qui ne passe par ni EnregistrerReussite ni EnregistrerEchec (ex.
+    /// aucune session en cache) — sans lui, EstEnCours resterait bloqué à
+    /// vrai indéfiniment sur ce chemin. Idempotent : sans effet visible si
+    /// EnregistrerReussite/EnregistrerEchec a déjà tourné EstEnCours à faux,
+    /// sinon il lève quand même Changed pour que l'indicateur sorte de son
+    /// état "en cours".</summary>
+    public static void TerminerCycle()
+    {
+        if (!EstEnCours) return;
+        EstEnCours = false;
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
 
     public static void EnregistrerReussite(DateTime maintenant)
     {
         DerniereSynchroReussieLe = maintenant;
         DernierCycleReussi = true;
+        EstEnCours = false;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
     public static void EnregistrerEchec()
     {
         DernierCycleReussi = false;
+        EstEnCours = false;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
@@ -48,5 +77,6 @@ public static class EtatSynchronisation
     {
         DernierCycleReussi = null;
         DerniereSynchroReussieLe = null;
+        EstEnCours = false;
     }
 }

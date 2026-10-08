@@ -118,19 +118,30 @@
     <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
   </Style>
 
-  <!-- .sync-status (:145-154). Statut (câblé sur l'état réel depuis la Phase 3, voir Controls/AppShell.cs et AppShell.axaml) : un Border
-       inerte, pas un Button, pour ne jamais paraître cliquable alors qu'il
-       ne l'est pas — écart volontaire par rapport au <button> HTML
-       d'origine, qui ne réagissait déjà à aucun clic réel dans la maquette
-       (data-sync-demo n'anime que app.js, absent de ce portage). -->
-  <Style Selector="Border.sync-status">
+  <!-- .sync-status (:145-154). Statut (câblé sur l'état réel depuis la
+       Phase 3, voir Controls/AppShell.cs et AppShell.axaml). Devenu un vrai
+       Button+Flyout (RAPPORT.md §78, audit équipe pluridisciplinaire) :
+       c'était jusqu'ici un Border délibérément inerte (la maquette HTML
+       d'origine ne réagissait déjà à aucun clic réel) — écart assumé par
+       rapport à la maquette, l'indicateur système devenant le seul endroit
+       de toute l'appli à offrir un détail/une action sur la synchro
+       (changements en attente, anomalies, déclenchement manuel). -->
+  <Style Selector="Button.sync-status">
+    <Setter Property="Height" Value="NaN" />
     <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Padding">
       <Binding RelativeSource="{RelativeSource Self}"
                Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
                ConverterParameter="Space3,Space2" />
     </Setter>
+  </Style>
+  <Style Selector="Button.sync-status:pointerover">
+    <Setter Property="Background" Value="{DynamicResource LineBrush}" />
   </Style>
 
   <!-- .org-switcher (:158-163). Bouton pleine largeur, transparent au repos —

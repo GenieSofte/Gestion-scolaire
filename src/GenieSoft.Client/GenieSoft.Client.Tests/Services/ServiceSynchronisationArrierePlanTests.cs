@@ -58,4 +58,52 @@ public class ServiceSynchronisationArrierePlanTests
             EtatSynchronisation.Reinitialiser();
         }
     }
+
+    /// <summary>"Synchroniser maintenant" du pied de sidebar (RAPPORT.md
+    /// §78) : déclenche un cycle sans attendre Demarrer()/le prochain tour
+    /// de la boucle automatique.</summary>
+    [Fact]
+    public async Task SynchroniserMaintenantAsync_execute_un_cycle_sans_Demarrer()
+    {
+        EtatSynchronisation.Reinitialiser();
+        var service = new ServiceSynchronisationArrierePlan(intervalle: TimeSpan.FromMinutes(5));
+
+        try
+        {
+            await service.SynchroniserMaintenantAsync(CancellationToken.None);
+
+            // Pas de session en cache dans cet environnement de test (voir
+            // Cycle_sans_session_en_cache_ne_modifie_pas_EtatSynchronisation) :
+            // le cycle revient tôt, sans toucher DernierCycleReussi — mais
+            // doit laisser EstEnCours à faux (filet de sécurité TerminerCycle).
+            Assert.Null(EtatSynchronisation.DernierCycleReussi);
+            Assert.False(EtatSynchronisation.EstEnCours);
+        }
+        finally
+        {
+            EtatSynchronisation.Reinitialiser();
+        }
+    }
+
+    /// <summary>Le verrou interne du cycle (SemaphoreSlim) ne doit jamais
+    /// bloquer indéfiniment deux appels successifs — même sans session en
+    /// cache, où chaque cycle revient très vite.</summary>
+    [Fact]
+    public async Task SynchroniserMaintenantAsync_peut_etre_appele_plusieurs_fois_de_suite()
+    {
+        EtatSynchronisation.Reinitialiser();
+        var service = new ServiceSynchronisationArrierePlan(intervalle: TimeSpan.FromMinutes(5));
+
+        try
+        {
+            await service.SynchroniserMaintenantAsync(CancellationToken.None);
+            await service.SynchroniserMaintenantAsync(CancellationToken.None);
+
+            Assert.False(EtatSynchronisation.EstEnCours);
+        }
+        finally
+        {
+            EtatSynchronisation.Reinitialiser();
+        }
+    }
 }

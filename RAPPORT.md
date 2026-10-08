@@ -6393,3 +6393,103 @@ garde l'identifiant exploitable pour qui doit le recouper avec un ticket ou un j
 interceptée. Build `Client.Tests` propre (0 erreur, 31 avertissements xUnit1051/xUnit2013 préexistants
 sans rapport).
 
+## 78. Audit équipe pluridisciplinaire — indicateur de synchronisation, pied de sidebar (2026-10-08)
+
+**Demande** : même traitement d'audit que les §73/§75/§76/§77, demandé sous le nom « Interface
+système synchronisation » — après clarification avec l'utilisateur (aucun écran de ce nom n'existe),
+il s'agissait de l'indicateur de synchronisation du pied de sidebar (icône + texte, AppShell), pas de
+l'écran « Anomalies de synchronisation » déjà traité au §77.
+
+**Constat de l'audit** : un `Border` délibérément inerte (déjà documenté comme tel dans le code —
+choix d'origine assumé pour ne jamais paraître cliquable) : aucune action, aucun détail, aucun lien
+vers l'écran « Anomalies de synchronisation » même en présence de conflits/quarantaine, aucune
+indication du nombre de changements encore dans l'Outbox local, aucun moyen de forcer un cycle
+immédiat, aucune distinction visuelle d'un cycle en cours (seulement réussi/échoué/jamais). Seul
+indicateur système de toute l'application à n'offrir aucune interaction.
+
+**Décision** : demande explicite de l'utilisateur de changer le thème système (sidebar en vert de
+marque foncé, fond des interfaces en `SageTintStrongBrush`) traitée séparément (voir note ci-dessous) —
+ce chantier porte uniquement sur la dynamisation de l'indicateur lui-même. Le `Border` devient un vrai
+`Button`+`Flyout` (même patron que `.org-switcher` juste au-dessus dans le même pied de sidebar) :
+statut détaillé, changements en attente, anomalies actives avec lien direct vers l'écran dédié
+(réutilise `NaviguerCommand`, pas de 2e mécanisme de navigation), et un déclenchement manuel
+("Synchroniser maintenant"). Le compteur d'anomalies reste strictement **local** (quarantaine SQLite,
+jamais les conflits serveur) : AppShell est recréé à chaque navigation, un appel réseau sur ce chemin
+aurait ajouté une latence/un risque d'échec à CHAQUE changement d'écran, contraire à l'architecture
+hors-ligne. `ServiceSynchronisationArrierePlan` passe de `new(...)` direct (MainViewModel) à un
+singleton DI : c'est le seul moyen pour qu'AppShell (recréé à chaque navigation, sans lien vers
+MainViewModel) déclenche un cycle sur la MÊME instance que celle démarrée à la connexion.
+
+**Construit** :
+- `EtatSynchronisation.cs` : nouvel état `EstEnCours` (+ `DemarrerCycle()`/`TerminerCycle()`, ce
+  dernier idempotent — filet de sécurité pour le chemin "aucune session en cache" qui ne passe par ni
+  `EnregistrerReussite` ni `EnregistrerEchec`).
+- `ServiceSynchronisationArrierePlan.cs` : `SemaphoreSlim` interne (jamais deux cycles en parallèle
+  sur le même curseur) ; `SynchroniserMaintenantAsync` (nouveau, public) déclenche un cycle
+  immédiatement sans attendre la boucle automatique.
+- `IChangementSortantRepository`/`LocalChangementSortantRepository` (Data) et
+  `IChangementsSortantsRepository`/`ServiceChangementsSortantsLocal` (Services) : nouvelle méthode
+  `ObtenirNombreEnAttenteAsync` (COUNT des changements ni envoyés ni en quarantaine).
+- `EnregistrementServices.cs` : `ServiceSynchronisationArrierePlan` enregistré en singleton DI.
+  `MainViewModel.cs` : résolution via `ConteneurApplication.Fournisseur` au lieu de `new(...)`.
+- `AppShell.cs` : `EstSynchroEnCours`/`EstSynchroDisponible`, `NombreChangementsEnAttente`/
+  `NombreAnomalies` (+ versions texte pré-formatées, singulier/pluriel), `ErreurSynchroManuelle`,
+  `SynchroniserMaintenantCommand` ; `ChargerCompteursAsync` (même patron tolérant que
+  `ChargerBadgeFinancesAsync`, jamais bloquant) ; badge numérique posé sur l'item de nav "Anomalies de
+  synchronisation" quand la quarantaine n'est pas vide (réutilise le mécanisme de badge déjà construit
+  pour "Finances").
+- `AppShell.axaml`/`AppShellStyles.axaml` : `Border.sync-status` → `Button.sync-status` + `Flyout` ;
+  les 2 boutons du Flyout relient leur Command via
+  `{Binding X, RelativeSource={RelativeSource TemplatedParent}}` (jamais `TemplateBinding`, qui exige
+  une AvaloniaProperty — `NaviguerCommand`/`SynchroniserMaintenantCommand` sont de simples propriétés
+  CLR).
+
+**Bug trouvé en écrivant les tests** : `EtatSynchronisation.Changed` peut être levé depuis un thread
+sans Dispatcher Avalonia (en pratique, ça ne plantait jamais en production — le cycle de synchro
+tourne sur le contexte de synchronisation capturé au démarrage depuis le thread UI — mais c'est un
+détail d'implémentation fragile, pas une garantie). `DemarrerCycle()`, ajouté par ce chantier,
+lève désormais `Changed` sur un chemin (« aucune session en cache ») qui ne le faisait jamais avant —
+la suite complète a immédiatement révélé le problème : `AppShell.SurEtatSynchronisationChange`
+touchait une `AvaloniaProperty` (`SetAndRaise`) depuis le thread d'un test xUnit ordinaire
+(`ServiceSynchronisationArrierePlanTests`, sans Dispatcher), faisant planter des tests sans rapport
+(`EtatSynchronisationTests`) dont une instance d'`AppShell` restée abonnée depuis un test
+`[AvaloniaFact]` antérieur n'avait jamais été désabonnée (fenêtre jamais fermée). Corrigé des deux
+côtés : `AppShellSyncFlyoutTests` ferme sa fenêtre dans un `finally` (désabonnement garanti via
+`OnDetachedFromVisualTree`), et surtout `SurEtatSynchronisationChange` repasse par
+`Dispatcher.UIThread.Post(...)` quand il n'est pas déjà sur le thread UI (`CheckAccess()`) — fiabilise
+aussi la production, qui ne tenait jusqu'ici que par la capture implicite du contexte de
+synchronisation.
+
+**Tests** : nouveau fichier `AppShellSyncFlyoutTests.cs` (2 tests `[AvaloniaFact]`, ouvrent RÉELLEMENT
+le Flyout et vérifient que ses boutons résolvent bien les mêmes instances de Command qu'AppShell
+depuis l'intérieur du Popup — même préoccupation que
+`ParametresViewModelTests.LeMenuDUnNiveauScolaireResoutSaCommandeViaElementName`, pour le mécanisme
+`TemplatedParent`, jamais vérifié ailleurs dans ce projet). `EtatSynchronisationTests`/
+`ServiceSynchronisationArrierePlanTests` : 7 nouveaux tests (DemarrerCycle/TerminerCycle,
+SynchroniserMaintenantAsync). `LocalChangementSortantRepositoryTests` : 1 nouveau test
+(ObtenirNombreEnAttenteAsync). Suite complète `Client.Tests` relancée après le correctif Dispatcher :
+844/846 (1 échec préexistant sans rapport, `GalerieTokensTests`, déjà documenté au §70 ; 1 ignoré).
+Aucune régression.
+
+**Thème système (chantier distinct, mêmes fichiers)** : demande explicite de l'utilisateur de
+recolorer la sidebar — rouge `DangerBrush` écarté (déjà réservé aux messages d'échec sur 3 écrans
+retravaillés ce même jour, voir §75-77), vert de marque foncé proposé et validé à la place — et le
+fond général des interfaces en `SageTintStrongBrush`. Implémenté dans les mêmes fichiers que
+l'indicateur de synchro ci-dessus (`AppShell.axaml`/`MainView.axaml`), donc committé avec ce même
+chantier plutôt que séparément :
+- `AppShell.axaml` : nouvelle ressource `SidebarBgBrush` (`#1E4636`, fixe — jamais `DynamicResource`
+  vers Theme.Light/Dark, la sidebar garde toujours la même teinte sombre). `Background` du panneau
+  sidebar posé sur `SidebarBgBrush` au lieu de `SurfaceBrush`. `Border.Resources` scopé sur ce panneau
+  masquant, uniquement pour ce sous-arbre, les jetons `InkBrush`/`InkMutedBrush`/`InkFaintBrush`/
+  `SurfaceSunkenBrush`/`LineStrongBrush`/`SageTintBrush`/`Sage700Brush` (réglés partout ailleurs pour
+  un fond clair, donc illisibles tels quels sur un fond sombre) — la résolution `{DynamicResource}`
+  remonte l'arbre des ressources depuis l'élément cible, donc tout Style.Setter qui référence une de
+  ces clés (nav-item, recherche, statut de synchro, avatar "HG") retrouve bien cette valeur locale.
+- `MainView.axaml` : `Background` de la grille racine posé sur `SageTintStrongBrush` au lieu de
+  `PaperBrush` — seul ce site d'usage change, `PaperBrush` lui-même n'est pas redéfini (des dizaines
+  d'usages ailleurs dans l'appli).
+
+Validé indirectement par la même suite de tests que ci-dessus : `AppShellSyncFlyoutTests` réalise le
+gabarit complet d'`AppShell` (donc le panneau sidebar recoloré et son `Border.Resources`) sans
+erreur.
+

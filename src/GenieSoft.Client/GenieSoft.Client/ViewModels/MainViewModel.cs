@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
+using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Auth;
@@ -26,6 +27,7 @@ using GenieSoft.Client.Views.Presences;
 using GenieSoft.Client.Views.Stages;
 using GenieSoft.Client.Views.Statistiques;
 using GenieSoft.Client.Views.Utilisateurs;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels;
 
@@ -417,7 +419,12 @@ public partial class MainViewModel : ViewModelBase
     /// même entrée du catalogue que le nav-item "tableau-de-bord"
     /// (_ecranParCleNav), pas une AppShell construite à la main ici : une
     /// seule source de vérité pour "l'écran canonique de cette section".</summary>
-    private readonly ServiceSynchronisationArrierePlan _synchronisationArrierePlan = new(intervalle: TimeSpan.FromMinutes(5));
+    // Résolu via le conteneur DI (RAPPORT.md §78), plus un `new(...)` direct :
+    // AppShell doit pouvoir résoudre la MÊME instance pour exposer
+    // "Synchroniser maintenant" au pied de sidebar — voir le commentaire sur
+    // son enregistrement dans EnregistrementServices.
+    private readonly ServiceSynchronisationArrierePlan _synchronisationArrierePlan =
+        ConteneurApplication.Fournisseur.GetRequiredService<ServiceSynchronisationArrierePlan>();
 
     private void SurConnexionReussie(object? sender, EventArgs e)
     {

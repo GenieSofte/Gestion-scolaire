@@ -12,4 +12,11 @@ public interface IChangementSortantRepository
     /// automatiquement) — voir <see cref="ChangementSortant.EnregistrerRejet"/>.
     /// Triés du plus récent au plus ancien.</summary>
     Task<IReadOnlyList<ChangementSortant>> ObtenirEnQuarantaineAsync(CancellationToken ct);
+
+    /// <summary>Nombre de changements encore dans l'Outbox, en attente du
+    /// prochain cycle de synchronisation — ni déjà envoyés, ni en quarantaine
+    /// (RAPPORT.md §78, indicateur du pied de sidebar). Un simple COUNT, pas
+    /// une projection complète : ce nombre est affiché à chaque navigation
+    /// (AppShell recréé à chaque fois), il doit rester bon marché.</summary>
+    Task<int> ObtenirNombreEnAttenteAsync(CancellationToken ct);
 }

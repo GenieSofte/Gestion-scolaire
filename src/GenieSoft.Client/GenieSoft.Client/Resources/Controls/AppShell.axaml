@@ -7,6 +7,19 @@
   <conv:RessourceEnGridLength x:Key="RessourceEnGridLength" />
   <conv:RessourcesEnPaddingHorizontalHautBas x:Key="RessourcesEnPaddingHorizontalHautBas" />
   <conv:RessourcesEnMargeHorizontaleEtBasse x:Key="RessourcesEnMargeHorizontaleEtBasse" />
+  <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+
+  <!-- Thème sidebar (RAPPORT.md §77) : fond vert de marque foncé, FIXE
+       (jamais DynamicResource vers Theme.Light/Dark) — ce panneau garde
+       toujours la même teinte sombre, qu'importe le thème clair/sombre de
+       l'appli (aucun bascule de thème réel n'existe encore, voir le
+       commentaire sur le bouton "Thème sombre" plus bas ; même si elle
+       existait un jour, une sidebar de marque à teinte fixe est le patron
+       standard — VSCode, Slack — plutôt qu'un calcul par thème). Valeur
+       reprise de Sage700Brush (thème clair) pour rester dans la même
+       famille que le badge "G" (déjà Sage600Brush) et l'item actif (déjà
+       Sage700Brush). -->
+  <SolidColorBrush x:Key="SidebarBgBrush">#1E4636</SolidColorBrush>
 
   <!-- §3, design-system.css:72-186 (tâche « coquille + primitives », P2a).
        Grid deux colonnes (SidebarW puis *) : sidebar en colonne 0, Content
@@ -42,11 +55,35 @@
           <!-- .sidebar (:83-90). Position sticky/hauteur pleine page : sans
                objet en Avalonia (pas de défilement de page à l'anglaise),
                le Grid parent suffit déjà à occuper toute la hauteur
-               disponible. -->
+               disponible.
+
+               Thème vert de marque foncé (RAPPORT.md §77) : Background
+               posé sur SidebarBgBrush (fixe, voir sa définition en tête de
+               fichier) au lieu de SurfaceBrush. Border.Resources ci-dessous
+               masque, uniquement pour ce sous-arbre, les jetons Ink*/
+               SurfaceSunkenBrush/LineStrongBrush/SageTintBrush/Sage700Brush
+               — tous réglés ailleurs pour un fond clair. La résolution
+               {DynamicResource} remonte l'arbre des ressources depuis
+               l'élément cible, donc tout Style.Setter qui référence une de
+               ces clés (AppShellStyles.axaml : nav-item, sidebar-search,
+               sync-status ; Avatar.axaml : avatar "HG") retrouve bien CETTE
+               valeur locale pour tout élément logé ici, sans rien changer
+               au reste de l'appli. -->
           <Border Grid.Column="0"
-                  Background="{DynamicResource SurfaceBrush}"
+                  Background="{DynamicResource SidebarBgBrush}"
                   BorderBrush="{DynamicResource LineBrush}"
                   BorderThickness="0,0,1,0">
+            <Border.Resources>
+              <ResourceDictionary>
+                <SolidColorBrush x:Key="InkBrush">#FBFAF7</SolidColorBrush>
+                <SolidColorBrush x:Key="InkMutedBrush">#9AA8A0</SolidColorBrush>
+                <SolidColorBrush x:Key="InkFaintBrush">#7D8C83</SolidColorBrush>
+                <SolidColorBrush x:Key="SurfaceSunkenBrush">#24523B</SolidColorBrush>
+                <SolidColorBrush x:Key="LineStrongBrush">#4C7560</SolidColorBrush>
+                <SolidColorBrush x:Key="SageTintBrush">#2A5943</SolidColorBrush>
+                <SolidColorBrush x:Key="Sage700Brush">#FBFAF7</SolidColorBrush>
+              </ResourceDictionary>
+            </Border.Resources>
             <Grid RowDefinitions="Auto,Auto,*,Auto">
 
               <!-- .sidebar-brand (:91-101). "G" recopié tel quel
@@ -195,9 +232,18 @@
                      (voir Controls/AppShell.cs), plus jamais figés. Foreground
                      de l'icône volontairement inchangé (Sage600Brush) dans
                      tous les états — la forme de l'icône (cloud+check vs
-                     cloud+barré) suffit à distinguer les états, signal
-                     "discret" (RAPPORT.md §10.4), pas d'alerte rouge. -->
-                <Border Classes="sync-status">
+                     cloud+barré vs la roue IconSync pendant un cycle) suffit
+                     à distinguer les états, signal "discret" (RAPPORT.md
+                     §10.4), pas d'alerte rouge.
+
+                     Devenu un vrai Button+Flyout (RAPPORT.md §78, audit
+                     équipe pluridisciplinaire) : c'était jusqu'ici un Border
+                     inerte, sans aucune action ni détail accessible — seul
+                     indicateur système de toute l'appli à n'offrir aucune
+                     interaction. Le Flyout expose les changements en attente
+                     d'envoi, les anomalies actives (lien direct vers l'écran
+                     dédié) et un déclenchement manuel. -->
+                <Button Classes="sync-status">
                   <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space2}" VerticalAlignment="Center">
                     <controls:Icon Grid.Column="0"
                                     VerticalAlignment="Top"
@@ -211,7 +257,66 @@
                                Foreground="{DynamicResource InkMutedBrush}"
                                VerticalAlignment="Center" />
                   </Grid>
-                </Border>
+                  <Button.Flyout>
+                    <Flyout Placement="TopEdgeAlignedLeft">
+                      <StackPanel MinWidth="{DynamicResource SidebarW}" Spacing="{DynamicResource Space3}">
+                        <StackPanel.Margin>
+                          <Binding RelativeSource="{RelativeSource Self}"
+                                   Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                                   ConverterParameter="Space2,Space1" />
+                        </StackPanel.Margin>
+
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon VerticalAlignment="Top"
+                                          Data="{TemplateBinding EtatSynchroIcone, Converter={StaticResource RessourceEnGeometrie}}"
+                                          Size="{DynamicResource IconSm}"
+                                          Foreground="{DynamicResource Sage600Brush}" />
+                          <TextBlock Text="{TemplateBinding EtatSynchroTexte}"
+                                     TextWrapping="Wrap"
+                                     FontWeight="{DynamicResource WeightMedium}"
+                                     VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <TextBlock Text="{TemplateBinding ChangementsEnAttenteTexte}"
+                                   IsVisible="{TemplateBinding ChangementsEnAttenteTexte, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   FontSize="{DynamicResource TextSm}"
+                                   Foreground="{DynamicResource InkMutedBrush}"
+                                   TextWrapping="Wrap" />
+
+                        <StackPanel Spacing="{DynamicResource Space2}"
+                                    IsVisible="{TemplateBinding AnomaliesTexte, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                          <TextBlock Text="{TemplateBinding AnomaliesTexte}"
+                                     FontSize="{DynamicResource TextSm}"
+                                     Foreground="{DynamicResource DangerBrush}"
+                                     TextWrapping="Wrap" />
+                          <Button Classes="ghost sm" HorizontalAlignment="Stretch"
+                                  Command="{Binding NaviguerCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                  CommandParameter="anomalies-synchronisation">
+                            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}" HorizontalAlignment="Center">
+                              <TextBlock Text="Voir le détail" />
+                              <controls:Icon Data="{DynamicResource IconChevronRight}" Size="{DynamicResource IconSm}" />
+                            </StackPanel>
+                          </Button>
+                        </StackPanel>
+
+                        <controls:Banner Classes="danger"
+                                          IsVisible="{TemplateBinding ErreurSynchroManuelle, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                          Icon="{DynamicResource IconAlertCircle}"
+                                          Text="{TemplateBinding ErreurSynchroManuelle}" />
+
+                        <Button Classes="secondary sm" HorizontalAlignment="Stretch"
+                                Classes.loading="{TemplateBinding EstSynchroEnCours}"
+                                IsEnabled="{TemplateBinding EstSynchroDisponible}"
+                                Command="{Binding SynchroniserMaintenantCommand, RelativeSource={RelativeSource TemplatedParent}}">
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}" HorizontalAlignment="Center">
+                            <controls:Icon Data="{DynamicResource IconSync}" Size="{DynamicResource IconSm}" />
+                            <TextBlock Text="Synchroniser maintenant" />
+                          </StackPanel>
+                        </Button>
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
 
                 <!-- .org-switcher (:158-163) déclenche le Flyout ; son
                      contenu (:61-66) reprend Mon profil / Changer

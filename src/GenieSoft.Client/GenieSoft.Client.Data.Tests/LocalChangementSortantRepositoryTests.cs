@@ -74,4 +74,38 @@ public class LocalChangementSortantRepositoryTests
             File.Delete(chemin);
         }
     }
+
+    /// <summary>RAPPORT.md §78 — l'indicateur de synchronisation du pied de
+    /// sidebar compte les changements "en vol" : ni déjà envoyés, ni en
+    /// quarantaine.</summary>
+    [Fact]
+    public async Task ObtenirNombreEnAttenteAsync_exclut_les_envoyes_et_les_mis_en_quarantaine()
+    {
+        var (contexte, chemin) = await CreerContexteAsync();
+        try
+        {
+            var repository = new LocalChangementSortantRepository(contexte);
+
+            var enAttente1 = new ChangementSortant("eleve", Guid.NewGuid(), "Modification", "{}", "{}", DateTime.UtcNow);
+            var enAttente2 = new ChangementSortant("classe", Guid.NewGuid(), "Creation", "{}", "{}", DateTime.UtcNow);
+
+            var dejaEnvoye = new ChangementSortant("eleve", Guid.NewGuid(), "Modification", "{}", "{}", DateTime.UtcNow);
+            dejaEnvoye.MarquerEnvoye();
+
+            var enQuarantaine = new ChangementSortant("note", Guid.NewGuid(), "Creation", "{}", "{}", DateTime.UtcNow);
+            enQuarantaine.EnregistrerRejet("colonne inconnue", maxTentatives: 1);
+
+            contexte.ChangementsSortants.AddRange(enAttente1, enAttente2, dejaEnvoye, enQuarantaine);
+            await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var resultat = await repository.ObtenirNombreEnAttenteAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal(2, resultat);
+        }
+        finally
+        {
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
 }
