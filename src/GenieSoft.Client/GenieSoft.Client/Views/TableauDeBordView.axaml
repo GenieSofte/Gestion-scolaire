@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              x:Class="GenieSoft.Client.Views.TableauDeBordView"
              x:DataType="vm:TableauDeBordViewModel">
   <!-- Transcrit tableau-de-bord.html (lignes 92-236, main.main-content) :
@@ -38,15 +39,15 @@
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <controls:Icon Data="{DynamicResource IconMapPin}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="Complexe Scolaire Le Sahel · Année 2026–2027" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding EtablissementEtAnneeAffiche}" VerticalAlignment="Center" />
             </StackPanel>
           </controls:PageHeader.Eyebrow>
           <controls:PageHeader.Actions>
-            <!-- :103 navigue vers eleves-nouveau.html, un écran qui existe
-                 côté Avalonia (ElevesNouveauView) mais dont le câblage d'une
-                 vraie navigation reste différé (hors périmètre de cette
-                 tâche, comme pour eleves.html) : bouton laissé inerte. -->
-            <Button Classes="primary">
+            <!-- Audit équipe pluridisciplinaire (RAPPORT.md) : navigue
+                 réellement vers ElevesNouveauView (clé "eleves-nouveau",
+                 déjà routée côté MainViewModel) — ce bouton n'avait aucune
+                 Command jusqu'ici. -->
+            <Button Classes="primary" Command="{Binding VoirNouvelEleveCommand}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Nouvel élève" />
@@ -54,6 +55,22 @@
             </Button>
           </controls:PageHeader.Actions>
         </controls:PageHeader>
+
+        <!-- Erreur de chargement (audit équipe pluridisciplinaire, RAPPORT.md) :
+             bandeau non bloquant — contrairement à un écran de liste, cette
+             page a plusieurs sections indépendantes ; un échec réseau ne doit
+             jamais masquer celles qui ont réussi, juste prévenir qu'au moins
+             une n'a pas pu charger. -->
+        <controls:Banner Classes="danger"
+                          IsVisible="{Binding ErreurChargement, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconAlertCircle}"
+                          Text="{Binding ErreurChargement}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
 
         <!-- .stat-grid (design-system.css:355, tableau-de-bord.html:108-127) :
              4 cartes, valeurs et libellés déjà vérifiés en démo (tâche E1,
@@ -232,8 +249,10 @@
                     <TextBlock Classes="xs" Text="{Binding TexteMontantEnRetard}" />
                   </StackPanel>
                   <!-- .attention-item .btn (:441, margin-top:2px, littéral
-                       non tokenisé) ; cible finances.html, hors périmètre. -->
+                       non tokenisé) ; navigue réellement vers Finances
+                       (audit équipe pluridisciplinaire, RAPPORT.md). -->
                   <Button Grid.Column="2" Classes="secondary sm" Content="Voir la liste"
+                          Command="{Binding VoirPaiementsEnRetardCommand}"
                           VerticalAlignment="Top" Margin="0,2,0,0" />
                 </Grid>
 
@@ -251,10 +270,12 @@
                       <Run Text="{Binding NombreAbsencesEnAttente, StringFormat='{}{0} absences et retards', Mode=OneWay}" FontWeight="{DynamicResource WeightBold}" />
                       <Run Text=" en attente de justification" />
                     </TextBlock>
-                    <TextBlock Classes="xs" Text="Sur les 5 derniers jours" />
+                    <TextBlock Classes="xs" Text="{Binding TexteFenetreJustification}" />
                   </StackPanel>
-                  <!-- Cible presences.html#registre, hors périmètre. -->
+                  <!-- Navigue réellement vers Présences (audit équipe
+                       pluridisciplinaire, RAPPORT.md). -->
                   <Button Grid.Column="2" Classes="secondary sm" Content="Traiter"
+                          Command="{Binding TraiterAbsencesCommand}"
                           VerticalAlignment="Top" Margin="0,2,0,0" />
                 </Grid>
 
@@ -275,8 +296,10 @@
                     </TextBlock>
                     <TextBlock Classes="xs" Text="{Binding LibellePeriodeBulletins}" />
                   </StackPanel>
-                  <!-- Cible notes.html#bulletins, hors périmètre. -->
+                  <!-- Navigue réellement vers Notes &amp; bulletins (audit
+                       équipe pluridisciplinaire, RAPPORT.md). -->
                   <Button Grid.Column="2" Classes="secondary sm" Content="Continuer"
+                          Command="{Binding ContinuerBulletinsCommand}"
                           VerticalAlignment="Top" Margin="0,2,0,0" />
                 </Grid>
               </StackPanel>

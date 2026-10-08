@@ -2,7 +2,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              x:Class="GenieSoft.Client.Views.TableauDeBordEnseignantView"
+             x:Name="RacineTableauDeBordEnseignant"
              x:DataType="vm:TableauDeBordEnseignantViewModel">
   <!-- Transcrit tableau-de-bord-enseignant.html (lignes 92-207,
        main.main-content) : variante du tableau de bord (E2,
@@ -95,10 +97,23 @@
           <controls:PageHeader.Eyebrow>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <controls:Icon Data="{DynamicResource IconMapPin}" Size="{DynamicResource IconSm}" />
-              <TextBlock Text="Complexe Scolaire Le Sahel · Année 2026–2027" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding EtablissementEtAnneeAffiche}" VerticalAlignment="Center" />
             </StackPanel>
           </controls:PageHeader.Eyebrow>
         </controls:PageHeader>
+
+        <!-- Erreur de chargement (audit équipe pluridisciplinaire, RAPPORT.md) :
+             même bandeau non bloquant que TableauDeBordView.axaml. -->
+        <controls:Banner Classes="danger"
+                          IsVisible="{Binding ErreurChargement, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                          Icon="{DynamicResource IconAlertCircle}"
+                          Text="{Binding ErreurChargement}">
+          <controls:Banner.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourceEnMargeHaute}"
+                     ConverterParameter="Space4" />
+          </controls:Banner.Margin>
+        </controls:Banner>
 
         <!-- .stat-grid (:104-125) : 4 cartes, delta neutre sauf la 4e. -->
         <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="{DynamicResource Space4}">
@@ -116,18 +131,22 @@
                               Label="Cours aujourd'hui"
                               Icon="{DynamicResource IconBook}"
                               Valeur="{Binding CoursAujourdhuiCount}"
-                              Delta="Aujourd'hui · lundi" />
+                              Delta="{Binding JourAujourdhuiAffiche}" />
           <!-- stat-card suivi de deux tirets puis attention (:120, honey) :
                fond+bordure honey via Classes="attention", icône honey via
                Foreground d'instance, delta en honey via DeltaVariante="honey"
-               depuis la prise en charge de cette variante. -->
+               depuis la prise en charge de cette variante. Valeur/Delta
+               jusqu'ici figés en dur ("3"/"3ème A · en attente de
+               justification") : désormais réels (audit équipe
+               pluridisciplinaire, RAPPORT.md), filtrés sur les seules
+               classes de cet enseignant. -->
           <controls:StatCard Grid.Column="3"
                               Classes="attention"
                               Foreground="{DynamicResource HoneyInkBrush}"
                               Label="Absences à traiter"
                               Icon="{DynamicResource IconAlertTriangle}"
-                              Valeur="3"
-                              Delta="3ème A · en attente de justification"
+                              Valeur="{Binding NombreAbsencesATraiter}"
+                              Delta="{Binding DetailAbsencesATraiter}"
                               DeltaVariante="honey" />
         </Grid>
 
@@ -151,7 +170,7 @@
               <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
                   <TextBlock Classes="section-title" Text="Mon emploi du temps" />
-                  <TextBlock Classes="xs" Text="Aujourd'hui · lundi" Margin="0,2,0,0" />
+                  <TextBlock Classes="xs" Text="{Binding JourAujourdhuiAffiche}" Margin="0,2,0,0" />
                 </StackPanel>
                 <Button Grid.Column="1" Classes="secondary sm" Content="Semaine complète" VerticalAlignment="Center"
                         Command="{Binding VoirSemaineCompleteCommand}" />
@@ -197,8 +216,12 @@
 
           <!-- "Mes classes" (:149-168). mini-class-grid/mini-class-card
                (tableau-de-bord-enseignant.css:13-19) : voir UserControl.Styles
-               en tête de fichier pour le style de survol. Cartes inertes
-               (cible classes-fiche.html, navigation réelle différée). -->
+               en tête de fichier pour le style de survol. Navigue réellement
+               vers la Fiche classe (audit équipe pluridisciplinaire,
+               RAPPORT.md) — ElementName (pas TemplateBinding/Binding simple) :
+               VoirClasseCommand appartient au ViewModel racine, pas à l'item
+               ClasseEnseignantLigne du DataTemplate, même nécessité que
+               ParametresView.axaml (ElementName=RacineParametres). -->
           <Border Grid.Column="1" Classes="card card-pad chart-card">
             <StackPanel Spacing="{DynamicResource Space4}">
               <TextBlock Classes="section-title" Text="Mes classes" />
@@ -211,7 +234,9 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                    <Button Classes="mini-class">
+                    <Button Classes="mini-class"
+                            Command="{Binding ((vm:TableauDeBordEnseignantViewModel)DataContext).VoirClasseCommand, ElementName=RacineTableauDeBordEnseignant}"
+                            CommandParameter="{Binding ClasseId}">
                       <StackPanel>
                         <Grid ColumnDefinitions="*,Auto">
                           <Grid.Margin>
@@ -264,14 +289,13 @@
                                     Foreground="{DynamicResource DangerBrush}" />
                   </Border>
                   <StackPanel Grid.Column="1" Spacing="0">
-                    <TextBlock Classes="body">
-                      <Run Text="3 absences et retards" FontWeight="{DynamicResource WeightBold}" />
-                      <Run Text=" de 3ème A en attente de justification" />
-                    </TextBlock>
-                    <TextBlock Classes="xs" Text="Délai de justification : 5 jours" />
+                    <TextBlock Classes="body" Text="{Binding PhraseAttentionAbsences}" />
+                    <TextBlock Classes="xs" Text="{Binding TexteDelaiJustification}" />
                   </StackPanel>
-                  <!-- Cible presences.html#registre, hors périmètre. -->
+                  <!-- Navigue réellement vers Présences (audit équipe
+                       pluridisciplinaire, RAPPORT.md). -->
                   <Button Grid.Column="2" Classes="secondary sm" Content="Traiter"
+                          Command="{Binding AllerVersPresencesCommand}"
                           VerticalAlignment="Top" Margin="0,2,0,0" />
                 </Grid>
 
@@ -290,8 +314,10 @@
                       <Run Text=" évaluation(s) encore en brouillon" />
                     </TextBlock>
                   </StackPanel>
-                  <!-- Cible notes.html, hors périmètre. -->
+                  <!-- Navigue réellement vers Notes &amp; bulletins (audit
+                       équipe pluridisciplinaire, RAPPORT.md). -->
                   <Button Grid.Column="2" Classes="secondary sm" Content="Saisir"
+                          Command="{Binding AllerVersNotesCommand}"
                           VerticalAlignment="Top" Margin="0,2,0,0" />
                 </Grid>
               </StackPanel>
@@ -300,17 +326,16 @@
 
           <!-- "Accès rapides" (:196-205). quicklink-list/quicklink-item
                (tableau-de-bord-enseignant.css:21-29) : voir UserControl.Styles
-               en tête de fichier. 2 lignes restent inertes (Saisir mes
-               notes/Registre de présences, écrans non filtrés sur
-               l'enseignant — décision de portée actée) ; la 3e est câblée,
-               voir plus bas. -->
+               en tête de fichier. Les 3 lignes naviguent réellement (audit
+               équipe pluridisciplinaire, RAPPORT.md) — les 2 premières
+               étaient inertes jusqu'ici. -->
           <Border Grid.Column="1" Classes="card card-pad" VerticalAlignment="Top">
             <StackPanel Spacing="{DynamicResource Space4}">
               <TextBlock Text="Accès rapides" Classes="section-title" />
 
               <!-- .quicklink-list (:22, gap:space-1). -->
               <StackPanel Spacing="{DynamicResource Space1}">
-                <Button Classes="quicklink">
+                <Button Classes="quicklink" Command="{Binding AllerVersNotesCommand}">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
                     <controls:Icon Grid.Column="0" Data="{DynamicResource IconEdit}" Foreground="{DynamicResource InkFaintBrush}" />
                     <TextBlock Grid.Column="1" Text="Saisir mes notes" VerticalAlignment="Center" />
@@ -318,7 +343,7 @@
                                     Foreground="{DynamicResource InkFaintBrush}" />
                   </Grid>
                 </Button>
-                <Button Classes="quicklink">
+                <Button Classes="quicklink" Command="{Binding AllerVersPresencesCommand}">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
                     <controls:Icon Grid.Column="0" Data="{DynamicResource IconAttendance}" Foreground="{DynamicResource InkFaintBrush}" />
                     <TextBlock Grid.Column="1" Text="Registre de présences" VerticalAlignment="Center" />

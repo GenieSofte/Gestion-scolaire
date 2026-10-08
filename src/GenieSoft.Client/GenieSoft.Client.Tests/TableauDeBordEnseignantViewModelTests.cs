@@ -66,15 +66,48 @@ public class TableauDeBordEnseignantViewModelTests
         public Task ValiderEvaluationAsync(Guid evaluationId, CancellationToken ct) => throw new NotImplementedException();
     }
 
+    private sealed class FaussesPresences(IReadOnlyList<PresenceApiDto> valeurs) : IPresenceRepository
+    {
+        public Task<IReadOnlyList<PresenceApiDto>> ObtenirPresencesAsync(CancellationToken ct) => Task.FromResult(valeurs);
+        public Task<Guid> CreerPresenceAsync(CreerPresenceApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
+        public Task ModifierPresenceAsync(Guid id, ModifierPresenceApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
+        public Task JustifierAsync(Guid id, JustifierPresenceApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
+        public Task<IReadOnlyList<HistoriquePresenceApiDto>> ObtenirHistoriqueAsync(Guid presenceId, CancellationToken ct) => throw new NotImplementedException();
+    }
+
+    private sealed class FauxEtablissement : IEtablissementRepository
+    {
+        public bool LeveUneErreur { get; set; }
+        public EtablissementApiDto Etablissement { get; set; } = new(
+            Guid.NewGuid(), "École Test", SecteurApi.Prive, null, null, null, null,
+            null, null, null, null, 10m, 5, 60, false, false);
+
+        public Task<EtablissementApiDto> ObtenirEtablissementAsync(CancellationToken ct)
+            => LeveUneErreur ? throw new AppelApiEchoueException("Serveur indisponible.") : Task.FromResult(Etablissement);
+        public Task ModifierIdentiteAsync(ModifierIdentiteEtablissementApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
+        public Task ModifierParametresAcademiquesAsync(ModifierParametresAcademiquesEtablissementApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
+    }
+
+    private sealed class FaussesAnneesScolaires : IAnneeScolaireRepository
+    {
+        public List<AnneeScolaireApiDto> Annees { get; set; } = [new(AnneeScolaireId, "2026-2027", DateTime.UtcNow.AddMonths(-3), DateTime.UtcNow.AddMonths(9))];
+        public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>(Annees);
+        public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
+        public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
+        public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotImplementedException();
+    }
+
     private static TableauDeBordEnseignantViewModel CreerViewModel(
         IReadOnlyList<AffectationEnseignantApiDto> affectations, IReadOnlyList<ClasseApiDto> classes,
         IReadOnlyList<InscriptionApiDto> inscriptions, IReadOnlyList<CreneauEdtApiDto>? creneaux = null,
-        IReadOnlyList<EvaluationApiDto>? evaluations = null)
+        IReadOnlyList<EvaluationApiDto>? evaluations = null, IReadOnlyList<PresenceApiDto>? presences = null,
+        IEtablissementRepository? etablissement = null)
     {
         ContexteTableauDeBordEnseignant.Prochain = new EnseignantLigne(EnseignantId, "Zeinabou", "Moussa", Guid.NewGuid(), true);
         return new TableauDeBordEnseignantViewModel(
             new FausseAffectations(affectations), new FaussesClasses(classes), new FaussesInscriptions(inscriptions),
-            new FauxCreneaux(creneaux ?? []), new FaussesEvaluations(evaluations ?? []));
+            new FauxCreneaux(creneaux ?? []), new FaussesEvaluations(evaluations ?? []), new FaussesPresences(presences ?? []),
+            etablissement ?? new FauxEtablissement(), new FaussesAnneesScolaires());
     }
 
     private static async Task AttendreChargementAsync(TableauDeBordEnseignantViewModel vm)
@@ -126,7 +159,7 @@ public class TableauDeBordEnseignantViewModelTests
     }
 
     [Fact]
-    public async Task RetombeSurLEnseignanteDeDemonstrationSiAucunContexte()
+    public async Task RetombeSurUnLibelleNeutreSiAucunContexte()
     {
         // Pas de SessionUtilisateur.Ouvrir ici : le court-circuit `||` sur
         // _enseignantId == Guid.Empty dans ChargerAsync empêche EstConnecte
@@ -135,10 +168,15 @@ public class TableauDeBordEnseignantViewModelTests
 
         var vm = new TableauDeBordEnseignantViewModel(
             new FausseAffectations([]), new FaussesClasses([]), new FaussesInscriptions([]),
-            new FauxCreneaux([]), new FaussesEvaluations([]));
+            new FauxCreneaux([]), new FaussesEvaluations([]), new FaussesPresences([]),
+            new FauxEtablissement(), new FaussesAnneesScolaires());
         await AttendreChargementAsync(vm);
 
-        Assert.Equal("Zeinabou Moussa", vm.NomAffiche);
+        // Audit équipe pluridisciplinaire (RAPPORT.md) : repli neutre
+        // ("Enseignant"), jamais une identité fictive précise ("Zeinabou
+        // Moussa") affichée pour un enseignant qui n'est pas réellement
+        // celui consulté.
+        Assert.Equal("Enseignant", vm.NomAffiche);
         Assert.Empty(vm.MesClasses);
         Assert.Equal(0, vm.ElevesSuivisTotal);
         // TDD coverage for formatting logic with empty collection
@@ -157,7 +195,8 @@ public class TableauDeBordEnseignantViewModelTests
             ContexteTableauDeBordEnseignant.Prochain = ligneOrigine;
             var vm = new TableauDeBordEnseignantViewModel(
                 new FausseAffectations([]), new FaussesClasses([]), new FaussesInscriptions([]),
-                new FauxCreneaux([]), new FaussesEvaluations([]));
+                new FauxCreneaux([]), new FaussesEvaluations([]), new FaussesPresences([]),
+                new FauxEtablissement(), new FaussesAnneesScolaires());
             await AttendreChargementAsync(vm);
             string? ecranDemande = null;
             vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
@@ -356,7 +395,8 @@ public class TableauDeBordEnseignantViewModelTests
             // doivent rester correctement calculées.
             var vm = new TableauDeBordEnseignantViewModel(
                 new AffectationsEnPanneReseau(), new FaussesClasses([]), new FaussesInscriptions([]),
-                new FauxCreneaux([]), new FaussesEvaluations(evaluations));
+                new FauxCreneaux([]), new FaussesEvaluations(evaluations), new FaussesPresences([]),
+                new FauxEtablissement(), new FaussesAnneesScolaires());
             await AttendreChargementAsync(vm);
 
             Assert.Equal(1, vm.EvaluationsEnBrouillonCount);
@@ -400,5 +440,202 @@ public class TableauDeBordEnseignantViewModelTests
         var vm = new TableauDeBordEnseignantViewModel();
 
         Assert.NotNull(vm);
+    }
+
+    /// <summary>Audit équipe pluridisciplinaire (RAPPORT.md) : l'eyebrow du
+    /// PageHeader était un littéral XAML figé.</summary>
+    [Fact]
+    public async Task EtablissementEtAnnee_reflete_letablissement_et_lannee_active_reels()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel([], [], []);
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal("École Test · Année 2026-2027", vm.EtablissementEtAnneeAffiche);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteTableauDeBordEnseignant.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public void JourAujourdhuiAffiche_commence_par_Aujourdhui()
+    {
+        ContexteTableauDeBordEnseignant.Prochain = new EnseignantLigne(EnseignantId, "Zeinabou", "Moussa", Guid.NewGuid(), true);
+        try
+        {
+            var vm = new TableauDeBordEnseignantViewModel(
+                new FausseAffectations([]), new FaussesClasses([]), new FaussesInscriptions([]),
+                new FauxCreneaux([]), new FaussesEvaluations([]), new FaussesPresences([]),
+                new FauxEtablissement(), new FaussesAnneesScolaires());
+
+            // Jusqu'ici un littéral XAML ("Aujourd'hui · lundi") affiché quel
+            // que soit le jour réel — on vérifie seulement le préfixe ici
+            // (le jour exact dépend de la date du run), le calcul du bon nom
+            // de jour appartient à DateTime.ToString, pas à ce ViewModel.
+            Assert.StartsWith("Aujourd'hui · ", vm.JourAujourdhuiAffiche);
+        }
+        finally
+        {
+            ContexteTableauDeBordEnseignant.Prochain = null;
+        }
+    }
+
+    /// <summary>Audit équipe pluridisciplinaire (RAPPORT.md) : la carte
+    /// "Absences à traiter" affichait "3"/"3ème A · en attente de
+    /// justification" quelle que soit la réalité — désormais calculée depuis
+    /// les présences réelles, filtrées sur les classes de CET enseignant
+    /// uniquement.</summary>
+    [Fact]
+    public async Task AbsencesATraiter_ne_compte_que_les_classes_de_cet_enseignant()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var affectations = new[] { new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, MatiereId, AnneeScolaireId, null, null, true) };
+            var classes = new[] { new ClasseApiDto(ClasseAId, "3ème A", Guid.NewGuid(), null, AnneeScolaireId, 40, CycleApi.College, TypeEnseignementApi.General, "Salle 7") };
+            var inscriptions = new[] { new InscriptionApiDto(Guid.NewGuid(), Guid.NewGuid(), AnneeScolaireId, ClasseAId, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive) };
+            var autreClasseId = Guid.NewGuid();
+            var presences = new[]
+            {
+                new PresenceApiDto(Guid.NewGuid(), Guid.NewGuid(), ClasseAId, DateTime.UtcNow.Date, StatutPresenceApi.Absent, null, StatutJustificationApi.EnAttente, null),
+                // Classe d'un AUTRE enseignant — ne doit jamais compter ici.
+                new PresenceApiDto(Guid.NewGuid(), Guid.NewGuid(), autreClasseId, DateTime.UtcNow.Date, StatutPresenceApi.Absent, null, StatutJustificationApi.EnAttente, null),
+                // Déjà justifiée — ne doit pas compter.
+                new PresenceApiDto(Guid.NewGuid(), Guid.NewGuid(), ClasseAId, DateTime.UtcNow.Date, StatutPresenceApi.Absent, null, StatutJustificationApi.Justifiee, null),
+            };
+
+            var vm = CreerViewModel(affectations, classes, inscriptions, presences: presences);
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal(1, vm.NombreAbsencesATraiter);
+            Assert.Contains("3ème A", vm.PhraseAttentionAbsences);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteTableauDeBordEnseignant.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task VoirClasse_pose_un_ClasseCarte_fidele_et_demande_la_navigation()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var affectations = new[] { new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, MatiereId, AnneeScolaireId, null, null, true) };
+            var classes = new[] { new ClasseApiDto(ClasseAId, "3ème A", Guid.NewGuid(), null, AnneeScolaireId, 40, CycleApi.College, TypeEnseignementApi.General, "Salle 7") };
+            var inscriptions = new[] { new InscriptionApiDto(Guid.NewGuid(), Guid.NewGuid(), AnneeScolaireId, ClasseAId, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive) };
+
+            var vm = CreerViewModel(affectations, classes, inscriptions);
+            await AttendreChargementAsync(vm);
+            string? ecranDemande = null;
+            vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
+
+            vm.VoirClasseCommand.Execute(ClasseAId);
+
+            Assert.Equal("classes-fiche", ecranDemande);
+            Assert.NotNull(ContexteFicheClasse.Prochain);
+            Assert.Equal(ClasseAId, ContexteFicheClasse.Prochain!.Id);
+            Assert.Equal("3ème A", ContexteFicheClasse.Prochain!.Nom);
+            Assert.Equal(1, ContexteFicheClasse.Prochain!.EffectifActuel);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteTableauDeBordEnseignant.Prochain = null;
+            ContexteFicheClasse.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task VoirClasse_ignore_un_identifiant_inconnu()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel([], [], []);
+            await AttendreChargementAsync(vm);
+            string? ecranDemande = null;
+            vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
+
+            vm.VoirClasseCommand.Execute(Guid.NewGuid());
+
+            Assert.Null(ecranDemande);
+            Assert.Null(ContexteFicheClasse.Prochain);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteTableauDeBordEnseignant.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task AllerVersPresences_demande_la_navigation()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel([], [], []);
+            await AttendreChargementAsync(vm);
+            string? ecranDemande = null;
+            vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
+
+            vm.AllerVersPresencesCommand.Execute(null);
+
+            Assert.Equal("presences", ecranDemande);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteTableauDeBordEnseignant.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task AllerVersNotes_demande_la_navigation()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel([], [], []);
+            await AttendreChargementAsync(vm);
+            string? ecranDemande = null;
+            vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
+
+            vm.AllerVersNotesCommand.Execute(null);
+
+            Assert.Equal("notes", ecranDemande);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteTableauDeBordEnseignant.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public async Task Une_erreur_de_chargement_affiche_un_message_humain_plutot_que_rien()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var vm = CreerViewModel([], [], [], etablissement: new FauxEtablissement { LeveUneErreur = true });
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal("—", vm.EtablissementEtAnneeAffiche);
+            Assert.Equal("Serveur indisponible.", vm.ErreurChargement);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            ContexteTableauDeBordEnseignant.Prochain = null;
+        }
     }
 }

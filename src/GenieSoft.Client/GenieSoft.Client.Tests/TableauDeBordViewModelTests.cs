@@ -91,11 +91,40 @@ public class TableauDeBordViewModelTests
             => Task.FromResult<IReadOnlyList<JournalAuditEntreeApiDto>>(Entrees);
     }
 
+    private sealed class FakeEtablissementRepository : IEtablissementRepository
+    {
+        public EtablissementApiDto? Echec { get; set; }
+        public EtablissementApiDto Etablissement { get; set; } = new(
+            IdEtablissement, "École Test", SecteurApi.Prive, null, null, null, null,
+            null, null, null, null, 10m, 5, 60, false, false);
+
+        public Task<EtablissementApiDto> ObtenirEtablissementAsync(CancellationToken ct)
+            => LeveUneErreur ? throw new AppelApiEchoueException("Serveur indisponible.") : Task.FromResult(Etablissement);
+
+        public bool LeveUneErreur { get; set; }
+
+        public Task ModifierIdentiteAsync(ModifierIdentiteEtablissementApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierParametresAcademiquesAsync(ModifierParametresAcademiquesEtablissementApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeAnneeScolaireRepository : IAnneeScolaireRepository
+    {
+        public List<AnneeScolaireApiDto> Annees { get; set; } =
+            [new(IdAnnee, "2026-2027", DateTime.UtcNow.AddMonths(-3), DateTime.UtcNow.AddMonths(9))];
+
+        public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>(Annees);
+        public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
     private static InscriptionApiDto Inscription(DateTime dateCreation) =>
         new(Guid.NewGuid(), IdEleveActif, IdAnnee, IdClasse, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive, dateCreation);
 
     private static async Task<(TableauDeBordViewModel Vm, FakeSyntheseFinanciereRepository Finances, FakePresenceRepository Presences,
-        FakePeriodeNotationRepository Periodes, FakeBulletinRepository Bulletins, FakeInscriptionRepository Inscriptions, FakeJournalAuditRepository Journal)>
+        FakePeriodeNotationRepository Periodes, FakeBulletinRepository Bulletins, FakeInscriptionRepository Inscriptions,
+        FakeJournalAuditRepository Journal, FakeEtablissementRepository Etablissement)>
         CreerViewModelPretAsync(string nomComplet = "Halima Issoufou")
     {
         SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, nomComplet, []);
@@ -106,12 +135,14 @@ public class TableauDeBordViewModelTests
         var bulletins = new FakeBulletinRepository();
         var inscriptions = new FakeInscriptionRepository();
         var journal = new FakeJournalAuditRepository();
+        var etablissement = new FakeEtablissementRepository();
 
-        var vm = new TableauDeBordViewModel(new FakeEleveRepository(), finances, presences, periodes, bulletins, inscriptions, journal);
+        var vm = new TableauDeBordViewModel(new FakeEleveRepository(), finances, presences, periodes, bulletins, inscriptions, journal,
+            etablissement, new FakeAnneeScolaireRepository());
 
         for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
 
-        return (vm, finances, presences, periodes, bulletins, inscriptions, journal);
+        return (vm, finances, presences, periodes, bulletins, inscriptions, journal, etablissement);
     }
 
     [Fact]
@@ -119,7 +150,7 @@ public class TableauDeBordViewModelTests
     {
         try
         {
-            var (vm, _, _, _, _, _, _) = await CreerViewModelPretAsync("Halima Issoufou");
+            var (vm, _, _, _, _, _, _, _) = await CreerViewModelPretAsync("Halima Issoufou");
             Assert.Equal("Bonjour, Halima", vm.Salutation);
         }
         finally
@@ -145,7 +176,7 @@ public class TableauDeBordViewModelTests
                 ],
             };
             var vm = new TableauDeBordViewModel(new FakeEleveRepository(), new FakeSyntheseFinanciereRepository(), presences,
-                new FakePeriodeNotationRepository(), new FakeBulletinRepository(), new FakeInscriptionRepository(), new FakeJournalAuditRepository());
+                new FakePeriodeNotationRepository(), new FakeBulletinRepository(), new FakeInscriptionRepository(), new FakeJournalAuditRepository(), new FakeEtablissementRepository(), new FakeAnneeScolaireRepository());
 
             for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
 
@@ -178,7 +209,7 @@ public class TableauDeBordViewModelTests
                 ],
             };
             var vm = new TableauDeBordViewModel(new FakeEleveRepository(), new FakeSyntheseFinanciereRepository(), new FakePresenceRepository(),
-                periodes, bulletins, new FakeInscriptionRepository(), new FakeJournalAuditRepository());
+                periodes, bulletins, new FakeInscriptionRepository(), new FakeJournalAuditRepository(), new FakeEtablissementRepository(), new FakeAnneeScolaireRepository());
 
             for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
 
@@ -197,7 +228,7 @@ public class TableauDeBordViewModelTests
     {
         try
         {
-            var (vm, _, _, _, _, _, _) = await CreerViewModelPretAsync();
+            var (vm, _, _, _, _, _, _, _) = await CreerViewModelPretAsync();
             Assert.Equal("Aucune période active", vm.LibellePeriodeBulletins);
             Assert.Equal("—", vm.TexteBulletinsGeneres);
         }
@@ -223,7 +254,7 @@ public class TableauDeBordViewModelTests
                 ],
             };
             var vm = new TableauDeBordViewModel(new FakeEleveRepository(), new FakeSyntheseFinanciereRepository(), new FakePresenceRepository(),
-                new FakePeriodeNotationRepository(), new FakeBulletinRepository(), inscriptions, new FakeJournalAuditRepository());
+                new FakePeriodeNotationRepository(), new FakeBulletinRepository(), inscriptions, new FakeJournalAuditRepository(), new FakeEtablissementRepository(), new FakeAnneeScolaireRepository());
 
             for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
 
@@ -250,7 +281,7 @@ public class TableauDeBordViewModelTests
                 ],
             };
             var vm = new TableauDeBordViewModel(new FakeEleveRepository(), new FakeSyntheseFinanciereRepository(), new FakePresenceRepository(),
-                new FakePeriodeNotationRepository(), new FakeBulletinRepository(), new FakeInscriptionRepository(), journal);
+                new FakePeriodeNotationRepository(), new FakeBulletinRepository(), new FakeInscriptionRepository(), journal, new FakeEtablissementRepository(), new FakeAnneeScolaireRepository());
 
             for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
 
@@ -271,9 +302,93 @@ public class TableauDeBordViewModelTests
     {
         try
         {
-            var (vm, _, _, _, _, _, _) = await CreerViewModelPretAsync();
+            var (vm, _, _, _, _, _, _, _) = await CreerViewModelPretAsync();
             Assert.True(vm.ActiviteRecenteVide);
             Assert.Empty(vm.ActivitesRecentes);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    /// <summary>Audit équipe pluridisciplinaire (RAPPORT.md) : l'eyebrow du
+    /// PageHeader était un littéral XAML ("Complexe Scolaire Le Sahel ·
+    /// Année 2026–2027"), sans rapport avec l'établissement connecté.</summary>
+    [Fact]
+    public async Task EtablissementEtAnnee_reflete_letablissement_et_lannee_active_reels()
+    {
+        try
+        {
+            var (vm, _, _, _, _, _, _, _) = await CreerViewModelPretAsync();
+            Assert.Equal("École Test · Année 2026-2027", vm.EtablissementEtAnneeAffiche);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Une_erreur_de_chargement_affiche_un_message_humain_plutot_que_rien()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+            var etablissement = new FakeEtablissementRepository { LeveUneErreur = true };
+            var vm = new TableauDeBordViewModel(new FakeEleveRepository(), new FakeSyntheseFinanciereRepository(), new FakePresenceRepository(),
+                new FakePeriodeNotationRepository(), new FakeBulletinRepository(), new FakeInscriptionRepository(), new FakeJournalAuditRepository(),
+                etablissement, new FakeAnneeScolaireRepository());
+
+            for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.Equal("—", vm.EtablissementEtAnneeAffiche);
+            Assert.Equal("Serveur indisponible.", vm.ErreurChargement);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Aucune_erreur_de_chargement_quand_tout_a_reussi()
+    {
+        try
+        {
+            var (vm, _, _, _, _, _, _, _) = await CreerViewModelPretAsync();
+            Assert.Null(vm.ErreurChargement);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Theory]
+    [InlineData("VoirNouvelEleve", "eleves-nouveau")]
+    [InlineData("VoirPaiementsEnRetard", "finances")]
+    [InlineData("TraiterAbsences", "presences")]
+    [InlineData("ContinuerBulletins", "notes")]
+    public async Task Les_boutons_dactions_naviguent_vers_le_bon_ecran(string nomCommande, string cleAttendue)
+    {
+        try
+        {
+            var (vm, _, _, _, _, _, _, _) = await CreerViewModelPretAsync();
+            string? cible = null;
+            vm.NavigationDemandee += (_, cle) => cible = cle;
+
+            var commande = nomCommande switch
+            {
+                "VoirNouvelEleve" => vm.VoirNouvelEleveCommand,
+                "VoirPaiementsEnRetard" => vm.VoirPaiementsEnRetardCommand,
+                "TraiterAbsences" => vm.TraiterAbsencesCommand,
+                "ContinuerBulletins" => vm.ContinuerBulletinsCommand,
+                _ => throw new ArgumentOutOfRangeException(nameof(nomCommande)),
+            };
+            commande.Execute(null);
+
+            Assert.Equal(cleAttendue, cible);
         }
         finally
         {

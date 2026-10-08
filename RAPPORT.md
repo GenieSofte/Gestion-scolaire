@@ -6582,3 +6582,91 @@ sans rôle, "Mon profil", bascule de thème, "Se déconnecter" confirmé/annulé
 à la charge machine, documentée depuis le §39.17 ; `GalerieTokensTests.
 LaGalerieMontreChaqueDimensionDeDimensionsAxaml`, déjà documenté au §70). Aucune régression.
 
+## 80. Audit équipe pluridisciplinaire — Tableau de bord (admin + enseignant) (2026-10-08)
+
+**Demande** : auditer l'écran "Tableau de bord" (boutons/champs/listes non dynamiques), le
+moderniser, respecter l'architecture hors-ligne, la validation, les messages d'erreur/succès
+personnalisés et le responsive — même gabarit de demande que les chantiers précédents de cette
+session. L'audit a montré que deux écrans distincts partagent exactement les mêmes défauts :
+`TableauDeBordView`/`TableauDeBordViewModel` (admin) et `TableauDeBordEnseignantView`/
+`TableauDeBordEnseignantViewModel` (atteint depuis la Fiche enseignant) — les deux ont été corrigés
+ensemble.
+
+**Audit (avant correctif)** : sur les deux écrans, l'eyebrow du PageHeader ("Complexe Scolaire Le
+Sahel · Année 2026–2027") était un littéral XAML sans aucun rapport avec l'établissement
+réellement connecté. Les deux VM catchaient les erreurs avec une liste FERMÉE de types
+(`when (ex is AppelApiEchoueException or DomainException or HttpRequestException or
+TaskCanceledException)`) — tout autre type d'exception (bug, erreur SQLite imprévue) remontait non
+intercepté hors de `ChargerAsync`, jamais awaité depuis le constructeur : un plantage silencieux du
+processus plutôt qu'un message humain. Aucun des deux écrans n'utilisait `TraducteurErreurs`.
+Admin : "Nouvel élève" (PageHeader) et les 3 boutons "Attention requise" (Voir la liste/Traiter/
+Continuer) n'avaient aucune Command ; `TableauDeBordViewModel` n'implémentait même pas
+`IDemandeNavigation`. Enseignant : repli "Zeinabou Moussa" (une identité fictive précise, pas un
+état neutre) quand le contexte manque ; "Aujourd'hui · lundi" figé quel que soit le jour réel ;
+StatCard "Absences à traiter" avec Valeur="3"/Delta="3ème A · en attente de justification" figés en
+dur ; 5 boutons/cartes sans Command (3 cartes "Mes classes", "Traiter", "Saisir", "Saisir mes
+notes", "Registre de présences") — tous commentés "hors périmètre"/"décision de portée actée" à une
+époque où les écrans cibles (Finances/Présences/Notes/Fiche classe) n'existaient pas encore ; ils
+existent tous aujourd'hui. Mise en page/espacement/responsive : revus, rien d'anormal trouvé
+(Spacing/Margin cohérents par DynamicResource) — le responsive reste un écart TRANSVERSE à toute
+l'application (aucun système de ce type nulle part dans ce client), pas une régression propre à cet
+écran ; une maquette fixe par écran ne vaut pas mieux qu'un vrai système posé une fois pour toutes,
+donc pas de correctif localisé ici (cohérent avec les décisions précédentes de ce type dans ce
+rapport).
+
+**Décision de l'équipe** :
+- **Établissement/année dynamiques** : `IEtablissementRepository`/`IAnneeScolaireRepository`
+  injectés dans les deux VM ; année "active" résolue par les bornes DateDebut/DateFin (repli sur la
+  plus récente), même motif que `MatieresFicheViewModel.ObtenirAnneeActiveAsync`.
+- **Catch non filtré partout** : chaque section redevient `catch (Exception ex)` (plus de liste
+  fermée de types), avec `ErreurChargement` (string?, posée une seule fois — le PREMIER échec,
+  `??=` — plusieurs sections en échec simultané ont presque toujours la même cause racine) affichée
+  en bandeau `controls:Banner` non bloquant sous le PageHeader : une section en échec ne doit jamais
+  masquer celles qui ont réussi, contrairement à un écran de liste à une seule source.
+- **Boutons admin câblés** : "Nouvel élève" → `eleves-nouveau` ; "Voir la liste" (paiements en
+  retard) → `finances` ; "Traiter" (absences) → `presences` ; "Continuer" (bulletins) → `notes`.
+  `TableauDeBordViewModel` implémente désormais `IDemandeNavigation`.
+- **Délai de justification réel** : "Sur les 5 derniers jours"/"Délai de justification : 5 jours"
+  venaient d'un "5" en dur, partagé avec la fenêtre de calcul elle-même — les deux lisent
+  désormais `EtablissementApiDto.DelaiJustificationAbsenceJours` (Paramètres &gt; Académique).
+- **Enseignant — repli neutre** : "Zeinabou Moussa" → "Enseignant" (jamais une identité fictive
+  précise pour quelqu'un qui n'est pas réellement l'enseignant consulté).
+- **Enseignant — "Aujourd'hui · {jour}"** réel (`DateTime.Now`, culture fr-FR), calculé une fois
+  (le jour ne change jamais pendant qu'un tableau de bord reste ouvert).
+- **Enseignant — "Absences à traiter" câblée** : `IPresenceRepository` ajouté, filtré sur les seules
+  classes de CET enseignant, même fenêtre de justification que l'admin.
+- **Enseignant — 5 navigations câblées** : "Mes classes" → `classes-fiche` (ClasseCarte reconstruit
+  à partir des données DÉJÀ chargées de cet écran — Cycle/Capacité/Niveau/Année 100% réels, Titulaire
+  volontairement laissé absent plutôt qu'à moitié reconstruit, voir le commentaire de
+  `VoirClasseCommand` : le déduire fidèlement demanderait de charger aussi les matières pour un
+  simple libellé secondaire) ; "Traiter"/"Registre de présences" → `presences` (commande partagée
+  `AllerVersPresencesCommand`) ; "Saisir"/"Saisir mes notes" → `notes` (commande partagée
+  `AllerVersNotesCommand`).
+- **Pas de nouveau message succès/échec** : aucune action mutante n'existe sur ces écrans (confirmé
+  par l'audit) et aucun correctif n'en introduit — rien à ajouter sur ce point précis.
+
+**Construit** :
+- `ViewModels/TableauDeBordViewModel.cs` : + `IEtablissementRepository`/`IAnneeScolaireRepository`,
+  `EtablissementEtAnneeAffiche`, `ErreurChargement`, `TexteFenetreJustification`,
+  `IDemandeNavigation` + 4 commandes de navigation, `ChargerEtablissementAsync`.
+- `Views/TableauDeBordView.axaml` : eyebrow lié, bandeau d'erreur, 4 boutons câblés.
+- `ViewModels/TableauDeBordEnseignantViewModel.cs` : + `IPresenceRepository`/
+  `IEtablissementRepository`/`IAnneeScolaireRepository`, `EtablissementEtAnneeAffiche`,
+  `JourAujourdhuiAffiche`, `ErreurChargement`, `NombreAbsencesATraiter`/`DetailAbsencesATraiter`/
+  `PhraseAttentionAbsences`/`TexteDelaiJustification`, `_classesParId` (pour `VoirClasseCommand`),
+  5 nouvelles commandes de navigation.
+- `Views/TableauDeBordEnseignantView.axaml` : eyebrow/jour liés, bandeau d'erreur, StatCard réelle,
+  5 boutons/cartes câblés (les cartes "Mes classes" via `ElementName=RacineTableauDeBordEnseignant`,
+  même nécessité que `ParametresView.axaml` — `VoirClasseCommand` appartient au ViewModel racine,
+  pas à l'item du `DataTemplate`).
+
+**Tests** : `TableauDeBordViewModelTests` (+5 : établissement/année, erreur de chargement, absence
+d'erreur, 4 commandes de navigation via `[Theory]`). `TableauDeBordEnseignantViewModelTests` (+8 :
+établissement/année, jour affiché, absences filtrées par classe, `VoirClasse` fidèle/`VoirClasse`
+sur id inconnu, 2 commandes de navigation partagées, erreur de chargement ; 1 test renommé/corrigé
+pour le nouveau repli "Enseignant").
+
+**Résultat de la suite complète (régression)** : `Client.Tests` — 872 réussis, 1 ignoré, 1 échec
+préexistant et sans rapport (`GalerieTokensTests.LaGalerieMontreChaqueDimensionDeDimensionsAxaml`,
+déjà documenté au §70). Aucune régression.
+

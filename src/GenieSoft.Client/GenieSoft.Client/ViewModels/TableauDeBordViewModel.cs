@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
-using GenieSoft.Domain.Exceptions;
 
 using GenieSoft.Client.Composition;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +18,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace GenieSoft.Client.ViewModels;
 
 /// <summary>
-/// Alimente TableauDeBordView. Neuf sections sont branchées sur des données réelles :
+/// Alimente TableauDeBordView. Dix sections sont branchées sur des données réelles :
+/// établissement/année scolaire active (GET /api/etablissement + /api/annees-scolaires),
 /// Élèves inscrits + delta (GET /api/eleves + /api/inscriptions), présence du jour et
 /// absences en attente (GET /api/presences), répartition des paiements (GET
 /// /api/syntheses-financieres), bulletins générés (GET /api/bulletins +
@@ -31,8 +32,19 @@ namespace GenieSoft.Client.ViewModels;
 /// RAPPORT.md §35). Le graphique d'évolution des inscriptions est une approximation
 /// assumée : cumul du nombre d'enregistrements Inscription (tous statuts confondus)
 /// par semaine, pas un décompte d'élèves actifs distincts à chaque instant T.
+///
+/// Audit équipe pluridisciplinaire (RAPPORT.md) : l'eyebrow "Complexe Scolaire Le
+/// Sahel · Année 2026–2027" était un littéral XAML sans rapport avec l'établissement
+/// réellement connecté — désormais résolu ci-dessous. "Nouvel élève"/"Voir la
+/// liste"/"Traiter"/"Continuer" étaient des boutons sans Command — désormais de
+/// vraies navigations (<see cref="IDemandeNavigation"/>) vers des écrans qui,
+/// contrairement à l'époque où ces boutons avaient été laissés inertes, existent
+/// tous aujourd'hui. Chaque section a aussi désormais un catch NON filtré (plus de
+/// liste fermée de types d'exception, qui laissait fuiter silencieusement tout type
+/// imprévu hors de ChargerAsync, jamais awaité) + <see cref="ErreurChargement"/>
+/// (premier échec rencontré, message humain via TraducteurErreurs).
 /// </summary>
-public partial class TableauDeBordViewModel : ViewModelBase
+public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
 {
     private readonly IEleveRepository _serviceEleves;
     private readonly ISyntheseFinanciereRepository _serviceSynthesesFinancieres;
@@ -41,9 +53,43 @@ public partial class TableauDeBordViewModel : ViewModelBase
     private readonly IBulletinRepository _serviceBulletins;
     private readonly IInscriptionRepository _serviceInscriptions;
     private readonly IJournalAuditRepository _serviceJournalAudit;
+    private readonly IEtablissementRepository _serviceEtablissement;
+    private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
+
+    /// <summary>Délai (jours) au-delà duquel une absence/un retard non
+    /// justifié doit apparaître en "attention requise" — chargé depuis
+    /// l'établissement (EtablissementApiDto.DelaiJustificationAbsenceJours,
+    /// Paramètres &gt; Académique) ; 5 jours en repli tant qu'il n'a pas
+    /// chargé, même valeur que l'ancien littéral figé.</summary>
+    private int _delaiJustificationJours = 5;
 
     [ObservableProperty]
     public partial string Salutation { get; set; } = "Bonjour";
+
+    /// <summary>Eyebrow du PageHeader — "{Établissement} · Année {libellé}",
+    /// jusqu'ici un littéral XAML figé ("Complexe Scolaire Le Sahel · Année
+    /// 2026–2027") sans aucun rapport avec l'établissement réellement
+    /// connecté. "…" pendant le chargement, jamais l'ancien texte figé en
+    /// repli.</summary>
+    [ObservableProperty]
+    public partial string EtablissementEtAnneeAffiche { get; set; } = "…";
+
+    /// <summary>Premier message d'erreur humain rencontré pendant
+    /// ChargerAsync (TraducteurErreurs.VersMessageHumain), ou null si tout a
+    /// chargé — affiché en bandeau, sans jamais bloquer les sections qui ont
+    /// réussi. Posée une seule fois (le PREMIER échec) : plusieurs sections
+    /// en échec simultané ont presque toujours la même cause racine (réseau
+    /// coupé), inutile d'empiler N fois le même message.</summary>
+    [ObservableProperty]
+    public partial string? ErreurChargement { get; set; }
+
+    /// <summary>"Sur les N derniers jours" (section "Attention requise") —
+    /// N venait d'un littéral "5" partagé par ce texte ET par la fenêtre de
+    /// calcul de ChargerPresencesAsync ; les deux lisent désormais
+    /// _delaiJustificationJours (EtablissementApiDto.DelaiJustificationAbsenceJours,
+    /// Paramètres &gt; Académique).</summary>
+    [ObservableProperty]
+    public partial string TexteFenetreJustification { get; set; } = "Sur les 5 derniers jours";
 
     [ObservableProperty]
     public partial string TexteElevesInscrits { get; set; } = "…";
@@ -119,7 +165,9 @@ public partial class TableauDeBordViewModel : ViewModelBase
         ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IBulletinRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
-        ConteneurApplication.Fournisseur.GetRequiredService<IJournalAuditRepository>())
+        ConteneurApplication.Fournisseur.GetRequiredService<IJournalAuditRepository>(),
+        ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
+        ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
     {
     }
 
@@ -130,7 +178,9 @@ public partial class TableauDeBordViewModel : ViewModelBase
         IPeriodeNotationRepository servicePeriodesNotation,
         IBulletinRepository serviceBulletins,
         IInscriptionRepository serviceInscriptions,
-        IJournalAuditRepository serviceJournalAudit)
+        IJournalAuditRepository serviceJournalAudit,
+        IEtablissementRepository serviceEtablissement,
+        IAnneeScolaireRepository serviceAnneesScolaires)
     {
         _serviceEleves = serviceEleves;
         _serviceSynthesesFinancieres = serviceSynthesesFinancieres;
@@ -139,6 +189,8 @@ public partial class TableauDeBordViewModel : ViewModelBase
         _serviceBulletins = serviceBulletins;
         _serviceInscriptions = serviceInscriptions;
         _serviceJournalAudit = serviceJournalAudit;
+        _serviceEtablissement = serviceEtablissement;
+        _serviceAnneesScolaires = serviceAnneesScolaires;
         _ = ChargerAsync();
     }
 
@@ -157,6 +209,8 @@ public partial class TableauDeBordViewModel : ViewModelBase
                 return;
             }
 
+            await ChargerEtablissementAsync();
+
             IReadOnlyList<EleveApiDto>? eleves = null;
 
             try
@@ -164,9 +218,10 @@ public partial class TableauDeBordViewModel : ViewModelBase
                 eleves = await _serviceEleves.ObtenirElevesAsync(CancellationToken.None);
                 TexteElevesInscrits = eleves.Count.ToString("N0", CultureInfo.InvariantCulture);
             }
-            catch (Exception ex) when (ex is AppelApiEchoueException or DomainException or System.Net.Http.HttpRequestException or TaskCanceledException)
+            catch (Exception ex)
             {
                 TexteElevesInscrits = "—";
+                ErreurChargement ??= TraducteurErreurs.VersMessageHumain(ex);
             }
 
             await ChargerSynthesesFinancieresAsync();
@@ -178,6 +233,37 @@ public partial class TableauDeBordViewModel : ViewModelBase
         finally
         {
             EstChargement = false;
+        }
+    }
+
+    /// <summary>Établissement + année scolaire active pour l'eyebrow du
+    /// PageHeader, et délai de justification des absences (partagé avec
+    /// ChargerPresencesAsync) — même sélection d'année "active" que
+    /// MatieresFicheViewModel.ObtenirAnneeActiveAsync (bornes
+    /// DateDebut/DateFin, repli sur la plus récente).</summary>
+    private async Task ChargerEtablissementAsync()
+    {
+        try
+        {
+            var tacheEtablissement = _serviceEtablissement.ObtenirEtablissementAsync(CancellationToken.None);
+            var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(CancellationToken.None);
+            await Task.WhenAll(tacheEtablissement, tacheAnnees);
+
+            var aujourdHui = DateTime.UtcNow.Date;
+            var anneeActive = tacheAnnees.Result.FirstOrDefault(a => a.DateDebut.Date <= aujourdHui && aujourdHui <= a.DateFin.Date)
+                ?? tacheAnnees.Result.OrderByDescending(a => a.DateDebut).FirstOrDefault();
+
+            EtablissementEtAnneeAffiche = anneeActive is null
+                ? tacheEtablissement.Result.Nom
+                : $"{tacheEtablissement.Result.Nom} · Année {anneeActive.Libelle}";
+
+            _delaiJustificationJours = tacheEtablissement.Result.DelaiJustificationAbsenceJours;
+            TexteFenetreJustification = $"Sur les {_delaiJustificationJours} derniers jours";
+        }
+        catch (Exception ex)
+        {
+            EtablissementEtAnneeAffiche = "—";
+            ErreurChargement ??= TraducteurErreurs.VersMessageHumain(ex);
         }
     }
 
@@ -211,9 +297,10 @@ public partial class TableauDeBordViewModel : ViewModelBase
             TexteCentreDonut = total == 0 ? "—" : $"{NombreAJour * 100d / total:0} %";
             LibelleCentreDonut = "à jour";
         }
-        catch (Exception ex) when (ex is AppelApiEchoueException or DomainException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             TexteCentreDonut = "—";
+            ErreurChargement ??= TraducteurErreurs.VersMessageHumain(ex);
         }
     }
 
@@ -255,10 +342,11 @@ public partial class TableauDeBordViewModel : ViewModelBase
             ResumeCourbeInscriptions =
                 $"{cumuls[0].ToString("N0", CultureInfo.InvariantCulture)} → {cumuls[^1].ToString("N0", CultureInfo.InvariantCulture)} inscriptions depuis le {EtiquetteDebutCourbe} · {(delta >= 0 ? "+" : string.Empty)}{delta.ToString("N0", CultureInfo.InvariantCulture)}";
         }
-        catch (Exception ex) when (ex is AppelApiEchoueException or DomainException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             DeltaElevesInscrits = "—";
             ResumeCourbeInscriptions = "—";
+            ErreurChargement ??= TraducteurErreurs.VersMessageHumain(ex);
         }
     }
 
@@ -283,16 +371,17 @@ public partial class TableauDeBordViewModel : ViewModelBase
                 DeltaPresenceAujourdhui = $"{presents.ToString("N0", CultureInfo.InvariantCulture)} sur {presencesAujourdHui.Count.ToString("N0", CultureInfo.InvariantCulture)} élèves";
             }
 
-            var fenetreJustification = aujourdHui.AddDays(-5);
+            var fenetreJustification = aujourdHui.AddDays(-_delaiJustificationJours);
             NombreAbsencesEnAttente = presences.Count(p =>
                 p.Date.Date >= fenetreJustification &&
                 p.Statut != StatutPresenceApi.Present &&
                 (p.JustificationStatut is null || p.JustificationStatut == StatutJustificationApi.EnAttente));
         }
-        catch (Exception ex) when (ex is AppelApiEchoueException or DomainException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             TextePresenceAujourdhui = "—";
             DeltaPresenceAujourdhui = "—";
+            ErreurChargement ??= TraducteurErreurs.VersMessageHumain(ex);
         }
     }
 
@@ -320,10 +409,11 @@ public partial class TableauDeBordViewModel : ViewModelBase
                 ? elevesAvecBulletin.ToString("N0", CultureInfo.InvariantCulture)
                 : $"{elevesAvecBulletin.ToString("N0", CultureInfo.InvariantCulture)} / {elevesActifs.ToString("N0", CultureInfo.InvariantCulture)}";
         }
-        catch (Exception ex) when (ex is AppelApiEchoueException or DomainException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             LibellePeriodeBulletins = "—";
             TexteBulletinsGeneres = "—";
+            ErreurChargement ??= TraducteurErreurs.VersMessageHumain(ex);
         }
     }
 
@@ -345,10 +435,11 @@ public partial class TableauDeBordViewModel : ViewModelBase
 
             ActiviteRecenteVide = ActivitesRecentes.Count == 0;
         }
-        catch (Exception ex) when (ex is AppelApiEchoueException or DomainException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             ActivitesRecentes.Clear();
             ActiviteRecenteVide = true;
+            ErreurChargement ??= TraducteurErreurs.VersMessageHumain(ex);
         }
     }
 
@@ -360,6 +451,27 @@ public partial class TableauDeBordViewModel : ViewModelBase
         => Application.Current!.TryGetResource(cle, Application.Current.ActualThemeVariant, out var v) && v is IBrush pinceau
             ? pinceau
             : Brushes.Transparent;
+
+    /// <inheritdoc />
+    public event EventHandler<string>? NavigationDemandee;
+
+    /// <summary>Bouton "Nouvel élève" du PageHeader — jusqu'ici sans Command
+    /// (audit équipe pluridisciplinaire, RAPPORT.md) ; ElevesNouveauView
+    /// existe et est déjà routée ("eleves-nouveau", voir MainViewModel).</summary>
+    [RelayCommand]
+    private void VoirNouvelEleve() => NavigationDemandee?.Invoke(this, "eleves-nouveau");
+
+    /// <summary>"Voir la liste" — carte "Attention requise" des paiements en retard.</summary>
+    [RelayCommand]
+    private void VoirPaiementsEnRetard() => NavigationDemandee?.Invoke(this, "finances");
+
+    /// <summary>"Traiter" — carte "Attention requise" des absences en attente de justification.</summary>
+    [RelayCommand]
+    private void TraiterAbsences() => NavigationDemandee?.Invoke(this, "presences");
+
+    /// <summary>"Continuer" — carte "Attention requise" de la génération des bulletins.</summary>
+    [RelayCommand]
+    private void ContinuerBulletins() => NavigationDemandee?.Invoke(this, "notes");
 }
 
 /// <summary>Une ligne d'"Activité récente" du Tableau de bord, projetée depuis JournalAuditEntreeApiDto.</summary>
