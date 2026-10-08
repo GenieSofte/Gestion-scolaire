@@ -39,11 +39,10 @@ namespace GenieSoft.Client.ViewModels;
 /// arrière : chaque clic sidebar est une redirection plein écran vers la
 /// racine de sa section, jamais une navigation hiérarchique.
 ///
-/// Le ComboBox de sélection libre parmi les 43 entrées (MainView.axaml),
-/// lui, n'est qu'un harnais de QA visuelle réservé au build Debug (voir
-/// <see cref="AfficherSelecteurDemo"/>) : absent du binaire livré à une
-/// école, où Connexion est le seul point d'entrée possible (2026-10-07,
-/// fermeture du contournement d'authentification — voir RAPPORT.md).
+/// Aucun sélecteur d'écran visible : Connexion est le seul point d'entrée
+/// possible, en Debug comme en Release (2026-10-07/08, fermeture du
+/// contournement d'authentification puis retrait complet du ComboBox de
+/// démonstration qui restait visible en Debug — voir RAPPORT.md §70).
 /// </summary>
 public partial class MainViewModel : ViewModelBase
 {
@@ -260,20 +259,6 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial object? EcranActuel { get; set; }
 
-    /// <summary>Vrai uniquement en build Debug — même garde-fou que
-    /// <see cref="Avalonia.Diagnostics.AttachDeveloperTools"/> dans
-    /// App.axaml.cs. Le sélecteur de 43 écrans de démonstration (ComboBox de
-    /// MainView) contournerait entièrement Connexion et le changement de mot
-    /// de passe obligatoire (voir SurConnexionReussie ci-dessous) : il ne
-    /// doit jamais être visible ni utilisable dans le binaire livré à une
-    /// école. Conservé en Debug comme outil de QA visuelle pour l'équipe.</summary>
-    public bool AfficherSelecteurDemo { get; } =
-#if DEBUG
-        true;
-#else
-        false;
-#endif
-
     /// <summary>Relai en lecture de ServiceModal.Instance.ModalActif — voir
     /// docs/superpowers/specs/2026-09-18-modal-host-avalonia-design.md. Pas
     /// un [ObservableProperty] : la valeur vit dans ServiceModal, ce
@@ -352,7 +337,7 @@ public partial class MainViewModel : ViewModelBase
 
         // Démarrage toujours sur Connexion (jamais Ecrans[0]/Galerie de
         // tokens) — en Debug comme en Release : c'est le seul point d'entrée
-        // réel de l'appli, voir AfficherSelecteurDemo ci-dessus.
+        // réel de l'appli.
         EcranSelectionne = TrouverEcran("Connexion");
     }
 

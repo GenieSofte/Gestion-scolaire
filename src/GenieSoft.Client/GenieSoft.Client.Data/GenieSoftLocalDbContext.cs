@@ -1,5 +1,6 @@
 using System.Data;
 using System.Linq;
+using System.Threading.Tasks;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Persistence.Commun;
 using GenieSoft.Persistence.Commun.Configurations;
@@ -193,7 +194,19 @@ public sealed class GenieSoftLocalDbContext : DbContext
         ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire(chemin, cle);
 
         var contexte = new GenieSoftLocalDbContext(CreerOptions(chemin, cle));
-        MigrerOuCreer(contexte);
+
+        // Task.Run (2026-10-07, RAPPORT.md §70) : Database.Migrate() peut être invoqué depuis un
+        // thread porteur d'un SynchronizationContext capturé (thread UI Avalonia — ConnexionView
+        // construit son ConnexionViewModel, donc ouvre la base locale, avant même que la fenêtre
+        // principale ait fini de s'afficher). Un rouage interne sync-over-async d'EF Core/du
+        // pilote Sqlite qui tenterait de reprendre sur ce contexte capturé resterait bloqué
+        // indéfiniment puisque ce même thread attend justement ce rouage — blocage observé en
+        // pratique (fenêtre jamais affichée, CPU retombant à 0 % après une brève activité).
+        // Exécuter sur un thread du pool (sans SynchronizationContext ambiant) élimine ce risque
+        // pour tous les ~100 appelants de OuvrirBaseParDefaut, sans changer leur contrat : ceux
+        // déjà hors thread UI (immense majorité) ne voient aucune différence de comportement.
+        Task.Run(() => MigrerOuCreer(contexte)).GetAwaiter().GetResult();
+
         return contexte;
     }
 
@@ -270,6 +283,7 @@ public sealed class GenieSoftLocalDbContext : DbContext
                     MarquerInitialCreateCommeDejaAppliquee(contexte);
                 }
 
+                SupprimerVerrouDeMigrationPerime(connexion);
                 contexte.Database.Migrate();
             }
             finally
@@ -318,6 +332,40 @@ public sealed class GenieSoftLocalDbContext : DbContext
         using var commande = connexion.CreateCommand();
         commande.CommandText = sql;
         return commande.ExecuteScalar();
+    }
+
+    /// <summary>Durée au-delà de laquelle une ligne de __EFMigrationsLock (EF Core,
+    /// SqliteHistoryRepository.AcquireDatabaseLock) ne peut plus être qu'orpheline :
+    /// aucune migration réelle de ce schéma ne prend plus de quelques secondes.</summary>
+    private static readonly TimeSpan SeuilVerrouMigrationPerime = TimeSpan.FromMinutes(5);
+
+    /// <summary>Lève un verrou de migration orphelin (2026-10-08, RAPPORT.md §70) : si un
+    /// lancement précédent a été interrompu brutalement (kill -9, crash, coupure de courant)
+    /// entre la pose de la ligne Id=1 de "__EFMigrationsLock" et sa levée, celle-ci reste en
+    /// base indéfiniment — <c>AcquireDatabaseLock()</c> (EF Core) retente alors son
+    /// <c>INSERT OR IGNORE</c> en boucle, avec un délai croissant jusqu'à 1 minute, SANS
+    /// JAMAIS aboutir : <c>Migrate()</c> ne revient alors jamais. Observé en pratique :
+    /// l'écran de démarrage forcé sur Connexion (§70) l'appelle avant même que la fenêtre
+    /// principale ait fini de s'afficher, ce qui bloquait littéralement le lancement de
+    /// l'application. Supprimer une ligne plus vieille que <see cref="SeuilVerrouMigrationPerime"/>
+    /// avant Migrate() ne peut casser un verrou légitime : aucune migration de ce schéma
+    /// n'approche cette durée, même sur le poste le plus lent.</summary>
+    private static void SupprimerVerrouDeMigrationPerime(System.Data.Common.DbConnection connexion)
+    {
+        var aTableVerrou = Convert.ToInt64(ExecuterScalaire(connexion,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '__EFMigrationsLock'")) > 0;
+        if (!aTableVerrou)
+        {
+            return;
+        }
+
+        using var commande = connexion.CreateCommand();
+        commande.CommandText = "DELETE FROM \"__EFMigrationsLock\" WHERE \"Timestamp\" < @seuil;";
+        var parametre = commande.CreateParameter();
+        parametre.ParameterName = "@seuil";
+        parametre.Value = (DateTimeOffset.UtcNow - SeuilVerrouMigrationPerime).ToString("O");
+        commande.Parameters.Add(parametre);
+        commande.ExecuteNonQuery();
     }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)

@@ -6123,3 +6123,57 @@ possible, le contournement disparaît structurellement.
 que `#if DEBUG` compile proprement des deux côtés). Aucun test existant ne dépendait du `ComboBox` ou
 de l'écran par défaut (vérifié par recherche) — pas de test cassé.
 
+## 71. L'appli ne se lançait plus : verrou de migration orphelin (2026-10-08)
+
+**Demande** : juste après le §70, l'appli ne se lance plus du tout — `dotnet run` reste bloqué
+indéfiniment, aucune fenêtre ne s'affiche.
+
+**Constat** : trois hypothèses explorées et **infirmées** avant la bonne (AT-SPI — un avertissement
+bénin d'Avalonia, confirmé en décompilant `Avalonia.X11.dll` : capturé et ignoré, sans aucun effet sur
+la suite ; rendu GPU/GLX — testé en forçant le rendu logiciel via `X11PlatformOptions`, même blocage ;
+différé du chargement SQLite de `ConnexionViewModel` via `Dispatcher.UIThread.Post` — aucun effet).
+Cause confirmée par preuve directe : capture d'un dump mémoire du processus bloqué
+(`dotnet-dump collect` + `pstacks`, canal IPC de diagnostic .NET — ptrace est restreint sur ce poste).
+Le thread principal était bloqué indéfiniment dans
+`Microsoft.EntityFrameworkCore.Sqlite.Migrations.Internal.SqliteHistoryRepository.AcquireDatabaseLock`,
+qui retente en boucle (`Thread.Sleep`, délai croissant jusqu'à 1 minute) un
+`INSERT OR IGNORE INTO "__EFMigrationsLock"(...)` qui échoue toujours : une ligne `Id=1` orpheline,
+laissée par un processus tué au `kill -9` pendant cette session de débogage (entre la pose du verrou et
+sa levée), ne sera jamais supprimée par personne. `Database.Migrate()` ne revient donc jamais — et
+comme Connexion est désormais l'écran de démarrage forcé (§70), ce blocage empêche la fenêtre principale
+de jamais s'afficher.
+
+**Décision** : ce n'est pas qu'un accident de session de débogage — n'importe quel crash/coupure en
+production, chez n'importe quel établissement, laisserait la même ligne orpheline et bloquerait l'appli
+de la même façon pour cet utilisateur. Correctif à la source plutôt qu'au point d'appel : supprimer
+toute ligne de `__EFMigrationsLock` plus vieille que 5 minutes avant d'appeler `Migrate()` — aucune
+migration réelle de ce schéma n'approche cette durée, même sur le poste le plus lent, donc ce nettoyage
+ne peut jamais casser un verrou légitimement détenu par un autre processus actif.
+
+**Construit** : `GenieSoftLocalDbContext.SupprimerVerrouDeMigrationPerime` (nouveau, appelé dans
+`MigrerOuCreer` juste avant `contexte.Database.Migrate()`) — vérifie l'existence de la table
+`__EFMigrationsLock`, puis `DELETE FROM "__EFMigrationsLock" WHERE "Timestamp" < @seuil` (requête
+paramétrée, seuil = maintenant − 5 minutes).
+
+**Tests** : lancement réel confirmé (fenêtre "GenieSoft.Client" `IsViewable`, y compris sur le propre
+terminal de l'utilisateur) après blocage permanent reproduit à l'identique sur plus de 7 minutes sans
+le correctif. `Client.Data.Tests` 185/185.
+
+## 72. Retrait complet du sélecteur de démonstration (2026-10-08)
+
+**Demande** : retour direct de l'utilisateur après le §70 — le `ComboBox` restait visible lors de ses
+propres tests (`dotnet run`, qui compile en Debug), alors que l'intention était qu'il ne s'affiche
+plus jamais.
+
+**Décision** : la distinction Debug/Release du §70 ne correspondait pas à l'usage réel (l'équipe
+elle-même ne lance jamais l'appli autrement qu'en Debug pendant le développement) — retrait pur et
+simple, dans tous les environnements, plutôt qu'un garde-fou conditionnel. Le catalogue
+`Ecrans`/`_ecranParCleNav` (moteur réel de navigation : redirections post-connexion, clics sidebar)
+reste inchangé, seule la UI de sélection libre disparaît.
+
+**Construit** : `MainView.axaml` — `ComboBox` retiré, `ContentControl` seul occupe la grille.
+`MainViewModel` — propriété `AfficherSelecteurDemo` supprimée.
+
+**Tests** : lancement réel confirmé sans aucun sélecteur visible, démarrage direct sur Connexion.
+`Client.Tests` 826/828 (1 échec préexistant sans rapport, `GalerieTokensTests`, déjà documenté au §70).
+

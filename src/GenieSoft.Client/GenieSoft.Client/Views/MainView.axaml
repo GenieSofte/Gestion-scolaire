@@ -5,9 +5,10 @@
              x:DataType="vm:MainViewModel">
   <Grid Background="{DynamicResource PaperBrush}">
     <!-- Contenu principal — voir le commentaire de tête de MainViewModel.
-         Le ComboBox ci-dessous (harnais de QA visuelle à 43 écrans) est
-         masqué en build Release (AfficherSelecteurDemo) : Connexion est le
-         seul point d'entrée réel pour un utilisateur final. L'overlay
+         Connexion est le seul point d'entrée réel : aucun sélecteur d'écran
+         visible, en Debug comme en Release (2026-10-08, retour utilisateur
+         après le §70 — la visibilité réservée au Debug restait visible lors
+         des tests `dotnet run`, contraire à l'intention). L'overlay
          ci-dessous est indépendant de ce qui tourne dans cette grille. -->
     <!-- IsEnabled (revue finale, Fix 3) : le scrim ci-dessous bloque déjà le
          pointeur, mais ne bloquait pas le clavier — Tab pouvait continuer à
@@ -19,21 +20,8 @@
          désactive cette grille (et tout son sous-arbre, la rendant non
          focusable/non tabulable) exactement quand ModalActif n'est PAS null,
          soit l'inverse du IsVisible du scrim. -->
-    <Grid RowDefinitions="Auto,*"
-          IsEnabled="{Binding ModalActif, Converter={x:Static ObjectConverters.IsNull}}">
-      <ComboBox Grid.Row="0"
-                IsVisible="{Binding AfficherSelecteurDemo}"
-                ItemsSource="{Binding Ecrans}"
-                SelectedItem="{Binding EcranSelectionne}"
-                DisplayMemberBinding="{Binding Nom}">
-        <ComboBox.Margin>
-          <Binding RelativeSource="{RelativeSource Self}"
-                   Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
-                   ConverterParameter="Space3,Space3" />
-        </ComboBox.Margin>
-      </ComboBox>
-      <ContentControl Grid.Row="1" Content="{Binding EcranActuel}" />
-    </Grid>
+    <ContentControl Content="{Binding EcranActuel}"
+                    IsEnabled="{Binding ModalActif, Converter={x:Static ObjectConverters.IsNull}}" />
 
     <!-- ModalHost (docs/superpowers/specs/2026-09-18-modal-host-avalonia-design.md) :
          overlay plein écran, y compris par-dessus la sidebar d'AppShell.
