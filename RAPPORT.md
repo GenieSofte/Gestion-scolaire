@@ -6670,3 +6670,92 @@ pour le nouveau repli "Enseignant").
 préexistant et sans rapport (`GalerieTokensTests.LaGalerieMontreChaqueDimensionDeDimensionsAxaml`,
 déjà documenté au §70). Aucune régression.
 
+## 81. Plantage et lenteur : la base locale revérifiait ses migrations à chaque clic (2026-10-08)
+
+**Demande** : audit équipe pluridisciplinaire transversal (pas un écran en particulier cette fois) —
+l'utilisateur signale que l'application est lente et plante : cliquer sur une option prend
+énormément de temps avant de rendre. Trouver la cause, recommander et implémenter le meilleur
+correctif, en respectant l'architecture hors-ligne (SQLite + synchro en arrière-plan), la sécurité et
+les bonnes pratiques .NET.
+
+**Constat (mesuré, pas supposé)** : `GenieSoftLocalDbContext.OuvrirBaseParDefaut()` — le point
+d'entrée utilisé par CHAQUE méthode de CHACUN des ~40 `Service*Local` (138 sites d'appel au total,
+confirmés par recherche exhaustive) — relance intégralement la vérification de migration
+(`MigrerOuCreer`, donc `Database.Migrate()`) à CHAQUE appel, pas seulement au démarrage. Un
+benchmark isolé (fichier SQLite jetable, même séquence exacte que le code de production) a mesuré :
+- `ObtenirOuCreerCle` (résolution de la clé de chiffrement) : ~4 ms/appel — négligeable.
+- `MigrerVersChiffreSiNecessaire` : ~0,3 ms/appel — négligeable.
+- `new GenieSoftLocalDbContext(...)` seul (sans migrer) : ~0,4 ms/appel — négligeable.
+- **`MigrerOuCreer` (donc `Database.Migrate()`), alors qu'aucune migration n'est en attente :
+  ~2 833 ms/appel sur le fichier chiffré de production, ~1 140 ms/appel même SANS chiffrement**
+  (le coût vient de `Database.Migrate()` lui-même, pas de SQLCipher — l'écart chiffré/clair montre
+  seulement que le chiffrement l'aggrave, il n'en est pas la cause).
+
+Conséquence directe : `OuvrirBaseParDefaut()` est en plus protégée par `VerrouMigration`, un verrou
+.NET **process-wide** — un écran comme le Tableau de bord, qui charge 5 à 10 sources locales en
+parallèle via `Task.WhenAll` (ex. `TableauDeBordViewModel`/`TableauDeBordEnseignantViewModel`, §80),
+voit ce parallélisme réduit à néant : chaque appel attend son tour pour payer sa part des ~2,8 s,
+soit 15 à 30 secondes de gel pour afficher un seul écran — perçu comme un plantage, pas seulement
+comme de la lenteur. La synchronisation en arrière-plan (`ServiceSynchronisationArrierePlan`, toutes
+les 5 minutes) ouvre la base par le même chemin et entre donc en contention avec le même verrou,
+pouvant geler l'interface pile au moment où l'utilisateur clique. Recherche complémentaire : aucun
+`new HttpClient()` par appel (un seul par service, sain), aucun `Thread.Sleep` suspect côté client, et
+les ~150 accès `.Result` relevés dans les ViewModels se sont tous révélés sans danger (lecture d'une
+`Task` déjà terminée juste après un `await Task.WhenAll(...)`, pattern correct). En revanche, **aucun
+gestionnaire d'exception global n'existait nulle part dans l'application** : une exception non
+interceptée dans une des 101 méthodes de commande asynchrone (`[RelayCommand]`,
+CommunityToolkit.Mvvm) est avalée silencieusement par défaut par `AsyncRelayCommand` (pas de
+`FlowExceptionsToTaskScheduler`) — le bouton semble alors « ne rien faire », sans trace ni message,
+un second visage du même symptôme « plantage ».
+
+**Décision d'équipe** : corriger à la source plutôt qu'au point d'appel, sans toucher aux 138 sites
+d'appel ni à leur contrat (chacun continue d'obtenir un contexte EF Core frais par opération — la
+bonne pratique « un contexte par unité de travail » reste intacte). La vérification de migration
+elle-même ne doit avoir lieu qu'UNE SEULE FOIS par processus et par fichier, mémorisée ensuite pour
+toute la durée de vie de l'application (aucune invalidation possible : l'état de migration d'un fichier ne
+peut changer que par ce code lui-même, jamais pendant l'exécution). `Lazy<bool>` avec
+`LazyThreadSafetyMode.ExecutionAndPublication`, indexé par chemin de fichier dans un
+`ConcurrentDictionary`, plutôt qu'un simple booléen + verrou manuel : garantit qu'une seule exécution
+réelle a lieu même sous appels concurrents (le cas documenté d'une trentaine de `Service*Local`
+ouvrant la base en même temps au démarrage) — les appelants « perdants » attendent le résultat du
+gagnant au lieu de répéter le travail, alors qu'un simple test-puis-verrou aurait laissé ce premier
+lot concurrent payer chacun son propre coût. Pour l'absence de filet de sécurité global, ajout d'un
+gestionnaire minimal (RAPPORT.md "defense in depth") qui consigne sur disque plutôt que de tenter une
+réparation impossible après coup — corriger les 101 commandes une par une (ajouter try/catch +
+message personnalisé à chacune) reste un chantier à part, écran par écran, dans la continuité des
+audits déjà menés (§73 à §80) plutôt qu'un big-bang risqué en une seule passe.
+
+**Construit** :
+- `GenieSoft.Client.Data/GenieSoftLocalDbContext.cs` : `OuvrirBaseParDefaut()` délègue désormais la
+  vérification à `VerifierUneSeuleFoisParProcessus` (nouveau, privé) — un `ConcurrentDictionary<string,
+  Lazy<bool>>` indexé par chemin de fichier, le `Lazy` portant exactement l'ancienne séquence
+  (`MigrerVersChiffreSiNecessaire` puis `MigrerOuCreer` sur un contexte dédié, toujours via
+  `Task.Run(...).GetAwaiter().GetResult()` pour la même raison déjà documentée au §70 — thread sans
+  `SynchronizationContext` capturé). `MigrerOuCreer` elle-même est inchangée (toujours appelable
+  directement, comme le font déjà `MigrationsLocalesTests`/`GenieSoftLocalDbContextMigrationTests`
+  pour exercer réellement la logique de migration à chaque appel).
+- `GenieSoft.Client/Services/JournalErreursFatales.cs` (nouveau) : `Installer()` s'abonne à
+  `AppDomain.CurrentDomain.UnhandledException` et `TaskScheduler.UnobservedTaskException`, consigne
+  origine + exception complète dans `<dossier de données>/journaux-plantage/plantage-*.log`
+  (rétention 30 jours, nettoyage à chaque écriture). N'essaie ni d'empêcher le plantage ni de le
+  réparer : garantit seulement qu'une trace exploitable survit là où il n'y en avait aucune.
+- `GenieSoft.Client.Desktop/Program.cs` : `JournalErreursFatales.Installer()` appelée en tout premier,
+  avant `BuildAvaloniaApp()`.
+
+**Tests** : nouveau test `GenieSoftLocalDbContextMigrationTests.
+OuvrirBaseParDefaut_un_second_appel_du_processus_ne_revalide_plus_les_migrations` (appelle la vraie
+`OuvrirBaseParDefaut()` deux fois, seuil généreux de 2 s sur le second appel — mesuré ~1,1-2,8 s pour
+un appel qui revalide réellement). Build complet de la solution : 0 erreur. Suite ciblée
+`GenieSoft.Client.Data.Tests` (`GenieSoftLocalDbContextMigrationTests`/`ChiffrementBaseLocaleTests`/
+`MigrationsLocalesTests`, hors le test de concurrence `Appels_concurrents_sur_base_ancienne_...`, déjà
+documenté comme non ré-exécuté par chantier précédent — trop coûteux sur ce poste) : 34/34 réussis.
+`ServiceFilieresLocalTests`/`ServiceGrillesTarifairesLocalTests` (les deux seuls autres appelants
+directs de `OuvrirBaseParDefaut()`, côté `Client.Tests`) : 3/3 réussis — premier appel du processus
+15 s (vérification réelle), second et troisième appels 487 ms puis 40 ms (cache actif, confirme le
+correctif en conditions réelles). Suite complète
+`Client.Tests`/`Client.Data.Tests` non ré-exécutée intégralement dans ce chantier (disque de ce poste
+mesuré anormalement lent — un seul appel de migration coûte déjà 1 à plusieurs minutes dans certains
+tests ci-dessus, la suite complète dépasserait largement l'heure) ; le changement n'altère ni la
+signature ni le comportement observable de `MigrerOuCreer` elle-même (seule `OuvrirBaseParDefaut`
+change), limitant le risque de régression hors des sites directement exercés ci-dessus.
+

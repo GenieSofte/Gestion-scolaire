@@ -327,4 +327,30 @@ public class GenieSoftLocalDbContextMigrationTests
         }
         finally { Nettoyer(chemin); }
     }
+
+    /// <summary>RAPPORT.md §81 : mesuré en conditions réelles, un appel à <see cref="GenieSoftLocalDbContext.MigrerOuCreer"/>
+    /// coûte ~2,8 s sur la base chiffrée de production (1,1 s même sans chiffrement) alors
+    /// qu'aucune migration n'est en attente après le premier appel. <see cref="GenieSoftLocalDbContext.OuvrirBaseParDefaut"/>
+    /// le repayait pourtant à CHAQUE appel (138 sites, un par méthode de chacun des ~40
+    /// Service*Local), sous un verrou process-wide qui annulait tout parallélisme (ex. Task.WhenAll
+    /// d'un tableau de bord) — un écran chargeant 5 à 10 sources en parallèle prenait alors
+    /// 15 à 30 s, perçu comme un plantage. Corrigé en mémorisant, par chemin de fichier, qu'une
+    /// vérification a déjà eu lieu pour tout le processus. Appelle directement OuvrirBaseParDefaut
+    /// (pas seulement MigrerOuCreer) : c'est elle qui porte le correctif, et c'est le seul moyen de
+    /// l'exercer réellement — au prix de toucher le dossier de données réel de ce poste (même
+    /// convention déjà suivie par ServiceFilieresLocalTests/ServiceGrillesTarifairesLocalTests côté
+    /// Client.Tests). Seuil généreux (2 s) pour rester robuste à la lenteur occasionnelle d'une CI,
+    /// très loin des ~1,1-2,8 s mesurés pour un appel qui, lui, revalide réellement.</summary>
+    [Fact]
+    public void OuvrirBaseParDefaut_un_second_appel_du_processus_ne_revalide_plus_les_migrations()
+    {
+        using (GenieSoftLocalDbContext.OuvrirBaseParDefaut()) { }
+
+        var chrono = System.Diagnostics.Stopwatch.StartNew();
+        using (GenieSoftLocalDbContext.OuvrirBaseParDefaut()) { }
+        chrono.Stop();
+
+        Assert.True(chrono.ElapsedMilliseconds < 2000,
+            $"Un second appel à OuvrirBaseParDefaut() dans le même processus ne doit plus repayer la vérification de migration (mesuré : {chrono.ElapsedMilliseconds} ms).");
+    }
 }

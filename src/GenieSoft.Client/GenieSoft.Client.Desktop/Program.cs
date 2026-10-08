@@ -1,5 +1,6 @@
 ﻿using System;
 using Avalonia;
+using GenieSoft.Client.Services;
 
 namespace GenieSoft.Client.Desktop;
 
@@ -9,8 +10,14 @@ sealed class Program
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
     [STAThread]
-    public static void Main(string[] args) => BuildAvaloniaApp()
-        .StartWithClassicDesktopLifetime(args);
+    public static void Main(string[] args)
+    {
+        // RAPPORT.md §81 : avant tout le reste, pour capter même un plantage pendant
+        // l'initialisation d'Avalonia elle-même.
+        JournalErreursFatales.Installer();
+
+        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()

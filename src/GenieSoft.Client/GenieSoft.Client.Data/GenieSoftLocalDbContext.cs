@@ -179,35 +179,67 @@ public sealed class GenieSoftLocalDbContext : DbContext
             .Options;
     }
 
+    /// <summary>Un seul <see cref="Lazy{T}"/> par chemin de fichier, exécuté une seule fois pour tout
+    /// le processus (RAPPORT.md §81) : mesuré en conditions réelles, un appel à
+    /// <see cref="MigrerOuCreer"/> coûte environ 2,8 s sur la base chiffrée de production
+    /// (1,1 s même sans chiffrement — le coût vient de <c>Database.Migrate()</c> lui-même, pas de
+    /// SQLCipher) alors qu'aucune migration n'est réellement en attente après le premier appel.
+    /// Avant ce correctif, <see cref="OuvrirBaseParDefaut"/> — appelée à chaque méthode de chacun
+    /// des ~40 Service*Local, soit 138 sites d'appel — repayait ce coût à CHAQUE clic de
+    /// l'utilisateur : un écran comme le Tableau de bord, qui charge 5 à 10 sources en parallèle via
+    /// Task.WhenAll, voyait ce parallélisme réduit à néant par <see cref="VerrouMigration"/> (un
+    /// verrou .NET process-wide), chaque appel attendant son tour pour payer les ~2,8 s, soit
+    /// 15 à 30 secondes de gel perçu comme un plantage. <see cref="Lazy{T}"/> avec
+    /// <see cref="LazyThreadSafetyMode.ExecutionAndPublication"/> garantit qu'une seule exécution a
+    /// lieu par chemin même sous appels concurrents (ex. démarrage, où une trentaine de Service*Local
+    /// ouvrent la base en même temps) : les appelants perdants attendent le résultat du gagnant au
+    /// lieu de répéter le travail. Aucune invalidation nécessaire : l'état de migration d'un fichier
+    /// ne peut changer que par ce code lui-même, jamais pendant la durée de vie du processus.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<bool>> _verificationsParChemin = new();
+
+    private static void VerifierUneSeuleFoisParProcessus(string chemin, string cle)
+    {
+        _ = _verificationsParChemin.GetOrAdd(chemin, _ => new Lazy<bool>(() =>
+        {
+            ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire(chemin, cle);
+
+            using var contexteVerification = new GenieSoftLocalDbContext(CreerOptions(chemin, cle));
+
+            // Task.Run (2026-10-07, RAPPORT.md §70) : Database.Migrate() peut être invoqué depuis un
+            // thread porteur d'un SynchronizationContext capturé (thread UI Avalonia — ConnexionView
+            // construit son ConnexionViewModel, donc ouvre la base locale, avant même que la fenêtre
+            // principale ait fini de s'afficher). Un rouage interne sync-over-async d'EF Core/du
+            // pilote Sqlite qui tenterait de reprendre sur ce contexte capturé resterait bloqué
+            // indéfiniment puisque ce même thread attend justement ce rouage — blocage observé en
+            // pratique (fenêtre jamais affichée, CPU retombant à 0 % après une brève activité).
+            // Exécuter sur un thread du pool (sans SynchronizationContext ambiant) élimine ce risque.
+            Task.Run(() => MigrerOuCreer(contexteVerification)).GetAwaiter().GetResult();
+
+            return true;
+        }, LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+    }
+
     /// <summary>Ouvre (ou crée) la base locale au chemin standard de ce
     /// poste — utilisé par tout code qui a besoin d'un accès ponctuel à la
     /// base locale sans configuration particulière (ServiceAuthLocale,
     /// ServiceAuthentification pour la mise en cache du jeton). Chiffrée au
     /// repos depuis RAPPORT.md §28 : résout (ou crée) la clé de ce poste,
     /// migre silencieusement un fichier préexistant encore en clair (créé
-    /// par une version antérieure à ce chantier), puis ouvre chiffrée.</summary>
+    /// par une version antérieure à ce chantier), puis ouvre chiffrée. La
+    /// vérification de migration elle-même n'a lieu qu'une fois par
+    /// processus (RAPPORT.md §81, voir <see cref="VerifierUneSeuleFoisParProcessus"/>) : les appels
+    /// suivants, dans la même exécution de l'application, ouvrent directement un contexte frais sans
+    /// repayer ce coût — la granularité « un contexte par opération » (unité de travail EF Core)
+    /// reste inchangée, seule la vérification redondante disparaît.</summary>
     public static GenieSoftLocalDbContext OuvrirBaseParDefaut()
     {
         var dossier = DossierDonneesLocal.Resoudre();
         var chemin = Path.Combine(dossier, "geniesoft-local.db");
         var cle = ChiffrementBaseLocale.ObtenirOuCreerCle(dossier);
-        ChiffrementBaseLocale.MigrerVersChiffreSiNecessaire(chemin, cle);
 
-        var contexte = new GenieSoftLocalDbContext(CreerOptions(chemin, cle));
+        VerifierUneSeuleFoisParProcessus(chemin, cle);
 
-        // Task.Run (2026-10-07, RAPPORT.md §70) : Database.Migrate() peut être invoqué depuis un
-        // thread porteur d'un SynchronizationContext capturé (thread UI Avalonia — ConnexionView
-        // construit son ConnexionViewModel, donc ouvre la base locale, avant même que la fenêtre
-        // principale ait fini de s'afficher). Un rouage interne sync-over-async d'EF Core/du
-        // pilote Sqlite qui tenterait de reprendre sur ce contexte capturé resterait bloqué
-        // indéfiniment puisque ce même thread attend justement ce rouage — blocage observé en
-        // pratique (fenêtre jamais affichée, CPU retombant à 0 % après une brève activité).
-        // Exécuter sur un thread du pool (sans SynchronizationContext ambiant) élimine ce risque
-        // pour tous les ~100 appelants de OuvrirBaseParDefaut, sans changer leur contrat : ceux
-        // déjà hors thread UI (immense majorité) ne voient aucune différence de comportement.
-        Task.Run(() => MigrerOuCreer(contexte)).GetAwaiter().GetResult();
-
-        return contexte;
+        return new GenieSoftLocalDbContext(CreerOptions(chemin, cle));
     }
 
     private static readonly object VerrouMigration = new();
