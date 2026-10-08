@@ -6177,3 +6177,50 @@ reste inchangé, seule la UI de sélection libre disparaît.
 **Tests** : lancement réel confirmé sans aucun sélecteur visible, démarrage direct sur Connexion.
 `Client.Tests` 826/828 (1 échec préexistant sans rapport, `GalerieTokensTests`, déjà documenté au §70).
 
+## 73. Audit équipe pluridisciplinaire — écran Identité, module Paramètres (2026-10-08)
+
+**Demande** : audit complet de l'onglet « Identité » (Paramètres) demandé par l'utilisateur — citer
+tout ce qui n'est pas dynamique/fonctionnel, puis recommandation et implémentation d'une remise à
+niveau complète (validation, gestion d'erreurs, messages succès/échec, responsive, UI/UX moderne),
+en respectant l'architecture hors-ligne (SQLite + synchro en arrière-plan). Retours complémentaires :
+aérer l'espacement entre le logo et le reste du formulaire, ajouter un cycle « Jardin d'enfants »
+avant Primaire, et préférer des messages d'erreur orientés utilisateur plutôt que techniques.
+
+**Constat de l'audit** (détail complet dans la conversation) : logo entièrement factice (bouton sans
+`Command`), cases « Cycles proposés » cochables mais jamais chargées ni envoyées nulle part (perdues
+au rechargement), aucune validation de champ côté UI, un vrai trou de gestion d'erreurs
+(`DomainException` jamais interceptée dans `EnregistrerIdentiteAsync`), message succès/échec unique
+et non différencié visuellement. Le reste (nom, ville, téléphone, email, signataire, fonction,
+numéro d'agrément, types d'enseignement) était déjà solidement câblé en SQLite local + synchro.
+
+**Décision** : corriger à la source plutôt que de contourner. Pour les cycles, découverte en cours
+d'implémentation qu'`EtablissementCycleActif` (Api, SQLite local, synchro générique via
+`EntitesSynchronisables`) existait déjà intégralement mais n'était relié à aucun écran — branché ici
+plutôt que de dupliquer la persistance par de nouveaux champs sur `Etablissement`. Le logo est stocké
+en data URI base64 directement dans la colonne `LogoUrl` existante (aucune nouvelle table, aucun
+nouvel endpoint HTTP) : reste fidèle à l'architecture hors-ligne, synchronisé comme le reste de
+l'identité. Le nouveau cycle « Jardin d'enfants » (`Cycle.Prescolaire`) est ajouté en DERNIÈRE
+position dans l'enum (jamais au milieu, `CycleApi` étant sérialisé en entier côté client) ; l'ordre
+d'affichage (en premier dans la liste) reste indépendant de l'ordre de stockage.
+
+**Construit** :
+- `ParametresGeneralViewModel.cs` : validation par champ (`*Erreur`, nom obligatoire, longueurs,
+  format email/téléphone), catch `DomainException` + catch générique via `TraducteurErreurs` partout
+  (plus aucun message technique brut), `MessageSuccesIdentite`/`MessageErreurIdentite` distincts,
+  logo (`DefinirLogoAsync`/`RetirerLogoAsync`, 2 Mo max, PNG/JPG/WEBP), cycles réels via
+  `IEtablissementCycleActifRepository` (`CyclePrescolaireActif`/`CyclePrimaireActif`/
+  `CycleCollegeActif`/`CycleLyceeActif`, activation définitive comme Types d'enseignement).
+- `ParametresView.axaml` : logo réel (sélection/aperçu/retrait, `Image` + `DataUriEnBitmapConverter`
+  nouveau), espacement aéré (`Spacing="Space4"` entre logo et numéro d'agrément, remplace l'ancien
+  `Spacing=0`), `Error=` sur chaque champ, 4 cases de cycles (Jardin d'enfants en premier), messages
+  succès (`SuccessBrush`)/échec (`DangerBrush`) différenciés.
+- `ParametresView.axaml.cs` : sélecteur de fichiers système pour le logo (`Avalonia.Platform.Storage`,
+  même patron que `EnseignantsFicheView`/dépôt de documents).
+- `GenieSoft.Domain.Enums.Cycle` / `ServiceClasses.CycleApi` : ajout de `Prescolaire`.
+- `ParametresViewModel.cs` : injection d'`IEtablissementCycleActifRepository` (déjà enregistré en DI,
+  jamais consommé jusqu'ici).
+
+**Tests** : build propre (0 avertissement). Tests Paramètres ciblés 30/30 ; suite complète
+`Client.Tests` 829/831 (1 échec préexistant sans rapport, `GalerieTokensTests`, déjà documenté au
+§70 ; 1 ignoré, inchangé). Aucune régression.
+

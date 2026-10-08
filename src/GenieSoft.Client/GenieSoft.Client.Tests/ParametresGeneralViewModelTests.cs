@@ -53,12 +53,30 @@ public class ParametresGeneralViewModelTests
         }
     }
 
-    private static (ParametresGeneralViewModel vm, FakeEtablissementRepository etab, FakeTypeEnseignementRepository typesEns) CreerViewModel()
+    private sealed class FakeCycleActifRepository : IEtablissementCycleActifRepository
+    {
+        private readonly List<EtablissementCycleActifApiDto> _actifs = [];
+        public bool EchouerActivation { get; set; }
+
+        public Task<IReadOnlyList<EtablissementCycleActifApiDto>> ObtenirCyclesActifsAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<EtablissementCycleActifApiDto>>(_actifs.ToList());
+
+        public Task<Guid> ActiverCycleAsync(ActiverCycleApiRequest requete, CancellationToken ct)
+        {
+            if (EchouerActivation) throw new AppelApiEchoueException("Déjà activé.");
+            var dto = new EtablissementCycleActifApiDto(Guid.NewGuid(), requete.Cycle, DateTime.UtcNow);
+            _actifs.Add(dto);
+            return Task.FromResult(dto.Id);
+        }
+    }
+
+    private static (ParametresGeneralViewModel vm, FakeEtablissementRepository etab, FakeTypeEnseignementRepository typesEns, FakeCycleActifRepository cycles) CreerViewModel()
     {
         var etab = new FakeEtablissementRepository();
         var typesEns = new FakeTypeEnseignementRepository();
-        var vm = new ParametresGeneralViewModel(etab, typesEns);
-        return (vm, etab, typesEns);
+        var cycles = new FakeCycleActifRepository();
+        var vm = new ParametresGeneralViewModel(etab, typesEns, cycles);
+        return (vm, etab, typesEns, cycles);
     }
 
     private static async Task AttendreAsync(Func<bool> condition)
@@ -69,7 +87,7 @@ public class ParametresGeneralViewModelTests
     [Fact]
     public async Task Constructeur_charge_lidentite_reelle_et_le_secteur_en_lecture_seule()
     {
-        var (vm, _, _) = CreerViewModel();
+        var (vm, _, _, _) = CreerViewModel();
         await AttendreAsync(() => vm.NomEtablissement.Length > 0);
 
         Assert.Equal("Complexe Scolaire Le Sahel", vm.NomEtablissement);
@@ -89,7 +107,7 @@ public class ParametresGeneralViewModelTests
         // ci-dessus) : verrou posé côté ViewModel dès l'enregistrement
         // réussi, sans attendre un rechargement complet de l'écran.
         var etab = new FakeEtablissementRepository { Etablissement = new FakeEtablissementRepository().Etablissement with { NumeroAgrement = null } };
-        var vm = new ParametresGeneralViewModel(etab, new FakeTypeEnseignementRepository());
+        var vm = new ParametresGeneralViewModel(etab, new FakeTypeEnseignementRepository(), new FakeCycleActifRepository());
         await AttendreAsync(() => vm.NomEtablissement.Length > 0);
 
         Assert.False(vm.NumeroAgrementDejaDefini);
@@ -103,7 +121,7 @@ public class ParametresGeneralViewModelTests
     [Fact]
     public async Task EnregistrerIdentiteAsync_transmet_les_champs_modifies()
     {
-        var (vm, etab, _) = CreerViewModel();
+        var (vm, etab, _, _) = CreerViewModel();
         await AttendreAsync(() => vm.NomEtablissement.Length > 0);
 
         vm.NomEtablissement = "CS Le Sahel — Site Niamey";
@@ -112,13 +130,56 @@ public class ParametresGeneralViewModelTests
         Assert.NotNull(etab.DerniereModification);
         Assert.Equal("CS Le Sahel — Site Niamey", etab.DerniereModification!.Nom);
         Assert.Equal("AG-2026-001", etab.DerniereModification.NumeroAgrement);
-        Assert.Equal("Identité enregistrée.", vm.MessageIdentite);
+        Assert.Equal("Identité enregistrée avec succès.", vm.MessageSuccesIdentite);
+        Assert.Null(vm.MessageErreurIdentite);
+    }
+
+    [Fact]
+    public async Task EnregistrerIdentiteAsync_refuse_un_nom_vide_avec_un_message_dedie()
+    {
+        var (vm, etab, _, _) = CreerViewModel();
+        await AttendreAsync(() => vm.NomEtablissement.Length > 0);
+
+        vm.NomEtablissement = "   ";
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+
+        Assert.Equal("Le nom de l'établissement est obligatoire.", vm.NomEtablissementErreur);
+        Assert.NotNull(vm.MessageErreurIdentite);
+        Assert.Null(etab.DerniereModification);
+    }
+
+    [Fact]
+    public async Task EnregistrerIdentiteAsync_refuse_un_email_mal_forme()
+    {
+        var (vm, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => vm.NomEtablissement.Length > 0);
+
+        vm.Email = "pas-un-email";
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+
+        Assert.Equal("Cette adresse email n'est pas valide.", vm.EmailErreur);
+    }
+
+    [Fact]
+    public async Task ActiverCyclePrescolaire_active_reellement_puis_devient_non_reactivable()
+    {
+        var (vm, _, _, cycles) = CreerViewModel();
+        await AttendreAsync(() => true);
+
+        await vm.ActiverCyclePrescolaireCommand.ExecuteAsync(null);
+
+        Assert.True(vm.CyclePrescolaireActif);
+        Assert.Null(vm.ErreurCycle);
+
+        cycles.EchouerActivation = true;
+        await vm.ActiverCyclePrescolaireCommand.ExecuteAsync(null);
+        Assert.Null(vm.ErreurCycle);
     }
 
     [Fact]
     public async Task ActiverTypeGeneral_active_reellement_puis_devient_non_reactivable()
     {
-        var (vm, _, typesEns) = CreerViewModel();
+        var (vm, _, typesEns, _) = CreerViewModel();
         await AttendreAsync(() => true);
 
         await vm.ActiverTypeGeneralCommand.ExecuteAsync(null);

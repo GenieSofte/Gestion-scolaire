@@ -15,6 +15,11 @@ public enum CycleApi
     Primaire,
     College,
     Lycee,
+
+    /// <summary>Toujours en dernière position, pour la même raison que
+    /// GenieSoft.Domain.Enums.Cycle (voir son commentaire) : un ajout au
+    /// milieu décalerait les valeurs numériques déjà sérialisées.</summary>
+    Prescolaire,
 }
 
 /// <summary>Type d'enseignement d'une classe. L'ordre DOIT rester identique à

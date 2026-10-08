@@ -238,6 +238,23 @@ public class ParametresViewModelTests
         }
     }
 
+    private sealed class FakeCycleActifRepository : IEtablissementCycleActifRepository
+    {
+        private readonly List<EtablissementCycleActifApiDto> _actifs = [];
+        public bool EchouerActivation { get; set; }
+
+        public Task<IReadOnlyList<EtablissementCycleActifApiDto>> ObtenirCyclesActifsAsync(CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<EtablissementCycleActifApiDto>>(_actifs.ToList());
+
+        public Task<Guid> ActiverCycleAsync(ActiverCycleApiRequest requete, CancellationToken ct)
+        {
+            if (EchouerActivation) throw new AppelApiEchoueException("Déjà activé.");
+            var dto = new EtablissementCycleActifApiDto(Guid.NewGuid(), requete.Cycle, DateTime.UtcNow);
+            _actifs.Add(dto);
+            return Task.FromResult(dto.Id);
+        }
+    }
+
     private sealed class FakeTypeFiliereRepository : ITypeFiliereRepository
     {
         public List<TypeFiliereApiDto> Types { get; } = [];
@@ -333,6 +350,7 @@ public class ParametresViewModelTests
     {
         var etab = new FakeEtablissementRepository();
         var typesEns = new FakeTypeEnseignementRepository();
+        var cycles = new FakeCycleActifRepository();
         var typesFil = new FakeTypeFiliereRepository();
         var filieres = new FakeFiliereRepository();
         var grilles = new FakeGrilleTarifaireRepository();
@@ -346,7 +364,7 @@ public class ParametresViewModelTests
         var statutsEns = new FakeStatutEnseignantRepository();
 
         var vm = new ParametresViewModel(
-            etab, typesEns, typesFil, filieres, new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), grilles,
+            etab, typesEns, cycles, typesFil, filieres, new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), grilles,
             annees, periodes, niveaux, typesEval, utilisateurs, appareils, statuts, statutsEns);
 
         return (vm, etab, typesEns, typesFil, filieres, grilles, annees, periodes, niveaux, typesEval, utilisateurs, appareils, statuts, statutsEns);

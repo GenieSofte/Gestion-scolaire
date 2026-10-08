@@ -17,9 +17,10 @@ namespace GenieSoft.Client.ViewModels.Parametres;
 /// (<see cref="OngletCle"/>) et le Journal d'audit (contrat de navigation
 /// au niveau de l'écran entier, pas propre à un onglet).
 ///
-/// Palette de commandes, modale "Nouvelle grille tarifaire", upload réel du
-/// logo : HORS PÉRIMÈTRE, comme sur tous les écrans précédents — décision
-/// du contrôleur, brief H1.
+/// Palette de commandes, modale "Nouvelle grille tarifaire" : HORS PÉRIMÈTRE,
+/// comme sur tous les écrans précédents — décision du contrôleur, brief H1.
+/// L'upload réel du logo (longtemps hors périmètre) est désormais implémenté
+/// — voir <see cref="General"/>/RAPPORT.md §73.
 /// </summary>
 public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
 {
@@ -92,7 +93,7 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
 
     public ParametresViewModel()
         : this(
-            ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementTypeEnseignementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeFiliereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IFiliereRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementTypeEnseignementRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementCycleActifRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeFiliereRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IFiliereRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<ITypeFraisRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeFraisRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IGrilleTarifaireRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<INiveauClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IAppareilRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>(),
@@ -102,6 +103,7 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
 
     public ParametresViewModel(
         IEtablissementRepository serviceEtablissement, IEtablissementTypeEnseignementRepository serviceTypesEnseignement,
+        IEtablissementCycleActifRepository serviceCyclesActifs,
         ITypeFiliereRepository serviceTypesFilieres, IFiliereRepository serviceFilieres,
         ITypeFraisRepository serviceTypesFrais, IPeriodeFraisRepository servicePeriodesFrais, IGrilleTarifaireRepository serviceGrillesTarifaires,
         IAnneeScolaireRepository serviceAnneesScolaires, IPeriodeNotationRepository servicePeriodesNotation,
@@ -109,7 +111,7 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
         IUtilisateurRepository serviceUtilisateurs, IAppareilRepository serviceAppareils,
         IStatutEleveRepository serviceStatutsEleves, IStatutEnseignantRepository serviceStatutsEnseignants)
     {
-        General = new ParametresGeneralViewModel(serviceEtablissement, serviceTypesEnseignement);
+        General = new ParametresGeneralViewModel(serviceEtablissement, serviceTypesEnseignement, serviceCyclesActifs);
         Academique = new ParametresAcademiqueViewModel(
             serviceEtablissement, serviceAnneesScolaires, servicePeriodesNotation, serviceNiveauxClasses,
             serviceTypesEvaluation, serviceTypesFilieres, serviceFilieres, serviceStatutsEleves, serviceStatutsEnseignants);
