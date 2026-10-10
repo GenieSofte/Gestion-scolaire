@@ -478,12 +478,19 @@ date/heure réelle du commit. Le plus récent en premier.
     vide), antérieur à l'introduction de la config explicite des types
     d'enseignement actifs. `AppShell.MasquerStagesSiProfessionnelInactifAsync()`
     la retire désormais si "Professionnel" n'est pas activé — même politique
-    tolérante que `ChargerBadgeFinancesAsync` (jamais bloquant). Testé en
-    conditions réelles (DI + vraie base locale) sur le cas "Professionnel
-    inactif" (identifiant d'établissement neuf, aucune pollution possible) ;
-    le cas symétrique n'est pas testé automatiquement pour ne pas écrire
-    dans la base locale partagée entre tests — même limite déjà acceptée
-    pour `ChargerBadgeFinancesAsync`/`ChargerCompteursAsync`.
+    tolérante que `ChargerBadgeFinancesAsync` (jamais bloquant). **Un
+    premier test réel (DI + vraie base locale) a été ajouté puis retiré**
+    (`15210ba`, le même jour) : il échouait de façon intermittente en suite
+    plus large — `AppShellSyncFlyoutTests.cs` n'a aucun attribut
+    `[Collection]`, donc ses propres instances `AppShell` peuvent lire
+    `ConfigurationClient.Actuelle` en parallèle, malgré l'appartenance de
+    mon test à "État applicatif statique séquentiel" (qui ne protège que
+    contre les AUTRES tests de cette collection). Même classe de contention
+    déjà documentée dans `EtatApplicatifStatiqueCollection.cs`. La logique
+    elle-même n'est pas revenue en arrière, seule sa couverture automatisée
+    — retombe sur le même précédent déjà accepté pour
+    `ChargerBadgeFinancesAsync`/`ChargerCompteursAsync` (aucun test non
+    plus sur leur chemin asynchrone, pour la même raison structurelle).
   - **Plafond grille tarifaire** : on pouvait assigner (et donc faire payer)
     un montant supérieur à la grille tarifaire de référence pour une
     combinaison type × période × classe, sans aucune trace — une réduction
@@ -493,7 +500,8 @@ date/heure réelle du commit. Le plus récent en premier.
     que le pré-remplissage automatique) et affiche un avertissement non
     bloquant (`AvertissementMontantSuperieurGrille`) quand `Montant` la
     dépasse.
-  `Client.Tests` : 26/26 (AssignerFraisViewModelTests) + 10/10 (AppShell*).
+  `Client.Tests` : 26/26 (AssignerFraisViewModelTests) + 9/9 (AppShell*, sans
+  le test retiré).
 
 - **2026-10-01** (`2cac87d`, branche `garde-fou-assigner-frais-sans-inscription`,
   base `integration/fusion-2026-09-22` @ `8d754f5`) — Pas un bug signalé,
