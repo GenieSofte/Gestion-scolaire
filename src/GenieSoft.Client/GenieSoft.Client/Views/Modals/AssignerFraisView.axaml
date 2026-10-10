@@ -190,6 +190,20 @@
         </controls:Field>
       </Grid>
 
+      <!-- Non bloquant (même idiome que l'avertissement de non-inscription
+           ci-dessus, 2026-10-10, avis de l'utilisateur) : la grille
+           tarifaire reste une référence, pas une borne dure — une réduction
+           tracée existe déjà pour descendre en-dessous, rien n'empêchait
+           jusqu'ici de la dépasser sans la moindre trace. -->
+      <controls:Banner Classes="warn"
+                        IsVisible="{Binding AvertissementMontantSuperieurGrille, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding AvertissementMontantSuperieurGrille}">
+        <controls:Banner.Margin>
+          <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+        </controls:Banner.Margin>
+      </controls:Banner>
+
       <!-- Réduction de frais (2026-10-07, audit dédié) : trace une bourse/remise
            accordée à l'élève au moment où le frais est assigné, avec motif
            obligatoire — jamais une simple baisse silencieuse du montant brut. -->

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -167,11 +168,35 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
 
     partial void OnMontantEstSuggereChanged(bool value) => OnPropertyChanged(nameof(TexteAideMontant));
 
+    /// <summary>Non bloquant, même esprit que <see cref="AvertissementEleveNonInscrit"/> :
+    /// avis de l'utilisateur (2026-10-10) après avoir remarqué qu'on peut assigner — et donc
+    /// faire payer — un montant supérieur à celui défini par la grille tarifaire pour cette
+    /// combinaison, sans la moindre trace. Une réduction (<see cref="AppliquerReduction"/>)
+    /// est déjà tracée et motivée pour DESCENDRE sous le tarif ; rien d'équivalent n'existait
+    /// pour le dépasser. Référence recalculée par <see cref="SuggererMontantAsync"/> à chaque
+    /// changement d'élève/type/période — <see cref="_montantReferenceGrille"/> reste donc à
+    /// jour même après une saisie manuelle (qui arrête, elle, le pré-remplissage automatique).</summary>
+    [ObservableProperty]
+    public partial string? AvertissementMontantSuperieurGrille { get; set; }
+
+    /// <summary>Dernier montant résolu par la grille tarifaire pour la combinaison élève ×
+    /// type × période actuelle — null si aucune grille ne s'applique. Alimente uniquement
+    /// <see cref="AvertissementMontantSuperieurGrille"/> ; <see cref="SuggererMontantAsync"/>
+    /// s'en sert aussi pour le pré-remplissage automatique tant que le montant n'a pas été
+    /// modifié à la main.</summary>
+    private decimal? _montantReferenceGrille;
+
+    private void MettreAJourAvertissementDepassementGrille() =>
+        AvertissementMontantSuperieurGrille = Montant is { } montant && _montantReferenceGrille is { } reference && montant > reference
+            ? $"Ce montant dépasse le tarif défini par la grille tarifaire pour ce type de frais et cette période ({FormaterFcfa(reference)} FCFA) — vérifiez qu'il s'agit bien d'un cas particulier."
+            : null;
+
     partial void OnMontantChanged(decimal? value)
     {
         if (_enTrainDeSuggererMontant) return;
         _montantModifieManuel = true;
         MontantEstSuggere = false;
+        MettreAJourAvertissementDepassementGrille();
     }
 
     partial void OnTypeSelectionneChanged(TypeFraisApiDto? value) => _ = SuggererMontantAsync();
@@ -188,29 +213,49 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     /// UtilisateursNouveauViewModel.ChargerRolesAsync.</summary>
     private async Task SuggererMontantAsync()
     {
-        if (_montantModifieManuel) return;
-        if (EleveSelectionne is null || TypeSelectionne is null || PeriodeSelectionnee is null) return;
+        if (EleveSelectionne is null || TypeSelectionne is null || PeriodeSelectionnee is null)
+        {
+            _montantReferenceGrille = null;
+            MettreAJourAvertissementDepassementGrille();
+            return;
+        }
 
         var inscription = _inscriptions
             .Where(i => i.EleveId == EleveSelectionne.Id)
             .OrderByDescending(i => i.DateCreation)
             .FirstOrDefault();
-        if (inscription is null) return;
+        if (inscription is null)
+        {
+            _montantReferenceGrille = null;
+            MettreAJourAvertissementDepassementGrille();
+            return;
+        }
 
         try
         {
+            // Résolue même après une saisie manuelle (_montantModifieManuel) : seul le
+            // pré-remplissage automatique ci-dessous s'arrête alors, jamais la mise à jour
+            // de _montantReferenceGrille — AvertissementMontantSuperieurGrille doit rester
+            // exact si l'élève/le type/la période changent après coup.
             var suggestion = await _serviceGrillesTarifaires.ResoudreMontantSuggereAsync(
                 TypeSelectionne.Id, PeriodeSelectionnee.Id, inscription.ClasseId, CancellationToken.None);
-            if (suggestion is null || _montantModifieManuel) return;
+            _montantReferenceGrille = suggestion;
 
-            _enTrainDeSuggererMontant = true;
-            Montant = suggestion;
-            _enTrainDeSuggererMontant = false;
-            MontantEstSuggere = true;
+            if (suggestion is not null && !_montantModifieManuel)
+            {
+                _enTrainDeSuggererMontant = true;
+                Montant = suggestion;
+                _enTrainDeSuggererMontant = false;
+                MontantEstSuggere = true;
+            }
         }
         catch (Exception)
         {
             // Purement une commodité, voir le commentaire de tête.
+        }
+        finally
+        {
+            MettreAJourAvertissementDepassementGrille();
         }
     }
 
@@ -533,4 +578,6 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
         if (code.Length > 30) code = code[..30];
         return code.Length > 0 ? code : $"PERIODE_{Guid.NewGuid():N}"[..15];
     }
+
+    private static string FormaterFcfa(decimal montant) => montant.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ");
 }

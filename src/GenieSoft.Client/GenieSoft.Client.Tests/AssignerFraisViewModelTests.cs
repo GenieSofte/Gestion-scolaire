@@ -478,4 +478,78 @@ public class AssignerFraisViewModelTests
         Assert.NotNull(echeanciers.DernierEcheancier);
         Assert.Equal(IdEleve, echeanciers.DernierEcheancier!.EleveId);
     }
+
+    /// <summary>Garde-fou non bloquant (2026-10-10, avis de l'utilisateur après avoir
+    /// remarqué qu'on peut faire payer un élève plus que ce que définit la grille
+    /// tarifaire, sans aucune trace) : saisir un montant supérieur à la grille résolue
+    /// pour cette combinaison élève × type × période avertit, sans jamais bloquer.</summary>
+    [Fact]
+    public async Task Montant_superieur_a_la_grille_resolue_affiche_un_avertissement_non_bloquant()
+    {
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var inscription = new InscriptionApiDto(Guid.NewGuid(), IdEleve, Guid.NewGuid(), Guid.NewGuid(), TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive);
+        var grilles = new FakeGrilleTarifaireRepository { MontantSuggere = 150000m };
+        var vm = new AssignerFraisViewModel(
+            Eleve, [Eleve], [inscription], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), grilles);
+        await AttendreAsync(() => vm.Montant is not null);
+
+        vm.Montant = 500000m;
+
+        Assert.Contains("150 000 FCFA", vm.AvertissementMontantSuperieurGrille);
+    }
+
+    [Fact]
+    public async Task Montant_egal_ou_inferieur_a_la_grille_resolue_naffiche_aucun_avertissement()
+    {
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var inscription = new InscriptionApiDto(Guid.NewGuid(), IdEleve, Guid.NewGuid(), Guid.NewGuid(), TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive);
+        var grilles = new FakeGrilleTarifaireRepository { MontantSuggere = 150000m };
+        var vm = new AssignerFraisViewModel(
+            Eleve, [Eleve], [inscription], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), grilles);
+        await AttendreAsync(() => vm.Montant is not null);
+
+        vm.Montant = 100000m; // une réduction, jamais avertie
+
+        Assert.Null(vm.AvertissementMontantSuperieurGrille);
+    }
+
+    [Fact]
+    public void Montant_superieur_sans_aucune_grille_resolue_naffiche_aucun_avertissement()
+    {
+        // Aucune grille configurée (FakeGrilleTarifaireRepository.MontantSuggere reste null
+        // par défaut) : rien à comparer, donc rien à avertir — même philosophie que
+        // SuggererMontantAsync (purement une commodité, jamais bloquant ni fabriqué).
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var vm = new AssignerFraisViewModel(
+            Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), new FakeGrilleTarifaireRepository())
+        {
+            Montant = 500000m,
+        };
+
+        Assert.Null(vm.AvertissementMontantSuperieurGrille);
+    }
+
+    [Fact]
+    public async Task AssignerAsync_nest_pas_bloque_par_lavertissement_de_depassement_de_grille()
+    {
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var inscription = new InscriptionApiDto(Guid.NewGuid(), IdEleve, Guid.NewGuid(), Guid.NewGuid(), TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive);
+        var grilles = new FakeGrilleTarifaireRepository { MontantSuggere = 150000m };
+        var echeanciers = new FakeEcheancierRepository();
+        var vm = new AssignerFraisViewModel(
+            Eleve, [Eleve], [inscription], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, grilles);
+        await AttendreAsync(() => vm.Montant is not null);
+
+        vm.Montant = 500000m;
+        Assert.NotNull(vm.AvertissementMontantSuperieurGrille);
+
+        await vm.AssignerCommand.ExecuteAsync(null);
+
+        Assert.NotNull(echeanciers.DernierEcheancier);
+        Assert.Equal(500000m, echeanciers.DernierEcheancier!.MontantTotal);
+    }
 }
