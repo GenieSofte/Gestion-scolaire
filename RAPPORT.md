@@ -6759,3 +6759,59 @@ tests ci-dessus, la suite complète dépasserait largement l'heure) ; le changem
 signature ni le comportement observable de `MigrerOuCreer` elle-même (seule `OuvrirBaseParDefaut`
 change), limitant le risque de régression hors des sites directement exercés ci-dessus.
 
+## 82. Message trompeur sur une session expirée, pris pour un problème réseau (2026-10-10)
+
+**Demande** : l'utilisateur signale "apparemment la synchronisation a un problème" — en détail, le
+message affiché est "Synchronisation impossible — vérifiez votre connexion" en cliquant sur
+"Synchroniser maintenant".
+
+**Constat (mesuré, pas supposé)** : reproduit exactement le même appel que le bouton
+(`ServiceSynchronisationArrierePlan.SynchroniserMaintenantAsync`) directement depuis ce poste.
+Le serveur distant (`https://gestion-scolaire-api-gs5p.onrender.com`) répond parfaitement — vérifié
+par plusieurs requêtes HTTP directes (`GET /api/sync/pull` → 401 attendu sans jeton, `POST
+/api/auth/login` → 405 sur GET, les deux prouvant un serveur qui traite réellement les requêtes, pas
+une panne). La vraie cause : la session locale (jeton JWT, `SessionAuthentificationLocale`) était
+expirée depuis le 2026-10-09 21h50 UTC, soit plus de 24h avant la mesure (2026-10-10 22h08 UTC) — le
+poste n'avait fait aucune reconnexion en ligne depuis. `ExecuterUnCycleAsync` détectait déjà ce cas
+exact (`session.DateExpiration <= DateTime.UtcNow`) mais ne posait alors aucun message ni ne le
+distinguait d'un échec réseau — pire, `AppShell.SynchroniserMaintenantAsync` n'avait jamais lu
+`ServiceSynchronisationArrierePlan.DerniereErreur` (qui existait déjà et portait un vrai diagnostic
+pour les échecs réseau aussi, lui aussi ignoré jusqu'ici) : un seul texte générique s'affichait
+toujours, quelle que soit la cause réelle.
+
+**Décision** : corriger le message à la source (poser un `DerniereErreur` précis pour ce cas) plutôt
+que de deviner côté UI, et faire lire ce message par l'appelant au lieu du texte générique — qui
+reste le repli pour les cas qui ne posent toujours aucun message (ex. aucune session en cache du
+tout, "jamais connecté", volontairement laissé inchangé). Ajout d'une action "Se reconnecter" dans le
+Flyout de synchro, visible uniquement pour ce diagnostic précis : même nettoyage que "Se déconnecter"
+(session RAM + cache disque, synchro arrêtée, retour à l'écran de connexion) mais sans confirmation —
+ce n'est pas une action destructive, c'est la suite immédiate d'un problème déjà identifié par
+l'application elle-même.
+
+**Construit** :
+- `GenieSoft.Client/Services/ServiceSynchronisationArrierePlan.cs` : nouveau
+  `DerniereErreurEstSessionExpiree` (bool). La branche session expirée pose désormais
+  `DerniereErreur = "Votre session a expiré — reconnectez-vous en ligne pour reprendre la
+  synchronisation."` et `DerniereErreurEstSessionExpiree = true` avant de retourner.
+- `GenieSoft.Client/Controls/AppShell.cs` : `SynchroniserMaintenantAsync` lit désormais
+  `service.DerniereErreur` en priorité (texte générique uniquement en repli) et reporte
+  `DerniereErreurEstSessionExpiree` dans une nouvelle propriété `SessionSynchroExpiree`. Nouvelle
+  commande `SeReconnecterCommand`/`SeReconnecterAsync`, copiée du nettoyage de `SeDeconnecterAsync`
+  sans sa confirmation.
+- `GenieSoft.Client/Resources/Controls/AppShell.axaml` : nouveau bouton "Se reconnecter" dans le
+  Flyout de synchro, visible seulement si `SessionSynchroExpiree` est vrai — "Synchroniser maintenant"
+  reste la seule action proposée pour les autres causes (ex. réseau momentanément coupé).
+
+**Tests** : `ServiceSynchronisationArrierePlanTests.Cycle_sans_session_en_cache_...` étendu pour
+couvrir les deux nouveaux champs sur la branche "jamais connecté" (doivent rester null/faux, sans
+écrire quoi que ce soit). Pas de test automatisé pour la branche "session expirée" elle-même :
+`SessionAuthentificationLocale` n'a aucune clé de filtrage (une seule ligne par poste, partagée par
+tous les tests ET l'application réelle) — y insérer une session expirée dans la vraie base locale
+partagée pour le test aurait risqué exactement le type de pollution d'état déjà rencontré sur ce
+chantier (voir le retrait du test `AppShellMasquerStagesTests` le même jour). Vérifié à la place de
+bout en bout sur ce poste, directement contre la vraie session expirée restée en cache : DLL client
+fraîchement compilées copiées temporairement dans le dossier de build réel, `SynchroniserMaintenantAsync`
+appelé pour de vrai, nouveau message et drapeau confirmés, DLL d'origine restaurées immédiatement
+après — aucune donnée réelle modifiée ou perdue. Suite ciblée `Client.Tests`
+(`ServiceSynchronisationArrierePlanTests` + `AppShell*`) : 15/15.
+

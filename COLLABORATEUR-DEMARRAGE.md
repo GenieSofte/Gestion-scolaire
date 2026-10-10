@@ -470,6 +470,25 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-10** (`4191511`, branche `message-sync-session-expiree`,
+  base `integration/fusion-2026-09-22` @ `8c59228`) — Bug signalé par
+  l'utilisateur : « la synchronisation a un problème », message
+  « Synchronisation impossible — vérifiez votre connexion ». Diagnostiqué en
+  reproduisant le même appel que le bouton depuis ce poste : le serveur
+  distant répondait parfaitement (vérifié par requêtes HTTP directes), la
+  vraie cause était la session locale expirée depuis plus de 24h (pas de
+  reconnexion en ligne depuis). `ExecuterUnCycleAsync` détectait déjà ce cas
+  mais ne posait aucun message, et `AppShell` n'avait jamais lu
+  `ServiceSynchronisationArrierePlan.DerniereErreur` (même pour un vrai échec
+  réseau) — toujours le même texte générique, trompeur ici. Corrigé : message
+  précis posé pour ce cas (`DerniereErreurEstSessionExpiree`), lu en priorité
+  par `AppShell`, plus un bouton "Se reconnecter" dans le Flyout de synchro
+  (même nettoyage que "Se déconnecter", sans confirmation). Vérifié de bout
+  en bout sur ce poste contre la vraie session expirée (DLL temporaires,
+  restaurées après, aucune donnée réelle touchée) — détail complet dans
+  RAPPORT.md §82, à la demande explicite de l'utilisateur cette fois.
+  `Client.Tests` : 15/15.
+
 - **2026-10-10** (`c3d736d` + `b139324`, branche `stages-pro-et-plafond-grille`,
   base `integration/fusion-2026-09-22` @ `b6f7099`) — Pas des bugs signalés,
   deux avis de l'utilisateur après relecture de l'app en conversation :
