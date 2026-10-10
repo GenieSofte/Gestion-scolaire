@@ -212,6 +212,12 @@ public class AppShell : TemplatedControl
     public static readonly DirectProperty<AppShell, string?> ErreurSynchroManuelleProperty =
         AvaloniaProperty.RegisterDirect<AppShell, string?>(nameof(ErreurSynchroManuelle), o => o.ErreurSynchroManuelle);
 
+    /// <summary>Vrai quand <see cref="ErreurSynchroManuelle"/> vient spécifiquement d'une
+    /// session expirée (2026-10-10) — pilote l'affichage du bouton "Se reconnecter" dans le
+    /// Flyout, en plus du message d'erreur lui-même.</summary>
+    public static readonly DirectProperty<AppShell, bool> SessionSynchroExpireeProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(SessionSynchroExpiree), o => o.SessionSynchroExpiree);
+
     /// <summary>Badge du pied de sidebar (audit équipe pluridisciplinaire,
     /// RAPPORT.md) : nom/rôle/initiales affichés, jusqu'ici figés en dur
     /// ("Halima Garba"/"Secrétariat"/"HG") — désormais lus sur
@@ -256,6 +262,7 @@ public class AppShell : TemplatedControl
     private string? _changementsEnAttenteTexte;
     private string? _anomaliesTexte;
     private string? _erreurSynchroManuelle;
+    private bool _sessionSynchroExpiree;
 
     private string _nomUtilisateurAffiche = CalculerNomAffiche();
     private string? _roleUtilisateurAffiche = CalculerRoleAffiche();
@@ -385,6 +392,13 @@ public class AppShell : TemplatedControl
         private set => SetAndRaise(ErreurSynchroManuelleProperty, ref _erreurSynchroManuelle, value);
     }
 
+    /// <summary>Voir <see cref="SessionSynchroExpireeProperty"/>.</summary>
+    public bool SessionSynchroExpiree
+    {
+        get => _sessionSynchroExpiree;
+        private set => SetAndRaise(SessionSynchroExpireeProperty, ref _sessionSynchroExpiree, value);
+    }
+
     /// <summary>Nom affiché dans le badge du pied de sidebar — voir
     /// <see cref="NomUtilisateurAfficheProperty"/>.</summary>
     public string NomUtilisateurAffiche
@@ -447,6 +461,16 @@ public class AppShell : TemplatedControl
     /// ramène à l'écran de connexion.</summary>
     public ICommand SeDeconnecterCommand { get; }
 
+    /// <summary>"Se reconnecter" du Flyout de synchro (2026-10-10, signalement réel
+    /// "la synchronisation a un problème" — la vraie cause était une session expirée,
+    /// jamais signalée comme telle jusqu'ici). Même nettoyage que
+    /// <see cref="SeDeconnecterCommand"/> (session RAM + cache disque, synchro arrêtée),
+    /// mais sans confirmation : contrairement à "Se déconnecter", il ne s'agit pas d'une
+    /// action destructive demandée par l'utilisateur — c'est la suite immédiate d'un
+    /// problème déjà diagnostiqué, une confirmation ne ferait que ralentir la
+    /// récupération.</summary>
+    public ICommand SeReconnecterCommand { get; }
+
     /// <summary>Levé quand un nav-item est cliqué, avec sa Cle. Point
     /// d'extension pour la vraie navigation (voir le commentaire de tête de
     /// la classe) — AppShell ne s'y abonne jamais lui-même.</summary>
@@ -480,6 +504,7 @@ public class AppShell : TemplatedControl
         BasculerThemeCommand = new RelayCommand(() => ServiceTheme.Basculer());
 
         SeDeconnecterCommand = new AsyncRelayCommand(SeDeconnecterAsync);
+        SeReconnecterCommand = new AsyncRelayCommand(SeReconnecterAsync);
 
         EtatSynchronisation.Changed += SurEtatSynchronisationChange;
         ServiceTheme.Changed += SurThemeChange;
@@ -601,10 +626,20 @@ public class AppShell : TemplatedControl
     /// EtatSynchronisation.EnregistrerEchec() en interne — donc le seul signal
     /// de réussite/échec observable ici est EtatSynchronisation.DernierCycleReussi
     /// une fois l'appel revenu ; le catch ci-dessous couvre le reste (DI
-    /// indisponible, etc.), jamais un message technique brut.</summary>
+    /// indisponible, etc.), jamais un message technique brut.
+    ///
+    /// ErreurSynchroManuelle préfère désormais service.DerniereErreur (2026-10-10,
+    /// signalement réel) quand il existe — jusqu'ici ce message, posé par
+    /// ExecuterUnCycleAsync pour un vrai diagnostic (réseau, serveur, et désormais
+    /// session expirée), n'était jamais lu : cet appelant affichait toujours le même
+    /// texte générique "vérifiez votre connexion", même quand la vraie cause (ex. une
+    /// session expirée depuis plus de 24h) n'avait rien à voir avec le réseau. Le texte
+    /// générique reste le repli pour les cas qui ne posent toujours aucun message
+    /// (ex. aucune session en cache du tout — "jamais connecté").</summary>
     private async Task SynchroniserMaintenantAsync()
     {
         ErreurSynchroManuelle = null;
+        SessionSynchroExpiree = false;
         try
         {
             var service = ConteneurApplication.Fournisseur.GetRequiredService<ServiceSynchronisationArrierePlan>();
@@ -612,7 +647,8 @@ public class AppShell : TemplatedControl
 
             if (EtatSynchronisation.DernierCycleReussi == false)
             {
-                ErreurSynchroManuelle = "Synchronisation impossible pour le moment — vérifiez votre connexion.";
+                ErreurSynchroManuelle = service.DerniereErreur ?? "Synchronisation impossible pour le moment — vérifiez votre connexion.";
+                SessionSynchroExpiree = service.DerniereErreurEstSessionExpiree;
             }
             else
             {
@@ -758,6 +794,27 @@ public class AppShell : TemplatedControl
         {
             NavigationDemandee?.Invoke(this, "deconnexion");
         }
+    }
+
+    /// <summary>Voir <see cref="SeReconnecterCommand"/> : même nettoyage que
+    /// <see cref="SeDeconnecterAsync"/>, sans confirmation.</summary>
+    private Task SeReconnecterAsync()
+    {
+        try
+        {
+            var synchronisation = ConteneurApplication.Fournisseur.GetRequiredService<ServiceSynchronisationArrierePlan>();
+            synchronisation.Arreter();
+        }
+        catch
+        {
+            // DI parfois indisponible (galerie de démonstration) : la
+            // reconnexion elle-même ne doit jamais en dépendre.
+        }
+
+        new ServiceSessionPersistante().Effacer();
+        SessionUtilisateur.Fermer();
+        NavigationDemandee?.Invoke(this, "deconnexion");
+        return Task.CompletedTask;
     }
 
     private static string DeterminerIcone(bool? dernierCycleReussi, bool estEnCours) =>

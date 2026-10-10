@@ -304,6 +304,19 @@
                                           Icon="{DynamicResource IconAlertCircle}"
                                           Text="{TemplateBinding ErreurSynchroManuelle}" />
 
+                        <!-- "Se reconnecter" (2026-10-10) : n'apparaît que si l'échec
+                             vient précisément d'une session expirée — "Synchroniser
+                             maintenant" ci-dessous reste la bonne action pour les
+                             autres causes (ex. réseau temporairement coupé). -->
+                        <Button Classes="secondary sm" HorizontalAlignment="Stretch"
+                                IsVisible="{TemplateBinding SessionSynchroExpiree}"
+                                Command="{Binding SeReconnecterCommand, RelativeSource={RelativeSource TemplatedParent}}">
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}" HorizontalAlignment="Center">
+                            <controls:Icon Data="{DynamicResource IconKey}" Size="{DynamicResource IconSm}" />
+                            <TextBlock Text="Se reconnecter" />
+                          </StackPanel>
+                        </Button>
+
                         <Button Classes="secondary sm" HorizontalAlignment="Stretch"
                                 Classes.loading="{TemplateBinding EstSynchroEnCours}"
                                 IsEnabled="{TemplateBinding EstSynchroDisponible}"

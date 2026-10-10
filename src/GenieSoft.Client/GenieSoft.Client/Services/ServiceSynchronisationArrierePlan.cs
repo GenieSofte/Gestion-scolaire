@@ -34,6 +34,13 @@ public sealed class ServiceSynchronisationArrierePlan
     /// <summary>Message de la dernière erreur d'un cycle, ou null si le dernier cycle a réussi.</summary>
     public string? DerniereErreur { get; private set; }
 
+    /// <summary>Vrai si <see cref="DerniereErreur"/> vient spécifiquement d'une session
+    /// expirée (2026-10-10, signalement réel sur ce poste) — jusqu'ici ce cas précis ne
+    /// posait jamais de message du tout, laissant l'écran afficher le générique "vérifiez
+    /// votre connexion" alors que le réseau n'y est pour rien. Permet à l'appelant (AppShell)
+    /// de proposer une action "Se reconnecter" plutôt qu'un diagnostic réseau trompeur.</summary>
+    public bool DerniereErreurEstSessionExpiree { get; private set; }
+
     public ServiceSynchronisationArrierePlan(TimeSpan intervalle)
     {
         _intervalle = intervalle;
@@ -88,6 +95,7 @@ public sealed class ServiceSynchronisationArrierePlan
     {
         await _verrouCycle.WaitAsync(ct);
         EtatSynchronisation.DemarrerCycle();
+        DerniereErreurEstSessionExpiree = false;
         try
         {
             await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
@@ -106,6 +114,17 @@ public sealed class ServiceSynchronisationArrierePlan
                 // inchangé) — sans ce cas, l'indicateur restait bloqué sur
                 // son dernier état affiché indéfiniment (ou sur "Jamais
                 // synchronisé" toute une session démarrée hors ligne).
+                //
+                // DerniereErreur posé ici depuis le 2026-10-10 (signalement
+                // réel : "la synchronisation a un problème", poste resté
+                // hors ligne plus de 24h après l'expiration du jeton) — ce
+                // cas précis ne posait auparavant AUCUN message, laissant
+                // AppShell afficher son texte générique "vérifiez votre
+                // connexion" alors que le réseau et le serveur étaient tous
+                // les deux parfaitement joignables, vérifié en reproduisant
+                // ce même cycle depuis ce poste.
+                DerniereErreur = "Votre session a expiré — reconnectez-vous en ligne pour reprendre la synchronisation.";
+                DerniereErreurEstSessionExpiree = true;
                 EtatSynchronisation.EnregistrerEchec();
                 return;
             }
