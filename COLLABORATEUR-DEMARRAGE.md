@@ -487,6 +487,11 @@ date/heure réelle du commit. Le plus récent en premier.
   en bout sur ce poste contre la vraie session expirée (DLL temporaires,
   restaurées après, aucune donnée réelle touchée) — détail complet dans
   RAPPORT.md §82, à la demande explicite de l'utilisateur cette fois.
+  **Revue indépendante approuvée** avec une correction factuelle (base de
+  test et base réelle sont deux fichiers distincts, pas une seule base
+  partagée comme écrit initialement — RAPPORT.md §82 mis à jour) et une
+  limite connue notée pour un futur lot (seul le clic manuel lit le nouveau
+  message, pas encore la boucle automatique).
   `Client.Tests` : 15/15.
 
 - **2026-10-10** (`c3d736d` + `b139324`, branche `stages-pro-et-plafond-grille`,

@@ -6804,14 +6804,28 @@ l'application elle-même.
 
 **Tests** : `ServiceSynchronisationArrierePlanTests.Cycle_sans_session_en_cache_...` étendu pour
 couvrir les deux nouveaux champs sur la branche "jamais connecté" (doivent rester null/faux, sans
-écrire quoi que ce soit). Pas de test automatisé pour la branche "session expirée" elle-même :
-`SessionAuthentificationLocale` n'a aucune clé de filtrage (une seule ligne par poste, partagée par
-tous les tests ET l'application réelle) — y insérer une session expirée dans la vraie base locale
-partagée pour le test aurait risqué exactement le type de pollution d'état déjà rencontré sur ce
-chantier (voir le retrait du test `AppShellMasquerStagesTests` le même jour). Vérifié à la place de
-bout en bout sur ce poste, directement contre la vraie session expirée restée en cache : DLL client
-fraîchement compilées copiées temporairement dans le dossier de build réel, `SynchroniserMaintenantAsync`
-appelé pour de vrai, nouveau message et drapeau confirmés, DLL d'origine restaurées immédiatement
-après — aucune donnée réelle modifiée ou perdue. Suite ciblée `Client.Tests`
-(`ServiceSynchronisationArrierePlanTests` + `AppShell*`) : 15/15.
+écrire quoi que ce soit). Pas de test automatisé écrit pour la branche "session expirée" elle-même —
+**correction après revue indépendante** : j'avais initialement surestimé le risque, en écrivant que
+`SessionAuthentificationLocale` serait "partagée par tous les tests ET l'application réelle". En
+réalité la base locale de `Client.Tests` et celle de l'application réelle sont deux fichiers
+physiquement distincts (`DossierDonneesLocal.Resoudre()` se base sur le dossier de l'exécutable,
+différent pour chacun) — la vraie session expirée de ce poste n'a donc jamais été exposée au moindre
+risque. Le seul risque réel était celui, déjà accepté ailleurs dans ce fichier de test
+(`ServiceFilieresLocalTests`/`ServiceGrillesTarifairesLocalTests`, qui écrivent déjà de vraies lignes
+dans cette base de test partagée sans nettoyage), d'une pollution entre tests du MÊME binaire — un
+test insertion-puis-suppression-en-`finally`, sérialisé par la collection déjà existante
+("État applicatif statique séquentiel"), aurait donc été possible et raisonnablement sûr. Choix fait
+malgré tout de vérifier directement contre la vraie session expirée du poste plutôt que d'écrire ce
+test : DLL client fraîchement compilées copiées temporairement dans le dossier de build réel,
+`SynchroniserMaintenantAsync` appelé pour de vrai, nouveau message et drapeau confirmés, DLL d'origine
+restaurées immédiatement après — aucune donnée réelle modifiée ou perdue. Un test automatisé de la
+branche "session expirée" reste donc une amélioration possible, pas bloquante, pour un futur passage.
+Suite ciblée `Client.Tests` (`ServiceSynchronisationArrierePlanTests` + `AppShell*`) : 15/15.
+
+**Limite connue, hors périmètre de ce signalement** : seul le clic manuel "Synchroniser maintenant"
+lit désormais `DerniereErreur`/`DerniereErreurEstSessionExpiree` — la boucle automatique en tâche de
+fond continue de ne mettre à jour que `EtatSynchronisation` (icône/texte "Hors ligne"), donc une
+session qui expire SANS qu'un clic manuel suive ne montre encore que l'état générique, jamais le
+nouveau message ni le bouton "Se reconnecter", jusqu'au premier clic manuel. Signalé pour un futur
+lot, le signalement initial ne portait que sur le bouton manuel.
 
