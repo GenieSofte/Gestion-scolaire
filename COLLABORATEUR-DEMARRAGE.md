@@ -470,6 +470,31 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-10** (`c3d736d` + `b139324`, branche `stages-pro-et-plafond-grille`,
+  base `integration/fusion-2026-09-22` @ `b6f7099`) — Pas des bugs signalés,
+  deux avis de l'utilisateur après relecture de l'app en conversation :
+  - **Sidebar "Stages"** : restait toujours visible même pour un
+    établissement 100% général (choix délibéré depuis 2026-09-21, avec état
+    vide), antérieur à l'introduction de la config explicite des types
+    d'enseignement actifs. `AppShell.MasquerStagesSiProfessionnelInactifAsync()`
+    la retire désormais si "Professionnel" n'est pas activé — même politique
+    tolérante que `ChargerBadgeFinancesAsync` (jamais bloquant). Testé en
+    conditions réelles (DI + vraie base locale) sur le cas "Professionnel
+    inactif" (identifiant d'établissement neuf, aucune pollution possible) ;
+    le cas symétrique n'est pas testé automatiquement pour ne pas écrire
+    dans la base locale partagée entre tests — même limite déjà acceptée
+    pour `ChargerBadgeFinancesAsync`/`ChargerCompteursAsync`.
+  - **Plafond grille tarifaire** : on pouvait assigner (et donc faire payer)
+    un montant supérieur à la grille tarifaire de référence pour une
+    combinaison type × période × classe, sans aucune trace — une réduction
+    tracée existe pour descendre sous le tarif, rien d'équivalent pour le
+    dépasser. `AssignerFraisViewModel` résout désormais toujours la
+    référence de la grille (même après une saisie manuelle, qui n'arrête
+    que le pré-remplissage automatique) et affiche un avertissement non
+    bloquant (`AvertissementMontantSuperieurGrille`) quand `Montant` la
+    dépasse.
+  `Client.Tests` : 26/26 (AssignerFraisViewModelTests) + 10/10 (AppShell*).
+
 - **2026-10-01** (`2cac87d`, branche `garde-fou-assigner-frais-sans-inscription`,
   base `integration/fusion-2026-09-22` @ `8d754f5`) — Pas un bug signalé,
   une question de l'utilisateur après avoir remarqué qu'on peut assigner des
