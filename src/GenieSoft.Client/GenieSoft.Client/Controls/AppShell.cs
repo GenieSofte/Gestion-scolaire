@@ -118,9 +118,17 @@ public class AppShell : TemplatedControl
             // Module Gestion des stages (2026-09-21, recommandation UX/UI
             // validée) : réservé aux élèves de filière professionnelle (Bac
             // Pro), filtré côté écran/modale (voir StagesListeViewModel/
-            // StageViewModel), jamais côté sidebar — l'onglet reste visible
-            // pour tout établissement, avec un état vide explicite s'il n'a
-            // aucune classe professionnelle.
+            // StageViewModel). Décision révisée (2026-10-10, avis de
+            // l'utilisateur) : l'item restait jusqu'ici TOUJOURS visible,
+            // même pour un établissement 100 % général, avec un simple état
+            // vide — ce choix datait d'avant l'introduction d'une config
+            // explicite des types d'enseignement actifs
+            // (EtablissementTypeEnseignementActif, Paramètres > Académique).
+            // Cette config existant désormais, <see cref="MasquerStagesSiProfessionnelInactifAsync"/>
+            // retire cet item à la construction si "Professionnel" n'est pas
+            // activé pour cet établissement — même politique tolérante que
+            // <see cref="ChargerBadgeFinancesAsync"/> (jamais bloquant,
+            // silencieux si la résolution échoue).
             new("stages", "Stages", "IconBuilding"),
             new("matieres", "Matières", "IconBook"),
         ]),
@@ -478,6 +486,7 @@ public class AppShell : TemplatedControl
 
         _ = ChargerBadgeFinancesAsync();
         _ = ChargerCompteursAsync();
+        _ = MasquerStagesSiProfessionnelInactifAsync();
     }
 
     /// <summary>Calcule le vrai badge de "Finances" (2026-10-07, audit dédié) : le
@@ -507,6 +516,39 @@ public class AppShell : TemplatedControl
     private void AppliquerBadgeFinances(string badge) =>
         NavGroups = NavGroups
             .Select(g => new NavGroupe(g.Libelle, g.Elements.Select(e => e.Cle == "finances" ? e with { Badge = badge } : e).ToList()))
+            .ToList();
+
+    /// <summary>Retire l'item "Stages" de la sidebar si le type d'enseignement
+    /// Professionnel n'est pas activé pour cet établissement (avis de
+    /// l'utilisateur, 2026-10-10 — voir le commentaire sur l'item "stages" de
+    /// <see cref="GroupesParDefaut"/>). Même politique tolérante que
+    /// <see cref="ChargerBadgeFinancesAsync"/> : DI parfois indisponible
+    /// (galerie de démonstration) ou établissement pas encore configuré,
+    /// aucune erreur ici ne doit affecter l'écran hôte — l'item reste alors
+    /// visible par défaut (comportement antérieur, jamais une régression
+    /// pire que l'existant).</summary>
+    private async Task MasquerStagesSiProfessionnelInactifAsync()
+    {
+        try
+        {
+            var repository = ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementTypeEnseignementRepository>();
+            var typesActifs = await repository.ObtenirTypesEnseignementActifsAsync(CancellationToken.None);
+
+            if (!typesActifs.Any(t => t.TypeEnseignement == TypeEnseignementApi.Professionnel))
+            {
+                RetirerElementNav("stages");
+            }
+        }
+        catch
+        {
+            // Décoratif seulement : jamais bloquant pour l'écran hôte.
+        }
+    }
+
+    private void RetirerElementNav(string cle) =>
+        NavGroups = NavGroups
+            .Select(g => new NavGroupe(g.Libelle, g.Elements.Where(e => e.Cle != cle).ToList()))
+            .Where(g => g.Elements.Count > 0)
             .ToList();
 
     /// <summary>RAPPORT.md §78 : nombre de changements en attente d'envoi et
