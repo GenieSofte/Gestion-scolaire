@@ -470,6 +470,29 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-11 20:28** (`72ceb67`, branche `worktree-dashboard-controle`) —
+  Dashboard de contrôle, tâche 3 : fondation du nouveau sous-projet .NET
+  séparé `dashboard-controle/` (racine du dépôt, sibling de `src/`/`tests/`),
+  solution propre `DashboardControle.slnx` jamais fusionnée dans
+  `GenieSoft.slnx`, zéro référence à `src/GenieSoft.*` (vérifié par grep sur
+  les `.csproj` et sur tout le dossier — isolation runtime totale voulue par
+  la spec). `DashboardControle.Web` : Razor Pages, auth par cookie (politique
+  de secours = tout protégé par défaut, seule `/Connexion` porte
+  `[AllowAnonymous]`), une seule page protégée pour l'instant (`/Index`) ;
+  les tâches 4 et 5 y ajouteront du contenu sans changer ce mécanisme. Hash
+  de mot de passe dev généré via l'outil intégré (`dotnet run --
+  hacher-mot-de-passe DevPassword123!`) et collé dans
+  `appsettings.Development.json` (`operateur` / `DevPassword123!`, valeur de
+  dev clairement documentée, pas un secret réel). `DashboardControle.Web.Tests`
+  (xUnit + `WebApplicationFactory`) : suite filtrée `ConnexionTests` 3/3 au
+  vert, lancée une seule fois. Vérifié aussi manuellement en conditions
+  réelles (`dotnet run` + `curl`, pas de navigateur disponible) :
+  redirection `/Index` → `/Connexion` sans session, "Identifiants invalides"
+  sur mauvais mot de passe, cookie de session posé et page "Dashboard de
+  contrôle — Connecté." atteinte avec `operateur`/`DevPassword123!`. UI du
+  nouveau `dashboard-controle` (projet séparé, pages Razor propres à ce
+  sous-projet), pas la zone `ViewModels`/`Views`/`Controls` du client
+  GenieSoft.
 - **2026-10-11 19:32** (`17f63c1`, branche `worktree-dashboard-controle`) —
   Dashboard de contrôle, tâche 2 : durcissement de `POST
   /api/amorcage/etablissement` (seule écriture possible depuis le futur
