@@ -7051,3 +7051,15 @@ aient chacune déjà passé leur propre revue scoped-tâche) :
    construit dans cette V1 — **aucun canal email/notification n'existe**. Ne pas
    supposer qu'une alerte email est câblée ; travail explicitement différé à une
    V1.1 future (pas oublié, juste pas fait).
+10. Limiteurs de débit (Api `amorcage` et dashboard `/Connexion`, ajoutés lors
+    de la revue finale de branche, 2026-10-11) partitionnés par
+    `HttpContext.Connection.RemoteIpAddress` : si l'un ou l'autre est un jour
+    déployé derrière un proxy inverse/équilibreur de charge (terminaison TLS),
+    cette adresse deviendra celle du proxy pour toutes les requêtes, et les
+    deux limiteurs redeviendront effectivement globaux (même défaut que celui
+    corrigé par le Fix B de la revue finale). Si un proxy inverse est introduit,
+    configurer `ForwardedHeadersOptions`/`UseForwardedHeaders()`
+    (`KnownProxies`/`KnownNetworks`) avant de faire confiance à cette
+    adresse — aucune topologie de proxy inverse n'est établie dans ce dépôt
+    aujourd'hui, donc pas bloquant pour l'instant, mais à vérifier au moment du
+    déploiement réel.

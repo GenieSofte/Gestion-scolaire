@@ -588,6 +588,15 @@ date/heure réelle du commit. Le plus récent en premier.
      construit dans cette V1 — **aucun canal email/notification n'existe**. Ne
      pas supposer qu'une alerte email est câblée ; travail explicitement différé
      à une V1.1 future (pas oublié, juste pas fait).
+  10. Limiteurs de débit (Api `amorcage` et dashboard `/Connexion`, ajoutés lors
+      de la revue finale de branche, 2026-10-11) partitionnés par
+      `HttpContext.Connection.RemoteIpAddress` : si déployé un jour derrière un
+      proxy inverse/équilibreur de charge, cette adresse deviendra celle du
+      proxy pour toutes les requêtes et les limiteurs redeviendront
+      effectivement globaux. Configurer `ForwardedHeadersOptions`/
+      `UseForwardedHeaders()` avant d'introduire un tel proxy — aucune
+      topologie de ce genre n'existe dans ce dépôt aujourd'hui, pas bloquant
+      pour l'instant.
 
   Tests : `Infrastructure.Tests` (`DashboardLectureRoleTests`, vrai Postgres) 3/3
   — dont la preuve concrète que `dashboard_lecture` ne peut ni lire `eleve`
