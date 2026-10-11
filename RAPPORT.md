@@ -6955,3 +6955,45 @@ récurrence future. Une réparation ciblée (recalculer `MontantPaye`/`Solde` à
 des `Paiement` existants, des deux côtés) reste à faire séparément, sur demande explicite — il s'agit
 de modifier des données réelles, pas seulement du code.
 
+## 84. Dashboard de contrôle séparé — monitoring + onboarding (2026-10-11)
+
+**Demande** : centraliser l'onboarding des nouveaux établissements clients (pas
+de création libre par les clients eux-mêmes) et pouvoir surveiller leur état de
+synchronisation + compter leurs élèves actifs pour la facturation, depuis un
+outil que seul l'opérateur du SaaS contrôle.
+
+**Exigence de sécurité non négociable posée par l'utilisateur** : « même si le
+dashboard est piraté, on ne doit pas pouvoir accéder à l'API ». Détail complet
+du raisonnement et des approches comparées : `docs/superpowers/specs/
+2026-10-11-dashboard-controle-design.md` (issu d'une session de brainstorming,
+chemin architectural).
+
+**Construit** :
+- `src/GenieSoft.Infrastructure/Persistence/Migrations/20261011172946_AjoutRoleEtVueDashboardLecture.cs` :
+  rôle Postgres `dashboard_lecture` (SELECT uniquement sur `etablissement`,
+  `appareil`, `journal_synchronisation`) + vue `dashboard_nombre_eleves`
+  (agrégats par établissement, jamais la table `eleve` elle-même).
+- `AmorcageController.cs` durci : limite de débit (`[EnableRateLimiting("amorcage")]`,
+  5 créations/10 min par défaut, configurable) + log d'alerte à chaque création
+  réussie — seule écriture que le dashboard est autorisé à atteindre.
+- Nouveau projet séparé `dashboard-controle/` (hors de `GenieSoft.slnx`,
+  hébergement différent prévu) : Razor Pages + authentification par cookie
+  (compte opérateur unique, séparé du système Utilisateur/JWT de GenieSoft),
+  lecture directe de Postgres via `dashboard_lecture` (jamais l'API), relais
+  serveur à serveur vers `/api/amorcage/etablissement` pour la seule création
+  d'établissement.
+
+**Tests** : `Infrastructure.Tests` (`DashboardLectureRoleTests`, vrai Postgres)
+3/3 — preuve concrète (pas supposée) que le rôle ne peut ni lire `eleve`
+directement (`PostgresException`, SQLSTATE 42501) ni écrire sur `etablissement`.
+`Api.Tests` (`AmorcageLimitationDebitTests`, fabrique/collection dédiées, sans
+impact sur les 25 appels d'amorçage déjà existants ailleurs dans la suite) 1/1.
+`DashboardControle.Web.Tests` (`ConnexionTests`, `ServiceLectureDashboardTests`
+contre un vrai schéma GenieSoft migré via le rôle restreint,
+`ServiceRelaisAmorcageTests` avec un `HttpMessageHandler` mocké) — aucune
+régression sur les suites existantes.
+
+**Ce qui reste à faire, hors périmètre de ce chantier** : total des
+paiements/revenus, accès des admins d'établissement au dashboard,
+suspension/réactivation d'un établissement, réplique Postgres dédiée, 2FA sur le
+compte opérateur (recommandée dans la spec, pas bloquante pour cette V1).

@@ -470,6 +470,55 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-11 22:55** (commits `58aa1d2`..`b6923d4` et cette entrée, branche `worktree-dashboard-controle`) —
+  Nouveau sous-projet séparé `dashboard-controle/` (hors de `GenieSoft.slnx`, hébergement prévu sur un
+  compte/réseau différent de l'API) : dashboard de monitoring (établissements,
+  appareils, historique de synchro, nombre d'élèves actifs pour la facturation) +
+  formulaire de création d'établissement qui relaie vers `POST /api/amorcage/
+  etablissement`. Spec complète : `docs/superpowers/specs/
+  2026-10-11-dashboard-controle-design.md`.
+
+  Isolation de sécurité centrale : un rôle Postgres dédié `dashboard_lecture`
+  (migration `AjoutRoleEtVueDashboardLecture`, `src/GenieSoft.Infrastructure/
+  Persistence/Migrations/`) n'a JAMAIS de droit sur une table métier (eleve,
+  paiement, utilisateur...) — seulement `SELECT` sur `etablissement`/`appareil`/
+  `journal_synchronisation` et sur une vue agrégée `dashboard_nombre_eleves`
+  (jamais la table `eleve` elle-même). Le dashboard n'a donc, par défaut, aucun
+  accès à l'API applicative — sauf la SEULE écriture nécessaire (création
+  d'établissement), un relais serveur à serveur délibéré et assumé vers
+  l'endpoint d'amorçage existant, durci pour l'occasion (limite de débit 5/10 min
+  par défaut, log d'alerte à chaque création réussie — `AmorcageController.cs`).
+
+  **Étapes manuelles obligatoires avant mise en production (jamais automatisées,
+  jamais commitées)** :
+  1. `ALTER ROLE dashboard_lecture WITH PASSWORD '<secret réel>';` directement sur
+     la base de production — le mot de passe posé par la migration
+     (`a-changer-immediatement-en-production`) n'est qu'un placeholder de
+     développement/test.
+  2. Générer une clé `X-Cle-Amorcage` DÉDIÉE au dashboard (jamais réutiliser la
+     clé de développement/tests) et la configurer uniquement dans les variables
+     d'environnement de l'hébergement du dashboard (`ApiAmorcage:CleSecrete`),
+     jamais commitée.
+  3. Configurer `ConnexionLectureBaseDeDonnees` (dashboard) avec les identifiants
+     `dashboard_lecture` réels, et `CompteAdmin:NomUtilisateur`/
+     `CompteAdmin:MotDePasseHache` (généré via
+     `dotnet run --project dashboard-controle/DashboardControle.Web --
+     hacher-mot-de-passe <motdepasse>`) — toujours via variables d'environnement
+     de l'hébergement du dashboard, jamais dans un fichier commité.
+
+  Tests : `Infrastructure.Tests` (`DashboardLectureRoleTests`, vrai Postgres) 3/3
+  — dont la preuve concrète que `dashboard_lecture` ne peut ni lire `eleve`
+  directement ni écrire sur `etablissement` ; `Api.Tests`
+  (`AmorcageLimitationDebitTests`, fabrique dédiée à limite basse, sans affecter
+  les 25 appels d'amorçage déjà existants dans la collection `"Api"`) 1/1 ;
+  `DashboardControle.Web.Tests` (`ConnexionTests`, `ServiceLectureDashboardTests`,
+  `ServiceRelaisAmorcageTests`) — authentification par cookie, lecture via le
+  rôle restreint contre un vrai schéma GenieSoft migré, relais HTTP mocké.
+
+  **Hors périmètre de cette V1, sur demande explicite seulement** : total des
+  paiements/revenus, accès des admins d'établissement au dashboard,
+  suspension/réactivation d'un établissement, réplique Postgres dédiée, 2FA sur
+  le compte opérateur (recommandée, pas bloquante).
 - **2026-10-11 22:42** (`feb8d50`, branche `worktree-dashboard-controle`) —
   Dashboard de contrôle, tâche 5 : la SEULE écriture autorisée depuis ce
   dashboard séparé vers l'Api GenieSoft — relais serveur à serveur
