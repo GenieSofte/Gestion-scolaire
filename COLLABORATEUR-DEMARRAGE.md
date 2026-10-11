@@ -470,6 +470,57 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-11 22:42** (`feb8d50`, branche `worktree-dashboard-controle`) —
+  Dashboard de contrôle, tâche 5 : la SEULE écriture autorisée depuis ce
+  dashboard séparé vers l'Api GenieSoft — relais serveur à serveur
+  `ServiceRelaisAmorcage` vers `POST /api/amorcage/etablissement` (durci à
+  la tâche 2), avec l'en-tête `X-Cle-Amorcage` (secret dédié,
+  `ApiAmorcage:CleSecrete`, nouvelle section de config). Nouvelle page
+  `/NouvelEtablissement` (formulaire), reliée depuis `/Index`. Validation
+  dupliquée dans `NouvelEtablissementModel.OnPostAsync` (volontairement —
+  ce projet n'a toujours aucune référence à `GenieSoft.*`) : vérifiée
+  champ par champ contre le vrai `AmorcerEtablissementValidator`
+  (`src/GenieSoft.Application/Amorcage/Commands/AmorcerEtablissement/
+  AmorcerEtablissementValidator.cs`) avant transcription — correspondait
+  exactement, aucune dérive trouvée. `Secteur` envoyé en `int` (0=Public,
+  1=Privé) plutôt que l'enum `GenieSoft.Domain.Enums.Secteur` (même
+  raison de décorrélation) : confirmé par lecture que
+  `src/GenieSoft.Api/Program.cs` n'enregistre aucun
+  `JsonStringEnumConverter` (grep vide), donc la sérialisation par défaut
+  de l'enum est déjà un entier — identique au contrat `int` envoyé ici.
+  Les noms de propriétés du record `CommandeNouvelEtablissement` et du
+  contrat JSON de l'API (`AmorcerEtablissementCommand.cs`,
+  `AmorcageController.cs`) vérifiés identiques un par un. TDD :
+  `ServiceRelaisAmorcageTests` d'abord rouge en échec de compilation réel
+  (4 types introuvables : `ResultatNouvelEtablissement`,
+  `OptionsApiAmorcage`, `ServiceRelaisAmorcage`,
+  `CommandeNouvelEtablissement`), puis vert (1/1) après implémentation
+  avec `Moq`/`Moq.Protected` sur un `HttpMessageHandler` mocké. Suite
+  filtrée finale (`ServiceRelaisAmorcageTests` + `ConnexionTests` de la
+  tâche 3, un seul run combiné) : 4/4 au vert, aucune régression —
+  l'enregistrement DI de `AddHttpClient<ServiceRelaisAmorcage>()` ne
+  perturbe pas la résolution des tests de connexion. Vérifié aussi
+  manuellement en conditions réelles de bout en bout : vraie Api
+  GenieSoft lancée en local (port 5139, environnement Development, clé
+  de dev `cle-amorcage-developpement-uniquement` — déjà identique entre
+  `appsettings.Development.json` de l'Api et du dashboard, aucune
+  réconciliation nécessaire) + vrai dashboard lancé (port 5280) + vraie
+  connexion par cookie + vrai POST du formulaire `/NouvelEtablissement`
+  (`Secteur=1`) relayé jusqu'à l'Api réelle : GUID d'établissement retourné
+  (`08a36046-…`), confirmé créé dans Postgres (`secteur` stocké = `Prive`,
+  cohérent avec l'entier `1` envoyé) et visible sur `/Index` avec
+  "Oui" / 0 / 0 juste après. Deux lignes de test (celle-ci + un établissement
+  de contrôle créé par curl direct pour valider l'Api seule avant de passer
+  par le dashboard) retirées de Postgres juste après (établissement +
+  utilisateur + utilisateur_role + changement_serveur associés, dans
+  l'ordre des contraintes de clé étrangère) — base de dev revenue
+  exactement à son état d'avant («École de test», 501/501, seule ligne
+  restante). Vérifié que `ServiceRelaisAmorcage` n'appelle bien qu'un seul
+  endpoint (grep sur le fichier : une seule construction de
+  `HttpRequestMessage`, un seul `SendAsync`), conformément à la contrainte
+  « aucun autre appel que celui-ci depuis ce dashboard ». UI du
+  dashboard-controle, projet séparé — pas la zone `ViewModels`/`Views`/
+  `Controls` du client GenieSoft.
 - **2026-10-11 22:03** (`5524213`, branche `worktree-dashboard-controle`) —
   Dashboard de contrôle, tâche 4 : lecture réelle (lecture seule) des
   établissements, appareils, historique de synchro et comptage d'élèves,
