@@ -1,0 +1,25 @@
+@page
+@model DashboardControle.Web.Pages.NouvelEtablissementModel
+<h1>Nouvel établissement</h1>
+@if (Model.MessageErreur is not null)
+{
+    <p class="erreur">@Model.MessageErreur</p>
+}
+@if (Model.EtablissementIdCree is not null)
+{
+    <p class="succes">Établissement créé : @Model.EtablissementIdCree</p>
+}
+<form method="post">
+    <label>Code pays <input asp-for="CodePays" /></label>
+    <label>Nom de l'établissement <input asp-for="NomEtablissement" /></label>
+    <label>Secteur
+        <select asp-for="Secteur">
+            <option value="0">Public</option>
+            <option value="1">Privé</option>
+        </select>
+    </label>
+    <label>Nom d'utilisateur admin <input asp-for="NomUtilisateurAdmin" /></label>
+    <label>Mot de passe admin <input asp-for="MotDePasseAdmin" type="password" /></label>
+    <label>Nom complet admin <input asp-for="NomCompletAdmin" /></label>
+    <button type="submit">Créer</button>
+</form>
