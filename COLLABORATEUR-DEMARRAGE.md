@@ -490,21 +490,56 @@ date/heure réelle du commit. Le plus récent en premier.
   par défaut, log d'alerte à chaque création réussie — `AmorcageController.cs`).
 
   **Étapes manuelles obligatoires avant mise en production (jamais automatisées,
-  jamais commitées)** :
-  1. `ALTER ROLE dashboard_lecture WITH PASSWORD '<secret réel>';` directement sur
-     la base de production — le mot de passe posé par la migration
-     (`a-changer-immediatement-en-production`) n'est qu'un placeholder de
-     développement/test.
-  2. Générer une clé `X-Cle-Amorcage` DÉDIÉE au dashboard (jamais réutiliser la
-     clé de développement/tests) et la configurer uniquement dans les variables
-     d'environnement de l'hébergement du dashboard (`ApiAmorcage:CleSecrete`),
-     jamais commitée.
-  3. Configurer `ConnexionLectureBaseDeDonnees` (dashboard) avec les identifiants
-     `dashboard_lecture` réels, et `CompteAdmin:NomUtilisateur`/
-     `CompteAdmin:MotDePasseHache` (généré via
+  jamais commitées)** — liste canonique tenue à jour dans `RAPPORT.md` §84, reprise
+  ici en entier pour que tu n'aies pas à sauter d'un fichier à l'autre ; en cas de
+  divergence entre les deux copies, `RAPPORT.md` fait foi :
+  1. `ALTER ROLE dashboard_lecture WITH LOGIN PASSWORD '<secret réel>';`
+     directement sur la base de production. Depuis le correctif de sécurité du
+     2026-10-11 (revue finale de branche, Fix D), la migration crée désormais ce
+     rôle en **NOLOGIN, sans aucun mot de passe** — cette étape n'est donc plus
+     seulement recommandée, elle est **strictement nécessaire** pour que le rôle
+     puisse même se connecter (avant ce correctif, un mot de passe placeholder
+     committé dans la migration restait valide par défaut si on oubliait cette
+     étape — c'était le trou de sécurité corrigé).
+  2. Clé `X-Cle-Amorcage` dédiée au dashboard, DES DEUX CÔTÉS — pas un seul :
+     générer une clé DÉDIÉE (jamais réutiliser la clé de développement/tests) et
+     la configurer (a) côté dashboard : `ApiAmorcage:CleSecrete` ; (b) côté Api,
+     dans SON PROPRE environnement d'hébergement : `Amorcage:CleSecrete`. Les
+     deux valeurs doivent être identiques, et l'ancienne clé dev/curl-era doit
+     arrêter d'être valide en production.
+  3. `ApiAmorcage:UrlBase` (dashboard) doit être en `https://` en production,
+     JAMAIS `http://` — la valeur de dev (`http://localhost:5139`) est réservée
+     au développement local uniquement ; envoyer `X-Cle-Amorcage` en clair sur un
+     vrai réseau la ferait fuiter.
+  4. `ConnexionLectureBaseDeDonnees` (dashboard) doit utiliser `SSL Mode=Require`
+     en production (`VerifyFull` pour une garantie plus forte) — cette connexion
+     traverse des comptes/réseaux différents par conception, jamais en clair.
+  5. Allowlist IP (défense en profondeur, déjà recommandée par la spec) : si
+     l'hébergement Postgres le permet, restreindre les IP autorisées à se
+     connecter en tant que `dashboard_lecture` au seul réseau d'hébergement du
+     dashboard.
+  6. Configurer `ConnexionLectureBaseDeDonnees` (dashboard) avec les identifiants
+     `dashboard_lecture` réels (mot de passe posé à l'étape 1), et
+     `CompteAdmin:NomUtilisateur`/`CompteAdmin:MotDePasseHache` (généré via
      `dotnet run --project dashboard-controle/DashboardControle.Web --
      hacher-mot-de-passe <motdepasse>`) — toujours via variables d'environnement
      de l'hébergement du dashboard, jamais dans un fichier commité.
+  7. Ne JAMAIS lancer le dashboard avec `ASPNETCORE_ENVIRONMENT=Development` en
+     production — `appsettings.Development.json`, committé, contient un hash de
+     mot de passe opérateur de dev et une clé d'amorçage de dev fonctionnels ; le
+     mode Development ne doit jamais être actif hors développement local.
+  8. Confirmer que la version de Postgres en production est 15 ou ultérieure
+     avant de s'appuyer sur les privilèges restreints de ce rôle — avant
+     Postgres 15, le pseudo-rôle `PUBLIC` (donc tout rôle, y compris
+     `dashboard_lecture`) a par défaut `CREATE` sur le schéma `public`. Les
+     tests et le dev local de ce projet utilisent déjà Postgres 16.
+  9. Alerting — ce qui existe VRAIMENT aujourd'hui, pour ne pas se tromper : la
+     spec de conception (section « Durcissement du canal 2 ») demande un « log
+     structuré + notification, email par exemple » à chaque amorçage réussi.
+     Seul le log structuré (`LogWarning`, visible dans les logs de l'Api) a été
+     construit dans cette V1 — **aucun canal email/notification n'existe**. Ne
+     pas supposer qu'une alerte email est câblée ; travail explicitement différé
+     à une V1.1 future (pas oublié, juste pas fait).
 
   Tests : `Infrastructure.Tests` (`DashboardLectureRoleTests`, vrai Postgres) 3/3
   — dont la preuve concrète que `dashboard_lecture` ne peut ni lire `eleve`

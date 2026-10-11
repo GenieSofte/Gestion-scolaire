@@ -6997,3 +6997,57 @@ régression sur les suites existantes.
 paiements/revenus, accès des admins d'établissement au dashboard,
 suspension/réactivation d'un établissement, réplique Postgres dédiée, 2FA sur le
 compte opérateur (recommandée dans la spec, pas bloquante pour cette V1).
+
+**Guide de déploiement — étapes manuelles obligatoires avant mise en production
+(jamais automatisées, jamais commitées)**. Copie CANONIQUE de cette liste — la
+copie dans `COLLABORATEUR-DEMARRAGE.md` §7 (journal des commits) pointe ici en
+cas de divergence. Étendue le 2026-10-11 à la suite d'une revue finale de
+branche (6 "Important" + plusieurs "Mineur", après que les 6 tâches du plan
+aient chacune déjà passé leur propre revue scoped-tâche) :
+1. `ALTER ROLE dashboard_lecture WITH LOGIN PASSWORD '<secret réel>';`
+   directement sur la base de production. Le rôle est désormais créé en
+   **NOLOGIN, sans aucun mot de passe** par la migration elle-même (Fix D de la
+   revue finale, 2026-10-11) — avant ce correctif, un mot de passe placeholder
+   committé dans la migration restait valide par défaut tant que cette étape
+   n'était pas faite ; cette étape est donc maintenant **strictement
+   nécessaire**, pas juste recommandée, pour que le rôle puisse même se
+   connecter.
+2. Clé `X-Cle-Amorcage` dédiée au dashboard, DES DEUX CÔTÉS — pas un seul :
+   générer une clé DÉDIÉE (jamais réutiliser la clé de développement/tests) et
+   la configurer (a) côté dashboard : `ApiAmorcage:CleSecrete` ; (b) côté Api,
+   dans SON PROPRE environnement d'hébergement : `Amorcage:CleSecrete`. Les
+   deux valeurs doivent être identiques, et l'ancienne clé dev/curl-era doit
+   arrêter d'être valide en production.
+3. `ApiAmorcage:UrlBase` (dashboard) doit être en `https://` en production,
+   JAMAIS `http://` — la valeur de dev (`http://localhost:5139`) est réservée au
+   développement local uniquement ; envoyer `X-Cle-Amorcage` en clair sur un
+   vrai réseau la ferait fuiter.
+4. `ConnexionLectureBaseDeDonnees` (dashboard) doit utiliser `SSL Mode=Require`
+   en production (`VerifyFull` pour une garantie plus forte) — cette connexion
+   traverse des comptes/réseaux différents par conception, jamais en clair.
+5. Allowlist IP (défense en profondeur, déjà recommandée par la spec) : si
+   l'hébergement Postgres le permet, restreindre les IP autorisées à se
+   connecter en tant que `dashboard_lecture` au seul réseau d'hébergement du
+   dashboard.
+6. Configurer `ConnexionLectureBaseDeDonnees` (dashboard) avec les identifiants
+   `dashboard_lecture` réels (mot de passe posé à l'étape 1), et
+   `CompteAdmin:NomUtilisateur`/`CompteAdmin:MotDePasseHache` (généré via
+   `dotnet run --project dashboard-controle/DashboardControle.Web --
+   hacher-mot-de-passe <motdepasse>`) — toujours via variables d'environnement
+   de l'hébergement du dashboard, jamais dans un fichier commité.
+7. Ne JAMAIS lancer le dashboard avec `ASPNETCORE_ENVIRONMENT=Development` en
+   production — `appsettings.Development.json`, committé, contient un hash de
+   mot de passe opérateur de dev et une clé d'amorçage de dev fonctionnels ; le
+   mode Development ne doit jamais être actif hors développement local.
+8. Confirmer que la version de Postgres en production est 15 ou ultérieure avant
+   de s'appuyer sur les privilèges restreints de ce rôle — avant Postgres 15, le
+   pseudo-rôle `PUBLIC` (donc tout rôle, y compris `dashboard_lecture`) a par
+   défaut `CREATE` sur le schéma `public`. Les tests et le dev local de ce
+   projet utilisent déjà Postgres 16.
+9. Alerting — ce qui existe VRAIMENT aujourd'hui, pour ne pas se tromper : la
+   spec de conception (section « Durcissement du canal 2 ») demande un « log
+   structuré + notification, email par exemple » à chaque amorçage réussi. Seul
+   le log structuré (`LogWarning`, visible dans les logs de l'Api) a été
+   construit dans cette V1 — **aucun canal email/notification n'existe**. Ne pas
+   supposer qu'une alerte email est câblée ; travail explicitement différé à une
+   V1.1 future (pas oublié, juste pas fait).
