@@ -1,0 +1,12 @@
+@page
+@model DashboardControle.Web.Pages.ConnexionModel
+<h1>Connexion</h1>
+@if (Model.MessageErreur is not null)
+{
+    <p class="erreur">@Model.MessageErreur</p>
+}
+<form method="post">
+    <label>Nom d'utilisateur <input asp-for="NomUtilisateur" /></label>
+    <label>Mot de passe <input asp-for="MotDePasse" type="password" /></label>
+    <button type="submit">Se connecter</button>
+</form>
