@@ -470,6 +470,19 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-12 00:48** (`d56d89b`, branche `worktree-dashboard-controle`) —
+  Correctif découvert en lançant la suite complète avant de proposer la fusion
+  (étape de la skill finishing-a-development-branch) : `SynchronisationApiFactory`
+  (`src/GenieSoft.Client/GenieSoft.Client.Data.Tests/`), un doublon volontaire et
+  préexistant de `GenieSoftApiFactory`, n'avait pas reçu le même relèvement de la
+  limite de débit d'amorçage (durcissement de la tâche 2 de ce chantier) — elle
+  appelle `/api/amorcage/etablissement` ~29 fois (une fois par test) dans une
+  seule fenêtre partagée par toute la collection `"Synchronisation"`, ce qui
+  cassait 23 tests préexistants et sans rapport avec ce chantier
+  (`SynchronisationBoutEnBoutTests`, 429 Too Many Requests). Même correctif que
+  `GenieSoftApiFactory` (limite 1000/10min en test). 23 échecs -> 0 après
+  correctif (189/189). Fichier de test d'infrastructure uniquement, aucune
+  logique métier ni UI touchée (pas dans `ViewModels/`, `Views/`, `Controls/`).
 - **2026-10-11 23:26** (`f68a4fa`, `4982c11`, `e9b5932`, `e3b3b6e`, `dd1a858`,
   branche `worktree-dashboard-controle`) — Vague de correctifs unique suite à
   une revue finale de l'ensemble de la branche (après que les 6 tâches du plan
