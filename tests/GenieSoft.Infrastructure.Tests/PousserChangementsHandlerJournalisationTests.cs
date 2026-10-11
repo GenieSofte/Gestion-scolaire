@@ -209,6 +209,13 @@ public class PousserChangementsHandlerJournalisationTests
         var horodatages = ligneAudit.ObtenirHorodatagesChamps();
         Assert.NotEmpty(horodatages);
         Assert.True(horodatages.ContainsKey(nameof(JournalAudit.Action)));
+
+        // Et dans la MÊME sauvegarde, le Paiement lui-même garde l'horodatage envoyé par le
+        // client — pas seulement le JournalAudit créé en effet de bord à côté de lui.
+        var paiement = await contexteLecture.Paiements.SingleAsync(p => p.Id == enregistrementId);
+        Assert.Equal(
+            changement.HorodatagesChamps[nameof(Paiement.Montant)],
+            paiement.ObtenirHorodatagesChamps()[nameof(Paiement.Montant)]);
     }
 
     /// <summary>

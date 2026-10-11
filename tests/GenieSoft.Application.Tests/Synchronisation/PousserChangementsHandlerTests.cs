@@ -789,20 +789,25 @@ public class PousserChangementsHandlerTests
     public async Task Handle_mode2_liste_chaque_entite_dans_EntitesSynchroniseesEnCours_pendant_son_enregistrement_puis_vide_lensemble()
     {
         var c = new Contexte();
-        var taillesPendantEnregistrement = new List<int>();
+        var ids = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        // Capture l'entité elle-même (pas seulement un compte) : une régression qui
+        // mettrait la MAUVAISE entité dans l'ensemble (ex. un futur effet de bord ajouté
+        // par erreur) laisserait Count == 1 sans que ce soit le bon Eleve.
+        var entitesPendantEnregistrement = new List<GenieSoft.Domain.Entities.Eleve>();
         c.Uow.Setup(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()))
             .Returns(() =>
             {
-                taillesPendantEnregistrement.Add(c.Uow.Object.EntitesSynchroniseesEnCours.Count);
+                var entite = Assert.Single(c.Uow.Object.EntitesSynchroniseesEnCours);
+                entitesPendantEnregistrement.Add(Assert.IsType<GenieSoft.Domain.Entities.Eleve>(entite));
                 return Task.FromResult(0);
             });
         var commande = new PousserChangementsCommand(
-            Guid.NewGuid(), Guid.NewGuid(), new[] { Guid.NewGuid(), Guid.NewGuid() }.Select(CreationEleve).ToList(), VersionProtocole: 2);
+            Guid.NewGuid(), Guid.NewGuid(), ids.Select(CreationEleve).ToList(), VersionProtocole: 2);
 
         await c.Handler.Handle(commande, CancellationToken.None);
 
-        Assert.Equal(2, taillesPendantEnregistrement.Count);
-        Assert.All(taillesPendantEnregistrement, n => Assert.Equal(1, n));
+        Assert.Equal(2, entitesPendantEnregistrement.Count);
+        Assert.Equal(ids, entitesPendantEnregistrement.Select(e => e.Id));
         Assert.Empty(c.Uow.Object.EntitesSynchroniseesEnCours);
     }
 

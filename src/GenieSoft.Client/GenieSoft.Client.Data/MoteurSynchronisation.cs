@@ -149,44 +149,57 @@ public sealed class MoteurSynchronisation
     /// <summary>Applique les changements reçus en un lot ; si le lot échoue, reprend élément par élément et ignore les éléments fautifs.</summary>
     private async Task<int> AppliquerReceptionAsync(IReadOnlyList<ChangementEntrantDto> changements, CancellationToken ct)
     {
+        // RAPPORT.md §83 (durcissement après revue) : finally englobant, pour qu'une
+        // OperationCanceledException levée pendant AppliquerChangementRecuAsync — avant
+        // le premier SauvegarderReceptionAsync, donc avant tout Clear() interne — ne
+        // laisse jamais l'ensemble peuplé au-delà de cet appel, même si aucun catch
+        // interne ne l'intercepte (elle traverse volontairement les deux `when (ex is
+        // not OperationCanceledException)` ci-dessous).
         try
-        {
-            foreach (var changement in changements)
-            {
-                await AppliquerChangementRecuAsync(changement, ct);
-            }
-
-            await SauvegarderReceptionAsync(ct);
-            _contexte.ChangeTracker.Clear();
-            return 0;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _contexte.ChangeTracker.Clear();
-            // Le lot a échoué avant SauvegarderReceptionAsync (donc avant son Clear()) :
-            // vider ici pour ne pas garder la référence d'entités détachées, jamais
-            // réutilisées (une relecture après ChangeTracker.Clear() renvoie une nouvelle
-            // instance EF, jamais celle déjà dans l'ensemble).
-            _contexte.EntitesSynchroniseesEnCours.Clear();
-        }
-
-        var ignores = 0;
-        foreach (var changement in changements)
         {
             try
             {
-                await AppliquerChangementRecuAsync(changement, ct);
+                foreach (var changement in changements)
+                {
+                    await AppliquerChangementRecuAsync(changement, ct);
+                }
+
                 await SauvegarderReceptionAsync(ct);
+                _contexte.ChangeTracker.Clear();
+                return 0;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _contexte.ChangeTracker.Clear();
+                // Le lot a échoué avant SauvegarderReceptionAsync (donc avant son Clear()) :
+                // vider ici pour ne pas garder la référence d'entités détachées, jamais
+                // réutilisées (une relecture après ChangeTracker.Clear() renvoie une nouvelle
+                // instance EF, jamais celle déjà dans l'ensemble).
                 _contexte.EntitesSynchroniseesEnCours.Clear();
-                ignores++;
             }
-        }
 
-        return ignores;
+            var ignores = 0;
+            foreach (var changement in changements)
+            {
+                try
+                {
+                    await AppliquerChangementRecuAsync(changement, ct);
+                    await SauvegarderReceptionAsync(ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _contexte.ChangeTracker.Clear();
+                    _contexte.EntitesSynchroniseesEnCours.Clear();
+                    ignores++;
+                }
+            }
+
+            return ignores;
+        }
+        finally
+        {
+            _contexte.EntitesSynchroniseesEnCours.Clear();
+        }
     }
 
     private async Task SauvegarderReceptionAsync(CancellationToken ct)

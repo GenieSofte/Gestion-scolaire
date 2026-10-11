@@ -128,7 +128,8 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
     /// MoteurSynchronisation juste après avoir fait passer une entité reçue
     /// par pull par FusionChampsHelper, puis vidée une fois la sauvegarde
     /// correspondante terminée.</summary>
-    public ISet<EntiteBase> EntitesSynchroniseesEnCours { get; } = new HashSet<EntiteBase>();
+    // ReferenceEqualityComparer explicite : voir GenieSoftDbContext (même raisonnement, RAPPORT.md §83).
+    public ISet<EntiteBase> EntitesSynchroniseesEnCours { get; } = new HashSet<EntiteBase>(ReferenceEqualityComparer.Instance);
 
     public GenieSoftLocalDbContext(DbContextOptions<GenieSoftLocalDbContext> options) : base(options)
     {

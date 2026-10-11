@@ -499,8 +499,12 @@ date/heure réelle du commit. Le plus récent en premier.
   couverte par 2 tests dédiés. Tests (après correction) : `Persistence.Commun.Tests`
   6/6, `Application.Tests` (Synchronisation) 36/36, `Infrastructure.Tests`
   (`PousserChangementsHandlerJournalisationTests`, vrai Postgres) 4/4,
-  `Client.Data.Tests` (e2e Testcontainers) 41/41 — aucune régression (détail
-  à jour dans RAPPORT.md §83). **Reste à faire, sur demande explicite
+  `Client.Data.Tests` (e2e Testcontainers) 41/41 — aucune régression. Une
+  deuxième revue indépendante (post-correction) a approuvé sans réserve ; 4
+  durcissements optionnels relevés (ReferenceEqualityComparer explicite,
+  finally englobant côté client contre une annulation, 2 tests renforcés)
+  appliqués et re-vérifiés, même résultat 6/6 + 36/36 + 4/4 + 41/41 (détail à
+  jour dans RAPPORT.md §83). **Reste à faire, sur demande explicite
   seulement** : réparer les 2 échéanciers déjà corrompus (recalculer
   `MontantPaye`/`Solde` à partir des vrais paiements, des deux côtés) — ce
   correctif empêche la récurrence, ne répare pas les données déjà touchées.

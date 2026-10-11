@@ -28,7 +28,7 @@ public sealed class ContexteDeTest : DbContext, IContexteSynchronisable
     /// <summary>Voir IContexteSynchronisable — permet de tester que
     /// HorodatageChampsInterceptor exempte précisément les entités de cet
     /// ensemble, et seulement elles.</summary>
-    public ISet<EntiteBase> EntitesSynchroniseesEnCours { get; } = new HashSet<EntiteBase>();
+    public ISet<EntiteBase> EntitesSynchroniseesEnCours { get; } = new HashSet<EntiteBase>(ReferenceEqualityComparer.Instance);
 
     public ContexteDeTest(DbContextOptions<ContexteDeTest> options) : base(options)
     {

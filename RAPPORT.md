@@ -6922,6 +6922,32 @@ test de reproduction étendu pour vérifier aussi `contexteA` lui-même après s
 pas seulement le second appareil — `OutboxSaveChangesInterceptorTests`, `MoteurSynchronisationQuarantaineTests`)
 41/41, aucune régression (6 min, Testcontainers).
 
+**Deuxième revue indépendante (post-correction) : approuvée sans réserve, 4 durcissements
+optionnels appliqués** : la revue a confirmé que la régression JournalAudit/JournalConflit est bien
+corrigée (traçage complet des deux branches Creation/Modification et des deux protocoles), que
+l'égalité par référence tient (`EntiteBase` n'a pas d'`Equals`/`GetHashCode` propre,
+`RegistreEntitesSynchronisablesEf` renvoie toujours l'instance déjà suivie par EF), et que les
+nouveaux tests couvrent réellement le scénario de régression (pas seulement le correctif d'origine).
+Aucun blocage ; 4 points de durcissement optionnels relevés et appliqués avant fusion :
+1. `ReferenceEqualityComparer.Instance` explicite sur les deux `HashSet<EntiteBase>`
+   (`GenieSoftDbContext`, `GenieSoftLocalDbContext`, + le contexte de test), pour rester correct même
+   si `EntiteBase` gagnait un jour un `Equals` par Id.
+2. `MoteurSynchronisation.AppliquerReceptionAsync` : un `finally` englobant vide désormais
+   `EntitesSynchroniseesEnCours` même sur une `OperationCanceledException` levée avant tout
+   `SauvegarderReceptionAsync` (jusqu'ici sans effet observable en pratique — chaque cycle de
+   `ServiceSynchronisationArrierePlan` ouvre un contexte neuf — mais un vrai manque de robustesse si
+   un contexte venait un jour à être partagé plus longtemps).
+3. Le test `Handle_mode2_liste_chaque_entite_dans_EntitesSynchroniseesEnCours_pendant_son_enregistrement_puis_vide_lensemble`
+   vérifie maintenant l'IDENTITÉ de l'entité présente dans l'ensemble (le bon `Eleve`, par `Id`), pas
+   seulement `Count == 1`.
+4. Le test Postgres de l'audit (`Handle_push_creation_paiement_horodate_normalement_la_ligne_journal_audit_cree_en_effet_de_bord`)
+   vérifie désormais aussi que le `Paiement` de la même sauvegarde garde l'horodatage envoyé par le
+   client, pas seulement que le `JournalAudit` voisin est horodaté.
+
+Tests re-vérifiés après durcissement, aucune régression : `Persistence.Commun.Tests` 6/6,
+`Application.Tests` (Synchronisation) 36/36, `Infrastructure.Tests`
+(`PousserChangementsHandlerJournalisationTests`) 4/4, `Client.Data.Tests` (e2e Testcontainers) 41/41.
+
 **Ce qui reste à faire, hors périmètre de ce correctif** : les DEUX échéanciers déjà corrompus sur ce
 poste (et, très probablement, leur copie côté serveur — c'est le serveur qui avait posé l'horodatage
 fautif en premier) ne sont pas réparés automatiquement par ce correctif, qui empêche seulement la

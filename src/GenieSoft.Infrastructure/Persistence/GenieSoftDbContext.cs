@@ -18,7 +18,11 @@ public sealed class GenieSoftDbContext : DbContext, IContexteSynchronisable
     /// EfUnitOfWork juste après que PousserChangementsHandler fait passer une
     /// entité par FusionChampsHelper, puis vidée une fois la sauvegarde
     /// correspondante terminée.</summary>
-    public ISet<EntiteBase> EntitesSynchroniseesEnCours { get; } = new HashSet<EntiteBase>();
+    // ReferenceEqualityComparer explicite : EntiteBase n'a pas aujourd'hui de Equals/GetHashCode
+    // propres, donc HashSet<EntiteBase> compare déjà par référence par défaut — mais le rendre
+    // explicite protège contre une future Equals par Id sur EntiteBase, qui romprait sinon
+    // silencieusement l'exemption précise d'HorodatageChampsInterceptor (RAPPORT.md §83).
+    public ISet<EntiteBase> EntitesSynchroniseesEnCours { get; } = new HashSet<EntiteBase>(ReferenceEqualityComparer.Instance);
 
     public DbSet<Pays> Pays => Set<Pays>();
     public DbSet<Etablissement> Etablissements => Set<Etablissement>();
