@@ -6,11 +6,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
 namespace DashboardControle.Web.Pages;
 
 [AllowAnonymous]
+[EnableRateLimiting("connexion")]
 public sealed class ConnexionModel : PageModel
 {
     private readonly OptionsCompteAdmin _options;
