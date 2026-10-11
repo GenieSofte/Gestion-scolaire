@@ -58,6 +58,18 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
         {
             migrationBuilder.Sql("DROP VIEW IF EXISTS dashboard_nombre_eleves;");
             migrationBuilder.Sql("REVOKE ALL ON etablissement, appareil, journal_synchronisation FROM dashboard_lecture;");
+
+            // DROP ROLE échoue tant que le rôle détient encore des privilèges sur la base
+            // (CONNECT) ou le schéma (USAGE) — révoqués ici avant la suppression du rôle.
+            migrationBuilder.Sql(
+                """
+                DO $$
+                BEGIN
+                    EXECUTE format('REVOKE CONNECT ON DATABASE %I FROM dashboard_lecture', current_database());
+                END $$;
+                """);
+            migrationBuilder.Sql("REVOKE USAGE ON SCHEMA public FROM dashboard_lecture;");
+
             migrationBuilder.Sql("DROP ROLE IF EXISTS dashboard_lecture;");
         }
     }
