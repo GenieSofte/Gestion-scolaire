@@ -42,6 +42,19 @@ public sealed class HorodatageChampsInterceptor : SaveChangesInterceptor
             return;
         }
 
+        // RAPPORT.md §83 : pendant l'application d'un changement REÇU par
+        // synchronisation, FusionChampsHelper a DÉJÀ posé, juste avant cette
+        // sauvegarde, l'horodatage correct de chaque champ qu'il a touché
+        // (celui de l'émetteur original) — réhorodater ici avec l'heure de
+        // traitement locale/serveur écraserait ce travail et ferait gagner à
+        // tort, au prochain tirage, une donnée ancienne portant un horodatage
+        // artificiellement récent sur une vraie modification faite entre
+        // temps ailleurs. Voir IContexteSynchronisable.
+        if (contexte is IContexteSynchronisable { ApplicationDistanteEnCours: true })
+        {
+            return;
+        }
+
         var maintenant = DateTime.UtcNow;
 
         foreach (var entree in contexte.ChangeTracker.Entries<EntiteBase>())

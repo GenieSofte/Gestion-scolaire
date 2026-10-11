@@ -12,4 +12,10 @@ public sealed class LocalUnitOfWork : IUnitOfWork
     public Task<int> EnregistrerAsync(CancellationToken ct) => _contexte.SaveChangesAsync(ct);
 
     public void AbandonnerChangements() => _contexte.ChangeTracker.Clear();
+
+    public bool ApplicationDistanteEnCours
+    {
+        get => _contexte.ApplicationDistanteEnCours;
+        set => _contexte.ApplicationDistanteEnCours = value;
+    }
 }

@@ -38,7 +38,7 @@ namespace GenieSoft.Client.Data;
 /// c'est le MÊME code de mapping et le MÊME mécanisme de suivi des
 /// changements que côté serveur.
 /// </summary>
-public sealed class GenieSoftLocalDbContext : DbContext
+public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
 {
     public DbSet<ParametreLocal> ParametresLocaux => Set<ParametreLocal>();
     public DbSet<Etablissement> Etablissements => Set<Etablissement>();
@@ -119,6 +119,10 @@ public sealed class GenieSoftLocalDbContext : DbContext
     /// entité tout juste reçue par pull était renvoyée au serveur au
     /// prochain cycle de synchronisation, comme si le client venait de la
     /// créer lui-même.
+    ///
+    /// Signale désormais AUSSI à HorodatageChampsInterceptor (RAPPORT.md §83,
+    /// IContexteSynchronisable) de ne réhorodater aucun champ : FusionChampsHelper
+    /// a déjà posé l'horodatage correct de chaque champ qu'il a touché.
     /// </summary>
     public bool ApplicationDistanteEnCours { get; set; }
 

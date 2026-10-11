@@ -48,13 +48,27 @@ public sealed class PousserChangementsHandler
     {
         var resultats = new List<ResultatChangementDto>();
 
+        // RAPPORT.md §83 : pendant l'application d'un changement poussé, FusionChampsHelper
+        // pose l'horodatage correct de chaque champ touché (celui du client émetteur) — le
+        // drapeau ci-dessous empêche HorodatageChampsInterceptor de les réhorodater avec
+        // l'heure de TRAITEMENT serveur à la sauvegarde qui suit, ce qui écrasait sinon
+        // silencieusement ce travail (voir IContexteSynchronisable pour le détail complet).
         if (request.VersionProtocole < 2)
         {
             // Ancien client : lot atomique, comportement historique (une exception annule tout).
-            foreach (var changement in request.Changements)
-                resultats.Add(await TraiterChangementAsync(request, changement, ct));
+            _uow.ApplicationDistanteEnCours = true;
+            try
+            {
+                foreach (var changement in request.Changements)
+                    resultats.Add(await TraiterChangementAsync(request, changement, ct));
 
-            await _uow.EnregistrerAsync(ct);
+                await _uow.EnregistrerAsync(ct);
+            }
+            finally
+            {
+                _uow.ApplicationDistanteEnCours = false;
+            }
+
             return resultats;
         }
 
@@ -65,6 +79,7 @@ public sealed class PousserChangementsHandler
             {
                 // Le résultat n'est ajouté qu'APRÈS l'enregistrement réussi : sinon un échec d'enregistrement
                 // laisserait un résultat "Applique" suivi d'un "Rejete" pour le même changement.
+                _uow.ApplicationDistanteEnCours = true;
                 var resultat = await TraiterChangementAsync(request, changement, ct);
                 await _uow.EnregistrerAsync(ct);
                 resultats.Add(resultat);
@@ -78,6 +93,10 @@ public sealed class PousserChangementsHandler
                 _uow.AbandonnerChangements();
                 _logger?.LogWarning(ex, "Changement {IdChangementClient} rejeté ({NomTable})", changement.IdChangementClient, changement.NomTable);
                 resultats.Add(new ResultatChangementDto(changement.IdChangementClient, "Rejete", null, MotifCourt(ex)));
+            }
+            finally
+            {
+                _uow.ApplicationDistanteEnCours = false;
             }
         }
 

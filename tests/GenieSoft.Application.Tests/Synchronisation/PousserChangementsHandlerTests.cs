@@ -762,4 +762,75 @@ public class PousserChangementsHandlerTests
         c.JournalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a => a.EntiteId == idRejeteApresAudit)), Times.Once);
         c.Uow.Verify(u => u.AbandonnerChangements(), Times.Once);
     }
+
+    // ---- RAPPORT.md §83 : ApplicationDistanteEnCours autour de l'application d'un changement reçu ----
+
+    /// <summary>Bug réel trouvé sur des données de production (RAPPORT.md §83) : un paiement
+    /// enregistré par un client, effacé silencieusement après une synchronisation, parce que
+    /// HorodatageChampsInterceptor réhorodatait sans condition tout champ d'une entité matérialisée
+    /// par FusionChampsHelper lors de l'application d'un changement poussé — écrasant l'horodatage
+    /// que la fusion venait de poser l'instant d'avant. ApplicationDistanteEnCours doit être vrai
+    /// PENDANT chaque EnregistrerAsync (c'est l'intercepteur, câblé sur le DbContext réel, qui lit ce
+    /// drapeau — hors de portée d'un mock IUnitOfWork, donc vérifié ici seulement au niveau du
+    /// handler ; la preuve bout-en-bout contre un vrai GenieSoftDbContext/Postgres vit dans
+    /// SynchronisationBoutEnBoutTests).</summary>
+    [Fact]
+    public async Task Handle_mode2_pose_ApplicationDistanteEnCours_pendant_chaque_enregistrement_puis_le_retire()
+    {
+        var c = new Contexte();
+        c.Uow.SetupProperty(u => u.ApplicationDistanteEnCours, false);
+        var valeursPendantEnregistrement = new List<bool>();
+        c.Uow.Setup(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                valeursPendantEnregistrement.Add(c.Uow.Object.ApplicationDistanteEnCours);
+                return Task.FromResult(0);
+            });
+        var commande = new PousserChangementsCommand(
+            Guid.NewGuid(), Guid.NewGuid(), new[] { Guid.NewGuid(), Guid.NewGuid() }.Select(CreationEleve).ToList(), VersionProtocole: 2);
+
+        await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal(2, valeursPendantEnregistrement.Count);
+        Assert.All(valeursPendantEnregistrement, v => Assert.True(v));
+        Assert.False(c.Uow.Object.ApplicationDistanteEnCours);
+    }
+
+    [Fact]
+    public async Task Handle_mode1_pose_ApplicationDistanteEnCours_pendant_lenregistrement_puis_le_retire()
+    {
+        var c = new Contexte();
+        c.Uow.SetupProperty(u => u.ApplicationDistanteEnCours, false);
+        bool? valeurPendantEnregistrement = null;
+        c.Uow.Setup(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                valeurPendantEnregistrement = c.Uow.Object.ApplicationDistanteEnCours;
+                return Task.FromResult(0);
+            });
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [CreationEleve(Guid.NewGuid())]);
+
+        await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.True(valeurPendantEnregistrement);
+        Assert.False(c.Uow.Object.ApplicationDistanteEnCours);
+    }
+
+    /// <summary>Le drapeau ne doit jamais rester bloqué à vrai après un rejet — sinon TOUTE
+    /// sauvegarde suivante dans le même processus (y compris sans rapport avec la synchro)
+    /// perdrait son horodatage normal.</summary>
+    [Fact]
+    public async Task Handle_mode2_retire_ApplicationDistanteEnCours_meme_apres_un_rejet()
+    {
+        var c = new Contexte();
+        c.Uow.SetupProperty(u => u.ApplicationDistanteEnCours, false);
+        var id = Guid.NewGuid();
+        c.Registre.Setup(r => r.ObtenirParIdAsync("eleve", id, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DomainException("ligne défectueuse"));
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [CreationEleve(id)], VersionProtocole: 2);
+
+        await c.Handler.Handle(commande, CancellationToken.None);
+
+        Assert.False(c.Uow.Object.ApplicationDistanteEnCours);
+    }
 }

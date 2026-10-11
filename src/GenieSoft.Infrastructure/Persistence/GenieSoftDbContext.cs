@@ -1,15 +1,21 @@
 using System;
 using System.Linq;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Persistence.Commun;
 using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Infrastructure.Persistence;
 
-public sealed class GenieSoftDbContext : DbContext
+public sealed class GenieSoftDbContext : DbContext, IContexteSynchronisable
 {
     public GenieSoftDbContext(DbContextOptions<GenieSoftDbContext> options) : base(options)
     {
     }
+
+    /// <summary>Voir IContexteSynchronisable / RAPPORT.md §83 — posée par
+    /// EfUnitOfWork pendant que PousserChangementsHandler applique un
+    /// changement poussé par un client (FusionChampsHelper).</summary>
+    public bool ApplicationDistanteEnCours { get; set; }
 
     public DbSet<Pays> Pays => Set<Pays>();
     public DbSet<Etablissement> Etablissements => Set<Etablissement>();
