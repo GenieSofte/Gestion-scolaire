@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using System.Text;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,12 +28,18 @@ builder.Services.AddRateLimiter(options =>
     // Requests (contrat documenté sur AmorcageController.AmorcerEtablissement).
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-    options.AddFixedWindowLimiter("amorcage", opt =>
-    {
-        opt.PermitLimit = limitationAmorcagePermitLimit;
-        opt.Window = TimeSpan.FromMinutes(limitationAmorcageFenetreMinutes);
-        opt.QueueLimit = 0;
-    });
+    // Partitionné par IP cliente plutôt qu'un AddFixedWindowLimiter global : sinon 5
+    // requêtes depuis N'IMPORTE QUELLE IP (y compris une clé invalide/absente)
+    // épuisent le budget pour TOUT LE MONDE, y compris l'opérateur légitime, pour le
+    // reste de la fenêtre (constat de la revue finale de branche).
+    options.AddPolicy("amorcage", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnu",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limitationAmorcagePermitLimit,
+            Window = TimeSpan.FromMinutes(limitationAmorcageFenetreMinutes),
+            QueueLimit = 0,
+        }));
 });
 
 builder.Services.AddHttpContextAccessor();

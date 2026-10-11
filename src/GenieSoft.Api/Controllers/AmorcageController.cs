@@ -55,6 +55,9 @@ public sealed class AmorcageController : ControllerBase
                 Encoding.UTF8.GetBytes(cleAmorcage),
                 Encoding.UTF8.GetBytes(_options.CleSecrete)))
         {
+            _logger.LogWarning(
+                "Tentative d'amorçage avec clé invalide ou manquante depuis {AdresseIp}",
+                HttpContext.Connection.RemoteIpAddress);
             return Unauthorized();
         }
 
