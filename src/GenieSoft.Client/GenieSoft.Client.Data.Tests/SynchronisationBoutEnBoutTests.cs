@@ -1495,6 +1495,17 @@ public class SynchronisationBoutEnBoutTests
         Assert.Equal(2, resultat.EnvoyesAvecSucces); // Création de l'échéancier + Modification (paiement)
         Assert.Equal(0, resultat.Conflits);
 
+        // curseurActuel: 0 fait aussi tirer la propre boucle de pull de moteurA — donc
+        // contexteA reçoit l'écho de son propre push (passe par FusionChampsHelper comme
+        // n'importe quel autre appareil) et doit garder le paiement, pas seulement
+        // l'appareil B qui n'a jamais rien poussé lui-même.
+        contexteA.ChangeTracker.Clear();
+        var echeancierApresProprePull = await contexteA.Echeanciers.FirstOrDefaultAsync(
+            e => e.Id == echeancierId, TestContext.Current.CancellationToken);
+        Assert.NotNull(echeancierApresProprePull);
+        Assert.Equal(40000m, echeancierApresProprePull!.MontantPaye);
+        Assert.Equal(60000m, echeancierApresProprePull.Solde);
+
         // Un second appareil, qui n'a jamais rien vu, tire tout depuis zéro — doit
         // recevoir l'échéancier déjà payé, jamais son état pré-paiement.
         var appareilBId = Guid.NewGuid();

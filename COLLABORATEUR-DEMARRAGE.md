@@ -470,32 +470,40 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
-- **2026-10-11** (`808882c`, branche `fix-horodatage-sync-ecrase-paiements`,
-  base `integration/fusion-2026-09-22` @ `7bfbcf5`) — Bug signalé par
-  l'utilisateur (Finances) : un paiement enregistré (reçu émis) disparaissait
-  silencieusement après synchronisation, l'élève repassait "doit encore
-  payer". Diagnostiqué sur les vraies données du poste (lecture seule) : 2
-  échéanciers avec `MontantPaye` stocké incohérent avec la somme réelle de
-  leurs paiements. Cause racine, partagée serveur/client (RAPPORT.md §83
-  pour le détail complet) : `HorodatageChampsInterceptor` réhorodatait sans
-  condition tout champ d'une entité matérialisée par `FusionChampsHelper`
-  lors de l'application d'un changement de synchronisation, avec l'heure de
-  TRAITEMENT (serveur ou client) plutôt que l'horodatage réel de l'émetteur
-  — un horodatage artificiellement récent pouvait alors faire gagner à tort
-  une donnée ancienne (ex. une création pas encore à jour) sur une vraie
-  modification plus récente en réalité (ex. un paiement), sans qu'aucun
-  conflit ne soit détecté. Corrigé par un nouveau drapeau partagé
-  (`IContexteSynchronisable.ApplicationDistanteEnCours`, étendu à
-  `IUnitOfWork`) que `PousserChangementsHandler` pose autour de chaque
-  application de changement reçu — l'horodatage déjà posé par
-  `FusionChampsHelper` n'est alors plus jamais réécrasé. Vérifié rouge/vert
+- **2026-10-11** (`808882c` puis correction après revue, branche
+  `fix-horodatage-sync-ecrase-paiements`, base `integration/fusion-2026-09-22`
+  @ `7bfbcf5`) — Bug signalé par l'utilisateur (Finances) : un paiement
+  enregistré (reçu émis) disparaissait silencieusement après synchronisation,
+  l'élève repassait "doit encore payer". Diagnostiqué sur les vraies données
+  du poste (lecture seule) : 2 échéanciers avec `MontantPaye` stocké
+  incohérent avec la somme réelle de leurs paiements. Cause racine, partagée
+  serveur/client (RAPPORT.md §83 pour le détail complet) :
+  `HorodatageChampsInterceptor` réhorodatait sans condition tout champ d'une
+  entité matérialisée par `FusionChampsHelper` lors de l'application d'un
+  changement de synchronisation, avec l'heure de TRAITEMENT (serveur ou
+  client) plutôt que l'horodatage réel de l'émetteur — un horodatage
+  artificiellement récent pouvait alors faire gagner à tort une donnée
+  ancienne (ex. une création pas encore à jour) sur une vraie modification
+  plus récente en réalité (ex. un paiement), sans qu'aucun conflit ne soit
+  détecté. **Revue indépendante avant fusion** : la première version du
+  correctif (drapeau booléen global `ApplicationDistanteEnCours`) a été jugée
+  trop large — elle suspendait aussi l'horodatage d'un `JournalAudit` ajouté
+  en effet de bord dans la même sauvegarde (un paiement poussé audité),
+  vérifié vide en pratique contre un vrai Postgres par le relecteur. Corrigé
+  en remplaçant le drapeau par un ensemble précis d'entités
+  (`IContexteSynchronisable.EntitesSynchroniseesEnCours`, `ISet<EntiteBase>`,
+  étendu à `IUnitOfWork`) : seule l'entité que `FusionChampsHelper` vient de
+  traiter est exemptée, jamais toute la sauvegarde. Vérifié rouge/vert
   explicitement (test de reproduction confirmé échouant sans le correctif,
-  réussissant avec). Tests : 5/5 + 36/36 + 3/3 + 28/28 + 13/13 selon la
-  couche (détail dans RAPPORT.md §83). **Reste à faire, sur demande
-  explicite seulement** : réparer les 2 échéanciers déjà corrompus
-  (recalculer `MontantPaye`/`Solde` à partir des vrais paiements, des deux
-  côtés) — ce correctif empêche la récurrence, ne répare pas les données
-  déjà touchées.
+  réussissant avec), et la régression trouvée par la revue est désormais
+  couverte par 2 tests dédiés. Tests (après correction) : `Persistence.Commun.Tests`
+  6/6, `Application.Tests` (Synchronisation) 36/36, `Infrastructure.Tests`
+  (`PousserChangementsHandlerJournalisationTests`, vrai Postgres) 4/4,
+  `Client.Data.Tests` (e2e Testcontainers) 41/41 — aucune régression (détail
+  à jour dans RAPPORT.md §83). **Reste à faire, sur demande explicite
+  seulement** : réparer les 2 échéanciers déjà corrompus (recalculer
+  `MontantPaye`/`Solde` à partir des vrais paiements, des deux côtés) — ce
+  correctif empêche la récurrence, ne répare pas les données déjà touchées.
 
 - **2026-10-10** (`4191511`, branche `message-sync-session-expiree`,
   base `integration/fusion-2026-09-22` @ `8c59228`) — Bug signalé par

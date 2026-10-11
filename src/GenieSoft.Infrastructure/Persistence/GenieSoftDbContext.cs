@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Persistence.Commun;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +14,11 @@ public sealed class GenieSoftDbContext : DbContext, IContexteSynchronisable
     {
     }
 
-    /// <summary>Voir IContexteSynchronisable / RAPPORT.md §83 — posée par
-    /// EfUnitOfWork pendant que PousserChangementsHandler applique un
-    /// changement poussé par un client (FusionChampsHelper).</summary>
-    public bool ApplicationDistanteEnCours { get; set; }
+    /// <summary>Voir IContexteSynchronisable / RAPPORT.md §83 — alimentée par
+    /// EfUnitOfWork juste après que PousserChangementsHandler fait passer une
+    /// entité par FusionChampsHelper, puis vidée une fois la sauvegarde
+    /// correspondante terminée.</summary>
+    public ISet<EntiteBase> EntitesSynchroniseesEnCours { get; } = new HashSet<EntiteBase>();
 
     public DbSet<Pays> Pays => Set<Pays>();
     public DbSet<Etablissement> Etablissements => Set<Etablissement>();

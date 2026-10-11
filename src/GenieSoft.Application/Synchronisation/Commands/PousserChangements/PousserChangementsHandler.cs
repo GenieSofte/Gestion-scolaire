@@ -49,14 +49,16 @@ public sealed class PousserChangementsHandler
         var resultats = new List<ResultatChangementDto>();
 
         // RAPPORT.md §83 : pendant l'application d'un changement poussé, FusionChampsHelper
-        // pose l'horodatage correct de chaque champ touché (celui du client émetteur) — le
-        // drapeau ci-dessous empêche HorodatageChampsInterceptor de les réhorodater avec
-        // l'heure de TRAITEMENT serveur à la sauvegarde qui suit, ce qui écrasait sinon
-        // silencieusement ce travail (voir IContexteSynchronisable pour le détail complet).
+        // pose l'horodatage correct de chaque champ touché (celui du client émetteur) —
+        // TraiterChangementAsync ajoute l'entité concernée à EntitesSynchroniseesEnCours
+        // pour que HorodatageChampsInterceptor ne la réhorodate pas avec l'heure de
+        // TRAITEMENT serveur à la sauvegarde qui suit (ce qui écrasait sinon silencieusement
+        // ce travail) — sans toucher au réhorodatage normal d'une AUTRE entité ajoutée en
+        // effet de bord dans la même sauvegarde, par ex. un JournalAudit (voir
+        // IContexteSynchronisable pour le détail complet).
         if (request.VersionProtocole < 2)
         {
             // Ancien client : lot atomique, comportement historique (une exception annule tout).
-            _uow.ApplicationDistanteEnCours = true;
             try
             {
                 foreach (var changement in request.Changements)
@@ -66,7 +68,7 @@ public sealed class PousserChangementsHandler
             }
             finally
             {
-                _uow.ApplicationDistanteEnCours = false;
+                _uow.EntitesSynchroniseesEnCours.Clear();
             }
 
             return resultats;
@@ -79,7 +81,6 @@ public sealed class PousserChangementsHandler
             {
                 // Le résultat n'est ajouté qu'APRÈS l'enregistrement réussi : sinon un échec d'enregistrement
                 // laisserait un résultat "Applique" suivi d'un "Rejete" pour le même changement.
-                _uow.ApplicationDistanteEnCours = true;
                 var resultat = await TraiterChangementAsync(request, changement, ct);
                 await _uow.EnregistrerAsync(ct);
                 resultats.Add(resultat);
@@ -96,7 +97,7 @@ public sealed class PousserChangementsHandler
             }
             finally
             {
-                _uow.ApplicationDistanteEnCours = false;
+                _uow.EntitesSynchroniseesEnCours.Clear();
             }
         }
 
@@ -137,6 +138,7 @@ public sealed class PousserChangementsHandler
                 var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
                     typeEntite, changement.EnregistrementId, champs, horodatages);
                 _registre.Ajouter(nouvelleEntite);
+                _uow.EntitesSynchroniseesEnCours.Add(nouvelleEntite);
 
                 AjouterAuditPaiementOuRecuPousse(request, changement, champs, maintenant);
             }
@@ -178,6 +180,7 @@ public sealed class PousserChangementsHandler
                 changement.Champs, changement.HorodatagesChamps, request.EtablissementId);
 
             var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, champsModification, horodatagesModification);
+            _uow.EntitesSynchroniseesEnCours.Add(entite);
 
             if (resultatFusion.AUnConflit)
             {

@@ -163,6 +163,11 @@ public sealed class MoteurSynchronisation
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _contexte.ChangeTracker.Clear();
+            // Le lot a échoué avant SauvegarderReceptionAsync (donc avant son Clear()) :
+            // vider ici pour ne pas garder la référence d'entités détachées, jamais
+            // réutilisées (une relecture après ChangeTracker.Clear() renvoie une nouvelle
+            // instance EF, jamais celle déjà dans l'ensemble).
+            _contexte.EntitesSynchroniseesEnCours.Clear();
         }
 
         var ignores = 0;
@@ -176,6 +181,7 @@ public sealed class MoteurSynchronisation
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _contexte.ChangeTracker.Clear();
+                _contexte.EntitesSynchroniseesEnCours.Clear();
                 ignores++;
             }
         }
@@ -193,6 +199,9 @@ public sealed class MoteurSynchronisation
         finally
         {
             _contexte.ApplicationDistanteEnCours = false;
+            // RAPPORT.md §83 : vide l'ensemble précis d'entités que FusionChampsHelper vient
+            // de traiter (voir AppliquerChangementRecuAsync) une fois leur sauvegarde terminée.
+            _contexte.EntitesSynchroniseesEnCours.Clear();
         }
     }
 
@@ -210,10 +219,12 @@ public sealed class MoteurSynchronisation
             var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
                 typeEntite, changement.EnregistrementId, changement.Champs, changement.HorodatagesChamps);
             _registre.Ajouter(nouvelleEntite);
+            _contexte.EntitesSynchroniseesEnCours.Add(nouvelleEntite);
         }
         else if (entiteLocale is not null)
         {
             FusionChampsHelper.AppliquerChangement(entiteLocale, changement.Champs, changement.HorodatagesChamps);
+            _contexte.EntitesSynchroniseesEnCours.Add(entiteLocale);
         }
     }
 }

@@ -1,30 +1,37 @@
+using GenieSoft.Domain.Common;
+
 namespace GenieSoft.Persistence.Commun;
 
 /// <summary>
 /// Implémentée par les deux DbContext (GenieSoftDbContext côté serveur,
 /// GenieSoftLocalDbContext côté client) — signale à HorodatageChampsInterceptor
-/// qu'une sauvegarde en cours matérialise un changement REÇU par synchronisation
-/// (FusionChampsHelper.CreerEtAppliquer/AppliquerChangement a déjà posé, juste
-/// avant, l'horodatage correct — celui de l'émetteur original — pour chaque
-/// champ qu'il a touché).
+/// EXACTEMENT quelles entités de la PROCHAINE sauvegarde viennent de recevoir
+/// leurs horodatages par champ de FusionChampsHelper.CreerEtAppliquer/
+/// AppliquerChangement (donc déjà corrects — celui de l'émetteur original,
+/// pas celui du traitement local) : seules CES entités précises doivent être
+/// exclues du réhorodatage, jamais la sauvegarde entière.
 ///
-/// RAPPORT.md §83 : sans ce signal, HorodatageChampsInterceptor réhorodatait
-/// SANS CONDITION tout champ d'une entité à l'état Added (toute création reçue
-/// par synchronisation EST Added du point de vue du DbContext qui la matérialise,
-/// qu'elle soit vraiment neuve ou qu'elle existe déjà ailleurs depuis longtemps)
-/// avec l'heure de TRAITEMENT locale/serveur — écrasant l'horodatage d'origine
-/// que FusionChampsHelper venait de poser. Cette heure de traitement peut être
-/// postérieure à une vraie modification faite entre-temps ailleurs (ex. un
-/// paiement enregistré côté client entre l'envoi d'une création et le moment où
-/// le serveur la traite réellement) : au prochain tirage, cette création rejouée
-/// avec son horodatage artificiellement récent l'emportait alors à tort sur la
-/// vraie modification plus ancienne en apparence — perte de données silencieuse,
-/// jamais un conflit détecté (TirerChangementsHandler relit l'horodatage ACTUEL
-/// de l'entité à chaque tirage, pas un instantané figé au moment du changement :
-/// l'écrasement, une fois posé, se propage à tout appareil qui tire ce même
-/// changement par la suite, pas seulement celui d'origine).
+/// RAPPORT.md §83 (version corrigée après revue indépendante) : une première
+/// version de ce correctif utilisait un simple drapeau booléen "une
+/// application de changement distant est en cours", qui suspendait
+/// l'horodatage pour TOUTE entité touchée dans la même sauvegarde — pas
+/// seulement celle que FusionChampsHelper venait de traiter. Or
+/// PousserChangementsHandler ajoute parfois, dans LA MÊME unité de travail,
+/// une entité de journal entièrement NEUVE et sans rapport
+/// (AjouterAuditPaiementOuRecuPousse crée un JournalAudit ; une fusion en
+/// conflit crée un JournalConflit) — deux entités elles-mêmes listées dans
+/// EntitesSynchronisables (donc transmises aux autres appareils). Le drapeau
+/// global les privait à tort de tout horodatage (HorodatagesChamps restait
+/// "{}"), que TirerChangementsHandler transmettait alors vide à quiconque
+/// les tirait par la suite — perte de données silencieuse sur ces lignes
+/// elles-mêmes, exactement la classe de bug que ce chantier corrige par
+/// ailleurs. D'où ce remplacement par un ensemble précis d'entités plutôt
+/// qu'un simple booléen.
 /// </summary>
 public interface IContexteSynchronisable
 {
-    bool ApplicationDistanteEnCours { get; set; }
+    /// <summary>Instance stable, jamais remplacée — l'appelant y ajoute chaque entité
+    /// juste après l'avoir fait passer par FusionChampsHelper, puis la vide
+    /// (Clear()) une fois la sauvegarde correspondante terminée.</summary>
+    ISet<EntiteBase> EntitesSynchroniseesEnCours { get; }
 }

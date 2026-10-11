@@ -6870,33 +6870,57 @@ appareil qui tire ce même changement par la suite, pas seulement celui à l'ori
 de câblage par entité) de savoir qu'une sauvegarde en cours applique un changement REÇU par
 synchronisation — donc déjà correctement horodaté par `FusionChampsHelper`, rien à réhorodater.
 
-**Construit** :
-- `GenieSoft.Persistence.Commun/IContexteSynchronisable.cs` (nouveau) : interface à une propriété,
-  `bool ApplicationDistanteEnCours`.
-- `HorodatageChampsInterceptor.Horodater` : retourne immédiatement si
-  `contexte is IContexteSynchronisable { ApplicationDistanteEnCours: true }`.
-- `GenieSoft.Domain/Interfaces/IUnitOfWork.cs` : gagne `ApplicationDistanteEnCours` — implémentée par
-  `EfUnitOfWork` (serveur, délègue à `GenieSoftDbContext`, qui implémente désormais
+**Construit (après une correction, voir "Revue indépendante" ci-dessous)** :
+- `GenieSoft.Persistence.Commun/IContexteSynchronisable.cs` : interface à une propriété,
+  `ISet<EntiteBase> EntitesSynchroniseesEnCours` — l'appelant y ajoute CHAQUE entité juste après
+  l'avoir fait passer par `FusionChampsHelper`, puis vide l'ensemble (`Clear()`) une fois la
+  sauvegarde correspondante terminée.
+- `HorodatageChampsInterceptor.Horodater` : pour chaque entité de la sauvegarde en cours, ignore le
+  réhorodatage UNIQUEMENT si cette entité précise (égalité par référence) figure dans
+  `EntitesSynchroniseesEnCours` — toute autre entité de la même sauvegarde est horodatée normalement.
+- `GenieSoft.Domain/Interfaces/IUnitOfWork.cs` : gagne `ISet<EntiteBase> EntitesSynchroniseesEnCours`
+  — implémentée par `EfUnitOfWork` (serveur, délègue à `GenieSoftDbContext`, qui implémente désormais
   `IContexteSynchronisable`) et `LocalUnitOfWork` (client, délègue à `GenieSoftLocalDbContext`, qui
-  portait déjà ce drapeau — jusqu'ici consulté uniquement par `OutboxSaveChangesInterceptor` — et
-  implémente désormais lui aussi `IContexteSynchronisable`).
-- `PousserChangementsHandler.Handle` : pose `_uow.ApplicationDistanteEnCours = true` autour de chaque
-  application + enregistrement (les deux protocoles, mode atomique historique et mode isolé par
-  élément), toujours retiré dans un `finally`.
+  implémente désormais lui aussi `IContexteSynchronisable` — en plus, et sans rapport avec, son
+  `ApplicationDistanteEnCours` préexistant, propre à `OutboxSaveChangesInterceptor`).
+- `PousserChangementsHandler.TraiterChangementAsync` : ajoute l'entité matérialisée/fusionnée à
+  `_uow.EntitesSynchroniseesEnCours` juste après chaque appel à `FusionChampsHelper`.
+  `PousserChangementsHandler.Handle` : vide l'ensemble dans un `finally`, pour les deux protocoles
+  (mode atomique historique et mode isolé par élément, où le `finally` tourne à chaque itération).
+- `MoteurSynchronisation.AppliquerChangementRecuAsync` (client, symétrique) : même ajout après chaque
+  appel à `FusionChampsHelper` ; `SauvegarderReceptionAsync`/le repli élément-par-élément vident
+  l'ensemble après chaque sauvegarde ou en cas d'échec.
 
-**Tests** : vérifié rouge/vert explicitement — le nouveau test de reproduction bout-en-bout a d'abord
-été confirmé ÉCHOUANT (`MontantPaye` revenait à 0, exactement le symptôme réel) en désactivant
-temporairement le correctif, puis confirmé réussissant une fois le correctif remis. `Persistence.Commun.Tests`
-5/5 (2 nouveaux, dont un prouvant qu'une sauvegarde locale ordinaire continue de s'horodater
-normalement — le correctif ne désactive l'horodatage QUE pendant l'application explicite d'un
-changement reçu). `Application.Tests` (dossier `Synchronisation`) 36/36 (3 nouveaux, dont un
-confirmant que le drapeau retombe à faux même après un rejet). `Infrastructure.Tests`
-(`PousserChangementsHandlerJournalisationTests`, vrai contexte EF/Postgres) 3/3. `Client.Data.Tests`
-(`SynchronisationBoutEnBoutTests`, vrai serveur ASP.NET Core + Postgres via Testcontainers) 28/28 — dont
-le nouveau test reproduisant l'enchaînement réel (créer un échéancier, payer immédiatement, tous deux
-hors ligne, synchroniser en un seul lot, vérifier sur un second appareil ET sur l'appareil d'origine
-que le paiement survit) ; `OutboxSaveChangesInterceptorTests`/`MoteurSynchronisationQuarantaineTests`
-13/13 (aucune régression sur les mécanismes voisins qui consultaient déjà ce même drapeau).
+**Revue indépendante — une régression réelle trouvée et corrigée avant fusion** : la toute première
+version de ce correctif utilisait un simple drapeau booléen "une application de changement distant
+est en cours" (`ApplicationDistanteEnCours` côté `IUnitOfWork`/`IContexteSynchronisable`), qui
+suspendait l'horodatage pour TOUTE entité touchée dans la même sauvegarde — pas seulement celle que
+`FusionChampsHelper` venait de traiter. Une revue indépendante a instrumenté
+`PousserChangementsHandlerJournalisationTests` et constaté empiriquement qu'un `JournalAudit` ajouté
+en effet de bord par `AjouterAuditPaiementOuRecuPousse` (même push qu'un paiement créé hors ligne)
+ressortait avec `HorodatagesChamps` vide ("{}") — lui-même listé dans `EntitesSynchronisables` donc
+transmis à tout autre appareil par `TirerChangementsHandler` : une perte de données silencieuse sur
+le `JournalAudit` lui-même, exactement la classe de bug que ce chantier corrige par ailleurs. Corrigé
+en remplaçant le drapeau global par l'ensemble `EntitesSynchroniseesEnCours` décrit ci-dessus, précis
+par entité (égalité par référence) — un nouveau test (`Handle_push_creation_paiement_horodate_normalement_la_ligne_journal_audit_cree_en_effet_de_bord`,
+`PousserChangementsHandlerJournalisationTests`) et un test de contre-exemple
+(`SaveChanges_horodate_normalement_une_deuxieme_entite_non_listee_de_la_meme_sauvegarde`,
+`HorodatageChampsInterceptorTests`) couvrent désormais ce cas précis.
+
+**Tests** : vérifié rouge/vert explicitement — le test de reproduction bout-en-bout a d'abord été
+confirmé ÉCHOUANT (`MontantPaye` revenait à 0, exactement le symptôme réel) en désactivant
+temporairement le correctif, puis confirmé réussissant une fois le correctif remis (la revue
+indépendante a reproduit cette même vérification de façon indépendante). `Persistence.Commun.Tests`
+6/6 (3 nouveaux : l'entité listée survit, une entité absente de l'ensemble s'horodate normalement, et
+une DEUXIÈME entité de la même sauvegarde — jamais listée — s'horodate normalement malgré la première,
+le test qui couvre directement la régression trouvée par la revue). `Application.Tests` (dossier
+`Synchronisation`) 36/36 (3 adaptés au nouvel ensemble, dont un confirmant qu'il retombe vide même
+après un rejet). `Infrastructure.Tests` (`PousserChangementsHandlerJournalisationTests`, vrai contexte
+EF/Postgres) 4/4 (1 nouveau, la contre-preuve de la régression contre un vrai Postgres). `Client.Data.Tests`
+(`SynchronisationBoutEnBoutTests` — vrai serveur ASP.NET Core + Postgres via Testcontainers, dont le
+test de reproduction étendu pour vérifier aussi `contexteA` lui-même après sa propre boucle de pull,
+pas seulement le second appareil — `OutboxSaveChangesInterceptorTests`, `MoteurSynchronisationQuarantaineTests`)
+41/41, aucune régression (6 min, Testcontainers).
 
 **Ce qui reste à faire, hors périmètre de ce correctif** : les DEUX échéanciers déjà corrompus sur ce
 poste (et, très probablement, leur copie côté serveur — c'est le serveur qui avait posé l'horodatage

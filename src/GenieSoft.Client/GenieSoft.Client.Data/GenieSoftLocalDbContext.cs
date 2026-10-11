@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Threading.Tasks;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Persistence.Commun;
 using GenieSoft.Persistence.Commun.Configurations;
@@ -119,12 +121,14 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
     /// entité tout juste reçue par pull était renvoyée au serveur au
     /// prochain cycle de synchronisation, comme si le client venait de la
     /// créer lui-même.
-    ///
-    /// Signale désormais AUSSI à HorodatageChampsInterceptor (RAPPORT.md §83,
-    /// IContexteSynchronisable) de ne réhorodater aucun champ : FusionChampsHelper
-    /// a déjà posé l'horodatage correct de chaque champ qu'il a touché.
     /// </summary>
     public bool ApplicationDistanteEnCours { get; set; }
+
+    /// <summary>Voir IContexteSynchronisable / RAPPORT.md §83 — alimentée par
+    /// MoteurSynchronisation juste après avoir fait passer une entité reçue
+    /// par pull par FusionChampsHelper, puis vidée une fois la sauvegarde
+    /// correspondante terminée.</summary>
+    public ISet<EntiteBase> EntitesSynchroniseesEnCours { get; } = new HashSet<EntiteBase>();
 
     public GenieSoftLocalDbContext(DbContextOptions<GenieSoftLocalDbContext> options) : base(options)
     {

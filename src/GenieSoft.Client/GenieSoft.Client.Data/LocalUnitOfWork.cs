@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Interfaces;
 
 namespace GenieSoft.Client.Data;
@@ -13,9 +15,5 @@ public sealed class LocalUnitOfWork : IUnitOfWork
 
     public void AbandonnerChangements() => _contexte.ChangeTracker.Clear();
 
-    public bool ApplicationDistanteEnCours
-    {
-        get => _contexte.ApplicationDistanteEnCours;
-        set => _contexte.ApplicationDistanteEnCours = value;
-    }
+    public ISet<EntiteBase> EntitesSynchroniseesEnCours => _contexte.EntitesSynchroniseesEnCours;
 }

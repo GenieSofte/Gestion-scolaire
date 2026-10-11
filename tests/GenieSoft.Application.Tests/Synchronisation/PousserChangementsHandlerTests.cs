@@ -13,6 +13,17 @@ public class PousserChangementsHandlerTests
 {
     private static JsonElement VersJsonElement(object? valeur) => JsonSerializer.SerializeToElement(valeur);
 
+    /// <summary>Le handler appelle _uow.EntitesSynchroniseesEnCours.Add/.Clear() (RAPPORT.md
+    /// §83) — un Mock&lt;IUnitOfWork&gt; non configuré renvoie null pour cette propriété en
+    /// lecture seule et ferait planter le handler d'un NullReferenceException sans rapport
+    /// avec ce que chaque test vérifie réellement.</summary>
+    private static Mock<IUnitOfWork> CreerMockUow()
+    {
+        var uow = new Mock<IUnitOfWork>();
+        uow.Setup(u => u.EntitesSynchroniseesEnCours).Returns(new HashSet<EntiteBase>());
+        return uow;
+    }
+
     [Fact]
     public async Task Handle_cree_un_eleve_a_partir_d_un_changement_de_creation()
     {
@@ -23,7 +34,7 @@ public class PousserChangementsHandlerTests
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
         var journalAudit = new Mock<IJournalAuditRepository>();
-        var uow = new Mock<IUnitOfWork>();
+        var uow = CreerMockUow();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
         registre.Setup(r => r.ObtenirParIdAsync("eleve", enregistrementId, It.IsAny<CancellationToken>()))
@@ -70,7 +81,7 @@ public class PousserChangementsHandlerTests
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
         var journalAudit = new Mock<IJournalAuditRepository>();
-        var uow = new Mock<IUnitOfWork>();
+        var uow = CreerMockUow();
         var horloge = new Mock<IDateTimeProvider>();
         changementsServeur.Setup(c => c.ExisteAvecIdChangementClientAsync(etablissementId, idChangementClient, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
@@ -106,7 +117,7 @@ public class PousserChangementsHandlerTests
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
         var journalAudit = new Mock<IJournalAuditRepository>();
-        var uow = new Mock<IUnitOfWork>();
+        var uow = CreerMockUow();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
         registre.Setup(r => r.ObtenirParIdAsync("eleve", enregistrementId, It.IsAny<CancellationToken>()))
@@ -146,7 +157,7 @@ public class PousserChangementsHandlerTests
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
         var journalAudit = new Mock<IJournalAuditRepository>();
-        var uow = new Mock<IUnitOfWork>();
+        var uow = CreerMockUow();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
         registre.Setup(r => r.ObtenirParIdAsync("eleve", enregistrementId, It.IsAny<CancellationToken>()))
@@ -203,7 +214,7 @@ public class PousserChangementsHandlerTests
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
         var journalAudit = new Mock<IJournalAuditRepository>();
-        var uow = new Mock<IUnitOfWork>();
+        var uow = CreerMockUow();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
         registre.Setup(r => r.ObtenirParIdAsync("eleve", enregistrementId, It.IsAny<CancellationToken>()))
@@ -247,7 +258,7 @@ public class PousserChangementsHandlerTests
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
         var journalAudit = new Mock<IJournalAuditRepository>();
-        var uow = new Mock<IUnitOfWork>();
+        var uow = CreerMockUow();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
         registre.Setup(r => r.ObtenirParIdAsync("eleve", enregistrementId, It.IsAny<CancellationToken>()))
@@ -288,7 +299,7 @@ public class PousserChangementsHandlerTests
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
         var journalAudit = new Mock<IJournalAuditRepository>();
-        var uow = new Mock<IUnitOfWork>();
+        var uow = CreerMockUow();
         var horloge = new Mock<IDateTimeProvider>();
 
         // ChangementServeur est l'infrastructure du mécanisme de synchronisation
@@ -315,7 +326,7 @@ public class PousserChangementsHandlerTests
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
         var journalAudit = new Mock<IJournalAuditRepository>();
-        var uow = new Mock<IUnitOfWork>();
+        var uow = CreerMockUow();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
         registre.Setup(r => r.ObtenirParIdAsync("statuteleve", enregistrementId, It.IsAny<CancellationToken>()))
@@ -366,7 +377,7 @@ public class PousserChangementsHandlerTests
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
         var journalAudit = new Mock<IJournalAuditRepository>();
-        var uow = new Mock<IUnitOfWork>();
+        var uow = CreerMockUow();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
         registre.Setup(r => r.ObtenirParIdAsync("statuteleve", enregistrementId, It.IsAny<CancellationToken>()))
@@ -404,7 +415,7 @@ public class PousserChangementsHandlerTests
         var changementsServeur = new Mock<IChangementServeurRepository>();
         var journauxConflit = new Mock<IJournalConflitRepository>();
         var journalAudit = new Mock<IJournalAuditRepository>();
-        var uow = new Mock<IUnitOfWork>();
+        var uow = CreerMockUow();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
         registre.Setup(r => r.ObtenirParIdAsync("statuteleve", enregistrementId, It.IsAny<CancellationToken>()))
@@ -494,7 +505,7 @@ public class PousserChangementsHandlerTests
     private sealed class Contexte
     {
         public Mock<IRegistreEntitesSynchronisables> Registre { get; } = new();
-        public Mock<IUnitOfWork> Uow { get; } = new();
+        public Mock<IUnitOfWork> Uow { get; } = CreerMockUow();
         public Mock<IJournalAuditRepository> JournalAudit { get; } = new();
         public PousserChangementsHandler Handler { get; }
 
@@ -763,27 +774,26 @@ public class PousserChangementsHandlerTests
         c.Uow.Verify(u => u.AbandonnerChangements(), Times.Once);
     }
 
-    // ---- RAPPORT.md §83 : ApplicationDistanteEnCours autour de l'application d'un changement reçu ----
+    // ---- RAPPORT.md §83 : EntitesSynchroniseesEnCours autour de l'application d'un changement reçu ----
 
     /// <summary>Bug réel trouvé sur des données de production (RAPPORT.md §83) : un paiement
     /// enregistré par un client, effacé silencieusement après une synchronisation, parce que
     /// HorodatageChampsInterceptor réhorodatait sans condition tout champ d'une entité matérialisée
     /// par FusionChampsHelper lors de l'application d'un changement poussé — écrasant l'horodatage
-    /// que la fusion venait de poser l'instant d'avant. ApplicationDistanteEnCours doit être vrai
-    /// PENDANT chaque EnregistrerAsync (c'est l'intercepteur, câblé sur le DbContext réel, qui lit ce
-    /// drapeau — hors de portée d'un mock IUnitOfWork, donc vérifié ici seulement au niveau du
-    /// handler ; la preuve bout-en-bout contre un vrai GenieSoftDbContext/Postgres vit dans
-    /// SynchronisationBoutEnBoutTests).</summary>
+    /// que la fusion venait de poser l'instant d'avant. L'entité matérialisée doit être présente
+    /// dans EntitesSynchroniseesEnCours PENDANT chaque EnregistrerAsync (c'est l'intercepteur,
+    /// câblé sur le DbContext réel, qui lit cet ensemble — hors de portée d'un mock IUnitOfWork,
+    /// donc vérifié ici seulement au niveau du handler ; la preuve bout-en-bout contre un vrai
+    /// GenieSoftDbContext/Postgres vit dans SynchronisationBoutEnBoutTests).</summary>
     [Fact]
-    public async Task Handle_mode2_pose_ApplicationDistanteEnCours_pendant_chaque_enregistrement_puis_le_retire()
+    public async Task Handle_mode2_liste_chaque_entite_dans_EntitesSynchroniseesEnCours_pendant_son_enregistrement_puis_vide_lensemble()
     {
         var c = new Contexte();
-        c.Uow.SetupProperty(u => u.ApplicationDistanteEnCours, false);
-        var valeursPendantEnregistrement = new List<bool>();
+        var taillesPendantEnregistrement = new List<int>();
         c.Uow.Setup(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()))
             .Returns(() =>
             {
-                valeursPendantEnregistrement.Add(c.Uow.Object.ApplicationDistanteEnCours);
+                taillesPendantEnregistrement.Add(c.Uow.Object.EntitesSynchroniseesEnCours.Count);
                 return Task.FromResult(0);
             });
         var commande = new PousserChangementsCommand(
@@ -791,39 +801,37 @@ public class PousserChangementsHandlerTests
 
         await c.Handler.Handle(commande, CancellationToken.None);
 
-        Assert.Equal(2, valeursPendantEnregistrement.Count);
-        Assert.All(valeursPendantEnregistrement, v => Assert.True(v));
-        Assert.False(c.Uow.Object.ApplicationDistanteEnCours);
+        Assert.Equal(2, taillesPendantEnregistrement.Count);
+        Assert.All(taillesPendantEnregistrement, n => Assert.Equal(1, n));
+        Assert.Empty(c.Uow.Object.EntitesSynchroniseesEnCours);
     }
 
     [Fact]
-    public async Task Handle_mode1_pose_ApplicationDistanteEnCours_pendant_lenregistrement_puis_le_retire()
+    public async Task Handle_mode1_liste_lentite_dans_EntitesSynchroniseesEnCours_pendant_lenregistrement_puis_vide_lensemble()
     {
         var c = new Contexte();
-        c.Uow.SetupProperty(u => u.ApplicationDistanteEnCours, false);
-        bool? valeurPendantEnregistrement = null;
+        int? tailleePendantEnregistrement = null;
         c.Uow.Setup(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()))
             .Returns(() =>
             {
-                valeurPendantEnregistrement = c.Uow.Object.ApplicationDistanteEnCours;
+                tailleePendantEnregistrement = c.Uow.Object.EntitesSynchroniseesEnCours.Count;
                 return Task.FromResult(0);
             });
         var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [CreationEleve(Guid.NewGuid())]);
 
         await c.Handler.Handle(commande, CancellationToken.None);
 
-        Assert.True(valeurPendantEnregistrement);
-        Assert.False(c.Uow.Object.ApplicationDistanteEnCours);
+        Assert.Equal(1, tailleePendantEnregistrement);
+        Assert.Empty(c.Uow.Object.EntitesSynchroniseesEnCours);
     }
 
-    /// <summary>Le drapeau ne doit jamais rester bloqué à vrai après un rejet — sinon TOUTE
-    /// sauvegarde suivante dans le même processus (y compris sans rapport avec la synchro)
-    /// perdrait son horodatage normal.</summary>
+    /// <summary>L'ensemble ne doit jamais rester peuplé après un rejet — sinon toute sauvegarde
+    /// suivante dans le même processus (y compris sans rapport avec la synchro, si une entité
+    /// non liée recyclait la même référence) perdrait à tort son horodatage normal.</summary>
     [Fact]
-    public async Task Handle_mode2_retire_ApplicationDistanteEnCours_meme_apres_un_rejet()
+    public async Task Handle_mode2_vide_EntitesSynchroniseesEnCours_meme_apres_un_rejet()
     {
         var c = new Contexte();
-        c.Uow.SetupProperty(u => u.ApplicationDistanteEnCours, false);
         var id = Guid.NewGuid();
         c.Registre.Setup(r => r.ObtenirParIdAsync("eleve", id, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new DomainException("ligne défectueuse"));
@@ -831,6 +839,6 @@ public class PousserChangementsHandlerTests
 
         await c.Handler.Handle(commande, CancellationToken.None);
 
-        Assert.False(c.Uow.Object.ApplicationDistanteEnCours);
+        Assert.Empty(c.Uow.Object.EntitesSynchroniseesEnCours);
     }
 }
