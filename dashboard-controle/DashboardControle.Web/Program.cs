@@ -15,6 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<OptionsCompteAdmin>(
     builder.Configuration.GetSection(OptionsCompteAdmin.Section));
+builder.Services.AddScoped<ServiceLectureDashboard>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>

@@ -1,0 +1,33 @@
+@page "{id:guid}"
+@model DashboardControle.Web.Pages.EtablissementModel
+<h1>Appareils</h1>
+<table>
+    <thead><tr><th>Nom</th><th>Type</th><th>Dernière synchro</th></tr></thead>
+    <tbody>
+    @foreach (var appareil in Model.Appareils)
+    {
+        <tr>
+            <td>@appareil.NomAppareil</td>
+            <td>@appareil.TypeAppareil</td>
+            <td>@(appareil.DerniereSync?.ToString("g") ?? "Jamais")</td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<h1>Historique de synchronisation</h1>
+<table>
+    <thead><tr><th>Début</th><th>Fin</th><th>Statut</th><th>Poussés</th><th>Tirés</th></tr></thead>
+    <tbody>
+    @foreach (var sync in Model.HistoriqueSync)
+    {
+        <tr>
+            <td>@sync.DebutSync.ToString("g")</td>
+            <td>@(sync.FinSync?.ToString("g") ?? "-")</td>
+            <td>@sync.Statut</td>
+            <td>@sync.EnregistrementsPousses</td>
+            <td>@sync.EnregistrementsTires</td>
+        </tr>
+    }
+    </tbody>
+</table>

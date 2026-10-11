@@ -1,4 +1,20 @@
 @page
 @model DashboardControle.Web.Pages.IndexModel
-<h1>Dashboard de contrôle</h1>
-<p>Connecté.</p>
+<h1>Établissements</h1>
+<table>
+    <thead>
+        <tr><th>Nom</th><th>Actif</th><th>Élèves actifs</th><th>Élèves total</th><th></th></tr>
+    </thead>
+    <tbody>
+    @foreach (var etablissement in Model.Etablissements)
+    {
+        <tr>
+            <td>@etablissement.Nom</td>
+            <td>@(etablissement.Actif ? "Oui" : "Non")</td>
+            <td>@etablissement.NombreActifs</td>
+            <td>@etablissement.NombreTotal</td>
+            <td><a asp-page="Etablissement" asp-route-id="@etablissement.EtablissementId">Détails</a></td>
+        </tr>
+    }
+    </tbody>
+</table>
