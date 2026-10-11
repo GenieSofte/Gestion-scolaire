@@ -6829,3 +6829,79 @@ session qui expire SANS qu'un clic manuel suive ne montre encore que l'état gé
 nouveau message ni le bouton "Se reconnecter", jusqu'au premier clic manuel. Signalé pour un futur
 lot, le signalement initial ne portait que sur le bouton manuel.
 
+## 83. Un paiement enregistré disparaissait silencieusement après synchronisation (2026-10-11)
+
+**Demande** : l'utilisateur signale, module Finances : "j'ai assigné des frais et effectué un
+paiement pour un élève jusqu'à avoir un reçu, mais bizarrement je vois que l'élève devrait encore
+payer — comme si le paiement n'avait pas été effectué".
+
+**Constat (mesuré sur les vraies données du poste, lecture seule, pas supposé)** : inspection directe
+de la base locale réelle. Deux échéanciers présentaient une incohérence entre `MontantPaye` (stocké)
+et la somme réelle des `Paiement` qui les référencent :
+- Un échéancier à un seul paiement de 30 000 : `MontantPaye` stocké = 0 (devrait être 30 000).
+- Un échéancier à deux paiements (50 000 puis 100 000, 17h d'écart) : `MontantPaye` stocké = 100 000
+  (devrait être 150 000) — le second paiement avait écrasé l'effet du premier au lieu de s'y ajouter.
+
+Remontée jusqu'à la cause en lisant l'historique brut de l'Outbox (`changement_sortant`) et les
+horodatages par champ (`HorodatagesChamps`) de ces deux lignes : le champ `MontantPaye` portait, après
+coup, un horodatage ne correspondant à AUCUNE des opérations locales connues (ni la création, ni le
+paiement) — mais correspondant exactement au moment où le serveur avait traité la Création de
+l'échéancier poussée par le client, quelques dizaines de secondes à quelques minutes plus tôt.
+
+Cause racine, confirmée en lisant le code réel des deux côtés (pas supposée) : `HorodatageChampsInterceptor`
+(partagé serveur ET client, `GenieSoft.Persistence.Commun`) réhorodatait SANS CONDITION tout champ
+d'une entité à l'état `Added` lors de sa matérialisation par `FusionChampsHelper.CreerEtAppliquer` —
+que ce soit côté serveur (`PousserChangementsHandler` appliquant une Création poussée par un client)
+ou côté client (`MoteurSynchronisation` appliquant une Création tirée du serveur) — avec l'heure de
+TRAITEMENT locale/serveur, écrasant l'horodatage que `FusionChampsHelper` venait de poser l'instant
+d'avant (celui, réel, de l'émetteur original). Cette heure de traitement peut être postérieure à une
+vraie modification faite entre-temps ailleurs (ex. un paiement enregistré côté client entre l'envoi
+d'une création et le moment où le serveur la traite réellement — latence réseau/hébergement comprise,
+le backend de ce projet tourne sur un service Render.com gratuit, sujet à des temps de réveil
+variables). Au prochain tirage, cette création rejouée avec un horodatage artificiellement récent
+l'emportait alors à tort sur la vraie modification plus ancienne en apparence — perte de données
+silencieuse, jamais un conflit détecté (`FusionChampsHelper` ne journalise un conflit que pour des
+horodatages ÉGAUX portant des valeurs différentes, jamais pour un simple "plus récent gagne").
+Aggravant : `TirerChangementsHandler` relit l'horodatage ACTUEL de l'entité à chaque tirage, jamais un
+instantané figé au moment du changement — l'écrasement, une fois posé sur l'entité, se propage à TOUT
+appareil qui tire ce même changement par la suite, pas seulement celui à l'origine du problème.
+
+**Décision** : donner à `HorodatageChampsInterceptor` un moyen générique (partagé serveur/client, pas
+de câblage par entité) de savoir qu'une sauvegarde en cours applique un changement REÇU par
+synchronisation — donc déjà correctement horodaté par `FusionChampsHelper`, rien à réhorodater.
+
+**Construit** :
+- `GenieSoft.Persistence.Commun/IContexteSynchronisable.cs` (nouveau) : interface à une propriété,
+  `bool ApplicationDistanteEnCours`.
+- `HorodatageChampsInterceptor.Horodater` : retourne immédiatement si
+  `contexte is IContexteSynchronisable { ApplicationDistanteEnCours: true }`.
+- `GenieSoft.Domain/Interfaces/IUnitOfWork.cs` : gagne `ApplicationDistanteEnCours` — implémentée par
+  `EfUnitOfWork` (serveur, délègue à `GenieSoftDbContext`, qui implémente désormais
+  `IContexteSynchronisable`) et `LocalUnitOfWork` (client, délègue à `GenieSoftLocalDbContext`, qui
+  portait déjà ce drapeau — jusqu'ici consulté uniquement par `OutboxSaveChangesInterceptor` — et
+  implémente désormais lui aussi `IContexteSynchronisable`).
+- `PousserChangementsHandler.Handle` : pose `_uow.ApplicationDistanteEnCours = true` autour de chaque
+  application + enregistrement (les deux protocoles, mode atomique historique et mode isolé par
+  élément), toujours retiré dans un `finally`.
+
+**Tests** : vérifié rouge/vert explicitement — le nouveau test de reproduction bout-en-bout a d'abord
+été confirmé ÉCHOUANT (`MontantPaye` revenait à 0, exactement le symptôme réel) en désactivant
+temporairement le correctif, puis confirmé réussissant une fois le correctif remis. `Persistence.Commun.Tests`
+5/5 (2 nouveaux, dont un prouvant qu'une sauvegarde locale ordinaire continue de s'horodater
+normalement — le correctif ne désactive l'horodatage QUE pendant l'application explicite d'un
+changement reçu). `Application.Tests` (dossier `Synchronisation`) 36/36 (3 nouveaux, dont un
+confirmant que le drapeau retombe à faux même après un rejet). `Infrastructure.Tests`
+(`PousserChangementsHandlerJournalisationTests`, vrai contexte EF/Postgres) 3/3. `Client.Data.Tests`
+(`SynchronisationBoutEnBoutTests`, vrai serveur ASP.NET Core + Postgres via Testcontainers) 28/28 — dont
+le nouveau test reproduisant l'enchaînement réel (créer un échéancier, payer immédiatement, tous deux
+hors ligne, synchroniser en un seul lot, vérifier sur un second appareil ET sur l'appareil d'origine
+que le paiement survit) ; `OutboxSaveChangesInterceptorTests`/`MoteurSynchronisationQuarantaineTests`
+13/13 (aucune régression sur les mécanismes voisins qui consultaient déjà ce même drapeau).
+
+**Ce qui reste à faire, hors périmètre de ce correctif** : les DEUX échéanciers déjà corrompus sur ce
+poste (et, très probablement, leur copie côté serveur — c'est le serveur qui avait posé l'horodatage
+fautif en premier) ne sont pas réparés automatiquement par ce correctif, qui empêche seulement la
+récurrence future. Une réparation ciblée (recalculer `MontantPaye`/`Solde` à partir de la vraie somme
+des `Paiement` existants, des deux côtés) reste à faire séparément, sur demande explicite — il s'agit
+de modifier des données réelles, pas seulement du code.
+
