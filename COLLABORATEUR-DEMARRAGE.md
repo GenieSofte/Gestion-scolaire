@@ -470,6 +470,23 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-11 19:32** (`17f63c1`, branche `worktree-dashboard-controle`) —
+  Dashboard de contrôle, tâche 2 : durcissement de `POST
+  /api/amorcage/etablissement` (seule écriture possible depuis le futur
+  dashboard). Limitation de débit (politique nommée "amorcage", 5
+  requêtes/10 min par défaut, `LimitationDebit:Amorcage:PermitLimit`/
+  `FenetreMinutes`, renvoie 429) + log d'alerte (`LogWarning`) à chaque
+  amorçage réussi. `GenieSoftApiFactory` (25 appels existants, 23
+  fichiers, collection "Api" partagée) reçoit une limite haute (1000)
+  pour ne pas être affectée ; une fabrique/collection séparée
+  (`AmorcageLimitationDebitFactory`/"AmorcageLimitationDebit", limite
+  basse = 3) prouve que le 429 se déclenche réellement. TDD : test
+  dédié d'abord rouge (429 attendu, 200 obtenu — pas de limiteur),
+  puis rouge une seconde fois après câblage du limiteur (503 obtenu —
+  le middleware ASP.NET Core rejette par défaut avec 503, pas 429),
+  corrigé en fixant `RejectionStatusCode` explicitement, puis vert.
+  Suite filtrée (24 classes touchant l'amorçage, dont la nouvelle)
+  77/77, lancée une seule fois. Pas de zone UI touchée.
 - **2026-10-11 19:06** (`7f5b7c9`, branche `worktree-dashboard-controle`) —
   Correctif suite à la revue de la tâche 1 ci-dessous : le `Down()` de la
   migration `AjoutRoleEtVueDashboardLecture` ne révoquait pas `CONNECT`
