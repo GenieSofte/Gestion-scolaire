@@ -470,6 +470,41 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-11 22:03** (`5524213`, branche `worktree-dashboard-controle`) —
+  Dashboard de contrôle, tâche 4 : lecture réelle (lecture seule) des
+  établissements, appareils, historique de synchro et comptage d'élèves,
+  directement depuis Postgres via le rôle restreint `dashboard_lecture`
+  (Tâche 1) — jamais via l'API GenieSoft. Nouveau `ServiceLectureDashboard`
+  (`Npgsql` brut, pas d'EF) avec 3 requêtes : `etablissement` LEFT JOIN vue
+  `dashboard_nombre_eleves`, `appareil`, `journal_synchronisation`. `/Index`
+  affiche désormais la vraie table des établissements (nom/actif/élèves
+  actifs/total) ; nouvelle page `/Etablissement/{id}` affiche ses appareils
+  et son historique de synchro. TDD : test d'intégration
+  `ServiceLectureDashboardTests` (2 cas) d'abord rouge en échec de
+  compilation réel (`ServiceLectureDashboard` introuvable — vérifié en
+  retirant temporairement le service et son câblage DI via un commit WIP
+  mis de côté puis restauré, pas juste supposé), contre un vrai conteneur
+  Postgres jetable (Testcontainers) avec les VRAIES migrations GenieSoft
+  (dont celle du rôle/vue de la Tâche 1) et des entités domaine réelles
+  (`Etablissement`/`StatutEleve`/`Eleve`/`Appareil`, signatures vérifiées
+  contre `src/GenieSoft.Domain/Entities/` avant transcription — toutes
+  correspondaient exactement au brief), puis vert (2/2). Seule référence de
+  TEST à `GenieSoft.Infrastructure` (`DashboardControle.Web.Tests.csproj`) —
+  vérifié par grep que `DashboardControle.Web.csproj`/son code source et son
+  `bin/` de build restent à zéro référence/DLL `GenieSoft.*`, l'isolation
+  runtime voulue par la spec tient toujours. Suite `ConnexionTests` de la
+  Tâche 3 re-vérifiée (3/3, inchangée — l'ajout conditionnel du brief pour
+  `ConnexionLectureBaseDeDonnees` dans `DashboardFactory` n'a pas été
+  nécessaire, ces tests n'atteignent jamais `/Index` avec une session
+  valide). Vérifié aussi manuellement en conditions réelles (`docker start`
+  + migrations EF appliquées + `dotnet run` + `curl`, pas de navigateur
+  disponible) contre le vrai Postgres de dev (port 5433, établissement
+  "École de test" existant, 501 élèves actifs, + un appareil/une synchro
+  insérés puis retirés juste pour la vérification) : `/Index` affiche
+  "École de test" / Oui / 501 / 501 avec le lien vers `/Etablissement/{id}`,
+  qui affiche à son tour l'appareil et l'historique de synchro insérés avec
+  les bonnes valeurs. UI du dashboard-controle, projet séparé — pas la zone
+  `ViewModels`/`Views`/`Controls` du client GenieSoft.
 - **2026-10-11 20:28** (`72ceb67`, branche `worktree-dashboard-controle`) —
   Dashboard de contrôle, tâche 3 : fondation du nouveau sous-projet .NET
   séparé `dashboard-controle/` (racine du dépôt, sibling de `src/`/`tests/`),
