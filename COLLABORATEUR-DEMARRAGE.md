@@ -470,6 +470,13 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-11 19:06** (`7f5b7c9`, branche `worktree-dashboard-controle`) —
+  Correctif suite à la revue de la tâche 1 ci-dessous : le `Down()` de la
+  migration `AjoutRoleEtVueDashboardLecture` ne révoquait pas `CONNECT`
+  (base) ni `USAGE` (schéma `public`) avant `DROP ROLE`, qui aurait donc
+  échoué (Postgres refuse de supprimer un rôle qui détient encore des
+  privilèges). Ajout des deux `REVOKE` correspondants. Up() inchangé ;
+  suite filtrée re-lancée une fois, toujours 3/3. Pas de zone UI touchée.
 - **2026-10-11 18:58** (`58aa1d2`, branche `worktree-dashboard-controle`) —
   Dashboard de contrôle, tâche 1 : rôle Postgres `dashboard_lecture`
   (lecture seule, sans accès à la table `eleve`) et vue
