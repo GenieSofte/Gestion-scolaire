@@ -4,6 +4,8 @@ using GenieSoft.Application.Amorcage.Commands.AmorcerEtablissement;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace GenieSoft.Api.Controllers;
@@ -25,21 +27,24 @@ public sealed class AmorcageController : ControllerBase
 {
     private readonly ISender _mediateur;
     private readonly AmorcageOptions _options;
+    private readonly ILogger<AmorcageController> _logger;
 
     /// <summary>Initialise une nouvelle instance de <see cref="AmorcageController"/>.</summary>
-    public AmorcageController(ISender mediateur, IOptions<AmorcageOptions> options)
+    public AmorcageController(ISender mediateur, IOptions<AmorcageOptions> options, ILogger<AmorcageController> logger)
     {
         _mediateur = mediateur;
         _options = options.Value;
+        _logger = logger;
     }
 
-    /// <summary>Amorce un nouvel établissement scolaire avec une clé secrète. Retourne 401 si la clé d'amorçage est invalide ou manquante.</summary>
+    /// <summary>Amorce un nouvel établissement scolaire avec une clé secrète. Retourne 401 si la clé d'amorçage est invalide ou manquante, 429 si la limite de débit est atteinte.</summary>
     /// <param name="cleAmorcage">Clé d'amorçage fournie via le header X-Cle-Amorcage.</param>
     /// <param name="commande">Les données de l'établissement à créer.</param>
     /// <param name="ct">Jeton d'annulation.</param>
     /// <returns>Le résultat de l'amorçage contenant les informations d'initialisation.</returns>
     [HttpPost("etablissement")]
     [AllowAnonymous]
+    [EnableRateLimiting("amorcage")]
     public async Task<ActionResult<AmorcerEtablissementResult>> AmorcerEtablissement(
         [FromHeader(Name = "X-Cle-Amorcage")] string? cleAmorcage,
         AmorcerEtablissementCommand commande,
@@ -54,6 +59,15 @@ public sealed class AmorcageController : ControllerBase
         }
 
         var resultat = await _mediateur.Send(commande, ct);
+
+        // RAPPORT.md / spec dashboard-controle : cet endpoint est la SEULE écriture
+        // autorisée depuis le dashboard de contrôle séparé — toute création doit être
+        // visible immédiatement dans les journaux, puisqu'une activité inhabituelle ici
+        // (clé compromise) doit être détectée vite, pas découverte après coup.
+        _logger.LogWarning(
+            "Nouvel établissement amorcé : {EtablissementId} ({NomEtablissement}), utilisateur admin {UtilisateurId}",
+            resultat.EtablissementId, commande.NomEtablissement, resultat.UtilisateurId);
+
         return Ok(resultat);
     }
 }

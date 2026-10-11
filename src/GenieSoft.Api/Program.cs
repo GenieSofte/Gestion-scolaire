@@ -5,6 +5,7 @@ using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Infrastructure;
 using GenieSoft.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using System.Text;
@@ -15,6 +16,24 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.Configure<GenieSoft.Api.Controllers.AmorcageOptions>(
     builder.Configuration.GetSection(GenieSoft.Api.Controllers.AmorcageOptions.Section));
+
+var limitationAmorcagePermitLimit = builder.Configuration.GetValue("LimitationDebit:Amorcage:PermitLimit", 5);
+var limitationAmorcageFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:Amorcage:FenetreMinutes", 10);
+
+builder.Services.AddRateLimiter(options =>
+{
+    // Par défaut, le middleware de limitation de débit ASP.NET Core rejette
+    // avec 503 Service Unavailable ; on veut explicitement 429 Too Many
+    // Requests (contrat documenté sur AmorcageController.AmorcerEtablissement).
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddFixedWindowLimiter("amorcage", opt =>
+    {
+        opt.PermitLimit = limitationAmorcagePermitLimit;
+        opt.Window = TimeSpan.FromMinutes(limitationAmorcageFenetreMinutes);
+        opt.QueueLimit = 0;
+    });
+});
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -97,6 +116,7 @@ app.UseMiddleware<GestionnaireExceptionsGlobalMiddleware>();
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();

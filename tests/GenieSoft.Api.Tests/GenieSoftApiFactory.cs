@@ -27,6 +27,8 @@ public sealed class GenieSoftApiFactory : WebApplicationFactory<Program>, IAsync
         builder.UseSetting("Jwt:Emetteur", "GenieSoft.Api.Tests");
         builder.UseSetting("Jwt:Audience", "GenieSoft.Tests");
         builder.UseSetting("Amorcage:CleSecrete", CleAmorcageDeTest);
+        builder.UseSetting("LimitationDebit:Amorcage:PermitLimit", "1000");
+        builder.UseSetting("LimitationDebit:Amorcage:FenetreMinutes", "10");
 
         builder.ConfigureServices(services =>
         {
