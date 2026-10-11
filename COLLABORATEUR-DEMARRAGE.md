@@ -470,6 +470,13 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-11 18:58** (`58aa1d2`, branche `worktree-dashboard-controle`) —
+  Dashboard de contrôle, tâche 1 : rôle Postgres `dashboard_lecture`
+  (lecture seule, sans accès à la table `eleve`) et vue
+  `dashboard_nombre_eleves`, via une migration EF écrite à la main
+  (`AjoutRoleEtVueDashboardLecture`). Mot de passe de rôle encore en
+  placeholder, à changer avant production. 3 tests d'isolation
+  (`DashboardLectureRoleTests`). Pas de zone UI touchée.
 - **2026-10-11** (`808882c` puis correction après revue, branche
   `fix-horodatage-sync-ecrase-paiements`, base `integration/fusion-2026-09-22`
   @ `7bfbcf5`) — Bug signalé par l'utilisateur (Finances) : un paiement
