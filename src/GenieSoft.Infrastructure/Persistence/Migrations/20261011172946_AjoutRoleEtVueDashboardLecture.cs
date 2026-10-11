@@ -16,15 +16,17 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
             // seulement les 3 tables de métadonnées de synchro + une vue agrégée pour le
             // comptage d'élèves (jamais la table eleve elle-même).
             //
-            // ATTENTION : mot de passe PLACEHOLDER ci-dessous — DOIT être changé
-            // immédiatement après déploiement en production via :
-            //   ALTER ROLE dashboard_lecture WITH PASSWORD '<secret réel, jamais commité>';
+            // Le rôle est créé SANS droit de connexion (NOLOGIN) et sans mot de passe :
+            // il détient ses droits SELECT dès que cette migration tourne, mais ne peut
+            // RIEN atteindre tant qu'un opérateur n'exécute pas explicitement, en
+            // production, l'étape manuelle du guide de déploiement :
+            //   ALTER ROLE dashboard_lecture WITH LOGIN PASSWORD '<secret réel, jamais commité>';
             migrationBuilder.Sql(
                 """
                 DO $$
                 BEGIN
                     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dashboard_lecture') THEN
-                        CREATE ROLE dashboard_lecture WITH LOGIN PASSWORD 'a-changer-immediatement-en-production';
+                        CREATE ROLE dashboard_lecture WITH NOLOGIN;
                     END IF;
                 END $$;
                 """);
@@ -47,6 +49,7 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                        COUNT(*) FILTER (WHERE actif) AS nombre_actifs,
                        COUNT(*)                       AS nombre_total
                 FROM eleve
+                WHERE NOT est_supprime
                 GROUP BY etablissement_id;
                 """);
 

@@ -50,6 +50,28 @@ public class ServiceLectureDashboardTests
     }
 
     [Fact]
+    public async Task ObtenirEtablissementsAsync_exclut_un_etablissement_soft_supprime()
+    {
+        Guid etablissementId;
+        await using (var contexte = _fixture.CreerContexteSuperutilisateur())
+        {
+            var etablissement = new GenieSoft.Domain.Entities.Etablissement(
+                PaysConfiguration.IdNiger, "École supprimée service lecture", GenieSoft.Domain.Enums.Secteur.Public);
+            contexte.Etablissements.Add(etablissement);
+            await contexte.SaveChangesAsync();
+            etablissementId = etablissement.Id;
+
+            etablissement.MarquerSupprime(supprimePar: null, maintenant: DateTime.UtcNow);
+            await contexte.SaveChangesAsync();
+        }
+
+        var service = CreerService();
+        var resultats = await service.ObtenirEtablissementsAsync(CancellationToken.None);
+
+        Assert.DoesNotContain(resultats, e => e.EtablissementId == etablissementId);
+    }
+
+    [Fact]
     public async Task ObtenirAppareilsAsync_renvoie_les_appareils_dun_etablissement()
     {
         Guid etablissementId;

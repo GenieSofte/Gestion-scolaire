@@ -42,6 +42,31 @@ public sealed class BaseAvecSchemaGenieSoftFixture : IAsyncLifetime
         await _conteneur.StartAsync();
         await using var contexte = CreerContexteSuperutilisateur();
         await contexte.Database.MigrateAsync();
+
+        // La migration crée désormais le rôle en NOLOGIN (Fix D) — étape manuelle
+        // reproduite ici comme le ferait un vrai déploiement (voir le guide de
+        // déploiement dans RAPPORT.md/COLLABORATEUR-DEMARRAGE.md).
+        //
+        // ATTENTION / écart documenté vis-à-vis du correctif proposé : Postgres
+        // n'accepte PAS de paramètre bindé dans la clause PASSWORD de ALTER ROLE
+        // (Sconst dans sa grammaire, pas une expression) — confirmé en exécutant
+        // exactement le ExecuteSqlInterpolatedAsync suggéré, qui échoue avec
+        // "42601: syntax error at or near "$1"". On échappe donc le mot de passe
+        // via quote_literal() CÔTÉ POSTGRES (dans une vraie requête paramétrée,
+        // pas un Replace() manuel en C#) avant de l'interpoler dans l'ALTER ROLE.
+        await using var connexionEchappement = new NpgsqlConnection(ChaineConnexionSuperutilisateur);
+        await connexionEchappement.OpenAsync();
+        await using var commandeEchappement = new NpgsqlCommand("SELECT quote_literal(@mdp)", connexionEchappement);
+        commandeEchappement.Parameters.AddWithValue("mdp", MotDePasseRoleDashboardLecture);
+        var motDePasseLitteralEchappe = (string)(await commandeEchappement.ExecuteScalarAsync())!;
+
+        // motDePasseLitteralEchappe est déjà un littéral SQL sûr (produit par
+        // quote_literal() ci-dessus, pas la valeur brute) : l'avertissement EF1002
+        // ne s'applique pas ici, c'est précisément ce que quote_literal() garantit.
+#pragma warning disable EF1002
+        await contexte.Database.ExecuteSqlRawAsync(
+            $"ALTER ROLE dashboard_lecture WITH LOGIN PASSWORD {motDePasseLitteralEchappe}");
+#pragma warning restore EF1002
     }
 
     public GenieSoftDbContext CreerContexteSuperutilisateur()

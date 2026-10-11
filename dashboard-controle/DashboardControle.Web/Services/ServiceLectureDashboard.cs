@@ -31,9 +31,13 @@ public sealed class ServiceLectureDashboard
 {
     private readonly string _chaineConnexion;
 
-    public ServiceLectureDashboard(IConfiguration configuration) =>
-        _chaineConnexion = configuration["ConnexionLectureBaseDeDonnees"]
-            ?? throw new InvalidOperationException("ConnexionLectureBaseDeDonnees manquant dans la configuration.");
+    public ServiceLectureDashboard(IConfiguration configuration)
+    {
+        var chaine = configuration["ConnexionLectureBaseDeDonnees"];
+        _chaineConnexion = string.IsNullOrWhiteSpace(chaine)
+            ? throw new InvalidOperationException("ConnexionLectureBaseDeDonnees manquant dans la configuration.")
+            : chaine;
+    }
 
     public async Task<IReadOnlyList<EtablissementLecture>> ObtenirEtablissementsAsync(CancellationToken ct)
     {
@@ -45,6 +49,7 @@ public sealed class ServiceLectureDashboard
                    COALESCE(n.nombre_actifs, 0), COALESCE(n.nombre_total, 0)
             FROM etablissement e
             LEFT JOIN dashboard_nombre_eleves n ON n.etablissement_id = e.etablissement_id
+            WHERE NOT e.est_supprime
             ORDER BY e.nom
             """, connexion);
         await using var lecteur = await commande.ExecuteReaderAsync(ct);
@@ -64,7 +69,7 @@ public sealed class ServiceLectureDashboard
         await using var connexion = new NpgsqlConnection(_chaineConnexion);
         await connexion.OpenAsync(ct);
         await using var commande = new NpgsqlCommand(
-            "SELECT appareil_id, nom_appareil, type_appareil, derniere_sync FROM appareil WHERE etablissement_id = @id ORDER BY nom_appareil",
+            "SELECT appareil_id, nom_appareil, type_appareil, derniere_sync FROM appareil WHERE etablissement_id = @id AND NOT est_supprime ORDER BY nom_appareil",
             connexion);
         commande.Parameters.AddWithValue("id", etablissementId);
         await using var lecteur = await commande.ExecuteReaderAsync(ct);
@@ -87,7 +92,7 @@ public sealed class ServiceLectureDashboard
             """
             SELECT appareil_id, debut_sync, fin_sync, statut, enregistrements_pousses, enregistrements_tires
             FROM journal_synchronisation
-            WHERE etablissement_id = @id
+            WHERE etablissement_id = @id AND NOT est_supprime
             ORDER BY debut_sync DESC
             LIMIT 50
             """, connexion);
