@@ -470,6 +470,54 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-11 23:26** (`f68a4fa`, `4982c11`, `e9b5932`, `e3b3b6e`, `dd1a858`,
+  branche `worktree-dashboard-controle`) — Vague de correctifs unique suite à
+  une revue finale de l'ensemble de la branche (après que les 6 tâches du plan
+  aient chacune déjà passé leur propre revue scoped-tâche) : 6 "Important" +
+  plusieurs "Mineur" triés, 6 corrigés dans cette vague (Fix A-F), 3 explicitement
+  reportés (grants colonne, `REVOKE CREATE ON SCHEMA public FROM PUBLIC`
+  global, tests additionnels au-delà de ce qui est spécifié).
+  - `f68a4fa` (Fix A + D + F1) : la vue `dashboard_nombre_eleves` et les 3
+    requêtes brutes de `ServiceLectureDashboard` ne filtraient pas
+    `est_supprime` — un élève soft-supprimé était compté comme actif/facturable
+    ; un établissement/appareil soft-supprimé restait visible. Le rôle
+    `dashboard_lecture` est désormais créé en **NOLOGIN, sans mot de passe**
+    (au lieu d'un mot de passe placeholder committé en clair) — une étape
+    manuelle (`ALTER ROLE ... LOGIN`) devient strictement nécessaire pour qu'il
+    puisse même se connecter. Écart documenté : Postgres rejette un paramètre
+    bindé dans la clause `PASSWORD` de `ALTER ROLE` (confirmé par une vraie
+    erreur `42601`) — les fixtures de test utilisent `quote_literal()` côté
+    Postgres plutôt qu'un échappement manuel en C#. `ServiceLectureDashboard`
+    constructeur : `IsNullOrWhiteSpace` remplace un `??` qui ne déclenchait
+    jamais sur la config réelle (`""`, pas `null`).
+  - `4982c11` (Fix B) : limite de débit d'amorçage partitionnée par IP
+    (`AddPolicy`/`RateLimitPartition`) au lieu d'un `AddFixedWindowLimiter`
+    global qui pouvait bloquer l'opérateur légitime à cause d'une seule IP
+    attaquante ; log d'alerte ajouté sur le chemin clé-invalide (adresse IP
+    seulement, jamais la clé tentée).
+  - `e9b5932` (Fix C + F3) : limite de débit (10/min, même schéma partitionné)
+    sur `/Connexion` elle-même (aucune protection brute-force n'existait) ;
+    cookie d'authentification durci (`SecurePolicy.Always`, `SameSite.Strict`)
+    + `UseHsts()` hors Development.
+  - `e3b3b6e` (Fix F2) : `NouvelEtablissementModel.OnPostAsync` catchait
+    uniquement `HttpRequestException` — timeout ou JSON malformé remontaient en
+    500 brut ; second catch générique ajouté.
+  - `dd1a858` (Fix E, doc seule) : guide de déploiement étendu de 3 à 9 étapes
+    (rotation de clé des deux côtés, HTTPS/TLS obligatoires, allowlist IP,
+    jamais `Development` en prod, Postgres 15+, clarification que
+    l'alerting email n'existe pas encore — V1.1).
+
+  Tests (chacun lancé une seule fois après le vert, comme d'habitude) :
+  `DashboardLectureRoleTests` 4/4, `ServiceLectureDashboardTests` +
+  `ServiceRelaisAmorcageTests` 4/4, `AmorcageLimitationDebitTests` +
+  `AuthControllerTests` 4/4 (aucune régression du partitionnement par IP),
+  `ConnexionTests` 3/3 (aucune régression du cookie `SecurePolicy.Always`
+  contre `WebApplicationFactory`). Rapport complet :
+  `.superpowers/sdd/2026-10-11-dashboard-controle/fix-wave-final-review-report.md`.
+  Le conteneur Postgres de dev partagé (`geniesoft-postgres-dev`) n'a
+  volontairement PAS été retouché — sa vue `dashboard_nombre_eleves` déjà
+  appliquée reste désynchronisée de la migration (coût documenté, accepté par
+  le contrôleur, d'avoir corrigé une migration pas encore fusionnée).
 - **2026-10-11 22:55** (commits `58aa1d2`..`b6923d4` et cette entrée, branche `worktree-dashboard-controle`) —
   Nouveau sous-projet séparé `dashboard-controle/` (hors de `GenieSoft.slnx`, hébergement prévu sur un
   compte/réseau différent de l'API) : dashboard de monitoring (établissements,
