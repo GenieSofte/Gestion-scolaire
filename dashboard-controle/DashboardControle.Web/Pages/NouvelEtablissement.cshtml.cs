@@ -61,6 +61,10 @@ public sealed class NouvelEtablissementModel : PageModel
         {
             MessageErreur = $"Échec de la création : {ex.Message}";
         }
+        catch (Exception ex) when (ex is TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            MessageErreur = "Échec de la création : réponse inattendue de l'API d'amorçage.";
+        }
 
         return Page();
     }
