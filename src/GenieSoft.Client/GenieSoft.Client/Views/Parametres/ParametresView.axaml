@@ -403,19 +403,26 @@
                                    Converter="{StaticResource RessourceEnMargeHaute}"
                                    ConverterParameter="Space2" />
                         </WrapPanel.Margin>
-                        <CheckBox IsChecked="{Binding CyclePrescolaireActif}" IsEnabled="{Binding !CyclePrescolaireActif}"
+                        <!-- IsChecked en Mode=OneWay (RAPPORT.md, bug signalé 2026-10-12) : en TwoWay
+                             (défaut Avalonia), ToggleButton.OnClick() pose IsChecked (donc la propriété
+                             liée) à true AVANT d'exécuter Command — la garde "si déjà actif, ne rien
+                             faire" côté ViewModel voyait alors un état déjà "actif" dès le premier clic
+                             et n'appelait jamais le repository. Ces propriétés ne doivent être posées à
+                             true QUE par le ViewModel lui-même, après confirmation réelle (voir
+                             ActiverCycleAsync) — jamais directement par la case elle-même. -->
+                        <CheckBox IsChecked="{Binding CyclePrescolaireActif, Mode=OneWay}" IsEnabled="{Binding !CyclePrescolaireActif}"
                                   Command="{Binding ActiverCyclePrescolaireCommand}">
                           <TextBlock Classes="small" Text="Jardin d'enfants" />
                         </CheckBox>
-                        <CheckBox IsChecked="{Binding CyclePrimaireActif}" IsEnabled="{Binding !CyclePrimaireActif}"
+                        <CheckBox IsChecked="{Binding CyclePrimaireActif, Mode=OneWay}" IsEnabled="{Binding !CyclePrimaireActif}"
                                   Command="{Binding ActiverCyclePrimaireCommand}">
                           <TextBlock Classes="small" Text="Primaire" />
                         </CheckBox>
-                        <CheckBox IsChecked="{Binding CycleCollegeActif}" IsEnabled="{Binding !CycleCollegeActif}"
+                        <CheckBox IsChecked="{Binding CycleCollegeActif, Mode=OneWay}" IsEnabled="{Binding !CycleCollegeActif}"
                                   Command="{Binding ActiverCycleCollegeCommand}">
                           <TextBlock Classes="small" Text="Collège" />
                         </CheckBox>
-                        <CheckBox IsChecked="{Binding CycleLyceeActif}" IsEnabled="{Binding !CycleLyceeActif}"
+                        <CheckBox IsChecked="{Binding CycleLyceeActif, Mode=OneWay}" IsEnabled="{Binding !CycleLyceeActif}"
                                   Command="{Binding ActiverCycleLyceeCommand}">
                           <TextBlock Classes="small" Text="Lycée" />
                         </CheckBox>
@@ -444,11 +451,13 @@
                                    Converter="{StaticResource RessourceEnMargeHaute}"
                                    ConverterParameter="Space2" />
                         </WrapPanel.Margin>
-                        <CheckBox IsChecked="{Binding TypeGeneralActif}" IsEnabled="{Binding !TypeGeneralActif}"
+                        <!-- IsChecked en Mode=OneWay : même correctif et même raison que les cases de
+                             cycles juste au-dessus (RAPPORT.md, bug signalé 2026-10-12). -->
+                        <CheckBox IsChecked="{Binding TypeGeneralActif, Mode=OneWay}" IsEnabled="{Binding !TypeGeneralActif}"
                                   Command="{Binding ActiverTypeGeneralCommand}">
                           <TextBlock Classes="small" Text="Général" />
                         </CheckBox>
-                        <CheckBox IsChecked="{Binding TypeProfessionnelActif}" IsEnabled="{Binding !TypeProfessionnelActif}"
+                        <CheckBox IsChecked="{Binding TypeProfessionnelActif, Mode=OneWay}" IsEnabled="{Binding !TypeProfessionnelActif}"
                                   Command="{Binding ActiverTypeProfessionnelCommand}">
                           <TextBlock Classes="small" Text="Professionnel" />
                         </CheckBox>
