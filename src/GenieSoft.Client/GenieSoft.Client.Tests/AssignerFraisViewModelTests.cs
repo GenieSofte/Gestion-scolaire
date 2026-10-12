@@ -83,6 +83,8 @@ public class AssignerFraisViewModelTests
             DernierEcheancier = requete;
             return Task.FromResult(Guid.NewGuid());
         }
+
+        public Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
     /// <summary>RAPPORT.md §74 : résout un montant suggéré pour la suggestion automatique

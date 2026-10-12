@@ -71,6 +71,7 @@ public class PortailParentViewModelTests
     {
         public Task<IReadOnlyList<EcheancierApiDto>> ObtenirEcheanciersAsync(CancellationToken ct) => Task.FromResult(valeurs);
         public Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
+        public Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
     }
 
     private sealed class FauxPaiements(IReadOnlyList<PaiementApiDto> valeurs) : IPaiementRepository

@@ -17,6 +17,9 @@ public class CreerEcheancierHandlerTests
         var typesFrais = new Mock<ITypeFraisRepository>();
         var periodesFrais = new Mock<IPeriodeFraisRepository>();
         var uow = new Mock<IUnitOfWork>();
+        // Par défaut, aucun échéancier existant — chaque test du doublon (ci-dessous) surcharge
+        // explicitement ce setup pour simuler une combinaison élève × type × période déjà prise.
+        echeanciers.Setup(r => r.ObtenirTousAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         var handler = new CreerEcheancierHandler(echeanciers.Object, eleves.Object, typesFrais.Object, periodesFrais.Object, uow.Object);
         return (echeanciers, eleves, typesFrais, periodesFrais, uow, handler);
     }
@@ -111,6 +114,67 @@ public class CreerEcheancierHandlerTests
 
         echeanciers.Verify(r => r.Ajouter(It.Is<Echeancier>(e =>
             e.Id == id && e.MontantTotal == 50000m && e.MontantReduction == 10000m && e.MotifReduction == "Bourse au mérite" && e.Solde == 40000m)), Times.Once);
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>Bug réel signalé le 2026-10-12 : rien n'empêchait d'assigner le même type de frais
+    /// pour la même période à un élève plusieurs fois, chaque échéancier restant payable
+    /// indépendamment jusqu'à son propre montant — dépassant ainsi silencieusement le tarif défini
+    /// par la grille pour cette période. Désormais refusé ; "Modifier" (ModifierEcheancierHandler)
+    /// est le chemin prévu pour corriger un échéancier existant non payé.</summary>
+    [Fact]
+    public async Task Handle_refuse_un_2e_echeancier_pour_le_meme_eleve_type_et_periode()
+    {
+        var (echeanciers, eleves, typesFrais, periodesFrais, _, handler) = CreerHandler();
+        var etablissementId = Guid.NewGuid();
+        var eleveId = Guid.NewGuid();
+        var typeFraisId = Guid.NewGuid();
+        var periodeFraisId = Guid.NewGuid();
+
+        eleves.Setup(e => e.ObtenirParIdAsync(eleveId, etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Eleve(etablissementId, "MAT-005", "Rabi", "Sani", new DateTime(2012, 1, 1, 0, 0, 0, DateTimeKind.Utc), Guid.NewGuid()));
+        typesFrais.Setup(t => t.ObtenirParIdAsync(typeFraisId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TypeFrais("Scolarité", null, true, true, null, true, null));
+        periodesFrais.Setup(p => p.ObtenirParIdAsync(periodeFraisId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PeriodeFrais("TRIMESTRE_1", "Trimestre 1", true, null));
+
+        var existant = new Echeancier(etablissementId, eleveId, typeFraisId, periodeFraisId, 30000m, null);
+        echeanciers.Setup(r => r.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync([existant]);
+
+        var commande = new CreerEcheancierCommand(etablissementId, eleveId, typeFraisId, periodeFraisId, 20000m, null);
+
+        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(commande, CancellationToken.None));
+        echeanciers.Verify(r => r.Ajouter(It.IsAny<Echeancier>()), Times.Never);
+    }
+
+    /// <summary>Contrôle que le refus ci-dessus cible bien la combinaison précise, pas tout
+    /// échéancier existant de l'élève : une période différente pour le même élève × type reste
+    /// autorisée (ex. Trimestre 2 après Trimestre 1).</summary>
+    [Fact]
+    public async Task Handle_autorise_le_meme_eleve_et_type_pour_une_periode_differente()
+    {
+        var (echeanciers, eleves, typesFrais, periodesFrais, uow, handler) = CreerHandler();
+        var etablissementId = Guid.NewGuid();
+        var eleveId = Guid.NewGuid();
+        var typeFraisId = Guid.NewGuid();
+        var periodeFraisExistante = Guid.NewGuid();
+        var periodeFraisNouvelle = Guid.NewGuid();
+
+        eleves.Setup(e => e.ObtenirParIdAsync(eleveId, etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Eleve(etablissementId, "MAT-006", "Oumar", "Ibrahim", new DateTime(2012, 1, 1, 0, 0, 0, DateTimeKind.Utc), Guid.NewGuid()));
+        typesFrais.Setup(t => t.ObtenirParIdAsync(typeFraisId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TypeFrais("Scolarité", null, true, true, null, true, null));
+        periodesFrais.Setup(p => p.ObtenirParIdAsync(periodeFraisNouvelle, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PeriodeFrais("TRIMESTRE_2", "Trimestre 2", true, null));
+
+        var existant = new Echeancier(etablissementId, eleveId, typeFraisId, periodeFraisExistante, 30000m, null);
+        echeanciers.Setup(r => r.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync([existant]);
+
+        var commande = new CreerEcheancierCommand(etablissementId, eleveId, typeFraisId, periodeFraisNouvelle, 20000m, null);
+        var id = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.NotEqual(Guid.Empty, id);
+        echeanciers.Verify(r => r.Ajouter(It.IsAny<Echeancier>()), Times.Once);
         uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 }

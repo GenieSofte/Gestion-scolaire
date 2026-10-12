@@ -101,6 +101,9 @@ public class ElevesFicheViewModelTests
 
         public Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct)
             => throw new NotSupportedException("Non utilisé par ce test.");
+
+        public Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
     private sealed class FakePaiementRepository : IPaiementRepository

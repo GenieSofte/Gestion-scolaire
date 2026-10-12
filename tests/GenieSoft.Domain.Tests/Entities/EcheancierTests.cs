@@ -182,4 +182,56 @@ public class EcheancierTests
         Assert.Equal(15000m, echeancier.Solde);
         Assert.Equal(StatutEcheancier.Actif, echeancier.Statut);
     }
+
+    /// <summary>Bug réel signalé le 2026-10-12 : la seule façon de corriger un échéancier mal
+    /// saisi était d'en créer un second, dépassant silencieusement le tarif de la grille pour
+    /// cette période (désormais refusé par CreerEcheancierHandler/ServiceEcheanciersLocal) —
+    /// "normalement il faut qu'on puisse modifier l'échéancier si un paiement n'a pas été
+    /// effectué même une seule fois" (demande explicite de l'utilisateur).</summary>
+    [Fact]
+    public void Modifier_change_le_montant_et_recalcule_le_solde_dun_echeancier_jamais_paye()
+    {
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        var nouvelleEcheance = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        echeancier.Modifier(70000m, nouvelleEcheance, 0m, null, DateTime.UtcNow);
+
+        Assert.Equal(70000m, echeancier.MontantTotal);
+        Assert.Equal(nouvelleEcheance, echeancier.Echeance);
+        Assert.Equal(70000m, echeancier.Solde);
+        Assert.Equal(StatutEcheancier.Actif, echeancier.Statut);
+    }
+
+    [Fact]
+    public void Modifier_refuse_dechanger_quoi_que_ce_soit_des_quun_paiement_meme_partiel_a_ete_enregistre()
+    {
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+        echeancier.AppliquerPaiement(1m, DateTime.UtcNow);
+
+        Assert.Throws<DomainException>(() => echeancier.Modifier(60000m, null, 0m, null, DateTime.UtcNow));
+        Assert.Equal(50000m, echeancier.MontantTotal);
+    }
+
+    [Fact]
+    public void Modifier_applique_la_reduction_au_nouveau_solde_et_trim_le_motif()
+    {
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+
+        echeancier.Modifier(50000m, null, 10000m, "  Bourse au mérite  ", DateTime.UtcNow);
+
+        Assert.Equal(10000m, echeancier.MontantReduction);
+        Assert.Equal("Bourse au mérite", echeancier.MotifReduction);
+        Assert.Equal(40000m, echeancier.Solde);
+    }
+
+    [Fact]
+    public void Modifier_refuse_les_memes_bornes_que_le_constructeur()
+    {
+        var echeancier = new Echeancier(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000m, null);
+
+        Assert.Throws<DomainException>(() => echeancier.Modifier(0m, null, 0m, null, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => echeancier.Modifier(10_000_000_000m, null, 0m, null, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => echeancier.Modifier(50000m, null, 10000m, null, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => echeancier.Modifier(50000m, null, 50001m, "Motif", DateTime.UtcNow));
+    }
 }

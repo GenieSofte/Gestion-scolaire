@@ -4649,6 +4649,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = new Guid("00000000-0000-0000-0003-000000000163"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "echeancier"
+                        },
+                        new
+                        {
                             Id = new Guid("00000000-0000-0000-0003-000000000091"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -7125,6 +7134,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = new Guid("00000000-0000-0000-0004-000000000163"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000163"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("00000000-0000-0000-0004-000000010001"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             EstSupprime = false,
@@ -7949,6 +7967,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000147"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030029"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000163"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000004")
                         },
                         new

@@ -14,8 +14,15 @@ namespace GenieSoft.Client.ViewModels.Modals;
 
 /// <summary>Une option du sélecteur d'échéancier de la modale "Enregistrer
 /// un paiement" — habille EcheancierApiDto d'un libellé lisible (type de
-/// frais + période + solde), résolu depuis les listes déjà chargées.</summary>
-public sealed record EcheancierOptionLigne(Guid EcheancierId, string Libelle, decimal Solde);
+/// frais + période + solde), résolu depuis les listes déjà chargées.
+/// <see cref="EstModifiable"/> (2026-10-12) : distinct de Solde {'>'} 0 (qui
+/// n'exclut qu'un échéancier déjà entièrement réglé) — "Modifier" exige
+/// qu'AUCUN paiement n'ait jamais été enregistré, même partiel, même
+/// raisonnement qu'Echeancier.Modifier côté domaine.</summary>
+public sealed record EcheancierOptionLigne(Guid EcheancierId, string Libelle, decimal Solde, EcheancierApiDto Echeancier)
+{
+    public bool EstModifiable => Echeancier.MontantPaye == 0m;
+}
 
 /// <summary>
 /// Modale "Enregistrer un paiement" (2026-09-20) — remplace #modal-paiement
@@ -55,11 +62,12 @@ public sealed record EcheancierOptionLigne(Guid EcheancierId, string Libelle, de
 public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bool>
 {
     private readonly bool _eleveVerrouille;
-    private readonly IReadOnlyList<EcheancierApiDto> _tousLesEcheanciers;
+    private IReadOnlyList<EcheancierApiDto> _tousLesEcheanciers;
     private readonly IReadOnlyDictionary<Guid, string> _nomsTypeFrais;
     private readonly IReadOnlyDictionary<Guid, string> _libellesPeriodeFrais;
     private readonly IModePaiementRepository _serviceModesPaiement;
     private readonly IPaiementRepository _servicePaiements;
+    private readonly IEcheancierRepository _serviceEcheanciers;
 
     public IReadOnlyList<EleveApiDto> ElevesDisponibles { get; }
 
@@ -75,6 +83,7 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
     public ObservableCollection<EcheancierOptionLigne> EcheanciersDisponibles { get; } = [];
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ModifierEcheancierCommand))]
     public partial EcheancierOptionLigne? EcheancierSelectionne { get; set; }
 
     [ObservableProperty]
@@ -107,10 +116,12 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(EnregistrerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ModifierEcheancierCommand))]
     public partial bool EstEnCoursAjoutMode { get; set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(EnregistrerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ModifierEcheancierCommand))]
     public partial bool EstEnCoursArchiverMode { get; set; }
 
     [ObservableProperty]
@@ -145,6 +156,7 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(EnregistrerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ModifierEcheancierCommand))]
     public partial bool EstEnCours { get; set; }
 
     [ObservableProperty]
@@ -155,7 +167,8 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
         IReadOnlyList<EcheancierApiDto> tousLesEcheanciers,
         IReadOnlyDictionary<Guid, string> nomsTypeFrais, IReadOnlyDictionary<Guid, string> libellesPeriodeFrais,
         IReadOnlyList<ModePaiementApiDto> modesPaiement,
-        IModePaiementRepository serviceModesPaiement, IPaiementRepository servicePaiements)
+        IModePaiementRepository serviceModesPaiement, IPaiementRepository servicePaiements,
+        IEcheancierRepository serviceEcheanciers)
     {
         _eleveVerrouille = eleveInitial is not null;
         _tousLesEcheanciers = tousLesEcheanciers;
@@ -163,6 +176,7 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
         _libellesPeriodeFrais = libellesPeriodeFrais;
         _serviceModesPaiement = serviceModesPaiement;
         _servicePaiements = servicePaiements;
+        _serviceEcheanciers = serviceEcheanciers;
 
         ElevesDisponibles = elevesDisponibles;
         ModesDisponibles = new ObservableCollection<ModePaiementApiDto>(modesPaiement.Where(m => !m.EstArchive));
@@ -196,7 +210,10 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
             : string.Empty;
     }
 
-    private void RafraichirEcheanciers()
+    /// <summary><paramref name="conserverId"/> (2026-10-12, ajout de "Modifier") : après une
+    /// modification réussie, réaffiche la sélection sur le MÊME échéancier (libellé/solde à jour)
+    /// plutôt que de revenir silencieusement au premier de la liste.</summary>
+    private void RafraichirEcheanciers(Guid? conserverId = null)
     {
         EcheanciersDisponibles.Clear();
         if (EleveSelectionne is not null)
@@ -205,11 +222,13 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
             {
                 var typeNom = _nomsTypeFrais.GetValueOrDefault(echeancier.TypeFraisId, "Frais");
                 var periodeLibelle = _libellesPeriodeFrais.GetValueOrDefault(echeancier.PeriodeFraisId, "—");
-                EcheanciersDisponibles.Add(new EcheancierOptionLigne(echeancier.Id, $"{typeNom} — {periodeLibelle} — Solde {FormaterFcfa(echeancier.Solde)} FCFA", echeancier.Solde));
+                EcheanciersDisponibles.Add(new EcheancierOptionLigne(echeancier.Id, $"{typeNom} — {periodeLibelle} — Solde {FormaterFcfa(echeancier.Solde)} FCFA", echeancier.Solde, echeancier));
             }
         }
 
-        EcheancierSelectionne = EcheanciersDisponibles.FirstOrDefault();
+        EcheancierSelectionne = conserverId is { } id
+            ? EcheanciersDisponibles.FirstOrDefault(e => e.EcheancierId == id) ?? EcheanciersDisponibles.FirstOrDefault()
+            : EcheanciersDisponibles.FirstOrDefault();
         OnPropertyChanged(nameof(AucunEcheancier));
     }
 
@@ -312,7 +331,132 @@ public sealed partial class EnregistrerPaiementViewModel : ModalViewModelBase<bo
         }
     }
 
-    private bool PeutEnregistrer => !EstEnCours && !EstEnCoursAjoutMode && !EstEnCoursArchiverMode;
+    /// <summary>"Modifier" d'un échéancier sélectionné jamais payé (2026-10-12) — corrige le bug
+    /// réel signalé où la seule façon de corriger un montant mal saisi était d'assigner un nouvel
+    /// échéancier en plus de l'existant, dépassant silencieusement le tarif de la grille pour
+    /// cette période (désormais refusé, voir CreerEcheancierHandler/ServiceEcheanciersLocal).
+    /// INLINE, PAS une deuxième modale (même raisonnement qu'ArchiverMode ci-dessus) :
+    /// ServiceModal n'autorise qu'une seule modale active à la fois (voir sa remarque de tête) —
+    /// cette modale EST déjà la modale active ; ouvrir une sous-modale pendant qu'elle attend sa
+    /// propre fermeture lèverait systématiquement InvalidOperationException ("Une modal est déjà
+    /// active"), exactement le piège déjà documenté et corrigé pour la confirmation d'archivage.</summary>
+    [ObservableProperty]
+    public partial bool DemandeModificationEcheancier { get; set; }
+
+    [ObservableProperty]
+    public partial decimal? MontantModification { get; set; }
+
+    [ObservableProperty]
+    public partial string? ErreurMontantModification { get; set; }
+
+    [ObservableProperty]
+    public partial DateTimeOffset? EcheanceModification { get; set; }
+
+    [ObservableProperty]
+    public partial bool AppliquerReductionModification { get; set; }
+
+    partial void OnAppliquerReductionModificationChanged(bool value)
+    {
+        if (!value)
+        {
+            MontantReductionModification = null;
+            MotifReductionModification = string.Empty;
+            ErreurReductionModification = null;
+        }
+    }
+
+    [ObservableProperty]
+    public partial decimal? MontantReductionModification { get; set; }
+
+    [ObservableProperty]
+    public partial string MotifReductionModification { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? ErreurReductionModification { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(EnregistrerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ModifierEcheancierCommand))]
+    public partial bool EstEnCoursModification { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageErreurModification { get; set; }
+
+    private bool PeutModifierEcheancier => EcheancierSelectionne is { EstModifiable: true } && !EstEnCours && !EstEnCoursAjoutMode && !EstEnCoursArchiverMode && !EstEnCoursModification;
+
+    [RelayCommand(CanExecute = nameof(PeutModifierEcheancier))]
+    private void ModifierEcheancier()
+    {
+        if (EcheancierSelectionne is not { } selection) return;
+
+        MontantModification = selection.Echeancier.MontantTotal;
+        EcheanceModification = selection.Echeancier.Echeance;
+        AppliquerReductionModification = selection.Echeancier.MontantReduction > 0;
+        MontantReductionModification = selection.Echeancier.MontantReduction > 0 ? selection.Echeancier.MontantReduction : null;
+        MotifReductionModification = selection.Echeancier.MotifReduction ?? string.Empty;
+        ErreurMontantModification = null;
+        ErreurReductionModification = null;
+        MessageErreurModification = null;
+        DemandeModificationEcheancier = true;
+    }
+
+    [RelayCommand]
+    private void AnnulerModificationEcheancier() => DemandeModificationEcheancier = false;
+
+    [RelayCommand]
+    private async Task ConfirmerModificationEcheancierAsync()
+    {
+        if (EcheancierSelectionne is not { } selection) return;
+
+        ErreurMontantModification = MontantModification is null or <= 0 ? "Le montant doit être strictement positif."
+            : MontantModification > 9_999_999_999.99m ? "Le montant total ne peut pas dépasser 9 999 999 999,99."
+            : null;
+
+        ErreurReductionModification = !AppliquerReductionModification ? null
+            : MontantReductionModification is null or <= 0 ? "Le montant de la réduction doit être strictement positif."
+            : ErreurMontantModification is null && MontantReductionModification > MontantModification ? "La réduction ne peut pas dépasser le montant total."
+            : string.IsNullOrWhiteSpace(MotifReductionModification) ? "Le motif de la réduction est obligatoire."
+            : MotifReductionModification.Trim().Length > 250 ? "Le motif de la réduction ne peut pas dépasser 250 caractères."
+            : null;
+
+        if (ErreurMontantModification is not null || ErreurReductionModification is not null)
+            return;
+
+        EstEnCoursModification = true;
+        MessageErreurModification = null;
+        try
+        {
+            await _serviceEcheanciers.ModifierEcheancierAsync(
+                selection.EcheancierId,
+                new ModifierEcheancierApiRequest(
+                    MontantModification!.Value, EcheanceModification?.DateTime,
+                    AppliquerReductionModification ? MontantReductionModification!.Value : 0m,
+                    AppliquerReductionModification ? MotifReductionModification.Trim() : null),
+                CancellationToken.None);
+
+            _tousLesEcheanciers = await _serviceEcheanciers.ObtenirEcheanciersAsync(CancellationToken.None);
+            RafraichirEcheanciers(selection.EcheancierId);
+            DemandeModificationEcheancier = false;
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            MessageErreurModification = ex.Message;
+        }
+        catch (DomainException ex)
+        {
+            MessageErreurModification = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            MessageErreurModification = TraducteurErreurs.VersMessageHumain(ex);
+        }
+        finally
+        {
+            EstEnCoursModification = false;
+        }
+    }
+
+    private bool PeutEnregistrer => !EstEnCours && !EstEnCoursAjoutMode && !EstEnCoursArchiverMode && !EstEnCoursModification;
 
     [RelayCommand(CanExecute = nameof(PeutEnregistrer))]
     private async Task EnregistrerAsync()

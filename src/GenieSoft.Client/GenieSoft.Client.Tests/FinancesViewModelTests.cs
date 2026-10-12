@@ -106,6 +106,7 @@ public class FinancesViewModelTests
         public Task<IReadOnlyList<EcheancierApiDto>> ObtenirEcheanciersAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<EcheancierApiDto>>(Echeanciers.ToList());
         public Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakePaiementRepository : IPaiementRepository

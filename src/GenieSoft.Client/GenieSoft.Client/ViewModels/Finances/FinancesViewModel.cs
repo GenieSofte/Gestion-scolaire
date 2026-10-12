@@ -720,7 +720,7 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
 
         var vm = new EnregistrerPaiementViewModel(
             eleveInitial, _eleves, _echeanciers, nomsTypeFrais, libellesPeriodeFrais, _modesPaiement,
-            _serviceModesPaiement, _servicePaiements);
+            _serviceModesPaiement, _servicePaiements, _serviceEcheanciers);
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
         // Recharge depuis le dépôt plutôt que de reprendre vm.ModesDisponibles (2026-10-07, audit
         // dédié) : cette collection n'expose plus que les modes NON archivés (picker de la
