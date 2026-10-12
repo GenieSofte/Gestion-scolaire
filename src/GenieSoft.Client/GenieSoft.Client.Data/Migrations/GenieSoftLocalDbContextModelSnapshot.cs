@@ -339,13 +339,26 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("date_creation");
 
+                    b.Property<DateTime?>("DateDebutAttente")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_debut_attente");
+
                     b.Property<DateTime?>("DateModification")
                         .HasColumnType("TEXT")
                         .HasColumnName("date_modification");
 
+                    b.Property<DateTime?>("DateValidation")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_validation");
+
                     b.Property<DateTime?>("DerniereSync")
                         .HasColumnType("TEXT")
                         .HasColumnName("derniere_sync");
+
+                    b.Property<string>("EmpreinteMaterielle")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("empreinte_materielle");
 
                     b.Property<bool>("EstSupprime")
                         .ValueGeneratedOnAdd()
@@ -369,6 +382,14 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("TEXT")
                         .HasColumnName("nom_appareil");
+
+                    b.Property<string>("StatutLicence")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("EnAttente")
+                        .HasColumnName("statut_licence");
 
                     b.Property<DateTime?>("SupprimeLe")
                         .HasColumnType("TEXT")
@@ -1758,6 +1779,10 @@ namespace GenieSoft.Client.Data.Migrations
                     b.Property<string>("LogoUrl")
                         .HasColumnType("TEXT")
                         .HasColumnName("logo_url");
+
+                    b.Property<int?>("MaxAppareils")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("max_appareils");
 
                     b.Property<string>("Nom")
                         .IsRequired()
