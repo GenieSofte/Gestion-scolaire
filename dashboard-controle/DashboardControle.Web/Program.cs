@@ -1,5 +1,6 @@
 using DashboardControle.Web.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using System.Threading.RateLimiting;
 
@@ -53,6 +54,21 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddRazorPages();
 
 var app = builder.Build();
+
+// Render (et tout hébergement PaaS équivalent) termine le TLS sur son propre proxy
+// avant d'atteindre ce conteneur : sans ça, RemoteIpAddress/le schéma vus par l'app
+// seraient ceux du proxy pour TOUTES les requêtes — le partitionnement par IP du
+// limiteur de débit sur /Connexion redeviendrait global (voir RAPPORT.md §84, point
+// 10) et UseHttpsRedirection/UseHsts risqueraient une boucle de redirection. Vidées
+// (KnownNetworks/KnownProxies) car ce conteneur n'est jamais atteignable autrement
+// que par le proxy de l'hébergeur — il n'y a pas de second saut à distinguer ici.
+var optionsEntetesTransferees = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+};
+optionsEntetesTransferees.KnownNetworks.Clear();
+optionsEntetesTransferees.KnownProxies.Clear();
+app.UseForwardedHeaders(optionsEntetesTransferees);
 
 if (!app.Environment.IsDevelopment())
 {
