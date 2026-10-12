@@ -21,13 +21,22 @@ public sealed class CreerAppareilHandler : IRequestHandler<CreerAppareilCommand,
         // seulement à la première fois), pour s'auto-réparer si son état local "déjà enregistré"
         // a été perdu (réinstallation, fichier local supprimé...). Un second appel avec le même
         // AppareilId ne doit jamais échouer ni dupliquer la ligne.
+        var maintenant = DateTime.UtcNow;
+
         var existant = await _appareils.ObtenirParIdAsync(request.AppareilId, request.EtablissementId, ct);
         if (existant is not null)
         {
+            var empreinteAvant = existant.EmpreinteMaterielle;
+            existant.EnregistrerContact(request.EmpreinteMaterielle ?? string.Empty, maintenant);
+            if (existant.EmpreinteMaterielle != empreinteAvant)
+            {
+                await _uow.EnregistrerAsync(ct);
+            }
             return existant.Id;
         }
 
         var appareil = new Appareil(request.AppareilId, request.EtablissementId, request.NomAppareil, request.TypeAppareil);
+        appareil.EnregistrerContact(request.EmpreinteMaterielle ?? string.Empty, maintenant);
 
         _appareils.Ajouter(appareil);
         await _uow.EnregistrerAsync(ct);
