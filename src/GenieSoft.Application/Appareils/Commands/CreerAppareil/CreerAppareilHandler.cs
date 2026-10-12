@@ -17,7 +17,17 @@ public sealed class CreerAppareilHandler : IRequestHandler<CreerAppareilCommand,
 
     public async Task<Guid> Handle(CreerAppareilCommand request, CancellationToken ct)
     {
-        var appareil = new Appareil(request.EtablissementId, request.NomAppareil, request.TypeAppareil);
+        // Idempotent : le client appelle cet endpoint à chaque cycle de synchronisation (jamais
+        // seulement à la première fois), pour s'auto-réparer si son état local "déjà enregistré"
+        // a été perdu (réinstallation, fichier local supprimé...). Un second appel avec le même
+        // AppareilId ne doit jamais échouer ni dupliquer la ligne.
+        var existant = await _appareils.ObtenirParIdAsync(request.AppareilId, request.EtablissementId, ct);
+        if (existant is not null)
+        {
+            return existant.Id;
+        }
+
+        var appareil = new Appareil(request.AppareilId, request.EtablissementId, request.NomAppareil, request.TypeAppareil);
 
         _appareils.Ajouter(appareil);
         await _uow.EnregistrerAsync(ct);

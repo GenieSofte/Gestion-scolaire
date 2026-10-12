@@ -41,13 +41,14 @@ public sealed class AppareilsController : ControllerBase
     [RequierPermission("appareil.creer")]
     public async Task<ActionResult<Guid>> Creer(CreerAppareilRequeteApi requete, CancellationToken ct)
     {
-        var commande = new CreerAppareilCommand(_utilisateurCourant.EtablissementId!.Value, requete.NomAppareil, requete.TypeAppareil);
+        var commande = new CreerAppareilCommand(requete.AppareilId, _utilisateurCourant.EtablissementId!.Value, requete.NomAppareil, requete.TypeAppareil);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
 }
 
 /// <summary>Corps de la requête pour créer un appareil scolaire.</summary>
+/// <param name="AppareilId">Identifiant de l'appareil, déjà généré côté client (réutilisé tel quel, jamais régénéré côté serveur). Idempotent : un appel répété avec le même identifiant ne crée pas de doublon.</param>
 /// <param name="NomAppareil">Nom de l'appareil.</param>
 /// <param name="TypeAppareil">Type ou catégorie de l'appareil (ex. "vidéoprojecteur", "tableau interactif").</param>
-public sealed record CreerAppareilRequeteApi(string NomAppareil, string TypeAppareil);
+public sealed record CreerAppareilRequeteApi(Guid AppareilId, string NomAppareil, string TypeAppareil);

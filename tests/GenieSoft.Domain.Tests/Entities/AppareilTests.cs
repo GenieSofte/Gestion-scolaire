@@ -71,4 +71,31 @@ public class AppareilTests
         Assert.Equal(dateSync, appareil.DerniereSync);
         Assert.NotNull(appareil.DateModification);
     }
+
+    /// <summary>Le client desktop génère et possède déjà son propre identifiant d'appareil
+    /// (GestionnaireAppareil, utilisé pour le push/pull et le tag des conflits) — l'enregistrement
+    /// côté serveur doit réutiliser ce MÊME identifiant plutôt qu'en générer un second, pour qu'un
+    /// appareil n'ait jamais deux identités différentes dans les données.</summary>
+    [Fact]
+    public void Constructeur_avec_id_fourni_utilise_cet_id_plutot_que_d_en_generer_un()
+    {
+        var idFourni = Guid.NewGuid();
+        var appareil = new Appareil(idFourni, Guid.NewGuid(), "Tablette Direction", "android");
+
+        Assert.Equal(idFourni, appareil.Id);
+        Assert.Equal("Tablette Direction", appareil.NomAppareil);
+        Assert.Equal("android", appareil.TypeAppareil);
+    }
+
+    [Fact]
+    public void Constructeur_avec_id_fourni_refuse_un_id_vide()
+    {
+        Assert.Throws<DomainException>(() => new Appareil(Guid.Empty, Guid.NewGuid(), "Tablette", "android"));
+    }
+
+    [Fact]
+    public void Constructeur_avec_id_fourni_applique_les_memes_validations_que_l_autre_constructeur()
+    {
+        Assert.Throws<DomainException>(() => new Appareil(Guid.NewGuid(), Guid.NewGuid(), "", "android"));
+    }
 }

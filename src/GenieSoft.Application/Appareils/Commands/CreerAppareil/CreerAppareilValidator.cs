@@ -6,6 +6,7 @@ public sealed class CreerAppareilValidator : AbstractValidator<CreerAppareilComm
 {
     public CreerAppareilValidator()
     {
+        RuleFor(x => x.AppareilId).NotEmpty();
         RuleFor(x => x.NomAppareil).NotEmpty().MaximumLength(150);
         RuleFor(x => x.TypeAppareil).NotEmpty().MaximumLength(50);
     }
