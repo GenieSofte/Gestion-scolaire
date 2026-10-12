@@ -1,33 +1,66 @@
 @page "{id:guid}"
 @model DashboardControle.Web.Pages.EtablissementModel
-<h1>Appareils</h1>
-<table>
-    <thead><tr><th>Nom</th><th>Type</th><th>Dernière synchro</th></tr></thead>
-    <tbody>
-    @foreach (var appareil in Model.Appareils)
+@{
+    static string ClasseBadgeStatut(string statut) => statut switch
     {
-        <tr>
-            <td>@appareil.NomAppareil</td>
-            <td>@appareil.TypeAppareil</td>
-            <td>@(appareil.DerniereSync?.ToString("g") ?? "Jamais")</td>
-        </tr>
-    }
-    </tbody>
-</table>
+        "Terminee" => "badge-succes",
+        "Echouee" => "badge-erreur",
+        "EnCours" => "badge-attention",
+        _ => "badge-neutre",
+    };
+}
+<a class="lien-retour" asp-page="/Index">← Retour aux établissements</a>
 
-<h1>Historique de synchronisation</h1>
-<table>
-    <thead><tr><th>Début</th><th>Fin</th><th>Statut</th><th>Poussés</th><th>Tirés</th></tr></thead>
-    <tbody>
-    @foreach (var sync in Model.HistoriqueSync)
+<div class="entete-page">
+    <h1>Appareils</h1>
+</div>
+<div class="carte">
+    @if (Model.Appareils.Count == 0)
     {
-        <tr>
-            <td>@sync.DebutSync.ToString("g")</td>
-            <td>@(sync.FinSync?.ToString("g") ?? "-")</td>
-            <td>@sync.Statut</td>
-            <td>@sync.EnregistrementsPousses</td>
-            <td>@sync.EnregistrementsTires</td>
-        </tr>
+        <p class="carte-vide">Aucun appareil enregistré pour cet établissement.</p>
     }
-    </tbody>
-</table>
+    else
+    {
+        <table class="tableau-donnees">
+            <thead><tr><th>Nom</th><th>Type</th><th>Dernière synchro</th></tr></thead>
+            <tbody>
+            @foreach (var appareil in Model.Appareils)
+            {
+                <tr>
+                    <td>@appareil.NomAppareil</td>
+                    <td>@appareil.TypeAppareil</td>
+                    <td>@(appareil.DerniereSync?.ToString("g") ?? "Jamais")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>
+
+<div class="entete-page">
+    <h1>Historique de synchronisation</h1>
+</div>
+<div class="carte">
+    @if (Model.HistoriqueSync.Count == 0)
+    {
+        <p class="carte-vide">Aucune synchronisation enregistrée pour cet établissement.</p>
+    }
+    else
+    {
+        <table class="tableau-donnees">
+            <thead><tr><th>Début</th><th>Fin</th><th>Statut</th><th>Poussés</th><th>Tirés</th></tr></thead>
+            <tbody>
+            @foreach (var sync in Model.HistoriqueSync)
+            {
+                <tr>
+                    <td>@sync.DebutSync.ToString("g")</td>
+                    <td>@(sync.FinSync?.ToString("g") ?? "-")</td>
+                    <td><span class="badge @ClasseBadgeStatut(sync.Statut)">@sync.Statut</span></td>
+                    <td>@sync.EnregistrementsPousses</td>
+                    <td>@sync.EnregistrementsTires</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>

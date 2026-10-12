@@ -1,25 +1,48 @@
 @page
 @model DashboardControle.Web.Pages.NouvelEtablissementModel
-<h1>Nouvel établissement</h1>
+<a class="lien-retour" asp-page="/Index">← Retour aux établissements</a>
+<div class="entete-page">
+    <h1>Nouvel établissement</h1>
+</div>
 @if (Model.MessageErreur is not null)
 {
-    <p class="erreur">@Model.MessageErreur</p>
+    <p class="message-erreur" role="alert">@Model.MessageErreur</p>
 }
 @if (Model.EtablissementIdCree is not null)
 {
-    <p class="succes">Établissement créé : @Model.EtablissementIdCree</p>
+    <p class="message-succes">Établissement créé : @Model.EtablissementIdCree</p>
 }
-<form method="post">
-    <label>Code pays <input asp-for="CodePays" /></label>
-    <label>Nom de l'établissement <input asp-for="NomEtablissement" /></label>
-    <label>Secteur
-        <select asp-for="Secteur">
-            <option value="0">Public</option>
-            <option value="1">Privé</option>
-        </select>
-    </label>
-    <label>Nom d'utilisateur admin <input asp-for="NomUtilisateurAdmin" /></label>
-    <label>Mot de passe admin <input asp-for="MotDePasseAdmin" type="password" /></label>
-    <label>Nom complet admin <input asp-for="NomCompletAdmin" /></label>
-    <button type="submit">Créer</button>
-</form>
+<div class="carte">
+    <div class="carte-corps">
+        <form method="post" class="formulaire-standard">
+            <label>
+                <span>Code pays</span>
+                <input asp-for="CodePays" />
+            </label>
+            <label>
+                <span>Nom de l'établissement</span>
+                <input asp-for="NomEtablissement" />
+            </label>
+            <label>
+                <span>Secteur</span>
+                <select asp-for="Secteur">
+                    <option value="0">Public</option>
+                    <option value="1">Privé</option>
+                </select>
+            </label>
+            <label>
+                <span>Nom d'utilisateur admin</span>
+                <input asp-for="NomUtilisateurAdmin" />
+            </label>
+            <label>
+                <span>Mot de passe admin</span>
+                <input asp-for="MotDePasseAdmin" type="password" />
+            </label>
+            <label>
+                <span>Nom complet admin</span>
+                <input asp-for="NomCompletAdmin" />
+            </label>
+            <button type="submit">Créer l'établissement</button>
+        </form>
+    </div>
+</div>

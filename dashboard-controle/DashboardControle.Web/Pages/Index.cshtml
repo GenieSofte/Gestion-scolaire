@@ -1,21 +1,41 @@
 @page
 @model DashboardControle.Web.Pages.IndexModel
-<h1>Établissements</h1>
-<p><a asp-page="NouvelEtablissement">Créer un nouvel établissement</a></p>
-<table>
-    <thead>
-        <tr><th>Nom</th><th>Actif</th><th>Élèves actifs</th><th>Élèves total</th><th></th></tr>
-    </thead>
-    <tbody>
-    @foreach (var etablissement in Model.Etablissements)
+<div class="entete-page">
+    <h1>Établissements</h1>
+    <a class="bouton-primaire" asp-page="NouvelEtablissement">+ Nouvel établissement</a>
+</div>
+<div class="carte">
+    @if (Model.Etablissements.Count == 0)
     {
-        <tr>
-            <td>@etablissement.Nom</td>
-            <td>@(etablissement.Actif ? "Oui" : "Non")</td>
-            <td>@etablissement.NombreActifs</td>
-            <td>@etablissement.NombreTotal</td>
-            <td><a asp-page="Etablissement" asp-route-id="@etablissement.EtablissementId">Détails</a></td>
-        </tr>
+        <p class="carte-vide">Aucun établissement pour l'instant.</p>
     }
-    </tbody>
-</table>
+    else
+    {
+        <table class="tableau-donnees">
+            <thead>
+                <tr><th>Nom</th><th>Statut</th><th>Élèves actifs</th><th>Élèves total</th><th></th></tr>
+            </thead>
+            <tbody>
+            @foreach (var etablissement in Model.Etablissements)
+            {
+                <tr>
+                    <td>@etablissement.Nom</td>
+                    <td>
+                        @if (etablissement.Actif)
+                        {
+                            <span class="badge badge-succes">Actif</span>
+                        }
+                        else
+                        {
+                            <span class="badge badge-neutre">Inactif</span>
+                        }
+                    </td>
+                    <td class="cellule-nombre">@etablissement.NombreActifs</td>
+                    <td class="cellule-nombre">@etablissement.NombreTotal</td>
+                    <td><a asp-page="Etablissement" asp-route-id="@etablissement.EtablissementId">Détails →</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>

@@ -60,13 +60,13 @@ var app = builder.Build();
 // seraient ceux du proxy pour TOUTES les requêtes — le partitionnement par IP du
 // limiteur de débit sur /Connexion redeviendrait global (voir RAPPORT.md §84, point
 // 10) et UseHttpsRedirection/UseHsts risqueraient une boucle de redirection. Vidées
-// (KnownNetworks/KnownProxies) car ce conteneur n'est jamais atteignable autrement
+// (KnownIPNetworks/KnownProxies) car ce conteneur n'est jamais atteignable autrement
 // que par le proxy de l'hébergeur — il n'y a pas de second saut à distinguer ici.
 var optionsEntetesTransferees = new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
 };
-optionsEntetesTransferees.KnownNetworks.Clear();
+optionsEntetesTransferees.KnownIPNetworks.Clear();
 optionsEntetesTransferees.KnownProxies.Clear();
 app.UseForwardedHeaders(optionsEntetesTransferees);
 

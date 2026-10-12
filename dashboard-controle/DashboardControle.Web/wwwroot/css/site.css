@@ -141,3 +141,301 @@ body {
     outline: 2px solid var(--couleur-accent);
     outline-offset: 2px;
 }
+
+/* ---------- Barre de navigation ---------- */
+
+.barre-navigation {
+    background: var(--couleur-fond);
+    color: #e2e8f0;
+}
+
+.barre-navigation-contenu {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+}
+
+.marque {
+    font-weight: 600;
+    font-size: 1rem;
+    color: #ffffff;
+    text-decoration: none;
+    margin-right: auto;
+}
+
+.liens-navigation {
+    display: flex;
+    gap: 18px;
+}
+
+.liens-navigation a {
+    color: #cbd5e1;
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 500;
+    padding: 6px 2px;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.liens-navigation a:hover {
+    color: #ffffff;
+    border-color: var(--couleur-accent);
+}
+
+.formulaire-deconnexion {
+    margin: 0;
+}
+
+.formulaire-deconnexion button {
+    background: none;
+    border: 1px solid #334155;
+    color: #cbd5e1;
+    font-size: 0.8125rem;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.formulaire-deconnexion button:hover {
+    background: #1e293b;
+    color: #ffffff;
+}
+
+/* ---------- Contenu des pages ---------- */
+
+.conteneur-page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 32px 24px 64px;
+}
+
+.entete-page {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+}
+
+.entete-page h1 {
+    margin: 0;
+    font-size: 1.375rem;
+    font-weight: 600;
+    color: var(--couleur-texte);
+}
+
+.lien-retour {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--couleur-texte-attenue);
+    text-decoration: none;
+    font-size: 0.875rem;
+    margin-bottom: 16px;
+}
+
+.lien-retour:hover {
+    color: var(--couleur-accent);
+}
+
+.bouton-primaire {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #ffffff;
+    background: var(--couleur-accent);
+    border: none;
+    border-radius: 8px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.bouton-primaire:hover {
+    background: var(--couleur-accent-survol);
+    color: #ffffff;
+}
+
+.carte {
+    background: var(--couleur-carte);
+    border-radius: var(--rayon);
+    border: 1px solid var(--couleur-bordure);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+    margin-bottom: 28px;
+}
+
+.carte-entete {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--couleur-bordure);
+    font-weight: 600;
+    font-size: 0.9375rem;
+    color: var(--couleur-texte);
+}
+
+.carte-corps {
+    padding: 24px 20px;
+}
+
+.carte-vide {
+    padding: 32px 20px;
+    text-align: center;
+    color: var(--couleur-texte-attenue);
+    font-size: 0.875rem;
+}
+
+/* ---------- Tableaux ---------- */
+
+.tableau-donnees {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.tableau-donnees th {
+    text-align: left;
+    padding: 12px 20px;
+    background: #f8fafc;
+    color: var(--couleur-texte-attenue);
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom: 1px solid var(--couleur-bordure);
+}
+
+.tableau-donnees td {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--couleur-bordure);
+    color: var(--couleur-texte);
+    vertical-align: middle;
+}
+
+.tableau-donnees tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.tableau-donnees tbody tr:hover {
+    background: #f8fafc;
+}
+
+.tableau-donnees a {
+    color: var(--couleur-accent);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.tableau-donnees a:hover {
+    text-decoration: underline;
+}
+
+.cellule-nombre {
+    font-weight: 600;
+    color: var(--couleur-texte);
+}
+
+/* ---------- Badges ---------- */
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.badge-succes {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.badge-neutre {
+    background: #f1f5f9;
+    color: var(--couleur-texte-attenue);
+}
+
+.badge-attention {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.badge-erreur {
+    background: var(--couleur-erreur-fond);
+    color: var(--couleur-erreur-texte);
+}
+
+/* ---------- Formulaires (hors connexion) ---------- */
+
+.formulaire-standard {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    max-width: 420px;
+}
+
+.formulaire-standard label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--couleur-texte-attenue);
+}
+
+.formulaire-standard input,
+.formulaire-standard select {
+    padding: 10px 12px;
+    font-size: 0.9375rem;
+    border: 1px solid var(--couleur-bordure);
+    border-radius: 8px;
+    background: #f8fafc;
+    color: var(--couleur-texte);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.formulaire-standard input:focus,
+.formulaire-standard select:focus {
+    outline: none;
+    border-color: var(--couleur-accent);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    background: #ffffff;
+}
+
+.formulaire-standard button {
+    align-self: flex-start;
+    margin-top: 6px;
+    padding: 11px 20px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: #ffffff;
+    background: var(--couleur-accent);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.formulaire-standard button:hover {
+    background: var(--couleur-accent-survol);
+}
+
+.message-succes {
+    margin: 0 0 20px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: #dcfce7;
+    border: 1px solid #bbf7d0;
+    color: #15803d;
+    font-size: 0.875rem;
+}
