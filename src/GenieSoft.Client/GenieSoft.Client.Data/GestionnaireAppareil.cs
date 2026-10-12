@@ -4,10 +4,12 @@ namespace GenieSoft.Client.Data;
 
 /// <summary>
 /// Génère un identifiant d'appareil (GUID) une seule fois par poste et le
-/// persiste dans un fichier texte simple à côté de la base locale — aucune
-/// création de ligne Appareil côté serveur n'est nécessaire ici : ni
-/// PousserChangementsHandler ni TirerChangementsHandler ne valident cet
-/// identifiant contre une ligne existante (vérifié avant ce lot).
+/// persiste dans un fichier texte simple à côté de la base locale. Ce même
+/// identifiant est désormais aussi celui de la ligne Appareil enregistrée
+/// côté serveur (voir MoteurSynchronisation.SynchroniserAsync, qui appelle
+/// POST /api/appareils avec cet id à chaque cycle, de façon idempotente) —
+/// un appareil physique garde ainsi une seule identité cohérente partout
+/// (push/pull, tag des conflits, enregistrement, journal de synchro).
 /// L'écriture est atomique (fichier temporaire puis remplacement) et un
 /// échec d'écriture ne lève pas : l'identifiant est alors gardé en mémoire
 /// pour la durée du processus.

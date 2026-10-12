@@ -2,9 +2,28 @@
 <html lang="fr">
 <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Dashboard de contrôle</title>
+    <link rel="stylesheet" href="~/css/site.css" />
 </head>
 <body>
-    @RenderBody()
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <header class="barre-navigation">
+            <div class="barre-navigation-contenu">
+                <a class="marque" asp-page="/Index">Dashboard de contrôle</a>
+                <nav class="liens-navigation">
+                    <a asp-page="/Index">Établissements</a>
+                    <a asp-page="/NouvelEtablissement">Nouvel établissement</a>
+                </nav>
+                <form method="post" asp-page="/Deconnexion" class="formulaire-deconnexion">
+                    <button type="submit">Se déconnecter</button>
+                </form>
+            </div>
+        </header>
+    }
+    <main class="conteneur-page">
+        @RenderBody()
+    </main>
 </body>
 </html>

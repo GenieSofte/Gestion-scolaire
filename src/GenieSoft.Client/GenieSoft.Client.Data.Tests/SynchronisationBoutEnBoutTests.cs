@@ -2,6 +2,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using GenieSoft.Api.Controllers;
 using GenieSoft.Application.Amorcage.Commands.AmorcerEtablissement;
+using GenieSoft.Application.Appareils.Queries.ObtenirAppareils;
+using GenieSoft.Application.JournauxSynchronisation.Queries.ObtenirJournauxSynchronisation;
 using GenieSoft.Application.Utilisateurs.Commands.AuthentifierUtilisateur;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Persistence.Commun.Configurations;
@@ -1523,5 +1525,39 @@ public class SynchronisationBoutEnBoutTests
         await contexteB.DisposeAsync();
         File.Delete(cheminA);
         File.Delete(cheminB);
+    }
+
+    /// <summary>RAPPORT.md §84/85 : un vrai cycle de synchronisation (push+pull, pas un mock) doit
+    /// maintenant enregistrer l'appareil côté serveur et journaliser le cycle comme Terminee — c'est
+    /// exactement ce qui manquait avant ce lot (le dashboard de contrôle restait vide malgré une
+    /// synchro réelle).</summary>
+    [Fact]
+    public async Task Une_synchronisation_reussie_enregistre_l_appareil_et_journalise_le_cycle_comme_termine()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, _) = await ObtenirClientAuthentifieAsync(suffixe);
+        var appareilId = Guid.NewGuid();
+        var contexte = CreerBaseLocale(out var chemin);
+
+        var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(
+            appareilId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var reponseAppareils = await client.GetAsync("/api/appareils", TestContext.Current.CancellationToken);
+        reponseAppareils.EnsureSuccessStatusCode();
+        var appareils = await reponseAppareils.Content.ReadFromJsonAsync<List<AppareilDto>>(cancellationToken: TestContext.Current.CancellationToken);
+        var appareil = Assert.Single(appareils!, a => a.Id == appareilId);
+        Assert.Equal(Environment.MachineName, appareil.NomAppareil);
+        Assert.Equal("Desktop", appareil.TypeAppareil);
+
+        var reponseJournaux = await client.GetAsync($"/api/journaux-synchronisation?appareilId={appareilId}", TestContext.Current.CancellationToken);
+        reponseJournaux.EnsureSuccessStatusCode();
+        var journaux = await reponseJournaux.Content.ReadFromJsonAsync<List<JournalSynchronisationDto>>(cancellationToken: TestContext.Current.CancellationToken);
+        var journal = Assert.Single(journaux!);
+        Assert.Equal(StatutSynchronisation.Terminee, journal.Statut);
+        Assert.Equal(resultat.EnvoyesAvecSucces, journal.EnregistrementsPousses);
+        Assert.Equal(resultat.Recus, journal.EnregistrementsTires);
+
+        await contexte.DisposeAsync();
+        File.Delete(chemin);
     }
 }

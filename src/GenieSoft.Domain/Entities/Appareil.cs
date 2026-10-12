@@ -29,6 +29,18 @@ public sealed class Appareil : EntiteEtablissement
         DateCreation = DateTime.UtcNow;
     }
 
+    /// <summary>Réutilise l'identifiant déjà généré côté client (GestionnaireAppareil) plutôt que
+    /// d'en générer un second côté serveur — un appareil physique doit garder une seule identité
+    /// cohérente partout (push/pull, tag des conflits, et maintenant cet enregistrement).</summary>
+    public Appareil(Guid id, Guid etablissementId, string nomAppareil, string typeAppareil)
+        : this(etablissementId, nomAppareil, typeAppareil)
+    {
+        if (id == Guid.Empty)
+            throw new DomainException("L'identifiant de l'appareil est obligatoire.");
+
+        Id = id;
+    }
+
     public void MarquerSynchronise(DateTime dateSync, DateTime maintenant)
     {
         DerniereSync = dateSync;

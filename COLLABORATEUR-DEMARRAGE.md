@@ -470,6 +470,25 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-12 12:40** (`136da13`, `0eaf50b`, branche `main`) — RAPPORT.md §85.
+  Découvert via le dashboard de contrôle : un établissement synchronisé pour de
+  vrai (élève ajouté, visible côté serveur) n'affichait pourtant aucun appareil
+  ni historique de synchro dans le dashboard — le client desktop n'appelait
+  jamais `POST /api/appareils` ni `/api/journaux-synchronisation/*`, pourtant
+  déjà exposés côté Api. `Appareil` (domaine) accepte désormais l'id déjà
+  généré côté client (`GestionnaireAppareil`) plutôt que d'en générer un
+  second ; `CreerAppareilCommand`/`Handler` rendu idempotent (le client
+  appelle cet endpoint à chaque cycle, pas qu'une fois).
+  `MoteurSynchronisation.SynchroniserAsync` encadre maintenant le push/pull
+  existant par l'enregistrement de l'appareil + l'ouverture/fermeture d'un
+  journal de synchro — toujours best-effort (jamais bloquant pour le
+  push/pull réel, même si le compte n'est pas Administrateur, seul rôle ayant
+  ces permissions pour l'instant ; élargir aux autres rôles explicitement
+  différé sur demande de l'utilisateur). 193/193 sur
+  `GenieSoft.Client.Data.Tests` (189 existants + 4 nouveaux, dont un vrai test
+  de bout en bout Postgres/Api), aucune régression. Pas de zone UI touchée
+  (`GenieSoft.Client.Data`/`GenieSoft.Application`/`GenieSoft.Api`/
+  `GenieSoft.Domain` uniquement, jamais `ViewModels/Views/Controls`).
 - **2026-10-12 00:48** (`d56d89b`, branche `worktree-dashboard-controle`) —
   Correctif découvert en lançant la suite complète avant de proposer la fusion
   (étape de la skill finishing-a-development-branch) : `SynchronisationApiFactory`

@@ -7063,3 +7063,41 @@ aient chacune déjà passé leur propre revue scoped-tâche) :
     adresse — aucune topologie de proxy inverse n'est établie dans ce dépôt
     aujourd'hui, donc pas bloquant pour l'instant, mais à vérifier au moment du
     déploiement réel.
+
+## 85. Le client ne créait jamais d'appareil ni de journal de synchronisation côté serveur (2026-10-12)
+
+**Constat (découvert via le dashboard de contrôle, §84)** : un établissement créé puis synchronisé
+réellement (élève ajouté, visible côté serveur) n'affichait pourtant aucun appareil ni aucun
+historique de synchronisation dans le dashboard. Deux endpoints existaient déjà côté Api
+(`POST /api/appareils`, `POST /api/journaux-synchronisation/commencer|terminer|echouer`) mais rien
+dans le client desktop ne les appelait jamais — un écart entre une intention documentée dans le code
+(`IAppareilRepository`, commentaire de `GestionnaireAppareil.cs`) et ce qui était réellement implémenté.
+
+**Décision actée avec l'utilisateur** : réutiliser l'identifiant d'appareil déjà généré côté client
+(`GestionnaireAppareil`, déjà utilisé pour le push/pull et le tag des conflits) comme identifiant de
+l'`Appareil` côté serveur, plutôt que d'en laisser générer un second — un appareil physique garde ainsi
+une seule identité cohérente partout. Seul le rôle Administrateur a aujourd'hui le droit d'appeler ces
+deux endpoints (comme `synchronisation.pousser`/`tirer` déjà) ; décision explicite de **ne pas**
+élargir ces permissions aux autres rôles pour l'instant (portée volontairement réduite au compte
+Administrateur).
+
+**Construit** :
+- `Appareil` (domaine) : nouveau constructeur acceptant l'id fourni par le client.
+- `CreerAppareilCommand`/`Handler`/`Validator` : idempotent (le client appelle cet endpoint à chaque
+  cycle de sync, pas seulement une fois — un second appel avec le même id ne duplique jamais la ligne).
+- `MoteurSynchronisation.SynchroniserAsync` (client) encadre le push/pull existant par
+  l'enregistrement de l'appareil + l'ouverture/fermeture d'un journal de synchronisation — toujours
+  **best-effort** : un échec de ce bookkeeping (403 si le compte n'est pas Administrateur, serveur de
+  bookkeeping indisponible...) ne doit jamais empêcher le push/pull réel.
+
+**Tests** : nouveaux tests Domain/Application (id fourni, idempotence) ; 3 nouveaux tests avec faux
+serveur côté client (succès, échec avec journal marqué échoué + exception d'origine préservée,
+bookkeeping intégralement en échec sans impact sur la synchro réelle) ; 1 test de bout en bout contre
+un vrai Postgres/Api prouvant qu'un vrai cycle crée réellement l'appareil et un journal "Terminee"
+côté serveur. 193/193 sur `GenieSoft.Client.Data.Tests` (189 existants + 4 nouveaux), aucune régression.
+
+**Hors périmètre, différé sur demande explicite** : élargir `appareil.creer`/
+`journal_synchronisation.commencer`/`terminer` (et `synchronisation.pousser`/`tirer`, déjà limité au
+seul rôle Administrateur avant ce lot) aux autres rôles système (Enseignant, Secrétariat, Comptable,
+Vie scolaire) — pour l'instant, seuls les appareils où un compte Administrateur s'est connecté
+apparaîtront dans le dashboard.
