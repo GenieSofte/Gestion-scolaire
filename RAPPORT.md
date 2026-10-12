@@ -7163,3 +7163,67 @@ sur `main`, en plus du bug `GalerieTokensTests` déjà connu (§ précédentes d
 
 Non investigué plus avant (hors périmètre de cette session) — à signaler au collègue, probablement
 lié aux migrations locales SQLite (`MigrationsLocalesTests.cs`/`MigrationsLocales.Appliquer`).
+
+## 88. Root cause des 2 bugs §87 + correctif : 4 étapes manquantes dans MigrationsLocales (2026-10-12)
+
+**Demande utilisateur** : "creuse loin pour qu'on voit" sur les 2 bugs pré-existants découverts en
+§87, puis "va jusqu'a ecrire les deux etapes" une fois la cause confirmée.
+
+**Cause racine (confirmée, pas seulement supposée)** : `MigrationsLocales.cs` (le pont de rattrapage
+manuel utilisé tant que le client ouvrait une base via `EnsureCreated()`, avant le passage aux
+vraies migrations EF le 2026-10-02) n'a jamais reçu d'étape pour deux évolutions du modèle EF
+partagé, pourtant datées d'AVANT ce passage :
+- `Classe.Salle` (colonne `salle`), ajoutée le 2026-09-20 (commit `84c5f9b`).
+- L'index unique `(etablissement_id, code)` sur `StatutEnseignant`, ajouté le 2026-10-04 (commit
+  `546103b`, remplace un ancien index simple sur `etablissement_id`).
+
+Comme les deux sont nées directement dans l'`InitialCreate` du client (généré le 2026-10-04) plutôt
+que dans une migration postérieure, `MarquerInitialCreateCommeDejaAppliquee`
+(`GenieSoftLocalDbContext.cs`) masque le trou pour toute base locale antérieure à cette date : elle
+marque `InitialCreate` "déjà appliquée" sans rejouer son DDL, en confiant à ce pont la charge de
+l'avoir déjà posé — ce qu'il ne faisait pas pour `classe`/`statut_enseignant`. Exactement le même
+mécanisme qu'Etape8 (`statut_eleve`/`eleve`, déjà corrigé) et qu'Etape9/10 (tables Finances/RBAC,
+déjà corrigées) — jamais fait pour ces deux-là.
+
+**Balayage de la même classe de bug** (consigne "sweep project after bug fix") sur toutes les
+migrations serveur antérieures à l'`InitialCreate` client (20261004112728) qui modifient une table
+déjà ancienne côté client (et non une table toute nouvelle, déjà couverte par
+`CreerTableSiAbsente`) : 2 trous supplémentaires trouvés, **dans la même migration serveur** que
+l'index `StatutEnseignant` (`546103b`,
+`AjoutEmailEnseignantEnseignantMatiereEtIndexStatutEnseignant`) :
+- `Enseignant.Email` (colonne `email`) — `enseignant` est une table cliente ancienne (DbSet présent
+  depuis le 2026-09-16, commit `87ce4dd`), même trou que `classe`/`salle`.
+- La table `EnseignantMatiere` (`enseignant_matiere`) — entièrement nouvelle, jamais créée par ce
+  pont (seulement par le `Up()` d'`InitialCreate`), même trou qu'Etape9/10.
+
+**Correctif** (`MigrationsLocales.cs`, 4 nouvelles étapes 11-14, même fichier/mécanisme que les
+étapes 1-10 déjà en place, aucune autre zone touchée) :
+- Etape11 : `classe.salle` (`AjouterColonneSiAbsente`, gardée par existence de la table comme Etape2).
+- Etape12 : index unique `statut_enseignant` (`DROP INDEX` ancien + `CREATE UNIQUE INDEX`, try/catch
+  de tolérance aux doublons préexistants — même patron qu'Etape8).
+- Etape13 : `enseignant.email` (même patron qu'Etape11).
+- Etape14 : table `enseignant_matiere` (`CreerTableSiAbsente` — même patron qu'Etape7).
+
+8 nouveaux tests dans `MigrationsLocalesTests.cs` (4 scénarios : base ancienne sans `salle`/avec
+ancien index simple sur `statut_enseignant` ; base ancienne avec doublons `statut_enseignant` ;
+base ancienne sans `email`/sans la table `enseignant_matiere` ; base sans la table
+`enseignant_matiere` seule, via le patron drop-table-puis-reculer-la-version déjà utilisé pour les
+étapes 3/4/5/6/7/9/10) — 24/24 sur `MigrationsLocalesTests`.
+
+**Vérification des 2 tests qui échouaient en §87** : toujours en échec après le correctif seul, car
+les fichiers `geniesoft-local.db` partagés dans `GenieSoft.Client.Tests/bin/Debug/net10.0/` et
+`GenieSoft.Client.Data.Tests/bin/Debug/net10.0/` avaient déjà été "adoptés" par un run de test
+antérieur (ils possèdent déjà `__EFMigrationsHistory`), ce qui fait que
+`MigrationsLocales.Appliquer()` ne s'exécute plus JAMAIS sur eux (`MigrerOuCreer` ne l'appelle que
+si cette table est absente) — le correctif est correct mais ne peut rien faire sur un fichier déjà
+figé dans cet état. Après suppression de ces 2 fichiers de build jetables (+ leur clé de
+chiffrement et `cles-protection/`, régénérés automatiquement au prochain run, aucune donnée réelle
+perdue), les 4 tests d'intégration (`ElevesListeViewModelOperationsTests` × 2 +
+`ServiceStatutsEnseignantsLocalTests`) passent. Le fichier équivalent de
+`GenieSoft.Client.Desktop/bin/Debug/net10.0/` (base de développement manuelle, peut contenir des
+données saisies à la main) n'a volontairement pas été touché.
+
+**Limite assumée** : ce correctif couvre les 4 trous confirmés par cette investigation (dans la
+fenêtre "entre la création de ce pont et le 2026-10-04"), pas un audit exhaustif de toutes les
+migrations serveur antérieures à cette date sur toutes les ~30 tables client — ce serait une tâche
+d'audit dédiée séparée (comme celles déjà menées pour Etape9/10), pas demandée ici.
