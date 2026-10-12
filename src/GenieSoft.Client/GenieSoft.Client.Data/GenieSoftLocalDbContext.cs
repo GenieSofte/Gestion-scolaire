@@ -323,6 +323,7 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
                     MigrationsLocales.Appliquer(contexte);
                     MarquerInitialCreateCommeDejaAppliquee(contexte);
                     MarquerAjoutNiveauClasseSurGrilleTarifaireSiDejaPresente(contexte, connexion);
+                    MarquerAjoutLicenceAppareilSiDejaPresente(contexte, connexion);
                 }
 
                 SupprimerVerrouDeMigrationPerime(connexion);
@@ -398,6 +399,36 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
         var historique = fournisseur.GetRequiredService<IHistoryRepository>();
         var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
         var migrationId = migrations.Migrations.Keys.Single(id => id.EndsWith("_AjoutNiveauClasseSurGrilleTarifaire", StringComparison.Ordinal));
+
+        try
+        {
+            contexte.Database.ExecuteSqlRaw(historique.GetInsertScript(new HistoryRow(migrationId, "10.0.12")));
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == 19) // SQLITE_CONSTRAINT
+        {
+            // Même cas de concurrence que MarquerInitialCreateCommeDejaAppliquee.
+        }
+    }
+
+    /// <summary>Même pont qu'AjoutNiveauClasseSurGrilleTarifaire (ci-dessus), même cause : une
+    /// base ancienne en retard, jamais rattrapée, dont la table etablissement n'existe pas encore
+    /// (antérieure à Etape6 de MigrationsLocales) la reçoit via CreerTableSiAbsente depuis le
+    /// modèle COURANT — donc déjà avec max_appareils. AjoutLicenceAppareil (datée après
+    /// InitialCreate, donc toujours rejouée par le Migrate() qui suit) tenterait alors de recréer
+    /// cette colonne et planterait ("duplicate column name: max_appareils").</summary>
+    private static void MarquerAjoutLicenceAppareilSiDejaPresente(GenieSoftLocalDbContext contexte, System.Data.Common.DbConnection connexion)
+    {
+        var colonnePresente = Convert.ToInt64(ExecuterScalaire(connexion,
+            "SELECT COUNT(*) FROM pragma_table_info('etablissement') WHERE name = 'max_appareils'")) > 0;
+        if (!colonnePresente)
+        {
+            return;
+        }
+
+        var fournisseur = ((IInfrastructure<IServiceProvider>)contexte).Instance;
+        var historique = fournisseur.GetRequiredService<IHistoryRepository>();
+        var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
+        var migrationId = migrations.Migrations.Keys.Single(id => id.EndsWith("_AjoutLicenceAppareil", StringComparison.Ordinal));
 
         try
         {
