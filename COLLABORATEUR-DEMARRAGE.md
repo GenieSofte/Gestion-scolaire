@@ -488,6 +488,19 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-12 17:05** (`2636cd3`, `d39a6ce`, branche `main`) — RAPPORT.md §88.
+  Root cause + correctif des 3 tests pré-existants cassés signalés en §87 (demande :
+  "creuse loin pour qu'on voit" puis "va jusqu'a ecrire les deux etapes") : 4 colonnes/
+  tables du modèle EF partagé (`classe.salle`, l'index unique de `statut_enseignant`,
+  `enseignant.email`, la table `enseignant_matiere`) ajoutées avant le passage du client
+  aux vraies migrations EF (2026-10-02) n'avaient jamais reçu leur étape de rattrapage
+  dans `MigrationsLocales.cs` — même trou qu'Etape8/9/10, jamais fait pour ces 4-là.
+  Ajout des étapes 11-14 (même mécanisme, aucune zone UI touchée) + 8 tests, 24/24 sur
+  `MigrationsLocalesTests`. Les 2 derniers trouvés (`enseignant.email`/`enseignant_matiere`)
+  via un balayage des migrations serveur de la même fenêtre, pas seulement les 2 signalés
+  initialement. Fichiers `geniesoft-local.db` de test déjà "adoptés" (donc immunisés contre
+  tout correctif de ce pont) supprimés dans `GenieSoft.Client.Tests`/`GenieSoft.Client.Data.Tests`
+  (régénérés automatiquement) pour confirmer : les 4 tests d'intégration passent désormais.
 - **2026-10-12 12:40** (`136da13`, `0eaf50b`, branche `main`) — RAPPORT.md §85.
   Découvert via le dashboard de contrôle : un établissement synchronisé pour de
   vrai (élève ajouté, visible côté serveur) n'affichait pourtant aucun appareil
