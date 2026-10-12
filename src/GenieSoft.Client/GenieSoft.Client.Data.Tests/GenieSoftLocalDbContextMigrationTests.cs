@@ -93,12 +93,13 @@ public class GenieSoftLocalDbContextMigrationTests
             Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
             Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            // 11 = InitialCreate + AjoutCoursEtHistoriquePresence (§58) + AjoutTypeExamenAssocieNiveauClasse (§59)
+            // 12 = InitialCreate + AjoutCoursEtHistoriquePresence (§58) + AjoutTypeExamenAssocieNiveauClasse (§59)
             // + AjoutPermissionsArchiverTypeEtPeriodeFrais (§64) + AjoutPermissionArchiverModePaiement (§65)
             // + AjoutDepensesEtCategoriesDepense (§66) + AjoutReductionEcheancier (§67)
             // + AjoutNiveauClasseSurGrilleTarifaire (§74) + AjoutPermissionModifierEcheancier (§89)
+            // + AjoutLicenceAppareil (licence par appareil)
             // — ce nombre suit le total de migrations existantes, à remonter à chaque nouvelle migration.
-            Assert.Equal(11, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(12, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -126,7 +127,7 @@ public class GenieSoftLocalDbContextMigrationTests
 
             Assert.Null(ex);
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            Assert.Equal(11, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(12, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -249,7 +250,7 @@ public class GenieSoftLocalDbContextMigrationTests
             var ex = Record.Exception(() => GenieSoftLocalDbContext.MigrerOuCreer(contexte2));
 
             Assert.Null(ex);
-            Assert.Equal(11, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(12, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -295,7 +296,7 @@ public class GenieSoftLocalDbContextMigrationTests
                 }
 
                 Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-                Assert.Equal(11, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+                Assert.Equal(12, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
             }
             finally { Nettoyer(chemin); }
         }
