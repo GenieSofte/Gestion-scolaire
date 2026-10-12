@@ -488,7 +488,7 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
-- **2026-10-12 18:40** (prochain commit, branche `main`) — RAPPORT.md §89.
+- **2026-10-12 18:40** (`75a4ac8`, `d6fc6c2`, branche `main`) — RAPPORT.md §89.
   **Zone `ViewModels/Views/Controls` touchée, sur demande explicite** ("wi sa me va ; et touche la
   zone") : corrige un bug réel signalé ("j'ai vue qu'on pouvait assigner paiement pour un eleve
   plusieur fois jusqu'a depasser la grille tarificataire de la periode") — rien n'empêchait un 2e
