@@ -7227,3 +7227,58 @@ données saisies à la main) n'a volontairement pas été touché.
 fenêtre "entre la création de ce pont et le 2026-10-04"), pas un audit exhaustif de toutes les
 migrations serveur antérieures à cette date sur toutes les ~30 tables client — ce serait une tâche
 d'audit dédiée séparée (comme celles déjà menées pour Etape9/10), pas demandée ici.
+
+## 89. Un élève pouvait recevoir plusieurs échéanciers pour le même type de frais × période, dépassant la grille (2026-10-12)
+
+**Demande utilisateur** : "j'ai vue qu'on pouvait assigner paiement pour un eleve plusieur fois
+jusqu'a depasser la grille tarificataire de la periode."
+
+**Cause racine** : rien n'empêchait de créer un 2e échéancier pour le même élève × type de frais ×
+période, ni côté serveur (`CreerEcheancierHandler`, aucune vérification) ni côté client
+(`AssignerFraisViewModel` n'avertit que sur le montant SAISI vs la grille, jamais sur le cumul des
+échéanciers déjà existants pour cette combinaison) — chaque échéancier restait ensuite payable
+indépendamment jusqu'à son propre solde. Le surpaiement PAR échéancier était déjà bloqué
+(`Echeancier.AppliquerPaiement`), mais pas le cumul PAR période.
+
+**Décision produit** (demandée explicitement) : un seul échéancier actif par élève × type × période ;
+pour corriger un échéancier mal saisi, le modifier plutôt qu'en créer un second — mais seulement
+tant qu'aucun paiement n'a été enregistré sur lui, même partiel ("normalement il faut qu'on puisse
+modifier l'échéancier si un paiement n'a pas été effectué même une seule fois"). Vérifié avant
+d'implémenter : `PeriodeFrais` n'a aucune notion d'année scolaire — une nouvelle période est créée
+chaque année (confirmé par l'utilisateur), donc bloquer le doublon par
+(établissement, élève, type, période) ne casse pas la reconduction d'une période l'année suivante.
+
+**Correctif, par couche** :
+- **Domain** (`Echeancier.cs`) : nouvelle méthode `Modifier(montantTotal, echeance, montantReduction,
+  motifReduction, maintenant)` — refuse dès que `MontantPaye > 0`, sinon revalide les mêmes bornes
+  que le constructeur et recalcule `Solde`/`Statut`.
+- **Application** : `CreerEcheancierHandler` refuse désormais un 2e échéancier pour la même
+  combinaison (`ErreurValidationException`, message orientant vers "Modifier"). Nouveau
+  `ModifierEcheancierCommand`/`Validator`/`Handler` (`Echeanciers/Commands/ModifierEcheancier/`,
+  même patron que `ModifierEleve`).
+- **Api** : `PUT /api/echeanciers/{id}` (`EcheanciersController.Modifier`), nouvelle permission
+  `echeancier.modifier` (migration `AjoutPermissionModifierEcheancier`, générée via
+  `dotnet ef migrations add` — attribuée à Administrateur et Comptable, les deux seuls rôles ayant
+  déjà `echeancier.creer`).
+- **Client** (`IEcheancierRepository`/`ServiceEcheanciers`/`ServiceEcheanciersLocal`) :
+  `ModifierEcheancierAsync` ajouté aux deux implémentations (HTTP + locale SQLite, la vraie
+  implémentation utilisée — voir l'enregistrement DI). `ServiceEcheanciersLocal.CreerEcheancierAsync`
+  reçoit le même garde-fou de doublon que le handler serveur (miroir hors-ligne, même raisonnement
+  que l'archivage de type/période déjà présent dans cette méthode).
+- **Client, zone ViewModels/Views touchée sur demande explicite** ("wi sa me va ; et touche la
+  zone") : "Modifier" ajouté à `EnregistrerPaiementViewModel`/`EnregistrerPaiementView` (bouton à
+  côté du sélecteur d'échéancier, visible seulement si `MontantPaye == 0`) — **INLINE, pas une
+  deuxième modale** : une première version ouvrait une sous-modale via `ServiceModal.Instance.
+  OuvrirAsync`, qui aurait levé `InvalidOperationException` ("Une modal est déjà active") puisque
+  cette modale EST déjà la modale active — exactement le piège déjà documenté et corrigé pour la
+  confirmation d'archivage de mode de paiement (même fichier). Corrigé avant tout test manuel, en
+  repérant le même commentaire déjà présent dans ce fichier.
+
+**Tests** : 3 nouveaux (Domain, `EcheancierTests.cs`) pour `Modifier` (succès, refus si déjà payé
+même partiellement, mêmes bornes que le constructeur) ; 3 nouveaux (Application,
+`ModifierEcheancierHandlerTests.cs`) ; 2 nouveaux dans `CreerEcheancierHandlerTests.cs` (doublon
+refusé, période différente autorisée) ; 7 nouveaux dans `EnregistrerPaiementViewModelTests.cs`
+(visibilité/exécutabilité de "Modifier", pré-remplissage, succès avec rafraîchissement de la
+sélection, validation, `DomainException`, annulation). Les 6 autres fakes `IEcheancierRepository`
+du dossier de tests (ailleurs dans le client) ont dû recevoir la nouvelle méthode d'interface pour
+rester compilables — aucun comportement testé n'y change.

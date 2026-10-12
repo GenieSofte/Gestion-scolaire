@@ -488,6 +488,19 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-12 18:40** (prochain commit, branche `main`) — RAPPORT.md §89.
+  **Zone `ViewModels/Views/Controls` touchée, sur demande explicite** ("wi sa me va ; et touche la
+  zone") : corrige un bug réel signalé ("j'ai vue qu'on pouvait assigner paiement pour un eleve
+  plusieur fois jusqu'a depasser la grille tarificataire de la periode") — rien n'empêchait un 2e
+  échéancier pour le même élève × type de frais × période, chacun restant payable indépendamment.
+  `CreerEcheancierHandler`/`ServiceEcheanciersLocal` refusent désormais le doublon ; nouveau
+  `ModifierEcheancierCommand`/`Handler` + `PUT /api/echeanciers/{id}` + permission
+  `echeancier.modifier` permettent de corriger un échéancier tant qu'aucun paiement n'a été
+  enregistré, même partiel (demande explicite de l'utilisateur). Ajouté dans
+  `EnregistrerPaiementViewModel`/`View` — **INLINE, pas une 2e modale** (une première version
+  aurait levé `InvalidOperationException`, `ServiceModal` n'autorisant qu'une modale active à la
+  fois ; corrigé avant tout test manuel, même piège déjà documenté pour l'archivage de mode de
+  paiement dans ce même fichier). 15 nouveaux tests au total (Domain/Application/Client), tous verts.
 - **2026-10-12 17:05** (`2636cd3`, `d39a6ce`, branche `main`) — RAPPORT.md §88.
   Root cause + correctif des 3 tests pré-existants cassés signalés en §87 (demande :
   "creuse loin pour qu'on voit" puis "va jusqu'a ecrire les deux etapes") : 4 colonnes/
