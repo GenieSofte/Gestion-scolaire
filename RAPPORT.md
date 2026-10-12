@@ -7134,3 +7134,32 @@ activation confirmée reste un no-op silencieux restent valides tels quels.
 mode du binding XAML, hors de portée du style de test ViewModel-only de ce projet) ; pas vérifié
 visuellement (pas d'affichage disponible dans l'environnement où ce correctif a été écrit) — à
 confirmer en cliquant réellement la case sur un poste réel.
+
+## 87. Création à la volée d'un type de frais/d'une période dans Paramètres > Frais de scolarité (2026-10-12)
+
+**Demande utilisateur** : l'onglet Paramètres > Frais de scolarité ne permettait que de piocher un
+type de frais/une période déjà existants pour créer une grille tarifaire — jamais d'en créer un
+nouveau sur cet écran (il fallait passer par la modale "Assigner des frais", Finances). Ajouté
+(commit `d52b7c5`, **zone ViewModels/Views/Controls touchée sur demande explicite**, même
+autorisation que §86) : un champ + bouton "Ajouter" sous chacun des deux sélecteurs, dans
+`ParametresFraisViewModel.cs`/`ParametresView.axaml`, répliquant le patron déjà éprouvé
+d'`AssignerFraisViewModel` (validation nom vide/doublon insensible à la casse, dérivation de code
+technique pour les périodes) — dupliqué volontairement, pas de ViewModel partagé entre les deux
+écrans. Pas de bouton "Archiver" ici, déjà possible via Finances. 6 nouveaux tests, 10/10 sur
+`ParametresFraisViewModelTests`.
+
+**Découverte collatérale, SANS RAPPORT avec ce correctif ni avec aucun travail de cette session**
+(confirmé en isolant les tests ET en les rejouant sur `main` sans aucune modification en cours, via
+`git stash` — échouent de façon identique dans les deux cas) : 3 tests pré-existants échouent déjà
+sur `main`, en plus du bug `GalerieTokensTests` déjà connu (§ précédentes de ce journal) :
+- `ElevesListeViewModelOperationsTests.ImporterOuvreLaModaleEtRechargeLaListeApresUnImportReussi` /
+  `ImporterNeRechargePasSiAucuneLigneNAEteImportee` : `SQLite Error 1: 'no such column: c.salle'`
+  dans `LocalClasseRepository.ObtenirToutesAsync` — le schéma SQLite local des migrations semble en
+  retard sur le modèle EF actuel de `Classe` (colonne `Salle` ajoutée au modèle sans migration locale
+  correspondante, à vérifier).
+- `ServiceStatutsEnseignantsLocalTests.CreerStatutEnseignantAsync_refuse_un_code_deja_utilise_par_le_meme_etablissement` :
+  `Assert.Throws<DbUpdateException>` — aucune exception levée, la contrainte d'unicité locale
+  attendue ne semble plus se déclencher.
+
+Non investigué plus avant (hors périmètre de cette session) — à signaler au collègue, probablement
+lié aux migrations locales SQLite (`MigrationsLocalesTests.cs`/`MigrationsLocales.Appliquer`).

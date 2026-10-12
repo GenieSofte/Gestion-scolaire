@@ -507,6 +507,21 @@ date/heure réelle du commit. Le plus récent en premier.
   de bout en bout Postgres/Api), aucune régression. Pas de zone UI touchée
   (`GenieSoft.Client.Data`/`GenieSoft.Application`/`GenieSoft.Api`/
   `GenieSoft.Domain` uniquement, jamais `ViewModels/Views/Controls`).
+- **2026-10-12 14:53** (`d52b7c5`, branche `main`) — RAPPORT.md §87.
+  **Zone `ViewModels/Views/Controls` touchée, sur demande explicite**
+  (comme ci-dessous) : ajout de la création à la volée d'un type de frais/
+  d'une période dans Paramètres > Frais de scolarité (jusqu'ici, il fallait
+  passer par "Assigner des frais", Finances). Même patron que
+  `AssignerFraisViewModel`, dupliqué volontairement. 10/10 sur
+  `ParametresFraisViewModelTests`.
+  **Découverte collatérale signalée, sans rapport avec ce commit** : 3 tests
+  pré-existants échouent déjà sur `main` sans aucune de mes modifications
+  (confirmé via `git stash`) — `ElevesListeViewModelOperationsTests` (2 tests
+  d'import, `SQLite Error: no such column: c.salle` dans
+  `LocalClasseRepository`) et `ServiceStatutsEnseignantsLocalTests`
+  (contrainte d'unicité locale qui ne se déclenche plus). Détail complet
+  dans RAPPORT.md §87 — probablement un retard des migrations locales
+  SQLite sur le modèle EF actuel, pas investigué plus avant.
 - **2026-10-12 13:43** (`6b52a6c`, branche `main`) — RAPPORT.md §86.
   **Zone `ViewModels/Views/Controls` touchée, sur demande explicite de
   l'utilisateur** (voir §3 ci-dessus) : cocher "Professionnel" (ou n'importe
