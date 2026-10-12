@@ -1492,24 +1492,53 @@
                   </Grid.Margin>
 
                   <controls:Field Grid.Column="0" Grid.Row="0" Label="Type de frais" Error="{Binding TypeFraisErreur}">
-                    <ComboBox ItemsSource="{Binding TypesFraisDisponibles}" SelectedItem="{Binding TypeFraisSelectionne}"
-                              HorizontalAlignment="Stretch" PlaceholderText="Aucun type de frais">
-                      <ComboBox.ItemTemplate>
-                        <DataTemplate DataType="services:TypeFraisApiDto">
-                          <TextBlock Text="{Binding Nom}" />
-                        </DataTemplate>
-                      </ComboBox.ItemTemplate>
-                    </ComboBox>
+                    <StackPanel Spacing="{DynamicResource Space2}">
+                      <ComboBox ItemsSource="{Binding TypesFraisDisponibles}" SelectedItem="{Binding TypeFraisSelectionne}"
+                                HorizontalAlignment="Stretch" PlaceholderText="Aucun type de frais">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate DataType="services:TypeFraisApiDto">
+                            <TextBlock Text="{Binding Nom}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <!-- Création à la volée (2026-10-12, demande utilisateur) : même patron que
+                           la modale "Assigner des frais" (AssignerFraisView.axaml), sans le bouton
+                           Archiver — hors de portée de cette demande, déjà possible via Finances. -->
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                        <TextBox Grid.Column="0" Text="{Binding NouveauTypeNom}" MaxLength="150" PlaceholderText="Nouveau type (ex. Scolarité)" />
+                        <Button Grid.Column="1" Classes="secondary sm" Content="Ajouter"
+                                Command="{Binding AjouterTypeFraisCommand}" Classes.loading="{Binding EstEnCoursAjoutType}" />
+                      </Grid>
+                      <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"
+                                 IsVisible="{Binding ErreurNouveauType, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                 Text="{Binding ErreurNouveauType}" />
+                      <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap"
+                                 IsVisible="{Binding MessageAjoutType, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                 Text="{Binding MessageAjoutType}" />
+                    </StackPanel>
                   </controls:Field>
                   <controls:Field Grid.Column="1" Grid.Row="0" Label="Période" Error="{Binding PeriodeFraisErreur}">
-                    <ComboBox ItemsSource="{Binding PeriodesFraisDisponibles}" SelectedItem="{Binding PeriodeFraisSelectionnee}"
-                              HorizontalAlignment="Stretch" PlaceholderText="Aucune période">
-                      <ComboBox.ItemTemplate>
-                        <DataTemplate DataType="services:PeriodeFraisApiDto">
-                          <TextBlock Text="{Binding Libelle}" />
-                        </DataTemplate>
-                      </ComboBox.ItemTemplate>
-                    </ComboBox>
+                    <StackPanel Spacing="{DynamicResource Space2}">
+                      <ComboBox ItemsSource="{Binding PeriodesFraisDisponibles}" SelectedItem="{Binding PeriodeFraisSelectionnee}"
+                                HorizontalAlignment="Stretch" PlaceholderText="Aucune période">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate DataType="services:PeriodeFraisApiDto">
+                            <TextBlock Text="{Binding Libelle}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                        <TextBox Grid.Column="0" Text="{Binding NouvellePeriodeLibelle}" MaxLength="150" PlaceholderText="Nouvelle (ex. Trimestre 1)" />
+                        <Button Grid.Column="1" Classes="secondary sm" Content="Ajouter"
+                                Command="{Binding AjouterPeriodeFraisCommand}" Classes.loading="{Binding EstEnCoursAjoutPeriode}" />
+                      </Grid>
+                      <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"
+                                 IsVisible="{Binding ErreurNouvellePeriode, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                 Text="{Binding ErreurNouvellePeriode}" />
+                      <TextBlock Classes="xs" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap"
+                                 IsVisible="{Binding MessageAjoutPeriode, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                 Text="{Binding MessageAjoutPeriode}" />
+                    </StackPanel>
                   </controls:Field>
 
                   <controls:Field Grid.Column="0" Grid.Row="1" Label="Secteur">

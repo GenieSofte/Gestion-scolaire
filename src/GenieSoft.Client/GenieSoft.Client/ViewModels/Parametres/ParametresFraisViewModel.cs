@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -75,6 +76,42 @@ public partial class ParametresFraisViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial string? PeriodeFraisErreur { get; set; }
+
+    // ---------- Création à la volée d'un type de frais / d'une période ----------
+    //
+    // Ajoutée le 2026-10-12 (demande utilisateur) : jusqu'ici, cet onglet ne
+    // permettait que de PIOCHER un type/une période déjà existants (ComboBox),
+    // jamais d'en créer un nouveau — il fallait passer par la modale "Assigner
+    // des frais" (Finances). Même patron de création que là-bas
+    // (AssignerFraisViewModel.AjouterTypeAsync/AjouterPeriodeAsync), dupliqué
+    // ici volontairement : les deux écrans ont des listes/sélections locales
+    // indépendantes (TypesFraisDisponibles/PeriodesFraisDisponibles ici,
+    // TypesDisponibles/PeriodesDisponibles là-bas), pas de ViewModel partagé
+    // existant pour factoriser sans un refactor plus large.
+
+    [ObservableProperty]
+    public partial string NouveauTypeNom { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? ErreurNouveauType { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageAjoutType { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursAjoutType { get; set; }
+
+    [ObservableProperty]
+    public partial string NouvellePeriodeLibelle { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? ErreurNouvellePeriode { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageAjoutPeriode { get; set; }
+
+    [ObservableProperty]
+    public partial bool EstEnCoursAjoutPeriode { get; set; }
 
     [ObservableProperty]
     public partial bool NouvelleGrilleSecteurEstPublic { get; set; } = true;
@@ -155,6 +192,122 @@ public partial class ParametresFraisViewModel : ViewModelBase
         {
             ErreurGrilleTarifaire = TraducteurErreurs.VersMessageHumain(ex);
         }
+    }
+
+    [RelayCommand]
+    private async Task AjouterTypeFraisAsync()
+    {
+        if (string.IsNullOrWhiteSpace(NouveauTypeNom))
+        {
+            ErreurNouveauType = "Entrez un nom avant d'ajouter.";
+            return;
+        }
+
+        var nom = NouveauTypeNom.Trim();
+        if (TypesFraisDisponibles.Any(t => NormaliserPourComparaison(t.Nom) == NormaliserPourComparaison(nom)))
+        {
+            ErreurNouveauType = $"Un type de frais nommé « {nom} » existe déjà — sélectionnez-le dans la liste.";
+            return;
+        }
+
+        ErreurNouveauType = null;
+        MessageAjoutType = null;
+        EstEnCoursAjoutType = true;
+        try
+        {
+            var id = await _serviceTypesFrais.CreerTypeFraisAsync(
+                new CreerTypeFraisApiRequest(nom, null, Obligatoire: true, Recurrent: true, MontantDefaut: null), CancellationToken.None);
+
+            var nouveau = new TypeFraisApiDto(id, nom, null, true, true, null, Systeme: false, EtablissementId: null);
+            TypesFraisDisponibles.Add(nouveau);
+            TypeFraisSelectionne = nouveau;
+            NouveauTypeNom = string.Empty;
+            MessageAjoutType = $"Type de frais « {nom} » ajouté.";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurNouveauType = ex.Message;
+        }
+        catch (DomainException ex)
+        {
+            ErreurNouveauType = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurNouveauType = TraducteurErreurs.VersMessageHumain(ex);
+        }
+        finally
+        {
+            EstEnCoursAjoutType = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task AjouterPeriodeFraisAsync()
+    {
+        if (string.IsNullOrWhiteSpace(NouvellePeriodeLibelle))
+        {
+            ErreurNouvellePeriode = "Entrez un nom avant d'ajouter.";
+            return;
+        }
+
+        var libelle = NouvellePeriodeLibelle.Trim();
+        if (PeriodesFraisDisponibles.Any(p => NormaliserPourComparaison(p.Libelle) == NormaliserPourComparaison(libelle)))
+        {
+            ErreurNouvellePeriode = $"Une période nommée « {libelle} » existe déjà — sélectionnez-la dans la liste.";
+            return;
+        }
+
+        ErreurNouvellePeriode = null;
+        MessageAjoutPeriode = null;
+        EstEnCoursAjoutPeriode = true;
+        try
+        {
+            var code = DeriverCode(libelle);
+            var id = await _servicePeriodesFrais.CreerPeriodeFraisAsync(new CreerPeriodeFraisApiRequest(code, libelle), CancellationToken.None);
+
+            var nouvelle = new PeriodeFraisApiDto(id, code, libelle, Systeme: false, EtablissementId: null);
+            PeriodesFraisDisponibles.Add(nouvelle);
+            PeriodeFraisSelectionnee = nouvelle;
+            NouvellePeriodeLibelle = string.Empty;
+            MessageAjoutPeriode = $"Période « {libelle} » ajoutée.";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            ErreurNouvellePeriode = ex.Message;
+        }
+        catch (DomainException ex)
+        {
+            ErreurNouvellePeriode = ex.Message;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ErreurNouvellePeriode = TraducteurErreurs.VersMessageHumain(ex);
+        }
+        finally
+        {
+            EstEnCoursAjoutPeriode = false;
+        }
+    }
+
+    private static string NormaliserPourComparaison(string valeur) =>
+        string.Join(' ', valeur.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+
+    /// <summary>Dérive un code technique à partir d'un libellé saisi librement (ex. "Trimestre 1"
+    /// -> "TRIMESTRE_1") — même règle que AssignerFraisViewModel.DeriverCode : CreerPeriodeFraisApiRequest
+    /// exige un code non vide, jamais saisi séparément ici pour garder ce formulaire à un seul champ.</summary>
+    private static string DeriverCode(string libelle)
+    {
+        var builder = new StringBuilder();
+        foreach (var caractere in libelle.ToUpperInvariant())
+        {
+            if (char.IsLetterOrDigit(caractere)) builder.Append(caractere);
+            else if (builder.Length > 0 && builder[^1] != '_') builder.Append('_');
+        }
+
+        var code = builder.ToString().Trim('_');
+        if (code.Length > 30) code = code[..30];
+        return code.Length > 0 ? code : $"PERIODE_{Guid.NewGuid():N}"[..15];
     }
 
     private static GrilleTarifaireLigne ProjeterGrilleTarifaire(GrilleTarifaireApiDto grille) => new(
