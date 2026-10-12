@@ -488,6 +488,7 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-13 00:30** (`c1ce2f4`, branche `worktree-licence-appareil`) — Licence par appareil, tâche 3 : `CreerAppareilCommand` accepte une empreinte matérielle optionnelle, transmise par le handler à `Appareil.EnregistrerContact` (création et mise à jour). Sauvegarde seulement si l'empreinte change.
 - **2026-10-12 19:52** (`dde210c`, branche `main`) — RAPPORT.md §90.
   Suite directe de §89 : le client plantait au lancement
   (`PendingModelChangesWarning`) — la migration `AjoutPermissionModifierEcheancier` n'avait été
