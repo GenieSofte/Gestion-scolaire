@@ -34,59 +34,141 @@ public sealed class MoteurSynchronisation
 
     public async Task<ResultatSynchronisation> SynchroniserAsync(Guid appareilId, HttpClient client, long curseurActuel, CancellationToken ct)
     {
-        var envoyesAvecSucces = 0;
-        var conflits = 0;
-        var rejetes = 0;
-        HttpRequestException? erreurEnvoi = null;
+        // Bookkeeping pour le dashboard de contrôle séparé (RAPPORT.md §84/85) : enregistrement de
+        // l'appareil (idempotent côté serveur, voir CreerAppareilHandler) et ouverture d'un journal
+        // de synchro — toujours best-effort. Un échec ici (403 si le compte connecté n'est pas
+        // Administrateur, serveur de bookkeeping indisponible...) ne doit JAMAIS empêcher le push/pull
+        // réel, qui reste l'unique responsabilité critique de cette méthode.
+        await EnregistrerAppareilAsync(appareilId, client, ct);
+        var journalId = await CommencerJournalAsync(appareilId, client, ct);
 
-        // Un échec d'envoi ne doit pas empêcher la réception : on reçoit quand même, puis on relance l'erreur d'envoi.
         try
         {
-            (envoyesAvecSucces, conflits, rejetes) = await PousserAsync(appareilId, client, ct);
-        }
-        catch (HttpRequestException ex)
-        {
-            erreurEnvoi = ex;
-        }
+            var envoyesAvecSucces = 0;
+            var conflits = 0;
+            var rejetes = 0;
+            HttpRequestException? erreurEnvoi = null;
 
-        var totalRecus = 0;
-        var totalIgnores = 0;
-        var curseur = curseurActuel;
-        var continuer = true;
-
-        while (continuer)
-        {
-            var reponsePull = await client.GetFromJsonAsync<TirerChangementsReponseDto>($"api/sync/pull?curseur={curseur}", ct)
-                ?? throw new InvalidOperationException("Réponse de /api/sync/pull vide.");
-
-            var ignores = await AppliquerReceptionAsync(reponsePull.Changements, ct);
-            totalRecus += reponsePull.Changements.Count;
-            totalIgnores += ignores;
-
-            // Si tout un lot non vide a échoué, le curseur n'avance pas pour cette page :
-            // le lot sera retenté au prochain cycle programmé. La boucle doit s'arrêter
-            // immédiatement ici plutôt que retenter la même page indéfiniment dans le
-            // même cycle (reponsePull.PlusDeChangements resterait vrai sinon).
-            var toutIgnore = reponsePull.Changements.Count > 0 && ignores == reponsePull.Changements.Count;
-            if (toutIgnore)
+            // Un échec d'envoi ne doit pas empêcher la réception : on reçoit quand même, puis on relance l'erreur d'envoi.
+            try
             {
-                continuer = false;
+                (envoyesAvecSucces, conflits, rejetes) = await PousserAsync(appareilId, client, ct);
             }
-            else
+            catch (HttpRequestException ex)
             {
-                var curseurPrecedent = curseur;
-                curseur = reponsePull.NouveauCurseur;
-                continuer = reponsePull.PlusDeChangements && curseur > curseurPrecedent;
+                erreurEnvoi = ex;
             }
-        }
 
-        if (erreurEnvoi is not null)
+            var totalRecus = 0;
+            var totalIgnores = 0;
+            var curseur = curseurActuel;
+            var continuer = true;
+
+            while (continuer)
+            {
+                var reponsePull = await client.GetFromJsonAsync<TirerChangementsReponseDto>($"api/sync/pull?curseur={curseur}", ct)
+                    ?? throw new InvalidOperationException("Réponse de /api/sync/pull vide.");
+
+                var ignores = await AppliquerReceptionAsync(reponsePull.Changements, ct);
+                totalRecus += reponsePull.Changements.Count;
+                totalIgnores += ignores;
+
+                // Si tout un lot non vide a échoué, le curseur n'avance pas pour cette page :
+                // le lot sera retenté au prochain cycle programmé. La boucle doit s'arrêter
+                // immédiatement ici plutôt que retenter la même page indéfiniment dans le
+                // même cycle (reponsePull.PlusDeChangements resterait vrai sinon).
+                var toutIgnore = reponsePull.Changements.Count > 0 && ignores == reponsePull.Changements.Count;
+                if (toutIgnore)
+                {
+                    continuer = false;
+                }
+                else
+                {
+                    var curseurPrecedent = curseur;
+                    curseur = reponsePull.NouveauCurseur;
+                    continuer = reponsePull.PlusDeChangements && curseur > curseurPrecedent;
+                }
+            }
+
+            if (erreurEnvoi is not null)
+            {
+                ExceptionDispatchInfo.Capture(erreurEnvoi).Throw();
+            }
+
+            if (journalId is { } idJournalReussi)
+            {
+                await TerminerJournalAsync(idJournalReussi, client, envoyesAvecSucces, totalRecus, ct);
+            }
+
+            return new ResultatSynchronisation(
+                envoyesAvecSucces, totalRecus, conflits, curseur, rejetes, totalIgnores);
+        }
+        catch (Exception) when (journalId is { } idJournalEchoue)
         {
-            ExceptionDispatchInfo.Capture(erreurEnvoi).Throw();
+            await EchouerJournalAsync(idJournalEchoue, client, ct);
+            throw;
         }
+    }
 
-        return new ResultatSynchronisation(
-            envoyesAvecSucces, totalRecus, conflits, curseur, rejetes, totalIgnores);
+    private sealed record RequeteCreerAppareil(Guid AppareilId, string NomAppareil, string TypeAppareil);
+    private sealed record RequeteCommencerSynchronisation(Guid AppareilId);
+    private sealed record RequeteTerminerSynchronisation(int EnregistrementsPousses, int EnregistrementsTires);
+
+    /// <summary>Jamais levée : ces 4 méthodes de bookkeeping avalent systématiquement toute
+    /// exception (y compris une annulation) pour ne jamais remplacer/masquer l'erreur réelle du
+    /// push/pull, ni empêcher la réponse à une annulation demandée sur la méthode appelante.</summary>
+    private static async Task EnregistrerAppareilAsync(Guid appareilId, HttpClient client, CancellationToken ct)
+    {
+        try
+        {
+            var reponse = await client.PostAsJsonAsync(
+                "api/appareils", new RequeteCreerAppareil(appareilId, Environment.MachineName, "Desktop"), ct);
+            reponse.EnsureSuccessStatusCode();
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private static async Task<Guid?> CommencerJournalAsync(Guid appareilId, HttpClient client, CancellationToken ct)
+    {
+        try
+        {
+            var reponse = await client.PostAsJsonAsync(
+                "api/journaux-synchronisation/commencer", new RequeteCommencerSynchronisation(appareilId), ct);
+            reponse.EnsureSuccessStatusCode();
+            return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static async Task TerminerJournalAsync(Guid journalId, HttpClient client, int enregistrementsPousses, int enregistrementsTires, CancellationToken ct)
+    {
+        try
+        {
+            var reponse = await client.PostAsJsonAsync(
+                $"api/journaux-synchronisation/{journalId}/terminer",
+                new RequeteTerminerSynchronisation(enregistrementsPousses, enregistrementsTires), ct);
+            reponse.EnsureSuccessStatusCode();
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private static async Task EchouerJournalAsync(Guid journalId, HttpClient client, CancellationToken ct)
+    {
+        try
+        {
+            var reponse = await client.PostAsync($"api/journaux-synchronisation/{journalId}/echouer", content: null, ct);
+            reponse.EnsureSuccessStatusCode();
+        }
+        catch (Exception)
+        {
+        }
     }
 
     private async Task<(int EnvoyesAvecSucces, int Conflits, int Rejetes)> PousserAsync(Guid appareilId, HttpClient client, CancellationToken ct)
