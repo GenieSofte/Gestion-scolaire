@@ -127,6 +127,24 @@ Branche `worktree-bugs-eleves-1-a-6`. Statut par point :
   cet élève" fonctionne réellement désormais, à condition que le statut
   choisi ait `CompteCommeActif = false`.
 
+**Nouvelle exception ponctuelle (2026-10-12, autorisée explicitement par
+Sidikou sur demande directe, hors de tout lot en cours)** : bug signalé en
+testant l'appli — cocher "Professionnel" (ou n'importe laquelle des 4 cases
+Cycles/2 cases Types d'enseignement dans Paramètres) ne faisait jamais
+réapparaître le module correspondant ("Stages" pour Professionnel), même
+après navigation. Cause : `IsChecked="{Binding X}"` en TwoWay (défaut
+Avalonia) pose la propriété liée à `true` AVANT que `Command` ne s'exécute —
+la garde "si déjà actif, ne rien faire" du ViewModel voit donc un état déjà
+"actif" dès le premier clic et retourne sans jamais appeler le repository,
+sans aucune erreur visible. Corrigé (commit `6b52a6c`) : les 6 cases passent
+en `Mode=OneWay` — `ParametresView.axaml` uniquement, aucune ligne de
+ViewModel modifiée (le code existant était déjà correct dans son intention).
+Détail complet, y compris la limite de test assumée (aucun test automatisé
+existant ne peut exercer un bug qui vit entièrement dans le mode de binding
+XAML) dans le message du commit. **Pas vérifié visuellement de mon côté**
+(pas d'affichage disponible dans cet environnement) — à confirmer en
+cliquant réellement la case sur un poste réel avant de considérer ça clos.
+
 Ça reste une exception ponctuelle : je repasse sur données/synchro
 uniquement après ce lot, sauf nouvel accord explicite.
 
@@ -489,6 +507,19 @@ date/heure réelle du commit. Le plus récent en premier.
   de bout en bout Postgres/Api), aucune régression. Pas de zone UI touchée
   (`GenieSoft.Client.Data`/`GenieSoft.Application`/`GenieSoft.Api`/
   `GenieSoft.Domain` uniquement, jamais `ViewModels/Views/Controls`).
+- **2026-10-12 13:43** (`6b52a6c`, branche `main`) — RAPPORT.md §86.
+  **Zone `ViewModels/Views/Controls` touchée, sur demande explicite de
+  l'utilisateur** (voir §3 ci-dessus) : cocher "Professionnel" (ou n'importe
+  quelle case Cycles/Types d'enseignement) dans Paramètres ne faisait jamais
+  réapparaître le module correspondant. Cause : `IsChecked` en TwoWay
+  (défaut Avalonia) pose la propriété liée à `true` avant que `Command` ne
+  s'exécute — la garde "si déjà actif, ne rien faire" du ViewModel voit donc
+  un état déjà actif dès le premier clic et retourne sans jamais appeler le
+  repository. Correctif dans `ParametresView.axaml` uniquement
+  (`Mode=OneWay` sur les 6 cases) — aucune ligne de ViewModel modifiée, le
+  code existant était déjà correct dans son intention. **Pas vérifié
+  visuellement** (pas d'affichage disponible ici) : à confirmer sur un poste
+  réel avant de considérer ça clos.
 - **2026-10-12 00:48** (`d56d89b`, branche `worktree-dashboard-controle`) —
   Correctif découvert en lançant la suite complète avant de proposer la fusion
   (étape de la skill finishing-a-development-branch) : `SynchronisationApiFactory`

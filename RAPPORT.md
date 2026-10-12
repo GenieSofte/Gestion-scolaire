@@ -7101,3 +7101,36 @@ côté serveur. 193/193 sur `GenieSoft.Client.Data.Tests` (189 existants + 4 nou
 seul rôle Administrateur avant ce lot) aux autres rôles système (Enseignant, Secrétariat, Comptable,
 Vie scolaire) — pour l'instant, seuls les appareils où un compte Administrateur s'est connecté
 apparaîtront dans le dashboard.
+
+## 86. Activer "Professionnel"/un cycle ne faisait jamais réapparaître le module correspondant (2026-10-12)
+
+**Signalé par l'utilisateur** : après avoir coché "Professionnel" dans Paramètres puis navigué vers un
+autre écran, "Stages" ne réapparaissait jamais dans le menu — alors que la case restait cochée à
+l'écran.
+
+**Cause réelle** (confirmée par lecture de code, pas supposée) : `CheckBox IsChecked="{Binding X}"` est
+TwoWay par défaut sous Avalonia. `ToggleButton.OnClick()` pose la propriété liée (`TypeProfessionnelActif`,
+`CyclePrescolaireActif`, etc.) à `true` **avant** d'exécuter le `Command` lié. Or
+`ActiverTypeEnseignementAsync`/`ActiverCycleAsync` (`ParametresGeneralViewModel.cs`) commencent par une
+garde `if (déjà actif) return;` — qui voit donc un état déjà "actif" dès le premier clic et retourne
+immédiatement, sans jamais appeler le repository. Aucune exception, aucun message d'erreur : la case
+reste visuellement cochée, rien n'est enregistré. Les 6 cases du même bloc (4 cycles + 2 types
+d'enseignement) partagent exactement ce patron, donc le même bug.
+
+**Pourquoi les tests existants ne l'ont pas détecté** : ils appellent les commandes directement
+(`vm.ActiverTypeGeneralCommand.ExecuteAsync(null)`) sans jamais passer par la vue/le binding réel — ils
+ne peuvent donc pas reproduire l'ordre réel (binding avant commande) ni révéler ce bug.
+
+**Correctif** (`ParametresView.axaml`, commit `6b52a6c`, **zone ViewModels/Views/Controls touchée sur
+demande explicite de l'utilisateur**, exception ponctuelle documentée dans
+`COLLABORATEUR-DEMARRAGE.md` §3) : les 6 `IsChecked` passent en `Mode=OneWay`. Ces propriétés ne
+doivent être posées à `true` QUE par le ViewModel lui-même, après confirmation réelle de l'activation —
+exactement l'intention déjà exprimée par le code et les commentaires existants ("une fois activé, un
+type/cycle ne peut plus être désactivé"), simplement contournée par le mode de binding par défaut.
+Aucune ligne de ViewModel modifiée ; les 2 tests existants qui vérifient qu'un second appel après
+activation confirmée reste un no-op silencieux restent valides tels quels.
+
+**Limite assumée** : aucun test automatisé ne peut exercer ce correctif (il vit entièrement dans le
+mode du binding XAML, hors de portée du style de test ViewModel-only de ce projet) ; pas vérifié
+visuellement (pas d'affichage disponible dans l'environnement où ce correctif a été écrit) — à
+confirmer en cliquant réellement la case sur un poste réel.
