@@ -488,6 +488,14 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-12 19:52** (`dde210c`, branche `main`) — RAPPORT.md §90.
+  Suite directe de §89 : le client plantait au lancement
+  (`PendingModelChangesWarning`) — la migration `AjoutPermissionModifierEcheancier` n'avait été
+  générée que côté serveur. `GenieSoft.Client.Data` a son propre historique EF séparé (base SQLite
+  locale), à régénérer systématiquement en plus du serveur dès qu'une migration touche une classe
+  de configuration partagée (`GenieSoft.Persistence.Commun/Configurations/*`). Migration ajoutée +
+  4 assertions de comptage total de migrations mises à jour (10 → 11) dans
+  `GenieSoftLocalDbContextMigrationTests.cs`. 7/7 au vert.
 - **2026-10-12 18:40** (`75a4ac8`, `d6fc6c2`, branche `main`) — RAPPORT.md §89.
   **Zone `ViewModels/Views/Controls` touchée, sur demande explicite** ("wi sa me va ; et touche la
   zone") : corrige un bug réel signalé ("j'ai vue qu'on pouvait assigner paiement pour un eleve

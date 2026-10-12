@@ -7282,3 +7282,34 @@ refusé, période différente autorisée) ; 7 nouveaux dans `EnregistrerPaiement
 sélection, validation, `DomainException`, annulation). Les 6 autres fakes `IEcheancierRepository`
 du dossier de tests (ailleurs dans le client) ont dû recevoir la nouvelle méthode d'interface pour
 rester compilables — aucun comportement testé n'y change.
+
+## 90. Migration EF manquante côté client pour `echeancier.modifier` (2026-10-12)
+
+**Symptôme signalé immédiatement après §89** : `dotnet run --project src/GenieSoft.Client/
+GenieSoft.Client.Desktop` plante au lancement — `InvalidOperationException:
+PendingModelChangesWarning`, "The model for context 'GenieSoftLocalDbContext' has pending
+changes."
+
+**Cause** : `GenieSoft.Client.Data` a son propre historique de migrations EF, séparé de celui du
+serveur (`GenieSoft.Infrastructure`), bien que les deux partagent le même modèle via
+`PermissionConfiguration`/`RolePermissionConfiguration` (`GenieSoft.Persistence.Commun`). §89 n'a
+généré la migration `AjoutPermissionModifierEcheancier` que côté serveur
+(`dotnet ef migrations add --project src/GenieSoft.Infrastructure`) — oubliée côté client, dont le
+modèle local (SQLite) portait donc des changements jamais figés dans une migration.
+
+**Correctif** : même commande côté client —
+```
+dotnet ef migrations add AjoutPermissionModifierEcheancier --project src/GenieSoft.Client/GenieSoft.Client.Data
+```
+Migration générée identique à celle du serveur (même permission, mêmes attributions Administrateur/
+Comptable). 4 assertions dans `GenieSoftLocalDbContextMigrationTests.cs` comptaient le nombre total
+de migrations appliquées en dur (`10`) — mises à jour à `11`, commentaire explicatif complété.
+7/7 sur `GenieSoftLocalDbContextMigrationTests` (inclut le test de concurrence, ~17 min).
+
+**À retenir pour la suite** : toute migration touchant une classe de configuration partagée
+(`GenieSoft.Persistence.Commun/Configurations/*`) doit être générée **deux fois** —
+`--project src/GenieSoft.Infrastructure` ET `--project src/GenieSoft.Client/GenieSoft.Client.Data`
+— sans quoi le client plante au lancement avec `PendingModelChangesWarning`. Aucun test n'aurait
+attrapé cet oubli avant un vrai lancement manuel (`dotnet run`) : pas de test qui vérifie l'absence
+de changements de modèle en attente sur `GenieSoftLocalDbContext` — amélioration possible, pas
+faite ici (hors périmètre de ce correctif ponctuel).
