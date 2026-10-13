@@ -27,8 +27,9 @@ public sealed class CreerAppareilHandler : IRequestHandler<CreerAppareilCommand,
         if (existant is not null)
         {
             var empreinteAvant = existant.EmpreinteMaterielle;
+            var empreinteSecondaireAvant = existant.EmpreinteSecondaire;
             existant.EnregistrerContact(request.EmpreinteMaterielle ?? string.Empty, maintenant);
-            if (existant.EmpreinteMaterielle != empreinteAvant)
+            if (existant.EmpreinteMaterielle != empreinteAvant || existant.EmpreinteSecondaire != empreinteSecondaireAvant)
             {
                 await _uow.EnregistrerAsync(ct);
             }

@@ -59,8 +59,16 @@ public class CreerAppareilHandlerTests
         repoMock.Verify(r => r.Ajouter(It.Is<Domain.Entities.Appareil>(a => a.EmpreinteMaterielle == "empreinte-abc")), Times.Once);
     }
 
+    /// <summary>Depuis Task 12 (correctif C4), une empreinte différente de la principale
+    /// n'écrase plus celle-ci : elle alimente l'emplacement secondaire. Régression trouvée
+    /// pendant Task 14 : le test vérifiait encore l'ANCIEN comportement (écrasement), et le
+    /// bug réel sous-jacent était que le contrôle de "changement" avant persistance ne
+    /// regardait que EmpreinteMaterielle — un changement purement secondaire n'était donc
+    /// jamais sauvegardé par la boucle de synchro ordinaire (CreerAppareilHandler, appelé à
+    /// chaque cycle), alors que la machine copiée est plus susceptible de synchroniser que
+    /// de se reconnecter. Corrigé en étendant le contrôle de changement à EmpreinteSecondaire.</summary>
     [Fact]
-    public async Task Handle_met_a_jour_lempreinte_dun_appareil_existant()
+    public async Task Handle_une_empreinte_differente_alimente_lemplacement_secondaire_et_persiste()
     {
         var appareilId = Guid.NewGuid();
         var etablissementId = Guid.NewGuid();
@@ -75,7 +83,8 @@ public class CreerAppareilHandlerTests
 
         await handler.Handle(commande, CancellationToken.None);
 
-        Assert.Equal("empreinte-xyz", appareilExistant.EmpreinteMaterielle);
+        Assert.Equal("empreinte-abc", appareilExistant.EmpreinteMaterielle);
+        Assert.Equal("empreinte-xyz", appareilExistant.EmpreinteSecondaire);
         uowMock.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
