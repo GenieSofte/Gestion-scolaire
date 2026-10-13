@@ -26,13 +26,13 @@ public sealed class ServiceRelaisValidationAppareil
         _options = options.Value;
     }
 
-    public async Task ChangerStatutAsync(Guid etablissementId, Guid appareilId, bool autoriser, CancellationToken ct)
+    public async Task ChangerStatutAsync(Guid etablissementId, Guid appareilId, bool autoriser, CancellationToken ct, bool ciblerSecondaire = false)
     {
         var requete = new HttpRequestMessage(
             HttpMethod.Put,
             $"{_options.UrlBase.TrimEnd('/')}/api/appareils/{appareilId}/statut-licence/etablissement/{etablissementId}")
         {
-            Content = JsonContent.Create(new { Autoriser = autoriser }),
+            Content = JsonContent.Create(new { Autoriser = autoriser, CiblerSecondaire = ciblerSecondaire }),
         };
         requete.Headers.Add("X-Cle-Dashboard-Appareils", _options.CleSecrete);
 

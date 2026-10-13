@@ -43,6 +43,11 @@
                         {
                             <span class="badge badge-erreur">Refusé</span>
                         }
+                        @if (appareil.EmpreinteSecondairePresente && appareil.StatutSecondaire == "EnAttente")
+                        {
+                            <br />
+                            <span class="badge badge-attention">⚠ Deuxième poste détecté avec cet identifiant — en attente</span>
+                        }
                     </td>
                     <td>
                         @if (appareil.StatutLicence == "EnAttente")
@@ -54,6 +59,17 @@
                             <form method="post" asp-page-handler="RefuserAppareil">
                                 <input type="hidden" name="appareilId" value="@appareil.AppareilId" />
                                 <button type="submit" class="bouton-primaire">Refuser</button>
+                            </form>
+                        }
+                        @if (appareil.EmpreinteSecondairePresente && appareil.StatutSecondaire == "EnAttente")
+                        {
+                            <form method="post" asp-page-handler="AutoriserAppareilSecondaire">
+                                <input type="hidden" name="appareilId" value="@appareil.AppareilId" />
+                                <button type="submit" class="bouton-primaire">Autoriser (2e poste)</button>
+                            </form>
+                            <form method="post" asp-page-handler="RefuserAppareilSecondaire">
+                                <input type="hidden" name="appareilId" value="@appareil.AppareilId" />
+                                <button type="submit" class="bouton-primaire">Refuser (2e poste)</button>
                             </form>
                         }
                     </td>

@@ -15,7 +15,9 @@ public sealed record AppareilLecture(
     string TypeAppareil,
     DateTime? DerniereSync,
     string StatutLicence,
-    DateTime? DateDebutAttente);
+    DateTime? DateDebutAttente,
+    bool EmpreinteSecondairePresente,
+    string? StatutSecondaire);
 
 public sealed record SynchronisationLecture(
     Guid AppareilId,
@@ -71,7 +73,8 @@ public sealed class ServiceLectureDashboard
         await using var connexion = new NpgsqlConnection(_chaineConnexion);
         await connexion.OpenAsync(ct);
         await using var commande = new NpgsqlCommand(
-            "SELECT appareil_id, nom_appareil, type_appareil, derniere_sync, statut_licence, date_debut_attente " +
+            "SELECT appareil_id, nom_appareil, type_appareil, derniere_sync, statut_licence, date_debut_attente, " +
+            "empreinte_secondaire IS NOT NULL, statut_secondaire " +
             "FROM appareil WHERE etablissement_id = @id AND NOT est_supprime ORDER BY nom_appareil",
             connexion);
         commande.Parameters.AddWithValue("id", etablissementId);
@@ -84,7 +87,9 @@ public sealed class ServiceLectureDashboard
                 lecteur.GetGuid(0), lecteur.GetString(1), lecteur.GetString(2),
                 lecteur.IsDBNull(3) ? null : lecteur.GetDateTime(3),
                 lecteur.GetString(4),
-                lecteur.IsDBNull(5) ? null : lecteur.GetDateTime(5)));
+                lecteur.IsDBNull(5) ? null : lecteur.GetDateTime(5),
+                lecteur.GetBoolean(6),
+                lecteur.IsDBNull(7) ? null : lecteur.GetString(7)));
         }
         return resultats;
     }

@@ -35,4 +35,16 @@ public sealed class EtablissementModel : PageModel
         await _serviceValidation.ChangerStatutAsync(id, appareilId, autoriser: false, ct);
         return RedirectToPage(new { id });
     }
+
+    public async Task<IActionResult> OnPostAutoriserAppareilSecondaireAsync(Guid id, Guid appareilId, CancellationToken ct)
+    {
+        await _serviceValidation.ChangerStatutAsync(id, appareilId, autoriser: true, ct, ciblerSecondaire: true);
+        return RedirectToPage(new { id });
+    }
+
+    public async Task<IActionResult> OnPostRefuserAppareilSecondaireAsync(Guid id, Guid appareilId, CancellationToken ct)
+    {
+        await _serviceValidation.ChangerStatutAsync(id, appareilId, autoriser: false, ct, ciblerSecondaire: true);
+        return RedirectToPage(new { id });
+    }
 }
