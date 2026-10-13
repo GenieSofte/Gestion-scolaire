@@ -110,7 +110,7 @@ public sealed class MoteurSynchronisation
         }
     }
 
-    private sealed record RequeteCreerAppareil(Guid AppareilId, string NomAppareil, string TypeAppareil);
+    private sealed record RequeteCreerAppareil(Guid AppareilId, string NomAppareil, string TypeAppareil, string EmpreinteMaterielle);
     private sealed record RequeteCommencerSynchronisation(Guid AppareilId);
     private sealed record RequeteTerminerSynchronisation(int EnregistrementsPousses, int EnregistrementsTires);
 
@@ -122,7 +122,9 @@ public sealed class MoteurSynchronisation
         try
         {
             var reponse = await client.PostAsJsonAsync(
-                "api/appareils", new RequeteCreerAppareil(appareilId, Environment.MachineName, "Desktop"), ct);
+                "api/appareils",
+                new RequeteCreerAppareil(appareilId, Environment.MachineName, "Desktop", GestionnaireEmpreinteMaterielle.Calculer()),
+                ct);
             reponse.EnsureSuccessStatusCode();
         }
         catch (Exception)
