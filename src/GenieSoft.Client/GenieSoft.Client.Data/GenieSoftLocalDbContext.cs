@@ -325,6 +325,7 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
                     MarquerAjoutNiveauClasseSurGrilleTarifaireSiDejaPresente(contexte, connexion);
                     MarquerAjoutLicenceAppareilSiDejaPresente(contexte, connexion);
                     MarquerAjoutEmpreinteSecondaireAppareilSiDejaPresente(contexte, connexion);
+                    MarquerAjoutSuspensionEtablissementSiDejaPresente(contexte, connexion);
                 }
 
                 SupprimerVerrouDeMigrationPerime(connexion);
@@ -489,6 +490,32 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
         var historique = fournisseur.GetRequiredService<IHistoryRepository>();
         var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
         var migrationId = migrations.Migrations.Keys.Single(id => id.EndsWith("_AjoutEmpreinteSecondaireAppareil", StringComparison.Ordinal));
+
+        try
+        {
+            contexte.Database.ExecuteSqlRaw(historique.GetInsertScript(new HistoryRow(migrationId, "10.0.12")));
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == 19) // SQLITE_CONSTRAINT
+        {
+            // Même cas de concurrence que MarquerInitialCreateCommeDejaAppliquee.
+        }
+    }
+
+    /// <summary>Même pont que les gardes licence-appareil ci-dessus : une base
+    /// ancienne en retard, jamais rattrapée, a déjà etablissement (créée par Etape6)
+    /// mais pas forcément avec les 3 colonnes de suspension si cette base a été
+    /// rattrapée avant l'introduction de ce chantier. Patch colonne par colonne
+    /// (idempotent), puis marque toujours la migration appliquée.</summary>
+    private static void MarquerAjoutSuspensionEtablissementSiDejaPresente(GenieSoftLocalDbContext contexte, System.Data.Common.DbConnection connexion)
+    {
+        AjouterColonneSiAbsenteGenerique(connexion, "etablissement", "est_suspendu", "INTEGER NOT NULL DEFAULT 0");
+        AjouterColonneSiAbsenteGenerique(connexion, "etablissement", "motif_suspension", "TEXT NULL");
+        AjouterColonneSiAbsenteGenerique(connexion, "etablissement", "date_suspension", "TEXT NULL");
+
+        var fournisseur = ((IInfrastructure<IServiceProvider>)contexte).Instance;
+        var historique = fournisseur.GetRequiredService<IHistoryRepository>();
+        var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
+        var migrationId = migrations.Migrations.Keys.Single(id => id.EndsWith("_AjoutSuspensionEtablissement", StringComparison.Ordinal));
 
         try
         {
