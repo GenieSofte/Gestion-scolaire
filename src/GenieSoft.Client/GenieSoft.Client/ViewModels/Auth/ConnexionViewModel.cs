@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Composition;
+using GenieSoft.Client.Data;
 using GenieSoft.Domain.Exceptions;
 using GenieSoft.Client.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +32,10 @@ public partial class ConnexionViewModel : ViewModelBase
     private const string MessageErreurParDefaut =
         "Vérifiez la saisie ou utilisez « Mot de passe oublié ». Après 5 tentatives, l'accès est bloqué 15 minutes.";
 
+    /// <summary>Délai de tolérance hors-ligne pour un appareil déjà autorisé — voir
+    /// docs/superpowers/specs/2026-10-12-licence-appareil-design.md.</summary>
+    private static readonly TimeSpan DelaiToleranceHorsLigne = TimeSpan.FromDays(14);
+
     private readonly IServiceAuthentification _serviceAuthentification;
     private readonly IServiceAuthentification _serviceAuthLocaleDeRepli;
     private readonly IServiceRestaurationSessionLocale _restaurationSessionLocale;
@@ -38,6 +43,13 @@ public partial class ConnexionViewModel : ViewModelBase
     private readonly IEtablissementRepository _serviceEtablissement;
     private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
     private readonly IJournalSynchronisationRepository _serviceJournalSynchronisation;
+    private readonly IServiceLicenceAppareil _serviceLicence;
+
+    /// <summary>Ouvre un contexte local frais pour chaque vérification de licence (même
+    /// granularité "un contexte par opération" que le reste du client — voir le commentaire
+    /// de GenieSoftLocalDbContext.OuvrirBaseParDefaut) ; défaut en production, substitué par
+    /// les tests pour pointer sur une base SQLite jetable plutôt que la vraie base locale.</summary>
+    private readonly Func<GenieSoftLocalDbContext> _ouvrirContexteLocal;
 
     /// <summary>
     /// Chemin par défaut : tente <see cref="ServiceAuthentification"/> (en ligne) en premier ;
@@ -53,7 +65,8 @@ public partial class ConnexionViewModel : ViewModelBase
         new ServiceSessionPersistante(),
         ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
         ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
-        ConteneurApplication.Fournisseur.GetRequiredService<IJournalSynchronisationRepository>())
+        ConteneurApplication.Fournisseur.GetRequiredService<IJournalSynchronisationRepository>(),
+        new ServiceLicenceAppareil())
     {
     }
 
@@ -64,7 +77,9 @@ public partial class ConnexionViewModel : ViewModelBase
         IServiceSessionPersistante sessionPersistante,
         IEtablissementRepository serviceEtablissement,
         IAnneeScolaireRepository serviceAnneesScolaires,
-        IJournalSynchronisationRepository serviceJournalSynchronisation)
+        IJournalSynchronisationRepository serviceJournalSynchronisation,
+        IServiceLicenceAppareil serviceLicence,
+        Func<GenieSoftLocalDbContext>? ouvrirContexteLocal = null)
     {
         _serviceAuthentification = serviceAuthentification;
         _serviceAuthLocaleDeRepli = serviceAuthLocaleDeRepli;
@@ -73,6 +88,8 @@ public partial class ConnexionViewModel : ViewModelBase
         _serviceEtablissement = serviceEtablissement;
         _serviceAnneesScolaires = serviceAnneesScolaires;
         _serviceJournalSynchronisation = serviceJournalSynchronisation;
+        _serviceLicence = serviceLicence;
+        _ouvrirContexteLocal = ouvrirContexteLocal ?? GenieSoftLocalDbContext.OuvrirBaseParDefaut;
 
         _ = ChargerContexteAsync();
         _ = TenterRestaurerSessionAsync();
@@ -124,6 +141,20 @@ public partial class ConnexionViewModel : ViewModelBase
     [ObservableProperty]
     public partial string TexteDerniereSynchronisation { get; set; } = string.Empty;
 
+    /// <summary>Vrai si ce poste n'est pas autorisé à utiliser GenieSoft (licence refusée en
+    /// ligne, ou hors ligne depuis plus de <see cref="DelaiToleranceHorsLigne"/> sans dernière
+    /// confirmation "Autorise" connue) — lu par MainViewModel.SurConnexionReussie pour
+    /// substituer l'écran de blocage au tableau de bord. Voir
+    /// docs/superpowers/specs/2026-10-12-licence-appareil-design.md.</summary>
+    [ObservableProperty]
+    public partial bool EstAppareilBloque { get; set; }
+
+    /// <summary>Message affiché par AppareilBloqueView quand <see cref="EstAppareilBloque"/>
+    /// est vrai — jamais null dans ce cas (voir VerifierLicenceAppareilAsync), jamais de
+    /// blocage sans message clair.</summary>
+    [ObservableProperty]
+    public partial string? MessageBlocageAppareil { get; set; }
+
     [RelayCommand]
     private void BasculerVisibiliteMotDePasse() => MotDePasseVisible = !MotDePasseVisible;
 
@@ -167,6 +198,7 @@ public partial class ConnexionViewModel : ViewModelBase
                 _sessionPersistante.Effacer();
             }
 
+            await VerifierLicenceAppareilAsync(CancellationToken.None);
             ConnexionReussie?.Invoke(this, EventArgs.Empty);
         }
         catch (ConnexionEchoueeException ex)
@@ -184,11 +216,22 @@ public partial class ConnexionViewModel : ViewModelBase
     /// <summary>Tente de restaurer une session persistée par un lancement précédent de
     /// l'application, avant même toute interaction de l'utilisateur. Silencieux dans tous
     /// les cas sauf un compte désactivé depuis (seule information actionnable pour
-    /// l'utilisateur — voir ResultatRestaurationSession).</summary>
+    /// l'utilisateur — voir ResultatRestaurationSession).
+    ///
+    /// Lancée en tâche de fond (jamais attendue) depuis le constructeur : si une connexion
+    /// explicite via <see cref="SeConnecter"/> réussit entre-temps (l'utilisateur a été plus
+    /// rapide que cette restauration silencieuse — d'autant plus probable depuis la Tâche 10,
+    /// qui ajoute un aller-retour réseau/disque à SeConnecter via VerifierLicenceAppareilAsync),
+    /// <see cref="SessionUtilisateur.EstConnecte"/> devient vrai pendant l'attente de
+    /// <see cref="_sessionPersistante.LireAsync"/> ci-dessous : il n'y a alors plus rien à
+    /// restaurer, et agir quand même sur un résultat obsolète effacerait à tort (voir
+    /// ResultatRestaurationSession.SessionInvalide ci-dessous) la session que SeConnecter vient
+    /// juste de persister. D'où la vérification immédiatement après l'attente, avant tout usage
+    /// du résultat.</summary>
     private async Task TenterRestaurerSessionAsync()
     {
         var utilisateurId = await _sessionPersistante.LireAsync(CancellationToken.None);
-        if (utilisateurId is null) return;
+        if (utilisateurId is null || SessionUtilisateur.EstConnecte) return;
 
         ConnexionEnCours = true;
         try
@@ -197,6 +240,7 @@ public partial class ConnexionViewModel : ViewModelBase
             switch (resultat)
             {
                 case ResultatRestaurationSession.SessionRestauree:
+                    await VerifierLicenceAppareilAsync(CancellationToken.None);
                     ConnexionReussie?.Invoke(this, EventArgs.Empty);
                     break;
                 case ResultatRestaurationSession.CompteDesactive:
@@ -256,6 +300,44 @@ public partial class ConnexionViewModel : ViewModelBase
         catch (Exception ex) when (ex is AppelApiEchoueException or System.Net.Http.HttpRequestException or TaskCanceledException)
         {
             TexteDerniereSynchronisation = "—";
+        }
+    }
+
+    /// <summary>Appelée juste avant chaque levée de <see cref="ConnexionReussie"/> (connexion
+    /// en ligne réussie, ou restauration d'une session en cache) : décide si ce poste est
+    /// autorisé à utiliser GenieSoft. Chemin en ligne : interroge l'Api
+    /// (<see cref="IServiceLicenceAppareil.ObtenirStatutAsync"/>) et met à jour le cache local
+    /// (<see cref="StockageLicence"/>) avec le statut confirmé. Chemin hors ligne (Api
+    /// injoignable) : se replie sur la dernière confirmation "Autorise" connue, tolérée pendant
+    /// <see cref="DelaiToleranceHorsLigne"/> — passé ce délai (ou si aucune confirmation n'a
+    /// jamais été obtenue), le poste est bloqué. Voir
+    /// docs/superpowers/specs/2026-10-12-licence-appareil-design.md.</summary>
+    private async Task VerifierLicenceAppareilAsync(CancellationToken ct)
+    {
+        var appareilId = GestionnaireAppareil.ObtenirOuGenererId(DossierDonneesLocal.Resoudre());
+        var maintenant = DateTime.UtcNow;
+
+        await using var contexte = _ouvrirContexteLocal();
+
+        try
+        {
+            var statut = await _serviceLicence.ObtenirStatutAsync(appareilId, ct);
+            await StockageLicence.EcrireAsync(contexte, statut.Statut.ToString(), maintenant, ct);
+            EstAppareilBloque = statut.EstBloque;
+            MessageBlocageAppareil = statut.EstBloque
+                ? "Ce poste n'est pas autorisé à utiliser GenieSoft. Contactez le support."
+                : null;
+        }
+        catch (Exception e) when (e is AppelApiEchoueException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            // Hors ligne (ou API indisponible) : repli sur la dernière confirmation connue.
+            var (statutConnu, derniereConfirmation) = await StockageLicence.LireAsync(contexte, ct);
+            var toujoursValide = statutConnu == "Autorise" && derniereConfirmation is { } date && maintenant - date < DelaiToleranceHorsLigne;
+
+            EstAppareilBloque = !toujoursValide;
+            MessageBlocageAppareil = toujoursValide
+                ? null
+                : "Reconnectez ce poste à internet pour continuer à utiliser GenieSoft.";
         }
     }
 }

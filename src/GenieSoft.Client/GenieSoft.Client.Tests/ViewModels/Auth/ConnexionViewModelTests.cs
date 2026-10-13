@@ -1,6 +1,9 @@
 using System.Collections.Generic;
+using System.Net.Http;
+using GenieSoft.Client.Data;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Auth;
+using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;
 using Xunit;
 
@@ -117,11 +120,47 @@ public class ConnexionViewModelTests
         public Task<DateTime?> ObtenirDerniereSynchronisationReussieAsync(CancellationToken ct) => Task.FromResult(DerniereSynchronisation);
     }
 
+    /// <summary>Double de test minimal d'IServiceLicenceAppareil — soit renvoie un statut
+    /// (chemin en ligne, voir ObtenirStatutAsync), soit lève l'exception fournie (chemin
+    /// hors ligne, voir VerifierLicenceAppareilAsync/ConnexionViewModel).</summary>
+    private sealed class FakeServiceLicenceAppareil : IServiceLicenceAppareil
+    {
+        private readonly StatutLicenceApiDto? _statut;
+        private readonly Exception? _exceptionALever;
+
+        public FakeServiceLicenceAppareil(bool estBloque)
+            : this(new StatutLicenceApiDto(estBloque ? StatutLicenceAppareil.Refuse : StatutLicenceAppareil.Autorise, estBloque))
+        {
+        }
+
+        public FakeServiceLicenceAppareil(StatutLicenceApiDto statut) => _statut = statut;
+
+        public FakeServiceLicenceAppareil(Exception exceptionALever) => _exceptionALever = exceptionALever;
+
+        public Task<StatutLicenceApiDto> ObtenirStatutAsync(Guid appareilId, CancellationToken ct) =>
+            _exceptionALever is not null
+                ? Task.FromException<StatutLicenceApiDto>(_exceptionALever)
+                : Task.FromResult(_statut!);
+    }
+
+    /// <summary>Base locale SQLite jetable (même patron que ServiceAuthLocaleTests.CreerContexte/
+    /// StockageLicenceTests.CreerBase) — utilisée par VerifierLicenceAppareilAsync via le
+    /// paramètre ouvrirContexteLocal injecté dans ConnexionViewModel, jamais la vraie base de
+    /// production (GenieSoftLocalDbContext.OuvrirBaseParDefaut) depuis ces tests.</summary>
+    private static (string Chemin, GenieSoftLocalDbContext Contexte) CreerContexteLicenceDeTest()
+    {
+        var chemin = Path.Combine(Path.GetTempPath(), $"geniesoft-connexion-licence-{Guid.NewGuid()}.db");
+        var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+        contexte.Database.EnsureCreated();
+        return (chemin, contexte);
+    }
+
     private static ConnexionViewModel CreerViewModel(
         IServiceAuthentification enLigne, IServiceAuthentification repliLocal,
         IServiceRestaurationSessionLocale? restauration = null, IServiceSessionPersistante? sessionPersistante = null,
         IEtablissementRepository? etablissement = null, IAnneeScolaireRepository? anneesScolaires = null,
-        IJournalSynchronisationRepository? journalSynchronisation = null)
+        IJournalSynchronisationRepository? journalSynchronisation = null,
+        IServiceLicenceAppareil? serviceLicence = null, Func<GenieSoftLocalDbContext>? ouvrirContexteLocal = null)
     {
         var vm = new ConnexionViewModel(
             enLigne, repliLocal,
@@ -129,7 +168,9 @@ public class ConnexionViewModelTests
             sessionPersistante ?? new FakeServiceSessionPersistante(),
             etablissement ?? new FakeEtablissementRepository(),
             anneesScolaires ?? new FakeAnneeScolaireRepository(),
-            journalSynchronisation ?? new FakeJournalSynchronisationRepository());
+            journalSynchronisation ?? new FakeJournalSynchronisationRepository(),
+            serviceLicence ?? new FakeServiceLicenceAppareil(estBloque: false),
+            ouvrirContexteLocal ?? (() => CreerContexteLicenceDeTest().Contexte));
         vm.Identifiant = "test.local";
         vm.MotDePasse = "MotDePasseSolide123!";
         return vm;
@@ -441,6 +482,93 @@ public class ConnexionViewModelTests
         finally
         {
             SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task ConnexionAsync_bloque_si_lapi_renvoie_un_appareil_bloque()
+    {
+        try
+        {
+            var vm = CreerViewModel(new ServiceAuthentificationDeTest(), new ServiceAuthentificationDeTest(),
+                serviceLicence: new FakeServiceLicenceAppareil(estBloque: true));
+
+            await vm.SeConnecterCommand.ExecuteAsync(null);
+
+            Assert.True(vm.EstAppareilBloque);
+            Assert.NotNull(vm.MessageBlocageAppareil);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task ConnexionAsync_nest_pas_bloque_si_lapi_renvoie_un_appareil_autorise()
+    {
+        try
+        {
+            var vm = CreerViewModel(new ServiceAuthentificationDeTest(), new ServiceAuthentificationDeTest(),
+                serviceLicence: new FakeServiceLicenceAppareil(estBloque: false));
+
+            await vm.SeConnecterCommand.ExecuteAsync(null);
+
+            Assert.False(vm.EstAppareilBloque);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task ConnexionAsync_hors_ligne_tolere_une_derniere_confirmation_de_moins_de_14_jours()
+    {
+        var (chemin, contexte) = CreerContexteLicenceDeTest();
+        try
+        {
+            var maintenant = DateTime.UtcNow;
+            await StockageLicence.EcrireAsync(contexte, StatutLicenceAppareil.Autorise.ToString(), maintenant.AddDays(-10), CancellationToken.None);
+
+            var vm = CreerViewModel(new ServiceAuthentificationDeTest(), new ServiceAuthentificationDeTest(),
+                serviceLicence: new FakeServiceLicenceAppareil(new HttpRequestException("Hors ligne.")),
+                ouvrirContexteLocal: () => contexte);
+
+            await vm.SeConnecterCommand.ExecuteAsync(null);
+
+            Assert.False(vm.EstAppareilBloque);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+
+    [Fact]
+    public async Task ConnexionAsync_hors_ligne_bloque_apres_14_jours_sans_confirmation()
+    {
+        var (chemin, contexte) = CreerContexteLicenceDeTest();
+        try
+        {
+            var maintenant = DateTime.UtcNow;
+            await StockageLicence.EcrireAsync(contexte, StatutLicenceAppareil.Autorise.ToString(), maintenant.AddDays(-15), CancellationToken.None);
+
+            var vm = CreerViewModel(new ServiceAuthentificationDeTest(), new ServiceAuthentificationDeTest(),
+                serviceLicence: new FakeServiceLicenceAppareil(new HttpRequestException("Hors ligne.")),
+                ouvrirContexteLocal: () => contexte);
+
+            await vm.SeConnecterCommand.ExecuteAsync(null);
+
+            Assert.True(vm.EstAppareilBloque);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
         }
     }
 }

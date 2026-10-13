@@ -54,7 +54,14 @@ public partial class MainViewModel : ViewModelBase
     /// conserver leur état d'une sélection à l'autre.</param>
     public sealed record EntreeEcran(string Nom, Func<object> Fabrique);
 
-    public IReadOnlyList<EntreeEcran> Ecrans { get; } =
+    public IReadOnlyList<EntreeEcran> Ecrans { get; }
+
+    /// <summary>Construit <see cref="Ecrans"/> — assignée depuis le constructeur (pas un
+    /// initialiseur de champ) uniquement parce que l'entrée "Poste bloqué" (Tâche 10,
+    /// licence d'appareil) a besoin de fermer sur <see cref="_connexionAbonnee"/>, un champ
+    /// d'instance : un initialiseur de champ ne peut référencer aucun membre d'instance,
+    /// même via une fermeture jamais invoquée avant la fin de la construction (CS0236).</summary>
+    private IReadOnlyList<EntreeEcran> ConstruireEcrans() =>
     [
         new("Galerie de tokens", () => new GalerieTokensView { DataContext = new GalerieTokensViewModel() }),
         new("Connexion", () => new ConnexionView()),
@@ -211,6 +218,16 @@ public partial class MainViewModel : ViewModelBase
         // seulement — la Quarantaine (ChangementSortant) attend un
         // repository local côté Sidikou.
         new("Anomalies de synchronisation", () => new AppShell { NavActif = "anomalies-synchronisation", Content = new AnomaliesSynchronisationView() }),
+        // Tâche 10 (licence d'appareil, voir
+        // docs/superpowers/specs/2026-10-12-licence-appareil-design.md) : écran plein
+        // substitué au tableau de bord par SurConnexionReussie quand
+        // ConnexionViewModel.EstAppareilBloque est vrai — jamais un item de sidebar (pas
+        // d'AppShell ici), même convention que "Portail élève"/"Portail parent" ci-dessus
+        // (écran autonome avec sa propre coquille/absence de coquille).
+        new("Poste bloqué", () => new AppareilBloqueView
+        {
+            DataContext = new AppareilBloqueViewModel(_connexionAbonnee?.MessageBlocageAppareil ?? "Ce poste n'est pas autorisé à utiliser GenieSoft."),
+        }),
     ];
 
     /// <summary>Les 16 clés de sidebar (Controls/AppShell.cs,
@@ -269,6 +286,8 @@ public partial class MainViewModel : ViewModelBase
 
     public MainViewModel()
     {
+        Ecrans = ConstruireEcrans();
+
         _ecranParCleNav = new Dictionary<string, EntreeEcran>
         {
             ["tableau-de-bord"] = TrouverEcran("Tableau de bord"),
@@ -329,6 +348,10 @@ public partial class MainViewModel : ViewModelBase
             ["utilisateurs-nouveau"] = TrouverEcran("Nouvel utilisateur"),
             ["utilisateurs-fiche"] = TrouverEcran("Fiche utilisateur"),
             ["premiere-connexion"] = TrouverEcran("Première connexion"),
+            // Tâche 10 (licence d'appareil) : voir le commentaire de "Poste bloqué" dans
+            // Ecrans ci-dessus — même raison de ne pas être une clé de sidebar que
+            // "premiere-connexion" ci-dessus.
+            ["appareil-bloque"] = TrouverEcran("Poste bloqué"),
             // "Se déconnecter" du badge du pied de sidebar (Controls/AppShell,
             // RAPPORT.md) : ramène au même écran "Connexion" que le démarrage
             // de l'application, après qu'AppShell a lui-même vidé
@@ -433,6 +456,15 @@ public partial class MainViewModel : ViewModelBase
 
     private void SurConnexionReussie(object? sender, EventArgs e)
     {
+        // Tâche 10 (licence d'appareil) : vérifié EN PREMIER, avant même de démarrer la
+        // synchro en arrière-plan — un poste bloqué ne doit ni pousser ni tirer de données
+        // (voir docs/superpowers/specs/2026-10-12-licence-appareil-design.md).
+        if (_connexionAbonnee?.EstAppareilBloque == true)
+        {
+            EcranSelectionne = _ecranParCleNav["appareil-bloque"];
+            return;
+        }
+
         _synchronisationArrierePlan.Demarrer();
 
         if (SessionUtilisateur.DoitChangerMotDePasse)
