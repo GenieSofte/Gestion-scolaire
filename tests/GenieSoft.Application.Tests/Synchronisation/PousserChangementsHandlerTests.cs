@@ -292,6 +292,146 @@ public class PousserChangementsHandlerTests
         Assert.DoesNotContain(nameof(GenieSoft.Domain.Entities.Eleve.EtablissementId), horodatagesApres.Keys);
     }
 
+    // ---- C3 (revue finale du 2026-10-13) : champs de licence serveur-autoritaires, jamais poussables ----
+
+    [Fact]
+    public async Task TraiterChangementAsync_creation_appareil_ignore_statutlicence_pousse()
+    {
+        // Un établissement authentifié pour SA propre requête tente d'auto-valider son
+        // appareil dès la création, en poussant StatutLicence=Autorise. Seul
+        // AppareilsLicenceController (clé dédiée, jamais le JWT de l'établissement) a le
+        // droit de poser cette valeur.
+        var etablissementId = Guid.NewGuid();
+        var enregistrementId = Guid.NewGuid();
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("appareil", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((EntiteBase?)null);
+
+        EntiteBase? entiteAjoutee = null;
+        registre.Setup(r => r.Ajouter(It.IsAny<EntiteBase>()))
+            .Callback<EntiteBase>(e => entiteAjoutee = e);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "appareil", enregistrementId, "Creation",
+            new Dictionary<string, JsonElement>
+            {
+                [nameof(GenieSoft.Domain.Entities.Appareil.NomAppareil)] = VersJsonElement("Tablette-Test"),
+                [nameof(GenieSoft.Domain.Entities.Appareil.TypeAppareil)] = VersJsonElement("Tablette"),
+                [nameof(GenieSoft.Domain.Entities.Appareil.StatutLicence)] = VersJsonElement(GenieSoft.Domain.Enums.StatutLicenceAppareil.Autorise),
+            },
+            new Dictionary<string, DateTime>
+            {
+                [nameof(GenieSoft.Domain.Entities.Appareil.NomAppareil)] = DateTime.UtcNow,
+                [nameof(GenieSoft.Domain.Entities.Appareil.TypeAppareil)] = DateTime.UtcNow,
+                [nameof(GenieSoft.Domain.Entities.Appareil.StatutLicence)] = DateTime.UtcNow,
+            });
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
+
+        var resultats = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Applique", resultats[0].Statut);
+        var appareilAjoute = Assert.IsType<GenieSoft.Domain.Entities.Appareil>(entiteAjoutee);
+        Assert.Equal(GenieSoft.Domain.Enums.StatutLicenceAppareil.EnAttente, appareilAjoute.StatutLicence);
+    }
+
+    [Fact]
+    public async Task TraiterChangementAsync_modification_appareil_ignore_statutlicence_pousse()
+    {
+        // Même contournement en modification : l'appareil existe déjà EnAttente, le client
+        // pousse StatutLicence=Autorise avec un horodatage délibérément plus récent que
+        // n'importe quel champ connu, pour prouver que le champ est bien RETIRÉ avant la
+        // fusion (et non simplement perdu par un conflit d'horodatage).
+        var etablissementId = Guid.NewGuid();
+        var enregistrementId = Guid.NewGuid();
+        var appareil = new GenieSoft.Domain.Entities.Appareil(enregistrementId, etablissementId, "Tablette", "Tablette");
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("appareil", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(appareil);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "appareil", enregistrementId, "Modification",
+            new Dictionary<string, JsonElement>
+            {
+                [nameof(GenieSoft.Domain.Entities.Appareil.StatutLicence)] = VersJsonElement(GenieSoft.Domain.Enums.StatutLicenceAppareil.Autorise),
+            },
+            new Dictionary<string, DateTime>
+            {
+                [nameof(GenieSoft.Domain.Entities.Appareil.StatutLicence)] = DateTime.UtcNow.AddYears(10),
+            });
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
+
+        var resultats = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Fusionne", resultats[0].Statut);
+        Assert.Equal(GenieSoft.Domain.Enums.StatutLicenceAppareil.EnAttente, appareil.StatutLicence);
+        var horodatagesApres = appareil.ObtenirHorodatagesChamps();
+        Assert.DoesNotContain(nameof(GenieSoft.Domain.Entities.Appareil.StatutLicence), horodatagesApres.Keys);
+    }
+
+    [Fact]
+    public async Task TraiterChangementAsync_modification_etablissement_ignore_maxappareils_pousse()
+    {
+        // Même principe pour le futur quota d'appareils : MaxAppareils n'est pas encore lu
+        // par la logique de blocage en V1, mais il ne doit déjà jamais être poussable par un
+        // client, pour ne pas avoir à ajouter cette protection le jour où le quota devient actif.
+        // EntiteEtablissementHelper résout l'Etablissement par SON PROPRE Id (cas
+        // particulier, Tâche 7 : l'entité EST l'établissement) — l'établissement appelant
+        // doit donc être lui-même pour passer la frontière de tenant.
+        var etablissement = new GenieSoft.Domain.Entities.Etablissement(
+            Guid.NewGuid(), "École Test", GenieSoft.Domain.Enums.Secteur.Prive);
+        var etablissementId = etablissement.Id;
+        var enregistrementId = etablissement.Id;
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("etablissement", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(etablissement);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "etablissement", enregistrementId, "Modification",
+            new Dictionary<string, JsonElement>
+            {
+                [nameof(GenieSoft.Domain.Entities.Etablissement.MaxAppareils)] = VersJsonElement(999),
+            },
+            new Dictionary<string, DateTime>
+            {
+                [nameof(GenieSoft.Domain.Entities.Etablissement.MaxAppareils)] = DateTime.UtcNow,
+            });
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
+
+        var resultats = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Fusionne", resultats[0].Statut);
+        Assert.Null(etablissement.MaxAppareils);
+        var horodatagesApres = etablissement.ObtenirHorodatagesChamps();
+        Assert.DoesNotContain(nameof(GenieSoft.Domain.Entities.Etablissement.MaxAppareils), horodatagesApres.Keys);
+    }
+
     [Fact]
     public async Task Handle_rejette_une_table_non_synchronisable()
     {

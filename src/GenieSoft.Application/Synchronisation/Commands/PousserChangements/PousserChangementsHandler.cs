@@ -18,6 +18,48 @@ public sealed class PousserChangementsHandler
 {
     private const string NomChampEtablissement = nameof(EntiteEtablissement.EtablissementId);
 
+    /// <summary>Champs que le serveur seul doit faire évoluer, jamais un client via
+    /// POST /api/sync/push — même raisonnement que EcarterEtablissementUsurpe (ci-dessous)
+    /// pour EtablissementId, étendu table par table. Corrige C3 de la revue finale du
+    /// 2026-10-13 : sans cette liste, un établissement authentifié pouvait pousser un
+    /// changement positionnant son propre appareil à StatutLicence=Autorise, contournant
+    /// entièrement AppareilsLicenceController (seul point d'écriture légitime, à clé
+    /// secrète dédiée). MaxAppareils protège le futur quota (non encore appliqué, mais
+    /// jamais poussable dès maintenant).</summary>
+    private static readonly IReadOnlyDictionary<string, string[]> ChampsServeurAuthoritatifsParTable = new Dictionary<string, string[]>
+    {
+        ["appareil"] = new[]
+        {
+            nameof(Appareil.EmpreinteMaterielle), nameof(Appareil.StatutLicence),
+            nameof(Appareil.DateDebutAttente), nameof(Appareil.DateValidation),
+            nameof(Appareil.EmpreinteSecondaire), nameof(Appareil.StatutSecondaire),
+            nameof(Appareil.DateDebutAttenteSecondaire), nameof(Appareil.DateValidationSecondaire),
+        },
+        ["etablissement"] = new[] { nameof(Etablissement.MaxAppareils) },
+    };
+
+    private static (IReadOnlyDictionary<string, JsonElement> Champs, IReadOnlyDictionary<string, DateTime> Horodatages)
+        EcarterChampsServeurAuthoritatifs(
+            string nomTable,
+            IReadOnlyDictionary<string, JsonElement> champs,
+            IReadOnlyDictionary<string, DateTime> horodatages)
+    {
+        if (!ChampsServeurAuthoritatifsParTable.TryGetValue(nomTable, out var champsProteges))
+        {
+            return (champs, horodatages);
+        }
+
+        var champsFiltres = new Dictionary<string, JsonElement>(champs);
+        var horodatagesFiltres = new Dictionary<string, DateTime>(horodatages);
+        foreach (var champ in champsProteges)
+        {
+            champsFiltres.Remove(champ);
+            horodatagesFiltres.Remove(champ);
+        }
+
+        return (champsFiltres, horodatagesFiltres);
+    }
+
     private readonly IRegistreEntitesSynchronisables _registre;
     private readonly IChangementServeurRepository _changementsServeur;
     private readonly IJournalConflitRepository _journauxConflit;
@@ -134,6 +176,7 @@ public sealed class PousserChangementsHandler
             {
                 var (champs, horodatages) = ForcerEtablissement(
                     typeEntite, changement.Champs, changement.HorodatagesChamps, request.EtablissementId, maintenant);
+                (champs, horodatages) = EcarterChampsServeurAuthoritatifs(changement.NomTable, champs, horodatages);
 
                 var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
                     typeEntite, changement.EnregistrementId, champs, horodatages);
@@ -178,6 +221,8 @@ public sealed class PousserChangementsHandler
             // relancer inutilement un aller-retour de synchronisation.
             var (champsModification, horodatagesModification) = EcarterEtablissementUsurpe(
                 changement.Champs, changement.HorodatagesChamps, request.EtablissementId);
+            (champsModification, horodatagesModification) = EcarterChampsServeurAuthoritatifs(
+                changement.NomTable, champsModification, horodatagesModification);
 
             var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, champsModification, horodatagesModification);
             _uow.EntitesSynchroniseesEnCours.Add(entite);
