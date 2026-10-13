@@ -488,23 +488,6 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
-- **2026-10-14 00:47** (`f5761c3`, branche `worktree-suspension-etablissement`) —
-  Tâche 2/6 du plan `.superpowers/sdd/2026-10-13-suspension-etablissement/` (nouveau
-  chantier : suspendre un établissement). Suite de la Tâche 1 (commit `7c7518b`,
-  propriétés `EstSuspendu`/`MotifSuspension`/`DateSuspension` + `Suspendre()`/
-  `Reactiver()` sur `Etablissement`) : couche persistance. `EtablissementConfiguration.cs`
-  mappe les 3 colonnes (`est_suspendu` NOT NULL DEFAULT false, même raison que
-  `StatutLicence` : la table n'est jamais vide au moment de cette migration) ;
-  migration `AjoutSuspensionEtablissement` générée dans les deux projets
-  (`GenieSoft.Infrastructure` Postgres + `GenieSoft.Client.Data` SQLite, 3 `AddColumn`
-  chacune, aucun backfill) ; nouveau garde de pont
-  `MarquerAjoutSuspensionEtablissementSiDejaPresente` dans
-  `GenieSoftLocalDbContext.MigrerOuCreer` (même forme inconditionnelle que les gardes
-  licence-appareil, via `AjouterColonneSiAbsenteGenerique` déjà généralisé) ; compteurs
-  de migrations dans `GenieSoftLocalDbContextMigrationTests.cs` remontés 13 → 14 (4
-  sites + commentaire d'énumération). 8/8 au vert. Aucune zone UI touchée
-  (`ViewModels/Views/Controls` intacts). Tâches 3-6 du plan restent à faire (handler
-  Application, endpoint Api, UI client).
 - **2026-10-12 19:52** (`dde210c`, branche `main`) — RAPPORT.md §90.
   Suite directe de §89 : le client plantait au lancement
   (`PendingModelChangesWarning`) — la migration `AjoutPermissionModifierEcheancier` n'avait été
