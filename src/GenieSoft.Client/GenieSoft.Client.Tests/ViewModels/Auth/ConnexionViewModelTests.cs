@@ -121,8 +121,8 @@ public class ConnexionViewModelTests
     }
 
     /// <summary>Double de test minimal d'IServiceLicenceAppareil — soit renvoie un statut
-    /// (chemin en ligne, voir ObtenirStatutAsync), soit lève l'exception fournie (chemin
-    /// hors ligne, voir VerifierLicenceAppareilAsync/ConnexionViewModel).</summary>
+    /// (chemin en ligne, voir EnregistrerContactEtObtenirStatutAsync), soit lève l'exception
+    /// fournie (chemin hors ligne, voir VerifierLicenceAppareilAsync/ConnexionViewModel).</summary>
     private sealed class FakeServiceLicenceAppareil : IServiceLicenceAppareil
     {
         private readonly StatutLicenceApiDto? _statut;
@@ -137,7 +137,8 @@ public class ConnexionViewModelTests
 
         public FakeServiceLicenceAppareil(Exception exceptionALever) => _exceptionALever = exceptionALever;
 
-        public Task<StatutLicenceApiDto> ObtenirStatutAsync(Guid appareilId, CancellationToken ct) =>
+        public Task<StatutLicenceApiDto> EnregistrerContactEtObtenirStatutAsync(
+            Guid appareilId, string nomAppareil, string typeAppareil, string? empreinteMaterielle, CancellationToken ct) =>
             _exceptionALever is not null
                 ? Task.FromException<StatutLicenceApiDto>(_exceptionALever)
                 : Task.FromResult(_statut!);
@@ -515,6 +516,30 @@ public class ConnexionViewModelTests
             await vm.SeConnecterCommand.ExecuteAsync(null);
 
             Assert.False(vm.EstAppareilBloque);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task ConnexionAsync_appareil_inconnu_du_serveur_nest_pas_traite_comme_hors_ligne()
+    {
+        // Avec l'ancien endpoint (lecture seule), un appareil jamais vu par le serveur
+        // renvoyait un 404 traduit en AppelApiEchoueException, donc un repli hors-ligne —
+        // c'était le bug C1 : un poste tout neuf ne pouvait jamais s'enregistrer. Avec le
+        // nouvel endpoint register-or-touch (Tâche 15/16), le serveur enregistre l'appareil
+        // à la volée et renvoie son statut initial (EnAttente, non bloqué) au lieu d'échouer.
+        try
+        {
+            var vm = CreerViewModel(new ServiceAuthentificationDeTest(), new ServiceAuthentificationDeTest(),
+                serviceLicence: new FakeServiceLicenceAppareil(new StatutLicenceApiDto(StatutLicenceAppareil.EnAttente, false)));
+
+            await vm.SeConnecterCommand.ExecuteAsync(null);
+
+            Assert.False(vm.EstAppareilBloque);
+            Assert.Null(vm.MessageBlocageAppareil);
         }
         finally
         {

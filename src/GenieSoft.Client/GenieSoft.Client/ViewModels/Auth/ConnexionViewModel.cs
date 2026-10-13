@@ -305,10 +305,13 @@ public partial class ConnexionViewModel : ViewModelBase
 
     /// <summary>Appelée juste avant chaque levée de <see cref="ConnexionReussie"/> (connexion
     /// en ligne réussie, ou restauration d'une session en cache) : décide si ce poste est
-    /// autorisé à utiliser GenieSoft. Chemin en ligne : interroge l'Api
-    /// (<see cref="IServiceLicenceAppareil.ObtenirStatutAsync"/>) et met à jour le cache local
-    /// (<see cref="StockageLicence"/>) avec le statut confirmé. Chemin hors ligne (Api
-    /// injoignable) : se replie sur la dernière confirmation "Autorise" connue, tolérée pendant
+    /// autorisé à utiliser GenieSoft. Chemin en ligne : enregistre le contact de l'appareil et
+    /// lit son statut en un seul appel
+    /// (<see cref="IServiceLicenceAppareil.EnregistrerContactEtObtenirStatutAsync"/>) — ce même
+    /// appel auto-enregistre un appareil encore inconnu du serveur, au lieu de supposer qu'il
+    /// existe déjà, et met à jour le cache local (<see cref="StockageLicence"/>) avec le statut
+    /// confirmé. Chemin hors ligne (Api injoignable, ou toute autre erreur inattendue) : se
+    /// replie sur la dernière confirmation "Autorise" connue, tolérée pendant
     /// <see cref="DelaiToleranceHorsLigne"/> — passé ce délai (ou si aucune confirmation n'a
     /// jamais été obtenue), le poste est bloqué. Voir
     /// docs/superpowers/specs/2026-10-12-licence-appareil-design.md.</summary>
@@ -321,7 +324,8 @@ public partial class ConnexionViewModel : ViewModelBase
 
         try
         {
-            var statut = await _serviceLicence.ObtenirStatutAsync(appareilId, ct);
+            var statut = await _serviceLicence.EnregistrerContactEtObtenirStatutAsync(
+                appareilId, Environment.MachineName, "Desktop", GestionnaireEmpreinteMaterielle.Calculer(), ct);
             await StockageLicence.EcrireAsync(contexte, statut.Statut.ToString(), maintenant, ct);
             EstAppareilBloque = statut.EstBloque;
             MessageBlocageAppareil = statut.EstBloque
@@ -331,6 +335,21 @@ public partial class ConnexionViewModel : ViewModelBase
         catch (Exception e) when (e is AppelApiEchoueException or System.Net.Http.HttpRequestException or TaskCanceledException)
         {
             // Hors ligne (ou API indisponible) : repli sur la dernière confirmation connue.
+            var (statutConnu, derniereConfirmation) = await StockageLicence.LireAsync(contexte, ct);
+            var toujoursValide = statutConnu == "Autorise" && derniereConfirmation is { } date && maintenant - date < DelaiToleranceHorsLigne;
+
+            EstAppareilBloque = !toujoursValide;
+            MessageBlocageAppareil = toujoursValide
+                ? null
+                : "Reconnectez ce poste à internet pour continuer à utiliser GenieSoft.";
+        }
+        catch (Exception e)
+        {
+            // Erreur inattendue (désérialisation, SQLite...) : ne jamais laisser une connexion
+            // planter silencieusement sur un appel qui n'est qu'une vérification de poste —
+            // on se replie sur le même chemin "hors ligne" que ci-dessus plutôt que de
+            // propager (Important #2 de la revue finale du 2026-10-13).
+            System.Diagnostics.Debug.WriteLine($"VerifierLicenceAppareilAsync : erreur inattendue, repli hors-ligne. {e}");
             var (statutConnu, derniereConfirmation) = await StockageLicence.LireAsync(contexte, ct);
             var toujoursValide = statutConnu == "Autorise" && derniereConfirmation is { } date && maintenant - date < DelaiToleranceHorsLigne;
 
