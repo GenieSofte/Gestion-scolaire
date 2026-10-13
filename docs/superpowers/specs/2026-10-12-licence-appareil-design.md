@@ -303,3 +303,100 @@ Au démarrage, si le client ne peut pas contacter l'Api (pas de réseau) :
 - Confirmer le nom du nouvel en-tête/clé secrète (`X-Cle-Dashboard-
   Appareils`) et son stockage (variable d'environnement séparée de
   `X-Cle-Amorcage`, même mécanisme).
+
+## Addendum 2026-10-13 — corrections suite à la revue finale de branche
+
+L'implémentation des 11 tâches a été relue individuellement (propre) puis
+relue dans son ensemble (revue finale de branche) : l'assemblage a révélé
+4 défauts critiques qui annulent une partie de la protection visée. Décisions
+actées avec l'utilisateur pour les corriger, avant fusion :
+
+### C1 + C2 — Un poste neuf ou non-admin ne doit jamais rester bloqué pour toujours
+
+Défaut constaté : l'appareil n'était enregistré côté serveur que par la
+boucle de synchronisation, qui ne démarre qu'APRÈS avoir réussi la
+vérification de licence au login — un poste jamais vu par le serveur (404)
+était donc traité comme "hors ligne" et bloqué sans jamais pouvoir
+s'enregistrer. De plus, la lecture du statut exigeait la permission
+`appareil.consulter`, dont l'attribution dépend de la configuration RBAC
+propre à chaque établissement — un poste utilisé uniquement par un rôle
+non-admin pouvait rester bloqué indéfiniment.
+
+**Décision** : fusionner enregistrement et vérification de licence en un
+seul appel, fait à CHAQUE connexion (pas seulement la première), accessible
+à tout utilisateur authentifié de l'établissement — aucune permission
+métier requise, seule la revendication `etablissement_id` du jeton JWT sert
+de frontière. Ce n'est pas une action sur les données de l'établissement,
+c'est une vérification du poste lui-même.
+
+### C3 — Un administrateur d'établissement ne doit jamais pouvoir auto-valider son appareil
+
+Défaut constaté : `Appareil` figure dans `EntitesSynchronisables`, donc
+`POST /api/sync/push` (permission `synchronisation.pousser`, que
+l'Administrateur possède) applique n'importe quel champ par réflexion —
+y compris `StatutLicence`, `EmpreinteMaterielle`, `DateDebutAttente`,
+`DateValidation` — sans liste blanche. Un établissement pouvait donc
+pousser un changement positionnant son propre appareil à `Autorise`,
+contournant entièrement le contrôleur dashboard-only.
+
+**Décision** : ces champs (et `Etablissement.MaxAppareils`, pour protéger
+le futur quota) deviennent des champs serveur-autoritaires, retirés
+silencieusement de toute charge utile poussée par un client — même
+mécanisme que le retrait déjà existant du champ `EtablissementId` usurpé.
+
+### C4 — Deux copies actives simultanément doivent être détectées, pas juste la copie totale
+
+Défaut constaté : `Appareil.EnregistrerContact` réinitialisait le statut
+ET le délai de grâce du poste PRINCIPAL à chaque empreinte différente reçue.
+Deux machines alternant leurs synchronisations sous le même `AppareilId`
+(exactement le scénario de copie visé) maintenaient donc le délai de grâce
+perpétuellement repoussé — l'appareil n'était jamais bloqué. Un `Refuse` de
+l'opérateur était lui aussi annulé par la synchronisation suivante d'une
+empreinte différente.
+
+**Décision actée avec l'utilisateur** (option "lier l'empreinte, re-valider
+si changement") : le poste principal (`EmpreinteMaterielle`/`StatutLicence`/
+`DateDebutAttente`/`DateValidation`) n'est plus jamais modifié par une
+empreinte différente de la sienne. Une empreinte différente alimente un
+second emplacement dédié (`EmpreinteSecondaire`/`StatutSecondaire`/
+`DateDebutAttenteSecondaire`/`DateValidationSecondaire`), avec son propre
+cycle "en attente → délai de grâce → bloqué", évalué indépendamment par
+rapport à l'empreinte de l'appelant. `Refuse` devient permanent (plus
+jamais réinitialisé par une synchronisation ultérieure, sur l'un ou
+l'autre emplacement). Si l'opérateur autorise l'empreinte secondaire,
+elle est PROMUE : elle devient la nouvelle empreinte principale (le
+système ne sait pas laquelle des deux machines est "la vraie" — il sait
+seulement qu'une seule à la fois peut être liée). Limite acceptée pour V1 :
+une troisième empreinte distincte simultanée n'est pas finement gérée (un
+seul emplacement secondaire) ; elle est traitée comme bloquée par défaut
+tant qu'aucun opérateur n'a statué.
+
+Conséquence sur l'évaluation du blocage : `EstBloque` doit aussi se fermer
+par défaut ("fail closed") si `StatutLicence = EnAttente` et
+`DateDebutAttente` est `null` (cas d'une ligne `Creation` poussée sans ce
+champ, maintenant de toute façon bloqué par le retrait C3 ci-dessus, mais
+défendu en profondeur) — utiliser `DateCreation` comme repli.
+
+### Importants (à corriger avant fusion, non bloquants seuls)
+
+- Le pont de rattrapage `MarquerAjoutLicenceAppareilSiDejaPresente`
+  (`GenieSoftLocalDbContext.cs`) suppose qu'une base locale ancienne où
+  `etablissement.max_appareils` existe déjà porte aussi déjà les 4 colonnes
+  de licence sur `appareil` — faux pour une base créée par `EnsureCreated()`
+  entre l'introduction d'`Appareil` dans le modèle local (2026-09-19) et
+  celle d'`Etablissement` (Etape6 de `MigrationsLocales`, 2026-09-27) :
+  `appareil` y existe déjà avec son ANCIEN schéma (jamais touché par aucune
+  Étape), tandis que `etablissement` vient d'être recréé FRAÎCHEMENT depuis
+  le modèle courant. À rattraper colonne par colonne avant de marquer la
+  migration appliquée.
+- `ConnexionViewModel.VerifierLicenceAppareilAsync` ne capture que
+  `AppelApiEchoueException`/`HttpRequestException`/`TaskCanceledException`
+  — une exception inattendue (JSON, SQLite) remonte et casse le login de
+  façon peu claire.
+- `GestionnaireEmpreinteMaterielle`'s repli en mémoire génère un nouveau
+  GUID à CHAQUE DÉMARRAGE du processus (pas seulement en l'absence totale
+  de mécanisme stable) — pire que l'ancien `appareil-id.txt` qu'il remplace.
+  Doit renvoyer une chaîne vide (déjà traitée comme "rien à faire" par
+  `EnregistrerContact`) plutôt qu'une valeur aléatoire changeante.
+- Tests Api manquants pour `AppareilsLicenceController` (401 clé absente/
+  invalide, 429 limite de débit) — prévus par la spec, jamais écrits.

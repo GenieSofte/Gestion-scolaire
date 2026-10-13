@@ -2154,3 +2154,1270 @@ mécanique réactive (abonnement à `EtatLicence.Changed` depuis `AppShell`)
 disproportionnée pour la V1. Si l'utilisateur veut un blocage réactif en
 cours de session, ce sera une tâche séparée, après validation du
 comportement "vérifié à la connexion" en usage réel.
+
+---
+
+## Addendum 2026-10-13 — Tâches 12 à 18 (corrections de la revue finale)
+
+Les tâches 1 à 11 ont chacune été relues individuellement (propres) ; la
+revue finale sur l'ensemble de la branche a trouvé 4 défauts critiques nés
+de l'assemblage (voir `docs/superpowers/specs/2026-10-12-licence-appareil-
+design.md`, "Addendum 2026-10-13"). Les tâches ci-dessous les corrigent,
+dans le même worktree, à la suite du commit `7714a21`. Même conventions que
+1-11 : nommage français, TDD, un commit par tâche, `git branch --show-
+current` avant chaque commit, migrations générées deux fois si une classe
+de `GenieSoft.Persistence.Commun/Configurations/*` change.
+
+### Task 12: Domain — empreinte secondaire, refus permanent, blocage fermé par défaut (corrige C4)
+
+**Files:**
+- Modify: `src/GenieSoft.Domain/Entities/Appareil.cs`
+- Test: `tests/GenieSoft.Domain.Tests/Entities/AppareilTests.cs`
+
+**Interfaces:**
+- Consumes: rien de nouveau.
+- Produces: 4 nouvelles propriétés (`EmpreinteSecondaire`, `StatutSecondaire`,
+  `DateDebutAttenteSecondaire`, `DateValidationSecondaire`), une nouvelle
+  méthode `EvaluerLicencePour(string? empreinteAppelant, DateTime maintenant,
+  TimeSpan delaiDeGrace)` retournant `(StatutLicenceAppareil Statut, bool
+  EstBloque)`, et deux nouvelles méthodes `ValiderSecondaire(DateTime)` /
+  `RefuserSecondaire(DateTime)`. Task 13 (persistance), Task 14
+  (Application) et Task 18 (dashboard) en dépendent directement.
+
+**Changement de comportement assumé** : le test existant
+`EnregistrerContact_repasse_en_attente_si_lempreinte_change` vérifiait
+l'ANCIEN comportement (le poste principal repassait en attente). C'est
+précisément le défaut C4 — ce test doit être réécrit pour vérifier le
+NOUVEAU comportement ci-dessous, pas seulement complété.
+
+- [ ] **Step 1: Écrire les tests qui échouent**
+
+Remplacer le test `EnregistrerContact_repasse_en_attente_si_lempreinte_change`
+par :
+
+```csharp
+[Fact]
+public void EnregistrerContact_une_empreinte_differente_ne_touche_pas_le_poste_principal()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var premierContact = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", premierContact);
+    appareil.Valider(premierContact);
+
+    var deuxiemeContact = premierContact.AddDays(1);
+    appareil.EnregistrerContact("empreinte-xyz-differente", deuxiemeContact);
+
+    Assert.Equal(StatutLicenceAppareil.Autorise, appareil.StatutLicence);
+    Assert.Equal("empreinte-abc", appareil.EmpreinteMaterielle);
+    Assert.Equal(premierContact, appareil.DateValidation);
+    Assert.Equal("empreinte-xyz-differente", appareil.EmpreinteSecondaire);
+    Assert.Equal(StatutLicenceAppareil.EnAttente, appareil.StatutSecondaire);
+    Assert.Equal(deuxiemeContact, appareil.DateDebutAttenteSecondaire);
+}
+
+[Fact]
+public void EnregistrerContact_la_meme_empreinte_secondaire_ne_reinitialise_pas_son_delai()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Valider(t0);
+
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(1));
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(50));
+
+    Assert.Equal(t0.AddHours(1), appareil.DateDebutAttenteSecondaire);
+}
+
+[Fact]
+public void EnregistrerContact_refuse_est_permanent_meme_avec_une_nouvelle_empreinte()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Refuser(t0);
+
+    appareil.EnregistrerContact("empreinte-xyz", t0.AddDays(1));
+
+    Assert.Equal(StatutLicenceAppareil.Refuse, appareil.StatutLicence);
+}
+
+[Fact]
+public void EnregistrerContact_une_empreinte_secondaire_refusee_reste_refusee_si_elle_revient()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Valider(t0);
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(1));
+    appareil.RefuserSecondaire(t0.AddHours(2));
+
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(3));
+
+    Assert.Equal(StatutLicenceAppareil.Refuse, appareil.StatutSecondaire);
+}
+
+[Fact]
+public void ValiderSecondaire_promeut_lempreinte_secondaire_en_principale()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Valider(t0);
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(1));
+
+    appareil.ValiderSecondaire(t0.AddHours(2));
+
+    Assert.Equal("empreinte-copie", appareil.EmpreinteMaterielle);
+    Assert.Equal(StatutLicenceAppareil.Autorise, appareil.StatutLicence);
+    Assert.Equal(t0.AddHours(2), appareil.DateValidation);
+    Assert.Null(appareil.EmpreinteSecondaire);
+}
+
+[Fact]
+public void ValiderSecondaire_refuse_sans_empreinte_secondaire_en_attente()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    Assert.Throws<DomainException>(() => appareil.ValiderSecondaire(DateTime.UtcNow));
+}
+
+[Fact]
+public void EvaluerLicencePour_empreinte_principale_utilise_les_regles_historiques()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Valider(t0);
+
+    var (statut, bloque) = appareil.EvaluerLicencePour("empreinte-abc", t0.AddYears(1), TimeSpan.FromHours(72));
+
+    Assert.Equal(StatutLicenceAppareil.Autorise, statut);
+    Assert.False(bloque);
+}
+
+[Fact]
+public void EvaluerLicencePour_empreinte_secondaire_en_attente_se_bloque_apres_le_delai()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Valider(t0);
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(1));
+    var delai = TimeSpan.FromHours(72);
+
+    var (_, pasEncoreBloque) = appareil.EvaluerLicencePour("empreinte-copie", t0.AddHours(1).Add(delai).AddMinutes(-1), delai);
+    var (_, bloqueApres) = appareil.EvaluerLicencePour("empreinte-copie", t0.AddHours(1).Add(delai).AddMinutes(1), delai);
+
+    Assert.False(pasEncoreBloque);
+    Assert.True(bloqueApres);
+}
+
+[Fact]
+public void EvaluerLicencePour_une_troisieme_empreinte_inconnue_est_bloquee_immediatement()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Valider(t0);
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(1));
+
+    var (statut, bloque) = appareil.EvaluerLicencePour("empreinte-inconnue", t0.AddHours(2), TimeSpan.FromHours(72));
+
+    Assert.Equal(StatutLicenceAppareil.EnAttente, statut);
+    Assert.True(bloque);
+}
+
+[Fact]
+public void EstBloque_en_attente_sans_date_debut_utilise_la_date_de_creation()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    typeof(GenieSoft.Domain.Common.EntiteBase).GetProperty("DateDebutAttenteInterne");
+    // DateDebutAttente est déjà posé par le constructeur (ligne existante) ; ce test
+    // couvre le cas d'une ligne reconstruite sans ce champ (push générique, voir Task 17) :
+    // on simule directement via la réflexion, comme FusionChampsHelper le ferait.
+    typeof(Appareil).GetProperty(nameof(Appareil.DateDebutAttente))!.SetValue(appareil, null);
+
+    var delai = TimeSpan.FromHours(72);
+    var creation = appareil.DateCreation;
+
+    Assert.False(appareil.EstBloque(creation.Add(delai).AddMinutes(-1), delai));
+    Assert.True(appareil.EstBloque(creation.Add(delai).AddMinutes(1), delai));
+}
+```
+
+- [ ] **Step 2: Lancer les tests, vérifier qu'ils échouent**
+
+```bash
+/home/sidikou/.dotnet/dotnet test tests/GenieSoft.Domain.Tests --filter "FullyQualifiedName~AppareilTests"
+```
+Attendu : échec (membres inexistants, comportement différent).
+
+- [ ] **Step 3: Implémenter**
+
+Dans `Appareil.cs`, ajouter les 4 propriétés juste après `DateValidation` :
+
+```csharp
+    public string? EmpreinteSecondaire { get; private set; }
+    public StatutLicenceAppareil StatutSecondaire { get; private set; } = StatutLicenceAppareil.EnAttente;
+    public DateTime? DateDebutAttenteSecondaire { get; private set; }
+    public DateTime? DateValidationSecondaire { get; private set; }
+```
+
+Remplacer `EnregistrerContact` par :
+
+```csharp
+    /// <summary>Met à jour l'empreinte matérielle connue pour cet appareil — appelée à
+    /// chaque cycle de synchronisation et à chaque connexion (voir CreerAppareilHandler,
+    /// EnregistrerContactLicenceAppareilHandler). Une empreinte vide (ancien client non mis
+    /// à jour) ne modifie rien. Le poste PRINCIPAL (EmpreinteMaterielle/StatutLicence/
+    /// DateDebutAttente/DateValidation) n'est plus jamais modifié par une empreinte
+    /// différente — correction du défaut C4 (revue finale du 2026-10-13) : deux machines
+    /// alternant leurs synchronisations sous le même AppareilId maintenaient sinon le délai
+    /// de grâce perpétuellement repoussé. Une empreinte différente de la principale va dans
+    /// un second emplacement dédié, avec son propre cycle en-attente/délai-de-grâce/bloqué,
+    /// SAUF si elle est strictement identique à l'empreinte secondaire déjà connue (sinon la
+    /// même "copie" reconnue à chaque synchro repousserait sans fin son propre délai, le
+    /// même bug que ci-dessus, juste décalé d'un emplacement) ou si cet emplacement est déjà
+    /// Refuse (refus permanent, jamais réinitialisé).</summary>
+    public void EnregistrerContact(string empreinteMaterielle, DateTime maintenant)
+    {
+        if (string.IsNullOrWhiteSpace(empreinteMaterielle))
+        {
+            return;
+        }
+
+        if (EmpreinteMaterielle is null)
+        {
+            EmpreinteMaterielle = empreinteMaterielle;
+            MarquerModifie(maintenant);
+            return;
+        }
+
+        if (empreinteMaterielle == EmpreinteMaterielle)
+        {
+            MarquerModifie(maintenant);
+            return;
+        }
+
+        if (empreinteMaterielle != EmpreinteSecondaire)
+        {
+            EmpreinteSecondaire = empreinteMaterielle;
+            StatutSecondaire = StatutLicenceAppareil.EnAttente;
+            DateDebutAttenteSecondaire = maintenant;
+        }
+        // Même empreinte secondaire déjà connue : on ne touche ni à son statut (Refuse
+        // reste Refuse) ni à son délai de grâce (EnAttente garde sa date d'origine).
+
+        MarquerModifie(maintenant);
+    }
+```
+
+Remplacer `EstBloque` par :
+
+```csharp
+    /// <summary>Un appareil refusé est toujours bloqué. Un appareil en attente est bloqué
+    /// seulement après <paramref name="delaiDeGrace"/> (72h en production) écoulées depuis
+    /// <see cref="DateDebutAttente"/> — le temps que l'opérateur traite la demande sans
+    /// interrompre un établissement en plein fonctionnement. Un appareil autorisé n'est
+    /// jamais bloqué par cette méthode. DateDebutAttente null (ligne reconstruite par
+    /// synchronisation générique sans ce champ, voir Task 17) ferme par défaut sur
+    /// DateCreation plutôt que de ne jamais bloquer (défense en profondeur de C3/C4).</summary>
+    public bool EstBloque(DateTime maintenant, TimeSpan delaiDeGrace) => StatutLicence switch
+    {
+        StatutLicenceAppareil.Refuse => true,
+        StatutLicenceAppareil.EnAttente => maintenant - (DateDebutAttente ?? DateCreation) > delaiDeGrace,
+        _ => false,
+    };
+```
+
+Ajouter après `Refuser` :
+
+```csharp
+    /// <summary>Promeut l'empreinte secondaire en poste principal — le système ne sait pas
+    /// laquelle des deux machines est "la vraie", seulement qu'une seule à la fois peut être
+    /// liée : autoriser la secondaire revient à transférer la liaison vers elle.</summary>
+    public void ValiderSecondaire(DateTime maintenant)
+    {
+        if (EmpreinteSecondaire is null)
+            throw new DomainException("Aucune empreinte secondaire en attente pour cet appareil.");
+
+        EmpreinteMaterielle = EmpreinteSecondaire;
+        StatutLicence = StatutLicenceAppareil.Autorise;
+        DateValidation = maintenant;
+        EmpreinteSecondaire = null;
+        StatutSecondaire = StatutLicenceAppareil.EnAttente;
+        DateDebutAttenteSecondaire = null;
+        DateValidationSecondaire = null;
+        MarquerModifie(maintenant);
+    }
+
+    public void RefuserSecondaire(DateTime maintenant)
+    {
+        if (EmpreinteSecondaire is null)
+            throw new DomainException("Aucune empreinte secondaire en attente pour cet appareil.");
+
+        StatutSecondaire = StatutLicenceAppareil.Refuse;
+        DateValidationSecondaire = maintenant;
+        MarquerModifie(maintenant);
+    }
+
+    /// <summary>Évalue le statut et le blocage du point de vue de l'empreinte qui appelle
+    /// (correction C4) : l'empreinte principale suit les règles historiques
+    /// (<see cref="EstBloque"/>), l'empreinte secondaire connue suit son propre cycle
+    /// indépendant, et toute AUTRE empreinte (une troisième machine, cas limite non finement
+    /// géré en V1 — un seul emplacement secondaire) est bloquée par défaut tant qu'aucun
+    /// opérateur n'a statué.</summary>
+    public (StatutLicenceAppareil Statut, bool EstBloque) EvaluerLicencePour(
+        string? empreinteAppelant, DateTime maintenant, TimeSpan delaiDeGrace)
+    {
+        if (string.IsNullOrWhiteSpace(empreinteAppelant) || empreinteAppelant == EmpreinteMaterielle)
+        {
+            return (StatutLicence, EstBloque(maintenant, delaiDeGrace));
+        }
+
+        if (empreinteAppelant == EmpreinteSecondaire)
+        {
+            var bloque = StatutSecondaire switch
+            {
+                StatutLicenceAppareil.Refuse => true,
+                StatutLicenceAppareil.EnAttente => DateDebutAttenteSecondaire is { } debut
+                    && maintenant - debut > delaiDeGrace,
+                _ => false,
+            };
+            return (StatutSecondaire, bloque);
+        }
+
+        return (StatutLicenceAppareil.EnAttente, true);
+    }
+```
+
+- [ ] **Step 4: Lancer les tests, vérifier qu'ils passent**
+
+```bash
+/home/sidikou/.dotnet/dotnet test tests/GenieSoft.Domain.Tests --filter "FullyQualifiedName~AppareilTests"
+```
+
+- [ ] **Step 5: Commit**
+
+```bash
+git branch --show-current
+git add src/GenieSoft.Domain/Entities/Appareil.cs tests/GenieSoft.Domain.Tests/Entities/AppareilTests.cs
+git commit -m "fix(domain): empreinte secondaire indépendante, refus permanent (corrige C4)"
+```
+
+### Task 13: Persistence — migrations pour l'empreinte secondaire
+
+**Files:**
+- Modify: `src/GenieSoft.Persistence.Commun/Configurations/AppareilConfiguration.cs`
+- Create: migration `AjoutEmpreinteSecondaireAppareil` dans
+  `src/GenieSoft.Infrastructure/Persistence/Migrations/` ET dans
+  `src/GenieSoft.Client/GenieSoft.Client.Data/Migrations/`
+- Modify: `src/GenieSoft.Client/GenieSoft.Client.Data/GenieSoftLocalDbContext.cs`
+  (nouveau garde de pont, même patron que les deux existants)
+- Modify: `tests/GenieSoft.Client.Data.Tests/GenieSoftLocalDbContextMigrationTests.cs`
+  (chemin exact à confirmer par grep — mêmes compteurs que les fois
+  précédentes, actuellement à 12, à passer à 13)
+
+**Interfaces:**
+- Consumes : les 4 propriétés ajoutées par Task 12.
+- Produces : colonnes `empreinte_secondaire`, `statut_secondaire`,
+  `date_debut_attente_secondaire`, `date_validation_secondaire` sur
+  `appareil`, dans les deux bases.
+
+- [ ] **Step 1: Étendre AppareilConfiguration.cs**
+
+Ajouter après la ligne `DateValidation` :
+
+```csharp
+        builder.Property(a => a.EmpreinteSecondaire).HasColumnName("empreinte_secondaire").HasMaxLength(128);
+        builder.Property(a => a.StatutSecondaire).HasColumnName("statut_secondaire").HasConversion<string>().HasMaxLength(20).IsRequired().HasDefaultValue(StatutLicenceAppareil.EnAttente);
+        builder.Property(a => a.DateDebutAttenteSecondaire).HasColumnName("date_debut_attente_secondaire");
+        builder.Property(a => a.DateValidationSecondaire).HasColumnName("date_validation_secondaire");
+```
+
+(`HasDefaultValue` requis : même raison que `StatutLicence` dans Task 2 —
+la table `appareil` n'est pas vide au moment où cette migration s'applique.)
+
+- [ ] **Step 2: Générer les deux migrations**
+
+```bash
+git branch --show-current
+PATH="/home/sidikou/.dotnet:$PATH" /home/sidikou/.dotnet/dotnet ef migrations add AjoutEmpreinteSecondaireAppareil --project src/GenieSoft.Infrastructure --startup-project src/GenieSoft.Api
+PATH="/home/sidikou/.dotnet:$PATH" /home/sidikou/.dotnet/dotnet ef migrations add AjoutEmpreinteSecondaireAppareil --project src/GenieSoft.Client/GenieSoft.Client.Data
+```
+
+Vérifier dans les deux fichiers `Up()` générés : 4 `AddColumn`, aucun
+`DropColumn`. Aucun backfill nécessaire (toutes les colonnes sont
+nullables ou la valeur par défaut `EnAttente` convient aux lignes
+existantes — un appareil déjà connu n'a par définition aucune empreinte
+secondaire encore).
+
+- [ ] **Step 3: Ajouter le garde de pont dans GenieSoftLocalDbContext.cs**
+
+Dans `MarquerAjoutLicenceAppareilSiDejaPresente` (ligne ~419), remplacer le
+corps par la version ci-dessous — elle corrige AUSSI l'Important #1 de la
+revue finale (une base `EnsureCreated()` créée entre l'introduction
+d'`Appareil` dans le modèle local le 2026-09-19 et celle d'`Etablissement`
+par Etape6 le 2026-09-27 porte un `appareil` resté sur son ANCIEN schéma —
+jamais touché par aucune Étape de `MigrationsLocales` — alors que
+`etablissement` vient d'être recréé FRAÎCHEMENT depuis le modèle courant
+par Etape6, avec `max_appareils` déjà présent) :
+
+```csharp
+    /// <summary>Même pont qu'AjoutNiveauClasseSurGrilleTarifaire (ci-dessus), même cause : une
+    /// base ancienne en retard, jamais rattrapée, dont la table etablissement n'existe pas encore
+    /// (antérieure à Etape6 de MigrationsLocales) la reçoit via CreerTableSiAbsente depuis le
+    /// modèle COURANT — donc déjà avec max_appareils. AjoutLicenceAppareil (datée après
+    /// InitialCreate, donc toujours rejouée par le Migrate() qui suit) tenterait alors de recréer
+    /// cette colonne et planterait ("duplicate column name: max_appareils"). Corrigé le
+    /// 2026-10-13 (Important #1 de la revue finale) : rien ne garantit qu'appareil, jamais
+    /// touché par aucune Étape de MigrationsLocales, porte déjà les 4 colonnes de licence sur
+    /// une telle base — une base EnsureCreated() créée entre l'introduction d'Appareil dans le
+    /// modèle local (2026-09-19) et celle d'Etablissement (Etape6, 2026-09-27) a un appareil
+    /// resté sur son schéma D'ALORS. On les rattrape colonne par colonne avant de marquer la
+    /// migration appliquée — sinon Migrate() la sauterait et appareil resterait incomplet pour
+    /// toujours (même défaut que RAPPORT.md §90).</summary>
+    private static void MarquerAjoutLicenceAppareilSiDejaPresente(GenieSoftLocalDbContext contexte, System.Data.Common.DbConnection connexion)
+    {
+        var colonnePresente = Convert.ToInt64(ExecuterScalaire(connexion,
+            "SELECT COUNT(*) FROM pragma_table_info('etablissement') WHERE name = 'max_appareils'")) > 0;
+        if (!colonnePresente)
+        {
+            return;
+        }
+
+        var appareilExiste = Convert.ToInt64(ExecuterScalaire(connexion,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'appareil'")) > 0;
+        if (appareilExiste)
+        {
+            AjouterColonneAppareilSiAbsente(connexion, "empreinte_materielle", "TEXT NULL");
+            AjouterColonneAppareilSiAbsente(connexion, "statut_licence", "TEXT NOT NULL DEFAULT 'Autorise'");
+            AjouterColonneAppareilSiAbsente(connexion, "date_debut_attente", "TEXT NULL");
+            AjouterColonneAppareilSiAbsente(connexion, "date_validation", "TEXT NULL");
+        }
+
+        var fournisseur = ((IInfrastructure<IServiceProvider>)contexte).Instance;
+        var historique = fournisseur.GetRequiredService<IHistoryRepository>();
+        var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
+        var migrationId = migrations.Migrations.Keys.Single(id => id.EndsWith("_AjoutLicenceAppareil", StringComparison.Ordinal));
+
+        try
+        {
+            contexte.Database.ExecuteSqlRaw(historique.GetInsertScript(new HistoryRow(migrationId, "10.0.12")));
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == 19) // SQLITE_CONSTRAINT
+        {
+            // Même cas de concurrence que MarquerInitialCreateCommeDejaAppliquee.
+        }
+    }
+
+    private static void AjouterColonneAppareilSiAbsente(System.Data.Common.DbConnection connexion, string colonne, string definitionSql)
+    {
+        var presente = Convert.ToInt64(ExecuterScalaire(connexion,
+            $"SELECT COUNT(*) FROM pragma_table_info('appareil') WHERE name = '{colonne}'")) > 0;
+        if (!presente)
+        {
+            ExecuterScalaire(connexion, $"ALTER TABLE \"appareil\" ADD COLUMN \"{colonne}\" {definitionSql}");
+        }
+    }
+```
+
+Puis ajouter, juste après l'appel existant à `MarquerAjoutLicenceAppareilSiDejaPresente(contexte, connexion);`
+dans `MigrerOuCreer`, un nouveau garde pour CETTE migration — même patron,
+mais ici `appareil` lui-même peut déjà exister avec `statut_licence`
+(si on vient de le rattraper juste au-dessus) donc le test porte sur la
+colonne `empreinte_secondaire` :
+
+```csharp
+                    MarquerAjoutEmpreinteSecondaireAppareilSiDejaPresente(contexte, connexion);
+```
+
+avec la méthode correspondante (même fichier) :
+
+```csharp
+    /// <summary>Même pont que MarquerAjoutLicenceAppareilSiDejaPresente juste au-dessus,
+    /// pour la migration suivante : si appareil a déjà été rattrapé (ou créé fraîchement)
+    /// avec empreinte_secondaire, ne pas rejouer AjoutEmpreinteSecondaireAppareil.</summary>
+    private static void MarquerAjoutEmpreinteSecondaireAppareilSiDejaPresente(GenieSoftLocalDbContext contexte, System.Data.Common.DbConnection connexion)
+    {
+        var colonnePresente = Convert.ToInt64(ExecuterScalaire(connexion,
+            "SELECT COUNT(*) FROM pragma_table_info('appareil') WHERE name = 'empreinte_secondaire'")) > 0;
+        if (!colonnePresente)
+        {
+            return;
+        }
+
+        var fournisseur = ((IInfrastructure<IServiceProvider>)contexte).Instance;
+        var historique = fournisseur.GetRequiredService<IHistoryRepository>();
+        var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
+        var migrationId = migrations.Migrations.Keys.Single(id => id.EndsWith("_AjoutEmpreinteSecondaireAppareil", StringComparison.Ordinal));
+
+        try
+        {
+            contexte.Database.ExecuteSqlRaw(historique.GetInsertScript(new HistoryRow(migrationId, "10.0.12")));
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == 19) // SQLITE_CONSTRAINT
+        {
+            // Même cas de concurrence que MarquerInitialCreateCommeDejaAppliquee.
+        }
+    }
+```
+
+Note : `appareilExiste` peut être faux sur une base encore plus ancienne
+(où `appareil` lui-même n'existe pas encore). Ce cas, plus profond,
+dépasse le périmètre de cette correction — laisser un commentaire dans le
+code le signalant (déjà fait ci-dessus) plutôt que d'élargir encore le
+correctif ici ; aucune occurrence connue en pratique (voir discussion dans
+le rapport de cette tâche si le doute persiste).
+
+- [ ] **Step 4: Trouver et mettre à jour les compteurs de test**
+
+```bash
+grep -n "Assert.Equal(12" tests/GenieSoft.Client.Data.Tests/GenieSoftLocalDbContextMigrationTests.cs
+```
+
+Remplacer chaque `12` trouvé par `13` (même raisonnement que le
+changement 11→12 de Task 2). Mettre à jour aussi le commentaire qui
+énumère les migrations par nom s'il existe, en y ajoutant
+`AjoutEmpreinteSecondaireAppareil`.
+
+- [ ] **Step 5: Lancer les tests**
+
+```bash
+/home/sidikou/.dotnet/dotnet test src/GenieSoft.Client/GenieSoft.Client.Data.Tests --filter "FullyQualifiedName~GenieSoftLocalDbContextMigrationTests"
+```
+
+- [ ] **Step 6: Commit**
+
+```bash
+git branch --show-current
+git add src/GenieSoft.Persistence.Commun/Configurations/AppareilConfiguration.cs src/GenieSoft.Infrastructure/Persistence/Migrations/ src/GenieSoft.Client/GenieSoft.Client.Data/Migrations/ src/GenieSoft.Client/GenieSoft.Client.Data/GenieSoftLocalDbContext.cs tests/GenieSoft.Client.Data.Tests/GenieSoftLocalDbContextMigrationTests.cs
+git commit -m "feat(persistence): migrations pour l'empreinte secondaire (corrige C4 + Important #1)"
+```
+
+### Task 14: Application — enregistrement-et-statut au login, sans permission métier (corrige C1 + C2)
+
+**Files:**
+- Create: `src/GenieSoft.Application/Appareils/LicenceAppareilConstantes.cs`
+- Create: `src/GenieSoft.Application/Appareils/Commands/EnregistrerContactLicenceAppareil/EnregistrerContactLicenceAppareilCommand.cs`
+- Create: `src/GenieSoft.Application/Appareils/Commands/EnregistrerContactLicenceAppareil/EnregistrerContactLicenceAppareilHandler.cs`
+- Modify: `src/GenieSoft.Application/Appareils/Queries/ObtenirStatutLicenceAppareil/ObtenirStatutLicenceAppareilHandler.cs`
+  (réutilise la constante partagée, logique inchangée sinon)
+- Delete: rien pour l'instant (l'endpoint Api existant sera retiré à la
+  Task 15, qui supprimera alors `ObtenirStatutLicenceAppareilQuery`/
+  `Handler` — laisser Task 15 faire ce ménage pour garder un diff lisible
+  par couche)
+- Modify: `src/GenieSoft.Application/Appareils/Commands/ChangerStatutLicenceAppareil/ChangerStatutLicenceAppareilCommand.cs`
+- Modify: `src/GenieSoft.Application/Appareils/Commands/ChangerStatutLicenceAppareil/ChangerStatutLicenceAppareilHandler.cs`
+- Test: `tests/GenieSoft.Application.Tests/Appareils/` (chemin exact à
+  confirmer par grep — suivre la convention déjà utilisée pour les
+  handlers de Task 4/5)
+
+**Interfaces:**
+- Consumes : `Appareil.EnregistrerContact`, `Appareil.EvaluerLicencePour`,
+  `Appareil.ValiderSecondaire`/`RefuserSecondaire` (Task 12) ;
+  `IAppareilRepository` (existant).
+- Produces : `EnregistrerContactLicenceAppareilCommand : IRequest<StatutLicenceAppareilDto>`
+  avec `(Guid AppareilId, Guid EtablissementId, string NomAppareil, string
+  TypeAppareil, string? EmpreinteMaterielle)` — consommé par Task 15 (Api).
+  `ChangerStatutLicenceAppareilCommand` gagne un paramètre
+  `bool CiblerSecondaire = false` — consommé par Task 15 et Task 18.
+
+- [ ] **Step 1: Constante partagée**
+
+```csharp
+namespace GenieSoft.Application.Appareils;
+
+/// <summary>72 heures : le temps que l'opérateur traite une nouvelle demande sans
+/// interrompre un établissement en plein fonctionnement (voir spec, section "Modèle
+/// de données"). Partagée entre ObtenirStatutLicenceAppareilHandler et
+/// EnregistrerContactLicenceAppareilHandler — une seule source de vérité pour cette
+/// valeur.</summary>
+public static class LicenceAppareilConstantes
+{
+    public static readonly TimeSpan DelaiDeGrace = TimeSpan.FromHours(72);
+}
+```
+
+Dans `ObtenirStatutLicenceAppareilHandler.cs`, retirer le champ privé
+`DelaiDeGrace` et utiliser `LicenceAppareilConstantes.DelaiDeGrace` à sa
+place ; remplacer aussi `appareil.EstBloque(DateTime.UtcNow, DelaiDeGrace)`
+par `appareil.EvaluerLicencePour(null, DateTime.UtcNow,
+LicenceAppareilConstantes.DelaiDeGrace)` puis construire le DTO depuis ce
+tuple (`null` empreinte = règles historiques du poste principal, cet
+endpoint restant utilisé tel quel jusqu'à son retrait à la Task 15).
+
+- [ ] **Step 2: Écrire le test qui échoue, pour le nouveau handler**
+
+```csharp
+public class EnregistrerContactLicenceAppareilHandlerTests
+{
+    [Fact]
+    public async Task Handle_cree_lappareil_sil_nexiste_pas_et_renvoie_son_statut()
+    {
+        var appareils = new FakeAppareilRepository();
+        var uow = new FakeUnitOfWork();
+        var handler = new EnregistrerContactLicenceAppareilHandler(appareils, uow);
+        var appareilId = Guid.NewGuid();
+        var etablissementId = Guid.NewGuid();
+
+        var resultat = await handler.Handle(
+            new EnregistrerContactLicenceAppareilCommand(appareilId, etablissementId, "Poste accueil", "Desktop", "empreinte-abc"),
+            CancellationToken.None);
+
+        Assert.Equal(StatutLicenceAppareil.EnAttente, resultat.Statut);
+        Assert.False(resultat.EstBloque);
+        Assert.NotNull(await appareils.ObtenirParIdAsync(appareilId, etablissementId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_appareil_existant_et_deja_autorise_renvoie_non_bloque()
+    {
+        var appareils = new FakeAppareilRepository();
+        var uow = new FakeUnitOfWork();
+        var appareilId = Guid.NewGuid();
+        var etablissementId = Guid.NewGuid();
+        var existant = new Appareil(appareilId, etablissementId, "Poste accueil", "Desktop");
+        existant.EnregistrerContact("empreinte-abc", DateTime.UtcNow);
+        existant.Valider(DateTime.UtcNow);
+        appareils.Ajouter(existant);
+        var handler = new EnregistrerContactLicenceAppareilHandler(appareils, uow);
+
+        var resultat = await handler.Handle(
+            new EnregistrerContactLicenceAppareilCommand(appareilId, etablissementId, "Poste accueil", "Desktop", "empreinte-abc"),
+            CancellationToken.None);
+
+        Assert.Equal(StatutLicenceAppareil.Autorise, resultat.Statut);
+        Assert.False(resultat.EstBloque);
+    }
+}
+```
+
+Utiliser les mêmes fakes (`FakeAppareilRepository`, `FakeUnitOfWork`) déjà
+présents dans ce projet de test pour `ChangerStatutLicenceAppareilHandlerTests`
+(Task 5) — grep d'abord plutôt que d'en recréer.
+
+- [ ] **Step 3: Implémenter**
+
+```csharp
+using MediatR;
+
+namespace GenieSoft.Application.Appareils.Commands.EnregistrerContactLicenceAppareil;
+
+public sealed record EnregistrerContactLicenceAppareilCommand(
+    Guid AppareilId, Guid EtablissementId, string NomAppareil, string TypeAppareil, string? EmpreinteMaterielle)
+    : IRequest<GenieSoft.Application.Appareils.Queries.ObtenirStatutLicenceAppareil.StatutLicenceAppareilDto>;
+```
+
+```csharp
+using GenieSoft.Application.Appareils.Queries.ObtenirStatutLicenceAppareil;
+using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Interfaces;
+using MediatR;
+
+namespace GenieSoft.Application.Appareils.Commands.EnregistrerContactLicenceAppareil;
+
+/// <summary>Enregistre ou met à jour le contact d'un appareil (identifiant, nom, type,
+/// empreinte matérielle) ET renvoie son statut de licence en un seul aller-retour —
+/// appelé à CHAQUE connexion (pas seulement la première) par ConnexionViewModel (Task 16),
+/// pour s'auto-réparer si l'appareil n'a jamais été vu par le serveur (première
+/// installation, fichier local perdu...) plutôt que de se bloquer sans jamais pouvoir se
+/// déclarer — corrige C1/C2 de la revue finale du 2026-10-13. Idempotent, même
+/// raisonnement que CreerAppareilHandler (Task 3), dont celui-ci duplique volontairement
+/// la logique d'upsert pour ne pas changer la signature du endpoint existant
+/// POST /api/appareils (toujours utilisé par MoteurSynchronisation).</summary>
+public sealed class EnregistrerContactLicenceAppareilHandler
+    : IRequestHandler<EnregistrerContactLicenceAppareilCommand, StatutLicenceAppareilDto>
+{
+    private readonly IAppareilRepository _appareils;
+    private readonly IUnitOfWork _uow;
+
+    public EnregistrerContactLicenceAppareilHandler(IAppareilRepository appareils, IUnitOfWork uow)
+    {
+        _appareils = appareils;
+        _uow = uow;
+    }
+
+    public async Task<StatutLicenceAppareilDto> Handle(EnregistrerContactLicenceAppareilCommand request, CancellationToken ct)
+    {
+        var maintenant = DateTime.UtcNow;
+        var appareil = await _appareils.ObtenirParIdAsync(request.AppareilId, request.EtablissementId, ct);
+
+        if (appareil is null)
+        {
+            appareil = new Appareil(request.AppareilId, request.EtablissementId, request.NomAppareil, request.TypeAppareil);
+            appareil.EnregistrerContact(request.EmpreinteMaterielle ?? string.Empty, maintenant);
+            _appareils.Ajouter(appareil);
+        }
+        else
+        {
+            appareil.EnregistrerContact(request.EmpreinteMaterielle ?? string.Empty, maintenant);
+        }
+
+        await _uow.EnregistrerAsync(ct);
+
+        var (statut, bloque) = appareil.EvaluerLicencePour(request.EmpreinteMaterielle, maintenant, LicenceAppareilConstantes.DelaiDeGrace);
+        return new StatutLicenceAppareilDto(statut, bloque);
+    }
+}
+```
+
+Dans `ChangerStatutLicenceAppareilCommand.cs` :
+
+```csharp
+public sealed record ChangerStatutLicenceAppareilCommand(Guid AppareilId, Guid EtablissementId, bool Autoriser, bool CiblerSecondaire = false) : IRequest<Unit>;
+```
+
+Dans `ChangerStatutLicenceAppareilHandler.cs`, remplacer le bloc `if
+(request.Autoriser) { appareil.Valider(...) } else { appareil.Refuser(...)
+}` par :
+
+```csharp
+        if (request.CiblerSecondaire)
+        {
+            if (request.Autoriser) appareil.ValiderSecondaire(maintenant);
+            else appareil.RefuserSecondaire(maintenant);
+        }
+        else
+        {
+            if (request.Autoriser) appareil.Valider(maintenant);
+            else appareil.Refuser(maintenant);
+        }
+```
+
+- [ ] **Step 4: Lancer les tests**
+
+```bash
+/home/sidikou/.dotnet/dotnet test tests/GenieSoft.Application.Tests --filter "FullyQualifiedName~LicenceAppareil"
+```
+
+- [ ] **Step 5: Commit**
+
+```bash
+git branch --show-current
+git add src/GenieSoft.Application/Appareils/
+git commit -m "feat(application): enregistrement-et-statut de licence au login (corrige C1 + C2)"
+```
+
+### Task 15: Api — endpoint sans permission métier, retrait de l'ancien endpoint, cible secondaire, tests manquants (corrige C1 + C2, Important #4)
+
+**Files:**
+- Modify: `src/GenieSoft.Api/Controllers/AppareilsController.cs`
+- Modify: `src/GenieSoft.Api/Controllers/AppareilsLicenceController.cs`
+- Delete (ménage, voir Task 14) : `src/GenieSoft.Application/Appareils/Queries/ObtenirStatutLicenceAppareil/ObtenirStatutLicenceAppareilQuery.cs` et `ObtenirStatutLicenceAppareilHandler.cs`
+  — conserver `StatutLicenceAppareilDto.cs` (toujours utilisé par Task 14)
+- Create: `tests/GenieSoft.Api.Tests/AppareilsLicenceControllerTests.cs`
+
+**Interfaces:**
+- Consumes : `EnregistrerContactLicenceAppareilCommand` et
+  `ChangerStatutLicenceAppareilCommand` (Task 14).
+- Produces : `POST api/appareils/licence` (Task 16 — client — en dépend) ;
+  `ChangerStatutLicenceRequeteApi` gagne `CiblerSecondaire` (Task 18 —
+  dashboard — en dépend).
+
+- [ ] **Step 1: Nouvel endpoint, sans permission métier**
+
+Dans `AppareilsController.cs`, retirer la méthode `ObtenirStatutLicence`
+et son `using GenieSoft.Application.Appareils.Queries.ObtenirStatutLicenceAppareil;`
+(remplacé par le `using` du nouveau namespace ci-dessous), ajouter :
+
+```csharp
+using GenieSoft.Application.Appareils.Commands.EnregistrerContactLicenceAppareil;
+using GenieSoft.Application.Appareils.Queries.ObtenirStatutLicenceAppareil;
+using Microsoft.AspNetCore.Authorization;
+```
+
+```csharp
+    /// <summary>Enregistre ou met à jour le contact d'un appareil (identifiant, nom, type,
+    /// empreinte matérielle) et renvoie son statut de licence — appelé par ConnexionViewModel
+    /// à CHAQUE connexion (pas seulement la première), pour s'auto-réparer si l'appareil n'a
+    /// jamais été vu par le serveur. Accessible à tout utilisateur authentifié de
+    /// l'établissement : AUCUNE permission métier requise (contrairement au reste de ce
+    /// contrôleur) — c'est une vérification du poste lui-même, pas une action sur les
+    /// données de l'établissement ; la dépendre d'une permission RBAC configurable par
+    /// établissement aurait pu bloquer indéfiniment un poste utilisé par un rôle non-admin
+    /// (défaut C2 de la revue finale du 2026-10-13). La frontière de sécurité est la
+    /// revendication etablissement_id du jeton JWT, comme pour tout le reste de l'Api.</summary>
+    /// <param name="requete">Les données de contact de l'appareil.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPost("licence")]
+    [Authorize]
+    public async Task<ActionResult<StatutLicenceAppareilDto>> EnregistrerContactLicence(EnregistrerContactLicenceRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new EnregistrerContactLicenceAppareilCommand(
+            requete.AppareilId, _utilisateurCourant.EtablissementId!.Value, requete.NomAppareil, requete.TypeAppareil, requete.EmpreinteMaterielle);
+        var resultat = await _mediateur.Send(commande, ct);
+        return Ok(resultat);
+    }
+```
+
+Ajouter le DTO de requête à côté de `CreerAppareilRequeteApi` :
+
+```csharp
+/// <summary>Corps de la requête pour enregistrer le contact d'un appareil et lire son
+/// statut de licence.</summary>
+public sealed record EnregistrerContactLicenceRequeteApi(Guid AppareilId, string NomAppareil, string TypeAppareil, string? EmpreinteMaterielle);
+```
+
+- [ ] **Step 2: Cible secondaire sur le relais dashboard**
+
+Dans `AppareilsLicenceController.cs`, remplacer
+`ChangerStatutLicenceRequeteApi(bool Autoriser)` par
+`ChangerStatutLicenceRequeteApi(bool Autoriser, bool CiblerSecondaire =
+false)`, et passer `requete.CiblerSecondaire` au constructeur de
+`ChangerStatutLicenceAppareilCommand` (`new
+ChangerStatutLicenceAppareilCommand(id, etablissementId,
+requete.Autoriser, requete.CiblerSecondaire)`).
+
+- [ ] **Step 3: Retirer l'ancien endpoint devenu mort**
+
+Supprimer les deux fichiers Application listés ci-dessus
+(`ObtenirStatutLicenceAppareilQuery.cs`, `...Handler.cs`) — plus aucun
+appelant après Task 16. Vérifier par grep qu'aucune référence ne subsiste :
+
+```bash
+grep -rln "ObtenirStatutLicenceAppareilQuery\|ObtenirStatutLicenceAppareilHandler" --include="*.cs" . | grep -v "/bin/\|/obj/"
+```
+
+Si cette commande ne liste plus que des fichiers déjà listés pour
+suppression ailleurs dans cette tâche, continuer ; sinon, mettre à jour
+chaque appelant restant avant de supprimer.
+
+- [ ] **Step 4: Tests Api manquants (Important #4)**
+
+Lire `tests/GenieSoft.Api.Tests/AmorcageLimitationDebitTests.cs` en
+entier — c'est le gabarit explicitement prévu par la spec pour ce fichier
+(même patron de clé secrète dédiée, même limiteur de débit). Écrire
+`AppareilsLicenceControllerTests.cs` en le dupliquant pour
+`AppareilsLicenceController`/`DashboardAppareilsOptions`/en-tête
+`X-Cle-Dashboard-Appareils`/policy `dashboard-appareils`, avec au minimum :
+401 si l'en-tête est absent, 401 si la clé est incorrecte, 429 au-delà de
+la limite de débit configurée, 204 avec la bonne clé. Ajouter aussi un
+test couvrant `CiblerSecondaire: true` (vérifie que
+`ChangerStatutLicenceAppareilCommand.CiblerSecondaire` est bien transmis —
+un test d'intégration léger via `WebApplicationFactory`, même socle que
+les tests `AmorcageLimitationDebitTests`, suffit).
+
+- [ ] **Step 5: Lancer les tests**
+
+```bash
+/home/sidikou/.dotnet/dotnet test tests/GenieSoft.Api.Tests --filter "FullyQualifiedName~AppareilsLicence|FullyQualifiedName~AppareilsController"
+```
+
+- [ ] **Step 6: Commit**
+
+```bash
+git branch --show-current
+git add src/GenieSoft.Api/Controllers/AppareilsController.cs src/GenieSoft.Api/Controllers/AppareilsLicenceController.cs src/GenieSoft.Application/Appareils/Queries/ObtenirStatutLicenceAppareil/ tests/GenieSoft.Api.Tests/AppareilsLicenceControllerTests.cs
+git commit -m "feat(api): endpoint licence sans permission métier, cible secondaire, tests manquants (corrige C1 + C2 + Important #4)"
+```
+
+### Task 16: Client — bascule vers l'endpoint register-or-touch, exceptions, empreinte de repli (corrige C1 + C2, Important #2 + #3)
+
+**Files:**
+- Modify: `src/GenieSoft.Client/GenieSoft.Client/Services/IServiceLicenceAppareil.cs`
+- Modify: `src/GenieSoft.Client/GenieSoft.Client/Services/ServiceLicenceAppareil.cs`
+- Modify: `src/GenieSoft.Client/GenieSoft.Client/ViewModels/Auth/ConnexionViewModel.cs`
+- Modify: `src/GenieSoft.Client/GenieSoft.Client.Data/GestionnaireEmpreinteMaterielle.cs`
+- Test: `tests/GenieSoft.Client.Tests/ConnexionViewModelTests.cs` (chemin
+  exact à confirmer par grep — Task 10 y a déjà ajouté des tests avec
+  `FakeServiceLicenceAppareil`)
+
+**Interfaces:**
+- Consumes : `POST api/appareils/licence` (Task 15).
+- Produces : rien de nouveau consommé par une tâche ultérieure (dernière
+  tâche côté client de ce chantier).
+
+**Autorisation explicite requise pour cette tâche** (rappel du Global
+Constraint "ne jamais toucher ViewModels/Views/Controls sans que ce plan
+l'exige explicitement") : cette tâche y touche, c'est voulu.
+
+- [ ] **Step 1: Service client**
+
+Remplacer le contenu de `IServiceLicenceAppareil.cs` :
+
+```csharp
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace GenieSoft.Client.Services;
+
+/// <summary>Enregistre le contact de cet appareil et lit son statut de licence en un seul
+/// appel — utilisé par ConnexionViewModel pour décider si le poste doit être bloqué, ET
+/// pour s'auto-enregistrer si le serveur ne le connaît pas encore (corrige C1/C2 de la
+/// revue finale du 2026-10-13).</summary>
+public interface IServiceLicenceAppareil
+{
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    Task<StatutLicenceApiDto> EnregistrerContactEtObtenirStatutAsync(
+        Guid appareilId, string nomAppareil, string typeAppareil, string? empreinteMaterielle, CancellationToken ct);
+}
+```
+
+Remplacer le contenu de `ServiceLicenceAppareil.cs` :
+
+```csharp
+using System;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using GenieSoft.Domain.Enums;
+
+namespace GenieSoft.Client.Services;
+
+/// <summary>Statut de licence d'un appareil, tel que renvoyé par
+/// POST /api/appareils/licence.</summary>
+public sealed record StatutLicenceApiDto(StatutLicenceAppareil Statut, bool EstBloque);
+
+/// <summary>Corps de la requête envoyée à POST /api/appareils/licence.</summary>
+public sealed record EnregistrerContactLicenceRequeteApiDto(Guid AppareilId, string NomAppareil, string TypeAppareil, string? EmpreinteMaterielle);
+
+/// <summary>Appelle l'endpoint d'enregistrement-et-statut de licence — utilisé exclusivement
+/// par ConnexionViewModel pour décider si le poste doit être bloqué.</summary>
+public sealed class ServiceLicenceAppareil : ServiceApiBase, IServiceLicenceAppareil
+{
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<StatutLicenceApiDto> EnregistrerContactEtObtenirStatutAsync(
+        Guid appareilId, string nomAppareil, string typeAppareil, string? empreinteMaterielle, CancellationToken ct)
+    {
+        using var requete = CreerRequeteAuthentifiee(HttpMethod.Post, "api/appareils/licence");
+        requete.Content = JsonContent.Create(new EnregistrerContactLicenceRequeteApiDto(appareilId, nomAppareil, typeAppareil, empreinteMaterielle));
+        using var reponse = await Http.SendAsync(requete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<StatutLicenceApiDto>(cancellationToken: ct)
+            ?? throw new InvalidOperationException("Réponse vide de l'Api de statut de licence.");
+    }
+}
+```
+
+- [ ] **Step 2: ConnexionViewModel — appel, exceptions, cas 404/403 disparus**
+
+Dans `VerifierLicenceAppareilAsync`, remplacer l'appel et le bloc
+`try`/`catch` :
+
+```csharp
+    private async Task VerifierLicenceAppareilAsync(CancellationToken ct)
+    {
+        var appareilId = GestionnaireAppareil.ObtenirOuGenererId(DossierDonneesLocal.Resoudre());
+        var maintenant = DateTime.UtcNow;
+
+        await using var contexte = _ouvrirContexteLocal();
+
+        try
+        {
+            var statut = await _serviceLicence.EnregistrerContactEtObtenirStatutAsync(
+                appareilId, Environment.MachineName, "Desktop", GestionnaireEmpreinteMaterielle.Calculer(), ct);
+            await StockageLicence.EcrireAsync(contexte, statut.Statut.ToString(), maintenant, ct);
+            EstAppareilBloque = statut.EstBloque;
+            MessageBlocageAppareil = statut.EstBloque
+                ? "Ce poste n'est pas autorisé à utiliser GenieSoft. Contactez le support."
+                : null;
+        }
+        catch (Exception e) when (e is AppelApiEchoueException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            // Hors ligne (ou API indisponible) : repli sur la dernière confirmation connue.
+            var (statutConnu, derniereConfirmation) = await StockageLicence.LireAsync(contexte, ct);
+            var toujoursValide = statutConnu == "Autorise" && derniereConfirmation is { } date && maintenant - date < DelaiToleranceHorsLigne;
+
+            EstAppareilBloque = !toujoursValide;
+            MessageBlocageAppareil = toujoursValide
+                ? null
+                : "Reconnectez ce poste à internet pour continuer à utiliser GenieSoft.";
+        }
+        catch (Exception e)
+        {
+            // Erreur inattendue (désérialisation, SQLite...) : ne jamais laisser une connexion
+            // planter silencieusement sur un appel qui n'est qu'une vérification de poste —
+            // on se replie sur le même chemin "hors ligne" que ci-dessus plutôt que de
+            // propager (Important #2 de la revue finale du 2026-10-13).
+            System.Diagnostics.Debug.WriteLine($"VerifierLicenceAppareilAsync : erreur inattendue, repli hors-ligne. {e}");
+            var (statutConnu, derniereConfirmation) = await StockageLicence.LireAsync(contexte, ct);
+            var toujoursValide = statutConnu == "Autorise" && derniereConfirmation is { } date && maintenant - date < DelaiToleranceHorsLigne;
+
+            EstAppareilBloque = !toujoursValide;
+            MessageBlocageAppareil = toujoursValide
+                ? null
+                : "Reconnectez ce poste à internet pour continuer à utiliser GenieSoft.";
+        }
+    }
+```
+
+(Les deux blocs `catch` dupliquent volontairement le repli : fusionner la
+condition en un seul `catch (Exception e)` romprait la distinction visible
+pour un futur lecteur entre "cas prévu" et "cas inattendu" — accepté tel
+quel, ne pas réduire plus loin.)
+
+- [ ] **Step 3: Empreinte de repli stable (Important #3)**
+
+Dans `GestionnaireEmpreinteMaterielle.cs`, remplacer la dernière ligne :
+
+```csharp
+    private static readonly Lazy<string> _repliEnMemoire = new(() => Guid.NewGuid().ToString());
+```
+
+par :
+
+```csharp
+    private static string LireSourceStable() { /* ... corps existant inchangé ... */ }
+```
+
+Et remplacer le `return _repliEnMemoire.Value;` final par
+`return string.Empty;` — une empreinte vide est déjà traitée comme "rien à
+communiquer" par `Appareil.EnregistrerContact` (`IsNullOrWhiteSpace`) :
+mieux que de resynchroniser un GUID différent à chaque démarrage, qui
+déclenchait un cycle "empreinte secondaire" à chaque lancement de
+l'application sur une machine sans accès au registre/à machine-id.
+Retirer le champ `_repliEnMemoire` devenu inutilisé, et le commentaire de
+tête de la classe mentionnant son existence (l'ajuster pour dire "chaîne
+vide" au lieu de "GUID mis en cache").
+
+- [ ] **Step 4: Tests**
+
+Ajouter un test couvrant le cas "l'appareil n'existait pas côté serveur
+(équivalent de l'ancien 404)" : avec le nouveau endpoint register-or-touch,
+ce cas n'existe plus — un `FakeServiceLicenceAppareil` qui renvoie
+`EnAttente`/`EstBloque: false` pour un appareil jamais vu doit suffire à
+couvrir qu'un poste neuf n'est PAS traité comme hors-ligne. Lire les tests
+existants de Task 10 pour le patron exact du fake avant d'écrire.
+
+- [ ] **Step 5: Lancer les tests**
+
+```bash
+/home/sidikou/.dotnet/dotnet test src/GenieSoft.Client/GenieSoft.Client.Tests --filter "FullyQualifiedName~ConnexionViewModel"
+/home/sidikou/.dotnet/dotnet test src/GenieSoft.Client/GenieSoft.Client.Data.Tests --filter "FullyQualifiedName~GestionnaireEmpreinteMaterielle"
+```
+
+- [ ] **Step 6: Commit**
+
+```bash
+git branch --show-current
+git add src/GenieSoft.Client/GenieSoft.Client/Services/IServiceLicenceAppareil.cs src/GenieSoft.Client/GenieSoft.Client/Services/ServiceLicenceAppareil.cs src/GenieSoft.Client/GenieSoft.Client/ViewModels/Auth/ConnexionViewModel.cs src/GenieSoft.Client/GenieSoft.Client.Data/GestionnaireEmpreinteMaterielle.cs tests/
+git commit -m "fix(client): bascule vers l'enregistrement-et-statut au login (corrige C1 + C2 + Important #2 + #3)"
+```
+
+### Task 17: Application — champs de licence serveur-autoritaires, jamais poussables (corrige C3)
+
+**Files:**
+- Modify: `src/GenieSoft.Application/Synchronisation/Commands/PousserChangements/PousserChangementsHandler.cs`
+- Test: trouver par grep le fichier de test existant pour ce handler
+  (`grep -rln "PousserChangementsHandler" tests/`) et y ajouter les
+  nouveaux cas plutôt que de créer un second fichier.
+
+**Interfaces:**
+- Consumes : rien de nouveau.
+- Produces : rien consommé par une tâche ultérieure de ce chantier
+  (indépendante des autres tâches 12-18, peut être faite dans n'importe
+  quel ordre parmi elles).
+
+- [ ] **Step 1: Écrire les tests qui échouent**
+
+```csharp
+[Fact]
+public async Task TraiterChangementAsync_creation_appareil_ignore_statutlicence_pousse()
+{
+    // Arrange : un établissement existant, un changement "Creation" sur la table "appareil"
+    // avec StatutLicence=Autorise dans Champs/HorodatagesChamps (tentative d'auto-validation).
+    // Act : exécuter le handler.
+    // Assert : l'appareil créé a StatutLicence == EnAttente (valeur par défaut du modèle),
+    // pas Autorise — le champ poussé a bien été ignoré.
+}
+
+[Fact]
+public async Task TraiterChangementAsync_modification_appareil_ignore_statutlicence_pousse()
+{
+    // Arrange : un appareil existant EnAttente, un changement "Modification" poussant
+    // StatutLicence=Autorise avec un horodatage plus récent que tout champ connu.
+    // Act : exécuter le handler.
+    // Assert : l'appareil reste EnAttente après le changement — le champ a été retiré
+    // avant la fusion, pas seulement "perdu" par un conflit d'horodatage.
+}
+
+[Fact]
+public async Task TraiterChangementAsync_modification_etablissement_ignore_maxappareils_pousse()
+{
+    // Même principe pour Etablissement.MaxAppareils.
+}
+```
+
+Lire la structure exacte des tests déjà présents dans ce fichier (fakes
+utilisés pour `IRegistreEntitesSynchronisables`, `IChangementServeurRepository`,
+etc.) avant d'écrire — ne pas réinventer un harnais différent.
+
+- [ ] **Step 2: Lancer les tests, vérifier qu'ils échouent**
+
+- [ ] **Step 3: Implémenter**
+
+Dans `PousserChangementsHandler.cs`, ajouter juste après la déclaration de
+`NomChampEtablissement` :
+
+```csharp
+    /// <summary>Champs que le serveur seul doit faire évoluer, jamais un client via
+    /// POST /api/sync/push — même raisonnement que EcarterEtablissementUsurpe (ci-dessous)
+    /// pour EtablissementId, étendu table par table. Corrige C3 de la revue finale du
+    /// 2026-10-13 : sans cette liste, un établissement authentifié pouvait pousser un
+    /// changement positionnant son propre appareil à StatutLicence=Autorise, contournant
+    /// entièrement AppareilsLicenceController (seul point d'écriture légitime, à clé
+    /// secrète dédiée). MaxAppareils protège le futur quota (non encore appliqué, mais
+    /// jamais poussable dès maintenant).</summary>
+    private static readonly IReadOnlyDictionary<string, string[]> ChampsServeurAuthoritatifsParTable = new Dictionary<string, string[]>
+    {
+        ["appareil"] = new[]
+        {
+            nameof(Appareil.EmpreinteMaterielle), nameof(Appareil.StatutLicence),
+            nameof(Appareil.DateDebutAttente), nameof(Appareil.DateValidation),
+            nameof(Appareil.EmpreinteSecondaire), nameof(Appareil.StatutSecondaire),
+            nameof(Appareil.DateDebutAttenteSecondaire), nameof(Appareil.DateValidationSecondaire),
+        },
+        ["etablissement"] = new[] { nameof(Etablissement.MaxAppareils) },
+    };
+
+    private static (IReadOnlyDictionary<string, JsonElement> Champs, IReadOnlyDictionary<string, DateTime> Horodatages)
+        EcarterChampsServeurAuthoritatifs(
+            string nomTable,
+            IReadOnlyDictionary<string, JsonElement> champs,
+            IReadOnlyDictionary<string, DateTime> horodatages)
+    {
+        if (!ChampsServeurAuthoritatifsParTable.TryGetValue(nomTable, out var champsProteges))
+        {
+            return (champs, horodatages);
+        }
+
+        var champsFiltres = new Dictionary<string, JsonElement>(champs);
+        var horodatagesFiltres = new Dictionary<string, DateTime>(horodatages);
+        foreach (var champ in champsProteges)
+        {
+            champsFiltres.Remove(champ);
+            horodatagesFiltres.Remove(champ);
+        }
+
+        return (champsFiltres, horodatagesFiltres);
+    }
+```
+
+Dans la branche `Creation` de `TraiterChangementAsync`, juste après
+l'appel à `ForcerEtablissement` :
+
+```csharp
+                var (champs, horodatages) = ForcerEtablissement(
+                    typeEntite, changement.Champs, changement.HorodatagesChamps, request.EtablissementId, maintenant);
+                (champs, horodatages) = EcarterChampsServeurAuthoritatifs(changement.NomTable, champs, horodatages);
+```
+
+Dans la branche `Modification`, juste après l'appel à
+`EcarterEtablissementUsurpe` :
+
+```csharp
+            var (champsModification, horodatagesModification) = EcarterEtablissementUsurpe(
+                changement.Champs, changement.HorodatagesChamps, request.EtablissementId);
+            (champsModification, horodatagesModification) = EcarterChampsServeurAuthoritatifs(
+                changement.NomTable, champsModification, horodatagesModification);
+```
+
+- [ ] **Step 4: Lancer les tests**
+
+```bash
+/home/sidikou/.dotnet/dotnet test <projet trouvé à l'étape 1> --filter "FullyQualifiedName~PousserChangementsHandler"
+```
+
+- [ ] **Step 5: Commit**
+
+```bash
+git branch --show-current
+git add src/GenieSoft.Application/Synchronisation/Commands/PousserChangements/PousserChangementsHandler.cs tests/
+git commit -m "fix(application): champs de licence serveur-autoritaires, jamais poussables (corrige C3)"
+```
+
+### Task 18: Dashboard — afficher et traiter une empreinte secondaire détectée
+
+**Files:**
+- Modify: `dashboard-controle/DashboardControle.Web/Services/ServiceLectureDashboard.cs`
+- Modify: `dashboard-controle/DashboardControle.Web/Services/ServiceRelaisValidationAppareil.cs`
+- Modify: `dashboard-controle/DashboardControle.Web/Pages/Etablissement.cshtml`
+- Modify: `dashboard-controle/DashboardControle.Web/Pages/Etablissement.cshtml.cs`
+
+**Interfaces:**
+- Consumes : colonnes `empreinte_secondaire`/`statut_secondaire`/
+  `date_debut_attente_secondaire` (Task 13) ; `ChangerStatutLicenceRequeteApi.CiblerSecondaire`
+  (Task 15).
+- Produces : rien consommé par une tâche ultérieure (dernière tâche de ce
+  chantier).
+
+- [ ] **Step 1: Étendre la lecture**
+
+Dans `ServiceLectureDashboard.cs`, ajouter à `AppareilLecture` :
+`EmpreinteSecondairePresente` (bool, dérivé de la colonne
+`empreinte_secondaire IS NOT NULL`) et `StatutSecondaire` (string?, lu
+comme `StatutLicence` l'est déjà). Étendre la requête SQL en conséquence
+(mêmes colonnes de style que `statut_licence`/`date_debut_attente` déjà
+lues à la Task 11).
+
+- [ ] **Step 2: Relais — cible secondaire**
+
+Dans `ServiceRelaisValidationAppareil.cs`, ajouter un paramètre
+`bool ciblerSecondaire = false` à la méthode qui appelle
+`PUT .../statut-licence/etablissement/{etablissementId}`, transmis dans le
+corps JSON comme `CiblerSecondaire` (même nom que côté Api, Task 15).
+
+- [ ] **Step 3: Page — affichage et actions**
+
+Dans `Etablissement.cshtml.cs`, ajouter deux handlers (même patron que
+`OnPostAutoriserAppareilAsync`/`OnPostRefuserAppareilAsync` déjà
+existants) : `OnPostAutoriserAppareilSecondaireAsync(Guid id, Guid
+appareilId)` et `OnPostRefuserAppareilSecondaireAsync(Guid id, Guid
+appareilId)`, appelant `ChangerStatutAsync(..., ciblerSecondaire: true)`.
+
+Dans `Etablissement.cshtml`, pour chaque appareil dont
+`EmpreinteSecondairePresente` est vrai ET `StatutSecondaire ==
+"EnAttente"`, afficher un second badge distinct ("⚠ Deuxième poste
+détecté avec cet identifiant — en attente") suivi des deux mêmes boutons
+pointant vers les nouveaux handlers. Lire d'abord la structure réelle déjà
+posée par Task 11 (classes CSS, disposition) avant d'écrire ce bloc — ne
+pas inventer un gabarit qui casserait la cohérence visuelle du reste de la
+page.
+
+- [ ] **Step 4: Vérification manuelle**
+
+```bash
+/home/sidikou/.dotnet/dotnet build dashboard-controle/DashboardControle.Web/DashboardControle.Web.csproj
+```
+Attendu : succès.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git branch --show-current
+git add dashboard-controle/DashboardControle.Web/
+git commit -m "feat(dashboard): afficher et traiter une empreinte secondaire détectée (corrige C4)"
+```
+
+---
+
+## Self-Review de l'addendum (effectué par l'auteur, pas une tâche à exécuter)
+
+**Couverture des 4 critiques + 4 importants de la revue finale** :
+- C1 (poste neuf jamais débloqué) → Task 14 + 15 + 16.
+- C2 (non-admin bloqué) → Task 15 (retrait de la permission) + 16.
+- C3 (auto-validation via sync push) → Task 17.
+- C4 (deux copies jamais détectées) → Task 12 + 13 + 18.
+- Important #1 (pont de legacy DB incomplet) → Task 13.
+- Important #2 (exceptions non capturées) → Task 16.
+- Important #3 (empreinte de repli instable) → Task 16.
+- Important #4 (tests Api manquants) → Task 15.
+
+**Minors de la revue finale sciemment NON corrigés dans cet addendum**
+(statu quo documenté, pas oubli) : boutons Autoriser/Refuser visuellement
+identiques (pas de classe CSS "danger" dans ce projet) ; `Microsoft.Win32.
+Registry` possiblement redondant sur net10.0 (NU1510) ; pull envoyant les
+empreintes matérielles de tous les appareils à tout client (faible
+sensibilité) ; écran de blocage sans action "réessayer"/"déconnexion" ;
+`CreerAppareil` renvoie toujours un `Guid` brut plutôt que le DTO complet
+envisagé par la spec d'origine (rendu sans objet par Task 14/15, qui
+ajoutent un endpoint séparé plutôt que de changer celui-ci).
+
+**Entrée de journal `COLLABORATEUR-DEMARRAGE.md`** : toujours différée à
+la fusion (même ruling que Tasks 2/3), pas une tâche de cet addendum.
