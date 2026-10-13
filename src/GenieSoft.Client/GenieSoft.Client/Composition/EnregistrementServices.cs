@@ -44,6 +44,7 @@ public static class EnregistrementServices
         services.AddSingleton<IJournalAuditRepository, ServiceJournalAuditLocal>();
         services.AddSingleton<IJournalSynchronisationRepository, ServiceJournalSynchronisationLocal>();
         services.AddSingleton<IServicePhotoEleve, ServicePhotoEleve>();
+        services.AddSingleton<IServiceLicenceAppareil, ServiceLicenceAppareil>();
         services.AddSingleton<IMatiereRepository, ServiceMatieresLocal>();
         services.AddSingleton<IMotifAbsenceRepository, ServiceMotifsAbsenceLocal>();
         services.AddSingleton<IModePaiementRepository, ServiceModesPaiementLocal>();
