@@ -254,4 +254,70 @@ public class EtablissementTests
         Assert.Throws<DomainException>(() =>
             etablissement.ModifierParametresAcademiques(10m, 5, 0, true, true, DateTime.UtcNow));
     }
+
+    [Fact]
+    public void Suspendre_pose_le_statut_le_motif_et_la_date()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "École Test", Secteur.Prive);
+        var maintenant = DateTime.UtcNow;
+        var versionAvant = etablissement.Version;
+
+        etablissement.Suspendre("Impayé", maintenant);
+
+        Assert.True(etablissement.EstSuspendu);
+        Assert.Equal("Impayé", etablissement.MotifSuspension);
+        Assert.Equal(maintenant, etablissement.DateSuspension);
+        Assert.Equal(versionAvant + 1, etablissement.Version);
+    }
+
+    [Fact]
+    public void Suspendre_refuse_un_motif_vide()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "École Test", Secteur.Prive);
+        Assert.Throws<DomainException>(() => etablissement.Suspendre("", DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => etablissement.Suspendre("   ", DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => etablissement.Suspendre(null!, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Suspendre_refuse_un_motif_de_501_caracteres()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "École Test", Secteur.Prive);
+        var motif = new string('a', 501);
+        Assert.Throws<DomainException>(() => etablissement.Suspendre(motif, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Suspendre_accepte_un_motif_de_exactement_500_caracteres()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "École Test", Secteur.Prive);
+        var motif = new string('a', 500);
+        etablissement.Suspendre(motif, DateTime.UtcNow);
+        Assert.Equal(motif, etablissement.MotifSuspension);
+    }
+
+    [Fact]
+    public void Reactiver_efface_le_statut_le_motif_et_la_date()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "École Test", Secteur.Prive);
+        var maintenant = DateTime.UtcNow;
+        etablissement.Suspendre("Impayé", maintenant);
+        var versionApresSuspension = etablissement.Version;
+
+        etablissement.Reactiver(maintenant.AddDays(1));
+
+        Assert.False(etablissement.EstSuspendu);
+        Assert.Null(etablissement.MotifSuspension);
+        Assert.Null(etablissement.DateSuspension);
+        Assert.Equal(versionApresSuspension + 1, etablissement.Version);
+    }
+
+    [Fact]
+    public void Constructeur_initialise_est_suspendu_a_faux()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "École Test", Secteur.Prive);
+        Assert.False(etablissement.EstSuspendu);
+        Assert.Null(etablissement.MotifSuspension);
+        Assert.Null(etablissement.DateSuspension);
+    }
 }
