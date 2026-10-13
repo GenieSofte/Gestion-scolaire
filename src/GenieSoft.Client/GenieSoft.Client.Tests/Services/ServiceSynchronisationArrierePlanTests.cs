@@ -52,6 +52,12 @@ public class ServiceSynchronisationArrierePlanTests
             service.Arreter();
 
             Assert.Null(EtatSynchronisation.DernierCycleReussi);
+            // 2026-10-10 : DerniereErreur/DerniereErreurEstSessionExpiree ne doivent
+            // jamais se déclencher pour "jamais connecté" — distinct du cas "session
+            // expirée" (voir le commentaire de tête d'ExecuterUnCycleAsync), qui lui
+            // seul pose désormais un message et le drapeau.
+            Assert.Null(service.DerniereErreur);
+            Assert.False(service.DerniereErreurEstSessionExpiree);
         }
         finally
         {

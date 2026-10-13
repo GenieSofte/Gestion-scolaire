@@ -127,6 +127,24 @@ Branche `worktree-bugs-eleves-1-a-6`. Statut par point :
   cet élève" fonctionne réellement désormais, à condition que le statut
   choisi ait `CompteCommeActif = false`.
 
+**Nouvelle exception ponctuelle (2026-10-12, autorisée explicitement par
+Sidikou sur demande directe, hors de tout lot en cours)** : bug signalé en
+testant l'appli — cocher "Professionnel" (ou n'importe laquelle des 4 cases
+Cycles/2 cases Types d'enseignement dans Paramètres) ne faisait jamais
+réapparaître le module correspondant ("Stages" pour Professionnel), même
+après navigation. Cause : `IsChecked="{Binding X}"` en TwoWay (défaut
+Avalonia) pose la propriété liée à `true` AVANT que `Command` ne s'exécute —
+la garde "si déjà actif, ne rien faire" du ViewModel voit donc un état déjà
+"actif" dès le premier clic et retourne sans jamais appeler le repository,
+sans aucune erreur visible. Corrigé (commit `6b52a6c`) : les 6 cases passent
+en `Mode=OneWay` — `ParametresView.axaml` uniquement, aucune ligne de
+ViewModel modifiée (le code existant était déjà correct dans son intention).
+Détail complet, y compris la limite de test assumée (aucun test automatisé
+existant ne peut exercer un bug qui vit entièrement dans le mode de binding
+XAML) dans le message du commit. **Pas vérifié visuellement de mon côté**
+(pas d'affichage disponible dans cet environnement) — à confirmer en
+cliquant réellement la case sur un poste réel avant de considérer ça clos.
+
 Ça reste une exception ponctuelle : je repasse sur données/synchro
 uniquement après ce lot, sauf nouvel accord explicite.
 
@@ -469,6 +487,477 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-12 19:52** (`dde210c`, branche `main`) — RAPPORT.md §90.
+  Suite directe de §89 : le client plantait au lancement
+  (`PendingModelChangesWarning`) — la migration `AjoutPermissionModifierEcheancier` n'avait été
+  générée que côté serveur. `GenieSoft.Client.Data` a son propre historique EF séparé (base SQLite
+  locale), à régénérer systématiquement en plus du serveur dès qu'une migration touche une classe
+  de configuration partagée (`GenieSoft.Persistence.Commun/Configurations/*`). Migration ajoutée +
+  4 assertions de comptage total de migrations mises à jour (10 → 11) dans
+  `GenieSoftLocalDbContextMigrationTests.cs`. 7/7 au vert.
+- **2026-10-12 18:40** (`75a4ac8`, `d6fc6c2`, branche `main`) — RAPPORT.md §89.
+  **Zone `ViewModels/Views/Controls` touchée, sur demande explicite** ("wi sa me va ; et touche la
+  zone") : corrige un bug réel signalé ("j'ai vue qu'on pouvait assigner paiement pour un eleve
+  plusieur fois jusqu'a depasser la grille tarificataire de la periode") — rien n'empêchait un 2e
+  échéancier pour le même élève × type de frais × période, chacun restant payable indépendamment.
+  `CreerEcheancierHandler`/`ServiceEcheanciersLocal` refusent désormais le doublon ; nouveau
+  `ModifierEcheancierCommand`/`Handler` + `PUT /api/echeanciers/{id}` + permission
+  `echeancier.modifier` permettent de corriger un échéancier tant qu'aucun paiement n'a été
+  enregistré, même partiel (demande explicite de l'utilisateur). Ajouté dans
+  `EnregistrerPaiementViewModel`/`View` — **INLINE, pas une 2e modale** (une première version
+  aurait levé `InvalidOperationException`, `ServiceModal` n'autorisant qu'une modale active à la
+  fois ; corrigé avant tout test manuel, même piège déjà documenté pour l'archivage de mode de
+  paiement dans ce même fichier). 15 nouveaux tests au total (Domain/Application/Client), tous verts.
+- **2026-10-12 17:05** (`2636cd3`, `d39a6ce`, branche `main`) — RAPPORT.md §88.
+  Root cause + correctif des 3 tests pré-existants cassés signalés en §87 (demande :
+  "creuse loin pour qu'on voit" puis "va jusqu'a ecrire les deux etapes") : 4 colonnes/
+  tables du modèle EF partagé (`classe.salle`, l'index unique de `statut_enseignant`,
+  `enseignant.email`, la table `enseignant_matiere`) ajoutées avant le passage du client
+  aux vraies migrations EF (2026-10-02) n'avaient jamais reçu leur étape de rattrapage
+  dans `MigrationsLocales.cs` — même trou qu'Etape8/9/10, jamais fait pour ces 4-là.
+  Ajout des étapes 11-14 (même mécanisme, aucune zone UI touchée) + 8 tests, 24/24 sur
+  `MigrationsLocalesTests`. Les 2 derniers trouvés (`enseignant.email`/`enseignant_matiere`)
+  via un balayage des migrations serveur de la même fenêtre, pas seulement les 2 signalés
+  initialement. Fichiers `geniesoft-local.db` de test déjà "adoptés" (donc immunisés contre
+  tout correctif de ce pont) supprimés dans `GenieSoft.Client.Tests`/`GenieSoft.Client.Data.Tests`
+  (régénérés automatiquement) pour confirmer : les 4 tests d'intégration passent désormais.
+- **2026-10-12 12:40** (`136da13`, `0eaf50b`, branche `main`) — RAPPORT.md §85.
+  Découvert via le dashboard de contrôle : un établissement synchronisé pour de
+  vrai (élève ajouté, visible côté serveur) n'affichait pourtant aucun appareil
+  ni historique de synchro dans le dashboard — le client desktop n'appelait
+  jamais `POST /api/appareils` ni `/api/journaux-synchronisation/*`, pourtant
+  déjà exposés côté Api. `Appareil` (domaine) accepte désormais l'id déjà
+  généré côté client (`GestionnaireAppareil`) plutôt que d'en générer un
+  second ; `CreerAppareilCommand`/`Handler` rendu idempotent (le client
+  appelle cet endpoint à chaque cycle, pas qu'une fois).
+  `MoteurSynchronisation.SynchroniserAsync` encadre maintenant le push/pull
+  existant par l'enregistrement de l'appareil + l'ouverture/fermeture d'un
+  journal de synchro — toujours best-effort (jamais bloquant pour le
+  push/pull réel, même si le compte n'est pas Administrateur, seul rôle ayant
+  ces permissions pour l'instant ; élargir aux autres rôles explicitement
+  différé sur demande de l'utilisateur). 193/193 sur
+  `GenieSoft.Client.Data.Tests` (189 existants + 4 nouveaux, dont un vrai test
+  de bout en bout Postgres/Api), aucune régression. Pas de zone UI touchée
+  (`GenieSoft.Client.Data`/`GenieSoft.Application`/`GenieSoft.Api`/
+  `GenieSoft.Domain` uniquement, jamais `ViewModels/Views/Controls`).
+- **2026-10-12 14:53** (`d52b7c5`, branche `main`) — RAPPORT.md §87.
+  **Zone `ViewModels/Views/Controls` touchée, sur demande explicite**
+  (comme ci-dessous) : ajout de la création à la volée d'un type de frais/
+  d'une période dans Paramètres > Frais de scolarité (jusqu'ici, il fallait
+  passer par "Assigner des frais", Finances). Même patron que
+  `AssignerFraisViewModel`, dupliqué volontairement. 10/10 sur
+  `ParametresFraisViewModelTests`.
+  **Découverte collatérale signalée, sans rapport avec ce commit** : 3 tests
+  pré-existants échouent déjà sur `main` sans aucune de mes modifications
+  (confirmé via `git stash`) — `ElevesListeViewModelOperationsTests` (2 tests
+  d'import, `SQLite Error: no such column: c.salle` dans
+  `LocalClasseRepository`) et `ServiceStatutsEnseignantsLocalTests`
+  (contrainte d'unicité locale qui ne se déclenche plus). Détail complet
+  dans RAPPORT.md §87 — probablement un retard des migrations locales
+  SQLite sur le modèle EF actuel, pas investigué plus avant.
+- **2026-10-12 13:43** (`6b52a6c`, branche `main`) — RAPPORT.md §86.
+  **Zone `ViewModels/Views/Controls` touchée, sur demande explicite de
+  l'utilisateur** (voir §3 ci-dessus) : cocher "Professionnel" (ou n'importe
+  quelle case Cycles/Types d'enseignement) dans Paramètres ne faisait jamais
+  réapparaître le module correspondant. Cause : `IsChecked` en TwoWay
+  (défaut Avalonia) pose la propriété liée à `true` avant que `Command` ne
+  s'exécute — la garde "si déjà actif, ne rien faire" du ViewModel voit donc
+  un état déjà actif dès le premier clic et retourne sans jamais appeler le
+  repository. Correctif dans `ParametresView.axaml` uniquement
+  (`Mode=OneWay` sur les 6 cases) — aucune ligne de ViewModel modifiée, le
+  code existant était déjà correct dans son intention. **Pas vérifié
+  visuellement** (pas d'affichage disponible ici) : à confirmer sur un poste
+  réel avant de considérer ça clos.
+- **2026-10-12 00:48** (`d56d89b`, branche `worktree-dashboard-controle`) —
+  Correctif découvert en lançant la suite complète avant de proposer la fusion
+  (étape de la skill finishing-a-development-branch) : `SynchronisationApiFactory`
+  (`src/GenieSoft.Client/GenieSoft.Client.Data.Tests/`), un doublon volontaire et
+  préexistant de `GenieSoftApiFactory`, n'avait pas reçu le même relèvement de la
+  limite de débit d'amorçage (durcissement de la tâche 2 de ce chantier) — elle
+  appelle `/api/amorcage/etablissement` ~29 fois (une fois par test) dans une
+  seule fenêtre partagée par toute la collection `"Synchronisation"`, ce qui
+  cassait 23 tests préexistants et sans rapport avec ce chantier
+  (`SynchronisationBoutEnBoutTests`, 429 Too Many Requests). Même correctif que
+  `GenieSoftApiFactory` (limite 1000/10min en test). 23 échecs -> 0 après
+  correctif (189/189). Fichier de test d'infrastructure uniquement, aucune
+  logique métier ni UI touchée (pas dans `ViewModels/`, `Views/`, `Controls/`).
+- **2026-10-11 23:26** (`f68a4fa`, `4982c11`, `e9b5932`, `e3b3b6e`, `dd1a858`,
+  branche `worktree-dashboard-controle`) — Vague de correctifs unique suite à
+  une revue finale de l'ensemble de la branche (après que les 6 tâches du plan
+  aient chacune déjà passé leur propre revue scoped-tâche) : 6 "Important" +
+  plusieurs "Mineur" triés, 6 corrigés dans cette vague (Fix A-F), 3 explicitement
+  reportés (grants colonne, `REVOKE CREATE ON SCHEMA public FROM PUBLIC`
+  global, tests additionnels au-delà de ce qui est spécifié).
+  - `f68a4fa` (Fix A + D + F1) : la vue `dashboard_nombre_eleves` et les 3
+    requêtes brutes de `ServiceLectureDashboard` ne filtraient pas
+    `est_supprime` — un élève soft-supprimé était compté comme actif/facturable
+    ; un établissement/appareil soft-supprimé restait visible. Le rôle
+    `dashboard_lecture` est désormais créé en **NOLOGIN, sans mot de passe**
+    (au lieu d'un mot de passe placeholder committé en clair) — une étape
+    manuelle (`ALTER ROLE ... LOGIN`) devient strictement nécessaire pour qu'il
+    puisse même se connecter. Écart documenté : Postgres rejette un paramètre
+    bindé dans la clause `PASSWORD` de `ALTER ROLE` (confirmé par une vraie
+    erreur `42601`) — les fixtures de test utilisent `quote_literal()` côté
+    Postgres plutôt qu'un échappement manuel en C#. `ServiceLectureDashboard`
+    constructeur : `IsNullOrWhiteSpace` remplace un `??` qui ne déclenchait
+    jamais sur la config réelle (`""`, pas `null`).
+  - `4982c11` (Fix B) : limite de débit d'amorçage partitionnée par IP
+    (`AddPolicy`/`RateLimitPartition`) au lieu d'un `AddFixedWindowLimiter`
+    global qui pouvait bloquer l'opérateur légitime à cause d'une seule IP
+    attaquante ; log d'alerte ajouté sur le chemin clé-invalide (adresse IP
+    seulement, jamais la clé tentée).
+  - `e9b5932` (Fix C + F3) : limite de débit (10/min, même schéma partitionné)
+    sur `/Connexion` elle-même (aucune protection brute-force n'existait) ;
+    cookie d'authentification durci (`SecurePolicy.Always`, `SameSite.Strict`)
+    + `UseHsts()` hors Development.
+  - `e3b3b6e` (Fix F2) : `NouvelEtablissementModel.OnPostAsync` catchait
+    uniquement `HttpRequestException` — timeout ou JSON malformé remontaient en
+    500 brut ; second catch générique ajouté.
+  - `dd1a858` (Fix E, doc seule) : guide de déploiement étendu de 3 à 9 étapes
+    (rotation de clé des deux côtés, HTTPS/TLS obligatoires, allowlist IP,
+    jamais `Development` en prod, Postgres 15+, clarification que
+    l'alerting email n'existe pas encore — V1.1).
+
+  Tests (chacun lancé une seule fois après le vert, comme d'habitude) :
+  `DashboardLectureRoleTests` 4/4, `ServiceLectureDashboardTests` +
+  `ServiceRelaisAmorcageTests` 4/4, `AmorcageLimitationDebitTests` +
+  `AuthControllerTests` 4/4 (aucune régression du partitionnement par IP),
+  `ConnexionTests` 3/3 (aucune régression du cookie `SecurePolicy.Always`
+  contre `WebApplicationFactory`). Rapport complet :
+  `.superpowers/sdd/2026-10-11-dashboard-controle/fix-wave-final-review-report.md`.
+  Le conteneur Postgres de dev partagé (`geniesoft-postgres-dev`) n'a
+  volontairement PAS été retouché — sa vue `dashboard_nombre_eleves` déjà
+  appliquée reste désynchronisée de la migration (coût documenté, accepté par
+  le contrôleur, d'avoir corrigé une migration pas encore fusionnée).
+- **2026-10-11 22:55** (commits `58aa1d2`..`b6923d4` et cette entrée, branche `worktree-dashboard-controle`) —
+  Nouveau sous-projet séparé `dashboard-controle/` (hors de `GenieSoft.slnx`, hébergement prévu sur un
+  compte/réseau différent de l'API) : dashboard de monitoring (établissements,
+  appareils, historique de synchro, nombre d'élèves actifs pour la facturation) +
+  formulaire de création d'établissement qui relaie vers `POST /api/amorcage/
+  etablissement`. Spec complète : `docs/superpowers/specs/
+  2026-10-11-dashboard-controle-design.md`.
+
+  Isolation de sécurité centrale : un rôle Postgres dédié `dashboard_lecture`
+  (migration `AjoutRoleEtVueDashboardLecture`, `src/GenieSoft.Infrastructure/
+  Persistence/Migrations/`) n'a JAMAIS de droit sur une table métier (eleve,
+  paiement, utilisateur...) — seulement `SELECT` sur `etablissement`/`appareil`/
+  `journal_synchronisation` et sur une vue agrégée `dashboard_nombre_eleves`
+  (jamais la table `eleve` elle-même). Le dashboard n'a donc, par défaut, aucun
+  accès à l'API applicative — sauf la SEULE écriture nécessaire (création
+  d'établissement), un relais serveur à serveur délibéré et assumé vers
+  l'endpoint d'amorçage existant, durci pour l'occasion (limite de débit 5/10 min
+  par défaut, log d'alerte à chaque création réussie — `AmorcageController.cs`).
+
+  **Étapes manuelles obligatoires avant mise en production (jamais automatisées,
+  jamais commitées)** — liste canonique tenue à jour dans `RAPPORT.md` §84, reprise
+  ici en entier pour que tu n'aies pas à sauter d'un fichier à l'autre ; en cas de
+  divergence entre les deux copies, `RAPPORT.md` fait foi :
+  1. `ALTER ROLE dashboard_lecture WITH LOGIN PASSWORD '<secret réel>';`
+     directement sur la base de production. Depuis le correctif de sécurité du
+     2026-10-11 (revue finale de branche, Fix D), la migration crée désormais ce
+     rôle en **NOLOGIN, sans aucun mot de passe** — cette étape n'est donc plus
+     seulement recommandée, elle est **strictement nécessaire** pour que le rôle
+     puisse même se connecter (avant ce correctif, un mot de passe placeholder
+     committé dans la migration restait valide par défaut si on oubliait cette
+     étape — c'était le trou de sécurité corrigé).
+  2. Clé `X-Cle-Amorcage` dédiée au dashboard, DES DEUX CÔTÉS — pas un seul :
+     générer une clé DÉDIÉE (jamais réutiliser la clé de développement/tests) et
+     la configurer (a) côté dashboard : `ApiAmorcage:CleSecrete` ; (b) côté Api,
+     dans SON PROPRE environnement d'hébergement : `Amorcage:CleSecrete`. Les
+     deux valeurs doivent être identiques, et l'ancienne clé dev/curl-era doit
+     arrêter d'être valide en production.
+  3. `ApiAmorcage:UrlBase` (dashboard) doit être en `https://` en production,
+     JAMAIS `http://` — la valeur de dev (`http://localhost:5139`) est réservée
+     au développement local uniquement ; envoyer `X-Cle-Amorcage` en clair sur un
+     vrai réseau la ferait fuiter.
+  4. `ConnexionLectureBaseDeDonnees` (dashboard) doit utiliser `SSL Mode=Require`
+     en production (`VerifyFull` pour une garantie plus forte) — cette connexion
+     traverse des comptes/réseaux différents par conception, jamais en clair.
+  5. Allowlist IP (défense en profondeur, déjà recommandée par la spec) : si
+     l'hébergement Postgres le permet, restreindre les IP autorisées à se
+     connecter en tant que `dashboard_lecture` au seul réseau d'hébergement du
+     dashboard.
+  6. Configurer `ConnexionLectureBaseDeDonnees` (dashboard) avec les identifiants
+     `dashboard_lecture` réels (mot de passe posé à l'étape 1), et
+     `CompteAdmin:NomUtilisateur`/`CompteAdmin:MotDePasseHache` (généré via
+     `dotnet run --project dashboard-controle/DashboardControle.Web --
+     hacher-mot-de-passe <motdepasse>`) — toujours via variables d'environnement
+     de l'hébergement du dashboard, jamais dans un fichier commité.
+  7. Ne JAMAIS lancer le dashboard avec `ASPNETCORE_ENVIRONMENT=Development` en
+     production — `appsettings.Development.json`, committé, contient un hash de
+     mot de passe opérateur de dev et une clé d'amorçage de dev fonctionnels ; le
+     mode Development ne doit jamais être actif hors développement local.
+  8. Confirmer que la version de Postgres en production est 15 ou ultérieure
+     avant de s'appuyer sur les privilèges restreints de ce rôle — avant
+     Postgres 15, le pseudo-rôle `PUBLIC` (donc tout rôle, y compris
+     `dashboard_lecture`) a par défaut `CREATE` sur le schéma `public`. Les
+     tests et le dev local de ce projet utilisent déjà Postgres 16.
+  9. Alerting — ce qui existe VRAIMENT aujourd'hui, pour ne pas se tromper : la
+     spec de conception (section « Durcissement du canal 2 ») demande un « log
+     structuré + notification, email par exemple » à chaque amorçage réussi.
+     Seul le log structuré (`LogWarning`, visible dans les logs de l'Api) a été
+     construit dans cette V1 — **aucun canal email/notification n'existe**. Ne
+     pas supposer qu'une alerte email est câblée ; travail explicitement différé
+     à une V1.1 future (pas oublié, juste pas fait).
+  10. Limiteurs de débit (Api `amorcage` et dashboard `/Connexion`, ajoutés lors
+      de la revue finale de branche, 2026-10-11) partitionnés par
+      `HttpContext.Connection.RemoteIpAddress` : si déployé un jour derrière un
+      proxy inverse/équilibreur de charge, cette adresse deviendra celle du
+      proxy pour toutes les requêtes et les limiteurs redeviendront
+      effectivement globaux. Configurer `ForwardedHeadersOptions`/
+      `UseForwardedHeaders()` avant d'introduire un tel proxy — aucune
+      topologie de ce genre n'existe dans ce dépôt aujourd'hui, pas bloquant
+      pour l'instant.
+
+  Tests : `Infrastructure.Tests` (`DashboardLectureRoleTests`, vrai Postgres) 3/3
+  — dont la preuve concrète que `dashboard_lecture` ne peut ni lire `eleve`
+  directement ni écrire sur `etablissement` ; `Api.Tests`
+  (`AmorcageLimitationDebitTests`, fabrique dédiée à limite basse, sans affecter
+  les 25 appels d'amorçage déjà existants dans la collection `"Api"`) 1/1 ;
+  `DashboardControle.Web.Tests` (`ConnexionTests`, `ServiceLectureDashboardTests`,
+  `ServiceRelaisAmorcageTests`) — authentification par cookie, lecture via le
+  rôle restreint contre un vrai schéma GenieSoft migré, relais HTTP mocké.
+
+  **Hors périmètre de cette V1, sur demande explicite seulement** : total des
+  paiements/revenus, accès des admins d'établissement au dashboard,
+  suspension/réactivation d'un établissement, réplique Postgres dédiée, 2FA sur
+  le compte opérateur (recommandée, pas bloquante).
+- **2026-10-11 22:42** (`feb8d50`, branche `worktree-dashboard-controle`) —
+  Dashboard de contrôle, tâche 5 : la SEULE écriture autorisée depuis ce
+  dashboard séparé vers l'Api GenieSoft — relais serveur à serveur
+  `ServiceRelaisAmorcage` vers `POST /api/amorcage/etablissement` (durci à
+  la tâche 2), avec l'en-tête `X-Cle-Amorcage` (secret dédié,
+  `ApiAmorcage:CleSecrete`, nouvelle section de config). Nouvelle page
+  `/NouvelEtablissement` (formulaire), reliée depuis `/Index`. Validation
+  dupliquée dans `NouvelEtablissementModel.OnPostAsync` (volontairement —
+  ce projet n'a toujours aucune référence à `GenieSoft.*`) : vérifiée
+  champ par champ contre le vrai `AmorcerEtablissementValidator`
+  (`src/GenieSoft.Application/Amorcage/Commands/AmorcerEtablissement/
+  AmorcerEtablissementValidator.cs`) avant transcription — correspondait
+  exactement, aucune dérive trouvée. `Secteur` envoyé en `int` (0=Public,
+  1=Privé) plutôt que l'enum `GenieSoft.Domain.Enums.Secteur` (même
+  raison de décorrélation) : confirmé par lecture que
+  `src/GenieSoft.Api/Program.cs` n'enregistre aucun
+  `JsonStringEnumConverter` (grep vide), donc la sérialisation par défaut
+  de l'enum est déjà un entier — identique au contrat `int` envoyé ici.
+  Les noms de propriétés du record `CommandeNouvelEtablissement` et du
+  contrat JSON de l'API (`AmorcerEtablissementCommand.cs`,
+  `AmorcageController.cs`) vérifiés identiques un par un. TDD :
+  `ServiceRelaisAmorcageTests` d'abord rouge en échec de compilation réel
+  (4 types introuvables : `ResultatNouvelEtablissement`,
+  `OptionsApiAmorcage`, `ServiceRelaisAmorcage`,
+  `CommandeNouvelEtablissement`), puis vert (1/1) après implémentation
+  avec `Moq`/`Moq.Protected` sur un `HttpMessageHandler` mocké. Suite
+  filtrée finale (`ServiceRelaisAmorcageTests` + `ConnexionTests` de la
+  tâche 3, un seul run combiné) : 4/4 au vert, aucune régression —
+  l'enregistrement DI de `AddHttpClient<ServiceRelaisAmorcage>()` ne
+  perturbe pas la résolution des tests de connexion. Vérifié aussi
+  manuellement en conditions réelles de bout en bout : vraie Api
+  GenieSoft lancée en local (port 5139, environnement Development, clé
+  de dev `cle-amorcage-developpement-uniquement` — déjà identique entre
+  `appsettings.Development.json` de l'Api et du dashboard, aucune
+  réconciliation nécessaire) + vrai dashboard lancé (port 5280) + vraie
+  connexion par cookie + vrai POST du formulaire `/NouvelEtablissement`
+  (`Secteur=1`) relayé jusqu'à l'Api réelle : GUID d'établissement retourné
+  (`08a36046-…`), confirmé créé dans Postgres (`secteur` stocké = `Prive`,
+  cohérent avec l'entier `1` envoyé) et visible sur `/Index` avec
+  "Oui" / 0 / 0 juste après. Deux lignes de test (celle-ci + un établissement
+  de contrôle créé par curl direct pour valider l'Api seule avant de passer
+  par le dashboard) retirées de Postgres juste après (établissement +
+  utilisateur + utilisateur_role + changement_serveur associés, dans
+  l'ordre des contraintes de clé étrangère) — base de dev revenue
+  exactement à son état d'avant («École de test», 501/501, seule ligne
+  restante). Vérifié que `ServiceRelaisAmorcage` n'appelle bien qu'un seul
+  endpoint (grep sur le fichier : une seule construction de
+  `HttpRequestMessage`, un seul `SendAsync`), conformément à la contrainte
+  « aucun autre appel que celui-ci depuis ce dashboard ». UI du
+  dashboard-controle, projet séparé — pas la zone `ViewModels`/`Views`/
+  `Controls` du client GenieSoft.
+- **2026-10-11 22:03** (`5524213`, branche `worktree-dashboard-controle`) —
+  Dashboard de contrôle, tâche 4 : lecture réelle (lecture seule) des
+  établissements, appareils, historique de synchro et comptage d'élèves,
+  directement depuis Postgres via le rôle restreint `dashboard_lecture`
+  (Tâche 1) — jamais via l'API GenieSoft. Nouveau `ServiceLectureDashboard`
+  (`Npgsql` brut, pas d'EF) avec 3 requêtes : `etablissement` LEFT JOIN vue
+  `dashboard_nombre_eleves`, `appareil`, `journal_synchronisation`. `/Index`
+  affiche désormais la vraie table des établissements (nom/actif/élèves
+  actifs/total) ; nouvelle page `/Etablissement/{id}` affiche ses appareils
+  et son historique de synchro. TDD : test d'intégration
+  `ServiceLectureDashboardTests` (2 cas) d'abord rouge en échec de
+  compilation réel (`ServiceLectureDashboard` introuvable — vérifié en
+  retirant temporairement le service et son câblage DI via un commit WIP
+  mis de côté puis restauré, pas juste supposé), contre un vrai conteneur
+  Postgres jetable (Testcontainers) avec les VRAIES migrations GenieSoft
+  (dont celle du rôle/vue de la Tâche 1) et des entités domaine réelles
+  (`Etablissement`/`StatutEleve`/`Eleve`/`Appareil`, signatures vérifiées
+  contre `src/GenieSoft.Domain/Entities/` avant transcription — toutes
+  correspondaient exactement au brief), puis vert (2/2). Seule référence de
+  TEST à `GenieSoft.Infrastructure` (`DashboardControle.Web.Tests.csproj`) —
+  vérifié par grep que `DashboardControle.Web.csproj`/son code source et son
+  `bin/` de build restent à zéro référence/DLL `GenieSoft.*`, l'isolation
+  runtime voulue par la spec tient toujours. Suite `ConnexionTests` de la
+  Tâche 3 re-vérifiée (3/3, inchangée — l'ajout conditionnel du brief pour
+  `ConnexionLectureBaseDeDonnees` dans `DashboardFactory` n'a pas été
+  nécessaire, ces tests n'atteignent jamais `/Index` avec une session
+  valide). Vérifié aussi manuellement en conditions réelles (`docker start`
+  + migrations EF appliquées + `dotnet run` + `curl`, pas de navigateur
+  disponible) contre le vrai Postgres de dev (port 5433, établissement
+  "École de test" existant, 501 élèves actifs, + un appareil/une synchro
+  insérés puis retirés juste pour la vérification) : `/Index` affiche
+  "École de test" / Oui / 501 / 501 avec le lien vers `/Etablissement/{id}`,
+  qui affiche à son tour l'appareil et l'historique de synchro insérés avec
+  les bonnes valeurs. UI du dashboard-controle, projet séparé — pas la zone
+  `ViewModels`/`Views`/`Controls` du client GenieSoft.
+- **2026-10-11 20:28** (`72ceb67`, branche `worktree-dashboard-controle`) —
+  Dashboard de contrôle, tâche 3 : fondation du nouveau sous-projet .NET
+  séparé `dashboard-controle/` (racine du dépôt, sibling de `src/`/`tests/`),
+  solution propre `DashboardControle.slnx` jamais fusionnée dans
+  `GenieSoft.slnx`, zéro référence à `src/GenieSoft.*` (vérifié par grep sur
+  les `.csproj` et sur tout le dossier — isolation runtime totale voulue par
+  la spec). `DashboardControle.Web` : Razor Pages, auth par cookie (politique
+  de secours = tout protégé par défaut, seule `/Connexion` porte
+  `[AllowAnonymous]`), une seule page protégée pour l'instant (`/Index`) ;
+  les tâches 4 et 5 y ajouteront du contenu sans changer ce mécanisme. Hash
+  de mot de passe dev généré via l'outil intégré (`dotnet run --
+  hacher-mot-de-passe DevPassword123!`) et collé dans
+  `appsettings.Development.json` (`operateur` / `DevPassword123!`, valeur de
+  dev clairement documentée, pas un secret réel). `DashboardControle.Web.Tests`
+  (xUnit + `WebApplicationFactory`) : suite filtrée `ConnexionTests` 3/3 au
+  vert, lancée une seule fois. Vérifié aussi manuellement en conditions
+  réelles (`dotnet run` + `curl`, pas de navigateur disponible) :
+  redirection `/Index` → `/Connexion` sans session, "Identifiants invalides"
+  sur mauvais mot de passe, cookie de session posé et page "Dashboard de
+  contrôle — Connecté." atteinte avec `operateur`/`DevPassword123!`. UI du
+  nouveau `dashboard-controle` (projet séparé, pages Razor propres à ce
+  sous-projet), pas la zone `ViewModels`/`Views`/`Controls` du client
+  GenieSoft.
+- **2026-10-11 19:32** (`17f63c1`, branche `worktree-dashboard-controle`) —
+  Dashboard de contrôle, tâche 2 : durcissement de `POST
+  /api/amorcage/etablissement` (seule écriture possible depuis le futur
+  dashboard). Limitation de débit (politique nommée "amorcage", 5
+  requêtes/10 min par défaut, `LimitationDebit:Amorcage:PermitLimit`/
+  `FenetreMinutes`, renvoie 429) + log d'alerte (`LogWarning`) à chaque
+  amorçage réussi. `GenieSoftApiFactory` (25 appels existants, 23
+  fichiers, collection "Api" partagée) reçoit une limite haute (1000)
+  pour ne pas être affectée ; une fabrique/collection séparée
+  (`AmorcageLimitationDebitFactory`/"AmorcageLimitationDebit", limite
+  basse = 3) prouve que le 429 se déclenche réellement. TDD : test
+  dédié d'abord rouge (429 attendu, 200 obtenu — pas de limiteur),
+  puis rouge une seconde fois après câblage du limiteur (503 obtenu —
+  le middleware ASP.NET Core rejette par défaut avec 503, pas 429),
+  corrigé en fixant `RejectionStatusCode` explicitement, puis vert.
+  Suite filtrée (24 classes touchant l'amorçage, dont la nouvelle)
+  77/77, lancée une seule fois. Pas de zone UI touchée.
+- **2026-10-11 19:06** (`7f5b7c9`, branche `worktree-dashboard-controle`) —
+  Correctif suite à la revue de la tâche 1 ci-dessous : le `Down()` de la
+  migration `AjoutRoleEtVueDashboardLecture` ne révoquait pas `CONNECT`
+  (base) ni `USAGE` (schéma `public`) avant `DROP ROLE`, qui aurait donc
+  échoué (Postgres refuse de supprimer un rôle qui détient encore des
+  privilèges). Ajout des deux `REVOKE` correspondants. Up() inchangé ;
+  suite filtrée re-lancée une fois, toujours 3/3. Pas de zone UI touchée.
+- **2026-10-11 18:58** (`58aa1d2`, branche `worktree-dashboard-controle`) —
+  Dashboard de contrôle, tâche 1 : rôle Postgres `dashboard_lecture`
+  (lecture seule, sans accès à la table `eleve`) et vue
+  `dashboard_nombre_eleves`, via une migration EF écrite à la main
+  (`AjoutRoleEtVueDashboardLecture`). Mot de passe de rôle encore en
+  placeholder, à changer avant production. 3 tests d'isolation
+  (`DashboardLectureRoleTests`). Pas de zone UI touchée.
+- **2026-10-11** (`808882c` puis correction après revue, branche
+  `fix-horodatage-sync-ecrase-paiements`, base `integration/fusion-2026-09-22`
+  @ `7bfbcf5`) — Bug signalé par l'utilisateur (Finances) : un paiement
+  enregistré (reçu émis) disparaissait silencieusement après synchronisation,
+  l'élève repassait "doit encore payer". Diagnostiqué sur les vraies données
+  du poste (lecture seule) : 2 échéanciers avec `MontantPaye` stocké
+  incohérent avec la somme réelle de leurs paiements. Cause racine, partagée
+  serveur/client (RAPPORT.md §83 pour le détail complet) :
+  `HorodatageChampsInterceptor` réhorodatait sans condition tout champ d'une
+  entité matérialisée par `FusionChampsHelper` lors de l'application d'un
+  changement de synchronisation, avec l'heure de TRAITEMENT (serveur ou
+  client) plutôt que l'horodatage réel de l'émetteur — un horodatage
+  artificiellement récent pouvait alors faire gagner à tort une donnée
+  ancienne (ex. une création pas encore à jour) sur une vraie modification
+  plus récente en réalité (ex. un paiement), sans qu'aucun conflit ne soit
+  détecté. **Revue indépendante avant fusion** : la première version du
+  correctif (drapeau booléen global `ApplicationDistanteEnCours`) a été jugée
+  trop large — elle suspendait aussi l'horodatage d'un `JournalAudit` ajouté
+  en effet de bord dans la même sauvegarde (un paiement poussé audité),
+  vérifié vide en pratique contre un vrai Postgres par le relecteur. Corrigé
+  en remplaçant le drapeau par un ensemble précis d'entités
+  (`IContexteSynchronisable.EntitesSynchroniseesEnCours`, `ISet<EntiteBase>`,
+  étendu à `IUnitOfWork`) : seule l'entité que `FusionChampsHelper` vient de
+  traiter est exemptée, jamais toute la sauvegarde. Vérifié rouge/vert
+  explicitement (test de reproduction confirmé échouant sans le correctif,
+  réussissant avec), et la régression trouvée par la revue est désormais
+  couverte par 2 tests dédiés. Tests (après correction) : `Persistence.Commun.Tests`
+  6/6, `Application.Tests` (Synchronisation) 36/36, `Infrastructure.Tests`
+  (`PousserChangementsHandlerJournalisationTests`, vrai Postgres) 4/4,
+  `Client.Data.Tests` (e2e Testcontainers) 41/41 — aucune régression. Une
+  deuxième revue indépendante (post-correction) a approuvé sans réserve ; 4
+  durcissements optionnels relevés (ReferenceEqualityComparer explicite,
+  finally englobant côté client contre une annulation, 2 tests renforcés)
+  appliqués et re-vérifiés, même résultat 6/6 + 36/36 + 4/4 + 41/41 (détail à
+  jour dans RAPPORT.md §83). **Reste à faire, sur demande explicite
+  seulement** : réparer les 2 échéanciers déjà corrompus (recalculer
+  `MontantPaye`/`Solde` à partir des vrais paiements, des deux côtés) — ce
+  correctif empêche la récurrence, ne répare pas les données déjà touchées.
+
+- **2026-10-10** (`4191511`, branche `message-sync-session-expiree`,
+  base `integration/fusion-2026-09-22` @ `8c59228`) — Bug signalé par
+  l'utilisateur : « la synchronisation a un problème », message
+  « Synchronisation impossible — vérifiez votre connexion ». Diagnostiqué en
+  reproduisant le même appel que le bouton depuis ce poste : le serveur
+  distant répondait parfaitement (vérifié par requêtes HTTP directes), la
+  vraie cause était la session locale expirée depuis plus de 24h (pas de
+  reconnexion en ligne depuis). `ExecuterUnCycleAsync` détectait déjà ce cas
+  mais ne posait aucun message, et `AppShell` n'avait jamais lu
+  `ServiceSynchronisationArrierePlan.DerniereErreur` (même pour un vrai échec
+  réseau) — toujours le même texte générique, trompeur ici. Corrigé : message
+  précis posé pour ce cas (`DerniereErreurEstSessionExpiree`), lu en priorité
+  par `AppShell`, plus un bouton "Se reconnecter" dans le Flyout de synchro
+  (même nettoyage que "Se déconnecter", sans confirmation). Vérifié de bout
+  en bout sur ce poste contre la vraie session expirée (DLL temporaires,
+  restaurées après, aucune donnée réelle touchée) — détail complet dans
+  RAPPORT.md §82, à la demande explicite de l'utilisateur cette fois.
+  **Revue indépendante approuvée** avec une correction factuelle (base de
+  test et base réelle sont deux fichiers distincts, pas une seule base
+  partagée comme écrit initialement — RAPPORT.md §82 mis à jour) et une
+  limite connue notée pour un futur lot (seul le clic manuel lit le nouveau
+  message, pas encore la boucle automatique).
+  `Client.Tests` : 15/15.
+
+- **2026-10-10** (`c3d736d` + `b139324`, branche `stages-pro-et-plafond-grille`,
+  base `integration/fusion-2026-09-22` @ `b6f7099`) — Pas des bugs signalés,
+  deux avis de l'utilisateur après relecture de l'app en conversation :
+  - **Sidebar "Stages"** : restait toujours visible même pour un
+    établissement 100% général (choix délibéré depuis 2026-09-21, avec état
+    vide), antérieur à l'introduction de la config explicite des types
+    d'enseignement actifs. `AppShell.MasquerStagesSiProfessionnelInactifAsync()`
+    la retire désormais si "Professionnel" n'est pas activé — même politique
+    tolérante que `ChargerBadgeFinancesAsync` (jamais bloquant). **Un
+    premier test réel (DI + vraie base locale) a été ajouté puis retiré**
+    (`15210ba`, le même jour) : il échouait de façon intermittente en suite
+    plus large — `AppShellSyncFlyoutTests.cs` n'a aucun attribut
+    `[Collection]`, donc ses propres instances `AppShell` peuvent lire
+    `ConfigurationClient.Actuelle` en parallèle, malgré l'appartenance de
+    mon test à "État applicatif statique séquentiel" (qui ne protège que
+    contre les AUTRES tests de cette collection). Même classe de contention
+    déjà documentée dans `EtatApplicatifStatiqueCollection.cs`. La logique
+    elle-même n'est pas revenue en arrière, seule sa couverture automatisée
+    — retombe sur le même précédent déjà accepté pour
+    `ChargerBadgeFinancesAsync`/`ChargerCompteursAsync` (aucun test non
+    plus sur leur chemin asynchrone, pour la même raison structurelle).
+  - **Plafond grille tarifaire** : on pouvait assigner (et donc faire payer)
+    un montant supérieur à la grille tarifaire de référence pour une
+    combinaison type × période × classe, sans aucune trace — une réduction
+    tracée existe pour descendre sous le tarif, rien d'équivalent pour le
+    dépasser. `AssignerFraisViewModel` résout désormais toujours la
+    référence de la grille (même après une saisie manuelle, qui n'arrête
+    que le pré-remplissage automatique) et affiche un avertissement non
+    bloquant (`AvertissementMontantSuperieurGrille`) quand `Montant` la
+    dépasse.
+  `Client.Tests` : 26/26 (AssignerFraisViewModelTests) + 9/9 (AppShell*, sans
+  le test retiré).
 
 - **2026-10-01** (`2cac87d`, branche `garde-fou-assigner-frais-sans-inscription`,
   base `integration/fusion-2026-09-22` @ `8d754f5`) — Pas un bug signalé,

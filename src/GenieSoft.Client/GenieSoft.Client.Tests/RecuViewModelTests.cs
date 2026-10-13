@@ -76,6 +76,7 @@ public class RecuViewModelTests
         public Task<IReadOnlyList<EcheancierApiDto>> ObtenirEcheanciersAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<EcheancierApiDto>>([new EcheancierApiDto(Guid.NewGuid(), IdEleve, Guid.NewGuid(), Guid.NewGuid(), 60000m, null, 60000m, 0m, StatutEcheancierApi.Solde)]);
         public Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private static RecuViewModel CreerViewModel()

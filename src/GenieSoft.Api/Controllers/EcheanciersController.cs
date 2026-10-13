@@ -1,6 +1,7 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Echeanciers.Commands.CreerEcheancier;
+using GenieSoft.Application.Echeanciers.Commands.ModifierEcheancier;
 using GenieSoft.Application.Echeanciers.Queries.ObtenirEcheanciers;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -47,6 +48,22 @@ public sealed class EcheanciersController : ControllerBase
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
+
+    /// <summary>Modifie un échéancier existant — refusé s'il a déjà reçu un paiement, même partiel.
+    /// Requiert la permission "echeancier.modifier".</summary>
+    /// <param name="id">Identifiant de l'échéancier à modifier.</param>
+    /// <param name="requete">Les nouvelles données de l'échéancier.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPut("{id:guid}")]
+    [RequierPermission("echeancier.modifier")]
+    public async Task<ActionResult> Modifier(Guid id, ModifierEcheancierRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new ModifierEcheancierCommand(
+            _utilisateurCourant.EtablissementId!.Value, id, requete.MontantTotal, requete.Echeance,
+            requete.MontantReduction, requete.MotifReduction);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
 }
 
 /// <summary>Corps de la requête pour créer un échéancier.</summary>
@@ -60,3 +77,11 @@ public sealed class EcheanciersController : ControllerBase
 public sealed record CreerEcheancierRequeteApi(
     Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance,
     decimal MontantReduction = 0m, string? MotifReduction = null);
+
+/// <summary>Corps de la requête pour modifier un échéancier.</summary>
+/// <param name="MontantTotal">Nouveau montant total de l'échéancier.</param>
+/// <param name="Echeance">Nouvelle date d'échéance du paiement (optionnelle).</param>
+/// <param name="MontantReduction">Nouveau montant de la réduction accordée, 0 par défaut.</param>
+/// <param name="MotifReduction">Motif de la réduction — obligatoire si MontantReduction est positif.</param>
+public sealed record ModifierEcheancierRequeteApi(
+    decimal MontantTotal, DateTime? Echeance, decimal MontantReduction = 0m, string? MotifReduction = null);

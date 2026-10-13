@@ -27,6 +27,8 @@ public class EnregistrerPaiementViewModelTests
     private static readonly Guid IdTypeFrais = Guid.NewGuid();
     private static readonly Guid IdPeriodeFrais = Guid.NewGuid();
     private static readonly Guid IdEcheancier = Guid.NewGuid();
+    private static readonly Guid IdEcheancierJamaisPaye = Guid.NewGuid();
+    private static readonly Guid IdPeriodeFrais2 = Guid.NewGuid();
 
     private static readonly EleveApiDto EleveAvecEcheancier = new(IdEleveAvecEcheancier, "NE-0001", "Aïcha", "Moussa", Guid.NewGuid(), true);
     private static readonly EleveApiDto EleveSansEcheancier = new(IdEleveSansEcheancier, "NE-0002", "Boubacar", "Issa", Guid.NewGuid(), true);
@@ -63,16 +65,58 @@ public class EnregistrerPaiementViewModelTests
         }
     }
 
+    /// <summary>Mutable (2026-10-12, ajout de "Modifier") : ModifierEcheancierAsync applique
+    /// réellement la requête sur l'entrée correspondante, pour qu'ObtenirEcheanciersAsync (rappelé
+    /// par le ViewModel juste après) renvoie des données à jour — même esprit qu'un vrai aller-retour
+    /// serveur, sans dépendre d'un ordre d'appel particulier.</summary>
+    private sealed class FakeEcheancierRepository : IEcheancierRepository
+    {
+        private readonly List<EcheancierApiDto> _echeanciers;
+        public (Guid Id, ModifierEcheancierApiRequest Requete)? DerniereModification { get; private set; }
+        public Exception? EchecModification { get; set; }
+
+        public FakeEcheancierRepository(IEnumerable<EcheancierApiDto> echeanciers) => _echeanciers = [.. echeanciers];
+
+        public Task<IReadOnlyList<EcheancierApiDto>> ObtenirEcheanciersAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EcheancierApiDto>>([.. _echeanciers]);
+
+        public Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+
+        public Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct)
+        {
+            DerniereModification = (id, requete);
+            if (EchecModification is { } ex) return Task.FromException(ex);
+
+            var index = _echeanciers.FindIndex(e => e.Id == id);
+            var existant = _echeanciers[index];
+            _echeanciers[index] = existant with
+            {
+                MontantTotal = requete.MontantTotal, Echeance = requete.Echeance,
+                MontantReduction = requete.MontantReduction, MotifReduction = requete.MotifReduction,
+                Solde = requete.MontantTotal - requete.MontantReduction - existant.MontantPaye,
+            };
+            return Task.CompletedTask;
+        }
+    }
+
     private static EnregistrerPaiementViewModel CreerViewModel(EleveApiDto? eleveInitial, FakePaiementRepository paiements, out FakeModePaiementRepository modes)
+        => CreerViewModel(eleveInitial, paiements, out modes, out _);
+
+    private static EnregistrerPaiementViewModel CreerViewModel(
+        EleveApiDto? eleveInitial, FakePaiementRepository paiements, out FakeModePaiementRepository modes, out FakeEcheancierRepository echeanciers)
     {
         modes = new FakeModePaiementRepository();
         var echeancier = new EcheancierApiDto(IdEcheancier, IdEleveAvecEcheancier, IdTypeFrais, IdPeriodeFrais, 60000m, null, 20000m, 40000m, StatutEcheancierApi.Actif);
+        // Jamais payé (MontantPaye = 0) — seul celui-ci doit se prêter à "Modifier" (distinct de
+        // Solde > 0, qui n'exclurait que le cas entièrement réglé) ; en 2e position pour ne pas
+        // changer la sélection par défaut (FirstOrDefault) des tests déjà écrits ci-dessus.
+        var echeancierJamaisPaye = new EcheancierApiDto(IdEcheancierJamaisPaye, IdEleveAvecEcheancier, IdTypeFrais, IdPeriodeFrais2, 30000m, null, 0m, 30000m, StatutEcheancierApi.Actif);
+        echeanciers = new FakeEcheancierRepository([echeancier, echeancierJamaisPaye]);
         var nomsType = new Dictionary<Guid, string> { [IdTypeFrais] = "Scolarité" };
-        var libellesPeriode = new Dictionary<Guid, string> { [IdPeriodeFrais] = "Trimestre 1" };
+        var libellesPeriode = new Dictionary<Guid, string> { [IdPeriodeFrais] = "Trimestre 1", [IdPeriodeFrais2] = "Trimestre 2" };
 
         return new EnregistrerPaiementViewModel(
-            eleveInitial, [EleveAvecEcheancier, EleveSansEcheancier], [echeancier], nomsType, libellesPeriode,
-            [ModeEspeces], modes, paiements);
+            eleveInitial, [EleveAvecEcheancier, EleveSansEcheancier], [echeancier, echeancierJamaisPaye], nomsType, libellesPeriode,
+            [ModeEspeces], modes, paiements, echeanciers);
     }
 
     /// <summary>Format unique en ligne/hors ligne (2026-10-07, audit dédié) : REC-{horodatage à la
@@ -250,5 +294,96 @@ public class EnregistrerPaiementViewModelTests
         vm.EstEnCoursAjoutMode = true;
 
         Assert.False(vm.EnregistrerCommand.CanExecute(null));
+    }
+
+    /// <summary>Bug réel signalé le 2026-10-12 : la seule façon de corriger un échéancier mal
+    /// saisi était d'en assigner un second, dépassant silencieusement le tarif de la grille pour
+    /// cette période — "Modifier" (INLINE, pas une deuxième modale, voir la remarque de tête de
+    /// EnregistrerPaiementViewModel) n'est proposé que pour un échéancier jamais payé.</summary>
+    [Fact]
+    public void ModifierEcheancierCommand_nest_executable_que_pour_un_echeancier_jamais_paye()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _, out _);
+
+        vm.EcheancierSelectionne = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancier);
+        Assert.False(vm.EcheancierSelectionne.EstModifiable);
+        Assert.False(vm.ModifierEcheancierCommand.CanExecute(null));
+
+        vm.EcheancierSelectionne = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
+        Assert.True(vm.EcheancierSelectionne.EstModifiable);
+        Assert.True(vm.ModifierEcheancierCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void ModifierEcheancier_ouvre_le_panneau_inline_prerempli()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _, out _);
+        vm.EcheancierSelectionne = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
+
+        vm.ModifierEcheancierCommand.Execute(null);
+
+        Assert.True(vm.DemandeModificationEcheancier);
+        Assert.Equal(30000m, vm.MontantModification);
+        Assert.False(vm.AppliquerReductionModification);
+    }
+
+    [Fact]
+    public async Task ConfirmerModificationEcheancierAsync_envoie_la_modification_et_referme_le_panneau()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _, out var echeanciers);
+        vm.EcheancierSelectionne = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
+        vm.ModifierEcheancierCommand.Execute(null);
+        vm.MontantModification = 45000m;
+
+        await vm.ConfirmerModificationEcheancierCommand.ExecuteAsync(null);
+
+        Assert.Equal((IdEcheancierJamaisPaye, 45000m), (echeanciers.DerniereModification!.Value.Id, echeanciers.DerniereModification!.Value.Requete.MontantTotal));
+        Assert.False(vm.DemandeModificationEcheancier);
+        // Sélection conservée sur le MÊME échéancier (libellé/solde à jour), pas de retour
+        // silencieux au premier de la liste (voir RafraichirEcheanciers(conserverId)).
+        Assert.Equal(IdEcheancierJamaisPaye, vm.EcheancierSelectionne!.EcheancierId);
+        Assert.Equal(45000m, vm.EcheancierSelectionne.Solde);
+    }
+
+    [Fact]
+    public async Task ConfirmerModificationEcheancierAsync_refuse_un_montant_nul_sans_appel_reseau()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _, out var echeanciers);
+        vm.EcheancierSelectionne = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
+        vm.ModifierEcheancierCommand.Execute(null);
+        vm.MontantModification = 0m;
+
+        await vm.ConfirmerModificationEcheancierCommand.ExecuteAsync(null);
+
+        Assert.NotNull(vm.ErreurMontantModification);
+        Assert.Null(echeanciers.DerniereModification);
+        Assert.True(vm.DemandeModificationEcheancier);
+    }
+
+    [Fact]
+    public async Task ConfirmerModificationEcheancierAsync_catche_DomainException()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _, out var echeanciers);
+        echeanciers.EchecModification = new DomainException("Cet échéancier a déjà reçu un paiement, il ne peut plus être modifié.");
+        vm.EcheancierSelectionne = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
+        vm.ModifierEcheancierCommand.Execute(null);
+
+        await vm.ConfirmerModificationEcheancierCommand.ExecuteAsync(null);
+
+        Assert.Equal("Cet échéancier a déjà reçu un paiement, il ne peut plus être modifié.", vm.MessageErreurModification);
+        Assert.True(vm.DemandeModificationEcheancier);
+    }
+
+    [Fact]
+    public void AnnulerModificationEcheancierCommand_referme_le_panneau_sans_rien_envoyer()
+    {
+        var vm = CreerViewModel(EleveAvecEcheancier, new FakePaiementRepository(), out _, out var echeanciers);
+        vm.EcheancierSelectionne = vm.EcheanciersDisponibles.Single(e => e.EcheancierId == IdEcheancierJamaisPaye);
+        vm.ModifierEcheancierCommand.Execute(null);
+
+        vm.AnnulerModificationEcheancierCommand.Execute(null);
+
+        Assert.False(vm.DemandeModificationEcheancier);
+        Assert.Null(echeanciers.DerniereModification);
     }
 }

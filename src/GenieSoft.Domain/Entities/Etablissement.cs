@@ -20,6 +20,13 @@ public sealed class Etablissement : EntiteBase
     public string? NumeroAgrement { get; private set; }
     public int Version { get; private set; }
 
+    /// <summary>Nombre maximal d'appareils autorisés pour cet établissement — `null` =
+    /// illimité (validation manuelle de chaque appareil dans tous les cas en V1, voir
+    /// docs/superpowers/specs/2026-10-12-licence-appareil-design.md). Jamais lu par la
+    /// logique de blocage en V1 : posé maintenant pour éviter une 2e migration le jour où
+    /// une grille tarifaire par paliers est décidée.</summary>
+    public int? MaxAppareils { get; private set; }
+
     // ---------- Paramètres académiques (2026-09-21, refonte Paramètres) ----------
     public decimal SeuilMoyennePassage { get; private set; } = 10m;
     public int DelaiJustificationAbsenceJours { get; private set; } = 5;

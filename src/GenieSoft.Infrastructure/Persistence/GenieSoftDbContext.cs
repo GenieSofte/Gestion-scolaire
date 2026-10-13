@@ -1,15 +1,28 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Persistence.Commun;
 using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Infrastructure.Persistence;
 
-public sealed class GenieSoftDbContext : DbContext
+public sealed class GenieSoftDbContext : DbContext, IContexteSynchronisable
 {
     public GenieSoftDbContext(DbContextOptions<GenieSoftDbContext> options) : base(options)
     {
     }
+
+    /// <summary>Voir IContexteSynchronisable / RAPPORT.md §83 — alimentée par
+    /// EfUnitOfWork juste après que PousserChangementsHandler fait passer une
+    /// entité par FusionChampsHelper, puis vidée une fois la sauvegarde
+    /// correspondante terminée.</summary>
+    // ReferenceEqualityComparer explicite : EntiteBase n'a pas aujourd'hui de Equals/GetHashCode
+    // propres, donc HashSet<EntiteBase> compare déjà par référence par défaut — mais le rendre
+    // explicite protège contre une future Equals par Id sur EntiteBase, qui romprait sinon
+    // silencieusement l'exemption précise d'HorodatageChampsInterceptor (RAPPORT.md §83).
+    public ISet<EntiteBase> EntitesSynchroniseesEnCours { get; } = new HashSet<EntiteBase>(ReferenceEqualityComparer.Instance);
 
     public DbSet<Pays> Pays => Set<Pays>();
     public DbSet<Etablissement> Etablissements => Set<Etablissement>();

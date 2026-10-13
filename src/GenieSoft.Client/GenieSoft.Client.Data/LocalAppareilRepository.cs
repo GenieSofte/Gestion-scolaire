@@ -18,4 +18,11 @@ public sealed class LocalAppareilRepository : IAppareilRepository
         await _contexte.Appareils.Where(a => a.EtablissementId == etablissementId).ToListAsync(ct);
 
     public void Ajouter(Appareil appareil) => _contexte.Appareils.Add(appareil);
+
+    public Task<Appareil?> ObtenirParEmpreinteAsync(Guid etablissementId, string empreinteMaterielle, Guid exclureAppareilId, CancellationToken ct) =>
+        _contexte.Appareils
+            .Where(a => a.EtablissementId == etablissementId && a.Id != exclureAppareilId
+                && (a.EmpreinteMaterielle == empreinteMaterielle || a.EmpreinteSecondaire == empreinteMaterielle))
+            .OrderByDescending(a => a.DateModification)
+            .FirstOrDefaultAsync(ct);
 }

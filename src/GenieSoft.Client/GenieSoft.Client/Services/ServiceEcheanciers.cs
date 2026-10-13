@@ -34,6 +34,10 @@ public sealed record CreerEcheancierApiRequest(
     Guid EleveId, Guid TypeFraisId, Guid PeriodeFraisId, decimal MontantTotal, DateTime? Echeance,
     decimal MontantReduction = 0m, string? MotifReduction = null);
 
+/// <summary>Corps de la requête PUT /api/echeanciers/{id}.</summary>
+public sealed record ModifierEcheancierApiRequest(
+    decimal MontantTotal, DateTime? Echeance, decimal MontantReduction = 0m, string? MotifReduction = null);
+
 /// <summary>Appelle les endpoints de gestion des échéanciers de l'Api GénieSoft.</summary>
 public sealed class ServiceEcheanciers : ServiceApiBase, IEcheancierRepository
 {
@@ -65,5 +69,20 @@ public sealed class ServiceEcheanciers : ServiceApiBase, IEcheancierRepository
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+
+    /// <summary>Modifie un échéancier existant.</summary>
+    /// <param name="id">Identifiant de l'échéancier à modifier.</param>
+    /// <param name="requete">Les nouvelles données de l'échéancier.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Put, $"api/echeanciers/{id}");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
 }

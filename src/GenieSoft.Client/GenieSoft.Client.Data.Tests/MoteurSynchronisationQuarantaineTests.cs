@@ -37,6 +37,10 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
         return contexte;
     }
 
+    private sealed record RequeteCreerAppareilFactice(Guid AppareilId, string NomAppareil, string TypeAppareil, string? EmpreinteMaterielle = null);
+    private sealed record RequeteCommencerSynchronisationFactice(Guid AppareilId);
+    private sealed record RequeteTerminerSynchronisationFactice(int EnregistrementsPousses, int EnregistrementsTires);
+
     private sealed class ServeurFactice : HttpMessageHandler
     {
         public List<PousserChangementsRequeteDto> Pushes { get; } = new();
@@ -44,6 +48,17 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
         public Func<PousserChangementsRequeteDto, PousserChangementsReponseDto> RepondrePush { get; set; } =
             r => new PousserChangementsReponseDto(r.Changements.Select(c => new ResultatChangementDto(c.IdChangementClient, "Applique", null)).ToList());
         public TirerChangementsReponseDto ReponsePull { get; set; } = new(new List<ChangementEntrantDto>(), 5, PlusDeChangements: false);
+        public bool PullEchoue { get; set; }
+
+        // Bookkeeping (dashboard de contrôle, RAPPORT.md §84/85) : enregistrés pour preuve, jamais
+        // nécessaires au comportement push/pull lui-même (voir ServeurFactice.SendAsync fallback 404
+        // déjà utilisé par les tests existants ci-dessus — ces nouvelles routes ont une réponse
+        // par défaut réussie ici, contrairement au comportement 404 par défaut pour tout le reste).
+        public List<RequeteCreerAppareilFactice> AppareilsCrees { get; } = new();
+        public int NbCommencer { get; private set; }
+        public List<RequeteTerminerSynchronisationFactice> Terminaisons { get; } = new();
+        public int NbEchecs { get; private set; }
+        public Guid JournalIdRenvoye { get; set; } = Guid.NewGuid();
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
         {
@@ -57,14 +72,44 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
             if (requete.Method == HttpMethod.Get && requete.RequestUri!.AbsolutePath.EndsWith("api/sync/pull"))
             {
                 NbPulls++;
+                if (PullEchoue)
+                {
+                    return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+                }
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(ReponsePull) };
+            }
+
+            if (requete.Method == HttpMethod.Post && requete.RequestUri!.AbsolutePath.EndsWith("api/appareils"))
+            {
+                var corps = await requete.Content!.ReadFromJsonAsync<RequeteCreerAppareilFactice>(cancellationToken: ct);
+                AppareilsCrees.Add(corps!);
+                return new HttpResponseMessage(HttpStatusCode.Created) { Content = JsonContent.Create(corps!.AppareilId) };
+            }
+
+            if (requete.Method == HttpMethod.Post && requete.RequestUri!.AbsolutePath.EndsWith("api/journaux-synchronisation/commencer"))
+            {
+                NbCommencer++;
+                return new HttpResponseMessage(HttpStatusCode.Created) { Content = JsonContent.Create(JournalIdRenvoye) };
+            }
+
+            if (requete.Method == HttpMethod.Post && requete.RequestUri!.AbsolutePath.EndsWith("/terminer"))
+            {
+                var corps = await requete.Content!.ReadFromJsonAsync<RequeteTerminerSynchronisationFactice>(cancellationToken: ct);
+                Terminaisons.Add(corps!);
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            if (requete.Method == HttpMethod.Post && requete.RequestUri!.AbsolutePath.EndsWith("/echouer"))
+            {
+                NbEchecs++;
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
             }
 
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
     }
 
-    private static HttpClient Client(ServeurFactice serveur) => new(serveur) { BaseAddress = new Uri("http://faux.local/") };
+    private static HttpClient Client(HttpMessageHandler serveur) => new(serveur) { BaseAddress = new Uri("http://faux.local/") };
 
     private static ChangementSortant Ligne(DateTime? date = null) =>
         new("eleve", Guid.NewGuid(), "Creation", "{}", "{}", date ?? DateTime.UtcNow);
@@ -288,5 +333,113 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
         Assert.False(contexte.ApplicationDistanteEnCours);
         Assert.NotNull(await contexte.StatutsEleves.AsNoTracking().FirstOrDefaultAsync(s => s.Id == statut.Id, TestContext.Current.CancellationToken));
         Assert.Equal(1, await contexte.Utilisateurs.AsNoTracking().CountAsync(TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>RAPPORT.md §84/85 : preuve que le cycle enregistre bien l'appareil (une fois, avec
+    /// le MÊME id que celui passé à SynchroniserAsync — jamais un second id généré côté serveur) et
+    /// journalise le cycle comme Terminee avec les bons compteurs, sans jamais appeler "échouer".</summary>
+    [Fact]
+    public async Task Un_cycle_reussi_enregistre_l_appareil_et_termine_le_journal_avec_les_bons_compteurs()
+    {
+        var contexte = CreerBase();
+        contexte.ChangementsSortants.Add(Ligne());
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice
+        {
+            ReponsePull = new TirerChangementsReponseDto(new List<ChangementEntrantDto> { }, 5, PlusDeChangements: false),
+        };
+        var appareilId = Guid.NewGuid();
+
+        var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(appareilId, Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        var appareilCree = Assert.Single(serveur.AppareilsCrees);
+        Assert.Equal(appareilId, appareilCree.AppareilId);
+        Assert.Equal(1, serveur.NbCommencer);
+        var terminaison = Assert.Single(serveur.Terminaisons);
+        Assert.Equal(resultat.EnvoyesAvecSucces, terminaison.EnregistrementsPousses);
+        Assert.Equal(resultat.Recus, terminaison.EnregistrementsTires);
+        Assert.Equal(0, serveur.NbEchecs);
+    }
+
+    /// <summary>Tâche 8 : le serveur doit pouvoir détecter un changement de machine à partir de
+    /// l'enregistrement d'appareil fait à chaque cycle — l'empreinte matérielle (Tâche 7,
+    /// GestionnaireEmpreinteMaterielle.Calculer()) doit donc voyager dans ce POST api/appareils,
+    /// jamais vide ni nulle.</summary>
+    [Fact]
+    public async Task SynchroniserAsync_envoie_lempreinte_materielle_a_lenregistrement_de_lappareil()
+    {
+        var contexte = CreerBase();
+        var serveur = new ServeurFactice();
+        var appareilId = Guid.NewGuid();
+
+        await new MoteurSynchronisation(contexte).SynchroniserAsync(appareilId, Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        var appareilCree = Assert.Single(serveur.AppareilsCrees);
+        Assert.False(string.IsNullOrEmpty(appareilCree.EmpreinteMaterielle));
+    }
+
+    /// <summary>Si le pull échoue (ex. serveur indisponible), le journal doit être marqué "échoué",
+    /// jamais "terminé" — et cette journalisation best-effort ne doit JAMAIS remplacer/masquer
+    /// l'exception réelle, qui doit continuer à se propager normalement à l'appelant.</summary>
+    [Fact]
+    public async Task Un_cycle_en_echec_marque_le_journal_comme_echoue_et_relance_l_exception_d_origine()
+    {
+        var contexte = CreerBase();
+        var serveur = new ServeurFactice { PullEchoue = true };
+        var appareilId = Guid.NewGuid();
+
+        await Assert.ThrowsAsync<HttpRequestException>(() =>
+            new MoteurSynchronisation(contexte).SynchroniserAsync(appareilId, Client(serveur), 0, TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, serveur.NbCommencer);
+        Assert.Empty(serveur.Terminaisons);
+        Assert.Equal(1, serveur.NbEchecs);
+    }
+
+    /// <summary>Même si l'enregistrement/le journal (bookkeeping) échouent entièrement (ex. 403,
+    /// compte sans la permission requise), le push/pull réel doit continuer à fonctionner — c'est
+    /// la garantie centrale de ce câblage : jamais bloquant pour la synchro.</summary>
+    [Fact]
+    public async Task Un_bookkeeping_qui_echoue_integralement_n_empeche_pas_la_synchro_reelle()
+    {
+        var contexte = CreerBase();
+        contexte.ChangementsSortants.Add(Ligne());
+        await contexte.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var serveur = new ServeurFactice403BookkeepingSeulement();
+
+        var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(Guid.NewGuid(), Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, resultat.EnvoyesAvecSucces);
+        Assert.Single(serveur.Pushes);
+    }
+
+    private sealed class ServeurFactice403BookkeepingSeulement : HttpMessageHandler
+    {
+        public List<PousserChangementsRequeteDto> Pushes { get; } = new();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
+        {
+            if (requete.Method == HttpMethod.Post && requete.RequestUri!.AbsolutePath.EndsWith("api/sync/push"))
+            {
+                var corps = await requete.Content!.ReadFromJsonAsync<PousserChangementsRequeteDto>(cancellationToken: ct);
+                Pushes.Add(corps!);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new PousserChangementsReponseDto(
+                        corps!.Changements.Select(c => new ResultatChangementDto(c.IdChangementClient, "Applique", null)).ToList())),
+                };
+            }
+
+            if (requete.Method == HttpMethod.Get && requete.RequestUri!.AbsolutePath.EndsWith("api/sync/pull"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new TirerChangementsReponseDto(new List<ChangementEntrantDto>(), 5, PlusDeChangements: false)),
+                };
+            }
+
+            // appareils/journaux-synchronisation : 403 systématique, comme un compte sans la permission requise.
+            return new HttpResponseMessage(HttpStatusCode.Forbidden);
+        }
     }
 }

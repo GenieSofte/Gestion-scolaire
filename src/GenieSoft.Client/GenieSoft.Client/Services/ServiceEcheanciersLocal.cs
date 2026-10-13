@@ -25,7 +25,11 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
     }
 
     /// <summary>Refuse désormais un type/période de frais archivé (2026-10-06, audit dédié) — même
-    /// garde-fou que CreerEcheancierHandler côté serveur, jusqu'ici absent de ce miroir hors-ligne.</summary>
+    /// garde-fou que CreerEcheancierHandler côté serveur, jusqu'ici absent de ce miroir hors-ligne.
+    /// Refuse aussi désormais un 2e échéancier pour le même élève × type × période (2026-10-12, bug
+    /// réel signalé : chaque nouvelle assignation s'ajoutait aux précédentes et dépassait
+    /// silencieusement le tarif de la grille pour cette période) — même garde-fou que
+    /// CreerEcheancierHandler, là aussi jusqu'ici absent de ce miroir hors-ligne.</summary>
     public async Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct)
     {
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
@@ -39,6 +43,10 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
             throw new DomainException($"« {periodeFrais.Libelle} » a été archivée et ne peut plus être utilisée.");
 
         var repository = new LocalEcheancierRepository(contexte);
+        var echeanciersExistants = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
+        if (echeanciersExistants.Any(e => e.EleveId == requete.EleveId && e.TypeFraisId == requete.TypeFraisId && e.PeriodeFraisId == requete.PeriodeFraisId))
+            throw new DomainException("Un échéancier existe déjà pour cet élève, ce type de frais et cette période. Modifiez-le plutôt que d'en créer un second.");
+
         var echeancier = new Echeancier(
             ConfigurationClient.Actuelle.EtablissementId, requete.EleveId, requete.TypeFraisId, requete.PeriodeFraisId,
             requete.MontantTotal, requete.Echeance, requete.MontantReduction, requete.MotifReduction);
@@ -47,5 +55,20 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
         await contexte.SaveChangesAsync(ct);
 
         return echeancier.Id;
+    }
+
+    /// <summary>Modifie un échéancier existant — refusé dès qu'un paiement a été enregistré, même
+    /// partiel (voir Echeancier.Modifier).</summary>
+    public async Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalEcheancierRepository(contexte);
+
+        var echeancier = await repository.ObtenirParIdAsync(id, ConfigurationClient.Actuelle.EtablissementId, ct);
+        if (echeancier is null)
+            throw new DomainException("Échéancier introuvable.");
+
+        echeancier.Modifier(requete.MontantTotal, requete.Echeance, requete.MontantReduction, requete.MotifReduction, DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
     }
 }

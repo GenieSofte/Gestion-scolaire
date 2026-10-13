@@ -170,6 +170,55 @@ public class PousserChangementsHandlerJournalisationTests
     }
 
     /// <summary>
+    /// RAPPORT.md §83 (régression trouvée par revue indépendante, corrigée) : la première
+    /// version du correctif timestamp-sync suspendait l'horodatage pour TOUTE entité touchée
+    /// pendant l'application d'un changement poussé — pas seulement celle fusionnée par
+    /// FusionChampsHelper. Le JournalAudit ajouté en effet de bord par
+    /// AjouterAuditPaiementOuRecuPousse (même push qu'un paiement créé hors ligne) en ressortait
+    /// avec HorodatagesChamps vide ("{}"), que TirerChangementsHandler transmettait ensuite tel
+    /// quel à tout appareil qui tirait cette ligne — perte de données silencieuse sur le
+    /// JournalAudit lui-même. Preuve contre un vrai contexte EF/Postgres que ce n'est plus le cas :
+    /// la ligne journal_audit créée par ce même push porte un horodatage réel pour chacun de ses
+    /// champs.
+    /// </summary>
+    [Fact]
+    public async Task Handle_push_creation_paiement_horodate_normalement_la_ligne_journal_audit_cree_en_effet_de_bord()
+    {
+        var seed = await SemerDonneesFinancieresAsync();
+
+        await using var contexte = CreerContexteAvecIntercepteurs();
+        var handler = new PousserChangementsHandler(
+            new RegistreEntitesSynchronisablesEf(contexte),
+            new EfChangementServeurRepository(contexte),
+            new EfJournalConflitRepository(contexte),
+            new EfJournalAuditRepository(contexte),
+            new EfUnitOfWork(contexte),
+            new SystemDateTimeProvider());
+
+        var enregistrementId = Guid.NewGuid();
+        var changement = CreationPaiement(enregistrementId, seed.EleveId, seed.EcheancierId, seed.ModePaiementId, 15000m, seed.UtilisateurId);
+        var commande = new PousserChangementsCommand(seed.EtablissementId, Guid.NewGuid(), [changement], VersionProtocole: 2);
+
+        var resultats = await handler.Handle(commande, CancellationToken.None);
+        Assert.Equal("Applique", resultats[0].Statut);
+
+        await using var contexteLecture = _fixture.CreerContexte();
+        var ligneAudit = await contexteLecture.JournauxAudit
+            .SingleAsync(j => j.EntiteId == enregistrementId);
+
+        var horodatages = ligneAudit.ObtenirHorodatagesChamps();
+        Assert.NotEmpty(horodatages);
+        Assert.True(horodatages.ContainsKey(nameof(JournalAudit.Action)));
+
+        // Et dans la MÊME sauvegarde, le Paiement lui-même garde l'horodatage envoyé par le
+        // client — pas seulement le JournalAudit créé en effet de bord à côté de lui.
+        var paiement = await contexteLecture.Paiements.SingleAsync(p => p.Id == enregistrementId);
+        Assert.Equal(
+            changement.HorodatagesChamps[nameof(Paiement.Montant)],
+            paiement.ObtenirHorodatagesChamps()[nameof(Paiement.Montant)]);
+    }
+
+    /// <summary>
     /// Contre-preuve, dans la même transaction EF/Postgres réelle : quand un
     /// 2e élément du même lot (mode 2) échoue à l'enregistrement (ici une
     /// violation de contrainte de clé étrangère sur ModePaiementId), sa

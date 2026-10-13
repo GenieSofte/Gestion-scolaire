@@ -2,6 +2,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using GenieSoft.Api.Controllers;
 using GenieSoft.Application.Amorcage.Commands.AmorcerEtablissement;
+using GenieSoft.Application.Appareils.Queries.ObtenirAppareils;
+using GenieSoft.Application.JournauxSynchronisation.Queries.ObtenirJournauxSynchronisation;
 using GenieSoft.Application.Utilisateurs.Commands.AuthentifierUtilisateur;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Persistence.Commun.Configurations;
@@ -1436,5 +1438,126 @@ public class SynchronisationBoutEnBoutTests
         await contexteB.DisposeAsync();
         File.Delete(cheminA);
         File.Delete(cheminB);
+    }
+
+    /// <summary>
+    /// RAPPORT.md §83 : bug réel trouvé sur des données de production — un paiement
+    /// enregistré juste après avoir assigné des frais à un élève était silencieusement
+    /// effacé après synchronisation (l'échéancier revenait à "rien payé"). Reproduit ici
+    /// l'enchaînement réel (créer l'échéancier, encaisser tout de suite, TOUS LES DEUX
+    /// encore hors ligne) : la Création et la Modification de la MÊME table partent dans
+    /// le MÊME lot poussé, traitées dans l'ordre chronologique mais chacune dans son
+    /// propre SaveChanges (VersionProtocole 2, voir PousserChangementsHandler). Sans le
+    /// correctif, HorodatageChampsInterceptor réhorodate sans condition les champs de la
+    /// Création lors de sa matérialisation serveur avec l'heure de TRAITEMENT — plus
+    /// récente que l'horodatage, pourtant réel, de la Modification déjà posé par
+    /// FusionChampsHelper côté client avant même le premier envoi — et la Modification
+    /// perd alors la fusion suivante à tort, sans qu'aucun conflit ne soit détecté
+    /// (les horodatages diffèrent, FusionChampsHelper ne journalise un conflit que pour
+    /// des horodatages ÉGAUX portant des valeurs différentes).
+    /// </summary>
+    [Fact]
+    public async Task Un_paiement_applique_avant_la_premiere_synchronisation_de_son_echeancier_nest_pas_efface()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
+
+        var reponseStatut = await client.PostAsJsonAsync("/api/statuts-eleves", new CreerStatutEleveRequeteApi($"ACTIF-{suffixe}", "Actif"), TestContext.Current.CancellationToken);
+        reponseStatut.EnsureSuccessStatusCode();
+        var statutEleveId = await reponseStatut.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseEleve = await client.PostAsJsonAsync("/api/eleves", new CreerEleveRequeteApi($"NE-{suffixe}", "Test", "Paiement", new DateTime(2012, 1, 1), statutEleveId, null), TestContext.Current.CancellationToken);
+        reponseEleve.EnsureSuccessStatusCode();
+        var eleveId = await reponseEleve.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponseType = await client.PostAsJsonAsync("/api/types-frais", new CreerTypeFraisRequeteApi($"Scolarite-{suffixe}", null, true, true, null), TestContext.Current.CancellationToken);
+        reponseType.EnsureSuccessStatusCode();
+        var typeFraisId = await reponseType.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var reponsePeriode = await client.PostAsJsonAsync("/api/periodes-frais", new CreerPeriodeFraisRequeteApi($"T1-{suffixe}", "Trimestre 1"), TestContext.Current.CancellationToken);
+        reponsePeriode.EnsureSuccessStatusCode();
+        var periodeFraisId = await reponsePeriode.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+
+        var appareilAId = Guid.NewGuid();
+        var contexteA = CreerBaseLocale(out var cheminA);
+
+        var echeancier = new GenieSoft.Domain.Entities.Echeancier(etablissementId, eleveId, typeFraisId, periodeFraisId, 100000m, null);
+        var echeancierId = echeancier.Id;
+        contexteA.Echeanciers.Add(echeancier);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        // Le paiement est appliqué AVANT toute synchronisation — reproduit l'enchaînement
+        // réel (créer l'échéancier, encaisser tout de suite), tous deux encore hors ligne
+        // au moment où le premier push partira.
+        echeancier.AppliquerPaiement(40000m, DateTime.UtcNow);
+        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var moteurA = new MoteurSynchronisation(contexteA);
+        var resultat = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+        Assert.Equal(2, resultat.EnvoyesAvecSucces); // Création de l'échéancier + Modification (paiement)
+        Assert.Equal(0, resultat.Conflits);
+
+        // curseurActuel: 0 fait aussi tirer la propre boucle de pull de moteurA — donc
+        // contexteA reçoit l'écho de son propre push (passe par FusionChampsHelper comme
+        // n'importe quel autre appareil) et doit garder le paiement, pas seulement
+        // l'appareil B qui n'a jamais rien poussé lui-même.
+        contexteA.ChangeTracker.Clear();
+        var echeancierApresProprePull = await contexteA.Echeanciers.FirstOrDefaultAsync(
+            e => e.Id == echeancierId, TestContext.Current.CancellationToken);
+        Assert.NotNull(echeancierApresProprePull);
+        Assert.Equal(40000m, echeancierApresProprePull!.MontantPaye);
+        Assert.Equal(60000m, echeancierApresProprePull.Solde);
+
+        // Un second appareil, qui n'a jamais rien vu, tire tout depuis zéro — doit
+        // recevoir l'échéancier déjà payé, jamais son état pré-paiement.
+        var appareilBId = Guid.NewGuid();
+        var contexteB = CreerBaseLocale(out var cheminB);
+        var moteurB = new MoteurSynchronisation(contexteB);
+        await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var echeancierRecuParB = await contexteB.Echeanciers.FirstOrDefaultAsync(
+            e => e.Id == echeancierId, TestContext.Current.CancellationToken);
+        Assert.NotNull(echeancierRecuParB);
+        Assert.Equal(40000m, echeancierRecuParB!.MontantPaye);
+        Assert.Equal(60000m, echeancierRecuParB.Solde);
+
+        await contexteA.DisposeAsync();
+        await contexteB.DisposeAsync();
+        File.Delete(cheminA);
+        File.Delete(cheminB);
+    }
+
+    /// <summary>RAPPORT.md §84/85 : un vrai cycle de synchronisation (push+pull, pas un mock) doit
+    /// maintenant enregistrer l'appareil côté serveur et journaliser le cycle comme Terminee — c'est
+    /// exactement ce qui manquait avant ce lot (le dashboard de contrôle restait vide malgré une
+    /// synchro réelle).</summary>
+    [Fact]
+    public async Task Une_synchronisation_reussie_enregistre_l_appareil_et_journalise_le_cycle_comme_termine()
+    {
+        var suffixe = Guid.NewGuid().ToString("N")[..8];
+        var (client, _) = await ObtenirClientAuthentifieAsync(suffixe);
+        var appareilId = Guid.NewGuid();
+        var contexte = CreerBaseLocale(out var chemin);
+
+        var resultat = await new MoteurSynchronisation(contexte).SynchroniserAsync(
+            appareilId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
+
+        var reponseAppareils = await client.GetAsync("/api/appareils", TestContext.Current.CancellationToken);
+        reponseAppareils.EnsureSuccessStatusCode();
+        var appareils = await reponseAppareils.Content.ReadFromJsonAsync<List<AppareilDto>>(cancellationToken: TestContext.Current.CancellationToken);
+        var appareil = Assert.Single(appareils!, a => a.Id == appareilId);
+        Assert.Equal(Environment.MachineName, appareil.NomAppareil);
+        Assert.Equal("Desktop", appareil.TypeAppareil);
+
+        var reponseJournaux = await client.GetAsync($"/api/journaux-synchronisation?appareilId={appareilId}", TestContext.Current.CancellationToken);
+        reponseJournaux.EnsureSuccessStatusCode();
+        var journaux = await reponseJournaux.Content.ReadFromJsonAsync<List<JournalSynchronisationDto>>(cancellationToken: TestContext.Current.CancellationToken);
+        var journal = Assert.Single(journaux!);
+        Assert.Equal(StatutSynchronisation.Terminee, journal.Statut);
+        Assert.Equal(resultat.EnvoyesAvecSucces, journal.EnregistrementsPousses);
+        Assert.Equal(resultat.Recus, journal.EnregistrementsTires);
+
+        await contexte.DisposeAsync();
+        File.Delete(chemin);
     }
 }

@@ -44,9 +44,12 @@ public class SynchronisationControllerTests
 
     private async Task<Guid> CreerAppareilAsync(HttpClient client, string suffixe)
     {
-        var reponse = await client.PostAsJsonAsync("/api/appareils", new CreerAppareilRequeteApi($"Tablette {suffixe}", "android"));
+        var appareilId = Guid.NewGuid();
+        var reponse = await client.PostAsJsonAsync("/api/appareils", new CreerAppareilRequeteApi(appareilId, $"Tablette {suffixe}", "android"));
         reponse.EnsureSuccessStatusCode();
-        return await reponse.Content.ReadFromJsonAsync<Guid>();
+        var idRenvoye = await reponse.Content.ReadFromJsonAsync<Guid>();
+        Assert.Equal(appareilId, idRenvoye);   // le serveur réutilise l'id fourni, n'en génère plus un second
+        return appareilId;
     }
 
     [Fact]

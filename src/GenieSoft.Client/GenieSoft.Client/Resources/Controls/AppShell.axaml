@@ -117,7 +117,7 @@
               </StackPanel>
 
               <!-- .sidebar-search (:106-116). Ouvre désormais la vraie palette de recherche
-                   globale (RAPPORT.md §82, RecherchePaletteView) — élèves/enseignants/classes/
+                   globale (RAPPORT.md §91, RecherchePaletteView) — élèves/enseignants/classes/
                    écrans, via Controls/AppShell.cs OuvrirRechercheCommand/RechercheDemandee, géré
                    par MainViewModel (même point d'extension que NavigationDemandee). Le raccourci
                    ⌘K affiché ci-dessous fonctionne réellement (Ctrl+K/Cmd+K, MainWindow.axaml). -->
@@ -302,6 +302,19 @@
                                           IsVisible="{TemplateBinding ErreurSynchroManuelle, Converter={x:Static ObjectConverters.IsNotNull}}"
                                           Icon="{DynamicResource IconAlertCircle}"
                                           Text="{TemplateBinding ErreurSynchroManuelle}" />
+
+                        <!-- "Se reconnecter" (2026-10-10) : n'apparaît que si l'échec
+                             vient précisément d'une session expirée — "Synchroniser
+                             maintenant" ci-dessous reste la bonne action pour les
+                             autres causes (ex. réseau temporairement coupé). -->
+                        <Button Classes="secondary sm" HorizontalAlignment="Stretch"
+                                IsVisible="{TemplateBinding SessionSynchroExpiree}"
+                                Command="{Binding SeReconnecterCommand, RelativeSource={RelativeSource TemplatedParent}}">
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}" HorizontalAlignment="Center">
+                            <controls:Icon Data="{DynamicResource IconKey}" Size="{DynamicResource IconSm}" />
+                            <TextBlock Text="Se reconnecter" />
+                          </StackPanel>
+                        </Button>
 
                         <Button Classes="secondary sm" HorizontalAlignment="Stretch"
                                 Classes.loading="{TemplateBinding EstSynchroEnCours}"

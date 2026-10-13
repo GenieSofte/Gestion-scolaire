@@ -72,14 +72,23 @@
           <controls:Field.Margin>
             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
           </controls:Field.Margin>
-          <ComboBox ItemsSource="{Binding EcheanciersDisponibles}" SelectedItem="{Binding EcheancierSelectionne}"
-                    PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
-            <ComboBox.ItemTemplate>
-              <DataTemplate DataType="vm:EcheancierOptionLigne">
-                <TextBlock Text="{Binding Libelle}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}" IsEnabled="{Binding !DemandeModificationEcheancier}">
+            <ComboBox Grid.Column="0" ItemsSource="{Binding EcheanciersDisponibles}" SelectedItem="{Binding EcheancierSelectionne}"
+                      PlaceholderText="Sélectionner…" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate DataType="vm:EcheancierOptionLigne">
+                  <TextBlock Text="{Binding Libelle}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <!-- "Modifier" (2026-10-12) : visible seulement pour un échéancier jamais payé, même
+                 partiellement — corrige le bug réel où la seule façon de corriger un montant mal
+                 saisi était d'assigner un nouvel échéancier en plus de l'existant, dépassant
+                 silencieusement le tarif de la grille pour cette période. -->
+            <Button Grid.Column="1" Classes="secondary sm" Content="Modifier"
+                    IsVisible="{Binding EcheancierSelectionne.EstModifiable}"
+                    Command="{Binding ModifierEcheancierCommand}" />
+          </Grid>
         </controls:Field>
 
         <!-- Reste à payer, en clair (2026-10-01, bug signalé par
@@ -95,6 +104,51 @@
           </TextBlock.Margin>
         </TextBlock>
 
+        <!-- "Modifier l'échéancier" INLINE (2026-10-12), PAS une deuxième modale — même
+             raisonnement que la confirmation d'archivage de mode ci-dessous : ServiceModal
+             n'autorise qu'une seule modale active à la fois, et cette modale EST déjà active.
+             Corrige le bug réel où la seule façon de corriger un montant mal saisi était
+             d'assigner un nouvel échéancier en plus de l'existant, dépassant silencieusement
+             le tarif de la grille pour cette période. -->
+        <Border IsVisible="{Binding DemandeModificationEcheancier}"
+                Background="{DynamicResource SurfaceSunkenBrush}"
+                CornerRadius="{DynamicResource RadiusCard}">
+          <Border.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
+          </Border.Margin>
+          <Border.Padding>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space3" />
+          </Border.Padding>
+          <StackPanel Spacing="{DynamicResource Space3}">
+            <TextBlock Classes="xs muted" TextWrapping="Wrap" Text="Modifier cet échéancier (aucun paiement n'a encore été enregistré sur lui)." />
+            <Grid ColumnDefinitions="1*,1*" ColumnSpacing="{DynamicResource Space4}">
+              <controls:Field Grid.Column="0" Label="Montant (FCFA)" Error="{Binding ErreurMontantModification}" IsRequired="True">
+                <NumericUpDown Value="{Binding MontantModification}" Minimum="0" Maximum="9999999999.99" Increment="1000" FormatString="0" HorizontalAlignment="Stretch" />
+              </controls:Field>
+              <controls:Field Grid.Column="1" Label="Échéance (optionnelle)">
+                <DatePicker SelectedDate="{Binding EcheanceModification}" HorizontalAlignment="Stretch" />
+              </controls:Field>
+            </Grid>
+            <CheckBox IsChecked="{Binding AppliquerReductionModification}" Content="Accorder une réduction (bourse, remise familiale…)" />
+            <Grid IsVisible="{Binding AppliquerReductionModification}" ColumnDefinitions="1*,1*" ColumnSpacing="{DynamicResource Space4}">
+              <controls:Field Grid.Column="0" Label="Montant de la réduction (FCFA)" Error="{Binding ErreurReductionModification}" IsRequired="True">
+                <NumericUpDown Value="{Binding MontantReductionModification}" Minimum="0" Maximum="9999999999.99" Increment="1000" FormatString="0" HorizontalAlignment="Stretch" />
+              </controls:Field>
+              <controls:Field Grid.Column="1" Label="Motif" IsRequired="True">
+                <TextBox Text="{Binding MotifReductionModification}" MaxLength="250" PlaceholderText="Ex. Bourse au mérite" />
+              </controls:Field>
+            </Grid>
+            <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"
+                       IsVisible="{Binding MessageErreurModification, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Text="{Binding MessageErreurModification}" />
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <Button Classes="primary sm" Content="Enregistrer la modification"
+                      Command="{Binding ConfirmerModificationEcheancierCommand}" Classes.loading="{Binding EstEnCoursModification}" />
+              <Button Classes="secondary sm" Content="Annuler" Command="{Binding AnnulerModificationEcheancierCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
         <!-- Grid statique 2 colonnes (corrigé le 2026-09-21, bug remonté
              par l'utilisateur — "modal bizarre") : Classes="form-grid"
              (GrilleFormulaire) mesure la largeur du Grid lui-même, pas
@@ -103,7 +157,8 @@
              seuil de 640 et s'effondre en permanence à 1 colonne (vérifié
              en capture headless sur ModifierClasseView/ModifierEnseignant
              View — voir leur commentaire détaillé). -->
-        <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+        <Grid IsVisible="{Binding !DemandeModificationEcheancier}"
+              ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
           </Grid.Margin>
@@ -178,7 +233,7 @@
           </controls:Field>
         </Grid>
 
-        <controls:Field Label="Motif (optionnel)">
+        <controls:Field Label="Motif (optionnel)" IsVisible="{Binding !DemandeModificationEcheancier}">
           <controls:Field.Margin>
             <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
           </controls:Field.Margin>
@@ -195,7 +250,8 @@
         </controls:Banner.Margin>
       </controls:Banner>
 
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}"
+                  IsVisible="{Binding !DemandeModificationEcheancier}">
         <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
         <!-- IsEnabled n'est plus lié qu'à EstEnCours seul (2026-10-07, audit dédié) :
              EnregistrerCommand.CanExecute couvre désormais aussi EstEnCoursAjoutMode/

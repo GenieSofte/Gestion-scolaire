@@ -30,7 +30,7 @@
     </DataTemplate>
   </UserControl.Resources>
 
-  <!-- Palette de recherche globale (RAPPORT.md §82). Ancrée en haut de l'écran (VerticalAlignment=
+  <!-- Palette de recherche globale (RAPPORT.md §91). Ancrée en haut de l'écran (VerticalAlignment=
        Top + marge, pas centrée) : convention des palettes de commandes modernes (VSCode, Linear,
        Notion — Ctrl/Cmd+K) que le raccourci déjà affiché sur le bouton déclencheur (⌘K,
        Resources/Controls/AppShell.axaml) annonçait sans jamais le tenir. ModalWLg (640) plutôt que
@@ -76,7 +76,7 @@
                  BorderThickness="0"
                  Background="Transparent"
                  FontSize="{DynamicResource TextMd}" />
-        <!-- Bouton de fermeture explicite (signalement utilisateur, RAPPORT.md §82) : Échap ferme
+        <!-- Bouton de fermeture explicite (signalement utilisateur, RAPPORT.md §91) : Échap ferme
              déjà réellement (vérifié par un test clavier headless), mais rien ne le montrait — un
              ✕ visible, même patron que StagesListeView (Classes="ghost icon sm"), donne une sortie
              évidente à qui ne connaît pas le raccourci. -->

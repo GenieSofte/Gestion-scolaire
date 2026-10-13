@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="DashboardControle.Web/DashboardControle.Web.csproj" />
+  <Project Path="DashboardControle.Web.Tests/DashboardControle.Web.Tests.csproj" />
+</Solution>

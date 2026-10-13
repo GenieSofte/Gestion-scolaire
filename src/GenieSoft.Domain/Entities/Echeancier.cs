@@ -69,6 +69,35 @@ public sealed class Echeancier : EntiteEtablissement
         DateCreation = DateTime.UtcNow;
     }
 
+    /// <summary>Modifie les termes de l'échéancier (montant, échéance, réduction) — refusé dès
+    /// qu'un paiement a été enregistré, même partiel, pour éviter de corriger en silence un
+    /// document déjà engagé envers l'élève/sa famille. Au-delà de cette garde, revalide les mêmes
+    /// règles que le constructeur et recalcule <see cref="Solde"/>/<see cref="Statut"/>.</summary>
+    public void Modifier(decimal montantTotal, DateTime? echeance, decimal montantReduction, string? motifReduction, DateTime maintenant)
+    {
+        if (MontantPaye > 0m)
+            throw new DomainException("Cet échéancier a déjà reçu un paiement, il ne peut plus être modifié.");
+        if (montantTotal <= 0)
+            throw new DomainException("Le montant total doit être strictement positif.");
+        if (montantTotal > 9_999_999_999.99m)
+            throw new DomainException("Le montant total ne peut pas dépasser 9 999 999 999,99.");
+        if (montantReduction < 0)
+            throw new DomainException("Le montant de la réduction ne peut pas être négatif.");
+        if (montantReduction > montantTotal)
+            throw new DomainException("Le montant de la réduction ne peut pas dépasser le montant total.");
+        if (montantReduction > 0 && string.IsNullOrWhiteSpace(motifReduction))
+            throw new DomainException("Le motif de la réduction est obligatoire.");
+        Garde.Longueur(motifReduction, 250, "Le motif de la réduction");
+
+        MontantTotal = montantTotal;
+        Echeance = echeance.HasValue ? DateTime.SpecifyKind(echeance.Value, DateTimeKind.Utc) : null;
+        MontantReduction = montantReduction;
+        MotifReduction = montantReduction > 0 ? motifReduction!.Trim() : null;
+        Solde = montantTotal - montantReduction;
+        Statut = Solde == 0m ? StatutEcheancier.Solde : StatutEcheancier.Actif;
+        MarquerModifie(maintenant);
+    }
+
     public void AppliquerPaiement(decimal montant, DateTime maintenant)
     {
         if (montant <= 0)

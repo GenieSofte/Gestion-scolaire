@@ -42,11 +42,29 @@ public sealed class HorodatageChampsInterceptor : SaveChangesInterceptor
             return;
         }
 
+        // RAPPORT.md §83 : pour une entité listée dans EntitesSynchroniseesEnCours,
+        // FusionChampsHelper a DÉJÀ posé, juste avant cette sauvegarde, l'horodatage
+        // correct de chaque champ qu'il a touché (celui de l'émetteur original) —
+        // réhorodater ici avec l'heure de traitement locale/serveur écraserait ce
+        // travail et ferait gagner à tort, au prochain tirage, une donnée ancienne
+        // portant un horodatage artificiellement récent sur une vraie modification
+        // faite entre temps ailleurs. Précis PAR ENTITÉ (pas un drapeau global à toute
+        // la sauvegarde) : une autre entité touchée dans la MÊME sauvegarde — ex. un
+        // JournalAudit ajouté en effet de bord par PousserChangementsHandler — n'est
+        // jamais dans cet ensemble et continue d'être horodatée normalement, comme
+        // toute vraie création locale. Voir IContexteSynchronisable.
+        var entitesSynchronisees = (contexte as IContexteSynchronisable)?.EntitesSynchroniseesEnCours;
+
         var maintenant = DateTime.UtcNow;
 
         foreach (var entree in contexte.ChangeTracker.Entries<EntiteBase>())
         {
             if (entree.State is not (EntityState.Added or EntityState.Modified))
+            {
+                continue;
+            }
+
+            if (entitesSynchronisees is not null && entitesSynchronisees.Contains(entree.Entity))
             {
                 continue;
             }

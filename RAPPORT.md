@@ -6759,7 +6759,562 @@ tests ci-dessus, la suite complète dépasserait largement l'heure) ; le changem
 signature ni le comportement observable de `MigrerOuCreer` elle-même (seule `OuvrirBaseParDefaut`
 change), limitant le risque de régression hors des sites directement exercés ci-dessus.
 
-## 82. Audit équipe pluridisciplinaire — Recherche de sidebar (2026-10-08)
+## 82. Message trompeur sur une session expirée, pris pour un problème réseau (2026-10-10)
+
+**Demande** : l'utilisateur signale "apparemment la synchronisation a un problème" — en détail, le
+message affiché est "Synchronisation impossible — vérifiez votre connexion" en cliquant sur
+"Synchroniser maintenant".
+
+**Constat (mesuré, pas supposé)** : reproduit exactement le même appel que le bouton
+(`ServiceSynchronisationArrierePlan.SynchroniserMaintenantAsync`) directement depuis ce poste.
+Le serveur distant (`https://gestion-scolaire-api-gs5p.onrender.com`) répond parfaitement — vérifié
+par plusieurs requêtes HTTP directes (`GET /api/sync/pull` → 401 attendu sans jeton, `POST
+/api/auth/login` → 405 sur GET, les deux prouvant un serveur qui traite réellement les requêtes, pas
+une panne). La vraie cause : la session locale (jeton JWT, `SessionAuthentificationLocale`) était
+expirée depuis le 2026-10-09 21h50 UTC, soit plus de 24h avant la mesure (2026-10-10 22h08 UTC) — le
+poste n'avait fait aucune reconnexion en ligne depuis. `ExecuterUnCycleAsync` détectait déjà ce cas
+exact (`session.DateExpiration <= DateTime.UtcNow`) mais ne posait alors aucun message ni ne le
+distinguait d'un échec réseau — pire, `AppShell.SynchroniserMaintenantAsync` n'avait jamais lu
+`ServiceSynchronisationArrierePlan.DerniereErreur` (qui existait déjà et portait un vrai diagnostic
+pour les échecs réseau aussi, lui aussi ignoré jusqu'ici) : un seul texte générique s'affichait
+toujours, quelle que soit la cause réelle.
+
+**Décision** : corriger le message à la source (poser un `DerniereErreur` précis pour ce cas) plutôt
+que de deviner côté UI, et faire lire ce message par l'appelant au lieu du texte générique — qui
+reste le repli pour les cas qui ne posent toujours aucun message (ex. aucune session en cache du
+tout, "jamais connecté", volontairement laissé inchangé). Ajout d'une action "Se reconnecter" dans le
+Flyout de synchro, visible uniquement pour ce diagnostic précis : même nettoyage que "Se déconnecter"
+(session RAM + cache disque, synchro arrêtée, retour à l'écran de connexion) mais sans confirmation —
+ce n'est pas une action destructive, c'est la suite immédiate d'un problème déjà identifié par
+l'application elle-même.
+
+**Construit** :
+- `GenieSoft.Client/Services/ServiceSynchronisationArrierePlan.cs` : nouveau
+  `DerniereErreurEstSessionExpiree` (bool). La branche session expirée pose désormais
+  `DerniereErreur = "Votre session a expiré — reconnectez-vous en ligne pour reprendre la
+  synchronisation."` et `DerniereErreurEstSessionExpiree = true` avant de retourner.
+- `GenieSoft.Client/Controls/AppShell.cs` : `SynchroniserMaintenantAsync` lit désormais
+  `service.DerniereErreur` en priorité (texte générique uniquement en repli) et reporte
+  `DerniereErreurEstSessionExpiree` dans une nouvelle propriété `SessionSynchroExpiree`. Nouvelle
+  commande `SeReconnecterCommand`/`SeReconnecterAsync`, copiée du nettoyage de `SeDeconnecterAsync`
+  sans sa confirmation.
+- `GenieSoft.Client/Resources/Controls/AppShell.axaml` : nouveau bouton "Se reconnecter" dans le
+  Flyout de synchro, visible seulement si `SessionSynchroExpiree` est vrai — "Synchroniser maintenant"
+  reste la seule action proposée pour les autres causes (ex. réseau momentanément coupé).
+
+**Tests** : `ServiceSynchronisationArrierePlanTests.Cycle_sans_session_en_cache_...` étendu pour
+couvrir les deux nouveaux champs sur la branche "jamais connecté" (doivent rester null/faux, sans
+écrire quoi que ce soit). Pas de test automatisé écrit pour la branche "session expirée" elle-même —
+**correction après revue indépendante** : j'avais initialement surestimé le risque, en écrivant que
+`SessionAuthentificationLocale` serait "partagée par tous les tests ET l'application réelle". En
+réalité la base locale de `Client.Tests` et celle de l'application réelle sont deux fichiers
+physiquement distincts (`DossierDonneesLocal.Resoudre()` se base sur le dossier de l'exécutable,
+différent pour chacun) — la vraie session expirée de ce poste n'a donc jamais été exposée au moindre
+risque. Le seul risque réel était celui, déjà accepté ailleurs dans ce fichier de test
+(`ServiceFilieresLocalTests`/`ServiceGrillesTarifairesLocalTests`, qui écrivent déjà de vraies lignes
+dans cette base de test partagée sans nettoyage), d'une pollution entre tests du MÊME binaire — un
+test insertion-puis-suppression-en-`finally`, sérialisé par la collection déjà existante
+("État applicatif statique séquentiel"), aurait donc été possible et raisonnablement sûr. Choix fait
+malgré tout de vérifier directement contre la vraie session expirée du poste plutôt que d'écrire ce
+test : DLL client fraîchement compilées copiées temporairement dans le dossier de build réel,
+`SynchroniserMaintenantAsync` appelé pour de vrai, nouveau message et drapeau confirmés, DLL d'origine
+restaurées immédiatement après — aucune donnée réelle modifiée ou perdue. Un test automatisé de la
+branche "session expirée" reste donc une amélioration possible, pas bloquante, pour un futur passage.
+Suite ciblée `Client.Tests` (`ServiceSynchronisationArrierePlanTests` + `AppShell*`) : 15/15.
+
+**Limite connue, hors périmètre de ce signalement** : seul le clic manuel "Synchroniser maintenant"
+lit désormais `DerniereErreur`/`DerniereErreurEstSessionExpiree` — la boucle automatique en tâche de
+fond continue de ne mettre à jour que `EtatSynchronisation` (icône/texte "Hors ligne"), donc une
+session qui expire SANS qu'un clic manuel suive ne montre encore que l'état générique, jamais le
+nouveau message ni le bouton "Se reconnecter", jusqu'au premier clic manuel. Signalé pour un futur
+lot, le signalement initial ne portait que sur le bouton manuel.
+
+## 83. Un paiement enregistré disparaissait silencieusement après synchronisation (2026-10-11)
+
+**Demande** : l'utilisateur signale, module Finances : "j'ai assigné des frais et effectué un
+paiement pour un élève jusqu'à avoir un reçu, mais bizarrement je vois que l'élève devrait encore
+payer — comme si le paiement n'avait pas été effectué".
+
+**Constat (mesuré sur les vraies données du poste, lecture seule, pas supposé)** : inspection directe
+de la base locale réelle. Deux échéanciers présentaient une incohérence entre `MontantPaye` (stocké)
+et la somme réelle des `Paiement` qui les référencent :
+- Un échéancier à un seul paiement de 30 000 : `MontantPaye` stocké = 0 (devrait être 30 000).
+- Un échéancier à deux paiements (50 000 puis 100 000, 17h d'écart) : `MontantPaye` stocké = 100 000
+  (devrait être 150 000) — le second paiement avait écrasé l'effet du premier au lieu de s'y ajouter.
+
+Remontée jusqu'à la cause en lisant l'historique brut de l'Outbox (`changement_sortant`) et les
+horodatages par champ (`HorodatagesChamps`) de ces deux lignes : le champ `MontantPaye` portait, après
+coup, un horodatage ne correspondant à AUCUNE des opérations locales connues (ni la création, ni le
+paiement) — mais correspondant exactement au moment où le serveur avait traité la Création de
+l'échéancier poussée par le client, quelques dizaines de secondes à quelques minutes plus tôt.
+
+Cause racine, confirmée en lisant le code réel des deux côtés (pas supposée) : `HorodatageChampsInterceptor`
+(partagé serveur ET client, `GenieSoft.Persistence.Commun`) réhorodatait SANS CONDITION tout champ
+d'une entité à l'état `Added` lors de sa matérialisation par `FusionChampsHelper.CreerEtAppliquer` —
+que ce soit côté serveur (`PousserChangementsHandler` appliquant une Création poussée par un client)
+ou côté client (`MoteurSynchronisation` appliquant une Création tirée du serveur) — avec l'heure de
+TRAITEMENT locale/serveur, écrasant l'horodatage que `FusionChampsHelper` venait de poser l'instant
+d'avant (celui, réel, de l'émetteur original). Cette heure de traitement peut être postérieure à une
+vraie modification faite entre-temps ailleurs (ex. un paiement enregistré côté client entre l'envoi
+d'une création et le moment où le serveur la traite réellement — latence réseau/hébergement comprise,
+le backend de ce projet tourne sur un service Render.com gratuit, sujet à des temps de réveil
+variables). Au prochain tirage, cette création rejouée avec un horodatage artificiellement récent
+l'emportait alors à tort sur la vraie modification plus ancienne en apparence — perte de données
+silencieuse, jamais un conflit détecté (`FusionChampsHelper` ne journalise un conflit que pour des
+horodatages ÉGAUX portant des valeurs différentes, jamais pour un simple "plus récent gagne").
+Aggravant : `TirerChangementsHandler` relit l'horodatage ACTUEL de l'entité à chaque tirage, jamais un
+instantané figé au moment du changement — l'écrasement, une fois posé sur l'entité, se propage à TOUT
+appareil qui tire ce même changement par la suite, pas seulement celui à l'origine du problème.
+
+**Décision** : donner à `HorodatageChampsInterceptor` un moyen générique (partagé serveur/client, pas
+de câblage par entité) de savoir qu'une sauvegarde en cours applique un changement REÇU par
+synchronisation — donc déjà correctement horodaté par `FusionChampsHelper`, rien à réhorodater.
+
+**Construit (après une correction, voir "Revue indépendante" ci-dessous)** :
+- `GenieSoft.Persistence.Commun/IContexteSynchronisable.cs` : interface à une propriété,
+  `ISet<EntiteBase> EntitesSynchroniseesEnCours` — l'appelant y ajoute CHAQUE entité juste après
+  l'avoir fait passer par `FusionChampsHelper`, puis vide l'ensemble (`Clear()`) une fois la
+  sauvegarde correspondante terminée.
+- `HorodatageChampsInterceptor.Horodater` : pour chaque entité de la sauvegarde en cours, ignore le
+  réhorodatage UNIQUEMENT si cette entité précise (égalité par référence) figure dans
+  `EntitesSynchroniseesEnCours` — toute autre entité de la même sauvegarde est horodatée normalement.
+- `GenieSoft.Domain/Interfaces/IUnitOfWork.cs` : gagne `ISet<EntiteBase> EntitesSynchroniseesEnCours`
+  — implémentée par `EfUnitOfWork` (serveur, délègue à `GenieSoftDbContext`, qui implémente désormais
+  `IContexteSynchronisable`) et `LocalUnitOfWork` (client, délègue à `GenieSoftLocalDbContext`, qui
+  implémente désormais lui aussi `IContexteSynchronisable` — en plus, et sans rapport avec, son
+  `ApplicationDistanteEnCours` préexistant, propre à `OutboxSaveChangesInterceptor`).
+- `PousserChangementsHandler.TraiterChangementAsync` : ajoute l'entité matérialisée/fusionnée à
+  `_uow.EntitesSynchroniseesEnCours` juste après chaque appel à `FusionChampsHelper`.
+  `PousserChangementsHandler.Handle` : vide l'ensemble dans un `finally`, pour les deux protocoles
+  (mode atomique historique et mode isolé par élément, où le `finally` tourne à chaque itération).
+- `MoteurSynchronisation.AppliquerChangementRecuAsync` (client, symétrique) : même ajout après chaque
+  appel à `FusionChampsHelper` ; `SauvegarderReceptionAsync`/le repli élément-par-élément vident
+  l'ensemble après chaque sauvegarde ou en cas d'échec.
+
+**Revue indépendante — une régression réelle trouvée et corrigée avant fusion** : la toute première
+version de ce correctif utilisait un simple drapeau booléen "une application de changement distant
+est en cours" (`ApplicationDistanteEnCours` côté `IUnitOfWork`/`IContexteSynchronisable`), qui
+suspendait l'horodatage pour TOUTE entité touchée dans la même sauvegarde — pas seulement celle que
+`FusionChampsHelper` venait de traiter. Une revue indépendante a instrumenté
+`PousserChangementsHandlerJournalisationTests` et constaté empiriquement qu'un `JournalAudit` ajouté
+en effet de bord par `AjouterAuditPaiementOuRecuPousse` (même push qu'un paiement créé hors ligne)
+ressortait avec `HorodatagesChamps` vide ("{}") — lui-même listé dans `EntitesSynchronisables` donc
+transmis à tout autre appareil par `TirerChangementsHandler` : une perte de données silencieuse sur
+le `JournalAudit` lui-même, exactement la classe de bug que ce chantier corrige par ailleurs. Corrigé
+en remplaçant le drapeau global par l'ensemble `EntitesSynchroniseesEnCours` décrit ci-dessus, précis
+par entité (égalité par référence) — un nouveau test (`Handle_push_creation_paiement_horodate_normalement_la_ligne_journal_audit_cree_en_effet_de_bord`,
+`PousserChangementsHandlerJournalisationTests`) et un test de contre-exemple
+(`SaveChanges_horodate_normalement_une_deuxieme_entite_non_listee_de_la_meme_sauvegarde`,
+`HorodatageChampsInterceptorTests`) couvrent désormais ce cas précis.
+
+**Tests** : vérifié rouge/vert explicitement — le test de reproduction bout-en-bout a d'abord été
+confirmé ÉCHOUANT (`MontantPaye` revenait à 0, exactement le symptôme réel) en désactivant
+temporairement le correctif, puis confirmé réussissant une fois le correctif remis (la revue
+indépendante a reproduit cette même vérification de façon indépendante). `Persistence.Commun.Tests`
+6/6 (3 nouveaux : l'entité listée survit, une entité absente de l'ensemble s'horodate normalement, et
+une DEUXIÈME entité de la même sauvegarde — jamais listée — s'horodate normalement malgré la première,
+le test qui couvre directement la régression trouvée par la revue). `Application.Tests` (dossier
+`Synchronisation`) 36/36 (3 adaptés au nouvel ensemble, dont un confirmant qu'il retombe vide même
+après un rejet). `Infrastructure.Tests` (`PousserChangementsHandlerJournalisationTests`, vrai contexte
+EF/Postgres) 4/4 (1 nouveau, la contre-preuve de la régression contre un vrai Postgres). `Client.Data.Tests`
+(`SynchronisationBoutEnBoutTests` — vrai serveur ASP.NET Core + Postgres via Testcontainers, dont le
+test de reproduction étendu pour vérifier aussi `contexteA` lui-même après sa propre boucle de pull,
+pas seulement le second appareil — `OutboxSaveChangesInterceptorTests`, `MoteurSynchronisationQuarantaineTests`)
+41/41, aucune régression (6 min, Testcontainers).
+
+**Deuxième revue indépendante (post-correction) : approuvée sans réserve, 4 durcissements
+optionnels appliqués** : la revue a confirmé que la régression JournalAudit/JournalConflit est bien
+corrigée (traçage complet des deux branches Creation/Modification et des deux protocoles), que
+l'égalité par référence tient (`EntiteBase` n'a pas d'`Equals`/`GetHashCode` propre,
+`RegistreEntitesSynchronisablesEf` renvoie toujours l'instance déjà suivie par EF), et que les
+nouveaux tests couvrent réellement le scénario de régression (pas seulement le correctif d'origine).
+Aucun blocage ; 4 points de durcissement optionnels relevés et appliqués avant fusion :
+1. `ReferenceEqualityComparer.Instance` explicite sur les deux `HashSet<EntiteBase>`
+   (`GenieSoftDbContext`, `GenieSoftLocalDbContext`, + le contexte de test), pour rester correct même
+   si `EntiteBase` gagnait un jour un `Equals` par Id.
+2. `MoteurSynchronisation.AppliquerReceptionAsync` : un `finally` englobant vide désormais
+   `EntitesSynchroniseesEnCours` même sur une `OperationCanceledException` levée avant tout
+   `SauvegarderReceptionAsync` (jusqu'ici sans effet observable en pratique — chaque cycle de
+   `ServiceSynchronisationArrierePlan` ouvre un contexte neuf — mais un vrai manque de robustesse si
+   un contexte venait un jour à être partagé plus longtemps).
+3. Le test `Handle_mode2_liste_chaque_entite_dans_EntitesSynchroniseesEnCours_pendant_son_enregistrement_puis_vide_lensemble`
+   vérifie maintenant l'IDENTITÉ de l'entité présente dans l'ensemble (le bon `Eleve`, par `Id`), pas
+   seulement `Count == 1`.
+4. Le test Postgres de l'audit (`Handle_push_creation_paiement_horodate_normalement_la_ligne_journal_audit_cree_en_effet_de_bord`)
+   vérifie désormais aussi que le `Paiement` de la même sauvegarde garde l'horodatage envoyé par le
+   client, pas seulement que le `JournalAudit` voisin est horodaté.
+
+Tests re-vérifiés après durcissement, aucune régression : `Persistence.Commun.Tests` 6/6,
+`Application.Tests` (Synchronisation) 36/36, `Infrastructure.Tests`
+(`PousserChangementsHandlerJournalisationTests`) 4/4, `Client.Data.Tests` (e2e Testcontainers) 41/41.
+
+**Ce qui reste à faire, hors périmètre de ce correctif** : les DEUX échéanciers déjà corrompus sur ce
+poste (et, très probablement, leur copie côté serveur — c'est le serveur qui avait posé l'horodatage
+fautif en premier) ne sont pas réparés automatiquement par ce correctif, qui empêche seulement la
+récurrence future. Une réparation ciblée (recalculer `MontantPaye`/`Solde` à partir de la vraie somme
+des `Paiement` existants, des deux côtés) reste à faire séparément, sur demande explicite — il s'agit
+de modifier des données réelles, pas seulement du code.
+
+## 84. Dashboard de contrôle séparé — monitoring + onboarding (2026-10-11)
+
+**Demande** : centraliser l'onboarding des nouveaux établissements clients (pas
+de création libre par les clients eux-mêmes) et pouvoir surveiller leur état de
+synchronisation + compter leurs élèves actifs pour la facturation, depuis un
+outil que seul l'opérateur du SaaS contrôle.
+
+**Exigence de sécurité non négociable posée par l'utilisateur** : « même si le
+dashboard est piraté, on ne doit pas pouvoir accéder à l'API ». Détail complet
+du raisonnement et des approches comparées : `docs/superpowers/specs/
+2026-10-11-dashboard-controle-design.md` (issu d'une session de brainstorming,
+chemin architectural).
+
+**Construit** :
+- `src/GenieSoft.Infrastructure/Persistence/Migrations/20261011172946_AjoutRoleEtVueDashboardLecture.cs` :
+  rôle Postgres `dashboard_lecture` (SELECT uniquement sur `etablissement`,
+  `appareil`, `journal_synchronisation`) + vue `dashboard_nombre_eleves`
+  (agrégats par établissement, jamais la table `eleve` elle-même).
+- `AmorcageController.cs` durci : limite de débit (`[EnableRateLimiting("amorcage")]`,
+  5 créations/10 min par défaut, configurable) + log d'alerte à chaque création
+  réussie — seule écriture que le dashboard est autorisé à atteindre.
+- Nouveau projet séparé `dashboard-controle/` (hors de `GenieSoft.slnx`,
+  hébergement différent prévu) : Razor Pages + authentification par cookie
+  (compte opérateur unique, séparé du système Utilisateur/JWT de GenieSoft),
+  lecture directe de Postgres via `dashboard_lecture` (jamais l'API), relais
+  serveur à serveur vers `/api/amorcage/etablissement` pour la seule création
+  d'établissement.
+
+**Tests** : `Infrastructure.Tests` (`DashboardLectureRoleTests`, vrai Postgres)
+3/3 — preuve concrète (pas supposée) que le rôle ne peut ni lire `eleve`
+directement (`PostgresException`, SQLSTATE 42501) ni écrire sur `etablissement`.
+`Api.Tests` (`AmorcageLimitationDebitTests`, fabrique/collection dédiées, sans
+impact sur les 25 appels d'amorçage déjà existants ailleurs dans la suite) 1/1.
+`DashboardControle.Web.Tests` (`ConnexionTests`, `ServiceLectureDashboardTests`
+contre un vrai schéma GenieSoft migré via le rôle restreint,
+`ServiceRelaisAmorcageTests` avec un `HttpMessageHandler` mocké) — aucune
+régression sur les suites existantes.
+
+**Ce qui reste à faire, hors périmètre de ce chantier** : total des
+paiements/revenus, accès des admins d'établissement au dashboard,
+suspension/réactivation d'un établissement, réplique Postgres dédiée, 2FA sur le
+compte opérateur (recommandée dans la spec, pas bloquante pour cette V1).
+
+**Guide de déploiement — étapes manuelles obligatoires avant mise en production
+(jamais automatisées, jamais commitées)**. Copie CANONIQUE de cette liste — la
+copie dans `COLLABORATEUR-DEMARRAGE.md` §7 (journal des commits) pointe ici en
+cas de divergence. Étendue le 2026-10-11 à la suite d'une revue finale de
+branche (6 "Important" + plusieurs "Mineur", après que les 6 tâches du plan
+aient chacune déjà passé leur propre revue scoped-tâche) :
+1. `ALTER ROLE dashboard_lecture WITH LOGIN PASSWORD '<secret réel>';`
+   directement sur la base de production. Le rôle est désormais créé en
+   **NOLOGIN, sans aucun mot de passe** par la migration elle-même (Fix D de la
+   revue finale, 2026-10-11) — avant ce correctif, un mot de passe placeholder
+   committé dans la migration restait valide par défaut tant que cette étape
+   n'était pas faite ; cette étape est donc maintenant **strictement
+   nécessaire**, pas juste recommandée, pour que le rôle puisse même se
+   connecter.
+2. Clé `X-Cle-Amorcage` dédiée au dashboard, DES DEUX CÔTÉS — pas un seul :
+   générer une clé DÉDIÉE (jamais réutiliser la clé de développement/tests) et
+   la configurer (a) côté dashboard : `ApiAmorcage:CleSecrete` ; (b) côté Api,
+   dans SON PROPRE environnement d'hébergement : `Amorcage:CleSecrete`. Les
+   deux valeurs doivent être identiques, et l'ancienne clé dev/curl-era doit
+   arrêter d'être valide en production.
+3. `ApiAmorcage:UrlBase` (dashboard) doit être en `https://` en production,
+   JAMAIS `http://` — la valeur de dev (`http://localhost:5139`) est réservée au
+   développement local uniquement ; envoyer `X-Cle-Amorcage` en clair sur un
+   vrai réseau la ferait fuiter.
+4. `ConnexionLectureBaseDeDonnees` (dashboard) doit utiliser `SSL Mode=Require`
+   en production (`VerifyFull` pour une garantie plus forte) — cette connexion
+   traverse des comptes/réseaux différents par conception, jamais en clair.
+5. Allowlist IP (défense en profondeur, déjà recommandée par la spec) : si
+   l'hébergement Postgres le permet, restreindre les IP autorisées à se
+   connecter en tant que `dashboard_lecture` au seul réseau d'hébergement du
+   dashboard.
+6. Configurer `ConnexionLectureBaseDeDonnees` (dashboard) avec les identifiants
+   `dashboard_lecture` réels (mot de passe posé à l'étape 1), et
+   `CompteAdmin:NomUtilisateur`/`CompteAdmin:MotDePasseHache` (généré via
+   `dotnet run --project dashboard-controle/DashboardControle.Web --
+   hacher-mot-de-passe <motdepasse>`) — toujours via variables d'environnement
+   de l'hébergement du dashboard, jamais dans un fichier commité.
+7. Ne JAMAIS lancer le dashboard avec `ASPNETCORE_ENVIRONMENT=Development` en
+   production — `appsettings.Development.json`, committé, contient un hash de
+   mot de passe opérateur de dev et une clé d'amorçage de dev fonctionnels ; le
+   mode Development ne doit jamais être actif hors développement local.
+8. Confirmer que la version de Postgres en production est 15 ou ultérieure avant
+   de s'appuyer sur les privilèges restreints de ce rôle — avant Postgres 15, le
+   pseudo-rôle `PUBLIC` (donc tout rôle, y compris `dashboard_lecture`) a par
+   défaut `CREATE` sur le schéma `public`. Les tests et le dev local de ce
+   projet utilisent déjà Postgres 16.
+9. Alerting — ce qui existe VRAIMENT aujourd'hui, pour ne pas se tromper : la
+   spec de conception (section « Durcissement du canal 2 ») demande un « log
+   structuré + notification, email par exemple » à chaque amorçage réussi. Seul
+   le log structuré (`LogWarning`, visible dans les logs de l'Api) a été
+   construit dans cette V1 — **aucun canal email/notification n'existe**. Ne pas
+   supposer qu'une alerte email est câblée ; travail explicitement différé à une
+   V1.1 future (pas oublié, juste pas fait).
+10. Limiteurs de débit (Api `amorcage` et dashboard `/Connexion`, ajoutés lors
+    de la revue finale de branche, 2026-10-11) partitionnés par
+    `HttpContext.Connection.RemoteIpAddress` : si l'un ou l'autre est un jour
+    déployé derrière un proxy inverse/équilibreur de charge (terminaison TLS),
+    cette adresse deviendra celle du proxy pour toutes les requêtes, et les
+    deux limiteurs redeviendront effectivement globaux (même défaut que celui
+    corrigé par le Fix B de la revue finale). Si un proxy inverse est introduit,
+    configurer `ForwardedHeadersOptions`/`UseForwardedHeaders()`
+    (`KnownProxies`/`KnownNetworks`) avant de faire confiance à cette
+    adresse — aucune topologie de proxy inverse n'est établie dans ce dépôt
+    aujourd'hui, donc pas bloquant pour l'instant, mais à vérifier au moment du
+    déploiement réel.
+
+## 85. Le client ne créait jamais d'appareil ni de journal de synchronisation côté serveur (2026-10-12)
+
+**Constat (découvert via le dashboard de contrôle, §84)** : un établissement créé puis synchronisé
+réellement (élève ajouté, visible côté serveur) n'affichait pourtant aucun appareil ni aucun
+historique de synchronisation dans le dashboard. Deux endpoints existaient déjà côté Api
+(`POST /api/appareils`, `POST /api/journaux-synchronisation/commencer|terminer|echouer`) mais rien
+dans le client desktop ne les appelait jamais — un écart entre une intention documentée dans le code
+(`IAppareilRepository`, commentaire de `GestionnaireAppareil.cs`) et ce qui était réellement implémenté.
+
+**Décision actée avec l'utilisateur** : réutiliser l'identifiant d'appareil déjà généré côté client
+(`GestionnaireAppareil`, déjà utilisé pour le push/pull et le tag des conflits) comme identifiant de
+l'`Appareil` côté serveur, plutôt que d'en laisser générer un second — un appareil physique garde ainsi
+une seule identité cohérente partout. Seul le rôle Administrateur a aujourd'hui le droit d'appeler ces
+deux endpoints (comme `synchronisation.pousser`/`tirer` déjà) ; décision explicite de **ne pas**
+élargir ces permissions aux autres rôles pour l'instant (portée volontairement réduite au compte
+Administrateur).
+
+**Construit** :
+- `Appareil` (domaine) : nouveau constructeur acceptant l'id fourni par le client.
+- `CreerAppareilCommand`/`Handler`/`Validator` : idempotent (le client appelle cet endpoint à chaque
+  cycle de sync, pas seulement une fois — un second appel avec le même id ne duplique jamais la ligne).
+- `MoteurSynchronisation.SynchroniserAsync` (client) encadre le push/pull existant par
+  l'enregistrement de l'appareil + l'ouverture/fermeture d'un journal de synchronisation — toujours
+  **best-effort** : un échec de ce bookkeeping (403 si le compte n'est pas Administrateur, serveur de
+  bookkeeping indisponible...) ne doit jamais empêcher le push/pull réel.
+
+**Tests** : nouveaux tests Domain/Application (id fourni, idempotence) ; 3 nouveaux tests avec faux
+serveur côté client (succès, échec avec journal marqué échoué + exception d'origine préservée,
+bookkeeping intégralement en échec sans impact sur la synchro réelle) ; 1 test de bout en bout contre
+un vrai Postgres/Api prouvant qu'un vrai cycle crée réellement l'appareil et un journal "Terminee"
+côté serveur. 193/193 sur `GenieSoft.Client.Data.Tests` (189 existants + 4 nouveaux), aucune régression.
+
+**Hors périmètre, différé sur demande explicite** : élargir `appareil.creer`/
+`journal_synchronisation.commencer`/`terminer` (et `synchronisation.pousser`/`tirer`, déjà limité au
+seul rôle Administrateur avant ce lot) aux autres rôles système (Enseignant, Secrétariat, Comptable,
+Vie scolaire) — pour l'instant, seuls les appareils où un compte Administrateur s'est connecté
+apparaîtront dans le dashboard.
+
+## 86. Activer "Professionnel"/un cycle ne faisait jamais réapparaître le module correspondant (2026-10-12)
+
+**Signalé par l'utilisateur** : après avoir coché "Professionnel" dans Paramètres puis navigué vers un
+autre écran, "Stages" ne réapparaissait jamais dans le menu — alors que la case restait cochée à
+l'écran.
+
+**Cause réelle** (confirmée par lecture de code, pas supposée) : `CheckBox IsChecked="{Binding X}"` est
+TwoWay par défaut sous Avalonia. `ToggleButton.OnClick()` pose la propriété liée (`TypeProfessionnelActif`,
+`CyclePrescolaireActif`, etc.) à `true` **avant** d'exécuter le `Command` lié. Or
+`ActiverTypeEnseignementAsync`/`ActiverCycleAsync` (`ParametresGeneralViewModel.cs`) commencent par une
+garde `if (déjà actif) return;` — qui voit donc un état déjà "actif" dès le premier clic et retourne
+immédiatement, sans jamais appeler le repository. Aucune exception, aucun message d'erreur : la case
+reste visuellement cochée, rien n'est enregistré. Les 6 cases du même bloc (4 cycles + 2 types
+d'enseignement) partagent exactement ce patron, donc le même bug.
+
+**Pourquoi les tests existants ne l'ont pas détecté** : ils appellent les commandes directement
+(`vm.ActiverTypeGeneralCommand.ExecuteAsync(null)`) sans jamais passer par la vue/le binding réel — ils
+ne peuvent donc pas reproduire l'ordre réel (binding avant commande) ni révéler ce bug.
+
+**Correctif** (`ParametresView.axaml`, commit `6b52a6c`, **zone ViewModels/Views/Controls touchée sur
+demande explicite de l'utilisateur**, exception ponctuelle documentée dans
+`COLLABORATEUR-DEMARRAGE.md` §3) : les 6 `IsChecked` passent en `Mode=OneWay`. Ces propriétés ne
+doivent être posées à `true` QUE par le ViewModel lui-même, après confirmation réelle de l'activation —
+exactement l'intention déjà exprimée par le code et les commentaires existants ("une fois activé, un
+type/cycle ne peut plus être désactivé"), simplement contournée par le mode de binding par défaut.
+Aucune ligne de ViewModel modifiée ; les 2 tests existants qui vérifient qu'un second appel après
+activation confirmée reste un no-op silencieux restent valides tels quels.
+
+**Limite assumée** : aucun test automatisé ne peut exercer ce correctif (il vit entièrement dans le
+mode du binding XAML, hors de portée du style de test ViewModel-only de ce projet) ; pas vérifié
+visuellement (pas d'affichage disponible dans l'environnement où ce correctif a été écrit) — à
+confirmer en cliquant réellement la case sur un poste réel.
+
+## 87. Création à la volée d'un type de frais/d'une période dans Paramètres > Frais de scolarité (2026-10-12)
+
+**Demande utilisateur** : l'onglet Paramètres > Frais de scolarité ne permettait que de piocher un
+type de frais/une période déjà existants pour créer une grille tarifaire — jamais d'en créer un
+nouveau sur cet écran (il fallait passer par la modale "Assigner des frais", Finances). Ajouté
+(commit `d52b7c5`, **zone ViewModels/Views/Controls touchée sur demande explicite**, même
+autorisation que §86) : un champ + bouton "Ajouter" sous chacun des deux sélecteurs, dans
+`ParametresFraisViewModel.cs`/`ParametresView.axaml`, répliquant le patron déjà éprouvé
+d'`AssignerFraisViewModel` (validation nom vide/doublon insensible à la casse, dérivation de code
+technique pour les périodes) — dupliqué volontairement, pas de ViewModel partagé entre les deux
+écrans. Pas de bouton "Archiver" ici, déjà possible via Finances. 6 nouveaux tests, 10/10 sur
+`ParametresFraisViewModelTests`.
+
+**Découverte collatérale, SANS RAPPORT avec ce correctif ni avec aucun travail de cette session**
+(confirmé en isolant les tests ET en les rejouant sur `main` sans aucune modification en cours, via
+`git stash` — échouent de façon identique dans les deux cas) : 3 tests pré-existants échouent déjà
+sur `main`, en plus du bug `GalerieTokensTests` déjà connu (§ précédentes de ce journal) :
+- `ElevesListeViewModelOperationsTests.ImporterOuvreLaModaleEtRechargeLaListeApresUnImportReussi` /
+  `ImporterNeRechargePasSiAucuneLigneNAEteImportee` : `SQLite Error 1: 'no such column: c.salle'`
+  dans `LocalClasseRepository.ObtenirToutesAsync` — le schéma SQLite local des migrations semble en
+  retard sur le modèle EF actuel de `Classe` (colonne `Salle` ajoutée au modèle sans migration locale
+  correspondante, à vérifier).
+- `ServiceStatutsEnseignantsLocalTests.CreerStatutEnseignantAsync_refuse_un_code_deja_utilise_par_le_meme_etablissement` :
+  `Assert.Throws<DbUpdateException>` — aucune exception levée, la contrainte d'unicité locale
+  attendue ne semble plus se déclencher.
+
+Non investigué plus avant (hors périmètre de cette session) — à signaler au collègue, probablement
+lié aux migrations locales SQLite (`MigrationsLocalesTests.cs`/`MigrationsLocales.Appliquer`).
+
+## 88. Root cause des 2 bugs §87 + correctif : 4 étapes manquantes dans MigrationsLocales (2026-10-12)
+
+**Demande utilisateur** : "creuse loin pour qu'on voit" sur les 2 bugs pré-existants découverts en
+§87, puis "va jusqu'a ecrire les deux etapes" une fois la cause confirmée.
+
+**Cause racine (confirmée, pas seulement supposée)** : `MigrationsLocales.cs` (le pont de rattrapage
+manuel utilisé tant que le client ouvrait une base via `EnsureCreated()`, avant le passage aux
+vraies migrations EF le 2026-10-02) n'a jamais reçu d'étape pour deux évolutions du modèle EF
+partagé, pourtant datées d'AVANT ce passage :
+- `Classe.Salle` (colonne `salle`), ajoutée le 2026-09-20 (commit `84c5f9b`).
+- L'index unique `(etablissement_id, code)` sur `StatutEnseignant`, ajouté le 2026-10-04 (commit
+  `546103b`, remplace un ancien index simple sur `etablissement_id`).
+
+Comme les deux sont nées directement dans l'`InitialCreate` du client (généré le 2026-10-04) plutôt
+que dans une migration postérieure, `MarquerInitialCreateCommeDejaAppliquee`
+(`GenieSoftLocalDbContext.cs`) masque le trou pour toute base locale antérieure à cette date : elle
+marque `InitialCreate` "déjà appliquée" sans rejouer son DDL, en confiant à ce pont la charge de
+l'avoir déjà posé — ce qu'il ne faisait pas pour `classe`/`statut_enseignant`. Exactement le même
+mécanisme qu'Etape8 (`statut_eleve`/`eleve`, déjà corrigé) et qu'Etape9/10 (tables Finances/RBAC,
+déjà corrigées) — jamais fait pour ces deux-là.
+
+**Balayage de la même classe de bug** (consigne "sweep project after bug fix") sur toutes les
+migrations serveur antérieures à l'`InitialCreate` client (20261004112728) qui modifient une table
+déjà ancienne côté client (et non une table toute nouvelle, déjà couverte par
+`CreerTableSiAbsente`) : 2 trous supplémentaires trouvés, **dans la même migration serveur** que
+l'index `StatutEnseignant` (`546103b`,
+`AjoutEmailEnseignantEnseignantMatiereEtIndexStatutEnseignant`) :
+- `Enseignant.Email` (colonne `email`) — `enseignant` est une table cliente ancienne (DbSet présent
+  depuis le 2026-09-16, commit `87ce4dd`), même trou que `classe`/`salle`.
+- La table `EnseignantMatiere` (`enseignant_matiere`) — entièrement nouvelle, jamais créée par ce
+  pont (seulement par le `Up()` d'`InitialCreate`), même trou qu'Etape9/10.
+
+**Correctif** (`MigrationsLocales.cs`, 4 nouvelles étapes 11-14, même fichier/mécanisme que les
+étapes 1-10 déjà en place, aucune autre zone touchée) :
+- Etape11 : `classe.salle` (`AjouterColonneSiAbsente`, gardée par existence de la table comme Etape2).
+- Etape12 : index unique `statut_enseignant` (`DROP INDEX` ancien + `CREATE UNIQUE INDEX`, try/catch
+  de tolérance aux doublons préexistants — même patron qu'Etape8).
+- Etape13 : `enseignant.email` (même patron qu'Etape11).
+- Etape14 : table `enseignant_matiere` (`CreerTableSiAbsente` — même patron qu'Etape7).
+
+8 nouveaux tests dans `MigrationsLocalesTests.cs` (4 scénarios : base ancienne sans `salle`/avec
+ancien index simple sur `statut_enseignant` ; base ancienne avec doublons `statut_enseignant` ;
+base ancienne sans `email`/sans la table `enseignant_matiere` ; base sans la table
+`enseignant_matiere` seule, via le patron drop-table-puis-reculer-la-version déjà utilisé pour les
+étapes 3/4/5/6/7/9/10) — 24/24 sur `MigrationsLocalesTests`.
+
+**Vérification des 2 tests qui échouaient en §87** : toujours en échec après le correctif seul, car
+les fichiers `geniesoft-local.db` partagés dans `GenieSoft.Client.Tests/bin/Debug/net10.0/` et
+`GenieSoft.Client.Data.Tests/bin/Debug/net10.0/` avaient déjà été "adoptés" par un run de test
+antérieur (ils possèdent déjà `__EFMigrationsHistory`), ce qui fait que
+`MigrationsLocales.Appliquer()` ne s'exécute plus JAMAIS sur eux (`MigrerOuCreer` ne l'appelle que
+si cette table est absente) — le correctif est correct mais ne peut rien faire sur un fichier déjà
+figé dans cet état. Après suppression de ces 2 fichiers de build jetables (+ leur clé de
+chiffrement et `cles-protection/`, régénérés automatiquement au prochain run, aucune donnée réelle
+perdue), les 4 tests d'intégration (`ElevesListeViewModelOperationsTests` × 2 +
+`ServiceStatutsEnseignantsLocalTests`) passent. Le fichier équivalent de
+`GenieSoft.Client.Desktop/bin/Debug/net10.0/` (base de développement manuelle, peut contenir des
+données saisies à la main) n'a volontairement pas été touché.
+
+**Limite assumée** : ce correctif couvre les 4 trous confirmés par cette investigation (dans la
+fenêtre "entre la création de ce pont et le 2026-10-04"), pas un audit exhaustif de toutes les
+migrations serveur antérieures à cette date sur toutes les ~30 tables client — ce serait une tâche
+d'audit dédiée séparée (comme celles déjà menées pour Etape9/10), pas demandée ici.
+
+## 89. Un élève pouvait recevoir plusieurs échéanciers pour le même type de frais × période, dépassant la grille (2026-10-12)
+
+**Demande utilisateur** : "j'ai vue qu'on pouvait assigner paiement pour un eleve plusieur fois
+jusqu'a depasser la grille tarificataire de la periode."
+
+**Cause racine** : rien n'empêchait de créer un 2e échéancier pour le même élève × type de frais ×
+période, ni côté serveur (`CreerEcheancierHandler`, aucune vérification) ni côté client
+(`AssignerFraisViewModel` n'avertit que sur le montant SAISI vs la grille, jamais sur le cumul des
+échéanciers déjà existants pour cette combinaison) — chaque échéancier restait ensuite payable
+indépendamment jusqu'à son propre solde. Le surpaiement PAR échéancier était déjà bloqué
+(`Echeancier.AppliquerPaiement`), mais pas le cumul PAR période.
+
+**Décision produit** (demandée explicitement) : un seul échéancier actif par élève × type × période ;
+pour corriger un échéancier mal saisi, le modifier plutôt qu'en créer un second — mais seulement
+tant qu'aucun paiement n'a été enregistré sur lui, même partiel ("normalement il faut qu'on puisse
+modifier l'échéancier si un paiement n'a pas été effectué même une seule fois"). Vérifié avant
+d'implémenter : `PeriodeFrais` n'a aucune notion d'année scolaire — une nouvelle période est créée
+chaque année (confirmé par l'utilisateur), donc bloquer le doublon par
+(établissement, élève, type, période) ne casse pas la reconduction d'une période l'année suivante.
+
+**Correctif, par couche** :
+- **Domain** (`Echeancier.cs`) : nouvelle méthode `Modifier(montantTotal, echeance, montantReduction,
+  motifReduction, maintenant)` — refuse dès que `MontantPaye > 0`, sinon revalide les mêmes bornes
+  que le constructeur et recalcule `Solde`/`Statut`.
+- **Application** : `CreerEcheancierHandler` refuse désormais un 2e échéancier pour la même
+  combinaison (`ErreurValidationException`, message orientant vers "Modifier"). Nouveau
+  `ModifierEcheancierCommand`/`Validator`/`Handler` (`Echeanciers/Commands/ModifierEcheancier/`,
+  même patron que `ModifierEleve`).
+- **Api** : `PUT /api/echeanciers/{id}` (`EcheanciersController.Modifier`), nouvelle permission
+  `echeancier.modifier` (migration `AjoutPermissionModifierEcheancier`, générée via
+  `dotnet ef migrations add` — attribuée à Administrateur et Comptable, les deux seuls rôles ayant
+  déjà `echeancier.creer`).
+- **Client** (`IEcheancierRepository`/`ServiceEcheanciers`/`ServiceEcheanciersLocal`) :
+  `ModifierEcheancierAsync` ajouté aux deux implémentations (HTTP + locale SQLite, la vraie
+  implémentation utilisée — voir l'enregistrement DI). `ServiceEcheanciersLocal.CreerEcheancierAsync`
+  reçoit le même garde-fou de doublon que le handler serveur (miroir hors-ligne, même raisonnement
+  que l'archivage de type/période déjà présent dans cette méthode).
+- **Client, zone ViewModels/Views touchée sur demande explicite** ("wi sa me va ; et touche la
+  zone") : "Modifier" ajouté à `EnregistrerPaiementViewModel`/`EnregistrerPaiementView` (bouton à
+  côté du sélecteur d'échéancier, visible seulement si `MontantPaye == 0`) — **INLINE, pas une
+  deuxième modale** : une première version ouvrait une sous-modale via `ServiceModal.Instance.
+  OuvrirAsync`, qui aurait levé `InvalidOperationException` ("Une modal est déjà active") puisque
+  cette modale EST déjà la modale active — exactement le piège déjà documenté et corrigé pour la
+  confirmation d'archivage de mode de paiement (même fichier). Corrigé avant tout test manuel, en
+  repérant le même commentaire déjà présent dans ce fichier.
+
+**Tests** : 3 nouveaux (Domain, `EcheancierTests.cs`) pour `Modifier` (succès, refus si déjà payé
+même partiellement, mêmes bornes que le constructeur) ; 3 nouveaux (Application,
+`ModifierEcheancierHandlerTests.cs`) ; 2 nouveaux dans `CreerEcheancierHandlerTests.cs` (doublon
+refusé, période différente autorisée) ; 7 nouveaux dans `EnregistrerPaiementViewModelTests.cs`
+(visibilité/exécutabilité de "Modifier", pré-remplissage, succès avec rafraîchissement de la
+sélection, validation, `DomainException`, annulation). Les 6 autres fakes `IEcheancierRepository`
+du dossier de tests (ailleurs dans le client) ont dû recevoir la nouvelle méthode d'interface pour
+rester compilables — aucun comportement testé n'y change.
+
+## 90. Migration EF manquante côté client pour `echeancier.modifier` (2026-10-12)
+
+**Symptôme signalé immédiatement après §89** : `dotnet run --project src/GenieSoft.Client/
+GenieSoft.Client.Desktop` plante au lancement — `InvalidOperationException:
+PendingModelChangesWarning`, "The model for context 'GenieSoftLocalDbContext' has pending
+changes."
+
+**Cause** : `GenieSoft.Client.Data` a son propre historique de migrations EF, séparé de celui du
+serveur (`GenieSoft.Infrastructure`), bien que les deux partagent le même modèle via
+`PermissionConfiguration`/`RolePermissionConfiguration` (`GenieSoft.Persistence.Commun`). §89 n'a
+généré la migration `AjoutPermissionModifierEcheancier` que côté serveur
+(`dotnet ef migrations add --project src/GenieSoft.Infrastructure`) — oubliée côté client, dont le
+modèle local (SQLite) portait donc des changements jamais figés dans une migration.
+
+**Correctif** : même commande côté client —
+```
+dotnet ef migrations add AjoutPermissionModifierEcheancier --project src/GenieSoft.Client/GenieSoft.Client.Data
+```
+Migration générée identique à celle du serveur (même permission, mêmes attributions Administrateur/
+Comptable). 4 assertions dans `GenieSoftLocalDbContextMigrationTests.cs` comptaient le nombre total
+de migrations appliquées en dur (`10`) — mises à jour à `11`, commentaire explicatif complété.
+7/7 sur `GenieSoftLocalDbContextMigrationTests` (inclut le test de concurrence, ~17 min).
+
+**À retenir pour la suite** : toute migration touchant une classe de configuration partagée
+(`GenieSoft.Persistence.Commun/Configurations/*`) doit être générée **deux fois** —
+`--project src/GenieSoft.Infrastructure` ET `--project src/GenieSoft.Client/GenieSoft.Client.Data`
+— sans quoi le client plante au lancement avec `PendingModelChangesWarning`. Aucun test n'aurait
+attrapé cet oubli avant un vrai lancement manuel (`dotnet run`) : pas de test qui vérifie l'absence
+de changements de modèle en attente sur `GenieSoftLocalDbContext` — amélioration possible, pas
+faite ici (hors périmètre de ce correctif ponctuel).
+
+## 91. Audit équipe pluridisciplinaire — Recherche de sidebar (2026-10-08, renuméroté §82 → §91 à la fusion du 2026-10-14)
 
 **Demande** : même audit équipe pluridisciplinaire que les chantiers précédents, appliqué cette fois
 à la barre de recherche de la sidebar (bouton "Rechercher… ⌘K") — citer tout ce qui n'est pas
@@ -6832,3 +7387,131 @@ Client.Desktop) : 0 erreur, 0 avertissement. Suite ciblée 15/15 verte. Suite co
 LaGalerieMontreChaqueDimensionDeDimensionsAxaml`, déjà documenté au §70) — 872 + les 15 nouveaux
 tests, aucune régression.
 
+**Complément du 2026-10-14 — signalement « la fermeture de la barre de recherche ne fonctionne
+pas » (non documenté lors de la rédaction initiale de cette section)** : le signalement a été traité
+après l'écriture ci-dessus mais n'avait pas été consigné ici ; c'est corrigé maintenant.
+- *Diagnostic* : deux causes possibles ont été distinguées plutôt que supposées. (1) Le câblage
+  clavier d'Échap (bouton invisible `IsCancel` → `AnnulerCommand` → `Fermer(null)`) : vérifié par un
+  vrai test clavier Avalonia headless, `RecherchePaletteViewEscapeTests.
+  Echap_ferme_reellement_la_palette_via_le_clavier` — **il passe** (1/1 sur le code fusionné du
+  2026-10-14), donc Échap lui-même est correct. (2) Re-déclencher le geste d'ouverture (re-cliquer le
+  bouton de la sidebar, ré-appuyer Ctrl/Cmd+K) pendant que la palette est déjà ouverte levait
+  `InvalidOperationException` (une seule modal active à la fois), attrapée en silence : le geste
+  « ne faisait rien » au lieu de fermer, perçu comme une fermeture défaillante.
+- *Correctif* : `MainViewModel.OuvrirRechercheAsync` referme la palette (`AnnulerCommand`) si elle est
+  déjà la modal active, au lieu d'échouer silencieusement — le bouton et le raccourci deviennent une
+  vraie bascule ouvrir/fermer, comme n'importe quel menu de la sidebar.
+- *Limites assumées* : aucun test automatisé ne couvre la bascule elle-même (`MainViewModel` est
+  trop couplé à `ServiceModal`/au conteneur DI pour un test unitaire simple) ; **non vérifié
+  visuellement**, à confirmer en cliquant/en appuyant sur Ctrl+K deux fois sur un poste réel. La
+  formulation exacte du symptôme observé par l'utilisateur n'a pas été conservée : si la fermeture
+  échoue encore après ce correctif, c'est qu'une troisième cause existe, à rechercher dans ce cas.
+- *Fichiers* : `ViewModels/MainViewModel.cs`, `Tests/RecherchePaletteViewEscapeTests.cs` (nouveau).
+
+## 92. Fusion des 92 commits de Sidikou (10–13 octobre) dans `integration/fusion-2026-09-22`, puis publication (2026-10-14)
+
+**Demande** : commiter et pousser tout le travail en cours sur `integration/fusion-2026-09-22`, après
+avoir vérifié tout ce que Sidikou avait poussé et l'avoir comparé à notre état, pour éviter tout
+problème.
+
+**Constat (mesuré)** : après `git fetch`, notre branche locale avait **0 commit en avance et 92 en
+retard** sur `origin/integration/fusion-2026-09-22` — tous les commits locaux étaient déjà publiés,
+seul le travail non commité (§91) était en jeu. Les 92 commits sont tous de Sidikou (10 → 13 octobre),
+156 fichiers, ~89 900 lignes ajoutées (dont l'essentiel : le nouveau projet `dashboard-controle/`, des
+specs/plans et des tests). Aucune autre branche distante n'a de travail de lui absent de celle-ci
+(`origin/main` est contenue dans `origin/integration/fusion-2026-09-22`, qui n'a que 2 commits de fusion
+de plus).
+
+**Ce que Sidikou a livré** (détail dans ses propres §82 à §90 plus bas, et dans
+`COLLABORATEUR-DEMARRAGE.md` §7) :
+- §82 session expirée mal diagnostiquée comme panne réseau (+ bouton « Se reconnecter ») ; §83 perte
+  silencieuse d'un paiement après synchro (`HorodatageChampsInterceptor`) ; §84 dashboard de contrôle
+  séparé (monitoring + onboarding, rôle Postgres `dashboard_lecture`) ; §85 le client enregistre son
+  appareil et journalise chaque cycle de synchro ; §86 cases Cycles/Types d'enseignement qui
+  n'enregistraient jamais ; §87 création à la volée d'un type de frais/période ; §88 4 étapes manquantes
+  dans `MigrationsLocales` ; §89 un seul échéancier par élève × type × période (+ « Modifier ») ;
+  §90 migration EF client manquante pour `echeancier.modifier`.
+- **Licence d'appareil (anti-copie) — aucune section de RAPPORT.md ne la décrit**, seulement une spec
+  (`docs/superpowers/specs/2026-10-12-licence-appareil-design.md`), un plan et `COLLABORATEUR-DEMARRAGE.md` :
+  empreinte matérielle, statut `EnAttente`/`Autorise`/`Refuse`, délai de grâce de 72 h, tolérance
+  hors ligne de 14 jours, validation/refus par l'opérateur depuis le dashboard, écran « Poste bloqué »
+  (`MainViewModel`, `ConnexionViewModel`), endpoint `POST /api/appareils/licence`. Nouvelle règle :
+  la table `appareil` est entièrement refusée en `POST /api/sync/push` (commit `322a9f7`).
+- Côté UI, Sidikou a aussi masqué « Stages » si « Professionnel » n'est pas actif (`AppShell`), et
+  touché `Finances*`, `AssignerFrais*`, `EnregistrerPaiement*`, `ParametresFrais*`, `ParametresView` (sur
+  demande explicite de l'utilisateur, exceptions documentées dans `COLLABORATEUR-DEMARRAGE.md` §3).
+
+**Recoupement avec notre travail non commité (§91)** : 4 de nos fichiers étaient aussi modifiés côté
+Sidikou — `RAPPORT.md`, `AppShell.cs`, `AppShell.axaml`, `MainViewModel.cs`. Simulation préalable de la
+fusion (`git merge-tree`, sans toucher l'arbre) : **un seul vrai conflit, `RAPPORT.md`**. Les trois
+fichiers de code se fusionnent automatiquement et la compilation confirme qu'ils sont compatibles
+(`MainViewModel.Ecrans` est devenu un champ assigné au constructeur côté Sidikou, notre ajout de la
+commande de recherche n'y touche pas).
+
+**Décisions** :
+- **Fusion (`git merge --no-ff`), pas de rebase** : la branche est partagée et déjà publiée, on ne
+  réécrit pas son historique. Notre travail a d'abord été commité seul (`678006d`), puis la branche de
+  Sidikou fusionnée par-dessus, donc le push final est un simple avance-rapide, sans `--force`.
+- **Conflit `RAPPORT.md`** : collision de numérotation (nos deux côtés avaient ajouté un « §82 »).
+  La version de Sidikou (§82 à §90) est conservée à l'identique ; notre section de recherche est
+  **renumérotée §91** (aucune réécriture de son historique, conformément au §0). Les 11 renvois
+  « RAPPORT.md §82 » écrits dans nos commentaires de code (`AppShell.cs`, `MainViewModel.cs`,
+  `MainWindow.axaml`, `RecherchePalette*`, `AppShell*.axaml`) ont été corrigés en §91 ; ceux de
+  `COLLABORATEUR-DEMARRAGE.md` désignent le §82 de Sidikou et n'ont pas été touchés.
+- **`.backups/` volontairement non commité** : dump Postgres de 1,1 Mo (`geniesoft_dev_avant_fusion_statuts_*.dump`),
+  donnée de base de développement qui n'a pas sa place sur GitHub.
+
+**Erreurs et pièges rencontrés pendant la vérification** :
+1. *Collision de numérotation de RAPPORT.md* — voir ci-dessus, résolue.
+2. *Faux positifs de test : les projets `tests/*` ne sont pas dans `GenieSoft.slnx`.* Seuls `Client.Tests`
+   et `Client.Desktop` y figurent : `dotnet build GenieSoft.slnx` ne recompile donc PAS
+   `Domain.Tests`/`Application.Tests`/`Persistence.Commun.Tests`/`Infrastructure.Tests`/`Api.Tests`.
+   Un premier passage `--no-build` a affiché 660/424/3 tests verts sur des DLL du 7–8 octobre — des
+   chiffres **sans valeur** pour le code fusionné (détecté parce que `Persistence.Commun.Tests` donnait 3
+   tests là où Sidikou en annonce 6). Résultats ci-dessous obtenus après recompilation explicite.
+3. *`ConnexionViewModelTests.Au_demarrage_une_session_persistee_valide_est_restauree_silencieusement`
+   échouait de façon reproductible (3/3 isolé)*. Diagnostic : pas une régression de logique — la
+   restauration de session passe depuis la licence d'appareil par `VerifierLicenceAppareilAsync`
+   (ouverture d'un contexte SQLite neuf en `EnsureCreated`, empreinte matérielle), ce qui dépasse à froid
+   le plafond de 1 s (100 × 10 ms) de l'aide de test `AttendreAsync`. Preuve : avec un plafond de 10 s le
+   test passe. Correctif (test de Sidikou, modification minimale et documentée dans le fichier) : plafond
+   relevé à 10 s ; la boucle sort dès que la condition est vraie, aucun test qui passe n'est ralenti
+   (tous les usages attendent une condition positive). Hors de ce poste (disque plus rapide) l'échec
+   ne se produisait probablement pas.
+4. *`Client.Data.Tests` — `SynchronisationBoutEnBoutTests.Un_appareil_cree_hors_ligne_arrive_sur_un_2e_appareil_apres_synchro`
+   échoue (`EnvoyesAvecSucces` attendu 1, obtenu 0), reproductible, **déjà présent sur le dernier commit de
+   Sidikou** (le backend et `Client.Data` sont identiques octet pour octet à sa branche : différence vide).
+   Cause : le commit `322a9f7` (13 octobre) refuse désormais toute poussée sur la table `appareil`
+   (`DomainException`, décision de sécurité délibérée — un établissement ne doit pas pouvoir forger sa
+   propre licence) alors que ce test, écrit le 29 septembre, utilisait justement un `Appareil` comme
+   exemple d'entité générique à synchroniser. Ce n'est pas un bug produit mais un test devenu périmé. **Non
+   corrigé ici** : le réécrire (changer d'entité d'exemple, ou l'inverser pour affirmer le refus) est un
+   choix qui revient à Sidikou, propriétaire du code de synchro ; signalé.
+
+**Vérifications effectuées sur le résultat de la fusion (2026-10-14)** :
+- Compilation de `GenieSoft.slnx` : 0 erreur, 39 avertissements (non analysés un par un ; le §91
+  annonçait 0 avertissement mais seulement sur Client + Client.Desktop).
+- `Client.Tests` complet : **909 réussis, 1 ignoré, 1 échec** — `GalerieTokensTests.
+  LaGalerieMontreChaqueDimensionDeDimensionsAxaml`, déjà documenté (§70) et sans rapport. Avant le
+  correctif du point 3 : 3 échecs, dont `PerformanceListeTests` (sonde de performance sensible à la charge
+  machine, documentée depuis le §39.17) qui a repassé au vert à la relance.
+- Tests ciblés palette/AppShell/MainViewModel/Connexion : 48/48, dont le test clavier Échap.
+- `Domain.Tests` 686/686 ; `Application.Tests` 454/454 ; `Persistence.Commun.Tests` 6/6 ;
+  `Infrastructure.Tests` 55/55 (vrai Postgres, Testcontainers) ; `Api.Tests` 82/82 ;
+  `Client.Data.Tests` 207/208 (l'échec du point 4), **hors** `Appels_concurrents_sur_base_ancienne_…`
+  (~17 min, déjà documenté comme non rejoué à chaque chantier ; non exécuté ici).
+- Migrations appariées serveur/client pour les trois dernières (`AjoutPermissionModifierEcheancier`,
+  `AjoutLicenceAppareil`, `AjoutEmpreinteSecondaireAppareil`) — la règle du §90 est respectée ; seule
+  `AjoutRoleEtVueDashboardLecture` est serveur seul, normal (rôle/vue Postgres, hors modèle partagé).
+- Production (Render) : `GET /api/appareils/licence` répond 405 (la route existe) contre 404 pour une
+  route inexistante prise comme témoin — l'API déployée connaît donc déjà la licence.
+
+**Point d'attention d'exploitation** : `ConnexionViewModel.VerifierLicenceAppareilAsync` traite toute
+réponse non réussie de l'API (y compris un 404 d'API pas encore redéployée) comme « hors ligne » ; sans
+confirmation `Autorise` antérieure, le poste est alors **bloqué** avec le message « Reconnectez ce poste à
+internet » — trompeur si la cause est un serveur en retard de version. Pas un défaut ici (l'API de production
+a bien la route), mais à garder en tête à chaque déploiement : API et client doivent évoluer ensemble.
+
+**Statut** : fusion terminée localement et vérifiée ; publication sur `origin` voir ci-dessous ; reste à
+traiter par Sidikou : le test périmé du point 4. Reste côté utilisateur : vérification visuelle de la
+bascule de la palette de recherche (§91, complément).

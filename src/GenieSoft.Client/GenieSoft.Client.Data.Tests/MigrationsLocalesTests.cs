@@ -673,4 +673,149 @@ public class MigrationsLocalesTests
         }
         finally { Nettoyer(chemin); }
     }
+
+    private const string TableClasseAncienneSansSalle = """
+        CREATE TABLE "classe" (
+            "classe_id" TEXT NOT NULL PRIMARY KEY,
+            "etablissement_id" TEXT NOT NULL,
+            "nom" TEXT NOT NULL
+        );
+        """;
+
+    private const string TableStatutEnseignantAncienneAvecIndexSimple = """
+        CREATE TABLE "statut_enseignant" (
+            "statut_enseignant_id" TEXT NOT NULL PRIMARY KEY,
+            "code" TEXT NOT NULL,
+            "libelle" TEXT NOT NULL,
+            "systeme" INTEGER NOT NULL,
+            "etablissement_id" TEXT NULL
+        );
+        CREATE INDEX "IX_statut_enseignant_etablissement_id" ON "statut_enseignant" ("etablissement_id");
+        """;
+
+    /// <summary>
+    /// Trouvé le 2026-10-12 ("creuse loin pour qu'on voit") : une base locale créée avant que
+    /// Classe.Salle (2026-09-20) et l'index unique de StatutEnseignant (2026-10-04) n'existent
+    /// dans le modèle n'a ni l'une ni l'autre — EnsureCreated() ne modifie jamais un fichier
+    /// existant. Sans les étapes 11 et 12, toute requête EF sur "classe" (qui projette
+    /// systématiquement Salle) échouait avec "no such column: c.salle", et un second statut
+    /// enseignant avec le même (etablissement_id, code) était accepté sans erreur.
+    /// </summary>
+    [Fact]
+    public void Base_ancienne_recoit_la_colonne_salle_et_lindex_unique_statut_enseignant()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            CreerBaseAncienne(chemin);
+            ExecuterBrut(chemin, TableClasseAncienneSansSalle);
+            ExecuterBrut(chemin, TableStatutEnseignantAncienneAvecIndexSimple);
+            ExecuterBrut(chemin, "PRAGMA user_version = 10");
+
+            AppliquerSurFichier(chemin);
+
+            Assert.Equal(1, CompterColonne(chemin, "classe", "salle"));
+            Assert.Equal(0, Scalaire<int>(chemin,
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'IX_statut_enseignant_etablissement_id'"));
+            Assert.Equal(1, Scalaire<int>(chemin,
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'IX_statut_enseignant_etablissement_id_code'"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>
+    /// Même raisonnement de tolérance qu'Etape8 (Base_ancienne_avec_doublons_statut_eleve...) :
+    /// une base locale peut déjà porter, depuis avant ce correctif, deux statuts enseignants
+    /// (etablissement_id, code) en double. La création de l'index unique échoue alors (contrainte
+    /// violée dès la création) ; ce doit rester tolérable — la colonne salle de classe est tout de
+    /// même ajoutée et l'application démarre normalement plutôt que de planter à chaque ouverture.
+    /// </summary>
+    [Fact]
+    public void Base_ancienne_avec_doublons_statut_enseignant_ne_leve_pas_et_recoit_la_colonne_salle()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            CreerBaseAncienne(chemin);
+            ExecuterBrut(chemin, TableClasseAncienneSansSalle);
+            ExecuterBrut(chemin, TableStatutEnseignantAncienneAvecIndexSimple);
+            ExecuterBrut(chemin, """
+                INSERT INTO "statut_enseignant" VALUES ('88888888-8888-8888-8888-888888888888','PERMANENT','Permanent',0,'99999999-9999-9999-9999-999999999999');
+                INSERT INTO "statut_enseignant" VALUES ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','PERMANENT','Permanent (doublon)',0,'99999999-9999-9999-9999-999999999999');
+                """);
+            ExecuterBrut(chemin, "PRAGMA user_version = 10");
+
+            var ex = Record.Exception(() => AppliquerSurFichier(chemin));
+
+            Assert.Null(ex);
+            Assert.Equal(1, CompterColonne(chemin, "classe", "salle"));
+            Assert.Equal(2, Scalaire<int>(chemin, "SELECT COUNT(*) FROM statut_enseignant"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    private const string TableEnseignantAncienneSansEmail = """
+        CREATE TABLE "enseignant" (
+            "enseignant_id" TEXT NOT NULL PRIMARY KEY,
+            "etablissement_id" TEXT NOT NULL,
+            "nom" TEXT NOT NULL
+        );
+        """;
+
+    /// <summary>
+    /// Trouvé le 2026-10-12 en balayant les migrations serveur antérieures à l'InitialCreate du
+    /// client (même sweep qu'Etape11/12) : une base locale créée avant que Enseignant.Email et la
+    /// table EnseignantMatiere (2026-10-04) n'existent dans le modèle n'a ni l'une ni l'autre.
+    /// </summary>
+    [Fact]
+    public void Base_ancienne_recoit_la_colonne_email_sur_enseignant_et_la_table_enseignant_matiere()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            CreerBaseAncienne(chemin);
+            ExecuterBrut(chemin, TableEnseignantAncienneSansEmail);
+            ExecuterBrut(chemin, "PRAGMA user_version = 12");
+
+            AppliquerSurFichier(chemin);
+
+            Assert.Equal(1, CompterColonne(chemin, "enseignant", "email"));
+            Assert.Equal(1, Scalaire<int>(chemin,
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'enseignant_matiere' COLLATE NOCASE"));
+            Assert.Equal(1, CompterColonne(chemin, "enseignant_matiere", "etablissement_id"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
+    /// <summary>
+    /// Simule une base locale créée avant qu'EnseignantMatiere ne rejoigne le client (table
+    /// absente plutôt que simplement en retard) — même patron que les étapes 3-7/9/10 :
+    /// EnsureCreated() sur une base neuve crée déjà la table (le modèle courant la connaît), donc
+    /// pour représenter l'ancien état on la supprime après coup puis on recule PRAGMA user_version
+    /// à 13 (juste avant l'étape 14) pour forcer sa ré-application.
+    /// </summary>
+    [Fact]
+    public async Task Une_base_locale_existante_sans_la_table_enseignant_matiere_la_recoit_apres_Appliquer()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            contexte.Database.EnsureCreated();
+            MigrationsLocales.Appliquer(contexte);
+
+            await contexte.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS enseignant_matiere", TestContext.Current.CancellationToken);
+            await contexte.Database.ExecuteSqlRawAsync("PRAGMA user_version = 13", TestContext.Current.CancellationToken);
+
+            MigrationsLocales.Appliquer(contexte);
+
+            Assert.Equal(1, CompterColonne(chemin, "enseignant_matiere", "etablissement_id"));
+            Assert.Equal(1, CompterColonne(chemin, "enseignant_matiere", "horodatages_champs"));
+            Assert.Equal(MigrationsLocales.DerniereVersion, Scalaire<int>(chemin, "PRAGMA user_version"));
+        }
+        finally { Nettoyer(chemin); }
+    }
 }

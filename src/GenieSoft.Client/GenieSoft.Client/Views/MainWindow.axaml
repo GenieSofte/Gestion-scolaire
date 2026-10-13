@@ -9,7 +9,7 @@
         x:DataType="vm:MainViewModel"
         Icon="/Assets/avalonia-logo.ico"
         Title="GenieSoft.Client">
-        <!-- Raccourci global de la palette de recherche (RAPPORT.md §82) : posé sur la Window
+        <!-- Raccourci global de la palette de recherche (RAPPORT.md §91) : posé sur la Window
              (DataContext = MainViewModel, voir App.axaml.cs) plutôt que sur AppShell — aucune
              instance d'AppShell n'est stable entre deux navigations (reconstruite à chaque écran),
              alors que la Window, elle, vit pour toute la session. Deux gestes plutôt qu'un seul :

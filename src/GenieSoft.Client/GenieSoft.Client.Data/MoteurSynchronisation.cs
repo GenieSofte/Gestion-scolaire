@@ -34,59 +34,143 @@ public sealed class MoteurSynchronisation
 
     public async Task<ResultatSynchronisation> SynchroniserAsync(Guid appareilId, HttpClient client, long curseurActuel, CancellationToken ct)
     {
-        var envoyesAvecSucces = 0;
-        var conflits = 0;
-        var rejetes = 0;
-        HttpRequestException? erreurEnvoi = null;
+        // Bookkeeping pour le dashboard de contrôle séparé (RAPPORT.md §84/85) : enregistrement de
+        // l'appareil (idempotent côté serveur, voir CreerAppareilHandler) et ouverture d'un journal
+        // de synchro — toujours best-effort. Un échec ici (403 si le compte connecté n'est pas
+        // Administrateur, serveur de bookkeeping indisponible...) ne doit JAMAIS empêcher le push/pull
+        // réel, qui reste l'unique responsabilité critique de cette méthode.
+        await EnregistrerAppareilAsync(appareilId, client, ct);
+        var journalId = await CommencerJournalAsync(appareilId, client, ct);
 
-        // Un échec d'envoi ne doit pas empêcher la réception : on reçoit quand même, puis on relance l'erreur d'envoi.
         try
         {
-            (envoyesAvecSucces, conflits, rejetes) = await PousserAsync(appareilId, client, ct);
-        }
-        catch (HttpRequestException ex)
-        {
-            erreurEnvoi = ex;
-        }
+            var envoyesAvecSucces = 0;
+            var conflits = 0;
+            var rejetes = 0;
+            HttpRequestException? erreurEnvoi = null;
 
-        var totalRecus = 0;
-        var totalIgnores = 0;
-        var curseur = curseurActuel;
-        var continuer = true;
-
-        while (continuer)
-        {
-            var reponsePull = await client.GetFromJsonAsync<TirerChangementsReponseDto>($"api/sync/pull?curseur={curseur}", ct)
-                ?? throw new InvalidOperationException("Réponse de /api/sync/pull vide.");
-
-            var ignores = await AppliquerReceptionAsync(reponsePull.Changements, ct);
-            totalRecus += reponsePull.Changements.Count;
-            totalIgnores += ignores;
-
-            // Si tout un lot non vide a échoué, le curseur n'avance pas pour cette page :
-            // le lot sera retenté au prochain cycle programmé. La boucle doit s'arrêter
-            // immédiatement ici plutôt que retenter la même page indéfiniment dans le
-            // même cycle (reponsePull.PlusDeChangements resterait vrai sinon).
-            var toutIgnore = reponsePull.Changements.Count > 0 && ignores == reponsePull.Changements.Count;
-            if (toutIgnore)
+            // Un échec d'envoi ne doit pas empêcher la réception : on reçoit quand même, puis on relance l'erreur d'envoi.
+            try
             {
-                continuer = false;
+                (envoyesAvecSucces, conflits, rejetes) = await PousserAsync(appareilId, client, ct);
             }
-            else
+            catch (HttpRequestException ex)
             {
-                var curseurPrecedent = curseur;
-                curseur = reponsePull.NouveauCurseur;
-                continuer = reponsePull.PlusDeChangements && curseur > curseurPrecedent;
+                erreurEnvoi = ex;
             }
-        }
 
-        if (erreurEnvoi is not null)
+            var totalRecus = 0;
+            var totalIgnores = 0;
+            var curseur = curseurActuel;
+            var continuer = true;
+
+            while (continuer)
+            {
+                var reponsePull = await client.GetFromJsonAsync<TirerChangementsReponseDto>($"api/sync/pull?curseur={curseur}", ct)
+                    ?? throw new InvalidOperationException("Réponse de /api/sync/pull vide.");
+
+                var ignores = await AppliquerReceptionAsync(reponsePull.Changements, ct);
+                totalRecus += reponsePull.Changements.Count;
+                totalIgnores += ignores;
+
+                // Si tout un lot non vide a échoué, le curseur n'avance pas pour cette page :
+                // le lot sera retenté au prochain cycle programmé. La boucle doit s'arrêter
+                // immédiatement ici plutôt que retenter la même page indéfiniment dans le
+                // même cycle (reponsePull.PlusDeChangements resterait vrai sinon).
+                var toutIgnore = reponsePull.Changements.Count > 0 && ignores == reponsePull.Changements.Count;
+                if (toutIgnore)
+                {
+                    continuer = false;
+                }
+                else
+                {
+                    var curseurPrecedent = curseur;
+                    curseur = reponsePull.NouveauCurseur;
+                    continuer = reponsePull.PlusDeChangements && curseur > curseurPrecedent;
+                }
+            }
+
+            if (erreurEnvoi is not null)
+            {
+                ExceptionDispatchInfo.Capture(erreurEnvoi).Throw();
+            }
+
+            if (journalId is { } idJournalReussi)
+            {
+                await TerminerJournalAsync(idJournalReussi, client, envoyesAvecSucces, totalRecus, ct);
+            }
+
+            return new ResultatSynchronisation(
+                envoyesAvecSucces, totalRecus, conflits, curseur, rejetes, totalIgnores);
+        }
+        catch (Exception) when (journalId is { } idJournalEchoue)
         {
-            ExceptionDispatchInfo.Capture(erreurEnvoi).Throw();
+            await EchouerJournalAsync(idJournalEchoue, client, ct);
+            throw;
         }
+    }
 
-        return new ResultatSynchronisation(
-            envoyesAvecSucces, totalRecus, conflits, curseur, rejetes, totalIgnores);
+    private sealed record RequeteCreerAppareil(Guid AppareilId, string NomAppareil, string TypeAppareil, string EmpreinteMaterielle);
+    private sealed record RequeteCommencerSynchronisation(Guid AppareilId);
+    private sealed record RequeteTerminerSynchronisation(int EnregistrementsPousses, int EnregistrementsTires);
+
+    /// <summary>Jamais levée : ces 4 méthodes de bookkeeping avalent systématiquement toute
+    /// exception (y compris une annulation) pour ne jamais remplacer/masquer l'erreur réelle du
+    /// push/pull, ni empêcher la réponse à une annulation demandée sur la méthode appelante.</summary>
+    private static async Task EnregistrerAppareilAsync(Guid appareilId, HttpClient client, CancellationToken ct)
+    {
+        try
+        {
+            var reponse = await client.PostAsJsonAsync(
+                "api/appareils",
+                new RequeteCreerAppareil(appareilId, Environment.MachineName, "Desktop", GestionnaireEmpreinteMaterielle.Calculer()),
+                ct);
+            reponse.EnsureSuccessStatusCode();
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private static async Task<Guid?> CommencerJournalAsync(Guid appareilId, HttpClient client, CancellationToken ct)
+    {
+        try
+        {
+            var reponse = await client.PostAsJsonAsync(
+                "api/journaux-synchronisation/commencer", new RequeteCommencerSynchronisation(appareilId), ct);
+            reponse.EnsureSuccessStatusCode();
+            return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static async Task TerminerJournalAsync(Guid journalId, HttpClient client, int enregistrementsPousses, int enregistrementsTires, CancellationToken ct)
+    {
+        try
+        {
+            var reponse = await client.PostAsJsonAsync(
+                $"api/journaux-synchronisation/{journalId}/terminer",
+                new RequeteTerminerSynchronisation(enregistrementsPousses, enregistrementsTires), ct);
+            reponse.EnsureSuccessStatusCode();
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private static async Task EchouerJournalAsync(Guid journalId, HttpClient client, CancellationToken ct)
+    {
+        try
+        {
+            var reponse = await client.PostAsync($"api/journaux-synchronisation/{journalId}/echouer", content: null, ct);
+            reponse.EnsureSuccessStatusCode();
+        }
+        catch (Exception)
+        {
+        }
     }
 
     private async Task<(int EnvoyesAvecSucces, int Conflits, int Rejetes)> PousserAsync(Guid appareilId, HttpClient client, CancellationToken ct)
@@ -149,38 +233,57 @@ public sealed class MoteurSynchronisation
     /// <summary>Applique les changements reçus en un lot ; si le lot échoue, reprend élément par élément et ignore les éléments fautifs.</summary>
     private async Task<int> AppliquerReceptionAsync(IReadOnlyList<ChangementEntrantDto> changements, CancellationToken ct)
     {
+        // RAPPORT.md §83 (durcissement après revue) : finally englobant, pour qu'une
+        // OperationCanceledException levée pendant AppliquerChangementRecuAsync — avant
+        // le premier SauvegarderReceptionAsync, donc avant tout Clear() interne — ne
+        // laisse jamais l'ensemble peuplé au-delà de cet appel, même si aucun catch
+        // interne ne l'intercepte (elle traverse volontairement les deux `when (ex is
+        // not OperationCanceledException)` ci-dessous).
         try
-        {
-            foreach (var changement in changements)
-            {
-                await AppliquerChangementRecuAsync(changement, ct);
-            }
-
-            await SauvegarderReceptionAsync(ct);
-            _contexte.ChangeTracker.Clear();
-            return 0;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _contexte.ChangeTracker.Clear();
-        }
-
-        var ignores = 0;
-        foreach (var changement in changements)
         {
             try
             {
-                await AppliquerChangementRecuAsync(changement, ct);
+                foreach (var changement in changements)
+                {
+                    await AppliquerChangementRecuAsync(changement, ct);
+                }
+
                 await SauvegarderReceptionAsync(ct);
+                _contexte.ChangeTracker.Clear();
+                return 0;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _contexte.ChangeTracker.Clear();
-                ignores++;
+                // Le lot a échoué avant SauvegarderReceptionAsync (donc avant son Clear()) :
+                // vider ici pour ne pas garder la référence d'entités détachées, jamais
+                // réutilisées (une relecture après ChangeTracker.Clear() renvoie une nouvelle
+                // instance EF, jamais celle déjà dans l'ensemble).
+                _contexte.EntitesSynchroniseesEnCours.Clear();
             }
-        }
 
-        return ignores;
+            var ignores = 0;
+            foreach (var changement in changements)
+            {
+                try
+                {
+                    await AppliquerChangementRecuAsync(changement, ct);
+                    await SauvegarderReceptionAsync(ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _contexte.ChangeTracker.Clear();
+                    _contexte.EntitesSynchroniseesEnCours.Clear();
+                    ignores++;
+                }
+            }
+
+            return ignores;
+        }
+        finally
+        {
+            _contexte.EntitesSynchroniseesEnCours.Clear();
+        }
     }
 
     private async Task SauvegarderReceptionAsync(CancellationToken ct)
@@ -193,6 +296,9 @@ public sealed class MoteurSynchronisation
         finally
         {
             _contexte.ApplicationDistanteEnCours = false;
+            // RAPPORT.md §83 : vide l'ensemble précis d'entités que FusionChampsHelper vient
+            // de traiter (voir AppliquerChangementRecuAsync) une fois leur sauvegarde terminée.
+            _contexte.EntitesSynchroniseesEnCours.Clear();
         }
     }
 
@@ -210,10 +316,12 @@ public sealed class MoteurSynchronisation
             var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
                 typeEntite, changement.EnregistrementId, changement.Champs, changement.HorodatagesChamps);
             _registre.Ajouter(nouvelleEntite);
+            _contexte.EntitesSynchroniseesEnCours.Add(nouvelleEntite);
         }
         else if (entiteLocale is not null)
         {
             FusionChampsHelper.AppliquerChangement(entiteLocale, changement.Champs, changement.HorodatagesChamps);
+            _contexte.EntitesSynchroniseesEnCours.Add(entiteLocale);
         }
     }
 }

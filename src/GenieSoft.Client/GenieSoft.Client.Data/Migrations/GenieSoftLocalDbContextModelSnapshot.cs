@@ -339,13 +339,39 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("date_creation");
 
+                    b.Property<DateTime?>("DateDebutAttente")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_debut_attente");
+
+                    b.Property<DateTime?>("DateDebutAttenteSecondaire")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_debut_attente_secondaire");
+
                     b.Property<DateTime?>("DateModification")
                         .HasColumnType("TEXT")
                         .HasColumnName("date_modification");
 
+                    b.Property<DateTime?>("DateValidation")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_validation");
+
+                    b.Property<DateTime?>("DateValidationSecondaire")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date_validation_secondaire");
+
                     b.Property<DateTime?>("DerniereSync")
                         .HasColumnType("TEXT")
                         .HasColumnName("derniere_sync");
+
+                    b.Property<string>("EmpreinteMaterielle")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("empreinte_materielle");
+
+                    b.Property<string>("EmpreinteSecondaire")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("empreinte_secondaire");
 
                     b.Property<bool>("EstSupprime")
                         .ValueGeneratedOnAdd()
@@ -369,6 +395,22 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("TEXT")
                         .HasColumnName("nom_appareil");
+
+                    b.Property<string>("StatutLicence")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("EnAttente")
+                        .HasColumnName("statut_licence");
+
+                    b.Property<string>("StatutSecondaire")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("EnAttente")
+                        .HasColumnName("statut_secondaire");
 
                     b.Property<DateTime?>("SupprimeLe")
                         .HasColumnType("TEXT")
@@ -1758,6 +1800,10 @@ namespace GenieSoft.Client.Data.Migrations
                     b.Property<string>("LogoUrl")
                         .HasColumnType("TEXT")
                         .HasColumnName("logo_url");
+
+                    b.Property<int?>("MaxAppareils")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("max_appareils");
 
                     b.Property<string>("Nom")
                         .IsRequired()
@@ -4608,6 +4654,15 @@ namespace GenieSoft.Client.Data.Migrations
                         },
                         new
                         {
+                            Id = new Guid("00000000-0000-0000-0003-000000000163"),
+                            Action = "modifier",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "echeancier"
+                        },
+                        new
+                        {
                             Id = new Guid("00000000-0000-0000-0003-000000000091"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -7084,6 +7139,15 @@ namespace GenieSoft.Client.Data.Migrations
                         },
                         new
                         {
+                            Id = new Guid("00000000-0000-0000-0004-000000000163"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000163"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("00000000-0000-0000-0004-000000010001"),
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             EstSupprime = false,
@@ -7908,6 +7972,15 @@ namespace GenieSoft.Client.Data.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000147"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000004")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000030029"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000163"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000004")
                         },
                         new

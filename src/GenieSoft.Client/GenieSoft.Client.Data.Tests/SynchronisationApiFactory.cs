@@ -32,6 +32,13 @@ public sealed class SynchronisationApiFactory : WebApplicationFactory<Program>, 
         builder.UseSetting("Jwt:Emetteur", "GenieSoft.Client.Data.Tests");
         builder.UseSetting("Jwt:Audience", "GenieSoft.Tests");
         builder.UseSetting("Amorcage:CleSecrete", CleAmorcageDeTest);
+        // Ce run appelle /api/amorcage/etablissement ~29 fois (une fois par test, voir
+        // SynchronisationBoutEnBoutTests.ObtenirClientAuthentifieAsync) dans une seule fenêtre
+        // de limitation de débit, puisque cette fabrique est partagée par toute la collection
+        // "Synchronisation" (ICollectionFixture) — même raison que GenieSoftApiFactory
+        // (tests/GenieSoft.Api.Tests), même correctif.
+        builder.UseSetting("LimitationDebit:Amorcage:PermitLimit", "1000");
+        builder.UseSetting("LimitationDebit:Amorcage:FenetreMinutes", "10");
 
         builder.ConfigureServices(services =>
         {

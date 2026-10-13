@@ -21,9 +21,14 @@ public sealed class EntiteDeTestPersistance : EntiteBase
     public void DefinirNom(string nom) => Nom = nom;
 }
 
-public sealed class ContexteDeTest : DbContext
+public sealed class ContexteDeTest : DbContext, IContexteSynchronisable
 {
     public DbSet<EntiteDeTestPersistance> Entites => Set<EntiteDeTestPersistance>();
+
+    /// <summary>Voir IContexteSynchronisable — permet de tester que
+    /// HorodatageChampsInterceptor exempte précisément les entités de cet
+    /// ensemble, et seulement elles.</summary>
+    public ISet<EntiteBase> EntitesSynchroniseesEnCours { get; } = new HashSet<EntiteBase>(ReferenceEqualityComparer.Instance);
 
     public ContexteDeTest(DbContextOptions<ContexteDeTest> options) : base(options)
     {

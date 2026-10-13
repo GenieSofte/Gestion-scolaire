@@ -5,9 +5,11 @@ using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Infrastructure;
 using GenieSoft.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using System.Text;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +17,44 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.Configure<GenieSoft.Api.Controllers.AmorcageOptions>(
     builder.Configuration.GetSection(GenieSoft.Api.Controllers.AmorcageOptions.Section));
+builder.Services.Configure<GenieSoft.Api.Controllers.DashboardAppareilsOptions>(
+    builder.Configuration.GetSection(GenieSoft.Api.Controllers.DashboardAppareilsOptions.Section));
+
+var limitationAmorcagePermitLimit = builder.Configuration.GetValue("LimitationDebit:Amorcage:PermitLimit", 5);
+var limitationAmorcageFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:Amorcage:FenetreMinutes", 10);
+
+var limitationDashboardAppareilsPermitLimit = builder.Configuration.GetValue("LimitationDebit:DashboardAppareils:PermitLimit", 20);
+var limitationDashboardAppareilsFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:DashboardAppareils:FenetreMinutes", 10);
+
+builder.Services.AddRateLimiter(options =>
+{
+    // Par défaut, le middleware de limitation de débit ASP.NET Core rejette
+    // avec 503 Service Unavailable ; on veut explicitement 429 Too Many
+    // Requests (contrat documenté sur AmorcageController.AmorcerEtablissement).
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    // Partitionné par IP cliente plutôt qu'un AddFixedWindowLimiter global : sinon 5
+    // requêtes depuis N'IMPORTE QUELLE IP (y compris une clé invalide/absente)
+    // épuisent le budget pour TOUT LE MONDE, y compris l'opérateur légitime, pour le
+    // reste de la fenêtre (constat de la revue finale de branche).
+    options.AddPolicy("amorcage", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnu",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limitationAmorcagePermitLimit,
+            Window = TimeSpan.FromMinutes(limitationAmorcageFenetreMinutes),
+            QueueLimit = 0,
+        }));
+
+    options.AddPolicy("dashboard-appareils", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnu",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limitationDashboardAppareilsPermitLimit,
+            Window = TimeSpan.FromMinutes(limitationDashboardAppareilsFenetreMinutes),
+            QueueLimit = 0,
+        }));
+});
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -97,6 +137,7 @@ app.UseMiddleware<GestionnaireExceptionsGlobalMiddleware>();
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();

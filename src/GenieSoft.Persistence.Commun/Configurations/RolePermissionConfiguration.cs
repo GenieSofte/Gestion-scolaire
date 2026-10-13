@@ -188,7 +188,8 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             PermissionConfiguration.IdDepenseCreer,
             PermissionConfiguration.IdDepenseAnnuler,
             PermissionConfiguration.IdDocumentGenereSupprimer,
-            PermissionConfiguration.IdRoleConsulter
+            PermissionConfiguration.IdRoleConsulter,
+            PermissionConfiguration.IdEcheancierModifier
         };
 
         builder.HasData(permissionIds.Select((permissionId, index) => new
@@ -324,6 +325,7 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
         PermissionConfiguration.IdGrilleTarifaireCreer,
         PermissionConfiguration.IdGrilleTarifaireModifier,
         PermissionConfiguration.IdGrilleTarifaireArchiver,
+        PermissionConfiguration.IdEcheancierModifier,
     ];
 
     /// <summary>Vie scolaire / Surveillance : présences, absences, autorisations de sortie, discipline

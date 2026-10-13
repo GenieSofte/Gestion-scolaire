@@ -13,4 +13,5 @@ public interface IEcheancierRepository
 {
     Task<IReadOnlyList<EcheancierApiDto>> ObtenirEcheanciersAsync(CancellationToken ct);
     Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct);
+    Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct);
 }

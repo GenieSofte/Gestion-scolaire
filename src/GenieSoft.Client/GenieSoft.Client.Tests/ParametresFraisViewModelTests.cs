@@ -21,17 +21,35 @@ public class ParametresFraisViewModelTests
 
     private sealed class FakeTypeFraisRepository : ITypeFraisRepository
     {
+        public List<TypeFraisApiDto> TypesExistants { get; } = [new TypeFraisApiDto(IdTypeFrais, "Scolarité", null, true, true, null, true, null)];
+
         public Task<IReadOnlyList<TypeFraisApiDto>> ObtenirTypesFraisAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<TypeFraisApiDto>>([new TypeFraisApiDto(IdTypeFrais, "Scolarité", null, true, true, null, true, null)]);
-        public Task<Guid> CreerTypeFraisAsync(CreerTypeFraisApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+            => Task.FromResult<IReadOnlyList<TypeFraisApiDto>>(TypesExistants.ToList());
+
+        public Task<Guid> CreerTypeFraisAsync(CreerTypeFraisApiRequest requete, CancellationToken ct)
+        {
+            var id = Guid.NewGuid();
+            TypesExistants.Add(new TypeFraisApiDto(id, requete.Nom, requete.Code, requete.Obligatoire, requete.Recurrent, requete.MontantDefaut, false, null));
+            return Task.FromResult(id);
+        }
+
         public Task ArchiverTypeFraisAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakePeriodeFraisRepository : IPeriodeFraisRepository
     {
+        public List<PeriodeFraisApiDto> PeriodesExistantes { get; } = [new PeriodeFraisApiDto(IdPeriodeFrais, "ANNUEL", "Annuel", true, null)];
+
         public Task<IReadOnlyList<PeriodeFraisApiDto>> ObtenirPeriodesFraisAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<PeriodeFraisApiDto>>([new PeriodeFraisApiDto(IdPeriodeFrais, "ANNUEL", "Annuel", true, null)]);
-        public Task<Guid> CreerPeriodeFraisAsync(CreerPeriodeFraisApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+            => Task.FromResult<IReadOnlyList<PeriodeFraisApiDto>>(PeriodesExistantes.ToList());
+
+        public Task<Guid> CreerPeriodeFraisAsync(CreerPeriodeFraisApiRequest requete, CancellationToken ct)
+        {
+            var id = Guid.NewGuid();
+            PeriodesExistantes.Add(new PeriodeFraisApiDto(id, requete.Code, requete.Libelle, false, null));
+            return Task.FromResult(id);
+        }
+
         public Task ArchiverPeriodeFraisAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
     }
 
@@ -80,11 +98,13 @@ public class ParametresFraisViewModelTests
         public Task ArchiverNiveauClasseAsync(Guid niveauClasseId, CancellationToken ct) => throw new NotSupportedException();
     }
 
-    private static (ParametresFraisViewModel vm, FakeGrilleTarifaireRepository grilles) CreerViewModel()
+    private static (ParametresFraisViewModel vm, FakeTypeFraisRepository types, FakePeriodeFraisRepository periodes, FakeGrilleTarifaireRepository grilles) CreerViewModel()
     {
+        var types = new FakeTypeFraisRepository();
+        var periodes = new FakePeriodeFraisRepository();
         var grilles = new FakeGrilleTarifaireRepository();
-        var vm = new ParametresFraisViewModel(new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), grilles, new FakeNiveauClasseRepository());
-        return (vm, grilles);
+        var vm = new ParametresFraisViewModel(types, periodes, grilles, new FakeNiveauClasseRepository());
+        return (vm, types, periodes, grilles);
     }
 
     private static async Task AttendreAsync(Func<bool> condition)
@@ -95,7 +115,7 @@ public class ParametresFraisViewModelTests
     [Fact]
     public async Task AjouterGrilleTarifaireAsync_refuse_un_montant_non_positif()
     {
-        var (vm, grilles) = CreerViewModel();
+        var (vm, _, _, grilles) = CreerViewModel();
         await AttendreAsync(() => vm.TypesFraisDisponibles.Count > 0 && vm.PeriodesFraisDisponibles.Count > 0);
         vm.NouvelleGrilleMontant = 0;
 
@@ -108,7 +128,7 @@ public class ParametresFraisViewModelTests
     [Fact]
     public async Task AjouterGrilleTarifaireAsync_reussit_et_projette_la_ligne_affichee()
     {
-        var (vm, grilles) = CreerViewModel();
+        var (vm, _, _, grilles) = CreerViewModel();
         await AttendreAsync(() => vm.TypesFraisDisponibles.Count > 0 && vm.PeriodesFraisDisponibles.Count > 0);
         vm.NouvelleGrilleMontant = 25000m;
 
@@ -132,7 +152,7 @@ public class ParametresFraisViewModelTests
     public async Task AjouterGrilleTarifaireAsync_transmet_le_niveau_de_classe_selectionne()
     {
         var niveau = new NiveauClasseApiDto(Guid.NewGuid(), "Terminale", CycleApi.Lycee);
-        var (vm, grilles) = CreerViewModel();
+        var (vm, _, _, grilles) = CreerViewModel();
         await AttendreAsync(() => vm.TypesFraisDisponibles.Count > 0 && vm.PeriodesFraisDisponibles.Count > 0);
         vm.NouvelleGrilleMontant = 150000m;
         vm.NouvelleGrilleNiveauSelectionne = niveau;
@@ -153,7 +173,7 @@ public class ParametresFraisViewModelTests
     [Fact]
     public async Task AjouterGrilleTarifaireAsync_affiche_un_message_clair_sur_un_doublon_au_lieu_de_planter()
     {
-        var (vm, grilles) = CreerViewModel();
+        var (vm, _, _, grilles) = CreerViewModel();
         await AttendreAsync(() => vm.TypesFraisDisponibles.Count > 0 && vm.PeriodesFraisDisponibles.Count > 0);
         grilles.DoitRefuserCommeDoublon = true;
         vm.NouvelleGrilleMontant = 25000m;
@@ -166,5 +186,96 @@ public class ParametresFraisViewModelTests
         Assert.False(vm.EstEnCoursAjoutGrilleTarifaire);
         Assert.Empty(grilles.Grilles);
         Assert.Equal(25000m, vm.NouvelleGrilleMontant);
+    }
+
+    // ---------- Création à la volée d'un type de frais / d'une période (2026-10-12) ----------
+
+    [Fact]
+    public async Task AjouterTypeFraisAsync_refuse_un_nom_vide()
+    {
+        var (vm, types, _, _) = CreerViewModel();
+        await AttendreAsync(() => vm.TypesFraisDisponibles.Count > 0);
+        vm.NouveauTypeNom = "   ";
+
+        await vm.AjouterTypeFraisCommand.ExecuteAsync(null);
+
+        Assert.Equal("Entrez un nom avant d'ajouter.", vm.ErreurNouveauType);
+        Assert.Single(types.TypesExistants);
+    }
+
+    [Fact]
+    public async Task AjouterTypeFraisAsync_refuse_un_doublon_insensible_a_la_casse_et_aux_espaces()
+    {
+        var (vm, types, _, _) = CreerViewModel();
+        await AttendreAsync(() => vm.TypesFraisDisponibles.Count > 0);
+        vm.NouveauTypeNom = "  scolarité  ";
+
+        await vm.AjouterTypeFraisCommand.ExecuteAsync(null);
+
+        Assert.Equal("Un type de frais nommé « scolarité » existe déjà — sélectionnez-le dans la liste.", vm.ErreurNouveauType);
+        Assert.Single(types.TypesExistants);
+    }
+
+    [Fact]
+    public async Task AjouterTypeFraisAsync_reussit_lajoute_a_la_liste_et_le_selectionne()
+    {
+        var (vm, types, _, _) = CreerViewModel();
+        await AttendreAsync(() => vm.TypesFraisDisponibles.Count > 0);
+        vm.NouveauTypeNom = "Transport";
+
+        await vm.AjouterTypeFraisCommand.ExecuteAsync(null);
+
+        Assert.Null(vm.ErreurNouveauType);
+        Assert.Equal("Type de frais « Transport » ajouté.", vm.MessageAjoutType);
+        Assert.Equal(string.Empty, vm.NouveauTypeNom);
+        Assert.False(vm.EstEnCoursAjoutType);
+        Assert.Equal(2, types.TypesExistants.Count);
+        Assert.Contains(vm.TypesFraisDisponibles, t => t.Nom == "Transport");
+        Assert.Equal("Transport", vm.TypeFraisSelectionne?.Nom);
+    }
+
+    [Fact]
+    public async Task AjouterPeriodeFraisAsync_refuse_un_nom_vide()
+    {
+        var (vm, _, periodes, _) = CreerViewModel();
+        await AttendreAsync(() => vm.PeriodesFraisDisponibles.Count > 0);
+        vm.NouvellePeriodeLibelle = "   ";
+
+        await vm.AjouterPeriodeFraisCommand.ExecuteAsync(null);
+
+        Assert.Equal("Entrez un nom avant d'ajouter.", vm.ErreurNouvellePeriode);
+        Assert.Single(periodes.PeriodesExistantes);
+    }
+
+    [Fact]
+    public async Task AjouterPeriodeFraisAsync_refuse_un_doublon_insensible_a_la_casse_et_aux_espaces()
+    {
+        var (vm, _, periodes, _) = CreerViewModel();
+        await AttendreAsync(() => vm.PeriodesFraisDisponibles.Count > 0);
+        vm.NouvellePeriodeLibelle = "  annuel  ";
+
+        await vm.AjouterPeriodeFraisCommand.ExecuteAsync(null);
+
+        Assert.Equal("Une période nommée « annuel » existe déjà — sélectionnez-la dans la liste.", vm.ErreurNouvellePeriode);
+        Assert.Single(periodes.PeriodesExistantes);
+    }
+
+    [Fact]
+    public async Task AjouterPeriodeFraisAsync_reussit_lajoute_a_la_liste_et_la_selectionne()
+    {
+        var (vm, _, periodes, _) = CreerViewModel();
+        await AttendreAsync(() => vm.PeriodesFraisDisponibles.Count > 0);
+        vm.NouvellePeriodeLibelle = "Trimestre 1";
+
+        await vm.AjouterPeriodeFraisCommand.ExecuteAsync(null);
+
+        Assert.Null(vm.ErreurNouvellePeriode);
+        Assert.Equal("Période « Trimestre 1 » ajoutée.", vm.MessageAjoutPeriode);
+        Assert.Equal(string.Empty, vm.NouvellePeriodeLibelle);
+        Assert.False(vm.EstEnCoursAjoutPeriode);
+        Assert.Equal(2, periodes.PeriodesExistantes.Count);
+        Assert.Contains(vm.PeriodesFraisDisponibles, p => p.Libelle == "Trimestre 1");
+        Assert.Equal("Trimestre 1", vm.PeriodeFraisSelectionnee?.Libelle);
+        Assert.Equal("TRIMESTRE_1", periodes.PeriodesExistantes.Last().Code);
     }
 }

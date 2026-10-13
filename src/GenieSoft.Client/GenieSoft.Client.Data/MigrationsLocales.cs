@@ -30,6 +30,11 @@ public static class MigrationsLocales
         (8, Etape8),
         (9, Etape9),
         (10, Etape10),
+        (11, Etape11),
+        (12, Etape12),
+        (13, Etape13),
+        (14, Etape14),
+        (15, Etape15),
     };
 
     public static int DerniereVersion => Etapes[^1].Version;
@@ -304,6 +309,105 @@ public static class MigrationsLocales
         CreerTableSiAbsente(cx, scriptCreation, "permission");
         CreerTableSiAbsente(cx, scriptCreation, "role");
         CreerTableSiAbsente(cx, scriptCreation, "role_permission");
+    }
+
+    /// <summary>Bug latent trouvé le 2026-10-12 (audit dédié, "creuse loin pour qu'on voit") :
+    /// Classe.Salle (colonne "salle") a été ajoutée au modèle le 2026-09-20 (commit 84c5f9b,
+    /// migration serveur 20260919234531_AjoutSalleClasseEtPermissionModification) alors que le
+    /// client utilisait encore EnsureCreated()+ce pont (le passage aux vraies migrations EF côté
+    /// client n'arrive que le 2026-10-02) — aucune étape de ce pont n'a jamais posé cette colonne.
+    /// Comme "salle" est née directement dans l'InitialCreate du client (2026-10-04), et non dans
+    /// une migration postérieure, MarquerInitialCreateCommeDejaAppliquee (GenieSoftLocalDbContext)
+    /// masque le trou pour toute base locale déjà existante avant cette étape : elle marque
+    /// InitialCreate "déjà appliquée" sans rejouer son DDL, en confiant à ce pont la charge de
+    /// l'avoir déjà posée — ce qu'il ne faisait pas pour "classe". Toute requête EF sur "classe"
+    /// (qui projette systématiquement Salle, aucune des méthodes de LocalClasseRepository ne
+    /// restreint ses colonnes) échoue alors avec "no such column: c.salle".</summary>
+    private static void Etape11(DbConnection cx, string scriptCreation)
+    {
+        // Même garde qu'Etape2 : une base sans cette table (pas encore créée, ou
+        // représentant un état antérieur à son introduction) sera complète à sa
+        // création — AjouterColonneSiAbsente suppose la table existante et
+        // échouerait sinon avec "no such table".
+        var classeExiste = Convert.ToInt64(Scalaire(cx,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'classe' COLLATE NOCASE")) > 0;
+        if (classeExiste)
+        {
+            AjouterColonneSiAbsente(cx, "classe", "salle", "TEXT NULL");
+        }
+    }
+
+    /// <summary>Même bug latent qu'Etape11, trouvé le même jour : l'index unique
+    /// (etablissement_id, code) sur StatutEnseignant a été ajouté au modèle le 2026-10-04
+    /// (commit 546103b, migration serveur AjoutEmailEnseignantEnseignantMatiereEtIndexStatutEnseignant,
+    /// qui remplace l'ancien index simple IX_statut_enseignant_etablissement_id par l'unique
+    /// IX_statut_enseignant_etablissement_id_code) — même correctif et même mécanisme qu'Etape8 pour
+    /// StatutEleve, jamais fait pour StatutEnseignant. Sans ce rattrapage, un second INSERT avec le
+    /// même (etablissement_id, code) sur une base locale antérieure à cette date est accepté sans
+    /// erreur au lieu d'être refusé par la contrainte d'unicité.</summary>
+    private static void Etape12(DbConnection cx, string scriptCreation)
+    {
+        var statutEnseignantExiste = Convert.ToInt64(Scalaire(cx,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'statut_enseignant' COLLATE NOCASE")) > 0;
+        if (statutEnseignantExiste)
+        {
+            Executer(cx, "DROP INDEX IF EXISTS \"IX_statut_enseignant_etablissement_id\"");
+            try
+            {
+                Executer(cx, "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_statut_enseignant_etablissement_id_code\" ON \"statut_enseignant\" (\"etablissement_id\", \"code\")");
+            }
+            catch (DbException)
+            {
+                // Même raisonnement qu'Etape8 : une base locale peut déjà porter, depuis avant
+                // ce correctif, des doublons (etablissement_id, code) — exactement le défaut
+                // d'origine que cet index corrige. L'unicité réelle est de toute façon appliquée
+                // côté serveur (409 générique, GestionnaireExceptionsGlobalMiddleware) : on ne
+                // bloque pas le démarrage de l'application pour un doublon local préexistant.
+            }
+        }
+    }
+
+    /// <summary>Même bug latent qu'Etape11, trouvé en balayant les migrations serveur
+    /// antérieures à l'InitialCreate du client (2026-10-12, "creuse loin pour qu'on voit") :
+    /// Enseignant.Email a été ajouté au modèle le 2026-10-04 (commit 546103b, même migration
+    /// serveur que l'index de StatutEnseignant, AjoutEmailEnseignantEnseignantMatiereEtIndexStatutEnseignant)
+    /// alors que le client utilisait encore EnsureCreated()+ce pont — aucune étape de ce pont n'a
+    /// jamais posé cette colonne. "enseignant" est une table cliente ancienne (DbSet présent
+    /// depuis le 2026-09-16, commit 87ce4dd), donc exposée au même trou que "classe"/"salle".</summary>
+    private static void Etape13(DbConnection cx, string scriptCreation)
+    {
+        var enseignantExiste = Convert.ToInt64(Scalaire(cx,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'enseignant' COLLATE NOCASE")) > 0;
+        if (enseignantExiste)
+        {
+            AjouterColonneSiAbsente(cx, "enseignant", "email", "TEXT NULL");
+        }
+    }
+
+    /// <summary>Même bug latent qu'Etape9/10 (table jamais créée par ce pont, uniquement par le
+    /// Up() d'InitialCreate), trouvé le même jour qu'Etape13 : EnseignantMatiere est née le
+    /// 2026-10-04 dans la même migration serveur que l'email d'Enseignant et l'index de
+    /// StatutEnseignant, mais comme "enseignant_matiere" est une table entièrement NOUVELLE
+    /// (jamais présente avant sur le client), c'est CreerTableSiAbsente(scriptCreation) qui
+    /// convient, comme pour session_examen/candidat_examen (Etape7).</summary>
+    private static void Etape14(DbConnection cx, string scriptCreation)
+    {
+        CreerTableSiAbsente(cx, scriptCreation, "enseignant_matiere");
+    }
+
+    /// <summary>Découvert en implémentant AjoutEmpreinteSecondaireAppareil (Task 13, licence
+    /// appareil, 2026-10-13) : aucune Étape ne crée jamais la table appareil — seule
+    /// InitialCreate (2026-10-04) le fait, exactement le même bug latent qu'Etape14 pour
+    /// enseignant_matiere. Une base VRAIMENT ancienne, antérieure à InitialCreate et jamais
+    /// rattrapée depuis, se retrouve donc sans table appareil du tout au moment où les
+    /// migrations réelles postérieures à InitialCreate (dont AjoutLicenceAppareil et
+    /// AjoutEmpreinteSecondaireAppareil, qui lui ajoutent des colonnes) sont rejouées par le
+    /// Migrate() qui suit MigrationsLocales.Appliquer — "no such table: appareil".
+    /// CreerTableSiAbsente la crée alors depuis le modèle COURANT (donc déjà avec toutes les
+    /// colonnes de licence), même patron qu'Etape3/Etape4/Etape6/Etape14.</summary>
+    private static void Etape15(DbConnection cx, string scriptCreation)
+    {
+        CreerTableSiAbsente(cx, scriptCreation, "appareil");
     }
 
     /// <summary>Rejoue, pour UNE table donnée, les instructions DDL (CREATE

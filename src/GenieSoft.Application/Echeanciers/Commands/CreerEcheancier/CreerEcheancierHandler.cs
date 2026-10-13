@@ -42,6 +42,15 @@ public sealed class CreerEcheancierHandler : IRequestHandler<CreerEcheancierComm
         if (periodeFrais.EstSupprime)
             throw new ErreurValidationException([$"« {periodeFrais.Libelle} » a été archivée et ne peut plus être utilisée."]);
 
+        // Un élève ne peut avoir qu'un seul échéancier actif pour un même type de frais × période —
+        // sinon chaque nouvelle assignation s'ajoute aux précédentes et dépasse silencieusement le
+        // tarif défini par la grille pour cette période (bug réel signalé le 2026-10-12). Pour
+        // corriger un échéancier existant, passer par ModifierEcheancierCommand (refusé lui aussi
+        // dès qu'un paiement a été enregistré).
+        var echeanciersExistants = await _echeanciers.ObtenirTousAsync(request.EtablissementId, ct);
+        if (echeanciersExistants.Any(e => e.EleveId == request.EleveId && e.TypeFraisId == request.TypeFraisId && e.PeriodeFraisId == request.PeriodeFraisId))
+            throw new ErreurValidationException(["Un échéancier existe déjà pour cet élève, ce type de frais et cette période. Modifiez-le plutôt que d'en créer un second."]);
+
         var echeancier = new Echeancier(
             request.EtablissementId, request.EleveId, request.TypeFraisId, request.PeriodeFraisId, request.MontantTotal, request.Echeance,
             request.MontantReduction, request.MotifReduction);

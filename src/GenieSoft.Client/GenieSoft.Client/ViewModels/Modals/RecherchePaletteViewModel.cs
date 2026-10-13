@@ -21,7 +21,7 @@ namespace GenieSoft.Client.ViewModels.Modals;
 public sealed record ResultatRecherche(string Titre, string SousTitre, string IconeCle, Action Selectionner);
 
 /// <summary>
-/// Palette de recherche globale de la sidebar (RAPPORT.md §82) — remplace le bouton
+/// Palette de recherche globale de la sidebar (RAPPORT.md §91) — remplace le bouton
 /// "sidebar-search" purement décoratif (Resources/Controls/AppShell.axaml, aucune palette de
 /// commandes réelle derrière, hors périmètre jusqu'ici). Cherche parmi les écrans de la sidebar
 /// (navigation) et parmi Élèves/Enseignants/Classes déjà en cache SQLite local (jamais d'appel

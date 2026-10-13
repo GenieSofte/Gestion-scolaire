@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Interfaces;
 
 namespace GenieSoft.Client.Data;
@@ -12,4 +14,6 @@ public sealed class LocalUnitOfWork : IUnitOfWork
     public Task<int> EnregistrerAsync(CancellationToken ct) => _contexte.SaveChangesAsync(ct);
 
     public void AbandonnerChangements() => _contexte.ChangeTracker.Clear();
+
+    public ISet<EntiteBase> EntitesSynchroniseesEnCours => _contexte.EntitesSynchroniseesEnCours;
 }
