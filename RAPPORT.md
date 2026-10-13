@@ -6759,3 +6759,76 @@ tests ci-dessus, la suite complète dépasserait largement l'heure) ; le changem
 signature ni le comportement observable de `MigrerOuCreer` elle-même (seule `OuvrirBaseParDefaut`
 change), limitant le risque de régression hors des sites directement exercés ci-dessus.
 
+## 82. Audit équipe pluridisciplinaire — Recherche de sidebar (2026-10-08)
+
+**Demande** : même audit équipe pluridisciplinaire que les chantiers précédents, appliqué cette fois
+à la barre de recherche de la sidebar (bouton "Rechercher… ⌘K") — citer tout ce qui n'est pas
+dynamique/fonctionnel, puis recommandation et implémentation complète d'une vraie recherche globale,
+en respectant l'architecture hors-ligne (SQLite + synchro en arrière-plan), avec validation,
+gestion d'erreurs et messages personnalisés, responsive, UI/UX moderne.
+
+**Constat de l'audit** : le bouton "sidebar-search" (`Resources/Controls/AppShell.axaml`) était
+purement décoratif — une icône loupe, un texte "Rechercher…" et un raccourci "⌘K" affichés en dur,
+sans aucun `Command`, explicitement documenté comme "hors périmètre" depuis la construction initiale
+de la coquille (`Controls/AppShell.cs`). Le raccourci clavier affiché n'existait nulle part non plus.
+
+**Décision d'équipe** : une palette de recherche globale (Ctrl/Cmd+K), pas une simple recherche
+locale à un écran — cherche parmi les 3 entités métier qui ont un sens à être retrouvées depuis
+n'importe où (Élèves, Enseignants, Classes) ET parmi les écrans de la sidebar (navigation directe,
+convention VSCode/Linear/Notion). Chargement UNE SEULE FOIS à l'ouverture des 3 listes complètes
+depuis le cache SQLite local (`IEleveRepository`/`IEnseignantRepository`/`IClasseRepository`,
+résolus par DI vers leurs implémentations `*Local` — jamais HTTP), puis filtrage en mémoire à chaque
+frappe (`Contains` `OrdinalIgnoreCase`, même convention que `ElevesListeViewModel.TermeRecherche` —
+pas de normalisation d'accents, rien d'autre dans l'application n'en fait). Chaque sélection
+construit le MÊME objet que l'écran de liste d'origine (`EleveLigne`/`EnseignantLigne`/`ClasseCarte`)
+à partir des seuls champs que le DTO de cache fournit réellement, puis pose le même `Contexte*`
+statique et la même clé de navigation que `ElevesListeViewModel`/`EnseignantsListeViewModel`/
+`ClassesListeViewModel` utilisent déjà pour ouvrir une fiche — aucun nouveau mécanisme de navigation,
+aucune donnée inventée (pour `ClasseCarte`, `Titulaire*`/`EffectifActuel` restent vides/à 0, la Fiche
+classe les recharge elle-même dès sa construction, même choix déjà documenté au §80 pour
+`TableauDeBordEnseignantViewModel.VoirClasse`). Ancrée en haut de l'écran (pas centrée) : convention
+des palettes de commandes modernes que le raccourci ⌘K annonçait sans jamais le tenir. Entrée
+sélectionne le premier résultat (ordre de priorité Écrans puis Élèves puis Enseignants puis Classes),
+Échap ferme sans naviguer — les deux via un bouton invisible `IsDefault`/`IsCancel`, la même capacité
+réelle d'Avalonia déjà éprouvée par `ConfirmationView` plutôt qu'un nouveau mécanisme de gestion
+clavier. Pas de surlignage par flèches haut/bas : complexité d'état supplémentaire pour un gain jugé
+secondaire face à Entrée/clic, écarté explicitement plutôt que construit à moitié.
+
+**Mesure empirique qui a guidé le correctif de performance (voir aussi §81, chantier précédent)** :
+`Database.Migrate()` coûte ~1,1 à 2,8 s par appel même sans migration en attente — un rappel que
+toute nouvelle fonctionnalité de ce projet doit impérativement passer par `OuvrirBaseParDefaut()`
+(déjà corrigé) et jamais réinventer un chemin d'ouverture de base parallèle ; cette palette, comme
+tout le reste de l'application, en bénéficie automatiquement sans rien faire de spécial.
+
+**Construit** :
+- `ViewModels/Modals/RecherchePaletteViewModel.cs` (nouveau) : `ModalViewModelBase<string>`, charge
+  les 3 listes en parallèle (`Task.WhenAll`), `TermeRecherche`/`EstEnChargement`/`ErreurChargement`
+  (catch non filtré + `TraducteurErreurs`), 4 `ObservableCollection<ResultatRecherche>` (Écrans/
+  Élèves/Enseignants/Classes, 6 résultats max chacune), `AucunResultat`/`AResultats*` (état vide réel
+  distinct de l'état initial), commandes `Selectionner`/`ValiderPremierResultat`/`Annuler`.
+- `Views/Modals/RecherchePaletteView.axaml`/`.axaml.cs` (nouveau) : champ de recherche (focus posé au
+  `Loaded`), 4 sections avec en-tête conditionnel, lignes `Classes="dropdown-item"` (réutilise le
+  style déjà existant de `DropdownStyles.axaml`, jamais redessiné), bannière d'erreur, `EmptyState`,
+  les 2 boutons invisibles Entrée/Échap, pied "↵ Ouvrir · Échap Fermer".
+- `Controls/AppShell.cs` : nouvel événement `RechercheDemandee` + `OuvrirRechercheCommand`, même
+  patron que `NavigationDemandee`/`NaviguerCommand` — AppShell ne décide jamais rien lui-même.
+- `Resources/Controls/AppShell.axaml`/`AppShellStyles.axaml` : bouton "sidebar-search" câblé sur
+  `OuvrirRechercheCommand`, commentaires "hors périmètre" retirés.
+- `ViewModels/MainViewModel.cs` : abonnement/désabonnement à `RechercheDemandee` (même cycle de vie
+  que `NavigationDemandee`), nouvelle commande `OuvrirRechercheCommand` (`ServiceModal.Instance.
+  OuvrirAsync`, résout les 3 dépôts via le conteneur DI, catch `InvalidOperationException` si une
+  autre modal est déjà active) — partagée par le clic sidebar ET le raccourci clavier global, puisque
+  aucune instance d'AppShell n'est stable entre deux navigations pour porter elle-même un raccourci.
+- `Views/MainWindow.axaml` : `Window.KeyBindings` — Ctrl+K (Windows/Linux) et Meta+K (Cmd, macOS),
+  `x:DataType="vm:MainViewModel"` ajouté (requis par Avalonia pour un `KeyBinding.Command` en
+  binding compilé, absent jusqu'ici car ce fichier n'avait jamais eu de binding réel).
+
+**Tests** : `RecherchePaletteViewModelTests` (nouveau, 15) — recherche par prénom/nom/matricule/code
+enseignant/nom de classe/libellé d'écran, état vide réel vs terme vide, erreur de chargement
+(message humain), sélection élève/enseignant/classe/écran (Contexte* posé + bonne clé de fermeture),
+priorité Écrans de `ValiderPremierResultat`, `Annuler` ferme avec `null`. Build complet (Client +
+Client.Desktop) : 0 erreur, 0 avertissement. Suite ciblée 15/15 verte. Suite complète `Client.Tests` :
+887 réussis, 1 ignoré, 1 échec préexistant et sans rapport (`GalerieTokensTests.
+LaGalerieMontreChaqueDimensionDeDimensionsAxaml`, déjà documenté au §70) — 872 + les 15 nouveaux
+tests, aucune régression.
+

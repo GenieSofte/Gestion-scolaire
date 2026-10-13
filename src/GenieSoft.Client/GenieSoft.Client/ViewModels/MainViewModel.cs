@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Auth;
+using GenieSoft.Client.ViewModels.Modals;
 using GenieSoft.Client.Views;
 using GenieSoft.Client.Views.Auth;
 using GenieSoft.Client.Views.Classes;
@@ -368,6 +371,7 @@ public partial class MainViewModel : ViewModelBase
         if (_appShellAbonne is not null)
         {
             _appShellAbonne.NavigationDemandee -= SurNavigationDemandee;
+            _appShellAbonne.RechercheDemandee -= SurRechercheDemandee;
         }
 
         _appShellAbonne = value as AppShell;
@@ -375,6 +379,7 @@ public partial class MainViewModel : ViewModelBase
         if (_appShellAbonne is not null)
         {
             _appShellAbonne.NavigationDemandee += SurNavigationDemandee;
+            _appShellAbonne.RechercheDemandee += SurRechercheDemandee;
         }
 
         if (_connexionAbonnee is not null)
@@ -466,6 +471,55 @@ public partial class MainViewModel : ViewModelBase
         if (_ecranParCleNav.TryGetValue(cle, out var entree))
         {
             EcranSelectionne = entree;
+        }
+    }
+
+    /// <summary>Déclenché par le clic sur le bouton "sidebar-search" de l'AppShell affichée
+    /// (RAPPORT.md §82) — fire-and-forget classique, même convention que tout gestionnaire
+    /// d'événement de ce fichier qui enchaîne sur une opération asynchrone.</summary>
+    private void SurRechercheDemandee(object? sender, EventArgs e) => _ = OuvrirRechercheAsync();
+
+    /// <summary>Palette de recherche globale (élèves/enseignants/classes/écrans, RAPPORT.md §82) —
+    /// même méthode pour les deux déclencheurs possibles : le clic sur le bouton de la sidebar
+    /// (via <see cref="SurRechercheDemandee"/>) ET le raccourci clavier global Ctrl/Cmd+K
+    /// (MainWindow.axaml, lié directement à <see cref="OuvrirRechercheCommand"/> puisqu'aucune
+    /// AppShell n'est assez stable entre deux navigations pour porter elle-même ce raccourci — une
+    /// nouvelle instance est reconstruite à chaque écran, voir OnEcranSelectionneChanged). Les 3
+    /// dépôts sont résolus par DI vers leurs implémentations locales SQLite (EnregistrementServices),
+    /// jamais HTTP — respecte l'architecture hors-ligne même ici.
+    ///
+    /// Bascule (signalement utilisateur, RAPPORT.md §82) : re-déclencher ce même geste (re-cliquer
+    /// la sidebar, re-appuyer Ctrl/Cmd+K) pendant que la palette est déjà ouverte la REFERMAIT sans
+    /// rien faire d'autre (catch InvalidOperationException ci-dessous, silencieux) — perçu comme
+    /// "la fermeture ne fonctionne pas" par quiconque attend qu'un bouton bascule ouvre/ferme, comme
+    /// n'importe quel menu de cette sidebar. Désormais, si la palette est déjà la modale active, ce
+    /// même geste la ferme (comme Échap) au lieu d'échouer silencieusement.</summary>
+    [RelayCommand]
+    private async Task OuvrirRechercheAsync()
+    {
+        if (ServiceModal.Instance.ModalActif is RecherchePaletteViewModel dejaOuverte)
+        {
+            dejaOuverte.AnnulerCommand.Execute(null);
+            return;
+        }
+
+        try
+        {
+            var cle = await ServiceModal.Instance.OuvrirAsync(new RecherchePaletteViewModel(
+                ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
+                ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
+                ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>()));
+
+            if (cle is not null)
+            {
+                SurNavigationDemandee(this, cle);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // Une autre modal (pas la palette elle-même, déjà traitée ci-dessus) est déjà active
+            // (ex. confirmation de déconnexion déclenchée juste avant) : rien à faire, l'utilisateur
+            // voit déjà cette modal-là — pas une vraie erreur.
         }
     }
 }

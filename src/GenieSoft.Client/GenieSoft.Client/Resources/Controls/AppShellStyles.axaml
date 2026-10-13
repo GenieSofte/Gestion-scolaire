@@ -82,9 +82,8 @@
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
 
-  <!-- .sidebar-search (:106-114). Visuel seulement (loupe, texte, raccourci
-       ⌘K) : n'ouvre aucune palette de commandes, hors périmètre de cette
-       tâche (voir le commentaire de tête de Controls/AppShell.cs).
+  <!-- .sidebar-search (:106-114). Ouvre la palette de recherche globale réelle (RAPPORT.md §82,
+       RecherchePaletteView) — voir Controls/AppShell.cs OuvrirRechercheCommand/RechercheDemandee.
        Margin="Space3,Space3" (horizontale,basse) : traduit le raccourci CSS
        margin:0 space-3 space-3 (haut=0, gauche=droite=bas=space-3).
        Width: calc(100% - space-6) du CSS n'a pas besoin de converter :

@@ -80,10 +80,11 @@ public sealed record NavGroupeAffiche(string? Libelle, IReadOnlyList<NavElementA
 ///
 /// HORS PÉRIMÈTRE (voir le rapport de tâche pour le détail) : repli de la
 /// sidebar (is-sidebar-collapsed), tiroir mobile (.drawer-scrim,
-/// .mobile-topbar), palette de commandes réelle derrière .sidebar-search.
-/// Le changement de thème depuis le menu du pied de sidebar (bascule rapide
-/// clair/sombre) est désormais dans le périmètre — voir
-/// <see cref="BasculerThemeCommand"/>/RAPPORT.md.
+/// .mobile-topbar). Le changement de thème depuis le menu du pied de
+/// sidebar (bascule rapide clair/sombre) et la palette de commandes réelle
+/// derrière .sidebar-search (élèves/enseignants/classes/écrans, RAPPORT.md
+/// §82) sont désormais dans le périmètre — voir
+/// <see cref="BasculerThemeCommand"/>/<see cref="RechercheDemandee"/>/RAPPORT.md.
 /// </summary>
 public class AppShell : TemplatedControl
 {
@@ -444,6 +445,21 @@ public class AppShell : TemplatedControl
     /// la classe) — AppShell ne s'y abonne jamais lui-même.</summary>
     public event EventHandler<string>? NavigationDemandee;
 
+    /// <summary>Levé quand le bouton "sidebar-search" est cliqué (RAPPORT.md §82) — même point
+    /// d'extension que <see cref="NavigationDemandee"/>, sans payload : AppShell ne décide jamais
+    /// lui-même d'ouvrir quoi que ce soit, à charge de l'hôte (MainViewModel) d'ouvrir la palette de
+    /// recherche réelle. Le même raccourci clavier global (Ctrl/Cmd+K, MainWindow.axaml) déclenche
+    /// la même action sans passer par cet événement, puisqu'aucune instance d'AppShell stable
+    /// n'existe entre deux navigations (une nouvelle est reconstruite à chaque écran) — un
+    /// KeyBinding fixe ne peut viser qu'une commande qui ne change jamais, donc MainViewModel.
+    /// OuvrirRechercheCommand porte la même logique une seule fois, appelée des deux côtés.</summary>
+    public event EventHandler? RechercheDemandee;
+
+    /// <summary>Commande du bouton "sidebar-search" (Resources/Controls/AppShell.axaml) — ne fait
+    /// que lever <see cref="RechercheDemandee"/>, comme <see cref="NaviguerCommand"/> le fait pour
+    /// NavigationDemandee.</summary>
+    public ICommand OuvrirRechercheCommand { get; }
+
     /// <summary>Commande liée par le gabarit à chaque Button.nav-item
     /// (Resources/Controls/AppShell.axaml) : CommandParameter="{Binding Cle}".
     /// N'existe que pour donner un ICommand au clic — toute la décision de
@@ -456,6 +472,8 @@ public class AppShell : TemplatedControl
         {
             if (!string.IsNullOrEmpty(cle)) NavigationDemandee?.Invoke(this, cle);
         });
+
+        OuvrirRechercheCommand = new RelayCommand(() => RechercheDemandee?.Invoke(this, EventArgs.Empty));
 
         // "Voir le détail" du Flyout de synchro (Resources/Controls/
         // AppShell.axaml) réutilise NaviguerCommand plutôt qu'une 2e
