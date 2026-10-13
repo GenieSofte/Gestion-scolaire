@@ -1,9 +1,11 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Appareils.Commands.CreerAppareil;
+using GenieSoft.Application.Appareils.Commands.EnregistrerContactLicenceAppareil;
 using GenieSoft.Application.Appareils.Queries.ObtenirAppareils;
 using GenieSoft.Application.Appareils.Queries.ObtenirStatutLicenceAppareil;
 using GenieSoft.Application.Common.Interfaces;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GenieSoft.Api.Controllers;
@@ -47,16 +49,25 @@ public sealed class AppareilsController : ControllerBase
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
 
-    /// <summary>Lit le statut de licence de l'appareil courant — appelé à la connexion
-    /// pour décider si le poste doit être bloqué. Requiert la permission "appareil.consulter"
-    /// (déjà existante, même permission que la liste des appareils).</summary>
-    /// <param name="id">Identifiant de l'appareil.</param>
+    /// <summary>Enregistre ou met à jour le contact d'un appareil (identifiant, nom, type,
+    /// empreinte matérielle) et renvoie son statut de licence — appelé par ConnexionViewModel
+    /// à CHAQUE connexion (pas seulement la première), pour s'auto-réparer si l'appareil n'a
+    /// jamais été vu par le serveur. Accessible à tout utilisateur authentifié de
+    /// l'établissement : AUCUNE permission métier requise (contrairement au reste de ce
+    /// contrôleur) — c'est une vérification du poste lui-même, pas une action sur les
+    /// données de l'établissement ; la dépendre d'une permission RBAC configurable par
+    /// établissement aurait pu bloquer indéfiniment un poste utilisé par un rôle non-admin
+    /// (défaut C2 de la revue finale du 2026-10-13). La frontière de sécurité est la
+    /// revendication etablissement_id du jeton JWT, comme pour tout le reste de l'Api.</summary>
+    /// <param name="requete">Les données de contact de l'appareil.</param>
     /// <param name="ct">Jeton d'annulation.</param>
-    [HttpGet("{id:guid}/statut-licence")]
-    [RequierPermission("appareil.consulter")]
-    public async Task<ActionResult<StatutLicenceAppareilDto>> ObtenirStatutLicence(Guid id, CancellationToken ct)
+    [HttpPost("licence")]
+    [Authorize]
+    public async Task<ActionResult<StatutLicenceAppareilDto>> EnregistrerContactLicence(EnregistrerContactLicenceRequeteApi requete, CancellationToken ct)
     {
-        var resultat = await _mediateur.Send(new ObtenirStatutLicenceAppareilQuery(id, _utilisateurCourant.EtablissementId!.Value), ct);
+        var commande = new EnregistrerContactLicenceAppareilCommand(
+            requete.AppareilId, _utilisateurCourant.EtablissementId!.Value, requete.NomAppareil, requete.TypeAppareil, requete.EmpreinteMaterielle);
+        var resultat = await _mediateur.Send(commande, ct);
         return Ok(resultat);
     }
 }
@@ -67,3 +78,7 @@ public sealed class AppareilsController : ControllerBase
 /// <param name="TypeAppareil">Type ou catégorie de l'appareil (ex. "vidéoprojecteur", "tableau interactif").</param>
 /// <param name="EmpreinteMaterielle">Empreinte matérielle du poste, capturée côté client (optionnelle).</param>
 public sealed record CreerAppareilRequeteApi(Guid AppareilId, string NomAppareil, string TypeAppareil, string? EmpreinteMaterielle = null);
+
+/// <summary>Corps de la requête pour enregistrer le contact d'un appareil et lire son
+/// statut de licence.</summary>
+public sealed record EnregistrerContactLicenceRequeteApi(Guid AppareilId, string NomAppareil, string TypeAppareil, string? EmpreinteMaterielle);

@@ -70,7 +70,7 @@ public sealed class AppareilsLicenceController : ControllerBase
             return Unauthorized();
         }
 
-        await _mediateur.Send(new ChangerStatutLicenceAppareilCommand(id, etablissementId, requete.Autoriser), ct);
+        await _mediateur.Send(new ChangerStatutLicenceAppareilCommand(id, etablissementId, requete.Autoriser, requete.CiblerSecondaire), ct);
 
         _logger.LogWarning(
             "Statut de licence changé pour l'appareil {AppareilId} (établissement {EtablissementId}) : {Statut}",
@@ -82,4 +82,7 @@ public sealed class AppareilsLicenceController : ControllerBase
 
 /// <summary>Corps de la requête pour valider/refuser un appareil.</summary>
 /// <param name="Autoriser">true = autorise l'appareil, false = le refuse.</param>
-public sealed record ChangerStatutLicenceRequeteApi(bool Autoriser);
+/// <param name="CiblerSecondaire">true = cible l'emplacement d'empreinte secondaire de
+/// l'appareil plutôt que son emplacement principal (voir Appareil.ValiderSecondaire/
+/// RefuserSecondaire — correction du défaut C4 de la revue finale du 2026-10-13).</param>
+public sealed record ChangerStatutLicenceRequeteApi(bool Autoriser, bool CiblerSecondaire = false);
