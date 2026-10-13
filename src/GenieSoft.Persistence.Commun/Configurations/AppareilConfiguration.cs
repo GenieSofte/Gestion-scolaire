@@ -20,6 +20,10 @@ public sealed class AppareilConfiguration : IEntityTypeConfiguration<Appareil>
         builder.Property(a => a.StatutLicence).HasColumnName("statut_licence").HasConversion<string>().HasMaxLength(20).IsRequired().HasDefaultValue(StatutLicenceAppareil.EnAttente);
         builder.Property(a => a.DateDebutAttente).HasColumnName("date_debut_attente");
         builder.Property(a => a.DateValidation).HasColumnName("date_validation");
+        builder.Property(a => a.EmpreinteSecondaire).HasColumnName("empreinte_secondaire").HasMaxLength(128);
+        builder.Property(a => a.StatutSecondaire).HasColumnName("statut_secondaire").HasConversion<string>().HasMaxLength(20).IsRequired().HasDefaultValue(StatutLicenceAppareil.EnAttente);
+        builder.Property(a => a.DateDebutAttenteSecondaire).HasColumnName("date_debut_attente_secondaire");
+        builder.Property(a => a.DateValidationSecondaire).HasColumnName("date_validation_secondaire");
         builder.Property(a => a.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(a => a.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();

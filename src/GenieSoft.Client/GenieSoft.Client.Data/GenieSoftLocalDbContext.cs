@@ -324,6 +324,7 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
                     MarquerInitialCreateCommeDejaAppliquee(contexte);
                     MarquerAjoutNiveauClasseSurGrilleTarifaireSiDejaPresente(contexte, connexion);
                     MarquerAjoutLicenceAppareilSiDejaPresente(contexte, connexion);
+                    MarquerAjoutEmpreinteSecondaireAppareilSiDejaPresente(contexte, connexion);
                 }
 
                 SupprimerVerrouDeMigrationPerime(connexion);
@@ -415,7 +416,14 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
     /// (antérieure à Etape6 de MigrationsLocales) la reçoit via CreerTableSiAbsente depuis le
     /// modèle COURANT — donc déjà avec max_appareils. AjoutLicenceAppareil (datée après
     /// InitialCreate, donc toujours rejouée par le Migrate() qui suit) tenterait alors de recréer
-    /// cette colonne et planterait ("duplicate column name: max_appareils").</summary>
+    /// cette colonne et planterait ("duplicate column name: max_appareils"). Corrigé le
+    /// 2026-10-13 (Important #1 de la revue finale) : rien ne garantit qu'appareil, jamais
+    /// touché par aucune Étape de MigrationsLocales, porte déjà les 4 colonnes de licence sur
+    /// une telle base — une base EnsureCreated() créée entre l'introduction d'Appareil dans le
+    /// modèle local (2026-09-19) et celle d'Etablissement (Etape6, 2026-09-27) a un appareil
+    /// resté sur son schéma D'ALORS. On les rattrape colonne par colonne avant de marquer la
+    /// migration appliquée — sinon Migrate() la sauterait et appareil resterait incomplet pour
+    /// toujours (même défaut que RAPPORT.md §90).</summary>
     private static void MarquerAjoutLicenceAppareilSiDejaPresente(GenieSoftLocalDbContext contexte, System.Data.Common.DbConnection connexion)
     {
         var colonnePresente = Convert.ToInt64(ExecuterScalaire(connexion,
@@ -425,10 +433,57 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
             return;
         }
 
+        var appareilExiste = Convert.ToInt64(ExecuterScalaire(connexion,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'appareil'")) > 0;
+        if (appareilExiste)
+        {
+            AjouterColonneAppareilSiAbsente(connexion, "empreinte_materielle", "TEXT NULL");
+            AjouterColonneAppareilSiAbsente(connexion, "statut_licence", "TEXT NOT NULL DEFAULT 'Autorise'");
+            AjouterColonneAppareilSiAbsente(connexion, "date_debut_attente", "TEXT NULL");
+            AjouterColonneAppareilSiAbsente(connexion, "date_validation", "TEXT NULL");
+        }
+
         var fournisseur = ((IInfrastructure<IServiceProvider>)contexte).Instance;
         var historique = fournisseur.GetRequiredService<IHistoryRepository>();
         var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
         var migrationId = migrations.Migrations.Keys.Single(id => id.EndsWith("_AjoutLicenceAppareil", StringComparison.Ordinal));
+
+        try
+        {
+            contexte.Database.ExecuteSqlRaw(historique.GetInsertScript(new HistoryRow(migrationId, "10.0.12")));
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == 19) // SQLITE_CONSTRAINT
+        {
+            // Même cas de concurrence que MarquerInitialCreateCommeDejaAppliquee.
+        }
+    }
+
+    private static void AjouterColonneAppareilSiAbsente(System.Data.Common.DbConnection connexion, string colonne, string definitionSql)
+    {
+        var presente = Convert.ToInt64(ExecuterScalaire(connexion,
+            $"SELECT COUNT(*) FROM pragma_table_info('appareil') WHERE name = '{colonne}'")) > 0;
+        if (!presente)
+        {
+            ExecuterScalaire(connexion, $"ALTER TABLE \"appareil\" ADD COLUMN \"{colonne}\" {definitionSql}");
+        }
+    }
+
+    /// <summary>Même pont que MarquerAjoutLicenceAppareilSiDejaPresente juste au-dessus,
+    /// pour la migration suivante : si appareil a déjà été rattrapé (ou créé fraîchement)
+    /// avec empreinte_secondaire, ne pas rejouer AjoutEmpreinteSecondaireAppareil.</summary>
+    private static void MarquerAjoutEmpreinteSecondaireAppareilSiDejaPresente(GenieSoftLocalDbContext contexte, System.Data.Common.DbConnection connexion)
+    {
+        var colonnePresente = Convert.ToInt64(ExecuterScalaire(connexion,
+            "SELECT COUNT(*) FROM pragma_table_info('appareil') WHERE name = 'empreinte_secondaire'")) > 0;
+        if (!colonnePresente)
+        {
+            return;
+        }
+
+        var fournisseur = ((IInfrastructure<IServiceProvider>)contexte).Instance;
+        var historique = fournisseur.GetRequiredService<IHistoryRepository>();
+        var migrations = fournisseur.GetRequiredService<IMigrationsAssembly>();
+        var migrationId = migrations.Migrations.Keys.Single(id => id.EndsWith("_AjoutEmpreinteSecondaireAppareil", StringComparison.Ordinal));
 
         try
         {
