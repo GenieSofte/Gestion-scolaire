@@ -1,5 +1,6 @@
 using GenieSoft.Application.Appareils.Queries.ObtenirStatutLicenceAppareil;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
 
@@ -35,6 +36,32 @@ public sealed class EnregistrerContactLicenceAppareilHandler
         {
             appareil = new Appareil(request.AppareilId, request.EtablissementId, request.NomAppareil, request.TypeAppareil);
             appareil.EnregistrerContact(request.EmpreinteMaterielle ?? string.Empty, maintenant);
+
+            // Corrige Critique #2 (2e revue finale du 2026-10-13) : un AppareilId qui change
+            // (fichier appareil-id.txt supprimé, réinstallation...) ne doit pas faire repartir
+            // la même machine physique sur un cycle EnAttente/72h frais si cette empreinte
+            // était déjà connue — Refuse doit rester permanent, Autorise doit rester acquis.
+            if (!string.IsNullOrWhiteSpace(request.EmpreinteMaterielle))
+            {
+                var precedent = await _appareils.ObtenirParEmpreinteAsync(request.EtablissementId, request.EmpreinteMaterielle, appareil.Id, ct);
+                if (precedent is not null)
+                {
+                    var statutPrecedent = precedent.EmpreinteMaterielle == request.EmpreinteMaterielle ? precedent.StatutLicence : precedent.StatutSecondaire;
+                    if (statutPrecedent == StatutLicenceAppareil.Refuse)
+                    {
+                        appareil.Refuser(maintenant);
+                    }
+                    else if (statutPrecedent == StatutLicenceAppareil.Autorise)
+                    {
+                        appareil.Valider(maintenant);
+                    }
+                    // sinon (EnAttente) : reste EnAttente avec son propre délai de grâce frais —
+                    // un nouvel AppareilId pour une empreinte qui était déjà simplement "en
+                    // attente" ne raccourcit ni n'allonge rien, il n'y a pas d'état plus sévère
+                    // à hériter.
+                }
+            }
+
             _appareils.Ajouter(appareil);
         }
         else

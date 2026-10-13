@@ -3,6 +3,7 @@ using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Contracts.Synchronisation;
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -20,21 +21,17 @@ public sealed class PousserChangementsHandler
 
     /// <summary>Champs que le serveur seul doit faire évoluer, jamais un client via
     /// POST /api/sync/push — même raisonnement que EcarterEtablissementUsurpe (ci-dessous)
-    /// pour EtablissementId, étendu table par table. Corrige C3 de la revue finale du
-    /// 2026-10-13 : sans cette liste, un établissement authentifié pouvait pousser un
-    /// changement positionnant son propre appareil à StatutLicence=Autorise, contournant
-    /// entièrement AppareilsLicenceController (seul point d'écriture légitime, à clé
-    /// secrète dédiée). MaxAppareils protège le futur quota (non encore appliqué, mais
-    /// jamais poussable dès maintenant).</summary>
+    /// pour EtablissementId, étendu table par table. MaxAppareils protège le futur quota
+    /// (non encore appliqué, mais jamais poussable dès maintenant). La table "appareil"
+    /// elle-même N'APPARAÎT PLUS ICI depuis le correctif C1 résiduel (2e revue finale du
+    /// 2026-10-13, voir TraiterChangementAsync) : un retrait champ par champ ne protégeait
+    /// pas une Création, qui passe par FusionChampsHelper.CreerEtAppliquer (réflexion,
+    /// contourne le constructeur) et pouvait donc forger DateCreation — exploitée par
+    /// Appareil.EstBloque (repli sur DateCreation quand DateDebutAttente est nul) pour
+    /// rendre un appareil jamais bloqué. La table entière est désormais rejetée au
+    /// point d'entrée, avant même d'atteindre cette liste.</summary>
     private static readonly IReadOnlyDictionary<string, string[]> ChampsServeurAuthoritatifsParTable = new Dictionary<string, string[]>
     {
-        ["appareil"] = new[]
-        {
-            nameof(Appareil.EmpreinteMaterielle), nameof(Appareil.StatutLicence),
-            nameof(Appareil.DateDebutAttente), nameof(Appareil.DateValidation),
-            nameof(Appareil.EmpreinteSecondaire), nameof(Appareil.StatutSecondaire),
-            nameof(Appareil.DateDebutAttenteSecondaire), nameof(Appareil.DateValidationSecondaire),
-        },
         ["etablissement"] = new[] { nameof(Etablissement.MaxAppareils) },
     };
 
@@ -159,6 +156,25 @@ public sealed class PousserChangementsHandler
     {
         var typeEntite = EntitesSynchronisables.ObtenirType(changement.NomTable)
             ?? throw new NotSupportedException($"Synchronisation de la table '{changement.NomTable}' non supportée.");
+
+        // Corrige C1 résiduel (2e revue finale du 2026-10-13) : la table appareil est
+        // gérée à 100% par le serveur (identité ET licence), via les seuls handlers dédiés
+        // CreerAppareilCommand (boucle de synchro) et EnregistrerContactLicenceAppareilCommand
+        // (connexion) — jamais par ce mécanisme générique push-et-fusionne. Un retrait
+        // champ-par-champ (ChampsServeurAuthoritatifsParTable, approche précédente) protégeait
+        // une Modification mais pas une Création : celle-ci passe par
+        // FusionChampsHelper.CreerEtAppliquer, qui contourne le constructeur du domaine par
+        // réflexion et peut donc positionner N'IMPORTE QUEL champ public, y compris
+        // DateCreation — sur laquelle Appareil.EstBloque se replie quand DateDebutAttente est
+        // nul, rendant un appareil planté avec une DateCreation forgée dans le futur jamais
+        // bloqué. Aucun client n'a de raison légitime de pousser quoi que ce soit sur cette
+        // table (confirmé : ServiceAppareilsLocal est lecture seule côté client) — on bloque
+        // donc la table entière ici, avant même d'atteindre la logique de fusion générique.
+        if (changement.NomTable == "appareil")
+        {
+            throw new DomainException(
+                "La table appareil est gérée exclusivement par le serveur (identité et licence) — aucune modification n'est acceptée depuis un client.");
+        }
 
         if (await _changementsServeur.ExisteAvecIdChangementClientAsync(request.EtablissementId, changement.IdChangementClient, ct))
         {

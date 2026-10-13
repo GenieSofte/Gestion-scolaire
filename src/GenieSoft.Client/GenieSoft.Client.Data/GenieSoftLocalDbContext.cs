@@ -416,32 +416,32 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
     /// (antérieure à Etape6 de MigrationsLocales) la reçoit via CreerTableSiAbsente depuis le
     /// modèle COURANT — donc déjà avec max_appareils. AjoutLicenceAppareil (datée après
     /// InitialCreate, donc toujours rejouée par le Migrate() qui suit) tenterait alors de recréer
-    /// cette colonne et planterait ("duplicate column name: max_appareils"). Corrigé le
-    /// 2026-10-13 (Important #1 de la revue finale) : rien ne garantit qu'appareil, jamais
-    /// touché par aucune Étape de MigrationsLocales, porte déjà les 4 colonnes de licence sur
-    /// une telle base — une base EnsureCreated() créée entre l'introduction d'Appareil dans le
-    /// modèle local (2026-09-19) et celle d'Etablissement (Etape6, 2026-09-27) a un appareil
-    /// resté sur son schéma D'ALORS. On les rattrape colonne par colonne avant de marquer la
-    /// migration appliquée — sinon Migrate() la sauterait et appareil resterait incomplet pour
-    /// toujours (même défaut que RAPPORT.md §90).</summary>
+    /// cette colonne et planterait ("duplicate column name: max_appareils"). Corrigé une première
+    /// fois le 2026-10-13 (Important #1 de la revue finale) en conditionnant le rattrapage
+    /// d'appareil à la présence de max_appareils sur etablissement — puis à nouveau le même jour
+    /// (Important #2 de la 2e revue finale) : cette condition elle-même pouvait être fausse alors
+    /// qu'appareil, LUI, était déjà complet — exactement la fenêtre inverse de celle visée par le
+    /// premier correctif. Une base dont "etablissement" a été posée par un ancien Etape6 (donc
+    /// SANS max_appareils, colonne posée seulement par cette migration-ci) alors qu'"appareil"
+    /// n'existe pas encore du tout reçoit "appareil" via Etape15 (CreerTableSiAbsente, modèle
+    /// COURANT) — donc déjà avec les 8 colonnes de licence — tandis qu'Etape6 ne touche PAS à
+    /// "etablissement" puisqu'elle existe déjà (CreerTableSiAbsente ne rajoute jamais de colonne
+    /// à une table existante). L'ancienne garde conditionnelle renvoyait alors tôt SANS rien
+    /// patcher ni marquer la migration appliquée, et Migrate() la rejouait pour de vrai :
+    /// "duplicate column name" sur appareil. Par construction, au moment où cette méthode
+    /// s'exécute, MigrationsLocales.Appliquer (Etape15 pour appareil, Etape6 pour etablissement)
+    /// vient TOUJOURS de tourner juste avant (voir MigrerOuCreer) — les deux tables sont donc
+    /// TOUJOURS déjà présentes, dans un sens ou dans l'autre. Il n'y a donc plus de raison de
+    /// conditionner quoi que ce soit : chaque colonne manquante (sur l'une OU l'autre table) est
+    /// patchée inconditionnellement (chaque vérification pragma_table_info reste individuellement
+    /// idempotente), puis la migration est TOUJOURS marquée appliquée.</summary>
     private static void MarquerAjoutLicenceAppareilSiDejaPresente(GenieSoftLocalDbContext contexte, System.Data.Common.DbConnection connexion)
     {
-        var colonnePresente = Convert.ToInt64(ExecuterScalaire(connexion,
-            "SELECT COUNT(*) FROM pragma_table_info('etablissement') WHERE name = 'max_appareils'")) > 0;
-        if (!colonnePresente)
-        {
-            return;
-        }
-
-        var appareilExiste = Convert.ToInt64(ExecuterScalaire(connexion,
-            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'appareil'")) > 0;
-        if (appareilExiste)
-        {
-            AjouterColonneAppareilSiAbsente(connexion, "empreinte_materielle", "TEXT NULL");
-            AjouterColonneAppareilSiAbsente(connexion, "statut_licence", "TEXT NOT NULL DEFAULT 'Autorise'");
-            AjouterColonneAppareilSiAbsente(connexion, "date_debut_attente", "TEXT NULL");
-            AjouterColonneAppareilSiAbsente(connexion, "date_validation", "TEXT NULL");
-        }
+        AjouterColonneSiAbsenteGenerique(connexion, "etablissement", "max_appareils", "INTEGER NULL");
+        AjouterColonneSiAbsenteGenerique(connexion, "appareil", "empreinte_materielle", "TEXT NULL");
+        AjouterColonneSiAbsenteGenerique(connexion, "appareil", "statut_licence", "TEXT NOT NULL DEFAULT 'Autorise'");
+        AjouterColonneSiAbsenteGenerique(connexion, "appareil", "date_debut_attente", "TEXT NULL");
+        AjouterColonneSiAbsenteGenerique(connexion, "appareil", "date_validation", "TEXT NULL");
 
         var fournisseur = ((IInfrastructure<IServiceProvider>)contexte).Instance;
         var historique = fournisseur.GetRequiredService<IHistoryRepository>();
@@ -458,27 +458,32 @@ public sealed class GenieSoftLocalDbContext : DbContext, IContexteSynchronisable
         }
     }
 
-    private static void AjouterColonneAppareilSiAbsente(System.Data.Common.DbConnection connexion, string colonne, string definitionSql)
+    /// <summary>Généralisation d'AjouterColonneAppareilSiAbsente (nom d'origine, avant le
+    /// correctif de la 2e revue finale du 2026-10-13) : même logique idempotente par
+    /// pragma_table_info, mais paramétrée sur la table plutôt que figée sur "appareil" — les
+    /// deux garde-fous ci-dessous patchent désormais aussi "etablissement".</summary>
+    private static void AjouterColonneSiAbsenteGenerique(System.Data.Common.DbConnection connexion, string table, string colonne, string definitionSql)
     {
         var presente = Convert.ToInt64(ExecuterScalaire(connexion,
-            $"SELECT COUNT(*) FROM pragma_table_info('appareil') WHERE name = '{colonne}'")) > 0;
+            $"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = '{colonne}'")) > 0;
         if (!presente)
         {
-            ExecuterScalaire(connexion, $"ALTER TABLE \"appareil\" ADD COLUMN \"{colonne}\" {definitionSql}");
+            ExecuterScalaire(connexion, $"ALTER TABLE \"{table}\" ADD COLUMN \"{colonne}\" {definitionSql}");
         }
     }
 
-    /// <summary>Même pont que MarquerAjoutLicenceAppareilSiDejaPresente juste au-dessus,
-    /// pour la migration suivante : si appareil a déjà été rattrapé (ou créé fraîchement)
-    /// avec empreinte_secondaire, ne pas rejouer AjoutEmpreinteSecondaireAppareil.</summary>
+    /// <summary>Même pont que MarquerAjoutLicenceAppareilSiDejaPresente juste au-dessus, pour
+    /// la migration suivante — et même correctif de la 2e revue finale (2026-10-13) : la
+    /// garde était déjà conditionnée à la présence d'empreinte_secondaire sur "appareil", mais
+    /// "appareil" est garanti présent (Etape15 vient de tourner) au moment où cette méthode
+    /// s'exécute, donc le patch des 4 colonnes secondaires et la pose de l'historique sont
+    /// désormais inconditionnels eux aussi, par cohérence avec MarquerAjoutLicenceAppareilSiDejaPresente.</summary>
     private static void MarquerAjoutEmpreinteSecondaireAppareilSiDejaPresente(GenieSoftLocalDbContext contexte, System.Data.Common.DbConnection connexion)
     {
-        var colonnePresente = Convert.ToInt64(ExecuterScalaire(connexion,
-            "SELECT COUNT(*) FROM pragma_table_info('appareil') WHERE name = 'empreinte_secondaire'")) > 0;
-        if (!colonnePresente)
-        {
-            return;
-        }
+        AjouterColonneSiAbsenteGenerique(connexion, "appareil", "empreinte_secondaire", "TEXT NULL");
+        AjouterColonneSiAbsenteGenerique(connexion, "appareil", "statut_secondaire", "TEXT NOT NULL DEFAULT 'EnAttente'");
+        AjouterColonneSiAbsenteGenerique(connexion, "appareil", "date_debut_attente_secondaire", "TEXT NULL");
+        AjouterColonneSiAbsenteGenerique(connexion, "appareil", "date_validation_secondaire", "TEXT NULL");
 
         var fournisseur = ((IInfrastructure<IServiceProvider>)contexte).Instance;
         var historique = fournisseur.GetRequiredService<IHistoryRepository>();

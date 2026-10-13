@@ -18,9 +18,26 @@ namespace GenieSoft.Client.Data;
 /// </summary>
 public static class GestionnaireEmpreinteMaterielle
 {
-    public static string Calculer()
+    public static string Calculer() => CalculerDepuisSource(LireSourceStable());
+
+    /// <summary>Partie pure de <see cref="Calculer"/>, isolée pour être testable sans
+    /// dépendre de l'OS/du registre (<see cref="LireSourceStable"/> ne peut pas être forcée
+    /// sur la branche "aucune source stable" depuis un test unitaire). Corrige Important #1
+    /// (2e revue finale du 2026-10-13) : hashait inconditionnellement <paramref
+    /// name="source"/>, y compris quand <see cref="LireSourceStable"/> renvoyait déjà
+    /// string.Empty (le repli "aucune source stable" de Task 16) — produisant le hash
+    /// CONSTANT de la chaîne vide (une valeur réelle, non vide, 64 caractères), jamais une
+    /// empreinte réellement vide. Cela annulait tout l'effet du repli :
+    /// Appareil.EnregistrerContact ne traite comme "rien à communiquer" qu'une empreinte
+    /// IsNullOrWhiteSpace, jamais déclenchée par un hash non-vide. Public pour rester
+    /// testable directement sans dépendre de l'environnement d'exécution.</summary>
+    public static string CalculerDepuisSource(string source)
     {
-        var source = LireSourceStable();
+        if (string.IsNullOrEmpty(source))
+        {
+            return string.Empty;
+        }
+
         var octets = SHA256.HashData(Encoding.UTF8.GetBytes(source));
         return Convert.ToHexStringLower(octets);
     }

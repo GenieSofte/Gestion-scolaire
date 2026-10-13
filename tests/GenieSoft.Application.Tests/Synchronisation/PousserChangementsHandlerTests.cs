@@ -292,15 +292,18 @@ public class PousserChangementsHandlerTests
         Assert.DoesNotContain(nameof(GenieSoft.Domain.Entities.Eleve.EtablissementId), horodatagesApres.Keys);
     }
 
-    // ---- C3 (revue finale du 2026-10-13) : champs de licence serveur-autoritaires, jamais poussables ----
+    // ---- C1 résiduel (2e revue finale du 2026-10-13) : la table appareil entière est
+    // bloquée au push, pas seulement ses champs de licence individuels ----
 
     [Fact]
-    public async Task TraiterChangementAsync_creation_appareil_ignore_statutlicence_pousse()
+    public async Task TraiterChangementAsync_creation_appareil_est_rejetee_integralement()
     {
         // Un établissement authentifié pour SA propre requête tente d'auto-valider son
-        // appareil dès la création, en poussant StatutLicence=Autorise. Seul
-        // AppareilsLicenceController (clé dédiée, jamais le JWT de l'établissement) a le
-        // droit de poser cette valeur.
+        // appareil dès la création, en poussant StatutLicence=Autorise. Avant correctif,
+        // seuls les champs de licence étaient retirés ; désormais la table entière est
+        // interdite au push (CreerAppareilCommand/EnregistrerContactLicenceAppareilCommand
+        // sont les seuls points d'écriture légitimes) — aucune création d'appareil ne doit
+        // jamais être acceptée depuis un client.
         var etablissementId = Guid.NewGuid();
         var enregistrementId = Guid.NewGuid();
 
@@ -311,12 +314,6 @@ public class PousserChangementsHandlerTests
         var uow = CreerMockUow();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
-        registre.Setup(r => r.ObtenirParIdAsync("appareil", enregistrementId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((EntiteBase?)null);
-
-        EntiteBase? entiteAjoutee = null;
-        registre.Setup(r => r.Ajouter(It.IsAny<EntiteBase>()))
-            .Callback<EntiteBase>(e => entiteAjoutee = e);
 
         var changement = new ChangementEntrantDto(
             Guid.NewGuid(), "appareil", enregistrementId, "Creation",
@@ -336,20 +333,18 @@ public class PousserChangementsHandlerTests
         var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
         var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
 
-        var resultats = await handler.Handle(commande, CancellationToken.None);
+        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(commande, CancellationToken.None));
 
-        Assert.Equal("Applique", resultats[0].Statut);
-        var appareilAjoute = Assert.IsType<GenieSoft.Domain.Entities.Appareil>(entiteAjoutee);
-        Assert.Equal(GenieSoft.Domain.Enums.StatutLicenceAppareil.EnAttente, appareilAjoute.StatutLicence);
+        registre.Verify(r => r.Ajouter(It.IsAny<EntiteBase>()), Times.Never);
+        changementsServeur.Verify(c => c.Ajouter(It.IsAny<GenieSoft.Domain.Entities.ChangementServeur>()), Times.Never);
     }
 
     [Fact]
-    public async Task TraiterChangementAsync_modification_appareil_ignore_statutlicence_pousse()
+    public async Task TraiterChangementAsync_modification_appareil_est_rejetee_integralement()
     {
-        // Même contournement en modification : l'appareil existe déjà EnAttente, le client
-        // pousse StatutLicence=Autorise avec un horodatage délibérément plus récent que
-        // n'importe quel champ connu, pour prouver que le champ est bien RETIRÉ avant la
-        // fusion (et non simplement perdu par un conflit d'horodatage).
+        // Même principe en modification : même un champ anodin sur un appareil existant
+        // doit être rejeté — la table entière est serveur-autoritaire, pas seulement ses
+        // 8 champs de licence.
         var etablissementId = Guid.NewGuid();
         var enregistrementId = Guid.NewGuid();
         var appareil = new GenieSoft.Domain.Entities.Appareil(enregistrementId, etablissementId, "Tablette", "Tablette");
@@ -361,8 +356,6 @@ public class PousserChangementsHandlerTests
         var uow = CreerMockUow();
         var horloge = new Mock<IDateTimeProvider>();
         horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
-        registre.Setup(r => r.ObtenirParIdAsync("appareil", enregistrementId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(appareil);
 
         var changement = new ChangementEntrantDto(
             Guid.NewGuid(), "appareil", enregistrementId, "Modification",
@@ -378,12 +371,56 @@ public class PousserChangementsHandlerTests
         var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
         var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
 
-        var resultats = await handler.Handle(commande, CancellationToken.None);
+        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(commande, CancellationToken.None));
 
-        Assert.Equal("Fusionne", resultats[0].Statut);
         Assert.Equal(GenieSoft.Domain.Enums.StatutLicenceAppareil.EnAttente, appareil.StatutLicence);
-        var horodatagesApres = appareil.ObtenirHorodatagesChamps();
-        Assert.DoesNotContain(nameof(GenieSoft.Domain.Entities.Appareil.StatutLicence), horodatagesApres.Keys);
+        registre.Verify(r => r.ObtenirParIdAsync("appareil", It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        changementsServeur.Verify(c => c.Ajouter(It.IsAny<GenieSoft.Domain.Entities.ChangementServeur>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task TraiterChangementAsync_creation_appareil_avec_datecreation_forgee_est_rejetee()
+    {
+        // Ferme l'exploit précis décrit par la 2e revue finale : une Création poussée
+        // passe par FusionChampsHelper.CreerEtAppliquer, qui contourne le constructeur du
+        // domaine et peut positionner N'IMPORTE QUEL champ public par réflexion — y compris
+        // DateCreation, sur laquelle Appareil.EstBloque se replie quand DateDebutAttente est
+        // nul (ligne neuve). Une DateCreation forgée loin dans le futur rendrait
+        // "maintenant - DateCreation" négatif et l'appareil jamais bloqué. Avec la table
+        // entière rejetée au push, ce payload n'atteint plus jamais FusionChampsHelper.
+        var etablissementId = Guid.NewGuid();
+        var enregistrementId = Guid.NewGuid();
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+
+        var dateCreationForgee = DateTime.UtcNow.AddYears(50);
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "appareil", enregistrementId, "Creation",
+            new Dictionary<string, JsonElement>
+            {
+                [nameof(GenieSoft.Domain.Entities.Appareil.NomAppareil)] = VersJsonElement("Tablette-Test"),
+                [nameof(GenieSoft.Domain.Entities.Appareil.TypeAppareil)] = VersJsonElement("Tablette"),
+                [nameof(EntiteBase.DateCreation)] = VersJsonElement(dateCreationForgee),
+            },
+            new Dictionary<string, DateTime>
+            {
+                [nameof(GenieSoft.Domain.Entities.Appareil.NomAppareil)] = DateTime.UtcNow,
+                [nameof(GenieSoft.Domain.Entities.Appareil.TypeAppareil)] = DateTime.UtcNow,
+                [nameof(EntiteBase.DateCreation)] = DateTime.UtcNow,
+            });
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
+
+        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(commande, CancellationToken.None));
+
+        registre.Verify(r => r.Ajouter(It.IsAny<EntiteBase>()), Times.Never);
     }
 
     [Fact]
