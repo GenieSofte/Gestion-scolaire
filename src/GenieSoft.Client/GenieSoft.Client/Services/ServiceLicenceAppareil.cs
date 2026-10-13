@@ -3,12 +3,13 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using GenieSoft.Domain.Enums;
 
 namespace GenieSoft.Client.Services;
 
 /// <summary>Statut de licence d'un appareil, tel que renvoyé par
 /// GET /api/appareils/{id}/statut-licence.</summary>
-public sealed record StatutLicenceApiDto(string Statut, bool EstBloque);
+public sealed record StatutLicenceApiDto(StatutLicenceAppareil Statut, bool EstBloque);
 
 /// <summary>Appelle l'endpoint de lecture du statut de licence — utilisé exclusivement
 /// par ConnexionViewModel pour décider si le poste doit être bloqué.</summary>
