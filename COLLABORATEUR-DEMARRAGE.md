@@ -488,6 +488,31 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-13 18:17** (`afdf1e5`, branche `worktree-licence-appareil`) —
+  Tâche 15 d'un chantier addendum "licence-appareil" (corrige des défauts
+  trouvés par une revue finale de branche sur l'anti-piratage par appareil,
+  commits précédents `85db4d5`..`9e23f6b` non encore logués ici — travail
+  d'une tâche précédente sur la même branche). Côté Api/Application
+  uniquement, aucune zone UI touchée :
+  `AppareilsController` : remplace `ObtenirStatutLicence` (GET, nécessitait
+  une permission métier `appareil.consulter`) par un nouveau
+  `POST api/appareils/licence` (`EnregistrerContactLicence`), protégé
+  seulement par `[Authorize]` (aucune permission métier) — un poste jamais
+  vu par le serveur, ou utilisé par un rôle non-admin sans cette permission,
+  pouvait rester bloqué indéfiniment avant ce correctif. `AppareilsLicenceController`
+  (relais dashboard, clé secrète dédiée) : `ChangerStatutLicenceRequeteApi`
+  gagne `CiblerSecondaire` (défaut `false`), transmis à
+  `ChangerStatutLicenceAppareilCommand` pour que le dashboard puisse
+  valider/refuser l'emplacement d'empreinte secondaire d'un appareil, pas
+  seulement le principal. Retire la query/handler
+  `ObtenirStatutLicenceAppareil` devenus morts (remplacés par
+  `EnregistrerContactLicenceAppareilCommand`) ainsi que leur test
+  désormais orphelin. Ajoute la couverture Api manquante depuis la spec
+  d'origine : `AppareilsLicenceControllerTests.cs` (401 en-tête absent/clé
+  incorrecte, 204 bonne clé, 429 au-delà de la limite de débit dédiée,
+  `CiblerSecondaire=true` vérifié de bout en bout via la persistance
+  réelle). 5/5 sur `AppareilsLicenceControllerTests` + 15/15 sur la suite
+  `Appareils` de `GenieSoft.Application.Tests`, aucune régression.
 - **2026-10-12 19:52** (`dde210c`, branche `main`) — RAPPORT.md §90.
   Suite directe de §89 : le client plantait au lancement
   (`PendingModelChangesWarning`) — la migration `AjoutPermissionModifierEcheancier` n'avait été
