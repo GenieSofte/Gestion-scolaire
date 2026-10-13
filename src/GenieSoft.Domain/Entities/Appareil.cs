@@ -70,7 +70,9 @@ public sealed class Appareil : EntiteEtablissement
     /// SAUF si elle est strictement identique à l'empreinte secondaire déjà connue (sinon la
     /// même "copie" reconnue à chaque synchro repousserait sans fin son propre délai, le
     /// même bug que ci-dessus, juste décalé d'un emplacement) ou si cet emplacement est déjà
-    /// Refuse (refus permanent, jamais réinitialisé).</summary>
+    /// Refuse (refus permanent, jamais réinitialisé). L'emplacement secondaire ne peut
+    /// contenir qu'une seule empreinte : tant qu'il est occupé (EnAttente ou Refuse), une
+    /// empreinte distincte n'est pas persistée et ne peut pas l'évincer.</summary>
     public void EnregistrerContact(string empreinteMaterielle, DateTime maintenant)
     {
         if (string.IsNullOrWhiteSpace(empreinteMaterielle))
@@ -91,14 +93,19 @@ public sealed class Appareil : EntiteEtablissement
             return;
         }
 
-        if (empreinteMaterielle != EmpreinteSecondaire)
+        if (EmpreinteSecondaire is null)
         {
             EmpreinteSecondaire = empreinteMaterielle;
             StatutSecondaire = StatutLicenceAppareil.EnAttente;
             DateDebutAttenteSecondaire = maintenant;
         }
-        // Même empreinte secondaire déjà connue : on ne touche ni à son statut (Refuse
-        // reste Refuse) ni à son délai de grâce (EnAttente garde sa date d'origine).
+        // Sinon : l'emplacement secondaire est déjà occupé. Si c'est la même empreinte, on
+        // ne touche ni à son statut (Refuse reste Refuse) ni à son délai de grâce (EnAttente
+        // garde sa date d'origine) — cas déjà couvert, rien à faire de plus ici. Si c'est une
+        // TROISIÈME empreinte distincte, on ne persiste rien pour elle : un seul emplacement
+        // secondaire en V1 (voir EvaluerLicencePour, qui la bloque déjà par défaut) — sinon
+        // elle évincerait l'occupant actuel et réinitialiserait un Refuse déjà posé, rouvrant
+        // exactement le défaut C4 d'un cran plus loin (trouvé par la revue de cette tâche).
 
         MarquerModifie(maintenant);
     }

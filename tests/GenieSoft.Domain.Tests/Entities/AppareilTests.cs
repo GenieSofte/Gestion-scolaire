@@ -183,6 +183,25 @@ public void EnregistrerContact_une_empreinte_secondaire_refusee_reste_refusee_si
 }
 
 [Fact]
+public void EnregistrerContact_une_troisieme_empreinte_ne_evince_pas_lemplacement_secondaire_refuse()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Valider(t0);
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(1));
+    appareil.RefuserSecondaire(t0.AddHours(2));
+
+    appareil.EnregistrerContact("empreinte-evil", t0.AddHours(3));
+
+    Assert.Equal("empreinte-copie", appareil.EmpreinteSecondaire);
+    Assert.Equal(StatutLicenceAppareil.Refuse, appareil.StatutSecondaire);
+
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(4));
+    Assert.Equal(StatutLicenceAppareil.Refuse, appareil.StatutSecondaire);
+}
+
+[Fact]
 public void ValiderSecondaire_promeut_lempreinte_secondaire_en_principale()
 {
     var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
