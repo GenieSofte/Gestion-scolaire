@@ -13,6 +13,10 @@ public sealed class Appareil : EntiteEtablissement
     public StatutLicenceAppareil StatutLicence { get; private set; }
     public DateTime? DateDebutAttente { get; private set; }
     public DateTime? DateValidation { get; private set; }
+    public string? EmpreinteSecondaire { get; private set; }
+    public StatutLicenceAppareil StatutSecondaire { get; private set; } = StatutLicenceAppareil.EnAttente;
+    public DateTime? DateDebutAttenteSecondaire { get; private set; }
+    public DateTime? DateValidationSecondaire { get; private set; }
 
     private Appareil()
     {
@@ -55,11 +59,18 @@ public sealed class Appareil : EntiteEtablissement
     }
 
     /// <summary>Met à jour l'empreinte matérielle connue pour cet appareil — appelée à
-    /// chaque cycle de synchronisation (voir CreerAppareilHandler). Une empreinte vide
-    /// (ancien client non mis à jour) ne modifie rien. Une empreinte différente de celle
-    /// déjà connue (copie du dossier d'installation sur un autre poste, ou changement
-    /// matériel légitime) repasse l'appareil en attente avec un nouveau délai de grâce —
-    /// les deux cas méritent le même traitement : un nouveau regard de l'opérateur.</summary>
+    /// chaque cycle de synchronisation et à chaque connexion (voir CreerAppareilHandler,
+    /// EnregistrerContactLicenceAppareilHandler). Une empreinte vide (ancien client non mis
+    /// à jour) ne modifie rien. Le poste PRINCIPAL (EmpreinteMaterielle/StatutLicence/
+    /// DateDebutAttente/DateValidation) n'est plus jamais modifié par une empreinte
+    /// différente — correction du défaut C4 (revue finale du 2026-10-13) : deux machines
+    /// alternant leurs synchronisations sous le même AppareilId maintenaient sinon le délai
+    /// de grâce perpétuellement repoussé. Une empreinte différente de la principale va dans
+    /// un second emplacement dédié, avec son propre cycle en-attente/délai-de-grâce/bloqué,
+    /// SAUF si elle est strictement identique à l'empreinte secondaire déjà connue (sinon la
+    /// même "copie" reconnue à chaque synchro repousserait sans fin son propre délai, le
+    /// même bug que ci-dessus, juste décalé d'un emplacement) ou si cet emplacement est déjà
+    /// Refuse (refus permanent, jamais réinitialisé).</summary>
     public void EnregistrerContact(string empreinteMaterielle, DateTime maintenant)
     {
         if (string.IsNullOrWhiteSpace(empreinteMaterielle))
@@ -67,13 +78,28 @@ public sealed class Appareil : EntiteEtablissement
             return;
         }
 
-        if (EmpreinteMaterielle is not null && EmpreinteMaterielle != empreinteMaterielle)
+        if (EmpreinteMaterielle is null)
         {
-            StatutLicence = StatutLicenceAppareil.EnAttente;
-            DateDebutAttente = maintenant;
+            EmpreinteMaterielle = empreinteMaterielle;
+            MarquerModifie(maintenant);
+            return;
         }
 
-        EmpreinteMaterielle = empreinteMaterielle;
+        if (empreinteMaterielle == EmpreinteMaterielle)
+        {
+            MarquerModifie(maintenant);
+            return;
+        }
+
+        if (empreinteMaterielle != EmpreinteSecondaire)
+        {
+            EmpreinteSecondaire = empreinteMaterielle;
+            StatutSecondaire = StatutLicenceAppareil.EnAttente;
+            DateDebutAttenteSecondaire = maintenant;
+        }
+        // Même empreinte secondaire déjà connue : on ne touche ni à son statut (Refuse
+        // reste Refuse) ni à son délai de grâce (EnAttente garde sa date d'origine).
+
         MarquerModifie(maintenant);
     }
 
@@ -91,15 +117,74 @@ public sealed class Appareil : EntiteEtablissement
         MarquerModifie(maintenant);
     }
 
+    /// <summary>Promeut l'empreinte secondaire en poste principal — le système ne sait pas
+    /// laquelle des deux machines est "la vraie", seulement qu'une seule à la fois peut être
+    /// liée : autoriser la secondaire revient à transférer la liaison vers elle.</summary>
+    public void ValiderSecondaire(DateTime maintenant)
+    {
+        if (EmpreinteSecondaire is null)
+            throw new DomainException("Aucune empreinte secondaire en attente pour cet appareil.");
+
+        EmpreinteMaterielle = EmpreinteSecondaire;
+        StatutLicence = StatutLicenceAppareil.Autorise;
+        DateValidation = maintenant;
+        EmpreinteSecondaire = null;
+        StatutSecondaire = StatutLicenceAppareil.EnAttente;
+        DateDebutAttenteSecondaire = null;
+        DateValidationSecondaire = null;
+        MarquerModifie(maintenant);
+    }
+
+    public void RefuserSecondaire(DateTime maintenant)
+    {
+        if (EmpreinteSecondaire is null)
+            throw new DomainException("Aucune empreinte secondaire en attente pour cet appareil.");
+
+        StatutSecondaire = StatutLicenceAppareil.Refuse;
+        DateValidationSecondaire = maintenant;
+        MarquerModifie(maintenant);
+    }
+
+    /// <summary>Évalue le statut et le blocage du point de vue de l'empreinte qui appelle
+    /// (correction C4) : l'empreinte principale suit les règles historiques
+    /// (<see cref="EstBloque"/>), l'empreinte secondaire connue suit son propre cycle
+    /// indépendant, et toute AUTRE empreinte (une troisième machine, cas limite non finement
+    /// géré en V1 — un seul emplacement secondaire) est bloquée par défaut tant qu'aucun
+    /// opérateur n'a statué.</summary>
+    public (StatutLicenceAppareil Statut, bool EstBloque) EvaluerLicencePour(
+        string? empreinteAppelant, DateTime maintenant, TimeSpan delaiDeGrace)
+    {
+        if (string.IsNullOrWhiteSpace(empreinteAppelant) || empreinteAppelant == EmpreinteMaterielle)
+        {
+            return (StatutLicence, EstBloque(maintenant, delaiDeGrace));
+        }
+
+        if (empreinteAppelant == EmpreinteSecondaire)
+        {
+            var bloque = StatutSecondaire switch
+            {
+                StatutLicenceAppareil.Refuse => true,
+                StatutLicenceAppareil.EnAttente => DateDebutAttenteSecondaire is { } debut
+                    && maintenant - debut > delaiDeGrace,
+                _ => false,
+            };
+            return (StatutSecondaire, bloque);
+        }
+
+        return (StatutLicenceAppareil.EnAttente, true);
+    }
+
     /// <summary>Un appareil refusé est toujours bloqué. Un appareil en attente est bloqué
     /// seulement après <paramref name="delaiDeGrace"/> (72h en production) écoulées depuis
     /// <see cref="DateDebutAttente"/> — le temps que l'opérateur traite la demande sans
     /// interrompre un établissement en plein fonctionnement. Un appareil autorisé n'est
-    /// jamais bloqué par cette méthode.</summary>
+    /// jamais bloqué par cette méthode. DateDebutAttente null (ligne reconstruite par
+    /// synchronisation générique sans ce champ, voir Task 17) ferme par défaut sur
+    /// DateCreation plutôt que de ne jamais bloquer (défense en profondeur de C3/C4).</summary>
     public bool EstBloque(DateTime maintenant, TimeSpan delaiDeGrace) => StatutLicence switch
     {
         StatutLicenceAppareil.Refuse => true,
-        StatutLicenceAppareil.EnAttente => DateDebutAttente is { } debut && maintenant - debut > delaiDeGrace,
+        StatutLicenceAppareil.EnAttente => maintenant - (DateDebutAttente ?? DateCreation) > delaiDeGrace,
         _ => false,
     };
 }

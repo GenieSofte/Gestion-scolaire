@@ -122,20 +122,134 @@ public void EnregistrerContact_memorise_lempreinte_au_premier_contact_sans_touch
 }
 
 [Fact]
-public void EnregistrerContact_repasse_en_attente_si_lempreinte_change()
+public void EnregistrerContact_une_empreinte_differente_ne_touche_pas_le_poste_principal()
 {
     var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
     var premierContact = DateTime.UtcNow;
     appareil.EnregistrerContact("empreinte-abc", premierContact);
     appareil.Valider(premierContact);
-    Assert.Equal(StatutLicenceAppareil.Autorise, appareil.StatutLicence);
 
     var deuxiemeContact = premierContact.AddDays(1);
     appareil.EnregistrerContact("empreinte-xyz-differente", deuxiemeContact);
 
-    Assert.Equal(StatutLicenceAppareil.EnAttente, appareil.StatutLicence);
-    Assert.Equal(deuxiemeContact, appareil.DateDebutAttente);
-    Assert.Equal("empreinte-xyz-differente", appareil.EmpreinteMaterielle);
+    Assert.Equal(StatutLicenceAppareil.Autorise, appareil.StatutLicence);
+    Assert.Equal("empreinte-abc", appareil.EmpreinteMaterielle);
+    Assert.Equal(premierContact, appareil.DateValidation);
+    Assert.Equal("empreinte-xyz-differente", appareil.EmpreinteSecondaire);
+    Assert.Equal(StatutLicenceAppareil.EnAttente, appareil.StatutSecondaire);
+    Assert.Equal(deuxiemeContact, appareil.DateDebutAttenteSecondaire);
+}
+
+[Fact]
+public void EnregistrerContact_la_meme_empreinte_secondaire_ne_reinitialise_pas_son_delai()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Valider(t0);
+
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(1));
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(50));
+
+    Assert.Equal(t0.AddHours(1), appareil.DateDebutAttenteSecondaire);
+}
+
+[Fact]
+public void EnregistrerContact_refuse_est_permanent_meme_avec_une_nouvelle_empreinte()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Refuser(t0);
+
+    appareil.EnregistrerContact("empreinte-xyz", t0.AddDays(1));
+
+    Assert.Equal(StatutLicenceAppareil.Refuse, appareil.StatutLicence);
+}
+
+[Fact]
+public void EnregistrerContact_une_empreinte_secondaire_refusee_reste_refusee_si_elle_revient()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Valider(t0);
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(1));
+    appareil.RefuserSecondaire(t0.AddHours(2));
+
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(3));
+
+    Assert.Equal(StatutLicenceAppareil.Refuse, appareil.StatutSecondaire);
+}
+
+[Fact]
+public void ValiderSecondaire_promeut_lempreinte_secondaire_en_principale()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Valider(t0);
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(1));
+
+    appareil.ValiderSecondaire(t0.AddHours(2));
+
+    Assert.Equal("empreinte-copie", appareil.EmpreinteMaterielle);
+    Assert.Equal(StatutLicenceAppareil.Autorise, appareil.StatutLicence);
+    Assert.Equal(t0.AddHours(2), appareil.DateValidation);
+    Assert.Null(appareil.EmpreinteSecondaire);
+}
+
+[Fact]
+public void ValiderSecondaire_refuse_sans_empreinte_secondaire_en_attente()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    Assert.Throws<DomainException>(() => appareil.ValiderSecondaire(DateTime.UtcNow));
+}
+
+[Fact]
+public void EvaluerLicencePour_empreinte_principale_utilise_les_regles_historiques()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Valider(t0);
+
+    var (statut, bloque) = appareil.EvaluerLicencePour("empreinte-abc", t0.AddYears(1), TimeSpan.FromHours(72));
+
+    Assert.Equal(StatutLicenceAppareil.Autorise, statut);
+    Assert.False(bloque);
+}
+
+[Fact]
+public void EvaluerLicencePour_empreinte_secondaire_en_attente_se_bloque_apres_le_delai()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Valider(t0);
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(1));
+    var delai = TimeSpan.FromHours(72);
+
+    var (_, pasEncoreBloque) = appareil.EvaluerLicencePour("empreinte-copie", t0.AddHours(1).Add(delai).AddMinutes(-1), delai);
+    var (_, bloqueApres) = appareil.EvaluerLicencePour("empreinte-copie", t0.AddHours(1).Add(delai).AddMinutes(1), delai);
+
+    Assert.False(pasEncoreBloque);
+    Assert.True(bloqueApres);
+}
+
+[Fact]
+public void EvaluerLicencePour_une_troisieme_empreinte_inconnue_est_bloquee_immediatement()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    var t0 = DateTime.UtcNow;
+    appareil.EnregistrerContact("empreinte-abc", t0);
+    appareil.Valider(t0);
+    appareil.EnregistrerContact("empreinte-copie", t0.AddHours(1));
+
+    var (statut, bloque) = appareil.EvaluerLicencePour("empreinte-inconnue", t0.AddHours(2), TimeSpan.FromHours(72));
+
+    Assert.Equal(StatutLicenceAppareil.EnAttente, statut);
+    Assert.True(bloque);
 }
 
 [Fact]
@@ -198,6 +312,23 @@ public void EstBloque_est_faux_en_attente_avant_le_delai_de_grace_et_vrai_apres(
     var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
     var creation = DateTime.UtcNow;
     var delai = TimeSpan.FromHours(72);
+
+    Assert.False(appareil.EstBloque(creation.Add(delai).AddMinutes(-1), delai));
+    Assert.True(appareil.EstBloque(creation.Add(delai).AddMinutes(1), delai));
+}
+
+[Fact]
+public void EstBloque_en_attente_sans_date_debut_utilise_la_date_de_creation()
+{
+    var appareil = new Appareil(Guid.NewGuid(), "Tablette", "android");
+    typeof(GenieSoft.Domain.Common.EntiteBase).GetProperty("DateDebutAttenteInterne");
+    // DateDebutAttente est déjà posé par le constructeur (ligne existante) ; ce test
+    // couvre le cas d'une ligne reconstruite sans ce champ (push générique, voir Task 17) :
+    // on simule directement via la réflexion, comme FusionChampsHelper le ferait.
+    typeof(Appareil).GetProperty(nameof(Appareil.DateDebutAttente))!.SetValue(appareil, null);
+
+    var delai = TimeSpan.FromHours(72);
+    var creation = appareil.DateCreation;
 
     Assert.False(appareil.EstBloque(creation.Add(delai).AddMinutes(-1), delai));
     Assert.True(appareil.EstBloque(creation.Add(delai).AddMinutes(1), delai));
