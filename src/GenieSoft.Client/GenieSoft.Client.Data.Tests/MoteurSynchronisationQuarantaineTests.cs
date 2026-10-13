@@ -37,7 +37,7 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
         return contexte;
     }
 
-    private sealed record RequeteCreerAppareilFactice(Guid AppareilId, string NomAppareil, string TypeAppareil);
+    private sealed record RequeteCreerAppareilFactice(Guid AppareilId, string NomAppareil, string TypeAppareil, string? EmpreinteMaterielle = null);
     private sealed record RequeteCommencerSynchronisationFactice(Guid AppareilId);
     private sealed record RequeteTerminerSynchronisationFactice(int EnregistrementsPousses, int EnregistrementsTires);
 
@@ -359,6 +359,23 @@ public class MoteurSynchronisationQuarantaineTests : IDisposable
         Assert.Equal(resultat.EnvoyesAvecSucces, terminaison.EnregistrementsPousses);
         Assert.Equal(resultat.Recus, terminaison.EnregistrementsTires);
         Assert.Equal(0, serveur.NbEchecs);
+    }
+
+    /// <summary>Tâche 8 : le serveur doit pouvoir détecter un changement de machine à partir de
+    /// l'enregistrement d'appareil fait à chaque cycle — l'empreinte matérielle (Tâche 7,
+    /// GestionnaireEmpreinteMaterielle.Calculer()) doit donc voyager dans ce POST api/appareils,
+    /// jamais vide ni nulle.</summary>
+    [Fact]
+    public async Task SynchroniserAsync_envoie_lempreinte_materielle_a_lenregistrement_de_lappareil()
+    {
+        var contexte = CreerBase();
+        var serveur = new ServeurFactice();
+        var appareilId = Guid.NewGuid();
+
+        await new MoteurSynchronisation(contexte).SynchroniserAsync(appareilId, Client(serveur), 0, TestContext.Current.CancellationToken);
+
+        var appareilCree = Assert.Single(serveur.AppareilsCrees);
+        Assert.False(string.IsNullOrEmpty(appareilCree.EmpreinteMaterielle));
     }
 
     /// <summary>Si le pull échoue (ex. serveur indisponible), le journal doit être marqué "échoué",

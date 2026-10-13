@@ -251,13 +251,39 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_creation");
 
+                    b.Property<DateTime?>("DateDebutAttente")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_debut_attente");
+
+                    b.Property<DateTime?>("DateDebutAttenteSecondaire")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_debut_attente_secondaire");
+
                     b.Property<DateTime?>("DateModification")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
+                    b.Property<DateTime?>("DateValidation")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_validation");
+
+                    b.Property<DateTime?>("DateValidationSecondaire")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_validation_secondaire");
+
                     b.Property<DateTime?>("DerniereSync")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("derniere_sync");
+
+                    b.Property<string>("EmpreinteMaterielle")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("empreinte_materielle");
+
+                    b.Property<string>("EmpreinteSecondaire")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("empreinte_secondaire");
 
                     b.Property<bool>("EstSupprime")
                         .ValueGeneratedOnAdd()
@@ -281,6 +307,22 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("nom_appareil");
+
+                    b.Property<string>("StatutLicence")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("EnAttente")
+                        .HasColumnName("statut_licence");
+
+                    b.Property<string>("StatutSecondaire")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("EnAttente")
+                        .HasColumnName("statut_secondaire");
 
                     b.Property<DateTime?>("SupprimeLe")
                         .HasColumnType("timestamp with time zone")
@@ -1778,6 +1820,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<string>("LogoUrl")
                         .HasColumnType("text")
                         .HasColumnName("logo_url");
+
+                    b.Property<int?>("MaxAppareils")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_appareils");
 
                     b.Property<string>("Nom")
                         .IsRequired()

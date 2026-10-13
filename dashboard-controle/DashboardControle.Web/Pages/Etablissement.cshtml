@@ -22,7 +22,7 @@
     else
     {
         <table class="tableau-donnees">
-            <thead><tr><th>Nom</th><th>Type</th><th>Dernière synchro</th></tr></thead>
+            <thead><tr><th>Nom</th><th>Type</th><th>Dernière synchro</th><th>Licence</th><th>Actions</th></tr></thead>
             <tbody>
             @foreach (var appareil in Model.Appareils)
             {
@@ -30,6 +30,49 @@
                     <td>@appareil.NomAppareil</td>
                     <td>@appareil.TypeAppareil</td>
                     <td>@(appareil.DerniereSync?.ToString("g") ?? "Jamais")</td>
+                    <td>
+                        @if (appareil.StatutLicence == "EnAttente")
+                        {
+                            <span class="badge badge-attention">En attente de validation</span>
+                        }
+                        else if (appareil.StatutLicence == "Autorise")
+                        {
+                            <span class="badge badge-succes">Autorisé</span>
+                        }
+                        else
+                        {
+                            <span class="badge badge-erreur">Refusé</span>
+                        }
+                        @if (appareil.EmpreinteSecondairePresente && appareil.StatutSecondaire == "EnAttente")
+                        {
+                            <br />
+                            <span class="badge badge-attention">⚠ Deuxième poste détecté avec cet identifiant — en attente</span>
+                        }
+                    </td>
+                    <td>
+                        @if (appareil.StatutLicence == "EnAttente")
+                        {
+                            <form method="post" asp-page-handler="AutoriserAppareil">
+                                <input type="hidden" name="appareilId" value="@appareil.AppareilId" />
+                                <button type="submit" class="bouton-primaire">Autoriser</button>
+                            </form>
+                            <form method="post" asp-page-handler="RefuserAppareil">
+                                <input type="hidden" name="appareilId" value="@appareil.AppareilId" />
+                                <button type="submit" class="bouton-primaire">Refuser</button>
+                            </form>
+                        }
+                        @if (appareil.EmpreinteSecondairePresente && appareil.StatutSecondaire == "EnAttente")
+                        {
+                            <form method="post" asp-page-handler="AutoriserAppareilSecondaire">
+                                <input type="hidden" name="appareilId" value="@appareil.AppareilId" />
+                                <button type="submit" class="bouton-primaire">Autoriser (2e poste)</button>
+                            </form>
+                            <form method="post" asp-page-handler="RefuserAppareilSecondaire">
+                                <input type="hidden" name="appareilId" value="@appareil.AppareilId" />
+                                <button type="submit" class="bouton-primaire">Refuser (2e poste)</button>
+                            </form>
+                        }
+                    </td>
                 </tr>
             }
             </tbody>

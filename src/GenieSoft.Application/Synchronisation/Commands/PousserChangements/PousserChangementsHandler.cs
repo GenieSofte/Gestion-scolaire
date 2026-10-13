@@ -3,6 +3,7 @@ using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Contracts.Synchronisation;
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -17,6 +18,44 @@ public sealed class PousserChangementsHandler
     : IRequestHandler<PousserChangementsCommand, IReadOnlyList<ResultatChangementDto>>
 {
     private const string NomChampEtablissement = nameof(EntiteEtablissement.EtablissementId);
+
+    /// <summary>Champs que le serveur seul doit faire évoluer, jamais un client via
+    /// POST /api/sync/push — même raisonnement que EcarterEtablissementUsurpe (ci-dessous)
+    /// pour EtablissementId, étendu table par table. MaxAppareils protège le futur quota
+    /// (non encore appliqué, mais jamais poussable dès maintenant). La table "appareil"
+    /// elle-même N'APPARAÎT PLUS ICI depuis le correctif C1 résiduel (2e revue finale du
+    /// 2026-10-13, voir TraiterChangementAsync) : un retrait champ par champ ne protégeait
+    /// pas une Création, qui passe par FusionChampsHelper.CreerEtAppliquer (réflexion,
+    /// contourne le constructeur) et pouvait donc forger DateCreation — exploitée par
+    /// Appareil.EstBloque (repli sur DateCreation quand DateDebutAttente est nul) pour
+    /// rendre un appareil jamais bloqué. La table entière est désormais rejetée au
+    /// point d'entrée, avant même d'atteindre cette liste.</summary>
+    private static readonly IReadOnlyDictionary<string, string[]> ChampsServeurAuthoritatifsParTable = new Dictionary<string, string[]>
+    {
+        ["etablissement"] = new[] { nameof(Etablissement.MaxAppareils) },
+    };
+
+    private static (IReadOnlyDictionary<string, JsonElement> Champs, IReadOnlyDictionary<string, DateTime> Horodatages)
+        EcarterChampsServeurAuthoritatifs(
+            string nomTable,
+            IReadOnlyDictionary<string, JsonElement> champs,
+            IReadOnlyDictionary<string, DateTime> horodatages)
+    {
+        if (!ChampsServeurAuthoritatifsParTable.TryGetValue(nomTable, out var champsProteges))
+        {
+            return (champs, horodatages);
+        }
+
+        var champsFiltres = new Dictionary<string, JsonElement>(champs);
+        var horodatagesFiltres = new Dictionary<string, DateTime>(horodatages);
+        foreach (var champ in champsProteges)
+        {
+            champsFiltres.Remove(champ);
+            horodatagesFiltres.Remove(champ);
+        }
+
+        return (champsFiltres, horodatagesFiltres);
+    }
 
     private readonly IRegistreEntitesSynchronisables _registre;
     private readonly IChangementServeurRepository _changementsServeur;
@@ -118,6 +157,25 @@ public sealed class PousserChangementsHandler
         var typeEntite = EntitesSynchronisables.ObtenirType(changement.NomTable)
             ?? throw new NotSupportedException($"Synchronisation de la table '{changement.NomTable}' non supportée.");
 
+        // Corrige C1 résiduel (2e revue finale du 2026-10-13) : la table appareil est
+        // gérée à 100% par le serveur (identité ET licence), via les seuls handlers dédiés
+        // CreerAppareilCommand (boucle de synchro) et EnregistrerContactLicenceAppareilCommand
+        // (connexion) — jamais par ce mécanisme générique push-et-fusionne. Un retrait
+        // champ-par-champ (ChampsServeurAuthoritatifsParTable, approche précédente) protégeait
+        // une Modification mais pas une Création : celle-ci passe par
+        // FusionChampsHelper.CreerEtAppliquer, qui contourne le constructeur du domaine par
+        // réflexion et peut donc positionner N'IMPORTE QUEL champ public, y compris
+        // DateCreation — sur laquelle Appareil.EstBloque se replie quand DateDebutAttente est
+        // nul, rendant un appareil planté avec une DateCreation forgée dans le futur jamais
+        // bloqué. Aucun client n'a de raison légitime de pousser quoi que ce soit sur cette
+        // table (confirmé : ServiceAppareilsLocal est lecture seule côté client) — on bloque
+        // donc la table entière ici, avant même d'atteindre la logique de fusion générique.
+        if (changement.NomTable == "appareil")
+        {
+            throw new DomainException(
+                "La table appareil est gérée exclusivement par le serveur (identité et licence) — aucune modification n'est acceptée depuis un client.");
+        }
+
         if (await _changementsServeur.ExisteAvecIdChangementClientAsync(request.EtablissementId, changement.IdChangementClient, ct))
         {
             return new ResultatChangementDto(changement.IdChangementClient, "Applique", null);
@@ -134,6 +192,7 @@ public sealed class PousserChangementsHandler
             {
                 var (champs, horodatages) = ForcerEtablissement(
                     typeEntite, changement.Champs, changement.HorodatagesChamps, request.EtablissementId, maintenant);
+                (champs, horodatages) = EcarterChampsServeurAuthoritatifs(changement.NomTable, champs, horodatages);
 
                 var nouvelleEntite = FusionChampsHelper.CreerEtAppliquer(
                     typeEntite, changement.EnregistrementId, champs, horodatages);
@@ -178,6 +237,8 @@ public sealed class PousserChangementsHandler
             // relancer inutilement un aller-retour de synchronisation.
             var (champsModification, horodatagesModification) = EcarterEtablissementUsurpe(
                 changement.Champs, changement.HorodatagesChamps, request.EtablissementId);
+            (champsModification, horodatagesModification) = EcarterChampsServeurAuthoritatifs(
+                changement.NomTable, champsModification, horodatagesModification);
 
             var resultatFusion = FusionChampsHelper.AppliquerChangement(entite, champsModification, horodatagesModification);
             _uow.EntitesSynchroniseesEnCours.Add(entite);

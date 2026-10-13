@@ -93,12 +93,13 @@ public class GenieSoftLocalDbContextMigrationTests
             Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
             Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            // 11 = InitialCreate + AjoutCoursEtHistoriquePresence (§58) + AjoutTypeExamenAssocieNiveauClasse (§59)
+            // 13 = InitialCreate + AjoutCoursEtHistoriquePresence (§58) + AjoutTypeExamenAssocieNiveauClasse (§59)
             // + AjoutPermissionsArchiverTypeEtPeriodeFrais (§64) + AjoutPermissionArchiverModePaiement (§65)
             // + AjoutDepensesEtCategoriesDepense (§66) + AjoutReductionEcheancier (§67)
             // + AjoutNiveauClasseSurGrilleTarifaire (§74) + AjoutPermissionModifierEcheancier (§89)
+            // + AjoutLicenceAppareil (licence par appareil) + AjoutEmpreinteSecondaireAppareil (empreinte secondaire, C4)
             // — ce nombre suit le total de migrations existantes, à remonter à chaque nouvelle migration.
-            Assert.Equal(11, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(13, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -126,7 +127,7 @@ public class GenieSoftLocalDbContextMigrationTests
 
             Assert.Null(ex);
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-            Assert.Equal(11, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(13, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -236,6 +237,62 @@ public class GenieSoftLocalDbContextMigrationTests
         finally { Nettoyer(chemin); }
     }
 
+    /// <summary>Corrige Important #2 (2e revue finale du 2026-10-13) : reproduit la fenêtre
+    /// historique précise décrite par la revue — une base dont "etablissement" existe déjà
+    /// (posée par un ancien Etape6, SANS max_appareils, exactement le schéma d'InitialCreate
+    /// avant que AjoutLicenceAppareil n'introduise cette colonne) alors qu'"appareil" n'existe
+    /// PAS ENCORE DU TOUT. Dans ce cas précis, Etape15 (CreerTableSiAbsente) crée "appareil"
+    /// depuis le modèle COURANT — donc déjà avec les 4 colonnes de licence — tandis
+    /// qu'Etape6 (CreerTableSiAbsente aussi) ne touche PAS à "etablissement" puisqu'elle
+    /// existe déjà (CreerTableSiAbsente ne rajoute jamais de colonne à une table
+    /// existante). L'ancien garde-fou (conditionné à la présence de max_appareils sur
+    /// etablissement) renvoyait donc tôt sans rien patcher ni marquer AjoutLicenceAppareil
+    /// appliquée : Migrate() tentait alors de la rejouer pour de vrai, et son AddColumn sur
+    /// "appareil" plantait avec "duplicate column name" puisque la colonne existait déjà.
+    /// Le correctif rend les deux garde-fous inconditionnels : ils patchent toujours ce qui
+    /// manque (idempotent par colonne) puis marquent toujours leur migration appliquée.</summary>
+    [Fact]
+    public void Fichier_ancien_etablissement_sans_max_appareils_et_appareil_absent_est_rattrape_sans_planter()
+    {
+        var chemin = CheminTemporaire();
+        try
+        {
+            // Pose le schéma EXACT du Up() littéral d'InitialCreate (donc "etablissement"
+            // SANS max_appareils, colonne posée seulement par AjoutLicenceAppareil, une
+            // migration postérieure) — même technique que
+            // Fichier_ancien_deja_a_jour_est_adopte_sans_rejouer_de_ddl ci-dessus. InitialCreate
+            // y crée aussi "appareil", mais dans sa forme D'ALORS (sans aucune des 8 colonnes
+            // de licence, posées par AjoutLicenceAppareil/AjoutEmpreinteSecondaireAppareil,
+            // elles aussi postérieures) : on la supprime ensuite pour simuler une base encore
+            // plus ancienne où "appareil" n'existait pas du tout — c'est cette combinaison
+            // précise (etablissement déjà là sans max_appareils + appareil totalement absente)
+            // qu'Etape15 (CreerTableSiAbsente, modèle COURANT) recrée directement COMPLÈTE,
+            // déclenchant le défaut décrit par la revue si le pont reste conditionnel.
+            CreerSchemaInitialCreate(chemin);
+            ExecuterBrut(chemin, "DROP TABLE \"appareil\";");
+
+            Assert.Equal(0, CompterColonne(chemin, "etablissement", "max_appareils"));
+            Assert.Equal(0, CompterTable(chemin, "appareil"));
+
+            using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
+            var ex = Record.Exception(() => GenieSoftLocalDbContext.MigrerOuCreer(contexte));
+
+            Assert.Null(ex);
+            Assert.Equal(1, CompterColonne(chemin, "etablissement", "max_appareils"));
+            Assert.Equal(1, CompterTable(chemin, "appareil"));
+            Assert.Equal(1, CompterColonne(chemin, "appareil", "empreinte_materielle"));
+            Assert.Equal(1, CompterColonne(chemin, "appareil", "statut_licence"));
+            Assert.Equal(1, CompterColonne(chemin, "appareil", "date_debut_attente"));
+            Assert.Equal(1, CompterColonne(chemin, "appareil", "date_validation"));
+            Assert.Equal(1, CompterColonne(chemin, "appareil", "empreinte_secondaire"));
+            Assert.Equal(1, CompterColonne(chemin, "appareil", "statut_secondaire"));
+            Assert.Equal(1, CompterColonne(chemin, "appareil", "date_debut_attente_secondaire"));
+            Assert.Equal(1, CompterColonne(chemin, "appareil", "date_validation_secondaire"));
+            Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
+        }
+        finally { Nettoyer(chemin); }
+    }
+
     [Fact]
     public void Deux_appels_successifs_le_second_ne_fait_rien_de_plus()
     {
@@ -249,7 +306,7 @@ public class GenieSoftLocalDbContextMigrationTests
             var ex = Record.Exception(() => GenieSoftLocalDbContext.MigrerOuCreer(contexte2));
 
             Assert.Null(ex);
-            Assert.Equal(11, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+            Assert.Equal(13, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }
@@ -295,7 +352,7 @@ public class GenieSoftLocalDbContextMigrationTests
                 }
 
                 Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
-                Assert.Equal(11, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+                Assert.Equal(13, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
             }
             finally { Nettoyer(chemin); }
         }

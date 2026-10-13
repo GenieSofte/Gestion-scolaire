@@ -29,6 +29,7 @@ public sealed class EtablissementConfiguration : IEntityTypeConfiguration<Etabli
         builder.Property(e => e.BlocageBulletinSiImpaye).HasColumnName("blocage_bulletin_si_impaye").IsRequired();
         builder.Property(e => e.GenerationMatriculeAutomatique).HasColumnName("generation_matricule_automatique").IsRequired();
         builder.Property(e => e.Version).HasColumnName("version").IsConcurrencyToken();
+        builder.Property(e => e.MaxAppareils).HasColumnName("max_appareils");
         builder.Property(e => e.DateCreation).HasColumnName("date_creation").IsRequired();
         builder.Property(e => e.DateModification).HasColumnName("date_modification");
         builder.ConfigurerColonnesSynchronisation();

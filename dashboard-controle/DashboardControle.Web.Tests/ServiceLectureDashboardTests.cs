@@ -92,5 +92,7 @@ public class ServiceLectureDashboardTests
         var resultat = Assert.Single(resultats);
         Assert.Equal("Poste principal", resultat.NomAppareil);
         Assert.Null(resultat.DerniereSync);
+        Assert.Equal("EnAttente", resultat.StatutLicence);
+        Assert.NotNull(resultat.DateDebutAttente);
     }
 }

@@ -17,9 +17,14 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.Configure<GenieSoft.Api.Controllers.AmorcageOptions>(
     builder.Configuration.GetSection(GenieSoft.Api.Controllers.AmorcageOptions.Section));
+builder.Services.Configure<GenieSoft.Api.Controllers.DashboardAppareilsOptions>(
+    builder.Configuration.GetSection(GenieSoft.Api.Controllers.DashboardAppareilsOptions.Section));
 
 var limitationAmorcagePermitLimit = builder.Configuration.GetValue("LimitationDebit:Amorcage:PermitLimit", 5);
 var limitationAmorcageFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:Amorcage:FenetreMinutes", 10);
+
+var limitationDashboardAppareilsPermitLimit = builder.Configuration.GetValue("LimitationDebit:DashboardAppareils:PermitLimit", 20);
+var limitationDashboardAppareilsFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:DashboardAppareils:FenetreMinutes", 10);
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -38,6 +43,15 @@ builder.Services.AddRateLimiter(options =>
         {
             PermitLimit = limitationAmorcagePermitLimit,
             Window = TimeSpan.FromMinutes(limitationAmorcageFenetreMinutes),
+            QueueLimit = 0,
+        }));
+
+    options.AddPolicy("dashboard-appareils", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnu",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limitationDashboardAppareilsPermitLimit,
+            Window = TimeSpan.FromMinutes(limitationDashboardAppareilsFenetreMinutes),
             QueueLimit = 0,
         }));
 });

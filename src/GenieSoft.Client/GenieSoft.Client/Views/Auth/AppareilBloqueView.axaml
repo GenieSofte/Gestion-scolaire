@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Auth"
+             x:Class="GenieSoft.Client.Views.Auth.AppareilBloqueView"
+             x:DataType="vm:AppareilBloqueViewModel">
+  <!-- Écran plein (PAS une modale) substitué au tableau de bord par
+       MainViewModel.SurConnexionReussie quand ConnexionViewModel.EstAppareilBloque est
+       vrai — voir docs/superpowers/specs/2026-10-12-licence-appareil-design.md. Pas de
+       UserControl.DataContext inline (contrairement à ConnexionView.axaml) :
+       AppareilBloqueViewModel exige un message au constructeur, posé par MainViewModel
+       au moment de la fabrique (voir Ecrans, "Poste bloqué"). Même PaperBrush de fond
+       que .auth-panel (ConnexionView.axaml:93) pour ne pas laisser un fond transparent
+       sur un écran plein. -->
+  <Border Background="{DynamicResource PaperBrush}">
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Space4}">
+      <TextBlock Classes="card-title" Text="Poste non autorisé" HorizontalAlignment="Center" />
+      <TextBlock Classes="muted" TextWrapping="Wrap" MaxWidth="480" HorizontalAlignment="Center"
+                 Text="{Binding Message}" />
+    </StackPanel>
+  </Border>
+</UserControl>

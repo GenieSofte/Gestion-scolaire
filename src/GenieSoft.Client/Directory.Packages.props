@@ -59,6 +59,11 @@
              usage hors hébergement ASP.NET Core / sans conteneur DI. -->
         <PackageVersion Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="10.0.12" />
 
+        <!-- Lecture du registre Windows (GestionnaireEmpreinteMaterielle,
+             MachineGuid sous HKLM\SOFTWARE\Microsoft\Cryptography) — cible
+             réelle de déploiement (voir GenieSoft-Windows.zip). -->
+        <PackageVersion Include="Microsoft.Win32.Registry" Version="5.0.0" />
+
         <!-- Corrigeait à l'origine NU1903 (GHSA-qj66-m88j-hmgj, déni de
              service par croissance mémoire non bornée), alors spécifique à
              la lignée EF Core 8.0.x — corrigé en amont depuis dans la

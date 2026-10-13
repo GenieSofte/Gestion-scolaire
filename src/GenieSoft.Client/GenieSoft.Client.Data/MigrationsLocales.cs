@@ -34,6 +34,7 @@ public static class MigrationsLocales
         (12, Etape12),
         (13, Etape13),
         (14, Etape14),
+        (15, Etape15),
     };
 
     public static int DerniereVersion => Etapes[^1].Version;
@@ -392,6 +393,21 @@ public static class MigrationsLocales
     private static void Etape14(DbConnection cx, string scriptCreation)
     {
         CreerTableSiAbsente(cx, scriptCreation, "enseignant_matiere");
+    }
+
+    /// <summary>Découvert en implémentant AjoutEmpreinteSecondaireAppareil (Task 13, licence
+    /// appareil, 2026-10-13) : aucune Étape ne crée jamais la table appareil — seule
+    /// InitialCreate (2026-10-04) le fait, exactement le même bug latent qu'Etape14 pour
+    /// enseignant_matiere. Une base VRAIMENT ancienne, antérieure à InitialCreate et jamais
+    /// rattrapée depuis, se retrouve donc sans table appareil du tout au moment où les
+    /// migrations réelles postérieures à InitialCreate (dont AjoutLicenceAppareil et
+    /// AjoutEmpreinteSecondaireAppareil, qui lui ajoutent des colonnes) sont rejouées par le
+    /// Migrate() qui suit MigrationsLocales.Appliquer — "no such table: appareil".
+    /// CreerTableSiAbsente la crée alors depuis le modèle COURANT (donc déjà avec toutes les
+    /// colonnes de licence), même patron qu'Etape3/Etape4/Etape6/Etape14.</summary>
+    private static void Etape15(DbConnection cx, string scriptCreation)
+    {
+        CreerTableSiAbsente(cx, scriptCreation, "appareil");
     }
 
     /// <summary>Rejoue, pour UNE table donnée, les instructions DDL (CREATE
