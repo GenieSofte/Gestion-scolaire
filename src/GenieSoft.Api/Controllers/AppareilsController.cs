@@ -1,6 +1,7 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Appareils.Commands.CreerAppareil;
 using GenieSoft.Application.Appareils.Queries.ObtenirAppareils;
+using GenieSoft.Application.Appareils.Queries.ObtenirStatutLicenceAppareil;
 using GenieSoft.Application.Common.Interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -41,9 +42,22 @@ public sealed class AppareilsController : ControllerBase
     [RequierPermission("appareil.creer")]
     public async Task<ActionResult<Guid>> Creer(CreerAppareilRequeteApi requete, CancellationToken ct)
     {
-        var commande = new CreerAppareilCommand(requete.AppareilId, _utilisateurCourant.EtablissementId!.Value, requete.NomAppareil, requete.TypeAppareil);
+        var commande = new CreerAppareilCommand(requete.AppareilId, _utilisateurCourant.EtablissementId!.Value, requete.NomAppareil, requete.TypeAppareil, requete.EmpreinteMaterielle);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
+    }
+
+    /// <summary>Lit le statut de licence de l'appareil courant — appelé à la connexion
+    /// pour décider si le poste doit être bloqué. Requiert la permission "appareil.consulter"
+    /// (déjà existante, même permission que la liste des appareils).</summary>
+    /// <param name="id">Identifiant de l'appareil.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpGet("{id:guid}/statut-licence")]
+    [RequierPermission("appareil.consulter")]
+    public async Task<ActionResult<StatutLicenceAppareilDto>> ObtenirStatutLicence(Guid id, CancellationToken ct)
+    {
+        var resultat = await _mediateur.Send(new ObtenirStatutLicenceAppareilQuery(id, _utilisateurCourant.EtablissementId!.Value), ct);
+        return Ok(resultat);
     }
 }
 
@@ -51,4 +65,5 @@ public sealed class AppareilsController : ControllerBase
 /// <param name="AppareilId">Identifiant de l'appareil, déjà généré côté client (réutilisé tel quel, jamais régénéré côté serveur). Idempotent : un appel répété avec le même identifiant ne crée pas de doublon.</param>
 /// <param name="NomAppareil">Nom de l'appareil.</param>
 /// <param name="TypeAppareil">Type ou catégorie de l'appareil (ex. "vidéoprojecteur", "tableau interactif").</param>
-public sealed record CreerAppareilRequeteApi(Guid AppareilId, string NomAppareil, string TypeAppareil);
+/// <param name="EmpreinteMaterielle">Empreinte matérielle du poste, capturée côté client (optionnelle).</param>
+public sealed record CreerAppareilRequeteApi(Guid AppareilId, string NomAppareil, string TypeAppareil, string? EmpreinteMaterielle = null);
