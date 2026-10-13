@@ -20,6 +20,8 @@ builder.Services.Configure<OptionsCompteAdmin>(
 builder.Services.AddScoped<ServiceLectureDashboard>();
 builder.Services.Configure<OptionsApiAmorcage>(builder.Configuration.GetSection(OptionsApiAmorcage.Section));
 builder.Services.AddHttpClient<ServiceRelaisAmorcage>();
+builder.Services.Configure<OptionsApiDashboardAppareils>(builder.Configuration.GetSection(OptionsApiDashboardAppareils.Section));
+builder.Services.AddHttpClient<ServiceRelaisValidationAppareil>();
 
 // Brute-force sur la propre connexion du dashboard (Fix C de la revue finale) : même
 // schéma de partitionnement par IP que l'amorçage de l'Api (GenieSoft.Api/Program.cs).
