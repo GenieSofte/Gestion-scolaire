@@ -22,13 +22,15 @@ public sealed class ChangerStatutLicenceAppareilHandler : IRequestHandler<Change
             throw new RessourceReferenceeIntrouvableException("appareil");
 
         var maintenant = DateTime.UtcNow;
-        if (request.Autoriser)
+        if (request.CiblerSecondaire)
         {
-            appareil.Valider(maintenant);
+            if (request.Autoriser) appareil.ValiderSecondaire(maintenant);
+            else appareil.RefuserSecondaire(maintenant);
         }
         else
         {
-            appareil.Refuser(maintenant);
+            if (request.Autoriser) appareil.Valider(maintenant);
+            else appareil.Refuser(maintenant);
         }
 
         await _uow.EnregistrerAsync(ct);

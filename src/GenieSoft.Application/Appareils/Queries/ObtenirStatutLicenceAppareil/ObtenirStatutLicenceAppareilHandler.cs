@@ -6,11 +6,6 @@ namespace GenieSoft.Application.Appareils.Queries.ObtenirStatutLicenceAppareil;
 
 public sealed class ObtenirStatutLicenceAppareilHandler : IRequestHandler<ObtenirStatutLicenceAppareilQuery, StatutLicenceAppareilDto>
 {
-    /// <summary>72 heures : le temps que l'opérateur traite une nouvelle demande sans
-    /// interrompre un établissement en plein fonctionnement (voir spec, section "Modèle
-    /// de données").</summary>
-    private static readonly TimeSpan DelaiDeGrace = TimeSpan.FromHours(72);
-
     private readonly IAppareilRepository _appareils;
 
     public ObtenirStatutLicenceAppareilHandler(IAppareilRepository appareils) => _appareils = appareils;
@@ -21,6 +16,7 @@ public sealed class ObtenirStatutLicenceAppareilHandler : IRequestHandler<Obteni
         if (appareil is null)
             throw new RessourceReferenceeIntrouvableException("appareil");
 
-        return new StatutLicenceAppareilDto(appareil.StatutLicence, appareil.EstBloque(DateTime.UtcNow, DelaiDeGrace));
+        var (statut, bloque) = appareil.EvaluerLicencePour(null, DateTime.UtcNow, LicenceAppareilConstantes.DelaiDeGrace);
+        return new StatutLicenceAppareilDto(statut, bloque);
     }
 }
