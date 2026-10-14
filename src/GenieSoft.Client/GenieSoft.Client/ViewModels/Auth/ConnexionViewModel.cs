@@ -155,6 +155,17 @@ public partial class ConnexionViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? MessageBlocageAppareil { get; set; }
 
+    /// <summary>Levé depuis <see cref="SeConnecter"/> lui-même (avant toute connexion
+    /// réussie) quand l'Api refuse la connexion parce que l'établissement est suspendu —
+    /// voir docs/superpowers/specs/2026-10-13-suspension-etablissement-design.md.</summary>
+    public event EventHandler? EtablissementSuspendu;
+
+    [ObservableProperty]
+    public partial bool EstEtablissementSuspendu { get; set; }
+
+    [ObservableProperty]
+    public partial string? MessageSuspensionEtablissement { get; set; }
+
     [RelayCommand]
     private void BasculerVisibiliteMotDePasse() => MotDePasseVisible = !MotDePasseVisible;
 
@@ -200,6 +211,12 @@ public partial class ConnexionViewModel : ViewModelBase
 
             await VerifierLicenceAppareilAsync(CancellationToken.None);
             ConnexionReussie?.Invoke(this, EventArgs.Empty);
+        }
+        catch (EtablissementSuspenduException ex)
+        {
+            MessageSuspensionEtablissement = ex.Message;
+            EstEtablissementSuspendu = true;
+            EtablissementSuspendu?.Invoke(this, EventArgs.Empty);
         }
         catch (ConnexionEchoueeException ex)
         {

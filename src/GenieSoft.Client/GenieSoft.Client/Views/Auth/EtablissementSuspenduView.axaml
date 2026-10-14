@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Auth"
+             x:Class="GenieSoft.Client.Views.Auth.EtablissementSuspenduView"
+             x:DataType="vm:EtablissementSuspenduViewModel">
+  <!-- Écran plein (PAS une modale) substitué à la connexion par
+       MainViewModel.SurEtablissementSuspendu quand ConnexionViewModel.EstEtablissementSuspendu
+       est vrai — voir docs/superpowers/specs/2026-10-13-suspension-etablissement-design.md.
+       Même patron que AppareilBloqueView.axaml ("Poste bloqué"), pour un évènement DISTINCT :
+       pas de UserControl.DataContext inline (contrairement à ConnexionView.axaml) —
+       EtablissementSuspenduViewModel exige un message au constructeur, posé par
+       MainViewModel au moment de la fabrique (voir Ecrans, "Établissement suspendu"). Même
+       PaperBrush de fond que .auth-panel (ConnexionView.axaml:93) pour ne pas laisser un fond
+       transparent sur un écran plein. -->
+  <Border Background="{DynamicResource PaperBrush}">
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Space4}">
+      <TextBlock Classes="card-title" Text="Établissement suspendu" HorizontalAlignment="Center" />
+      <TextBlock Classes="muted" TextWrapping="Wrap" MaxWidth="480" HorizontalAlignment="Center"
+                 Text="{Binding Message}" />
+    </StackPanel>
+  </Border>
+</UserControl>
