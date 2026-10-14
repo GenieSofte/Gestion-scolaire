@@ -31,13 +31,13 @@ public sealed class EtablissementModel : PageModel
         HistoriqueSync = await _service.ObtenirHistoriqueSyncAsync(id, ct);
     }
 
-    public async Task<IActionResult> OnPostSuspendreAsync(Guid id, string motif, CancellationToken ct)
+    public async Task<IActionResult> OnPostSuspendreAsync([FromRoute] Guid id, string motif, CancellationToken ct)
     {
         await _serviceSuspension.ChangerSuspensionAsync(id, suspendu: true, motif, ct);
         return RedirectToPage(new { id });
     }
 
-    public async Task<IActionResult> OnPostReactiverEtablissementAsync(Guid id, CancellationToken ct)
+    public async Task<IActionResult> OnPostReactiverEtablissementAsync([FromRoute] Guid id, CancellationToken ct)
     {
         await _serviceSuspension.ChangerSuspensionAsync(id, suspendu: false, motif: null, ct);
         return RedirectToPage(new { id });
