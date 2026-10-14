@@ -7313,3 +7313,205 @@ de migrations appliquées en dur (`10`) — mises à jour à `11`, commentaire e
 attrapé cet oubli avant un vrai lancement manuel (`dotnet run`) : pas de test qui vérifie l'absence
 de changements de modèle en attente sur `GenieSoftLocalDbContext` — amélioration possible, pas
 faite ici (hors périmètre de ce correctif ponctuel).
+
+## 91. Audit équipe pluridisciplinaire — Recherche de sidebar (2026-10-08, renuméroté §82 → §91 à la fusion du 2026-10-14)
+
+**Demande** : même audit équipe pluridisciplinaire que les chantiers précédents, appliqué cette fois
+à la barre de recherche de la sidebar (bouton "Rechercher… ⌘K") — citer tout ce qui n'est pas
+dynamique/fonctionnel, puis recommandation et implémentation complète d'une vraie recherche globale,
+en respectant l'architecture hors-ligne (SQLite + synchro en arrière-plan), avec validation,
+gestion d'erreurs et messages personnalisés, responsive, UI/UX moderne.
+
+**Constat de l'audit** : le bouton "sidebar-search" (`Resources/Controls/AppShell.axaml`) était
+purement décoratif — une icône loupe, un texte "Rechercher…" et un raccourci "⌘K" affichés en dur,
+sans aucun `Command`, explicitement documenté comme "hors périmètre" depuis la construction initiale
+de la coquille (`Controls/AppShell.cs`). Le raccourci clavier affiché n'existait nulle part non plus.
+
+**Décision d'équipe** : une palette de recherche globale (Ctrl/Cmd+K), pas une simple recherche
+locale à un écran — cherche parmi les 3 entités métier qui ont un sens à être retrouvées depuis
+n'importe où (Élèves, Enseignants, Classes) ET parmi les écrans de la sidebar (navigation directe,
+convention VSCode/Linear/Notion). Chargement UNE SEULE FOIS à l'ouverture des 3 listes complètes
+depuis le cache SQLite local (`IEleveRepository`/`IEnseignantRepository`/`IClasseRepository`,
+résolus par DI vers leurs implémentations `*Local` — jamais HTTP), puis filtrage en mémoire à chaque
+frappe (`Contains` `OrdinalIgnoreCase`, même convention que `ElevesListeViewModel.TermeRecherche` —
+pas de normalisation d'accents, rien d'autre dans l'application n'en fait). Chaque sélection
+construit le MÊME objet que l'écran de liste d'origine (`EleveLigne`/`EnseignantLigne`/`ClasseCarte`)
+à partir des seuls champs que le DTO de cache fournit réellement, puis pose le même `Contexte*`
+statique et la même clé de navigation que `ElevesListeViewModel`/`EnseignantsListeViewModel`/
+`ClassesListeViewModel` utilisent déjà pour ouvrir une fiche — aucun nouveau mécanisme de navigation,
+aucune donnée inventée (pour `ClasseCarte`, `Titulaire*`/`EffectifActuel` restent vides/à 0, la Fiche
+classe les recharge elle-même dès sa construction, même choix déjà documenté au §80 pour
+`TableauDeBordEnseignantViewModel.VoirClasse`). Ancrée en haut de l'écran (pas centrée) : convention
+des palettes de commandes modernes que le raccourci ⌘K annonçait sans jamais le tenir. Entrée
+sélectionne le premier résultat (ordre de priorité Écrans puis Élèves puis Enseignants puis Classes),
+Échap ferme sans naviguer — les deux via un bouton invisible `IsDefault`/`IsCancel`, la même capacité
+réelle d'Avalonia déjà éprouvée par `ConfirmationView` plutôt qu'un nouveau mécanisme de gestion
+clavier. Pas de surlignage par flèches haut/bas : complexité d'état supplémentaire pour un gain jugé
+secondaire face à Entrée/clic, écarté explicitement plutôt que construit à moitié.
+
+**Mesure empirique qui a guidé le correctif de performance (voir aussi §81, chantier précédent)** :
+`Database.Migrate()` coûte ~1,1 à 2,8 s par appel même sans migration en attente — un rappel que
+toute nouvelle fonctionnalité de ce projet doit impérativement passer par `OuvrirBaseParDefaut()`
+(déjà corrigé) et jamais réinventer un chemin d'ouverture de base parallèle ; cette palette, comme
+tout le reste de l'application, en bénéficie automatiquement sans rien faire de spécial.
+
+**Construit** :
+- `ViewModels/Modals/RecherchePaletteViewModel.cs` (nouveau) : `ModalViewModelBase<string>`, charge
+  les 3 listes en parallèle (`Task.WhenAll`), `TermeRecherche`/`EstEnChargement`/`ErreurChargement`
+  (catch non filtré + `TraducteurErreurs`), 4 `ObservableCollection<ResultatRecherche>` (Écrans/
+  Élèves/Enseignants/Classes, 6 résultats max chacune), `AucunResultat`/`AResultats*` (état vide réel
+  distinct de l'état initial), commandes `Selectionner`/`ValiderPremierResultat`/`Annuler`.
+- `Views/Modals/RecherchePaletteView.axaml`/`.axaml.cs` (nouveau) : champ de recherche (focus posé au
+  `Loaded`), 4 sections avec en-tête conditionnel, lignes `Classes="dropdown-item"` (réutilise le
+  style déjà existant de `DropdownStyles.axaml`, jamais redessiné), bannière d'erreur, `EmptyState`,
+  les 2 boutons invisibles Entrée/Échap, pied "↵ Ouvrir · Échap Fermer".
+- `Controls/AppShell.cs` : nouvel événement `RechercheDemandee` + `OuvrirRechercheCommand`, même
+  patron que `NavigationDemandee`/`NaviguerCommand` — AppShell ne décide jamais rien lui-même.
+- `Resources/Controls/AppShell.axaml`/`AppShellStyles.axaml` : bouton "sidebar-search" câblé sur
+  `OuvrirRechercheCommand`, commentaires "hors périmètre" retirés.
+- `ViewModels/MainViewModel.cs` : abonnement/désabonnement à `RechercheDemandee` (même cycle de vie
+  que `NavigationDemandee`), nouvelle commande `OuvrirRechercheCommand` (`ServiceModal.Instance.
+  OuvrirAsync`, résout les 3 dépôts via le conteneur DI, catch `InvalidOperationException` si une
+  autre modal est déjà active) — partagée par le clic sidebar ET le raccourci clavier global, puisque
+  aucune instance d'AppShell n'est stable entre deux navigations pour porter elle-même un raccourci.
+- `Views/MainWindow.axaml` : `Window.KeyBindings` — Ctrl+K (Windows/Linux) et Meta+K (Cmd, macOS),
+  `x:DataType="vm:MainViewModel"` ajouté (requis par Avalonia pour un `KeyBinding.Command` en
+  binding compilé, absent jusqu'ici car ce fichier n'avait jamais eu de binding réel).
+
+**Tests** : `RecherchePaletteViewModelTests` (nouveau, 15) — recherche par prénom/nom/matricule/code
+enseignant/nom de classe/libellé d'écran, état vide réel vs terme vide, erreur de chargement
+(message humain), sélection élève/enseignant/classe/écran (Contexte* posé + bonne clé de fermeture),
+priorité Écrans de `ValiderPremierResultat`, `Annuler` ferme avec `null`. Build complet (Client +
+Client.Desktop) : 0 erreur, 0 avertissement. Suite ciblée 15/15 verte. Suite complète `Client.Tests` :
+887 réussis, 1 ignoré, 1 échec préexistant et sans rapport (`GalerieTokensTests.
+LaGalerieMontreChaqueDimensionDeDimensionsAxaml`, déjà documenté au §70) — 872 + les 15 nouveaux
+tests, aucune régression.
+
+**Complément du 2026-10-14 — signalement « la fermeture de la barre de recherche ne fonctionne
+pas » (non documenté lors de la rédaction initiale de cette section)** : le signalement a été traité
+après l'écriture ci-dessus mais n'avait pas été consigné ici ; c'est corrigé maintenant.
+- *Diagnostic* : deux causes possibles ont été distinguées plutôt que supposées. (1) Le câblage
+  clavier d'Échap (bouton invisible `IsCancel` → `AnnulerCommand` → `Fermer(null)`) : vérifié par un
+  vrai test clavier Avalonia headless, `RecherchePaletteViewEscapeTests.
+  Echap_ferme_reellement_la_palette_via_le_clavier` — **il passe** (1/1 sur le code fusionné du
+  2026-10-14), donc Échap lui-même est correct. (2) Re-déclencher le geste d'ouverture (re-cliquer le
+  bouton de la sidebar, ré-appuyer Ctrl/Cmd+K) pendant que la palette est déjà ouverte levait
+  `InvalidOperationException` (une seule modal active à la fois), attrapée en silence : le geste
+  « ne faisait rien » au lieu de fermer, perçu comme une fermeture défaillante.
+- *Correctif* : `MainViewModel.OuvrirRechercheAsync` referme la palette (`AnnulerCommand`) si elle est
+  déjà la modal active, au lieu d'échouer silencieusement — le bouton et le raccourci deviennent une
+  vraie bascule ouvrir/fermer, comme n'importe quel menu de la sidebar.
+- *Limites assumées* : aucun test automatisé ne couvre la bascule elle-même (`MainViewModel` est
+  trop couplé à `ServiceModal`/au conteneur DI pour un test unitaire simple) ; **non vérifié
+  visuellement**, à confirmer en cliquant/en appuyant sur Ctrl+K deux fois sur un poste réel. La
+  formulation exacte du symptôme observé par l'utilisateur n'a pas été conservée : si la fermeture
+  échoue encore après ce correctif, c'est qu'une troisième cause existe, à rechercher dans ce cas.
+- *Fichiers* : `ViewModels/MainViewModel.cs`, `Tests/RecherchePaletteViewEscapeTests.cs` (nouveau).
+
+## 92. Fusion des 92 commits de Sidikou (10–13 octobre) dans `integration/fusion-2026-09-22`, puis publication (2026-10-14)
+
+**Demande** : commiter et pousser tout le travail en cours sur `integration/fusion-2026-09-22`, après
+avoir vérifié tout ce que Sidikou avait poussé et l'avoir comparé à notre état, pour éviter tout
+problème.
+
+**Constat (mesuré)** : après `git fetch`, notre branche locale avait **0 commit en avance et 92 en
+retard** sur `origin/integration/fusion-2026-09-22` — tous les commits locaux étaient déjà publiés,
+seul le travail non commité (§91) était en jeu. Les 92 commits sont tous de Sidikou (10 → 13 octobre),
+156 fichiers, ~89 900 lignes ajoutées (dont l'essentiel : le nouveau projet `dashboard-controle/`, des
+specs/plans et des tests). Aucune autre branche distante n'a de travail de lui absent de celle-ci
+(`origin/main` est contenue dans `origin/integration/fusion-2026-09-22`, qui n'a que 2 commits de fusion
+de plus).
+
+**Ce que Sidikou a livré** (détail dans ses propres §82 à §90 plus bas, et dans
+`COLLABORATEUR-DEMARRAGE.md` §7) :
+- §82 session expirée mal diagnostiquée comme panne réseau (+ bouton « Se reconnecter ») ; §83 perte
+  silencieuse d'un paiement après synchro (`HorodatageChampsInterceptor`) ; §84 dashboard de contrôle
+  séparé (monitoring + onboarding, rôle Postgres `dashboard_lecture`) ; §85 le client enregistre son
+  appareil et journalise chaque cycle de synchro ; §86 cases Cycles/Types d'enseignement qui
+  n'enregistraient jamais ; §87 création à la volée d'un type de frais/période ; §88 4 étapes manquantes
+  dans `MigrationsLocales` ; §89 un seul échéancier par élève × type × période (+ « Modifier ») ;
+  §90 migration EF client manquante pour `echeancier.modifier`.
+- **Licence d'appareil (anti-copie) — aucune section de RAPPORT.md ne la décrit**, seulement une spec
+  (`docs/superpowers/specs/2026-10-12-licence-appareil-design.md`), un plan et `COLLABORATEUR-DEMARRAGE.md` :
+  empreinte matérielle, statut `EnAttente`/`Autorise`/`Refuse`, délai de grâce de 72 h, tolérance
+  hors ligne de 14 jours, validation/refus par l'opérateur depuis le dashboard, écran « Poste bloqué »
+  (`MainViewModel`, `ConnexionViewModel`), endpoint `POST /api/appareils/licence`. Nouvelle règle :
+  la table `appareil` est entièrement refusée en `POST /api/sync/push` (commit `322a9f7`).
+- Côté UI, Sidikou a aussi masqué « Stages » si « Professionnel » n'est pas actif (`AppShell`), et
+  touché `Finances*`, `AssignerFrais*`, `EnregistrerPaiement*`, `ParametresFrais*`, `ParametresView` (sur
+  demande explicite de l'utilisateur, exceptions documentées dans `COLLABORATEUR-DEMARRAGE.md` §3).
+
+**Recoupement avec notre travail non commité (§91)** : 4 de nos fichiers étaient aussi modifiés côté
+Sidikou — `RAPPORT.md`, `AppShell.cs`, `AppShell.axaml`, `MainViewModel.cs`. Simulation préalable de la
+fusion (`git merge-tree`, sans toucher l'arbre) : **un seul vrai conflit, `RAPPORT.md`**. Les trois
+fichiers de code se fusionnent automatiquement et la compilation confirme qu'ils sont compatibles
+(`MainViewModel.Ecrans` est devenu un champ assigné au constructeur côté Sidikou, notre ajout de la
+commande de recherche n'y touche pas).
+
+**Décisions** :
+- **Fusion (`git merge --no-ff`), pas de rebase** : la branche est partagée et déjà publiée, on ne
+  réécrit pas son historique. Notre travail a d'abord été commité seul (`678006d`), puis la branche de
+  Sidikou fusionnée par-dessus, donc le push final est un simple avance-rapide, sans `--force`.
+- **Conflit `RAPPORT.md`** : collision de numérotation (nos deux côtés avaient ajouté un « §82 »).
+  La version de Sidikou (§82 à §90) est conservée à l'identique ; notre section de recherche est
+  **renumérotée §91** (aucune réécriture de son historique, conformément au §0). Les 11 renvois
+  « RAPPORT.md §82 » écrits dans nos commentaires de code (`AppShell.cs`, `MainViewModel.cs`,
+  `MainWindow.axaml`, `RecherchePalette*`, `AppShell*.axaml`) ont été corrigés en §91 ; ceux de
+  `COLLABORATEUR-DEMARRAGE.md` désignent le §82 de Sidikou et n'ont pas été touchés.
+- **`.backups/` volontairement non commité** : dump Postgres de 1,1 Mo (`geniesoft_dev_avant_fusion_statuts_*.dump`),
+  donnée de base de développement qui n'a pas sa place sur GitHub.
+
+**Erreurs et pièges rencontrés pendant la vérification** :
+1. *Collision de numérotation de RAPPORT.md* — voir ci-dessus, résolue.
+2. *Faux positifs de test : les projets `tests/*` ne sont pas dans `GenieSoft.slnx`.* Seuls `Client.Tests`
+   et `Client.Desktop` y figurent : `dotnet build GenieSoft.slnx` ne recompile donc PAS
+   `Domain.Tests`/`Application.Tests`/`Persistence.Commun.Tests`/`Infrastructure.Tests`/`Api.Tests`.
+   Un premier passage `--no-build` a affiché 660/424/3 tests verts sur des DLL du 7–8 octobre — des
+   chiffres **sans valeur** pour le code fusionné (détecté parce que `Persistence.Commun.Tests` donnait 3
+   tests là où Sidikou en annonce 6). Résultats ci-dessous obtenus après recompilation explicite.
+3. *`ConnexionViewModelTests.Au_demarrage_une_session_persistee_valide_est_restauree_silencieusement`
+   échouait de façon reproductible (3/3 isolé)*. Diagnostic : pas une régression de logique — la
+   restauration de session passe depuis la licence d'appareil par `VerifierLicenceAppareilAsync`
+   (ouverture d'un contexte SQLite neuf en `EnsureCreated`, empreinte matérielle), ce qui dépasse à froid
+   le plafond de 1 s (100 × 10 ms) de l'aide de test `AttendreAsync`. Preuve : avec un plafond de 10 s le
+   test passe. Correctif (test de Sidikou, modification minimale et documentée dans le fichier) : plafond
+   relevé à 10 s ; la boucle sort dès que la condition est vraie, aucun test qui passe n'est ralenti
+   (tous les usages attendent une condition positive). Hors de ce poste (disque plus rapide) l'échec
+   ne se produisait probablement pas.
+4. *`Client.Data.Tests` — `SynchronisationBoutEnBoutTests.Un_appareil_cree_hors_ligne_arrive_sur_un_2e_appareil_apres_synchro`
+   échoue (`EnvoyesAvecSucces` attendu 1, obtenu 0), reproductible, **déjà présent sur le dernier commit de
+   Sidikou** (le backend et `Client.Data` sont identiques octet pour octet à sa branche : différence vide).
+   Cause : le commit `322a9f7` (13 octobre) refuse désormais toute poussée sur la table `appareil`
+   (`DomainException`, décision de sécurité délibérée — un établissement ne doit pas pouvoir forger sa
+   propre licence) alors que ce test, écrit le 29 septembre, utilisait justement un `Appareil` comme
+   exemple d'entité générique à synchroniser. Ce n'est pas un bug produit mais un test devenu périmé. **Non
+   corrigé ici** : le réécrire (changer d'entité d'exemple, ou l'inverser pour affirmer le refus) est un
+   choix qui revient à Sidikou, propriétaire du code de synchro ; signalé.
+
+**Vérifications effectuées sur le résultat de la fusion (2026-10-14)** :
+- Compilation de `GenieSoft.slnx` : 0 erreur, 39 avertissements (non analysés un par un ; le §91
+  annonçait 0 avertissement mais seulement sur Client + Client.Desktop).
+- `Client.Tests` complet : **909 réussis, 1 ignoré, 1 échec** — `GalerieTokensTests.
+  LaGalerieMontreChaqueDimensionDeDimensionsAxaml`, déjà documenté (§70) et sans rapport. Avant le
+  correctif du point 3 : 3 échecs, dont `PerformanceListeTests` (sonde de performance sensible à la charge
+  machine, documentée depuis le §39.17) qui a repassé au vert à la relance.
+- Tests ciblés palette/AppShell/MainViewModel/Connexion : 48/48, dont le test clavier Échap.
+- `Domain.Tests` 686/686 ; `Application.Tests` 454/454 ; `Persistence.Commun.Tests` 6/6 ;
+  `Infrastructure.Tests` 55/55 (vrai Postgres, Testcontainers) ; `Api.Tests` 82/82 ;
+  `Client.Data.Tests` 207/208 (l'échec du point 4), **hors** `Appels_concurrents_sur_base_ancienne_…`
+  (~17 min, déjà documenté comme non rejoué à chaque chantier ; non exécuté ici).
+- Migrations appariées serveur/client pour les trois dernières (`AjoutPermissionModifierEcheancier`,
+  `AjoutLicenceAppareil`, `AjoutEmpreinteSecondaireAppareil`) — la règle du §90 est respectée ; seule
+  `AjoutRoleEtVueDashboardLecture` est serveur seul, normal (rôle/vue Postgres, hors modèle partagé).
+- Production (Render) : `GET /api/appareils/licence` répond 405 (la route existe) contre 404 pour une
+  route inexistante prise comme témoin — l'API déployée connaît donc déjà la licence.
+
+**Point d'attention d'exploitation** : `ConnexionViewModel.VerifierLicenceAppareilAsync` traite toute
+réponse non réussie de l'API (y compris un 404 d'API pas encore redéployée) comme « hors ligne » ; sans
+confirmation `Autorise` antérieure, le poste est alors **bloqué** avec le message « Reconnectez ce poste à
+internet » — trompeur si la cause est un serveur en retard de version. Pas un défaut ici (l'API de production
+a bien la route), mais à garder en tête à chaque déploiement : API et client doivent évoluer ensemble.
+
+**Statut** : fusion terminée localement et vérifiée ; publication sur `origin` voir ci-dessous ; reste à
+traiter par Sidikou : le test périmé du point 4. Reste côté utilisateur : vérification visuelle de la
+bascule de la palette de recherche (§91, complément).

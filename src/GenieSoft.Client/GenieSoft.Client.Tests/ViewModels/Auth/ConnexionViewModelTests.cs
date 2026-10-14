@@ -177,9 +177,13 @@ public class ConnexionViewModelTests
         return vm;
     }
 
+    // Plafond de 10 s (1000 x 10 ms) et non 1 s : depuis la licence d'appareil, la restauration de
+    // session ouvre un contexte SQLite neuf (EnsureCreated du modèle complet) avant de lever
+    // ConnexionReussie, ce qui dépasse 1 s à froid sur un disque lent. La boucle sort dès que la
+    // condition est vraie — ce plafond ne ralentit donc aucun test qui passe.
     private static async Task AttendreAsync(Func<bool> pret)
     {
-        for (var i = 0; i < 100 && !pret(); i++) await Task.Delay(10);
+        for (var i = 0; i < 1000 && !pret(); i++) await Task.Delay(10);
     }
 
     [Fact]
