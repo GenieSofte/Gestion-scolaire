@@ -29,6 +29,10 @@
                         {
                             <span class="badge badge-neutre">Inactif</span>
                         }
+                        @if (etablissement.EstSuspendu)
+                        {
+                            <span class="badge badge-erreur">Suspendu</span>
+                        }
                     </td>
                     <td class="cellule-nombre">@etablissement.NombreActifs</td>
                     <td class="cellule-nombre">@etablissement.NombreTotal</td>

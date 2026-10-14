@@ -7,7 +7,10 @@ public sealed record EtablissementLecture(
     string Nom,
     bool Actif,
     int NombreActifs,
-    int NombreTotal);
+    int NombreTotal,
+    bool EstSuspendu,
+    string? MotifSuspension,
+    DateTime? DateSuspension);
 
 public sealed record AppareilLecture(
     Guid AppareilId,
@@ -50,7 +53,8 @@ public sealed class ServiceLectureDashboard
         await using var commande = new NpgsqlCommand(
             """
             SELECT e.etablissement_id, e.nom, e.actif,
-                   COALESCE(n.nombre_actifs, 0), COALESCE(n.nombre_total, 0)
+                   COALESCE(n.nombre_actifs, 0), COALESCE(n.nombre_total, 0),
+                   e.est_suspendu, e.motif_suspension, e.date_suspension
             FROM etablissement e
             LEFT JOIN dashboard_nombre_eleves n ON n.etablissement_id = e.etablissement_id
             WHERE NOT e.est_supprime
@@ -63,9 +67,38 @@ public sealed class ServiceLectureDashboard
         {
             resultats.Add(new EtablissementLecture(
                 lecteur.GetGuid(0), lecteur.GetString(1), lecteur.GetBoolean(2),
-                lecteur.GetInt32(3), lecteur.GetInt32(4)));
+                lecteur.GetInt32(3), lecteur.GetInt32(4),
+                lecteur.GetBoolean(5),
+                lecteur.IsDBNull(6) ? null : lecteur.GetString(6),
+                lecteur.IsDBNull(7) ? null : lecteur.GetDateTime(7)));
         }
         return resultats;
+    }
+
+    public async Task<EtablissementLecture?> ObtenirEtablissementAsync(Guid etablissementId, CancellationToken ct)
+    {
+        await using var connexion = new NpgsqlConnection(_chaineConnexion);
+        await connexion.OpenAsync(ct);
+        await using var commande = new NpgsqlCommand(
+            "SELECT e.etablissement_id, e.nom, e.actif, " +
+            "COALESCE(n.nombre_actifs, 0), COALESCE(n.nombre_total, 0), " +
+            "e.est_suspendu, e.motif_suspension, e.date_suspension " +
+            "FROM etablissement e " +
+            "LEFT JOIN dashboard_nombre_eleves n ON n.etablissement_id = e.etablissement_id " +
+            "WHERE e.etablissement_id = @id AND NOT e.est_supprime",
+            connexion);
+        commande.Parameters.AddWithValue("id", etablissementId);
+        await using var lecteur = await commande.ExecuteReaderAsync(ct);
+
+        if (!await lecteur.ReadAsync(ct))
+            return null;
+
+        return new EtablissementLecture(
+            lecteur.GetGuid(0), lecteur.GetString(1), lecteur.GetBoolean(2),
+            lecteur.GetInt32(3), lecteur.GetInt32(4),
+            lecteur.GetBoolean(5),
+            lecteur.IsDBNull(6) ? null : lecteur.GetString(6),
+            lecteur.IsDBNull(7) ? null : lecteur.GetDateTime(7));
     }
 
     public async Task<IReadOnlyList<AppareilLecture>> ObtenirAppareilsAsync(Guid etablissementId, CancellationToken ct)

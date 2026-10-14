@@ -12,6 +12,34 @@
 <a class="lien-retour" asp-page="/Index">← Retour aux établissements</a>
 
 <div class="entete-page">
+    <h1>@Model.Etablissement?.Nom</h1>
+    @if (Model.Etablissement?.EstSuspendu == true)
+    {
+        <span class="badge badge-erreur">Suspendu</span>
+    }
+</div>
+<div class="carte">
+    @if (Model.Etablissement?.EstSuspendu == true)
+    {
+        <p>Motif : @Model.Etablissement.MotifSuspension</p>
+        <p>Suspendu depuis le @Model.Etablissement.DateSuspension?.ToString("g")</p>
+        <form method="post" asp-page-handler="ReactiverEtablissement">
+            <input type="hidden" name="id" value="@Model.Etablissement.EtablissementId" />
+            <button type="submit" class="bouton-primaire">Réactiver</button>
+        </form>
+    }
+    else
+    {
+        <form method="post" asp-page-handler="Suspendre">
+            <input type="hidden" name="id" value="@Model.Etablissement?.EtablissementId" />
+            <label for="motif-suspension">Motif de la suspension</label>
+            <input type="text" id="motif-suspension" name="motif" required />
+            <button type="submit" class="bouton-primaire">Suspendre</button>
+        </form>
+    }
+</div>
+
+<div class="entete-page">
     <h1>Appareils</h1>
 </div>
 <div class="carte">
