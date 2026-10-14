@@ -228,6 +228,17 @@ public partial class MainViewModel : ViewModelBase
         {
             DataContext = new AppareilBloqueViewModel(_connexionAbonnee?.MessageBlocageAppareil ?? "Ce poste n'est pas autorisé à utiliser GenieSoft."),
         }),
+        // Suspension d'établissement (voir
+        // docs/superpowers/specs/2026-10-13-suspension-etablissement-design.md) : écran
+        // plein substitué à la connexion par SurEtablissementSuspendu quand
+        // ConnexionViewModel.EstEtablissementSuspendu est vrai — même convention que
+        // "Poste bloqué" ci-dessus (pas un item de sidebar, pas d'AppShell), mais pour un
+        // évènement DISTINCT (EtablissementSuspendu), déclenché depuis SeConnecter
+        // lui-même, avant toute connexion réussie.
+        new("Établissement suspendu", () => new EtablissementSuspenduView
+        {
+            DataContext = new EtablissementSuspenduViewModel(_connexionAbonnee?.MessageSuspensionEtablissement ?? "Cet établissement est suspendu. Contactez le support."),
+        }),
     ];
 
     /// <summary>Les 16 clés de sidebar (Controls/AppShell.cs,
@@ -352,6 +363,10 @@ public partial class MainViewModel : ViewModelBase
             // Ecrans ci-dessus — même raison de ne pas être une clé de sidebar que
             // "premiere-connexion" ci-dessus.
             ["appareil-bloque"] = TrouverEcran("Poste bloqué"),
+            // Suspension d'établissement : voir le commentaire de "Établissement
+            // suspendu" dans Ecrans ci-dessus — même raison de ne pas être une clé de
+            // sidebar que "appareil-bloque" ci-dessus.
+            ["etablissement-suspendu"] = TrouverEcran("Établissement suspendu"),
             // "Se déconnecter" du badge du pied de sidebar (Controls/AppShell,
             // RAPPORT.md) : ramène au même écran "Connexion" que le démarrage
             // de l'application, après qu'AppShell a lui-même vidé
@@ -405,11 +420,21 @@ public partial class MainViewModel : ViewModelBase
             _connexionAbonnee.ConnexionReussie -= SurConnexionReussie;
         }
 
+        if (_connexionAbonnee is not null)
+        {
+            _connexionAbonnee.EtablissementSuspendu -= SurEtablissementSuspendu;
+        }
+
         _connexionAbonnee = (value as ConnexionView)?.DataContext as ConnexionViewModel;
 
         if (_connexionAbonnee is not null)
         {
             _connexionAbonnee.ConnexionReussie += SurConnexionReussie;
+        }
+
+        if (_connexionAbonnee is not null)
+        {
+            _connexionAbonnee.EtablissementSuspendu += SurEtablissementSuspendu;
         }
 
         if (_premiereConnexionAbonnee is not null)
@@ -475,6 +500,15 @@ public partial class MainViewModel : ViewModelBase
         }
 
         EcranSelectionne = _ecranParCleNav["tableau-de-bord"];
+    }
+
+    /// <summary>Levé depuis ConnexionViewModel.SeConnecter lui-même (avant toute connexion
+    /// réussie, contrairement à SurConnexionReussie ci-dessus) quand l'Api refuse la
+    /// connexion parce que l'établissement est suspendu — voir
+    /// docs/superpowers/specs/2026-10-13-suspension-etablissement-design.md.</summary>
+    private void SurEtablissementSuspendu(object? sender, EventArgs e)
+    {
+        EcranSelectionne = _ecranParCleNav["etablissement-suspendu"];
     }
 
     /// <summary>Le mot de passe vient d'être défini avec succès : ramène

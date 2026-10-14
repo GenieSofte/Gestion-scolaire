@@ -1786,6 +1786,10 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_modification");
 
+                    b.Property<DateTime?>("DateSuspension")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_suspension");
+
                     b.Property<int>("DelaiJustificationAbsenceJours")
                         .HasColumnType("integer")
                         .HasColumnName("delai_justification_absence_jours");
@@ -1800,6 +1804,12 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("est_supprime");
+
+                    b.Property<bool>("EstSuspendu")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("est_suspendu");
 
                     b.Property<string>("FonctionSignataire")
                         .HasMaxLength(200)
@@ -1824,6 +1834,11 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                     b.Property<int?>("MaxAppareils")
                         .HasColumnType("integer")
                         .HasColumnName("max_appareils");
+
+                    b.Property<string>("MotifSuspension")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motif_suspension");
 
                     b.Property<string>("Nom")
                         .IsRequired()

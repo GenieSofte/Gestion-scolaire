@@ -22,17 +22,33 @@ public sealed class PousserChangementsHandler
     /// <summary>Champs que le serveur seul doit faire évoluer, jamais un client via
     /// POST /api/sync/push — même raisonnement que EcarterEtablissementUsurpe (ci-dessous)
     /// pour EtablissementId, étendu table par table. MaxAppareils protège le futur quota
-    /// (non encore appliqué, mais jamais poussable dès maintenant). La table "appareil"
-    /// elle-même N'APPARAÎT PLUS ICI depuis le correctif C1 résiduel (2e revue finale du
-    /// 2026-10-13, voir TraiterChangementAsync) : un retrait champ par champ ne protégeait
-    /// pas une Création, qui passe par FusionChampsHelper.CreerEtAppliquer (réflexion,
-    /// contourne le constructeur) et pouvait donc forger DateCreation — exploitée par
-    /// Appareil.EstBloque (repli sur DateCreation quand DateDebutAttente est nul) pour
-    /// rendre un appareil jamais bloqué. La table entière est désormais rejetée au
-    /// point d'entrée, avant même d'atteindre cette liste.</summary>
+    /// (non encore appliqué, mais jamais poussable dès maintenant). EstSuspendu/
+    /// MotifSuspension/DateSuspension protègent la suspension d'établissement (revue finale
+    /// du plan, correctif Critique du 2026-10-13) : sans ce retrait, l'Administrateur de
+    /// l'établissement suspendu lui-même — qui détient la permission
+    /// synchronisation.pousser utilisée par la boucle de synchro ordinaire, et dont le
+    /// jeton reste valide jusqu'à 8h après la suspension — pourrait pousser une
+    /// Modification sur la table "etablissement" avec EstSuspendu=false et un horodatage
+    /// plus récent que celui posé par le tableau de bord, que la fusion générique par
+    /// réflexion (FusionChampsHelper.AppliquerChangement) appliquerait silencieusement :
+    /// une auto-réactivation qui annulerait purement et simplement la fonctionnalité. La
+    /// table "appareil" elle-même N'APPARAÎT PLUS ICI depuis le correctif C1 résiduel (2e
+    /// revue finale du 2026-10-13, voir TraiterChangementAsync) : un retrait champ par
+    /// champ ne protégeait pas une Création, qui passe par
+    /// FusionChampsHelper.CreerEtAppliquer (réflexion, contourne le constructeur) et
+    /// pouvait donc forger DateCreation — exploitée par Appareil.EstBloque (repli sur
+    /// DateCreation quand DateDebutAttente est nul) pour rendre un appareil jamais bloqué.
+    /// La table entière est désormais rejetée au point d'entrée, avant même d'atteindre
+    /// cette liste.</summary>
     private static readonly IReadOnlyDictionary<string, string[]> ChampsServeurAuthoritatifsParTable = new Dictionary<string, string[]>
     {
-        ["etablissement"] = new[] { nameof(Etablissement.MaxAppareils) },
+        ["etablissement"] = new[]
+        {
+            nameof(Etablissement.MaxAppareils),
+            nameof(Etablissement.EstSuspendu),
+            nameof(Etablissement.MotifSuspension),
+            nameof(Etablissement.DateSuspension),
+        },
     };
 
     private static (IReadOnlyDictionary<string, JsonElement> Champs, IReadOnlyDictionary<string, DateTime> Horodatages)

@@ -470,6 +470,66 @@ public class PousserChangementsHandlerTests
     }
 
     [Fact]
+    public async Task TraiterChangementAsync_modification_etablissement_ignore_reactivation_poussee()
+    {
+        // Correctif Critique (revue finale du plan, 2026-10-13) : sans ce retrait,
+        // l'Administrateur de l'établissement suspendu lui-même — qui détient la
+        // permission synchronisation.pousser utilisée par la boucle de synchro
+        // ordinaire, et dont le jeton reste valide jusqu'à 8h après la suspension —
+        // pourrait pousser une Modification avec EstSuspendu=false et un horodatage
+        // plus récent que celui de la suspension, que la fusion générique par réflexion
+        // appliquerait silencieusement : une auto-réactivation qui annulerait
+        // purement et simplement la fonctionnalité. EntiteEtablissementHelper résout
+        // l'Etablissement par SON PROPRE Id (cas particulier, Tâche 7 : l'entité EST
+        // l'établissement) — l'établissement appelant doit donc être lui-même pour
+        // passer la frontière de tenant.
+        var dateSuspension = new DateTime(2026, 10, 1, 12, 0, 0, DateTimeKind.Utc);
+        var etablissement = new GenieSoft.Domain.Entities.Etablissement(
+            Guid.NewGuid(), "École Test", GenieSoft.Domain.Enums.Secteur.Prive);
+        etablissement.Suspendre("Impayé", dateSuspension);
+        var etablissementId = etablissement.Id;
+        var enregistrementId = etablissement.Id;
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("etablissement", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(etablissement);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "etablissement", enregistrementId, "Modification",
+            new Dictionary<string, JsonElement>
+            {
+                [nameof(GenieSoft.Domain.Entities.Etablissement.EstSuspendu)] = VersJsonElement(false),
+                [nameof(GenieSoft.Domain.Entities.Etablissement.MotifSuspension)] = VersJsonElement((string?)null),
+                [nameof(GenieSoft.Domain.Entities.Etablissement.DateSuspension)] = VersJsonElement((DateTime?)null),
+            },
+            new Dictionary<string, DateTime>
+            {
+                [nameof(GenieSoft.Domain.Entities.Etablissement.EstSuspendu)] = dateSuspension.AddDays(1),
+                [nameof(GenieSoft.Domain.Entities.Etablissement.MotifSuspension)] = dateSuspension.AddDays(1),
+                [nameof(GenieSoft.Domain.Entities.Etablissement.DateSuspension)] = dateSuspension.AddDays(1),
+            });
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
+
+        var resultats = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Fusionne", resultats[0].Statut);
+        Assert.True(etablissement.EstSuspendu);
+        Assert.Equal("Impayé", etablissement.MotifSuspension);
+        var horodatagesApres = etablissement.ObtenirHorodatagesChamps();
+        Assert.DoesNotContain(nameof(GenieSoft.Domain.Entities.Etablissement.EstSuspendu), horodatagesApres.Keys);
+        Assert.DoesNotContain(nameof(GenieSoft.Domain.Entities.Etablissement.MotifSuspension), horodatagesApres.Keys);
+        Assert.DoesNotContain(nameof(GenieSoft.Domain.Entities.Etablissement.DateSuspension), horodatagesApres.Keys);
+    }
+
+    [Fact]
     public async Task Handle_rejette_une_table_non_synchronisable()
     {
         var registre = new Mock<IRegistreEntitesSynchronisables>();

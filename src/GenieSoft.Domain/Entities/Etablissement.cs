@@ -34,6 +34,10 @@ public sealed class Etablissement : EntiteBase
     public bool BlocageBulletinSiImpaye { get; private set; } = true;
     public bool GenerationMatriculeAutomatique { get; private set; } = true;
 
+    public bool EstSuspendu { get; private set; }
+    public string? MotifSuspension { get; private set; }
+    public DateTime? DateSuspension { get; private set; }
+
     private Etablissement()
     {
     }
@@ -100,6 +104,34 @@ public sealed class Etablissement : EntiteBase
         CapaciteMaxClasse = capaciteMaxClasse;
         BlocageBulletinSiImpaye = blocageBulletinSiImpaye;
         GenerationMatriculeAutomatique = generationMatriculeAutomatique;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    /// <summary>Coupe tout accès à l'Api pour cet établissement — vérifié
+    /// exclusivement à l'émission du jeton JWT (AuthentifierUtilisateurHandler),
+    /// jamais en continu : une session déjà ouverte n'est jamais interrompue
+    /// (voir docs/superpowers/specs/2026-10-13-suspension-etablissement-design.md).
+    /// Jamais invoquée via le compte JWT de l'établissement lui-même — exclusivement
+    /// depuis le dashboard de contrôle, à clé secrète dédiée.</summary>
+    public void Suspendre(string motif, DateTime maintenant)
+    {
+        if (string.IsNullOrWhiteSpace(motif))
+            throw new DomainException("Le motif de suspension est obligatoire.");
+        Garde.Longueur(motif, 500, "Le motif de suspension");
+
+        EstSuspendu = true;
+        MotifSuspension = motif;
+        DateSuspension = maintenant;
+        Version++;
+        MarquerModifie(maintenant);
+    }
+
+    public void Reactiver(DateTime maintenant)
+    {
+        EstSuspendu = false;
+        MotifSuspension = null;
+        DateSuspension = null;
         Version++;
         MarquerModifie(maintenant);
     }

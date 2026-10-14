@@ -573,6 +573,31 @@ public class ConnexionViewModelTests
     }
 
     [Fact]
+    public async Task SeConnecter_etablissement_suspendu_signale_la_suspension_sans_afficher_le_bandeau_d_erreur()
+    {
+        try
+        {
+            var enLigne = new ServiceAuthentificationDeTest(new EtablissementSuspenduException("Établissement suspendu. Contactez le support."));
+            var repliLocal = new ServiceAuthentificationDeTest();
+            var vm = CreerViewModel(enLigne, repliLocal);
+            var etablissementSuspenduLeve = false;
+            vm.EtablissementSuspendu += (_, _) => etablissementSuspenduLeve = true;
+
+            await vm.SeConnecterCommand.ExecuteAsync(null);
+
+            Assert.True(etablissementSuspenduLeve);
+            Assert.True(vm.EstEtablissementSuspendu);
+            Assert.Equal("Établissement suspendu. Contactez le support.", vm.MessageSuspensionEtablissement);
+            Assert.Equal(0, repliLocal.NombreAppels);
+            Assert.False(vm.ErreurVisible);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
     public async Task ConnexionAsync_hors_ligne_bloque_apres_14_jours_sans_confirmation()
     {
         var (chemin, contexte) = CreerContexteLicenceDeTest();

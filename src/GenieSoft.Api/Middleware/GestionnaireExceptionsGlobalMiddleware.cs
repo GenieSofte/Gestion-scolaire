@@ -35,6 +35,7 @@ public sealed class GestionnaireExceptionsGlobalMiddleware
                 MotDePasseActuelIncorrectException => (StatusCodes.Status401Unauthorized, "Le mot de passe actuel est incorrect.", false),
                 CompteVerrouilleException => (StatusCodes.Status423Locked, "Compte temporairement verrouillé.", false),
                 CompteDesactiveException => (StatusCodes.Status403Forbidden, "Compte désactivé.", false),
+                EtablissementSuspenduException es => (StatusCodes.Status403Forbidden, es.Message, false),
                 NomUtilisateurDejaPrisException nd => (StatusCodes.Status409Conflict, nd.Message, false),
                 CycleDejaActifException cd => (StatusCodes.Status409Conflict, cd.Message, false),
                 TypeEnseignementDejaActifException td => (StatusCodes.Status409Conflict, td.Message, false),

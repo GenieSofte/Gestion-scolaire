@@ -2,6 +2,7 @@ using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Utilisateurs.Commands.AuthentifierUtilisateur;
 using GenieSoft.Domain.Entities;
+using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Interfaces;
 using Moq;
 using Xunit;
@@ -19,7 +20,7 @@ public class AuthentifierUtilisateurHandlerTests
 
     private static (AuthentifierUtilisateurHandler handler, Mock<IUtilisateurRepository> utilisateurs, Mock<IUnitOfWork> uow) CreerHandler(
         Utilisateur? utilisateur, bool motDePasseValide, IReadOnlyList<string>? permissions = null,
-        IReadOnlyList<UtilisateurRole>? rolesUtilisateur = null, Role? rolePrincipal = null)
+        IReadOnlyList<UtilisateurRole>? rolesUtilisateur = null, Role? rolePrincipal = null, Etablissement? etablissement = null)
     {
         var utilisateurs = new Mock<IUtilisateurRepository>();
         utilisateurs.Setup(r => r.ObtenirParNomUtilisateurAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
@@ -52,9 +53,13 @@ public class AuthentifierUtilisateurHandlerTests
 
         var uow = new Mock<IUnitOfWork>();
 
+        var etablissements = new Mock<IEtablissementRepository>();
+        etablissements.Setup(e => e.ObtenirParIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(etablissement);
+
         var handler = new AuthentifierUtilisateurHandler(
             utilisateurs.Object, utilisateurRoles.Object, permissionsRepo.Object, roles.Object,
-            hasher.Object, jwt.Object, horloge.Object, uow.Object);
+            hasher.Object, jwt.Object, horloge.Object, uow.Object, etablissements.Object);
 
         return (handler, utilisateurs, uow);
     }
@@ -131,6 +136,32 @@ public class AuthentifierUtilisateurHandlerTests
 
         await Assert.ThrowsAsync<CompteDesactiveException>(() =>
             handler.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, utilisateur.EtablissementId), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_leve_EtablissementSuspenduException_si_etablissement_suspendu()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "École Test", Secteur.Prive);
+        etablissement.Suspendre("Impayé", Maintenant);
+        var utilisateur = CreerUtilisateurActif(etablissement.Id);
+
+        var (handler, _, _) = CreerHandler(utilisateur, motDePasseValide: true, etablissement: etablissement);
+
+        await Assert.ThrowsAsync<EtablissementSuspenduException>(() =>
+            handler.Handle(new AuthentifierUtilisateurCommand("a.souley", MotDePasseClair, etablissement.Id), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_leve_EtablissementSuspenduException_meme_avec_un_mauvais_mot_de_passe()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "École Test", Secteur.Prive);
+        etablissement.Suspendre("Impayé", Maintenant);
+        var utilisateur = CreerUtilisateurActif(etablissement.Id);
+
+        var (handler, _, _) = CreerHandler(utilisateur, motDePasseValide: false, etablissement: etablissement);
+
+        await Assert.ThrowsAsync<EtablissementSuspenduException>(() =>
+            handler.Handle(new AuthentifierUtilisateurCommand("a.souley", "mauvais-mot-de-passe", etablissement.Id), CancellationToken.None));
     }
 
     [Fact]

@@ -22,6 +22,8 @@ builder.Services.Configure<OptionsApiAmorcage>(builder.Configuration.GetSection(
 builder.Services.AddHttpClient<ServiceRelaisAmorcage>();
 builder.Services.Configure<OptionsApiDashboardAppareils>(builder.Configuration.GetSection(OptionsApiDashboardAppareils.Section));
 builder.Services.AddHttpClient<ServiceRelaisValidationAppareil>();
+builder.Services.Configure<OptionsApiDashboardEtablissements>(builder.Configuration.GetSection(OptionsApiDashboardEtablissements.Section));
+builder.Services.AddHttpClient<ServiceRelaisSuspensionEtablissement>();
 
 // Brute-force sur la propre connexion du dashboard (Fix C de la revue finale) : même
 // schéma de partitionnement par IP que l'amorçage de l'Api (GenieSoft.Api/Program.cs).

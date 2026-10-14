@@ -17,6 +17,10 @@ public class ConnexionEchoueeException(string message) : Exception(message);
 /// explicite d'identifiants.</summary>
 public sealed class ConnexionReseauIndisponibleException(string message) : ConnexionEchoueeException(message);
 
+/// <summary>Levée spécifiquement quand l'Api refuse la connexion parce que
+/// l'établissement est suspendu (403, message préfixé "Établissement suspendu").</summary>
+public sealed class EtablissementSuspenduException(string message) : ConnexionEchoueeException(message);
+
 /// <summary>Corps de la requête POST /api/auth/login (voir backend/README.md, section Authentification).</summary>
 internal sealed record RequeteConnexion(string NomUtilisateur, string MotDePasse, Guid EtablissementId);
 
@@ -54,7 +58,13 @@ public sealed class ServiceAuthentification : ServiceApiBase, IServiceAuthentifi
         if (!reponse.IsSuccessStatusCode)
         {
             var erreur = await reponse.Content.ReadFromJsonAsync<ReponseErreur>(cancellationToken: ct);
-            throw new ConnexionEchoueeException(erreur?.Erreur ?? "Connexion refusée par le serveur.");
+            var message = erreur?.Erreur ?? "Connexion refusée par le serveur.";
+            if (reponse.StatusCode == System.Net.HttpStatusCode.Forbidden
+                && message.StartsWith("Établissement suspendu", StringComparison.Ordinal))
+            {
+                throw new EtablissementSuspenduException(message);
+            }
+            throw new ConnexionEchoueeException(message);
         }
 
         var resultat = await reponse.Content.ReadFromJsonAsync<ReponseConnexion>(cancellationToken: ct)

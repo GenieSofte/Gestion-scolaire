@@ -19,12 +19,17 @@ builder.Services.Configure<GenieSoft.Api.Controllers.AmorcageOptions>(
     builder.Configuration.GetSection(GenieSoft.Api.Controllers.AmorcageOptions.Section));
 builder.Services.Configure<GenieSoft.Api.Controllers.DashboardAppareilsOptions>(
     builder.Configuration.GetSection(GenieSoft.Api.Controllers.DashboardAppareilsOptions.Section));
+builder.Services.Configure<GenieSoft.Api.Controllers.DashboardEtablissementsOptions>(
+    builder.Configuration.GetSection(GenieSoft.Api.Controllers.DashboardEtablissementsOptions.Section));
 
 var limitationAmorcagePermitLimit = builder.Configuration.GetValue("LimitationDebit:Amorcage:PermitLimit", 5);
 var limitationAmorcageFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:Amorcage:FenetreMinutes", 10);
 
 var limitationDashboardAppareilsPermitLimit = builder.Configuration.GetValue("LimitationDebit:DashboardAppareils:PermitLimit", 20);
 var limitationDashboardAppareilsFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:DashboardAppareils:FenetreMinutes", 10);
+
+var limitationDashboardEtablissementsPermitLimit = builder.Configuration.GetValue("LimitationDebit:DashboardEtablissements:PermitLimit", 20);
+var limitationDashboardEtablissementsFenetreMinutes = builder.Configuration.GetValue("LimitationDebit:DashboardEtablissements:FenetreMinutes", 10);
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -52,6 +57,15 @@ builder.Services.AddRateLimiter(options =>
         {
             PermitLimit = limitationDashboardAppareilsPermitLimit,
             Window = TimeSpan.FromMinutes(limitationDashboardAppareilsFenetreMinutes),
+            QueueLimit = 0,
+        }));
+
+    options.AddPolicy("dashboard-etablissements", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnu",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limitationDashboardEtablissementsPermitLimit,
+            Window = TimeSpan.FromMinutes(limitationDashboardEtablissementsFenetreMinutes),
             QueueLimit = 0,
         }));
 });
