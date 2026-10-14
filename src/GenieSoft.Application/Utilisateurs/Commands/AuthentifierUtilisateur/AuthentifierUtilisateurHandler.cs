@@ -18,6 +18,7 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
     private readonly IJwtTokenGenerator _jwt;
     private readonly IDateTimeProvider _horloge;
     private readonly IUnitOfWork _uow;
+    private readonly IEtablissementRepository _etablissements;
 
     public AuthentifierUtilisateurHandler(
         IUtilisateurRepository utilisateurs,
@@ -27,7 +28,8 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
         IPasswordHasher hasher,
         IJwtTokenGenerator jwt,
         IDateTimeProvider horloge,
-        IUnitOfWork uow)
+        IUnitOfWork uow,
+        IEtablissementRepository etablissements)
     {
         _utilisateurs = utilisateurs;
         _utilisateurRoles = utilisateurRoles;
@@ -37,6 +39,7 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
         _jwt = jwt;
         _horloge = horloge;
         _uow = uow;
+        _etablissements = etablissements;
     }
 
     public async Task<AuthentifierUtilisateurResult> Handle(AuthentifierUtilisateurCommand request, CancellationToken ct)
@@ -51,6 +54,10 @@ public sealed class AuthentifierUtilisateurHandler : IRequestHandler<Authentifie
 
         if (!utilisateur.Actif)
             throw new CompteDesactiveException();
+
+        var etablissement = await _etablissements.ObtenirParIdAsync(utilisateur.EtablissementId, ct);
+        if (etablissement is { EstSuspendu: true })
+            throw new EtablissementSuspenduException(etablissement.MotifSuspension ?? "motif non précisé");
 
         if (!_hasher.Verifier(request.MotDePasse, utilisateur.MotDePasseHash))
         {
