@@ -213,6 +213,15 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
         _ => $"{octets / (1024.0 * 1024.0):0.#} Mo",
     };
 
+    /// <summary>Taille maximale d'un document enseignant — doit rester
+    /// identique à <c>[RequestSizeLimit]</c> sur
+    /// <c>DocumentsEnseignantController.Deposer</c> (10 Mo), vérifiée ici
+    /// pour afficher un message personnalisé avant l'envoi plutôt qu'un
+    /// 413 brut traduit en "L'Api a répondu avec une erreur (413)."
+    /// (ServiceApiBase.LireMessageErreurAsync n'a aucun message dédié pour
+    /// ce cas, le corps d'un 413 Kestrel n'étant pas du JSON).</summary>
+    private const int TailleDocumentMaxOctets = 10 * 1024 * 1024;
+
     /// <summary>Dépose un document (diplôme ou contrat de travail) — appelé
     /// depuis le code-behind de la vue une fois un fichier choisi via le
     /// sélecteur de fichiers du système (Avalonia StorageProvider, hors
@@ -220,6 +229,12 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
     public async Task DeposerDocumentAsync(string type, string nomFichier, string typeContenu, byte[] contenu)
     {
         if (_enseignant is null) return;
+
+        if (contenu.Length > TailleDocumentMaxOctets)
+        {
+            ErreurDocument = $"Le fichier « {nomFichier} » ({FormaterTaille(contenu.Length)}) dépasse la taille maximale autorisée (10 Mo).";
+            return;
+        }
 
         EstEnCoursDepot = true;
         ErreurDocument = null;
