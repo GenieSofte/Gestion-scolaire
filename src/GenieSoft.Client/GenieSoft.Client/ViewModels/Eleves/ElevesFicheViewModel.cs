@@ -79,13 +79,25 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     /// — alimente <see cref="ClasseAffichee"/> et <see cref="VoirEmploiDuTempsCommand"/>.</summary>
     private Guid? _classeId;
 
-    public string NomAffiche { get; }
-    public string InitialesAffichees { get; }
+    [ObservableProperty]
+    public partial string NomAffiche { get; set; }
+
+    [ObservableProperty]
+    public partial string InitialesAffichees { get; set; }
+
     public string MatriculeAffiche { get; }
-    public bool ActifAffiche { get; }
-    public string StatutAffiche { get; }
-    public string DateNaissanceAffichee { get; }
-    public string SexeAffiche { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatutAffiche))]
+    public partial bool ActifAffiche { get; set; }
+
+    public string StatutAffiche => ActifAffiche ? "Actif" : "Inactif";
+
+    [ObservableProperty]
+    public partial string DateNaissanceAffichee { get; set; }
+
+    [ObservableProperty]
+    public partial string SexeAffiche { get; set; }
 
     /// <summary>Fil d'Ariane (eleves-fiche.html:78-82).</summary>
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; }
@@ -193,7 +205,6 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         InitialesAffichees = _eleve?.Initiales ?? "AS";
         MatriculeAffiche = _eleve?.Matricule ?? "NE-LSA-2026-0107";
         ActifAffiche = _eleve?.Actif ?? true;
-        StatutAffiche = _eleve?.StatutLibelle ?? "Actif";
         DateNaissanceAffichee = _eleve is { DateNaissance.Ticks: > 0 } ? _eleve.DateNaissance.ToString("dd/MM/yyyy") : "—";
         SexeAffiche = string.IsNullOrWhiteSpace(_eleve?.Sexe) ? "—" : _eleve.Sexe;
 
@@ -346,21 +357,27 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     /// <summary>"Modifier" (bouton d'en-tête) : ouvre la modale "Modifier un
     /// élève" (voir ModifierEleveViewModel) — PAS une réutilisation
     /// d'ElevesNouveauView en plein écran, contrairement au prototype.
-    /// Recharger l'identité affichée en place n'est pas possible ici
-    /// (NomAffiche etc. sont en lecture seule, posés une seule fois au
-    /// constructeur) — même limite assumée que ClassesFicheViewModel/
-    /// EnseignantsFicheViewModel.ModifierAsync, non traitée par la revue du
-    /// 2026-10-02 (RAPPORT.md §39.16) qui porte uniquement sur la rigueur de
-    /// la modale elle-même (validation vivante, Lieu de naissance/
-    /// Établissement précédent/Photo désormais éditables) — demandé
-    /// explicitement scopé ainsi, le rafraîchissement de la fiche reste
-    /// hors périmètre.</summary>
+    /// Depuis cette revue, les champs affichés sont réappliqués après un
+    /// enregistrement réussi (même patron que BasculerActifAsync) — avant
+    /// ça, la fiche restait figée sur l'identité d'origine malgré une
+    /// modification réussie (limite assumée par la revue du 2026-10-02,
+    /// RAPPORT.md §39.16, qui portait uniquement sur la rigueur de la
+    /// modale elle-même).</summary>
     [RelayCommand]
     private async Task ModifierAsync()
     {
         if (_eleve is null) return;
         var vm = new ModifierEleveViewModel(_eleve, _serviceEleves, ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>());
-        await ServiceModal.Instance.OuvrirAsync(vm);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+
+        if (enregistre == true)
+        {
+            NomAffiche = $"{vm.Prenom} {vm.Nom}";
+            InitialesAffichees = CalculerInitiales(vm.Prenom, vm.Nom);
+            DateNaissanceAffichee = vm.DateNaissance is { } date ? date.Date.ToString("dd/MM/yyyy") : "—";
+            var sexe = vm.SexeIndex switch { 0 => "Féminin", 1 => "Masculin", _ => null };
+            SexeAffiche = string.IsNullOrWhiteSpace(sexe) ? "—" : sexe;
+        }
     }
 
     /// <summary>"Générer la carte scolaire" (menu "…") : navigue vers la
@@ -454,7 +471,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
             ? $"{NomAffiche} redeviendra actif et apparaîtra de nouveau parmi les élèves actifs."
             : $"{NomAffiche} sera marqué comme inactif. Il restera consultable et pourra être réactivé plus tard.";
 
-        await ServiceModal.Instance.ConfirmerAsync(
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
             titre, message,
             async ct =>
             {
@@ -476,6 +493,11 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
             },
             texteConfirmer: nouvelActif ? "Réactiver" : "Désactiver",
             destructif: !nouvelActif);
+
+        if (confirme)
+        {
+            ActifAffiche = nouvelActif;
+        }
     }
 
     /// <summary>Les 9 lignes de démonstration du relevé de notes
