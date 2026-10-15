@@ -7852,7 +7852,7 @@ La suspension d'établissement de Sidikou (403 « Établissement suspendu… »)
   touchés par ce travail.
 
 ### Ce qui reste (état réel)
-- **Autres onglets de Paramètres** (Académique, Frais de scolarité, Compte et sécurité, Apparence) : ni audités ni restructurés ;
+- **Autres onglets de Paramètres** (Académique — audité au §96, en attente de validation —, Frais de scolarité, Compte et sécurité, Apparence) : non restructurés ;
   ils restent dans `ParametresView.axaml` (~1 650 lignes). Même chose pour `AutomationProperties` (absents hors Identité) et la
   vérification des cibles tactiles ≥ 44 px (non mesurées sur les nouvelles vues).
 - Aucun lecteur d'écran réel n'a été utilisé : les erreurs ne sont pas annoncées comme « régions vives ».
@@ -7864,3 +7864,365 @@ La suspension d'établissement de Sidikou (403 « Établissement suspendu… »)
   distingue volontairement pas « inconnu » de « faux mot de passe »). Message trompeur à améliorer séparément.
 - **Non vérifié à la main sur l'application réelle** (aucun affichage utilisable ici) : à confirmer en l'ouvrant — activation d'un
   cycle avec le vrai mot de passe, barre d'enregistrement, mise en page étroite.
+
+## 96. Audit équipe pluridisciplinaire — Paramètres > Académique : état réel, verdict sur la proposition « modals », recommandation (2026-10-15)
+
+**Statut : AUDIT TERMINÉ — PHASE 1 IMPLÉMENTÉE (voir §97) ; PHASES 2 ET 3 : EN ATTENTE DE VALIDATION, RIEN IMPLÉMENTÉ.** Le texte de
+cette section (audit et recommandation) est inchangé ; il reposait sur des lectures seules (vue, ViewModel, domaine, services locaux, contrôleurs, configurations EF).
+
+**Demande** : même méthode que §93 pour l'onglet « Académique » (six « sous-onglets » : Année scolaire, Paramètre académique,
+Niveau scolaire, Type d'évaluation, Statut des élèves, Statut des enseignants). Contraintes rappelées : hors-ligne (SQLite +
+synchro), sécurité, validation de tous les champs, messages propres à chaque option (succès ≠ échec, jamais technique), tous écrans.
+
+### 96.1 Constat préliminaire : ce n'est pas six sous-onglets, c'est une page de sept cartes
+
+`ParametresView.axaml:319-1121` : une seule grille 2 colonnes (`ColumnDefinitions="1*,1*"`, non repliable sur écran étroit) de
+**7 cartes** empilées : Année scolaire (+ trimestres), Paramètres académiques, Niveaux scolaires, Types d'évaluation,
+**Filières professionnelles** (conditionnelle, absente de la liste de la demande), Statuts des élèves, Statuts des enseignants.
+Il n'existe aucune navigation interne. Le ViewModel (`ParametresAcademiqueViewModel.cs`, 1 071 lignes) lance **7 chargements
+indépendants dans le constructeur** (`_ = Charger…Async()`), chacun avec sa propre propriété d'erreur.
+
+### 96.2 ÉTAPE 1 — Audit exhaustif : ce qui n'est pas dynamique, pas fonctionnel ou pas fiable
+
+Légende : **[MORT]** affiché mais sans effet réel ; **[FAUX]** promesse affichée non tenue ; **[RISQUE]** fonctionne mais peut
+corrompre ou perdre des données ; **[UX]** présentation / ergonomie ; **[SÉCU]** contrôle d'accès, traçabilité.
+
+**A. Transversal (toutes cartes)**
+1. [SÉCU] Aucun service local de cet onglet ne contrôle les droits (`GardeDroits` n'existe que sur 3 services Identité). Hors ligne,
+   n'importe quel utilisateur connecté peut créer/archiver une année, un niveau, un statut ; le serveur refuse ensuite
+   (`RequierPermission`) à la synchro → écriture rejetée après coup, message tardif et incompréhensible.
+2. [SÉCU] Aucun formulaire ne passe en lecture seule pour un non-administrateur (contrairement à Identité, §95).
+3. [SÉCU] Aucune trace d'audit (`JournalAuditDecisions`) : création/archivage d'année, changement du seuil, du mode matricule, etc.
+4. [RISQUE] Aucune garde « dépendants » à l'archivage (année, niveau, type d'évaluation, filière — handlers lus) : ils font `MarquerSupprime` sans
+   vérifier classes/inscriptions/évaluations rattachées (`ArchiverAnneeScolaireHandler`, `ArchiverNiveauClasseHandler`).
+5. [RISQUE] Aucun index d'unicité sur `AnneeScolaire.Libelle`, `NiveauClasse (Etablissement, Cycle, Nom)`, `TypeEvaluation (Etablissement,
+   Code)` (seuls `StatutEleve` et `StatutEnseignant` en ont). Hors ligne, deux postes peuvent créer le même élément sans que rien ne le détecte.
+6. [RISQUE] Bornes de longueur uniquement côté Domaine (50/50/100…) : **0 `MaxLength`** dans l'onglet ; l'utilisateur ne découvre
+   la limite qu'après coup.
+7. [RISQUE] Chargement : si `GET /api/etablissement` échoue, les champs gardent leurs **valeurs par défaut** (10 / 5 / 60 / vrai / vrai)
+   et « Enregistrer » les écrit par-dessus les vraies valeurs — **même défaut que celui corrigé en Identité (§95, F3)**.
+8. [UX] Aucun suivi « modifications non enregistrées », aucune garde de sortie (l'onglet n'implémente pas `IChangementsNonEnregistres`).
+9. [UX] Messages de succès/échec = petits `TextBlock` en bas de chaque carte longue : invisibles si la carte dépasse l'écran, non
+   annoncés aux lecteurs d'écran.
+10. [UX] **7 marges négatives** `Margin="0,-8,0,8"` (titre/aide collés — la cause exacte des « textes serrés » signalés), marges
+    calculées par 28 usages de convertisseurs `RessourceEnMargeHaute/Basse` à la place d'un `Spacing` de conteneur.
+11. [UX] **0 `AutomationProperties.Name`** sur 10 TextBox, 4 DatePicker, 3 NumericUpDown, 2 ComboBox ; 8 blocs `Flyout` quasi
+    identiques copiés-collés (5 pour les niveaux) → maintenance et accessibilité faibles.
+12. [UX] Grille fixe 2 colonnes : sur écran étroit, des cartes de moins de 350 px contiennent des `DatePicker` qui exigent ~270 px.
+13. [UX] Les éléments cliquables (badges de niveaux, de filières, chips de types) n'ont **aucune affordance** : rien n'indique
+    qu'un clic ouvre « Modifier / Archiver ».
+
+**B. 1 — Année scolaire (+ trimestres)**
+14. [FAUX] Libellé « Année scolaire **active** » : l'« active » est simplement la première ligne triée par date de début
+    (`ParametresAcademiqueViewModel.cs:111`). Le domaine n'a **aucune notion d'année active/en cours/clôturée** (`AnneeScolaire` = Libelle + 2 dates).
+15. [RISQUE] Faute de contexte d'année commun, **13 ViewModels** (hors Paramètres : Matières, Examens, Statistiques, Tableaux de bord, Bulletins, Documents, Stages, Emploi du temps, Import, Classes, Connexion…) choisissent chacun leur année (première par date, année contenant
+    aujourd'hui, `FirstOrDefault`…). Rien n'empêche d'inscrire un élève dans une année passée par inadvertance.
+16. [MORT] Choisir une année dans la liste ne change **rien** dans le reste de l'application (c'est une simple sélection locale pour voir les trimestres).
+17. [RISQUE] Création : libellé libre (aucun format « AAAA-AAAA », aucun lien avec les dates), aucune unicité, **aucun contrôle de
+    chevauchement entre années**, aucune durée minimale/maximale, `DatePicker` sans bornes.
+18. [RISQUE] Dates converties par `.UtcDateTime` (lignes 139-140 et 278-279) : selon le décalage horaire du sélecteur, un risque de
+    **décalage d'un jour** existe pour un poste en UTC+1 — **non démontré** (comportement exact d'Avalonia à vérifier par test).
+19. [RISQUE] « Modifier » une année peut sortir ses dates des trimestres/classes déjà créés ; rien n'est revérifié.
+20. [RISQUE] Trimestres : le chevauchement n'est vérifié que **entre trimestres** ; un trimestre peut déborder de l'année.
+21. [MORT] `PeriodeNotation.EnCours` et `.Cloturee` n'ont **aucun moyen d'être modifiés** (ni méthode de domaine, ni UI) : toujours
+    `false`. Conséquence mesurable : la carte « bulletins » du tableau de bord (`TableauDeBordViewModel.cs:393`, `periodes.FirstOrDefault(p => p.EnCours)`)
+    affiche **toujours « Aucune période active »** (aucun code ne peut positionner `EnCours`).
+22. [UX] Le mot « trimestre » est codé en dur alors que l'entité est générique (`PeriodeNotation`) : un établissement en semestres est mal servi.
+23. [UX] Ordre illogique : le formulaire « Ajouter un trimestre » précède « Créer une nouvelle année scolaire » ; le titre de section et
+    le bouton portent le même texte ; deux formulaires dans une carte de demi-largeur.
+24. [UX] Aucune création assistée (3 trimestres/2 semestres pré-remplis avec dates réparties).
+25. [UX] « Archiver » promet « ne sera plus visible » sans dire ce que deviennent les classes/inscriptions de cette année.
+
+**C. 2 — Paramètres académiques**
+26. [MORT] **Seuil de moyenne pour le passage** : valeur enregistrée, **lue par aucun traitement** (recherche exhaustive : seuls
+    l'entité, le validateur, les DTO et ce formulaire la touchent). L'aide affichée (« utilisé lors du conseil de classe de fin d'année »)
+    décrit un module qui n'existe pas.
+27. [RISQUE] Un seul seuil pour tout l'établissement (la demande exige un seuil **par cycle**) ; plafond « 20 » codé en dur dans
+    l'UI et le domaine alors que `BaremeNotation.NoteMaximale` existe ; `NumericUpDown` lié à un `decimal` non nullable : effacer le champ n'a pas de comportement défini.
+28. [FAUX] « Un changement ne s'applique jamais rétroactivement aux données déjà enregistrées » (texte de la carte) : promesse non tenue —
+    la valeur est unique et globale, rien ne l'historise par année.
+29. [MORT] **Capacité maximale d'une classe** (« Alerte à la secrétaire au-delà ») : lue par aucun traitement ; aucune alerte n'existe.
+30. [MORT] **Blocage du bulletin si impayé** : lu par aucun traitement ; la génération du bulletin n'est jamais bloquée.
+31. [MORT, partiel] **Délai de justification d'une absence** : lu uniquement par deux tableaux de bord (affichage) ; non appliqué
+    à la saisie des justifications (« Au-delà, l'absence reste non justifiée » non garanti).
+32. [MORT] **Génération du matricule — « Automatique »** (valeur par défaut) : `GenerationMatriculeAutomatique` n'est consommée par
+    **rien**. `ElevesNouveauViewModel` exige toujours un matricule saisi (`MatriculeErreur = "Le matricule est obligatoire."`,
+    commentaire explicite lignes 143-147). Le mode « Automatique » n'a jamais généré un seul matricule.
+33. [FAUX/RISQUE] On peut basculer Automatique ⇄ Manuel librement et sans confirmation (`DefinirMatriculeAutomatique/Manuel`, domaine :
+    simple booléen réécrit à chaque `ModifierParametresAcademiques`) — contraire à la règle métier « automatique = définitif ».
+    De plus, ce booléen est **vrai par défaut** : toutes les écoles existantes seraient déjà « irréversiblement automatiques » si la règle était appliquée telle quelle.
+34. [MORT] Aucun champ « début du matricule », aucun format, aucun compteur, aucune séquence — le besoin exprimé n'a aucun support.
+35. [UX] Un seul bouton « Enregistrer » pour 5 réglages hétérogènes ; aucune validation par champ ; message « Paramètres enregistrés. » identique quel que soit le réglage changé.
+
+**D. 3 — Niveaux scolaires (+ filières)**
+36. [MORT] **Aucune notion d'ordre** (`NiveauClasse` = Nom, Cycle, TypeExamenAssocie) : « classe supérieure » est donc indéfinie ; l'affichage suit l'ordre d'insertion.
+37. [RISQUE] Les 4 cycles sont proposés à la création même si le cycle n'est pas activé dans Identité (un « Lycée » dans une école primaire).
+38. [RISQUE] Doublons possibles (point 5) ; nom validé « non vide » seulement.
+39. [UX] `TypeExamenAssocie` (CEPE/BEPC/BAC…) n'est éditable que dans la modale « Modifier », pas à la création.
+40. [UX] Création un niveau à la fois : aucun modèle de niveaux par cycle/pays, aucun « ajouter les niveaux standard ».
+41. [UX] Aucun compteur (nombre de classes par niveau), aucun réordonnancement, aucun moyen de restaurer un niveau archivé.
+42. [UX] Filières : carte pleine largeur à 2 formulaires + 2 listes, créer d'abord un « type » puis une « filière » ; elle n'est pas dans la liste des six sous-onglets alors qu'elle appartient au même sujet (structure).
+
+**E. 4 — Types d'évaluation**
+43. [RISQUE] « Code » demandé à l'utilisateur (ex. « TP ») alors que les statuts, eux, le dérivent automatiquement : incohérence ; aucun contrôle d'unicité en base, aucune protection contre un code identique à un type **système**.
+44. [RISQUE] « Modifier » peut changer le **code** d'un type déjà utilisé par des évaluations (dérive de sens).
+45. [UX] Chips au lieu d'un tableau : aucun cadenas sur les types système, aucune indication d'usage, aucune restauration.
+
+**F. 5 — Statuts des élèves**
+46. [RISQUE — le vrai « sans retour »] **Création seule : ni renommer, ni archiver** (le contrôleur n'expose que GET/POST). Une faute de frappe est définitive (le code dérivé + l'unicité empêchent même de recréer proprement). Le drapeau `CompteCommeActif` est également figé à la création.
+47. [UX] La case « Compte comme actif » est placée **sous** la ligne du champ et du bouton « Ajouter » : elle paraît détachée du formulaire ; aucune explication de la conséquence ; décochée par défaut sans le dire.
+48. [RISQUE] Rien n'empêche d'archiver (un jour) tous les statuts « non actifs » : « Archiver/Réactiver » un élève dépend d'au moins un statut de chaque famille.
+49. [UX] Statuts système et personnalisés visuellement identiques.
+
+**G. 6 — Statuts des enseignants**
+50. [RISQUE] Mêmes défauts que F (création seule, aucune correction possible) ; mêmes UX (liste de badges sans cadenas).
+51. [UX] Deux cartes quasi dupliquées (élèves/enseignants) → un seul composant générique suffit.
+
+### 96.3 ÉTAPE 2 — Verdict de l'équipe sur la proposition « sous-onglets en modals »
+
+**Réponse : non pour la navigation, oui pour trois actes précis.**
+- Une **modale cache le contexte** et `ServiceModal` n'en autorise **qu'une à la fois** (contrainte technique déjà rencontrée au §95) : lister
+  des années, des niveaux ou des statuts dans une modale impose d'ouvrir/fermer en boucle ; sur mobile, c'est pénible.
+- Ce qui est **consulté et modifié souvent** (listes, réglages) doit rester une **page** ; ce qui est **irréversible ou global** doit être un **assistant modal**.
+- **Décision** : l'onglet Académique devient **une page à navigation interne à 6 sections** (colonne de gauche en écran large ;
+  barre horizontale défilante en écran étroit, mêmes seuils `EstCompact/EstLarge` que §95) ; chaque section est une page
+  autonome (en-tête = titre + une phrase de rôle + état ; contenu ; barre d'actions). Les **modales/assistants ne servent qu'aux
+  actes irréversibles** (§96.9). Les **filières** deviennent un bloc de la section 3 « Niveaux & filières ».
+- Mot de passe : **uniquement** aux actes irréversibles (pas « à chaque entrée »), même argument qu'au §93.
+
+### 96.4 Recommandation 1 — Année scolaire (cycle de vie, contexte, années passées)
+
+**Décision sur le point à trancher (années passées) : lecture seule structurelle, exceptions nommées, réouverture tracée.**
+Raisons : valeur légale des bulletins/relevés, intégrité des moyennes et des soldes, prévention de l'erreur « mauvaise année
+sélectionnée », et absence de conflits de synchro entre postes qui n'auraient pas le même contexte d'année.
+- **Autorisé sur une année clôturée** : consulter, imprimer/réémettre un document officiel (bulletin, attestation, relevé, duplicata) ; **encaisser
+  un arriéré** — le paiement est *enregistré à la date du jour dans l'année en cours* avec renvoi vers l'échéance de l'année close (la comptabilité de l'année close ne bouge pas).
+- **Interdit** : toute création/modification/suppression (inscriptions, classes, notes, présences, emploi du temps, coefficients, affectations…).
+- **Exception encadrée** : « **Rouvrir l'année** » (Administrateur, mot de passe, motif obligatoire, audit, refermeture automatique à la fermeture de la session de correction).
+- **Défense en profondeur** : garde dans le **Domaine** (`AnneeScolaire.EstModifiable`), dans les **handlers serveur** et dans les `Service*Local`
+  (miroirs) ; l'UI affiche une bannière « Vous consultez 2023-2024 (clôturée) — lecture seule » et désactive les actions avec une infobulle explicative.
+
+**Modèle** : `AnneeScolaire.Statut` ∈ {`APreparer`, `EnCours`, `Cloturee`} + `DateCloture`, `CloturePar` ; **une seule `EnCours`** par établissement
+(index unique partiel serveur). L'archivage (suppression logique) n'est permis qu'à une année **sans aucun dépendant** ; sinon message : « 2024-2025 contient 12 classes
+et 340 inscriptions : elle ne peut pas être supprimée. Vous pouvez la clôturer. »
+
+**Contexte d'année global** : un service `ContexteAnneeScolaire` (année de travail = celle `EnCours`, année de consultation modifiable) et un
+**sélecteur dans la barre supérieure** de l'application. Tous les écrans lisent ce contexte au lieu de leur propre sélecteur (migration par lots, en commençant
+par les 13 ViewModels qui ont aujourd'hui leur propre logique). Changer d'année est **instantané et hors ligne** (tout est déjà dans SQLite ; simple filtre).
+Quand l'année consultée n'est pas l'année en cours : pastille ambrée « Lecture seule » + bouton « Revenir à l'année en cours ».
+- Dépendance directe à l'année (vérifié) : `Classe, Inscription, PeriodeNotation, CoefficientMatiere, AffectationEnseignant, CreneauEdt, SessionExamen, Stage`.
+  Sans lien direct (permanents) : `Eleve, Enseignant, Matiere` (+ référentiels). `Evaluation/Note/Presence/Paiement/Bulletin` : lien **indirect** (via classe, inscription ou période) — **à confirmer écran par écran à l'implémentation** (non vérifié ici).
+
+**Création** (assistant en 2 étapes, réversible donc sans mot de passe) : libellé proposé automatiquement à partir des dates (« 2026-2027 », modifiable) ; règles de
+validation §96.10 ; étape 2 = gabarit de périodes (3 trimestres / 2 semestres / personnalisé) avec dates réparties automatiquement et modifiables.
+**Périodes** renommées « Périodes de notation » ; *en cours* **calculé par les dates** (fin du drapeau mort, corrige le tableau de bord) ; « Clôturer la période » = confirmation
+détaillée (verrouille la saisie des notes de la période), **réouverture** = mot de passe + motif.
+**Passage à l'année suivante** (assistant, **mot de passe**, **connexion requise** car la décision est globale et multi-postes) : contrôles préalables (périodes clôturées, bulletins générés,
+impayés listés en information), récapitulatif des conséquences, clôture de l'année, ouverture de la suivante.
+
+### 96.5 Recommandation 2 — Paramètres académiques
+
+**Réorganisation en 3 cartes** : « Passage en classe supérieure », « Numérotation des matricules », « Règles de fonctionnement » (délai, capacité, blocage), barre d'enregistrement
+commune (suivi des modifications, verrouillage si le chargement a échoué — patrons §95).
+
+**Seuil de passage — par cycle ET par année.** Nouvelle entité `SeuilPassageCycle (Etablissement, AnneeScolaire, Cycle, Seuil, Base)`.
+- *Par cycle* : une ligne par **cycle activé** dans Identité (jamais pour un cycle inactif). **Hypothèse à valider** : pas de seuil au préscolaire (pas de moyenne).
+- *Par année* : c'est ce qui rend vraie la phrase « jamais rétroactif » — le seuil de 2025-2026 est celui **de 2025-2026** ; il est recopié à la création d'une nouvelle année, modifiable tant que l'année n'est pas clôturée, figé à la clôture. Pas de mécanique de versionnage supplémentaire.
+- *Base* : stockée avec le seuil (20 par défaut, prête pour `BaremeNotation`) ; affichage « 10 / 20 » ; validation 0 < seuil ≤ base, pas de 0,25.
+- *Niveaux d'examen* (`TypeExamenAssocie`) : le passage dépend du résultat de l'examen, pas de la moyenne → ligne d'information, hors périmètre.
+- **Consommateur minimal obligatoire** (sinon le réglage reste décoratif, voir point 26) : colonne **« Passage conseillé : Admis / Redoublement »** dans la synthèse annuelle, calculée avec le seuil du cycle de la classe et de l'année — toujours une **proposition**, la décision reste humaine.
+
+**Matricule automatique.** Règles métier de la demande, traduites :
+1. *Définitif* : méthode de domaine `ActiverGenerationMatricule(...)` **sans retour** (le booléen devient un état `Manuel | Automatique`, plus de setter vers `Manuel`). La **fusion de synchro** applique la règle « Automatique l'emporte quel que soit l'horodatage » (un poste obsolète ne peut pas ré-écraser `Automatique` par `Manuel`).
+2. *Migration prudente* : le booléen actuel est **vrai par défaut mais n'a jamais rien fait** (point 32) → toutes les écoles existantes migrent en `Manuel`. Aucune école n'est enfermée par accident.
+3. *Format* (« UDO-… » / « UDO-2026-… ») : l'école saisit **le début** (1 à 20 caractères : lettres, chiffres, `-`, `_`, `/`, mis en majuscules) et **le nombre de chiffres** (3 à 8 ; les « points »), plus une case **« Inclure l'année de début de l'année scolaire »** (insère 2026 ; la numérotation **repart à 1 chaque année**). Un **aperçu en direct** affiche « UDO-2026-0001, UDO-2026-0002, … ».
+4. *Séquence* : clé = **début résolu** (« UDO-2026- » est une série ; « UDO- » une autre). À l'activation, le système **balaie les matricules existants** du même format et démarre à *max + 1* ; chaque candidat est revérifié contre l'existant (l'index unique `(Etablissement, NumeroMatricule)` reste la dernière barrière).
+5. *Verrouillage* : début et nombre de chiffres **figés dès le premier matricule généré**. Dépassement de capacité (9999 → 10000) : le nombre de chiffres s'étend, avec alerte à 90 %.
+6. **Hors ligne sans collision — réservation de plages par poste.** Un compteur local naïf produirait le même numéro sur deux postes hors ligne → violation d'unicité à la synchro. Recommandation : la séquence appartient au **serveur** ; chaque poste **réserve un bloc** (50 par défaut) lors d'une connexion, le consomme hors ligne, et se réapprovisionne en dessous de 20 % à chaque synchro. Garantie : **zéro collision par construction**. Contrepartie à expliquer à l'école : numéros uniques et croissants **par poste**, pas forcément contigus entre postes (écart si un poste n'a pas consommé son bloc). Écran « Nouvel élève » : « Il vous reste N numéros hors ligne » quand N < 10 ; message clair si le bloc est épuisé hors ligne. L'incrément et l'insertion de l'élève se font dans **la même transaction**. **Nécessite une nouvelle ressource de synchro (réservation de plage) : coordination avec Sidikou.**
+7. *Activation* = assistant en 4 étapes réutilisant la mécanique §95 (`ActivationDefinitive…`, `IServiceReverificationMotDePasse`) : *Comprendre* (nouveaux élèves numérotés automatiquement ; champ désactivé dans « Nouvel élève » et l'import ; matricules existants inchangés ; **pas de retour au manuel** ; début/chiffres verrouillés après le premier numéro) → *Configurer* (aperçu) → *Confirmer* (récapitulatif, case « j'ai compris », mot de passe) → *Résultat*. **Connexion requise** pour l'activation (création de la série + premier bloc).
+8. *Après activation* : la carte devient lecture seule (« Génération automatique activée le … par …, format UDO-2026-0001, prochain : UDO-2026-0143 »). Import d'élèves en mode automatique : la colonne matricule est ignorée et les numéros attribués dans l'ordre du fichier (l'ancien matricule d'origine, s'il existe, est à conserver dans une note — **à valider**).
+
+**Autres règles** : délai 0–365 j (entier) ; capacité 1–500 (alerte, jamais blocage) ; blocage bulletin = interrupteur avec phrase de conséquence. Tant qu'un réglage n'est pas câblé (capacité, blocage, délai à la justification), il porte la mention **« pas encore appliqué »** plutôt que de promettre un effet inexistant ; le câblage est en phase 3.
+
+### 96.6 Recommandation 3 — Niveaux scolaires & filières
+- Ajouter `Ordre` (entier, global à l'établissement : Jardin → Primaire → Collège → Lycée) ; « niveau suivant » = ordre suivant ; le dernier niveau n'a pas de suivant. Liste groupée par cycle, **glisser-déposer + boutons monter/descendre** (accessibilité), rangée = nom, badge d'examen, nombre de classes de l'année consultée, actions Renommer/Archiver.
+- **Seuls les cycles activés** sont proposés ; un cycle inactif affiche « Activez ce cycle dans Identité » (lien).
+- **« Ajouter les niveaux standard du cycle »** : modèles de niveaux par pays (données, pas du code), tous décochables/éditables avant création. **À valider : libellés officiels du Niger** (CI, CP, CE1, CE2, CM1, CM2 / 6e–3e / 2nde, 1re, Tle…).
+- Validation : nom normalisé (espaces, casse, accents), 1–50 caractères, **unique par cycle** (domaine + index unique), 20 niveaux max par cycle ; `TypeExamenAssocie` proposé **dès la création**.
+- Archivage **bloqué** s'il existe une classe d'une année **non clôturée** qui l'utilise (message avec les chiffres) ; sinon permis et **réversible** (filtre « Archivés », bouton Restaurer) ; l'historique continue d'afficher le nom avec « (archivé) ».
+- Filières : bloc de la même section (visible si « Professionnel » actif), mêmes règles d'unicité/archivage, création du « type » dans un tiroir secondaire.
+- Pas de mot de passe (tout est réversible) ; audit léger ; garde de droits hors ligne.
+
+### 96.7 Recommandation 4 — Types d'évaluation
+- Tableau (Libellé | Code | Origine | Utilisation | Actions) au lieu de chips ; types **système verrouillés** (cadenas + « Fourni par GénieSoft »).
+- Type personnalisé : **code dérivé du libellé** (comme les statuts) et **immuable** ; seul le libellé est renommable ; unicité normalisée par établissement **y compris contre les codes système** (index + contrôle applicatif).
+- Compteur « utilisé dans N évaluations » ; archivage permis (disparaît du sélecteur de saisie, l'historique reste lisible), **Restaurer** possible. Pas de mot de passe.
+- Hors périmètre volontaire : attributs de pondération/« compte dans la moyenne » — à examiner avec le module Notes (non inventé ici).
+
+### 96.8 Recommandation 5 et 6 — Statuts des élèves / des enseignants
+- Verdict : ce sont des **vocabulaires de référence portant, pour les élèves, un comportement** (`CompteCommeActif`). Le vrai danger n'est pas l'ajout mais **l'impossibilité de corriger** (point 46).
+- **Rendre réversible** : *renommer* (libellé seul ; code immuable), *archiver/restaurer* les statuts personnalisés. **Statuts indispensables** : il doit toujours rester au moins un statut « dans les effectifs » et un « hors effectifs » (cadenas « Indispensable ») car Archiver/Réactiver un élève en dépend.
+- Le drapeau `CompteCommeActif` : choix explicite **« Dans les effectifs / Hors effectifs »** (contrôle segmenté **dans** le formulaire, avec la phrase de conséquence), **modifiable tant qu'aucun élève n'a ce statut**, figé ensuite (affichage du nombre d'élèves).
+- Un **composant unique** `ReferentielStatuts` pour les deux écrans (la carte enseignants = même composant sans drapeau).
+- **Coordination Sidikou** : le serveur n'expose que GET/POST ; il faut PUT/DELETE (permissions `statut_eleve.modifier/archiver`, `statut_enseignant.modifier/archiver`), restreints aux lignes personnalisées (les statuts système ont `EtablissementId = NULL`).
+
+### 96.9 Matrice « qui demande un mot de passe, qui fonctionne hors ligne »
+
+| Acte | Mot de passe | Hors ligne ? | Remarque |
+|---|---|---|---|
+| Activer la génération automatique du matricule | **Oui** | Non (une fois) | Définitif ; réserve la série et le 1er bloc |
+| Passer à l'année suivante / clôturer une année | **Oui** | Non | Décision globale multi-postes |
+| Rouvrir une année clôturée | **Oui** + motif | Non | Audit, refermeture automatique |
+| Réouvrir une période de notation | **Oui** + motif | Oui | Audit |
+| Clôturer une période de notation | Confirmation détaillée | Oui | Réversible |
+| Créer année/périodes/niveau/type/statut | Non | Oui | Garde de droits locale |
+| Renommer / archiver / restaurer | Non (confirmation si archivage) | Oui | Réversible |
+| Modifier seuils, délai, capacité, blocage | Non | Oui | Barre d'enregistrement + audit |
+
+### 96.10 Validation, sécurité, messages
+
+**Validation (côté UI, domaine, handler serveur ET service local — même règle partout)** : texte normalisé (trim, espaces multiples réduits, caractères de contrôle refusés,
+pas de balisage), bornes de longueur identiques au domaine et affichées (`MaxLength`), unicité normalisée (casse/accents). Année : libellé 4+1+4 chiffres ou libre mais
+cohérent avec les dates (avertissement), durée entre 1 et 18 mois (avertissement hors 8–12), début < fin, **aucun chevauchement** avec une autre année, dates dans une plage raisonnable
+(2000–2100). Périodes : dans l'année, ordonnées, sans chevauchement, trou signalé en avertissement. Seuil : 0 < seuil ≤ base. Délai : entier 0–365. Capacité : entier 1–500. Matricule : §96.5.
+
+**Sécurité** : `GardeDroits` sur **tous** les services locaux de l'onglet (codes existants : `annee_scolaire.*`, `niveau_classe.*`, `type_evaluation.*`, `statut_eleve.*`, `statut_enseignant.*`, `etablissement.modifier` ; ajouter `annee_scolaire.cloturer/rouvrir`) ; lecture seule d'office pour les non-autorisés ; `JournalAuditDecisions` pour chaque acte du tableau §96.9 et pour les modifications de seuils/mode ; **suppressions logiques uniquement** ; réutilisation du verrouillage de compte (5 essais/15 min, §95) pour tous les mots de passe de confirmation ; états à sens unique (`Automatique`, `Cloturee`) protégés **dans la fusion de synchro**, pas seulement dans l'UI.
+
+**Catalogue de messages (un message propre à chaque option ; jamais de texte technique — un échec inattendu affiche le message « technique » de l'option, jamais l'exception)**
+
+| Option | Succès | Échec métier (exemples) | Échec inattendu |
+|---|---|---|---|
+| Créer une année | « L'année scolaire 2026-2027 est créée. Ajoutez maintenant ses périodes de notation. » | « Les dates de 2026-2027 chevauchent celles de 2025-2026. Corrigez les dates. » · « Une année nommée 2026-2027 existe déjà. » | « L'année scolaire n'a pas pu être enregistrée sur ce poste. Réessayez ; si cela persiste, contactez l'assistance. » |
+| Clôturer / passer à l'année suivante | « 2025-2026 est clôturée. 2026-2027 est maintenant l'année en cours. » | « Mot de passe incorrect. Il vous reste 3 essais. » · « Cette opération nécessite une connexion à Internet : elle change l'année pour tous les postes. » | « La clôture n'a pas pu aboutir. Rien n'a été modifié. » |
+| Rouvrir une année | « 2024-2025 est rouverte pour correction. Elle se refermera à la fin de la session. » | « Précisez le motif de la réouverture. » | « La réouverture n'a pas pu aboutir. Rien n'a été modifié. » |
+| Archiver une année | « L'année 2027-2028 est archivée. » | « 2024-2025 contient 12 classes et 340 inscriptions : elle ne peut pas être supprimée. » | « L'archivage n'a pas pu aboutir. » |
+| Créer / modifier une période | « Le trimestre 1 est enregistré (01/09 – 30/11). » | « Ce trimestre dépasse les dates de l'année 2026-2027. » · « Il chevauche le trimestre 2. » | « Le trimestre n'a pas pu être enregistré sur ce poste. » |
+| Clôturer / rouvrir une période | « Le trimestre 1 est clôturé : la saisie des notes est verrouillée. » | « Il reste 3 classes sans notes saisies : voulez-vous clôturer quand même ? » | « La période n'a pas pu être clôturée. » |
+| Seuil de passage | « Le seuil du Collège pour 2026-2027 est fixé à 10/20. » | « Le seuil doit être compris entre 0 et 20. » · « Cette année est clôturée : le seuil ne peut plus changer. » | « Les seuils n'ont pas pu être enregistrés. » |
+| Activer le matricule automatique | « La génération automatique est activée. Prochain matricule : UDO-2026-0143. » | « Mot de passe incorrect. » · « Ce début est déjà utilisé par 12 matricules existants d'un autre format. » | « L'activation n'a pas pu aboutir. Rien n'a été modifié. » |
+| Délai / capacité / blocage | « Les règles de fonctionnement sont enregistrées. » | « Le délai doit être un nombre entier de jours entre 0 et 365. » | « Les règles n'ont pas pu être enregistrées. » |
+| Créer un niveau | « Le niveau 6ème (Collège) est créé. » | « Un niveau nommé 6ème existe déjà dans le Collège. » · « Le cycle Lycée n'est pas activé : activez-le dans Identité. » | « Le niveau n'a pas pu être enregistré. » |
+| Archiver un niveau | « Le niveau CE1 est archivé. Vous pouvez le restaurer à tout moment. » | « CE1 est utilisé par 3 classes de l'année en cours : il ne peut pas être archivé. » | « L'archivage n'a pas pu aboutir. » |
+| Créer un type d'évaluation | « Le type « Travaux pratiques » est ajouté. Il apparaît dans la saisie des notes. » | « Un type équivalent existe déjà. » · « Ce nom est réservé à un type fourni par GénieSoft. » | « Le type n'a pas pu être enregistré. » |
+| Créer / renommer un statut | « Le statut « Transféré » est ajouté. » | « Un statut équivalent existe déjà. » · « Ce libellé doit contenir au moins une lettre ou un chiffre. » | « Le statut n'a pas pu être enregistré. » |
+| Archiver un statut | « Le statut « Transféré » est archivé. » | « C'est le dernier statut « hors effectifs » : il est indispensable au fonctionnement de la liste des élèves. » | « L'archivage n'a pas pu aboutir. » |
+
+**Interface, toutes tailles** : Spacing de conteneur à la place des marges négatives ; un titre + une phrase de rôle par section ; **bannière de résultat en haut de la section** (région « live » pour les lecteurs d'écran) ; ≥ 760 px : colonne de navigation + contenu 1 colonne (formulaires 2 colonnes max) ; < 760 px : navigation horizontale, tableaux transformés en cartes empilées, `DatePicker` empilés, boutons qui passent à la ligne ; `AutomationProperties.Name` sur chaque champ ; cible tactile ≥ 40 px.
+
+### 96.11 Découpage proposé (chaque phase livrable et testée seule)
+
+**Phase 1 — Fiabilité et structure (sans changement de schéma, sauf index)** : navigation interne et découpage du ViewModel en 6 + composants partagés (`ReferentielListe`, barre d'enregistrement, résultat en bannière) ; verrouillage si échec de chargement ; validations/`MaxLength`/messages du catalogue ; garde de droits + lecture seule + audit sur tous les services locaux ; aérer (fin des marges négatives), responsive, accessibilité ; gardes de dépendants à l'archivage ; unicité normalisée (+ index) ; « période en cours » calculée par les dates (corrige le tableau de bord) ; mentions « pas encore appliqué ». *Tests* : ViewModels, services locaux, vues headless + captures (méthode §95).
+**Phase 2 — Domaine** : cycle de vie de l'année + lecture seule des années clôturées + assistants de clôture/réouverture ; `ContexteAnneeScolaire` + sélecteur global (migration progressive des 13 ViewModels) ; `SeuilPassageCycle` ; `Ordre` + modèles de niveaux + déplacement des filières ; renommer/archiver/restaurer pour types et statuts. *Coordination Sidikou* : migrations serveur, nouveaux endpoints PUT/DELETE, registre de synchro, règles de fusion à sens unique.
+**Phase 3 — Matricule hors ligne et câblages** : état `Manuel|Automatique`, séquences serveur, **réservation de plages par poste**, assistant d'activation, intégration « Nouvel élève »/import ; colonne « passage conseillé » ; câblage de capacité / blocage bulletin / délai de justification.
+**Règle de tri** : si une seule phase est faite, la Phase 1 (elle supprime les risques actuels — écrasement des valeurs, droits hors ligne, doublons, messages — sans nouvelle règle métier).
+
+### 96.12 Hypothèses à valider (aucune ne bloque la Phase 1)
+1. Pas de seuil de passage au préscolaire.
+2. Libellés officiels des niveaux du Niger pour les modèles.
+3. Les arriérés d'une année close s'encaissent dans l'année en cours avec renvoi (règle comptable à confirmer avec l'onglet Frais, non audité).
+4. Import d'élèves en mode automatique : ancien matricule conservé en note.
+5. Seul l'Administrateur clôture/rouvre une année (rôle Directeur éventuellement à ajouter).
+6. Migration des années existantes : seule celle qui contient la date du jour devient `EnCours`, les années antérieures `Cloturee`, avec un avis « à vérifier » à l'administrateur.
+
+### 96.13 Limites de cet audit et erreurs rencontrées (honnêteté)
+- **Non rendu à l'écran** : l'onglet n'a pas été capturé ; les constats de mise en page (marges négatives, grille 2 colonnes, absence de repli) viennent du XAML, pas d'une capture.
+- **Non démontré** : risque de décalage d'un jour des dates (point 18) ; comportement du moteur de synchro face à une violation d'unicité (matricule, libellé) ; liens indirects année↔`Evaluation/Note/Presence/Paiement/Bulletin` ; contenu exact des statuts/types **système** (jeu d'amorçage non lu).
+- Premières recherches de consommateurs trop larges (filtre sur le nom « Etablissement » excluant à tort des lignes) : refaites avec un filtre par chemin de fichier ; conclusion confirmée (seuil, capacité, blocage, matricule : aucun consommateur).
+- Chemin erroné vers `CreerEleveHandler`/`ServiceElevesLocal` à la première tentative (répertoire courant décalé par un `cd` précédent) : corrigé en chemins absolus ; aucun effet sur les conclusions.
+
+### 96.14 Prochaine étape
+**Statut : Phase 1 implémentée (§97) ; Phases 2 et 3 en attente de validation, rien implémenté.** À la validation : Phase 1 d'abord (avec les captures avant/après), puis Phase 2 et 3 en coordination avec Sidikou pour les migrations et la synchro.
+
+## 97. Implémentation du §96 — Phase 1 : onglet Académique en six sections, règles du Domaine, droits et audit hors ligne, gardes d'archivage (2026-10-15)
+
+**Statut : PHASE 1 IMPLÉMENTÉE ET TESTÉE. Phases 2 et 3 du §96 : en attente de validation, rien implémenté.** (« oui je valide implement ça » faisait suite à la question « Veux-tu que je lance la Phase 1 ? » : seule la Phase 1 est faite, car les Phases 2 et 3 exigent des migrations, des endpoints et des règles de fusion de synchro côté serveur — coordination Sidikou — et six hypothèses métier à valider, §96.12.) **Rien n'est commité ni poussé.**
+
+### 97.1 Constat nouveau découvert en implémentant (l'audit §96 l'avait manqué)
+**« Archiver » ne retirait rien des listes hors ligne pour quatre ressources.** Les dépôts locaux `LocalAnneeScolaireRepository`, `LocalPeriodeNotationRepository`,
+`LocalNiveauClasseRepository` et `LocalTypeEvaluationRepository` n'avaient **aucun filtre `!EstSupprime`**, contrairement à leurs jumeaux serveur `Ef…Repository`. Le service
+marquait bien la ligne comme supprimée, puis l'écran rechargeait la liste… où elle figurait toujours. Corrigé (filtre ajouté, parité avec le serveur) et couvert par
+`ServicesAcademiqueTests` (année + périodes, niveau, type). Les autres dépôts de l'onglet (statuts, filières) l'avaient déjà ; les dépôts d'autres modules
+(`LocalClasseRepository`, `LocalInscriptionRepository`, `LocalEvaluationRepository`…) n'ont **pas** été relus : à vérifier à part.
+
+### 97.2 Construit
+**Domaine** (`GenieSoft.Domain/Regles/`, fonctions pures : UNE source de messages pour l'interface, le service local et le serveur)
+- `TexteNormalise` (nettoyage, clé de comparaison sans casse/accents/ponctuation, code dérivé d'un libellé, rejet des caractères de contrôle, invisibles et chevrons),
+  `DatesCalendaires` (une date de calendrier est un JOUR : écriture « minuit UTC du jour choisi », lecture tolérante aux valeurs « la veille à 23:00 » déjà enregistrées),
+  `ResultatValidation`/`ErreurChamp` (erreurs bloquantes + avertissements par champ).
+- `ReglesAnneeScolaire`, `ReglesPeriodeNotation`, `ReglesNiveauClasse`, `ReglesTypeEvaluation`, `ReglesStatut`, `ReglesFiliere`, `ReglesParametresAcademiques` : exactement
+  les validations de §96.10 (unicité normalisée, durée d'année, aucun chevauchement entre années, période DANS son année, 20 niveaux par cycle, code de type en majuscules
+  sans espace et unique y compris face aux types système, seuil 0–20 par pas de 0,25, délai 0–365, capacité 1–500…).
+- `PeriodeNotation.EstEnCoursLe(jour)` : « en cours » **calculé d'après les dates** (le drapeau n'a jamais pu être positionné ; le tableau de bord affichait toujours
+  « Aucune période active »). Branché dans `ServicePeriodesNotationLocal` et `ObtenirPeriodesNotationHandler` (serveur).
+- `Etablissement.ModifierParametresAcademiques` : bornes ajoutées (délai ≤ 365, capacité ≤ 500). `ModulesAudit.Academique`, `ActionsAudit.Modification/Archivage`.
+
+**Services du poste** (`GenieSoft.Client/Services`)
+- Droits sur le poste (`GardeDroits`, 18 codes dans `CodesPermission`) et trace d'audit dans la MÊME sauvegarde (`JournalAuditDecisions`, valeurs avant/après) sur : années, périodes,
+  niveaux, types d'évaluation, statuts d'élèves et d'enseignants, filières, types de filière, réglages académiques. Phrase de refus uniforme avec élision (« de créer »,
+  « d'archiver »).
+- Les règles du Domaine sont appliquées par les services HORS LIGNE (plus seulement par l'écran) ; renommer un type d'évaluation ne change JAMAIS son code.
+- Garde des dépendants (`ServiceDependantsLocal`/`DependantsArchivage`) : archiver une année (classes, inscriptions, évaluations via ses périodes, coefficients, affectations,
+  emploi du temps, examens, stages), une période (évaluations), un niveau (classes, coefficients, grilles tarifaires), un type d'évaluation (évaluations) ou une filière
+  (classes) est refusé, chiffres à l'appui ; une année vide s'archive AVEC ses périodes (plus d'orphelines).
+
+**Écran** (`ParametresAcademiqueViewModel` 1 071 lignes → six sections autonomes)
+- Barre de six sous-onglets ; `AnneesScolairesViewModel`, `ReglesAcademiquesViewModel`, `NiveauxFilieresViewModel`, `TypesEvaluationViewModel`, `StatutsElevesViewModel`/`StatutsEnseignantsViewModel`
+  (un composant d'écran unique `ReferentielStatutsView` pour les deux), `SectionAcademiqueViewModelBase` (bannière de résultat EN HAUT de la section avec région « live », verrouillage si le
+  chargement échoue + « Réessayer », message d'option propre à chaque échec — jamais le texte d'une exception).
+- Années : liste lisible avec dates et repère « En cours » (déduit des dates, fin du faux « Année scolaire active »), libellé proposé d'après les dates, erreurs/avertissements sous chaque champ,
+  création des périodes en un geste (3 trimestres ou 2 semestres, dates réparties) pour une année vide.
+- Règles : suivi des modifications, barre d'enregistrement collée en bas, verrouillage si échec de chargement (plus d'écrasement par des valeurs par défaut), message de succès qui nomme ce qui a changé,
+  repère « Pas encore appliqué » sur seuil, capacité et blocage du bulletin ; contrôle Automatique/Manuel du matricule retiré (il n'avait aucun effet), valeur enregistrée transmise telle quelle.
+- Niveaux et filières : liste groupée par cycle (au lieu de cinq blocs copiés), seuls les cycles ACTIVÉS acceptent un niveau, examen associé dès la création ; filières rattachées à la section.
+- Types d'évaluation : tableau avec cadenas sur les types système, code proposé d'après le libellé puis immuable. Statuts : choix « Dans / Hors effectifs » dans le formulaire avec sa conséquence écrite.
+- Modales de modification (année, période, niveau, type, filière) : règles du Domaine, erreurs sous chaque champ, dates en jours de calendrier, `MaxLength`, noms accessibles.
+- Mise en page : plus aucune marge négative ni grille fixe de 800 lignes ; deux colonnes sur grand écran, l'une sous l'autre sur écran étroit (`EstCompact` propagé aux sections) ; `AutomationProperties.Name` sur chaque champ.
+- Garde de sortie (`ParametresViewModel`) étendu aux règles : le message cite les informations de l'établissement, les règles, ou les deux.
+
+### 97.3 Écarts assumés par rapport au §96
+1. **Sous-onglets en barre horizontale, pas en colonne de gauche** : l'écran a déjà sa navigation verticale de 220 px ; une seconde colonne aurait laissé moins de 600 px au contenu à 1 280 px. La barre défile sur écran étroit.
+2. **Niveaux dans l'ordre de CRÉATION** (pas alphabétique) : sans `Ordre` au domaine (Phase 2), le tri par nom donnait CE1, CE2, CI, CM1… au lieu de CI, CP, CE1…
+3. **Archivage plus strict que prévu** pour les types d'évaluation (§96.7 le permettait) et les niveaux (§96.6 ne bloquait que les classes d'années non clôturées) : tant que le statut d'année, la
+   restauration et l'affichage des éléments archivés n'existent pas (Phase 2), un élément archivé disparaîtrait des écrans qui l'utilisent encore ; la garde bloque donc dès qu'il est utilisé.
+4. **Index uniques en base NON ajoutés** (années, niveaux, types) : ils demandent une migration Postgres + SQLite et le nettoyage préalable de doublons éventuels — à faire avec Sidikou. L'unicité est
+   garantie par le Domaine dans l'écran ET dans les services locaux, mais **deux postes hors ligne peuvent toujours créer le même élément avant de se synchroniser** (la fusion de synchro ne le détecte pas).
+5. **Handlers REST de création/modification NON modifiés** (sauf la requête des périodes) : la synchro ne passe pas par eux ; à aligner si l'API REST est exposée à d'autres clients.
+6. **Statuts : toujours création seule** (renommer/archiver exigent des endpoints PUT/DELETE — Phase 2) ; « Restaurer », compteurs d'usage, assistants de clôture, contexte d'année, seuil par cycle,
+   `Ordre`, matricule automatique : Phases 2 et 3, non commencés.
+7. Ajout hors liste stricte de la Phase 1 : génération des périodes d'une année vide (audit, point 24).
+8. **Placeholders anglais « day / month / year »** des sélecteurs de date : comportement d'Avalonia déjà présent dans toute l'application, non corrigé ici.
+
+### 97.4 Vérifications
+- Tests : voir §97.6. Nouveaux fichiers : `AnneesScolairesViewModelTests`, `ReglesAcademiquesViewModelTests`, `NiveauxFilieresViewModelTests`, `TypesEvaluationViewModelTests`, `ReferentielStatutsViewModelTests`,
+  `Services/ServicesAcademiqueTests` (SQLite réelle : droits, audit avant/après, règles hors ligne, dépendants, filtre « archivé »), `ParametresAcademiqueVuesTests` (vues RÉELLES en fenêtre sans affichage : sous-onglets,
+  menus « … » dont la résolution `ElementName` depuis le popup, lecture seule, échec de chargement, empilement et absence de débordement à 420 px), `Regles/*` côté Domaine, `ObtenirPeriodesNotationHandlerTests`.
+- 14 captures réelles (grand écran 1 000 px et écran étroit 420 px, six sections, états d'erreur et de succès) examinées une à une. **Défauts trouvés et corrigés** : dates sous le libellé d'année tronquées (le style de
+  base des boutons fixe une hauteur d'une ligne), sélecteurs de date centrés au lieu d'alignés (le gabarit plafonne leur largeur), niveaux triés alphabétiquement, repère « Pas encore appliqué » répété dans le texte voisin.
+
+### 97.5 Erreurs rencontrées pendant la session (documentées)
+- `Banner` : la classe de style d'avertissement est `warn`, pas `warning` (silencieusement sans effet).
+- `Expander` non thémé dans l'application : remplacé par un bouton et un panneau explicites.
+- Méthodes partielles du Community Toolkit (`OnXxxChanged`) non accessibles depuis une classe dérivée : crochet protégé `SurChangementMessages`.
+- Fausse modale de test : un `null` (annulation) casté vers un type valeur levait ; une confirmation n'exécutait pas l'action confirmée (corrigés, comme le vrai `ConfirmationViewModel`).
+- Assistant de test `PreparerAsync()` sans argument ouvrait une session SANS permission (tableau vide ≠ `null`) : tout était refusé ; corrigé.
+- Un test de Domaine tautologique (année « 2062 » jugée hors bornes alors qu'elle est valide) : réécrit avec 1999 et 2101.
+- Répertoire courant décalé par des `cd` successifs dans plusieurs commandes : chemins absolus systématiques.
+
+### 97.6 Chiffres et ce qui reste
+**Résultats mesurés (2026-10-15)**
+| Suite | Résultat | Remarque |
+|---|---|---|
+| `GenieSoft.slnx` (build) | 0 erreur | le projet Client n'a plus qu'un avertissement (NU1510, déjà présent) : aucun avertissement ajouté |
+| `Client.Tests` | **1 199 réussis**, 1 ignoré, 1 échec | l'échec est `GalerieTokensTests` (déjà documenté au §70, sans rapport) ; passage complet fait AVANT deux micro-retouches (aide du champ « Code » d'une modale, libellé d'un message) — les 236 tests de l'onglet Paramètres ont été rejoués ensuite : 236/236 |
+| `Domain.Tests` | **779/779** (692 avant : +87) | règles, dates, `EstEnCoursLe`, bornes de l'établissement |
+| `Application.Tests` | **463/463** (461 avant : +2) | requête des périodes |
+| `Persistence.Commun.Tests` / `Infrastructure.Tests` | 6/6 et 55/55 | |
+| `Client.Data.Tests` | 18/18 sur les dépôts concernés par le filtre « archivé » | la suite complète n'a **pas pu aboutir** : plus de 28 minutes (délai dépassé) dans ce poste, déjà vu avec le scénario de bout en bout de synchro ; l'échec connu de Sidikou (`Un_appareil_cree_hors_ligne_arrive_sur_un_2e_appareil_apres_synchro`) est toujours présent |
+| `Api.Tests` | **11 échecs sur 96, tous `Npgsql … Timeout during reading attempt`** | base PostgreSQL injoignable/lente dans cet environnement ; aucun lien avec ce travail (aucun contrôleur ni handler d'écriture modifié), **non revérifiable ici** |
+
+### 97.7 Ce qui reste (non demandé ou hors de portée de la Phase 1)
+- **Vérification à la main sur l'application réelle** : rien n'a été essayé dans la vraie application (aucun affichage utilisable ici) ; redémarrer l'application avant de tester. Points à regarder : création d'une année puis génération de 3 trimestres, archivage refusé d'une année qui a des classes, enregistrement des règles et barre collée en bas, écran étroit.
+- **Phases 2 et 3 du §96** : en attente de validation, rien implémenté (cycle de vie de l'année, contexte d'année global, seuil par cycle et par année, `Ordre` des niveaux, renommer/archiver/restaurer les statuts, matricule automatique par plages réservées, câblage des réglages non appliqués). Elles demandent des migrations et des endpoints côté serveur (Sidikou) et la validation des six hypothèses du §96.12.
+- **Index uniques en base** et règles dans les handlers REST : voir §97.3, points 4 et 5.
+- **Dépôts locaux d'autres modules** sans filtre « archivé » (classes, inscriptions, évaluations…) : à relire.
+- **Migration prudente des années existantes** : sans objet en Phase 1 (aucune colonne ajoutée) ; les dates déjà enregistrées « la veille à 23:00 » sont lues correctement et corrigées à la prochaine modification.
