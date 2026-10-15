@@ -34,7 +34,7 @@ public class AppShellResponsiveTests
         try
         {
             Assert.False(shell.EstReplie);
-            Assert.Equal(new GridLength(248), shell.SidebarLargeur);
+            Assert.Equal(new GridLength(200), shell.SidebarLargeur);
         }
         finally
         {
@@ -90,7 +90,7 @@ public class AppShellResponsiveTests
             shell.Arrange(new Avalonia.Rect(0, 0, 1200, 900));
 
             Assert.False(shell.EstReplie);
-            Assert.Equal(new GridLength(248), shell.SidebarLargeur);
+            Assert.Equal(new GridLength(200), shell.SidebarLargeur);
         }
         finally
         {
