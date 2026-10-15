@@ -488,6 +488,33 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-15 03:39** (`2ae0028`, branche `main`) — **Zone
+  `ViewModels/Views/Controls` touchée, sur demande explicite de
+  l'utilisateur**. Signalement de départ : "on ne peut pas réactiver une
+  matière" — investigation qui a révélé que ce n'est PAS un bug mais une
+  fonctionnalité jamais construite (`IMatiereRepository`/`Matiere`
+  domaine/`MatieresController` n'ont aucune méthode de restauration ;
+  `EntiteBase.MarquerSupprime()`, partagé par toutes les entités, n'a
+  aucune contrepartie inverse nulle part dans le projet). **Reporté sur
+  demande de l'utilisateur** ("laisse ça") — proposition déjà écrite si
+  le sujet revient : `EntiteBase.Restaurer()` + `RestaurerMatiereCommand`/
+  `PUT /api/matieres/{id}/restaurer` + case "Afficher aussi les matières
+  archivées" sur l'écran Liste (aujourd'hui, une matière archivée
+  disparaît purement et simplement, `EfMatiereRepository.ObtenirToutesAsync`
+  filtre `!EstSupprime`).
+  Suite donnée à la place : balayage demandé explicitement pour la même
+  famille de bug que le correctif Réactiver Élève/Enseignant (fiche qui
+  ne se rafraîchit pas après une action). Trouvé : `ClassesFicheViewModel`/
+  `MatieresFicheViewModel.ModifierAsync` n'étaient pas cassées (message
+  honnête "retournez à la liste", RAPPORT.md §45/§54) mais en retard sur
+  le meilleur patron maintenant en place — alignées sur demande explicite
+  ("aligne les"). `NomAffiche`/`SalleAffichee`/`CycleAffiche`/
+  `EffectifAffiche`/`TitulaireAffiche` (Classes) et `NomAffiche`/`Code`/
+  `CodeAffiche`/`Initiales` (Matières) deviennent observables, réappliqués
+  après un enregistrement réussi ; le message "retournez à la liste"
+  disparaît (devenu inutile). 2 nouveaux tests + 1 test existant mis à
+  jour (message de confirmation changé), 1085/1087 sur toute la suite
+  (même seul échec préexistant et sans rapport).
 - **2026-10-15 03:01** (`5504ca4`, branche `main`) — **Zone
   `ViewModels/Views/Controls` touchée, sur demande explicite de
   l'utilisateur**. Sous-projet 3 ("responsive fenêtre desktop", approche
