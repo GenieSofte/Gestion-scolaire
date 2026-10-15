@@ -173,4 +173,43 @@ public class ElevesFicheViewModelBasculerActifTests
             SessionUtilisateur.Fermer();
         }
     }
+
+    /// <summary>Corrige le bug signalé par l'utilisateur : "le bouton
+    /// Réactiver... c'est juste dans la fiche enseignant [et élève] qui se
+    /// recharge pas quand on désactive ou réactive". Après confirmation, la
+    /// fiche doit refléter le nouveau statut sans navigation ni rechargement
+    /// manuel — ActifAffiche/StatutAffiche doivent changer en place.</summary>
+    [Fact]
+    public async Task ReactiverMetAJourActifAfficheEtStatutAfficheApresSucces()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var eleve = new EleveLigne(Guid.NewGuid(), "Awa", "Kader", "M-0001", actif: false);
+            var eleves = new FakeEleveRepository();
+            var statuts = new FakeStatutEleveRepository(
+                new StatutEleveApiDto(Guid.NewGuid(), "ACTIF", "Actif", true, CompteCommeActif: true));
+            var vm = CreerViewModel(eleve, eleves, statuts);
+
+            Assert.False(vm.ActifAffiche);
+            Assert.Equal("Inactif", vm.StatutAffiche);
+
+            var tache = vm.BasculerActifCommand.ExecuteAsync(null);
+            var confirmation = Assert.IsType<GenieSoft.Client.ViewModels.Modals.ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
+            await confirmation.ConfirmerCommand.ExecuteAsync(null);
+            await tache;
+
+            Assert.Single(eleves.Appels);
+            Assert.True(vm.ActifAffiche);
+            Assert.Equal("Actif", vm.StatutAffiche);
+        }
+        finally
+        {
+            if (ServiceModal.Instance.ModalActif is GenieSoft.Client.ViewModels.Modals.ConfirmationViewModel modalRestante)
+                modalRestante.AnnulerCommand.Execute(null);
+            ContexteFicheEleve.Prochain = null;
+            SessionUtilisateur.Fermer();
+        }
+    }
 }
