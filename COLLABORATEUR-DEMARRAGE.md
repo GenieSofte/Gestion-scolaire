@@ -488,6 +488,43 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-15 03:01** (`5504ca4`, branche `main`) — **Zone
+  `ViewModels/Views/Controls` touchée, sur demande explicite de
+  l'utilisateur**. Sous-projet 3 ("responsive fenêtre desktop", approche
+  pragmatique retenue après discussion) : aucune fenêtre n'avait de
+  taille minimale et la sidebar (AppShell, partagée par tous les écrans)
+  avait une largeur fixe de 248px sans aucun mécanisme de repli — audit
+  des écrans Élève/Enseignant eux-mêmes : déjà proportionnels, rien à
+  corriger là, le seul vrai risque structurel était la coquille globale.
+  `MainWindow.axaml` : `MinWidth=860`/`MinHeight=700`. `AppShell`/sidebar :
+  repli automatique à 72px (jeton `SidebarWCollapsed`, déjà présent dans
+  `Dimensions.axaml` mais jamais utilisé) sous 1024px de largeur de
+  fenêtre — reprend tel quel un breakpoint déjà défini dans le prototype
+  de référence (`PLAN/prototype/design-system.css` §15 "Responsive")
+  mais jamais implémenté côté Avalonia. Volontairement PAS le tiroir
+  mobile du même prototype (portée tranchée : desktop redimensionné
+  seulement, jamais une vraie cible tablette/mobile — les projets
+  Android/iOS/Browser de ce client restent des squelettes Avalonia par
+  défaut). 4 nouveaux tests, 904/906 sur toute la suite (même seul échec
+  préexistant et sans rapport).
+  **Incident de branche pendant ce commit, corrigé dans la foulée** : le
+  commit original (`2876633`) est parti par erreur sur
+  `integration/fusion-2026-09-22` (basculement de branche entre deux
+  tours de conversation, cause exacte non identifiée). Rapatrié sur
+  `main` par `git cherry-pick`, avec un conflit de fusion résolu dans
+  `AppShell.cs`/`MainWindow.axaml` — la cause du conflit : la branche
+  d'intégration contient déjà ta palette de recherche globale Ctrl/Cmd+K
+  (`OuvrirRechercheCommand`/`RechercheDemandee`, commit `678006d`), pas
+  encore fusionnée dans `main` au moment de ce cherry-pick, donc exclue
+  de la résolution (rien à voir avec le repli de sidebar). **Le commit
+  `2876633` reste tel quel sur ta copie locale d'`integration/fusion-2026-09-22`
+  (jamais touchée, jamais resetée)** — cette branche avait de toute façon
+  déjà divergé de `origin/integration/fusion-2026-09-22` avant mon
+  erreur (tu avais poussé `b4c1555`/`ce3cf9f` depuis une autre session,
+  absents de ta copie locale) : à réconcilier toi-même, ce n'est pas lié
+  à ce chantier. Une prochaine fusion main→integration verra probablement
+  ce commit comme un doublon inoffensif (même contenu, deux SHA
+  différents) plutôt qu'un conflit.
 - **2026-10-15 02:29** (`2cafd12`, branche `main`) — **Zone
   `ViewModels/Views/Controls` touchée, sur demande explicite de
   l'utilisateur**. Sous-projet 2 ("audit validation", suite du découpage
