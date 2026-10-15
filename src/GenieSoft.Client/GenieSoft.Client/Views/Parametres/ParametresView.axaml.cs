@@ -1,52 +1,32 @@
-using System.IO;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
-using Avalonia.Platform.Storage;
 using GenieSoft.Client.ViewModels.Parametres;
 
 namespace GenieSoft.Client.Views.Parametres;
 
+/// <summary>Écran Paramètres. L'onglet Identité a ses propres vues (<see cref="ParametresIdentiteView"/>,
+/// <see cref="ParametresDecisionsView"/>) : le sélecteur de fichiers du logo vit désormais dans la première.
+/// Le seul code propre à cette vue est la bascule en mise en page compacte d'après sa largeur réelle.</summary>
 public partial class ParametresView : UserControl
 {
-    public ParametresView() => InitializeComponent();
+    /// <summary>Au-dessous de cette largeur, la navigation latérale fixe (220 px) + l'écart (24 px) laisseraient moins
+    /// de ~500 px au contenu : elle devient une barre horizontale. Seuil en pixels indépendants de la densité.</summary>
+    internal const double LargeurCompacteMax = 760;
+
+    public ParametresView()
+    {
+        InitializeComponent();
+        SizeChanged += (_, e) => MettreAJourModeCompact(e.NewSize.Width);
+    }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
-    /// <summary>Sélecteur de fichiers du système (Avalonia.Platform.Storage,
-    /// dépendance de plateforme — même séparation que EnseignantsFicheView/
-    /// DeposerDocumentAsync, voir son commentaire de tête) pour le logo de
-    /// l'établissement, onglet Identité (RAPPORT.md §73).</summary>
-    private async void SurClicChoisirLogo(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    private void MettreAJourModeCompact(double largeur)
     {
-        if ((sender as Control)?.DataContext is not ParametresGeneralViewModel viewModel) return;
-        var topLevel = TopLevel.GetTopLevel(this);
-        if (topLevel is null) return;
-
-        var fichiers = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        if (DataContext is ParametresViewModel viewModel && largeur > 0)
         {
-            Title = "Choisir un logo",
-            AllowMultiple = false,
-            FileTypeFilter =
-            [
-                new FilePickerFileType("Images (PNG, JPG, WEBP)") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp"] },
-            ],
-        });
-
-        var fichier = fichiers.Count > 0 ? fichiers[0] : null;
-        if (fichier is null) return;
-
-        await using var flux = await fichier.OpenReadAsync();
-        using var memoire = new MemoryStream();
-        await flux.CopyToAsync(memoire);
-
-        await viewModel.DefinirLogoAsync(memoire.ToArray(), DevinerTypeContenu(fichier.Name));
+            viewModel.EstCompact = largeur < LargeurCompacteMax;
+        }
     }
-
-    private static string DevinerTypeContenu(string nomFichier) => Path.GetExtension(nomFichier).ToLowerInvariant() switch
-    {
-        ".png" => "image/png",
-        ".jpg" or ".jpeg" => "image/jpeg",
-        ".webp" => "image/webp",
-        _ => "application/octet-stream",
-    };
 }

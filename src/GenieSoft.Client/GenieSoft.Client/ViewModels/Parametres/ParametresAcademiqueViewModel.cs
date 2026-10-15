@@ -679,7 +679,7 @@ public partial class ParametresAcademiqueViewModel : ViewModelBase
 
     // ---------- 5. Filières professionnelles ----------
     //
-    // Visible seulement si TypeProfessionnelActif (ParametresGeneralViewModel) :
+    // Visible seulement si TypeProfessionnelActif (ParametresStructureViewModel, RAPPORT.md §93) :
     // les filières (CAP, BEP, BTS…) et leurs types se créent librement par
     // établissement, la liste exacte n'étant standardisée nulle part (Étude
     // des besoins, partie 11).

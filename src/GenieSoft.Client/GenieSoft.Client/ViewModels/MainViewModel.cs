@@ -532,12 +532,25 @@ public partial class MainViewModel : ViewModelBase
     /// que les 13 clés de GroupesParDefaut restent synchronisées avec ce
     /// dictionnaire) est ignorée silencieusement plutôt que de lever une
     /// exception sur un simple clic utilisateur.</summary>
-    private void SurNavigationDemandee(object? sender, string cle)
+    private void SurNavigationDemandee(object? sender, string cle) => _ = NaviguerAsync(cle);
+
+    /// <summary>Navigue vers <paramref name="cle"/>, sauf si l'écran affiché porte des modifications non enregistrées
+    /// (<see cref="IChangementsNonEnregistres"/>) que l'utilisateur choisit de conserver (RAPPORT.md §93, F5).
+    /// SANS modification en attente, aucune attente n'a lieu : la méthode va jusqu'au bout de façon synchrone, donc
+    /// <see cref="EcranSelectionne"/> est déjà à jour quand l'événement de navigation rend la main.</summary>
+    private async Task NaviguerAsync(string cle)
     {
-        if (_ecranParCleNav.TryGetValue(cle, out var entree))
+        if (!_ecranParCleNav.TryGetValue(cle, out var entree))
         {
-            EcranSelectionne = entree;
+            return;
         }
+
+        if (!await GardeChangementsNonEnregistres.PeutQuitterAsync(_contenuAbonne, ServiceModal.Instance))
+        {
+            return;
+        }
+
+        EcranSelectionne = entree;
     }
 
     /// <summary>Déclenché par le clic sur le bouton "sidebar-search" de l'AppShell affichée

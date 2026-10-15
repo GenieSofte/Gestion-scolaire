@@ -9,4 +9,5 @@ public static class ModulesAudit
     public const string Recu = "recu";
     public const string Depense = "depense";
     public const string Utilisateur = "utilisateur";
+    public const string Etablissement = "etablissement";
 }

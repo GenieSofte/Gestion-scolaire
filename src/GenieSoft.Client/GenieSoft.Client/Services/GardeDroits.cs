@@ -1,0 +1,26 @@
+using GenieSoft.Domain.Exceptions;
+
+namespace GenieSoft.Client.Services;
+
+/// <summary>Contrôle de droits côté POSTE (RAPPORT.md §93, S2) : jusqu'ici aucun service local ne
+/// vérifiait la permission de l'utilisateur connecté — seul le serveur refusait, et seulement quand la
+/// modification lui parvenait (HTTP ou synchro). Le garde ne s'applique que SI une session est ouverte :
+/// l'application n'atteint jamais Paramètres sans connexion, et les services appelés hors session
+/// (tests, amorçage) ne doivent pas être bloqués par un contrôle qui n'a alors aucun sens.</summary>
+public static class GardeDroits
+{
+    /// <summary>Vrai si l'action est permise : soit aucune session n'est ouverte (voir le résumé de la classe),
+    /// soit l'utilisateur connecté possède <paramref name="code"/>. Sert aussi à l'INTERFACE (lecture seule
+    /// plutôt qu'un bouton qui échouerait).</summary>
+    public static bool Autorise(string code) => !SessionUtilisateur.EstConnecte || SessionUtilisateur.APermission(code);
+
+    /// <summary>Lève une <see cref="DomainException"/> (message destiné à l'utilisateur) si une
+    /// session est ouverte et ne possède pas <paramref name="code"/>.</summary>
+    public static void Exiger(string code, string messageRefus)
+    {
+        if (!Autorise(code))
+        {
+            throw new DomainException(messageRefus);
+        }
+    }
+}

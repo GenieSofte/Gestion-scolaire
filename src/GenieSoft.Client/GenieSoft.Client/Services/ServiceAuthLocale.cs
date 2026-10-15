@@ -20,8 +20,8 @@ namespace GenieSoft.Client.Services;
 /// </summary>
 public sealed class ServiceAuthLocale : IServiceAuthentification, IServiceRestaurationSessionLocale
 {
-    private const int SeuilTentatives = 5;
-    private static readonly TimeSpan DureeVerrouillage = TimeSpan.FromMinutes(15);
+    private const int SeuilTentatives = PolitiqueVerrouillageCompte.SeuilTentatives;
+    private static readonly TimeSpan DureeVerrouillage = PolitiqueVerrouillageCompte.DureeVerrouillage;
 
     // Pleinement qualifié : ce fichier vit dans GenieSoft.Client.Services, où
     // IUtilisateurRepository.cs déclare déjà un type homonyme sans rapport
