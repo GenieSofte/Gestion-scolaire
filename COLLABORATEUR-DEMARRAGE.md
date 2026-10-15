@@ -488,6 +488,27 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-15 01:46** (`a0ee57c`, branche `main`) — **Zone
+  `ViewModels/Views/Controls` touchée, sur demande explicite de
+  l'utilisateur** (bug signalé : "le bouton Réactiver Eleve et Enseignant
+  ne fonctionne pas"). Root cause trouvée par l'utilisateur lui-même avant
+  même que je ne la confirme en lecture de code : `EnseignantsFicheViewModel`
+  et `ElevesFicheViewModel` (écrans "Fiche", PAS les écrans Liste — ceux-là
+  étaient déjà corrects) avaient `ActifAffiche`/`StatutAffiche` en
+  propriétés `get`-only posées une seule fois au constructeur ;
+  `BasculerActifAsync` ignorait le booléen renvoyé par
+  `ServiceModal.ConfirmerAsync` et ne les mettait donc jamais à jour après
+  un succès — la modale se fermait normalement, mais rien ne changeait à
+  l'écran. `ActifAffiche` devient `[ObservableProperty]`, `StatutAffiche`
+  un calcul dérivé (`ActifAffiche ? "Actif" : "Inactif"`) — exactement le
+  patron déjà en place dans `UtilisateursFicheViewModel` (trouvé après
+  coup, confirme que ce n'est pas une invention). 2 nouveaux tests
+  (`EnseignantsFicheViewModelBasculerActifTests.cs`,
+  `ElevesFicheViewModelBasculerActifTests.cs`), 7/7 sur le filtre
+  `BasculerActif`, 896/898 sur toute la suite `GenieSoft.Client.Tests` (le
+  seul échec, `GalerieTokensTests.LaGalerieMontreChaqueDimensionDeDimensionsAxaml`,
+  est préexistant et sans rapport — jeton de dimension `Dimensions.axaml`
+  manquant dans la galerie de design, pas investigué ici).
 - **2026-10-12 19:52** (`dde210c`, branche `main`) — RAPPORT.md §90.
   Suite directe de §89 : le client plantait au lancement
   (`PendingModelChangesWarning`) — la migration `AjoutPermissionModifierEcheancier` n'avait été
