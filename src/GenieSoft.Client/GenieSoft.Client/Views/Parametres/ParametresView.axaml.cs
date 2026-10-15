@@ -1,6 +1,10 @@
+using System.ComponentModel;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using GenieSoft.Client.ViewModels.Parametres;
 
 namespace GenieSoft.Client.Views.Parametres;
@@ -18,7 +22,41 @@ public partial class ParametresView : UserControl
     {
         InitializeComponent();
         SizeChanged += (_, e) => MettreAJourModeCompact(e.NewSize.Width);
+        DataContextChanged += (_, _) => AbonnerAuViewModel();
+        Loaded += (_, _) => AmenerOngletActifEnVue();
     }
+
+    private ParametresViewModel? _abonne;
+
+    private void AbonnerAuViewModel()
+    {
+        if (_abonne is not null)
+        {
+            _abonne.PropertyChanged -= SurChangementViewModel;
+        }
+
+        _abonne = DataContext as ParametresViewModel;
+        if (_abonne is not null)
+        {
+            _abonne.PropertyChanged += SurChangementViewModel;
+        }
+    }
+
+    private void SurChangementViewModel(object? expediteur, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ParametresViewModel.OngletCle) or nameof(ParametresViewModel.EstCompact))
+        {
+            AmenerOngletActifEnVue();
+        }
+    }
+
+    /// <summary>Sur écran étroit, la navigation est une barre horizontale défilante : l'onglet actif (« Compte et sécurité », arrivé par « Mon profil » ou au retour du Journal d'audit)
+    /// n'était pas ramené dans la zone visible — on ne voyait pas où l'on était (RAPPORT.md §102). Différé après la mise en page : le bouton n'a pas de position avant.</summary>
+    private void AmenerOngletActifEnVue() => Dispatcher.UIThread.Post(() =>
+    {
+        var barre = this.FindControl<ScrollViewer>("BarreOngletsCompacte");
+        barre?.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("selected"))?.BringIntoView();
+    }, DispatcherPriority.Loaded);
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 

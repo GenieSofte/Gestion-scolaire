@@ -61,4 +61,12 @@ public sealed class ServiceTypesFrais : ServiceApiBase, ITypeFraisRepository
         if (!reponse.IsSuccessStatusCode)
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
     }
+
+    // Renommer et restaurer n'ont pas encore de point d'accès REST (RAPPORT.md §100, Phase 2) : ils ne s'exécutent que sur le poste, via
+    // ServiceTypesFraisLocal — le seul enregistré au conteneur. Ce service HTTP ne l'est plus et ne reste là que pour le contrat.
+    public Task RenommerTypeFraisAsync(Guid id, string nom, CancellationToken ct) =>
+        throw new AppelApiEchoueException("Cette opération n'est disponible que sur le poste.");
+
+    public Task RestaurerTypeFraisAsync(Guid id, CancellationToken ct) =>
+        throw new AppelApiEchoueException("Cette opération n'est disponible que sur le poste.");
 }

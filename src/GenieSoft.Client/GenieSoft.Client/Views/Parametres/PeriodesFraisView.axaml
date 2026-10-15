@@ -1,0 +1,142 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:views="using:GenieSoft.Client.Views.Parametres"
+             x:Class="GenieSoft.Client.Views.Parametres.PeriodesFraisView"
+             x:DataType="vm:PeriodesFraisViewModel"
+             x:Name="RacinePeriodes">
+  <!-- Section « Périodes » (RAPPORT.md §100, Phase 1) : même principe que « Types de frais ». L'ordre des périodes n'est pas modifiable en Phase 1 (il exige une
+       nouvelle colonne, donc une migration — Phase 2) : elles sont listées par ordre alphabétique. -->
+  <UserControl.Resources>
+    <DataTemplate x:Key="LignePeriodeModele" x:DataType="vm:LignePeriodeFrais">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,10">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+          <Panel Grid.Column="0" VerticalAlignment="Top" Width="20">
+            <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}" IsVisible="{Binding EstSysteme}"
+                           ToolTip.Tip="Fournie par GénieSoft : cette période ne peut pas être modifiée." />
+          </Panel>
+          <StackPanel Grid.Column="1" Spacing="2">
+            <TextBlock Text="{Binding Libelle}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+            <TextBlock Classes="xs" TextWrapping="Wrap">
+              <Run Text="{Binding OrigineTexte}" /><Run Text=" · " /><Run Text="{Binding UsageTexte}" />
+            </TextBlock>
+          </StackPanel>
+          <Button Grid.Column="2" Classes="ghost icon sm" VerticalAlignment="Center" IsVisible="{Binding PeutEtreModifiee}"
+                  AutomationProperties.Name="{Binding Libelle, StringFormat='Actions sur la période {0}'}">
+            <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+            <Button.Flyout>
+              <Flyout>
+                <StackPanel>
+                  <Button Classes="dropdown-item"
+                          IsVisible="{Binding ((vm:PeriodesFraisViewModel)DataContext).PeutCreer, ElementName=RacinePeriodes}"
+                          Command="{Binding ((vm:PeriodesFraisViewModel)DataContext).RenommerCommand, ElementName=RacinePeriodes}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconEdit}" />
+                      <TextBlock Text="Renommer" />
+                    </StackPanel>
+                  </Button>
+                  <Border Classes="dropdown-sep" />
+                  <Button Classes="dropdown-item danger"
+                          IsVisible="{Binding ((vm:PeriodesFraisViewModel)DataContext).PeutArchiver, ElementName=RacinePeriodes}"
+                          Command="{Binding ((vm:PeriodesFraisViewModel)DataContext).RetirerCommand, ElementName=RacinePeriodes}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconTrash}" />
+                      <TextBlock Text="{Binding RetraitTexte}" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="LigneArchiveModele" x:DataType="vm:LignePeriodeFrais">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,10">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <StackPanel Grid.Column="0" Spacing="2">
+            <TextBlock Text="{Binding Libelle}" Foreground="{DynamicResource InkMutedBrush}" TextWrapping="Wrap" />
+            <TextBlock Classes="xs" Text="{Binding UsageTexte}" TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="secondary sm" VerticalAlignment="Center"
+                  IsVisible="{Binding ((vm:PeriodesFraisViewModel)DataContext).PeutArchiver, ElementName=RacinePeriodes}"
+                  Command="{Binding ((vm:PeriodesFraisViewModel)DataContext).RestaurerCommand, ElementName=RacinePeriodes}"
+                  CommandParameter="{Binding}"
+                  AutomationProperties.Name="{Binding Libelle, StringFormat='Restaurer la période {0}'}">
+            <TextBlock Text="Restaurer" />
+          </Button>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <StackPanel Spacing="{DynamicResource Space4}">
+    <StackPanel Spacing="{DynamicResource Space2}">
+      <TextBlock Classes="card-title" Text="Périodes" />
+      <TextBlock Classes="small" TextWrapping="Wrap"
+                 Text="Les périodes sur lesquelles vous facturez : annuel, trimestres, semestres, mois… Chaque période reçoit ensuite un tarif pour chaque type de frais et chaque niveau, dans la section Tarifs." />
+    </StackPanel>
+
+    <views:BandeauResultatView />
+
+    <controls:Banner Classes="info" IsVisible="{Binding EstEnLectureSeule}" Icon="{DynamicResource IconLock}"
+                     Title="Lecture seule"
+                     Text="Seul un administrateur peut modifier les périodes. Vous pouvez les consulter, mais pas les changer." />
+
+    <controls:Banner Classes="info" IsVisible="{Binding EstVide}" Icon="{DynamicResource IconInfo}"
+                     Title="Aucune période"
+                     Text="Ajoutez votre première période ci-dessous (ex. Annuel, Trimestre 1). Elle pourra ensuite recevoir un tarif pour chaque niveau." />
+
+    <Border Classes="card card-pad">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <TextBlock Classes="small muted" IsVisible="{Binding EstEnCoursChargement}" Text="Chargement des périodes…" />
+
+        <ItemsControl ItemsSource="{Binding Periodes}" ItemTemplate="{StaticResource LignePeriodeModele}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding PeutCreer}">
+          <Border Height="1" Background="{DynamicResource LineBrush}" />
+          <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Ajouter une période" />
+          <controls:Field Label="Nom de la période" Error="{Binding NouveauLibelleErreur}" IsRequired="True"
+                          Help="2 à 40 caractères. Chaque nom doit être différent des autres, sans tenir compte des majuscules ni des accents.">
+            <TextBox Text="{Binding NouveauLibelle}" MaxLength="40" PlaceholderText="ex. Trimestre 1"
+                     IsEnabled="{Binding PeutAjouter}" AutomationProperties.Name="Nom de la nouvelle période">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding AjouterCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+          </controls:Field>
+          <Button Classes="primary" HorizontalAlignment="Left" Command="{Binding AjouterCommand}"
+                  IsEnabled="{Binding AjoutActif}" Classes.loading="{Binding EstEnCoursAjout}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Ajouter la période" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding ADesArchives}">
+      <Button Classes="ghost sm" HorizontalAlignment="Left" Command="{Binding BasculerArchivesCommand}">
+        <TextBlock Text="{Binding TexteBasculeArchives}" />
+      </Button>
+      <Border Classes="card card-pad" IsVisible="{Binding AfficherListeArchives}">
+        <StackPanel Spacing="{DynamicResource Space2}">
+          <TextBlock Classes="small" TextWrapping="Wrap"
+                     Text="Périodes archivées : cachées des listes, conservées dans l'historique des échéanciers. Restaurer une période ne rétablit pas ses anciens tarifs." />
+          <ItemsControl ItemsSource="{Binding Archives}" ItemTemplate="{StaticResource LigneArchiveModele}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

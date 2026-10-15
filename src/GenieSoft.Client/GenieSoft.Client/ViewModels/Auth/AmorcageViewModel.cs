@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.ViewModels.Auth;
 
@@ -107,7 +108,8 @@ public partial class AmorcageViewModel : ViewModelBase
         NomEtablissementErreur = string.IsNullOrWhiteSpace(NomEtablissement) ? "Saisissez le nom de l'établissement." : null;
         NomCompletAdminErreur = string.IsNullOrWhiteSpace(NomCompletAdmin) ? "Saisissez le nom complet de l'administrateur." : null;
         NomUtilisateurAdminErreur = string.IsNullOrWhiteSpace(NomUtilisateurAdmin) ? "Saisissez un nom d'utilisateur." : null;
-        MotDePasseAdminErreur = MotDePasseAdmin.Length < 12 ? "Le mot de passe doit contenir au moins 12 caractères." : null;
+        // Règle partagée (RAPPORT.md §102, lot 1A) : la même que le changement de mot de passe et la première connexion.
+        MotDePasseAdminErreur = ReglesMotDePasse.Valider(MotDePasseAdmin, null, NomUtilisateurAdmin, "Le mot de passe").Erreur(ReglesMotDePasse.ChampNouveau);
         ConfirmationMotDePasseAdminErreur = ConfirmationMotDePasseAdmin != MotDePasseAdmin ? "Les mots de passe ne correspondent pas." : null;
 
         if (CleAmorcageErreur is not null || NomEtablissementErreur is not null || NomCompletAdminErreur is not null

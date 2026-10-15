@@ -785,28 +785,8 @@ public class AppShell : TemplatedControl
     /// mode hors-ligne : une déconnexion reste possible sans réseau.</summary>
     private async Task SeDeconnecterAsync()
     {
-        var confirme = await ServiceModal.Instance.ConfirmerAsync(
-            "Se déconnecter",
-            "Vous allez être déconnecté de ce poste. Voulez-vous continuer ?",
-            _ =>
-            {
-                try
-                {
-                    var synchronisation = ConteneurApplication.Fournisseur.GetRequiredService<ServiceSynchronisationArrierePlan>();
-                    synchronisation.Arreter();
-                }
-                catch
-                {
-                    // DI parfois indisponible (galerie de démonstration) : la
-                    // déconnexion elle-même ne doit jamais en dépendre.
-                }
-
-                new ServiceSessionPersistante().Effacer();
-                SessionUtilisateur.Fermer();
-                return Task.CompletedTask;
-            },
-            texteConfirmer: "Se déconnecter",
-            destructif: true);
+        // Confirmation + nettoyage : définis une seule fois (ServiceDeconnexion), l'onglet « Compte et sécurité » propose le même geste (RAPPORT.md §102).
+        var confirme = await ServiceDeconnexion.DemanderAsync();
 
         if (confirme)
         {
@@ -818,19 +798,7 @@ public class AppShell : TemplatedControl
     /// <see cref="SeDeconnecterAsync"/>, sans confirmation.</summary>
     private Task SeReconnecterAsync()
     {
-        try
-        {
-            var synchronisation = ConteneurApplication.Fournisseur.GetRequiredService<ServiceSynchronisationArrierePlan>();
-            synchronisation.Arreter();
-        }
-        catch
-        {
-            // DI parfois indisponible (galerie de démonstration) : la
-            // reconnexion elle-même ne doit jamais en dépendre.
-        }
-
-        new ServiceSessionPersistante().Effacer();
-        SessionUtilisateur.Fermer();
+        ServiceDeconnexion.Nettoyer();
         NavigationDemandee?.Invoke(this, "deconnexion");
         return Task.CompletedTask;
     }

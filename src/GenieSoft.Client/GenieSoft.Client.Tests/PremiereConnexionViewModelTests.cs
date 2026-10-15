@@ -78,12 +78,92 @@ public class PremiereConnexionViewModelTests
     public async Task DefinirMotDePasseAsync_ne_change_rien_si_les_mots_de_passe_ne_correspondent_pas()
     {
         var fake = new FakeUtilisateurRepository();
-        var vm = new PremiereConnexionViewModel(fake) { NouveauMotDePasse = "AAA", ConfirmerMotDePasse = "BBB" };
+        var vm = new PremiereConnexionViewModel(fake) { NouveauMotDePasse = "NouveauMotDePasseSolide1!", ConfirmerMotDePasse = "NouveauMotDePasseSolide2!" };
 
         await vm.DefinirMotDePasseCommand.ExecuteAsync(null);
 
         Assert.Null(fake.DerniereDemande);
-        Assert.Equal("Les mots de passe ne correspondent pas.", vm.ConfirmerMotDePasseErreur);
+        Assert.Null(vm.NouveauMotDePasseErreur);
+        Assert.Equal("Les deux mots de passe ne correspondent pas.", vm.ConfirmerMotDePasseErreur);
+    }
+
+    // RAPPORT.md §102, lot 1A : la règle des 12 caractères n'était appliquée que par le formulaire de Paramètres ; ici, « non vide » et « identique » suffisaient —
+    // un mot de passe d'un seul caractère passait à la première connexion.
+
+    [Fact]
+    public async Task DefinirMotDePasseAsync_refuse_un_mot_de_passe_d_un_caractere_et_ne_juge_pas_la_confirmation()
+    {
+        var fake = new FakeUtilisateurRepository();
+        var vm = new PremiereConnexionViewModel(fake) { NouveauMotDePasse = "a", ConfirmerMotDePasse = "b" };
+
+        await vm.DefinirMotDePasseCommand.ExecuteAsync(null);
+
+        Assert.Null(fake.DerniereDemande);
+        Assert.Equal("Le nouveau mot de passe doit contenir au moins 12 caractères (il en a 1).", vm.NouveauMotDePasseErreur);
+        Assert.Null(vm.ConfirmerMotDePasseErreur);
+    }
+
+    [Fact]
+    public async Task DefinirMotDePasseAsync_refuse_de_garder_le_mot_de_passe_temporaire_comme_nouveau_mot_de_passe()
+    {
+        try
+        {
+            ContextePremiereConnexion.MotDePasseActuel = "TempPass123!Solide";
+            var fake = new FakeUtilisateurRepository();
+            var vm = new PremiereConnexionViewModel(fake) { NouveauMotDePasse = "TempPass123!Solide", ConfirmerMotDePasse = "TempPass123!Solide" };
+
+            await vm.DefinirMotDePasseCommand.ExecuteAsync(null);
+
+            Assert.Null(fake.DerniereDemande);
+            Assert.Equal("Le nouveau mot de passe doit être différent de l'actuel.", vm.NouveauMotDePasseErreur);
+        }
+        finally
+        {
+            ContextePremiereConnexion.MotDePasseActuel = null;
+        }
+    }
+
+    [Theory]
+    [InlineData("123456789012")]
+    [InlineData("aaaaaaaaaaaa")]
+    [InlineData("Motdepasse2026!")]
+    public async Task DefinirMotDePasseAsync_refuse_un_mot_de_passe_evident(string saisie)
+    {
+        var fake = new FakeUtilisateurRepository();
+        var vm = new PremiereConnexionViewModel(fake) { NouveauMotDePasse = saisie, ConfirmerMotDePasse = saisie };
+
+        await vm.DefinirMotDePasseCommand.ExecuteAsync(null);
+
+        Assert.Null(fake.DerniereDemande);
+        Assert.StartsWith("Ce mot de passe est trop simple", vm.NouveauMotDePasseErreur);
+    }
+
+    [Fact]
+    public async Task DefinirMotDePasseAsync_affiche_un_message_de_regle_metier_du_service_tel_quel()
+    {
+        var fake = new FakeUtilisateurRepository { Echec = new GenieSoft.Domain.Exceptions.DomainException("Le nouveau mot de passe ne doit pas contenir votre identifiant.") };
+        var vm = new PremiereConnexionViewModel(fake) { NouveauMotDePasse = "NouveauMotDePasseSolide1!", ConfirmerMotDePasse = "NouveauMotDePasseSolide1!" };
+        var leve = false;
+        vm.MotDePasseDefini += (_, _) => leve = true;
+
+        await vm.DefinirMotDePasseCommand.ExecuteAsync(null);
+
+        Assert.Equal("Le nouveau mot de passe ne doit pas contenir votre identifiant.", vm.ErreurServeur);
+        Assert.False(leve);
+        Assert.False(vm.EstEnCours);
+    }
+
+    [Fact]
+    public async Task DefinirMotDePasseAsync_ne_laisse_sortir_aucune_exception_technique_ni_son_texte()
+    {
+        var fake = new FakeUtilisateurRepository { Echec = new InvalidOperationException("SQLite Error 14: 'unable to open database file'") };
+        var vm = new PremiereConnexionViewModel(fake) { NouveauMotDePasse = "NouveauMotDePasseSolide1!", ConfirmerMotDePasse = "NouveauMotDePasseSolide1!" };
+
+        await vm.DefinirMotDePasseCommand.ExecuteAsync(null);
+
+        Assert.False(string.IsNullOrWhiteSpace(vm.ErreurServeur));
+        Assert.DoesNotContain("SQLite", vm.ErreurServeur);
+        Assert.False(vm.EstEnCours);
     }
 
     [AvaloniaFact]

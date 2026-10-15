@@ -1,0 +1,251 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:vmj="using:GenieSoft.Client.ViewModels.JournalAudit"
+             xmlns:views="using:GenieSoft.Client.Views.Parametres"
+             xmlns:domain="using:GenieSoft.Domain.Regles"
+             x:Class="GenieSoft.Client.Views.Parametres.ParametresSecuriteView"
+             x:DataType="vm:ParametresSecuriteViewModel">
+  <!-- Onglet « Compte et sécurité » (RAPPORT.md §102, lots 1A à 1C) : quatre blocs séparés par l'espacement du système — qui je suis, mon mot de passe, les postes de
+       l'établissement, un aperçu du journal d'audit. Chaque bloc a son DataContext (un sous-ViewModel) et son bandeau de résultat PLACÉ SOUS l'action, jamais à côté du bouton :
+       l'ancien message d'échec, en petit texte à droite du bouton, sortait de l'écran. Les titres et leurs descriptions sont dans un même StackPanel à écart régulier : l'ancienne
+       marge négative de −8 px sous le titre le rognait. -->
+  <UserControl.Styles>
+    <!-- Les champs de mot de passe font 400 px sur grand écran (un mot de passe n'a pas besoin de 1000 px) et toute la largeur sur écran étroit. -->
+    <Style Selector="views|ChampMotDePasseView">
+      <Setter Property="Width" Value="400" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="views|ChampMotDePasseView.compact">
+      <Setter Property="Width" Value="NaN" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+
+    <Style Selector="TextBlock.critere">
+      <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+    </Style>
+    <Style Selector="TextBlock.critere.ok">
+      <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+    </Style>
+
+    <Style Selector="Border.ligne-secu">
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+
+    <!-- Les quatre faits du compte : deux colonnes sur grand écran, une seule sur écran étroit. Les colonnes se règlent ICI et non en attribut : une valeur locale
+         l'emporte toujours sur un Style, et la version étroite ne s'appliquerait jamais. -->
+    <Style Selector="UniformGrid.faits">
+      <Setter Property="Columns" Value="2" />
+    </Style>
+    <Style Selector="UniformGrid.faits.compact">
+      <Setter Property="Columns" Value="1" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="{DynamicResource Space6}">
+
+    <!-- 1. Mon compte (lecture seule). -->
+    <Border Classes="card card-pad" x:DataType="vm:MonCompteViewModel" DataContext="{Binding Compte}">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+          <Border Grid.Column="0" Classes="avatar" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Initiales}" />
+          </Border>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{DynamicResource Space1}">
+            <TextBlock Classes="card-title" TextWrapping="Wrap" Text="{Binding NomComplet}" />
+            <TextBlock Classes="small" TextWrapping="Wrap" Text="Mon compte" />
+          </StackPanel>
+        </Grid>
+
+        <views:BandeauResultatView />
+
+        <controls:Banner Classes="info" IsVisible="{Binding ProfilIntrouvable}" Icon="{DynamicResource IconInfo}"
+                         Title="Compte pas encore arrivé sur ce poste"
+                         Text="Synchronisez ce poste, puis rouvrez cet onglet pour voir votre identifiant et votre dernière connexion." />
+
+        <UniformGrid Classes="faits" Classes.compact="{Binding EstCompact}">
+          <StackPanel Spacing="2" Margin="0,0,16,12">
+            <TextBlock Classes="xs" Text="Identifiant" />
+            <TextBlock Classes="body" TextWrapping="Wrap" Text="{Binding IdentifiantTexte}" />
+          </StackPanel>
+          <StackPanel Spacing="2" Margin="0,0,16,12">
+            <TextBlock Classes="xs" Text="Rôle" />
+            <TextBlock Classes="body" TextWrapping="Wrap" Text="{Binding RoleTexte}" />
+          </StackPanel>
+          <StackPanel Spacing="2" Margin="0,0,16,12">
+            <TextBlock Classes="xs" Text="Établissement" />
+            <TextBlock Classes="body" TextWrapping="Wrap" Text="{Binding EtablissementTexte}" />
+          </StackPanel>
+          <StackPanel Spacing="2" Margin="0,0,16,12">
+            <TextBlock Classes="xs" Text="Dernière connexion" />
+            <TextBlock Classes="body" TextWrapping="Wrap" Text="{Binding DerniereConnexionTexte}" />
+          </StackPanel>
+        </UniformGrid>
+
+        <Button Classes="secondary" HorizontalAlignment="Left" Command="{Binding SeDeconnecterCommand}"
+                AutomationProperties.Name="Se déconnecter de ce poste">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <controls:Icon Data="{DynamicResource IconLogOut}" Size="{DynamicResource IconSm}" />
+            <TextBlock Text="Se déconnecter" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+
+    <!-- 2. Mot de passe. -->
+    <Border Classes="card card-pad" x:DataType="vm:ChangementMotDePasseViewModel" DataContext="{Binding MotDePasse}">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <TextBlock Classes="card-title" Text="Mot de passe" />
+          <TextBlock Classes="small" TextWrapping="Wrap"
+                     Text="Choisissez un mot de passe que vous êtes seul à connaître. Il vaut pour votre compte sur tous les postes de l'établissement." />
+        </StackPanel>
+
+        <views:ChampMotDePasseView Classes.compact="{Binding EstCompact}" Libelle="Mot de passe actuel" Aide="Celui que vous utilisez pour vous connecter."
+                                   Valeur="{Binding MotDePasseActuel, Mode=TwoWay}" Erreur="{Binding MotDePasseActuelErreur}" />
+
+        <views:ChampMotDePasseView Classes.compact="{Binding EstCompact}" Libelle="Nouveau mot de passe" Aide="Choisissez-en un que vous n'utilisez nulle part ailleurs."
+                                   Valeur="{Binding NouveauMotDePasse, Mode=TwoWay}" Erreur="{Binding NouveauMotDePasseErreur}" />
+
+        <!-- Les critères se cochent au fil de la frappe : on voit ce qui manque AVANT de cliquer, au lieu de le lire dans une erreur. -->
+        <ItemsControl ItemsSource="{Binding Criteres}" AutomationProperties.Name="Critères du nouveau mot de passe">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="{DynamicResource Space1}" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="domain:CritereMotDePasse">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <Panel Width="16" VerticalAlignment="Top">
+                  <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconSm}" Foreground="{DynamicResource SuccessBrush}"
+                                 IsVisible="{Binding Satisfait}" />
+                  <TextBlock Classes="xs" Text="•" HorizontalAlignment="Center" IsVisible="{Binding !Satisfait}" />
+                </Panel>
+                <TextBlock Classes="xs critere" Classes.ok="{Binding Satisfait}" TextWrapping="Wrap" Text="{Binding Libelle}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <views:ChampMotDePasseView Classes.compact="{Binding EstCompact}" Libelle="Confirmer le nouveau mot de passe" Aide="Retapez-le à l'identique pour éviter une faute de frappe."
+                                   Valeur="{Binding ConfirmationNouveauMotDePasse, Mode=TwoWay}" Erreur="{Binding ConfirmationNouveauMotDePasseErreur}" />
+
+        <Button Classes="primary" HorizontalAlignment="Left" Content="Mettre à jour le mot de passe" Command="{Binding ChangerCommand}"
+                Classes.loading="{Binding EstEnCours}" IsEnabled="{Binding !EstEnCours}"
+                AutomationProperties.Name="Mettre à jour le mot de passe" />
+
+        <views:BandeauResultatView />
+      </StackPanel>
+    </Border>
+
+    <!-- 3. Postes de l'établissement. -->
+    <Border Classes="card card-pad" x:DataType="vm:PostesViewModel" DataContext="{Binding Postes}">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <StackPanel Grid.Column="0" Spacing="{DynamicResource Space1}">
+            <TextBlock Classes="card-title" TextWrapping="Wrap" Text="Postes de l'établissement" />
+            <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding AideTexte}" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="secondary sm" VerticalAlignment="Top" Command="{Binding ActualiserCommand}"
+                  Classes.loading="{Binding EstEnCoursChargement}" AutomationProperties.Name="Actualiser la liste des postes">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconSync}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Actualiser" />
+            </StackPanel>
+          </Button>
+        </Grid>
+
+        <views:BandeauResultatView />
+
+        <TextBlock Classes="small" IsVisible="{Binding EstEnCoursChargement}" Text="Chargement des postes…" />
+
+        <controls:EmptyState IsVisible="{Binding EstVide}" Icon="{DynamicResource IconSync}" Padding="16,24"
+                             Text="Aucun poste connu pour le moment. Un poste apparaît ici dès sa première synchronisation." />
+
+        <ItemsControl ItemsSource="{Binding Lignes}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:LignePoste">
+              <Border Classes="ligne-secu" Padding="0,12" AutomationProperties.Name="{Binding NomAccessible}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                  <controls:Icon Grid.Column="0" Data="{DynamicResource IconAttendance}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Top" />
+                  <StackPanel Grid.Column="1" Spacing="{DynamicResource Space1}">
+                    <WrapPanel>
+                      <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}"
+                                 TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+                      <controls:Badge Classes="info" Content="Ce poste" IsVisible="{Binding EstCePoste}" Margin="0,0,8,0" />
+                      <controls:Badge Classes.success="{Binding StatutEstSucces}" Classes.warn="{Binding StatutEstAvertissement}"
+                                      Classes.danger="{Binding StatutEstDanger}" Content="{Binding StatutTexte}" IsVisible="{Binding AStatut}" />
+                    </WrapPanel>
+                    <TextBlock Classes="xs" Text="{Binding TypeTexte}" />
+                    <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding SynchroTexte}" />
+                    <TextBlock Classes="xs" TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" IsVisible="{Binding EstEnRetard}"
+                               Text="Pas de synchronisation depuis plus d'une semaine : les données de ce poste n'ont pas rejoint les autres postes." />
+                    <TextBlock Classes="xs" TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" IsVisible="{Binding ACopie}" Text="{Binding CopieTexte}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <!-- 4. Journal d'audit : un aperçu, et le chemin vers le journal complet. -->
+    <Border Classes="card card-pad" x:DataType="vm:ApercuJournalViewModel" DataContext="{Binding Journal}">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <TextBlock Classes="card-title" Text="Journal d'audit" />
+          <TextBlock Classes="small" TextWrapping="Wrap"
+                     Text="Qui a fait quoi et quand : modifications de paramètres, gestion des comptes, mots de passe. Strictement en lecture seule — personne ne peut le modifier ni l'effacer, pas même un administrateur." />
+        </StackPanel>
+
+        <views:BandeauResultatView />
+
+        <controls:Banner Classes="info" IsVisible="{Binding !PeutConsulter}" Icon="{DynamicResource IconLock}"
+                         Title="Réservé aux administrateurs"
+                         Text="Le journal d'audit n'est consultable que par les administrateurs de l'établissement." />
+
+        <TextBlock Classes="small" IsVisible="{Binding EstVide}" Text="Aucune entrée pour le moment." />
+
+        <ItemsControl ItemsSource="{Binding Entrees}" IsVisible="{Binding PeutConsulter}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vmj:EntreeJournalLigne">
+              <Border Classes="ligne-secu" Padding="0,10" AutomationProperties.Name="{Binding NomAccessible}">
+                <StackPanel Spacing="{DynamicResource Space1}">
+                  <WrapPanel>
+                    <controls:Badge Classes.success="{Binding EstSuccess}" Classes.info="{Binding EstInfo}" Classes.neutral="{Binding EstNeutral}"
+                                    Classes.warn="{Binding EstWarn}" Classes.danger="{Binding EstDanger}" Content="{Binding Action}" Margin="0,0,8,0" />
+                    <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Classes="xs" VerticalAlignment="Center" Text="{Binding Horodatage}" ToolTip.Tip="{Binding HorodatageComplet}" />
+                  </WrapPanel>
+                  <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding Detail}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Button Classes="secondary" HorizontalAlignment="Left" IsVisible="{Binding PeutConsulter}" Command="{Binding VoirToutCommand}"
+                AutomationProperties.Name="Voir tout le journal d'audit">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <controls:Icon Data="{DynamicResource IconLock}" Size="{DynamicResource IconSm}" />
+            <TextBlock Text="Voir tout le journal" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

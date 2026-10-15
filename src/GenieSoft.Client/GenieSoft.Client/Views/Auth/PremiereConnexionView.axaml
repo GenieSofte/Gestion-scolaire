@@ -129,7 +129,7 @@
             <!-- premiere-connexion.html:69 : légende toujours visible, hors
                  du couple aide/erreur mutuellement exclusif de Field — voir
                  le même commentaire dans MotDePasseOublieView.axaml. -->
-            <TextBlock Classes="xs" Text="Au moins 8 caractères.">
+            <TextBlock Classes="xs" Text="12 caractères au moins, sans votre identifiant ni suite évidente (123456, azerty…).">
               <TextBlock.Margin>
                 <Binding RelativeSource="{RelativeSource Self}"
                          Converter="{StaticResource RessourceEnMargeHaute}"

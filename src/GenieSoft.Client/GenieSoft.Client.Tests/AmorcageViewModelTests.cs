@@ -72,7 +72,7 @@ public class AmorcageViewModelTests
 
         await vm.AmorcerCommand.ExecuteAsync(null);
 
-        Assert.Equal("Le mot de passe doit contenir au moins 12 caractères.", vm.MotDePasseAdminErreur);
+        Assert.Equal("Le mot de passe doit contenir au moins 12 caractères (il en a 5).", vm.MotDePasseAdminErreur);
         Assert.Null(repo.DerniereRequete);
     }
 

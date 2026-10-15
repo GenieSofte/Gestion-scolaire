@@ -89,6 +89,17 @@ public class TableauDeBordViewModelTests
         public List<JournalAuditEntreeApiDto> Entrees { get; set; } = [];
         public Task<IReadOnlyList<JournalAuditEntreeApiDto>> ObtenirJournalAuditAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<JournalAuditEntreeApiDto>>(Entrees);
+
+        /// <summary>Appels de l'encart « Activité récente » (RAPPORT.md §102) : il ne lit plus tout le journal, seulement quelques entrées par page.</summary>
+        public int AppelsPage { get; private set; }
+
+        public Task<PageJournal> ObtenirPageAsync(FiltreJournal filtre, int page, int taillePage, CancellationToken ct)
+        {
+            AppelsPage++;
+            return Task.FromResult(new PageJournal(Entrees.Take(taillePage).ToList(), Entrees.Count, page, taillePage));
+        }
+
+        public Task<OptionsFiltreJournal> ObtenirOptionsFiltreAsync(CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeEtablissementRepository : IEtablissementRepository
@@ -271,7 +282,7 @@ public class TableauDeBordViewModelTests
     {
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", [CodesPermission.JournalAuditConsulter]);
             var journal = new FakeJournalAuditRepository
             {
                 Entrees =
@@ -290,6 +301,56 @@ public class TableauDeBordViewModelTests
             Assert.Equal("Paiement enregistré", vm.ActivitesRecentes[0].Titre);
             Assert.Equal("Halima Issoufou · Finances", vm.ActivitesRecentes[0].SousTitre);
             Assert.Equal("Moussa Adamou", vm.ActivitesRecentes[1].SousTitre);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Activite_recente_affiche_des_libelles_lisibles_et_non_les_codes_du_journal()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", [CodesPermission.JournalAuditConsulter]);
+            var journal = new FakeJournalAuditRepository
+            {
+                Entrees = [new JournalAuditEntreeApiDto(Guid.NewGuid(), DateTime.UtcNow, "Halima Issoufou", "changement_mot_de_passe", "utilisateur", "Utilisateur")],
+            };
+            var vm = new TableauDeBordViewModel(new FakeEleveRepository(), new FakeSyntheseFinanciereRepository(), new FakePresenceRepository(),
+                new FakePeriodeNotationRepository(), new FakeBulletinRepository(), new FakeInscriptionRepository(), journal, new FakeEtablissementRepository(), new FakeAnneeScolaireRepository());
+
+            for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.Equal("Mot de passe changé", vm.ActivitesRecentes[0].Titre);
+            Assert.Equal("Halima Issoufou · Utilisateurs", vm.ActivitesRecentes[0].SousTitre);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Activite_recente_reste_vide_sans_erreur_ni_lecture_pour_qui_n_a_pas_le_droit_de_consulter_le_journal()
+    {
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+            var journal = new FakeJournalAuditRepository
+            {
+                Entrees = [new JournalAuditEntreeApiDto(Guid.NewGuid(), DateTime.UtcNow, "Halima Issoufou", "creation", "frais", "TypeFrais")],
+            };
+            var vm = new TableauDeBordViewModel(new FakeEleveRepository(), new FakeSyntheseFinanciereRepository(), new FakePresenceRepository(),
+                new FakePeriodeNotationRepository(), new FakeBulletinRepository(), new FakeInscriptionRepository(), journal, new FakeEtablissementRepository(), new FakeAnneeScolaireRepository());
+
+            for (var i = 0; i < 100 && vm.EstChargement; i++) await Task.Delay(10);
+
+            Assert.True(vm.ActiviteRecenteVide);
+            Assert.Empty(vm.ActivitesRecentes);
+            Assert.Equal(0, journal.AppelsPage);
+            Assert.Null(vm.ErreurChargement);
         }
         finally
         {

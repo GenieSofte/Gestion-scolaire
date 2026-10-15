@@ -25,7 +25,7 @@ namespace GenieSoft.Client.ViewModels.Parametres;
 /// Ces réglages ne sont pas tous appliqués par le reste de l'application : <see cref="AppliqueTexteSeuil"/> et ses semblables, avec le repère « Pas encore appliqué » de la vue, le disent
 /// honnêtement à l'écran au lieu de promettre un effet inexistant.
 /// </summary>
-public sealed partial class ReglesAcademiquesViewModel : SectionAcademiqueViewModelBase
+public sealed partial class ReglesAcademiquesViewModel : SectionParametresViewModelBase
 {
     private const string EchecChargement = "Les règles académiques de l'établissement n'ont pas pu être chargées sur ce poste.";
     private const string EchecEnregistrement = "Les réglages n'ont pas pu être enregistrés sur ce poste. Vos modifications sont conservées à l'écran : vous pouvez réessayer.";

@@ -16,7 +16,7 @@ namespace GenieSoft.Client.ViewModels.Parametres;
 /// (RAPPORT.md §96, Phase 1) au lieu de deux cartes quasi dupliquées. Le code est DÉRIVÉ du libellé et jamais saisi ; le libellé est
 /// unique (sans casse ni accents) ; le résultat de l'ajout s'affiche en haut de la section.
 /// </summary>
-public abstract partial class ReferentielStatutsViewModel : SectionAcademiqueViewModelBase
+public abstract partial class ReferentielStatutsViewModel : SectionParametresViewModelBase
 {
     private readonly HashSet<string> _touches = [];
     private bool _application;

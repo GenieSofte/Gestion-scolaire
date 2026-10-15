@@ -28,7 +28,7 @@ namespace GenieSoft.Client.ViewModels.Parametres;
 /// <item>Archiver une année ou une période encore utilisée est refusé, chiffres à l'appui, AVANT la demande de confirmation.</item>
 /// </list>
 /// </summary>
-public sealed partial class AnneesScolairesViewModel : SectionAcademiqueViewModelBase
+public sealed partial class AnneesScolairesViewModel : SectionParametresViewModelBase
 {
     private const string EchecChargement = "Les années scolaires n'ont pas pu être chargées sur ce poste.";
     private const string EchecAnnee = "L'année scolaire n'a pas pu être enregistrée sur ce poste. Réessayez ; si le problème persiste, contactez l'assistance.";

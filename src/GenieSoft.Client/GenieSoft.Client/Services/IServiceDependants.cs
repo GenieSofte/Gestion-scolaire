@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -18,4 +19,17 @@ public interface IServiceDependants
     Task<DependantsArchivage> PourTypeEvaluationAsync(Guid typeEvaluationId, CancellationToken ct);
 
     Task<DependantsArchivage> PourFiliereAsync(Guid filiereId, CancellationToken ct);
+
+    /// <summary>Tarifs actifs et échéanciers qui se rattachent à un type de frais (RAPPORT.md §100, Phase 1). Informatif : n'interdit jamais l'archivage.</summary>
+    Task<DependantsFrais> PourTypeFraisAsync(Guid typeFraisId, CancellationToken ct);
+
+    /// <summary>Tarifs actifs et échéanciers qui se rattachent à une période de frais (RAPPORT.md §100, Phase 1). Informatif : n'interdit jamais l'archivage.</summary>
+    Task<DependantsFrais> PourPeriodeFraisAsync(Guid periodeFraisId, CancellationToken ct);
+
+    /// <summary>Usage de TOUS les types de frais de l'établissement en une lecture (RAPPORT.md §100, Phase 1) : pour afficher « 12 tarifs et 340 échéanciers » sur
+    /// chaque ligne d'une liste sans une requête par ligne. Un type absent du résultat n'a aucun usage.</summary>
+    Task<IReadOnlyDictionary<Guid, DependantsFrais>> UsagesTypesFraisAsync(CancellationToken ct);
+
+    /// <summary>Même chose pour les périodes de frais. Une période absente du résultat n'a aucun usage.</summary>
+    Task<IReadOnlyDictionary<Guid, DependantsFrais>> UsagesPeriodesFraisAsync(CancellationToken ct);
 }

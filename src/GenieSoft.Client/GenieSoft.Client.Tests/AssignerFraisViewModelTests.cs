@@ -47,6 +47,8 @@ public class AssignerFraisViewModelTests
             DernierIdArchive = id;
             return Task.CompletedTask;
         }
+        public Task RenommerTypeFraisAsync(Guid id, string nom, CancellationToken ct) => throw new NotSupportedException();
+        public Task RestaurerTypeFraisAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakePeriodeFraisRepository : IPeriodeFraisRepository
@@ -69,6 +71,8 @@ public class AssignerFraisViewModelTests
             DernierIdArchive = id;
             return Task.CompletedTask;
         }
+        public Task RenommerPeriodeFraisAsync(Guid id, string libelle, CancellationToken ct) => throw new NotSupportedException();
+        public Task RestaurerPeriodeFraisAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeEcheancierRepository : IEcheancierRepository

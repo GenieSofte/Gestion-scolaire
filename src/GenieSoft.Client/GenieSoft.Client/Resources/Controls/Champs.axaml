@@ -51,16 +51,17 @@
                      Foreground="{DynamicResource InkMutedBrush}"
                      TextWrapping="Wrap" />
 
-          <StackPanel Name="PART_Erreur" Orientation="Horizontal" Spacing="{DynamicResource Space1}"
-                      IsVisible="False">
-            <controls:Icon Size="{DynamicResource IconXs}"
+          <!-- Grid (icône | texte *) et non un StackPanel horizontal : un StackPanel horizontal mesure son texte SANS largeur bornée, donc le message d'erreur ne passait
+               jamais à la ligne et sortait de l'écran sur un écran étroit (« …au moins 12 ca », RAPPORT.md §102). -->
+          <Grid Name="PART_Erreur" ColumnDefinitions="Auto,*" ColumnSpacing="4" IsVisible="False">
+            <controls:Icon Grid.Column="0" Size="{DynamicResource IconXs}"
                            Data="{DynamicResource IconAlertCircle}"
-                           Foreground="{DynamicResource DangerBrush}" />
-            <TextBlock Text="{TemplateBinding Error}"
+                           Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
+            <TextBlock Grid.Column="1" Text="{TemplateBinding Error}"
                        FontSize="{DynamicResource TextXs}"
                        Foreground="{DynamicResource DangerBrush}"
                        TextWrapping="Wrap" />
-          </StackPanel>
+          </Grid>
         </StackPanel>
       </ControlTemplate>
     </Setter>
@@ -69,7 +70,7 @@
     <Style Selector="^:erreur /template/ TextBlock#PART_Aide">
       <Setter Property="IsVisible" Value="False" />
     </Style>
-    <Style Selector="^:erreur /template/ StackPanel#PART_Erreur">
+    <Style Selector="^:erreur /template/ Grid#PART_Erreur">
       <Setter Property="IsVisible" Value="True" />
     </Style>
   </ControlTheme>

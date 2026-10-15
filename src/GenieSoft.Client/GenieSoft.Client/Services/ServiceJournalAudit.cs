@@ -7,8 +7,14 @@ using System.Threading.Tasks;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>Une entrée du journal d'audit telle que renvoyée par GET /api/journal-audit.</summary>
-public sealed record JournalAuditEntreeApiDto(Guid Id, DateTime Horodatage, string NomUtilisateur, string Action, string? Module, string? TypeEntite);
+/// <summary>Une entrée du journal d'audit telle que renvoyée par GET /api/journal-audit. Les trois derniers champs (RAPPORT.md §102, lot 1C) sont optionnels : le contrat HTTP et les
+/// doublures de test restent valides ; la lecture locale les renseigne. Les valeurs ne contiennent jamais de secret (aucun mot de passe, aucun hash).</summary>
+/// <param name="UtilisateurId">L'auteur (pour filtrer), ou null si l'appelant ne le fournit pas.</param>
+/// <param name="AnciennesValeurs">« Clé=Valeur;Clé=Valeur » avant le changement, ou null.</param>
+/// <param name="NouvellesValeurs">« Clé=Valeur;Clé=Valeur » après le changement, ou null.</param>
+public sealed record JournalAuditEntreeApiDto(
+    Guid Id, DateTime Horodatage, string NomUtilisateur, string Action, string? Module, string? TypeEntite,
+    Guid? UtilisateurId = null, string? AnciennesValeurs = null, string? NouvellesValeurs = null);
 
 /// <summary>Appelle les endpoints de lecture du journal d'audit de l'Api GénieSoft.</summary>
 public sealed class ServiceJournalAudit : ServiceApiBase, IJournalAuditRepository
@@ -23,4 +29,12 @@ public sealed class ServiceJournalAudit : ServiceApiBase, IJournalAuditRepositor
 
         return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<JournalAuditEntreeApiDto>>(cancellationToken: ct) ?? [];
     }
+
+    // Le serveur ne fournit ni filtre, ni pagination, ni valeurs (Phase 2 du §102, avec Sidikou) : le client lit le journal en LOCAL (ServiceJournalAuditLocal),
+    // ce service HTTP n'est pas utilisé à l'exécution. Un refus explicite vaut mieux qu'une page fausse construite à partir de la liste complète.
+    public Task<PageJournal> ObtenirPageAsync(FiltreJournal filtre, int page, int taillePage, CancellationToken ct) =>
+        throw new NotSupportedException("La lecture filtrée du journal n'existe que sur le poste (SQLite).");
+
+    public Task<OptionsFiltreJournal> ObtenirOptionsFiltreAsync(CancellationToken ct) =>
+        throw new NotSupportedException("La lecture filtrée du journal n'existe que sur le poste (SQLite).");
 }

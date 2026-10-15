@@ -5,6 +5,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Auth;
@@ -77,11 +79,11 @@ public partial class PremiereConnexionViewModel : ViewModelBase
     [RelayCommand]
     private async Task DefinirMotDePasseAsync()
     {
-        var vide = string.IsNullOrWhiteSpace(NouveauMotDePasse);
-        var neCorrespondPas = !vide && NouveauMotDePasse != ConfirmerMotDePasse;
-
-        NouveauMotDePasseErreur = vide ? "Saisissez un nouveau mot de passe." : null;
-        ConfirmerMotDePasseErreur = neCorrespondPas ? "Les mots de passe ne correspondent pas." : null;
+        // Règle partagée (RAPPORT.md §102, lot 1A) : l'écran n'exigeait que « non vide » et « identique » — un mot de passe d'un caractère passait. Le mot de passe
+        // temporaire est connu ici (il vient de la connexion) : le refuser comme nouveau mot de passe évite un aller-retour inutile ; le service local vérifie en plus
+        // l'identifiant. La confirmation n'est jugée que si le nouveau mot de passe est bon : deux messages en même temps noieraient le premier.
+        NouveauMotDePasseErreur = ReglesMotDePasse.Valider(NouveauMotDePasse, _motDePasseActuel).Erreur(ReglesMotDePasse.ChampNouveau);
+        ConfirmerMotDePasseErreur = NouveauMotDePasseErreur is null ? ReglesMotDePasse.ErreurConfirmation(NouveauMotDePasse, ConfirmerMotDePasse) : null;
         ErreurServeur = null;
 
         if (NouveauMotDePasseErreur is not null || ConfirmerMotDePasseErreur is not null) return;
@@ -93,12 +95,13 @@ public partial class PremiereConnexionViewModel : ViewModelBase
                 new ChangerMotDePasseApiRequest(_motDePasseActuel, NouveauMotDePasse), CancellationToken.None);
             MotDePasseDefini?.Invoke(this, EventArgs.Empty);
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception ex) when (ex is AppelApiEchoueException or DomainException)
         {
             ErreurServeur = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
+            // Aucune exception ne doit sortir d'une commande asynchrone (elle planterait le processus) ni atteindre l'écran sous sa forme technique.
             ErreurServeur = TraducteurErreurs.VersMessageHumain(ex);
         }
         finally

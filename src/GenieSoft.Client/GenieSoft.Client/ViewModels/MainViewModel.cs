@@ -160,7 +160,9 @@ public partial class MainViewModel : ViewModelBase
         // EnseignantsListeView). NavActif omis, même choix qu'États
         // limites/F7 : AppShell.NavActif est nullable (Controls/AppShell.cs)
         // et tolère l'absence de surlignage actif.
-        new("Journal d'audit", () => new AppShell { Content = new JournalAuditView() }),
+        // Mise à jour du 2026-10-15 (RAPPORT.md §102) : le commentaire ci-dessus est périmé — ParametresView existe, le journal s'ouvre depuis son onglet « Compte et sécurité » et la
+        // barre latérale surligne donc « Paramètres » (NavActif) ; « Retour aux paramètres » rouvre cet onglet.
+        new("Journal d'audit", () => new AppShell { NavActif = "parametres", Content = new JournalAuditView() }),
         // Tâche G1 (Phase G, documents imprimables, PREMIER écran de la
         // phase) : "documents" est déjà un item de nav dédié
         // (AppShell.GroupesParDefaut, groupe "Administration"), même

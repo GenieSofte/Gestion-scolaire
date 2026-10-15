@@ -421,16 +421,27 @@ public partial class TableauDeBordViewModel : ViewModelBase, IDemandeNavigation
     {
         try
         {
-            var entrees = await _serviceJournalAudit.ObtenirJournalAuditAsync(CancellationToken.None);
-            var aujourdHui = DateTime.UtcNow.Date;
-
             ActivitesRecentes.Clear();
-            foreach (var entree in entrees.Take(4))
+
+            // RAPPORT.md §102 : le journal dit qui a fait quoi — il n'est lisible que par qui détient « journal_audit.consulter » (l'encart l'exposait à tous).
+            // Sans ce droit, l'encart reste vide, sans message d'erreur : ce n'est pas une panne.
+            if (!GardeDroits.Autorise(CodesPermission.JournalAuditConsulter))
+            {
+                ActiviteRecenteVide = true;
+                return;
+            }
+
+            // Quatre entrées suffisent : on ne lit que celles-là, pas tout le journal (qui grossit sans fin).
+            var page = await _serviceJournalAudit.ObtenirPageAsync(new FiltreJournal(), 1, 4, CancellationToken.None);
+            var aujourdHui = DateTime.Today;
+
+            foreach (var entree in page.Entrees)
             {
                 var local = entree.Horodatage.ToLocalTime();
                 var heure = local.Date == aujourdHui ? local.ToString("HH:mm") : local.ToString("dd/MM HH:mm");
-                var sousTitre = entree.Module is { Length: > 0 } module ? $"{entree.NomUtilisateur} · {module}" : entree.NomUtilisateur;
-                ActivitesRecentes.Add(new ActiviteRecenteLigne(heure, entree.Action, sousTitre));
+                // Libellés lisibles, partagés avec la page Journal d'audit : plus de « modification · frais ».
+                var sousTitre = entree.Module is { Length: > 0 } module ? $"{entree.NomUtilisateur} · {JournalAudit.LibellesAudit.Module(module)}" : entree.NomUtilisateur;
+                ActivitesRecentes.Add(new ActiviteRecenteLigne(heure, JournalAudit.LibellesAudit.Action(entree.Action).Libelle, sousTitre));
             }
 
             ActiviteRecenteVide = ActivitesRecentes.Count == 0;

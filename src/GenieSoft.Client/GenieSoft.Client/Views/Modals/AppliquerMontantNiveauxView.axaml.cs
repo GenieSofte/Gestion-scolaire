@@ -3,9 +3,9 @@ using Avalonia.Markup.Xaml;
 
 namespace GenieSoft.Client.Views.Modals;
 
-public partial class ModifierGrilleTarifaireView : UserControl
+public partial class AppliquerMontantNiveauxView : UserControl
 {
-    public ModifierGrilleTarifaireView() => InitializeComponent();
+    public AppliquerMontantNiveauxView() => InitializeComponent();
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 }

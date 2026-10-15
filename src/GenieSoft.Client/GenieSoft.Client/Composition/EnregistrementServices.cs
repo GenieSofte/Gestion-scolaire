@@ -69,6 +69,7 @@ public static class EnregistrementServices
         services.AddSingleton<ITypeFiliereRepository, ServiceTypesFilieresLocal>();
         services.AddSingleton<ITypeFraisRepository, ServiceTypesFraisLocal>();
         services.AddSingleton<IUtilisateurRepository, ServiceUtilisateursLocal>();
+        services.AddSingleton<IServiceMonCompte, ServiceMonCompteLocal>();
 
         // Seul enregistrement de cette méthode qui n'est pas Singleton "par
         // commodité" comme les repositories ci-dessus : ServiceSynchronisationArrierePlan

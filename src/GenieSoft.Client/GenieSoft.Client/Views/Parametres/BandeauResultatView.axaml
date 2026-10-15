@@ -3,11 +3,11 @@
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
              x:Class="GenieSoft.Client.Views.Parametres.BandeauResultatView"
-             x:DataType="vm:SectionAcademiqueViewModelBase">
+             x:DataType="vm:SectionParametresViewModelBase">
   <!-- Résultat de la DERNIÈRE action d'une section de Paramètres > Académique (RAPPORT.md §96, Phase 1). Placé EN HAUT de la section :
        les anciens messages étaient de petits textes tout en bas d'une longue carte, hors de l'écran au moment où on les attendait.
        Région « live » : un lecteur d'écran annonce le résultat sans que l'utilisateur ait à le chercher.
-       Le DataContext est celui de la section qui l'héberge (n'importe quel dérivé de SectionAcademiqueViewModelBase). -->
+       Le DataContext est celui de la section qui l'héberge (n'importe quel dérivé de SectionParametresViewModelBase). -->
   <StackPanel Spacing="{DynamicResource Space2}" AutomationProperties.LiveSetting="Polite">
     <controls:Banner Classes="success"
                      IsVisible="{Binding MessageSucces, Converter={x:Static ObjectConverters.IsNotNull}}"

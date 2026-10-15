@@ -7,8 +7,14 @@ public static class ActionsAudit
     public const string Annulation = "annulation";
     public const string Modification = "modification";
     public const string Archivage = "archivage";
+    public const string Restauration = "restauration";
     public const string ChangementMotDePasse = "changement_mot_de_passe";
     public const string ReinitialisationMotDePasse = "reinitialisation_mot_de_passe";
+
+    /// <summary>Gestion des comptes (RAPPORT.md §102, lot 1A) : jusqu'ici seul le serveur les traçait, jamais le poste hors ligne.</summary>
+    public const string ActivationCompte = "activation_compte";
+    public const string DesactivationCompte = "desactivation_compte";
+    public const string ChangementRole = "changement_role";
 
     /// <summary>Décisions DÉFINITIVES de l'onglet Paramètres &gt; Identité (RAPPORT.md §93) : chacune est irréversible.</summary>
     public const string ActivationCycle = "activation_cycle";

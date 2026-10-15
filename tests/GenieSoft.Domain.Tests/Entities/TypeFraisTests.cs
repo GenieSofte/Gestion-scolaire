@@ -99,4 +99,48 @@ public class TypeFraisTests
     {
         Assert.Throws<DomainException>(() => new TypeFrais("Nom", null, false, false, 10_000_000_000m, true, null));
     }
+
+    // ---------- Renommer (RAPPORT.md §100, Phase 1) ----------
+
+    [Fact]
+    public void Renommer_change_le_nom_et_la_date_de_modification()
+    {
+        var type = new TypeFrais("Scolarite", null, true, true, null, systeme: false, etablissementId: Guid.NewGuid());
+        var maintenant = new DateTime(2026, 10, 15, 9, 0, 0, DateTimeKind.Utc);
+
+        type.Renommer("Scolarité", maintenant);
+
+        Assert.Equal("Scolarité", type.Nom);
+        Assert.Equal(maintenant, type.DateModification);
+    }
+
+    [Fact]
+    public void Renommer_refuse_un_type_fourni_par_GenieSoft()
+    {
+        var type = new TypeFrais("Frais de scolarité", "SCOLARITE", true, true, null, systeme: true, etablissementId: null);
+
+        var erreur = Assert.Throws<DomainException>(() => type.Renommer("Autre", DateTime.UtcNow));
+
+        Assert.Contains("fourni par GénieSoft", erreur.Message);
+        Assert.Equal("Frais de scolarité", type.Nom);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Renommer_refuse_un_nom_vide(string nom)
+    {
+        var type = new TypeFrais("Cantine", null, true, true, null, systeme: false, etablissementId: Guid.NewGuid());
+
+        Assert.Throws<DomainException>(() => type.Renommer(nom, DateTime.UtcNow));
+        Assert.Equal("Cantine", type.Nom);
+    }
+
+    [Fact]
+    public void Renommer_refuse_un_nom_de_151_caracteres()
+    {
+        var type = new TypeFrais("Cantine", null, true, true, null, systeme: false, etablissementId: Guid.NewGuid());
+
+        Assert.Throws<DomainException>(() => type.Renommer(new string('a', 151), DateTime.UtcNow));
+    }
 }

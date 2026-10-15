@@ -29,8 +29,9 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
     // Réorganisée le 2026-09-21 (recommandation UX/UI validée) : les 5
     // onglets se répartissent en 2 groupes visuellement séparés — les
     // réglages d'ÉTABLISSEMENT (Identité, Académique, Frais de scolarité,
-    // partagés par tout le monde) et ceux de CE POSTE (Compte et sécurité,
-    // Apparence, propres à cette machine/cet utilisateur). OngletCle
+    // partagés par tout le monde) et « Mon espace » (Compte et sécurité,
+    // Apparence ; ex-groupe « Ce poste » : le mot de passe vaut pour le compte sur tous
+    // les postes, RAPPORT.md §102). OngletCle
     // (string) remplace l'ancien index entier : chaque item de nav est
     // désormais un bouton (SelectionnerOngletCommand) plutôt qu'un
     // ListBoxItem, ce qui permet d'intercaler librement des en-têtes de
@@ -74,7 +75,12 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
 
     public bool EstLarge => !EstCompact;
 
-    partial void OnEstCompactChanged(bool value) => Academique.EstCompact = value;
+    partial void OnEstCompactChanged(bool value)
+    {
+        Academique.EstCompact = value;
+        Frais.EstCompact = value;
+        Securite.EstCompact = value;
+    }
 
     /// <summary>La barre d'enregistrement n'apparaît que sur l'onglet Identité : quand des modifications attendent d'être
     /// enregistrées, puis — après un enregistrement réussi — le temps d'afficher la confirmation, jusqu'à la saisie suivante.</summary>
@@ -137,7 +143,30 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
     }
 
     [RelayCommand]
-    private void SelectionnerOnglet(string cle) => OngletCle = cle;
+    private void SelectionnerOnglet(string cle)
+    {
+        // Compte et sécurité (RAPPORT.md §102) : le formulaire de mot de passe est vidé en quittant l'onglet (un mot de passe ne reste pas en mémoire plus longtemps que nécessaire).
+        if (OngletEstSecurite && cle != "securite")
+        {
+            Securite.MotDePasse.Reinitialiser();
+        }
+
+        OngletCle = cle;
+
+        // Compte, postes et aperçu du journal sont relus à chaque entrée (ils ne l'étaient qu'une fois, à l'ouverture de l'écran).
+        if (cle == "securite")
+        {
+            _ = Securite.ActualiserAsync();
+        }
+
+
+        // Frais de scolarité (RAPPORT.md §100, Phase 1) : relu à chaque entrée dans l'onglet, pour que les niveaux, types et périodes créés ailleurs
+        // dans Paramètres y apparaissent sans rouvrir l'écran (les listes n'étaient lues qu'une fois).
+        if (cle == "frais")
+        {
+            _ = Frais.ActualiserAsync();
+        }
+    }
 
     /// <summary>Onglet « Général » — extrait dans sa propre classe le
     /// 2026-09-28 (découpage progressif, voir RAPPORT.md). Construit dans le
@@ -183,7 +212,10 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
             ConteneurApplication.Fournisseur.GetRequiredService<IAppareilRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IStatutEnseignantRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IServiceReverificationMotDePasse>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<IServiceDependants>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IServiceDependants>(),
+            null,
+            ConteneurApplication.Fournisseur.GetRequiredService<IServiceMonCompte>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IJournalAuditRepository>())
     {
     }
 
@@ -196,7 +228,8 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
         INiveauClasseRepository serviceNiveauxClasses, ITypeEvaluationRepository serviceTypesEvaluation,
         IUtilisateurRepository serviceUtilisateurs, IAppareilRepository serviceAppareils,
         IStatutEleveRepository serviceStatutsEleves, IStatutEnseignantRepository serviceStatutsEnseignants,
-        IServiceReverificationMotDePasse? reverification = null, IServiceDependants? dependants = null, IServiceModal? modal = null)
+        IServiceReverificationMotDePasse? reverification = null, IServiceDependants? dependants = null, IServiceModal? modal = null,
+        IServiceMonCompte? monCompte = null, IJournalAuditRepository? journalAudit = null)
     {
         General = new ParametresGeneralViewModel(serviceEtablissement);
         General.PropertyChanged += SurChangementGeneral;
@@ -211,8 +244,10 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
             new StatutsEnseignantsViewModel(serviceStatutsEnseignants));
         Academique.Regles.PropertyChanged += SurChangementRegles;
         Academique.PropertyChanged += SurChangementAcademique;
-        Frais = new ParametresFraisViewModel(serviceTypesFrais, servicePeriodesFrais, serviceGrillesTarifaires, serviceNiveauxClasses);
-        Securite = new ParametresSecuriteViewModel(serviceUtilisateurs, serviceAppareils);
+        Frais = new ParametresFraisViewModel(
+            serviceTypesFrais, servicePeriodesFrais, serviceGrillesTarifaires, serviceNiveauxClasses, serviceEtablissement, serviceTypesEnseignement, dependants, modal);
+        Securite = new ParametresSecuriteViewModel(serviceUtilisateurs, serviceAppareils, monCompte, journalAudit, modal);
+        Securite.NavigationDemandee += (_, cle) => NavigationDemandee?.Invoke(this, cle);
 
         // "Mon profil" (badge du pied de sidebar, Controls/AppShell) pose cet
         // onglet juste avant de naviguer ici — même patron que
@@ -223,6 +258,12 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
         {
             OngletCle = ongletInitial;
             ContexteParametres.OngletInitial = null;
+
+            // Arrivé directement sur « Compte et sécurité » (badge « Mon profil », retour du Journal d'audit) : l'onglet doit se remplir lui aussi.
+            if (ongletInitial == "securite")
+            {
+                _ = Securite.ActualiserAsync();
+            }
         }
     }
 }

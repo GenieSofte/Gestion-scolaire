@@ -13,4 +13,7 @@ public static class ModulesAudit
 
     /// <summary>Paramètres &gt; Académique : années, périodes, niveaux, types d'évaluation, statuts, réglages (RAPPORT.md §96).</summary>
     public const string Academique = "academique";
+
+    /// <summary>Paramètres &gt; Frais de scolarité : types de frais, périodes et tarifs par niveau (RAPPORT.md §100).</summary>
+    public const string Frais = "frais";
 }

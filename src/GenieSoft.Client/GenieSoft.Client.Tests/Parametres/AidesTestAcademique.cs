@@ -297,4 +297,26 @@ internal sealed class FauxDependants : IServiceDependants
     public Task<DependantsArchivage> PourTypeEvaluationAsync(Guid typeEvaluationId, CancellationToken ct) => Repondre(TypeEvaluation);
 
     public Task<DependantsArchivage> PourFiliereAsync(Guid filiereId, CancellationToken ct) => Repondre(Filiere);
+
+    // ---------- Frais de scolarité (RAPPORT.md §100, Phase 1) ----------
+
+    /// <summary>Usage par type de frais ; un type absent n'a aucun usage.</summary>
+    public Dictionary<Guid, DependantsFrais> UsagesTypes { get; } = [];
+
+    /// <summary>Usage par période de frais ; une période absente n'a aucun usage.</summary>
+    public Dictionary<Guid, DependantsFrais> UsagesPeriodes { get; } = [];
+
+    private Task<T> RepondreFrais<T>(T valeur) => Echec is { } e ? Task.FromException<T>(e) : Task.FromResult(valeur);
+
+    public Task<DependantsFrais> PourTypeFraisAsync(Guid typeFraisId, CancellationToken ct) =>
+        RepondreFrais(UsagesTypes.GetValueOrDefault(typeFraisId, DependantsFrais.Aucun));
+
+    public Task<DependantsFrais> PourPeriodeFraisAsync(Guid periodeFraisId, CancellationToken ct) =>
+        RepondreFrais(UsagesPeriodes.GetValueOrDefault(periodeFraisId, DependantsFrais.Aucun));
+
+    public Task<IReadOnlyDictionary<Guid, DependantsFrais>> UsagesTypesFraisAsync(CancellationToken ct) =>
+        RepondreFrais<IReadOnlyDictionary<Guid, DependantsFrais>>(new Dictionary<Guid, DependantsFrais>(UsagesTypes));
+
+    public Task<IReadOnlyDictionary<Guid, DependantsFrais>> UsagesPeriodesFraisAsync(CancellationToken ct) =>
+        RepondreFrais<IReadOnlyDictionary<Guid, DependantsFrais>>(new Dictionary<Guid, DependantsFrais>(UsagesPeriodes));
 }

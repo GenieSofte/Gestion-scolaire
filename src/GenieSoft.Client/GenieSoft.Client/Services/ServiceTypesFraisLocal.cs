@@ -5,14 +5,18 @@ using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
+using Microsoft.EntityFrameworkCore;
 
 namespace GenieSoft.Client.Services;
 
 /// <summary>Implémentation locale (SQLite) d'ITypeFraisRepository (Client.Services). Vérification
 /// d'unicité et archivage ajoutés le 2026-10-06 (audit dédié à "Assigner des frais") — même
-/// raisonnement, mêmes messages que CreerTypeFraisHandler/ArchiverTypeFraisHandler côté serveur.</summary>
+/// raisonnement, mêmes messages que CreerTypeFraisHandler/ArchiverTypeFraisHandler côté serveur.
+/// Refonte du 2026-10-15 (RAPPORT.md §100, Phase 1) : droits contrôlés sur le poste, règles du Domaine, audit, renommage, restauration.</summary>
 public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
 {
     public async Task<IReadOnlyList<TypeFraisApiDto>> ObtenirTypesFraisAsync(CancellationToken ct)
@@ -24,42 +28,124 @@ public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
         return types.Select(t => new TypeFraisApiDto(t.Id, t.Nom, t.Code, t.Obligatoire, t.Recurrent, t.MontantDefaut, t.Systeme, t.EtablissementId, t.EstSupprime)).ToList();
     }
 
+    private static List<TypeFraisExistant> Actifs(IEnumerable<TypeFrais> types) =>
+        types.Where(t => !t.EstSupprime).Select(t => new TypeFraisExistant(t.Id, t.Nom, t.Systeme)).ToList();
+
+    private static async Task<TypeFrais> ObtenirDeLEtablissementAsync(LocalTypeFraisRepository repository, Guid id, Guid etablissementId, CancellationToken ct)
+    {
+        var type = await repository.ObtenirParIdAsync(id, ct);
+        if (type is null || (!type.Systeme && type.EtablissementId != etablissementId))
+            throw new DomainException("Type de frais introuvable. Actualisez la liste.");
+
+        return type;
+    }
+
+    /// <summary>Crée un type propre à l'établissement : droit <c>type_frais.creer</c>, règles du Domaine (longueur, caractères, doublon sans tenir compte
+    /// de la casse ni des accents, au plus 30 types actifs), audit dans la même sauvegarde.</summary>
     public async Task<Guid> CreerTypeFraisAsync(CreerTypeFraisApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.TypeFraisCreer, GardeDroits.MessageRefus("créer un type de frais"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalTypeFraisRepository(contexte);
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
-        var existants = await repository.ObtenirTousAsync(etablissementId, ct);
-        var nomNormalise = NormaliserNom(requete.Nom);
-        if (existants.Any(t => !t.EstSupprime && NormaliserNom(t.Nom) == nomNormalise))
-            throw new DomainException($"Un type de frais nommé « {requete.Nom.Trim()} » existe déjà.");
+        ReglesTypeFrais.Valider(requete.Nom, Actifs(await repository.ObtenirTousAsync(etablissementId, ct))).LeverSiInvalide();
 
-        var type = new TypeFrais(
-            requete.Nom, requete.Code, requete.Obligatoire, requete.Recurrent, requete.MontantDefaut,
-            systeme: false, etablissementId);
+        var nom = TexteNormalise.Nettoyer(requete.Nom);
+        var type = new TypeFrais(nom, requete.Code, requete.Obligatoire, requete.Recurrent, requete.MontantDefaut, systeme: false, etablissementId);
 
         repository.Ajouter(type);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(TypeFrais), type.Id, $"Nom={nom}", module: ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
 
         return type.Id;
     }
 
+    /// <summary>Archive un type propre à l'établissement et RETIRE, dans la même sauvegarde, ses tarifs encore actifs : un tarif ne doit jamais continuer
+    /// à s'appliquer à un type disparu des listes. Les échéanciers déjà créés ne changent pas (ils gardent leur type dans l'historique). Chaque tarif
+    /// retiré a sa ligne d'audit, montant compris.</summary>
     public async Task ArchiverTypeFraisAsync(Guid id, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.TypeFraisArchiver, GardeDroits.MessageRefus("archiver un type de frais"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalTypeFraisRepository(contexte);
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
-        var type = await repository.ObtenirParIdAsync(id, ct);
-        if (type is null || (!type.Systeme && type.EtablissementId != etablissementId))
-            throw new DomainException("Type de frais introuvable.");
+        var type = await ObtenirDeLEtablissementAsync(repository, id, etablissementId, ct);
         if (type.Systeme)
             throw new DomainException($"« {type.Nom} » est un type de frais fourni par GénieSoft et ne peut pas être archivé.");
+        if (type.EstSupprime)
+            return;
 
-        type.MarquerSupprime(SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
+        var maintenant = DateTime.UtcNow;
+        var tarifs = await contexte.GrillesTarifaires
+            .Where(g => g.EtablissementId == etablissementId && g.TypeFraisId == id && !g.EstSupprime)
+            .ToListAsync(ct);
+
+        if (tarifs.Count > 0)
+        {
+            var noms = await AuditFrais.ChargerNomsAsync(contexte, etablissementId, ct);
+            foreach (var tarif in tarifs)
+            {
+                JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Archivage, nameof(GrilleTarifaire), tarif.Id, null, AuditFrais.Tarif(tarif, noms), ModulesAudit.Frais);
+                tarif.MarquerSupprime(SessionUtilisateur.UtilisateurId, maintenant);
+            }
+        }
+
+        type.MarquerSupprime(SessionUtilisateur.UtilisateurId, maintenant);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Archivage, nameof(TypeFrais), type.Id, $"TarifsRetires={tarifs.Count}", $"Nom={type.Nom}", ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
     }
 
-    private static string NormaliserNom(string nom) => string.Join(' ', nom.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+    /// <summary>Corrige le nom d'un type propre à l'établissement. Droit exigé : <c>type_frais.creer</c> (aucune permission « modifier » n'existe encore).</summary>
+    public async Task RenommerTypeFraisAsync(Guid id, string nom, CancellationToken ct)
+    {
+        GardeDroits.Exiger(CodesPermission.TypeFraisCreer, GardeDroits.MessageRefus("renommer un type de frais"));
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalTypeFraisRepository(contexte);
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+
+        var type = await ObtenirDeLEtablissementAsync(repository, id, etablissementId, ct);
+        if (type.Systeme)
+            throw new DomainException($"« {type.Nom} » est un type de frais fourni par GénieSoft et ne peut pas être renommé.");
+        if (type.EstSupprime)
+            throw new DomainException($"« {type.Nom} » est archivé : restaurez-le avant de le renommer.");
+
+        ReglesTypeFrais.Valider(nom, Actifs(await repository.ObtenirTousAsync(etablissementId, ct)), ignorerId: id, creation: false).LeverSiInvalide();
+
+        var propre = TexteNormalise.Nettoyer(nom);
+        if (propre == type.Nom)
+            return;
+
+        var ancien = type.Nom;
+        type.Renommer(propre, DateTime.UtcNow);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(TypeFrais), type.Id, $"Nom={propre}", $"Nom={ancien}", ModulesAudit.Frais);
+        await contexte.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Annule l'archivage d'un type. Refusé si un type équivalent est actif entre-temps (deux « Scolarité » seraient un doublon) ou si le plafond
+    /// de types est atteint. Les tarifs retirés avec lui ne reviennent pas : ils se refixent dans l'onglet Tarifs.</summary>
+    public async Task RestaurerTypeFraisAsync(Guid id, CancellationToken ct)
+    {
+        GardeDroits.Exiger(CodesPermission.TypeFraisArchiver, GardeDroits.MessageRefus("restaurer un type de frais"));
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalTypeFraisRepository(contexte);
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+
+        var type = await ObtenirDeLEtablissementAsync(repository, id, etablissementId, ct);
+        if (!type.EstSupprime)
+            return;
+
+        var verdict = ReglesTypeFrais.Valider(type.Nom, Actifs(await repository.ObtenirTousAsync(etablissementId, ct)), ignorerId: id, creation: true);
+        if (!verdict.EstValide)
+            throw new DomainException($"« {type.Nom} » ne peut pas être restauré. {verdict.Erreur(ReglesTypeFrais.ChampNom)}");
+
+        type.Restaurer(DateTime.UtcNow);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Restauration, nameof(TypeFrais), type.Id, $"Nom={type.Nom}", module: ModulesAudit.Frais);
+        await contexte.SaveChangesAsync(ct);
+    }
 }

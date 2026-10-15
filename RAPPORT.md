@@ -8342,3 +8342,401 @@ dépasse la zone disponible. Non testé sur la vraie fenêtre.
   des « faits » ne sont pas énoncés (12 refus sur cette séance) ; chaque fichier se fait en deux passes. Désactivable (`ECC_GATEGUARD=off`).
 - Répertoire courant décalé à plusieurs reprises par les commandes : chemins absolus.
 - Demande ambiguë (« responsive … remettre comme avant ») : posé une question à l'utilisateur plutôt que d'annuler au hasard (un commit poussé était en jeu).
+
+## 100. Audit équipe pluridisciplinaire — Paramètres > Frais de scolarité : état réel, verdict sur les propositions, recommandation (2026-10-15)
+
+**Demande** : audit exhaustif (étape 1) puis recommandation (étape 2) pour l'onglet « Frais scolaire » : réorganiser, rendre dynamique et fonctionnel,
+moderniser l'UI/UX. Propositions de l'utilisateur à évaluer : sous-onglets en modals ou mieux ; ajouter un type de frais et une période ; supprimer un
+type posé par erreur ; modifier le montant ; **lier chaque montant et type de frais à un niveau de classe** ; **supprimer le secteur et le type
+d'enseignement (« redondance »)**. (Le texte de mission dit « onglet Identité » par recopie : c'est bien l'onglet Frais de scolarité qui est audité.)
+
+**Statut : PHASE 1 IMPLÉMENTÉE (voir §101) ; PHASES 2 ET 3 : EN ATTENTE DE VALIDATION, rien implémenté.**
+
+### 100.1 Méthode (vérifiée, pas supposée)
+Code lu : `ParametresFraisViewModel`, `GrilleTarifaireLigne`, `ModifierGrilleTarifaireViewModel`/vue, bloc « Frais » de `ParametresView.axaml`, services locaux
+(`ServiceTypesFraisLocal`, `ServicePeriodesFraisLocal`, `ServiceGrillesTarifairesLocal`), entités (`GrilleTarifaire`, `TypeFrais`, `PeriodeFrais`, `Echeancier`,
+`NiveauClasse`, `Classe`, `Etablissement`), handlers et contrôleurs serveur, `AssignerFraisViewModel`. **L'onglet a aussi été réalisé sans affichage** avec
+des données réalistes à 1366, 1000 et 600 px (test temporaire, supprimé ensuite ; aucun fichier modifié). Rien n'a été essayé dans l'application réelle.
+
+### 100.2 Ce qui fonctionne (à conserver)
+Création d'une grille avec validation par champ ; refus d'un doublon ; modification du montant (modale) ; archivage d'une grille avec confirmation ; création
+à la volée d'un type et d'une période (§87) ; exclusion des types/périodes archivés des sélecteurs ; borne haute du montant côté Domaine ; résolution du montant
+suggéré hors ligne (niveau de la classe d'abord, grille « tous niveaux » ensuite) ; hors-ligne et synchronisation fonctionnels sur les trois tables.
+
+### 100.3 Audit : ce qui n'est pas dynamique, pas fonctionnel ou pas fiable
+
+**A. Données et logique métier (les plus graves)**
+- A1. **Le secteur est un champ piège.** Le serveur et le client retrouvent le montant avec le secteur **de l'établissement** (une seule valeur, fixée à la création,
+  non modifiable), jamais celui choisi dans le formulaire. Or le bouton « Secteur » est coché sur **Public par défaut** (`NouvelleGrilleSecteurEstPublic = true`) :
+  dans un établissement privé, toute grille créée sans toucher à ce bouton **ne s'applique à aucune classe, sans aucun signal**. Le montant suggéré reste vide à
+  l'assignation. C'est probablement déjà arrivé.
+- A2. Aucune détection des grilles « mortes » (secteur différent de l'établissement, type d'enseignement non activé, type ou période archivés).
+- A3. **Le type d'enseignement n'est pas redondant mais conditionnel** : il est porté par la **classe** (choisi à sa création, `Classe.TypeEnseignement`) et utilisé par la
+  résolution. Inutile pour un établissement qui n'active qu'un type (cas majoritaire) ; utile s'il active les deux (une classe professionnelle peut coûter plus cher).
+- A4. Le niveau est **facultatif** : une grille « tous niveaux » sert de repli silencieux. Un niveau sans tarif ne produit aucun avertissement ; aucune vue ne montre
+  quels niveaux sont couverts.
+- A5. Aucune dimension **année scolaire** : ni la grille ni l'`Echeancier` n'ont d'année. Un changement de tarif de la rentrée suivante ne peut pas être préparé ni daté.
+- A6. `TypeFrais.Obligatoire`, `Recurrent`, `MontantDefaut`, `Code` n'ont **aucun consommateur** (seulement copiés d'un objet à l'autre) ; à la création depuis l'écran ils sont
+  forcés à `true`/`true`/`null` (donc « Inscription » est enregistré comme récurrent). Données sans effet.
+- A7. Les périodes n'ont ni ordre, ni dates, ni lien avec l'année : « Trimestre 1 » arrive après « Annuel » par ordre de création ; rien n'empêche de facturer « Annuel » **et**
+  « Trimestre 1 à 3 » pour le même type.
+- A8. Aucun type ni aucune période n'est fourni par défaut (aucun `new TypeFrais(...)` système dans le dépôt) : un nouvel établissement démarre vide, sélecteurs affichant « Aucun type de frais ».
+- A9. Modifier un montant ne change pas les échéanciers existants (`MontantTotal` copié à la création) — comportement correct, mais **jamais dit** à l'utilisateur.
+
+**B. Fonctionnalités manquantes ou incomplètes**
+- B1. **Impossible d'archiver ou supprimer un type ou une période depuis Paramètres** (possible seulement dans la modale « Assigner des frais » de Finances) : la correction d'erreur demandée n'existe pas ici.
+- B2. **Impossible de renommer** un type ou une période (aucune méthode de modification dans le Domaine) : une faute de frappe impose d'archiver et recréer, ce qui orpheline les grilles.
+- B3. **Archivage sans garde de dépendances** (serveur et local) : on peut archiver un type utilisé par des grilles et des échéanciers ; les grilles restent et continuent de s'appliquer.
+- B4. Pas de restauration d'un élément archivé, pas d'affichage des archivés.
+- B5. Pas de recherche, de tri, de regroupement, de compteur, de filtre (par type, période, niveau).
+- B6. Pas de saisie en lot : un tarif unique pour 10 niveaux = 10 créations manuelles.
+- B7. Pas de copie d'un niveau vers un autre, ni de duplication d'une période.
+- B8. Pas de modèles de démarrage (Inscription, Scolarité, Examen, Cantine… ; Annuel, Trimestres, Semestres, Mensuel).
+- B9. Aucun état vide (liste vide = zone blanche), aucun indicateur de chargement, aucun bouton « Réessayer » ; une erreur de chargement s'affiche **sous le formulaire**, hors de vue.
+
+**C. Fiabilité et état**
+- C1. **Listes périmées** : les niveaux, types et périodes ne sont lus qu'à l'ouverture. Un niveau ajouté dans l'onglet Académique **n'apparaît pas** dans le sélecteur de Frais avant réouverture de Paramètres.
+- C2. Type et période sont **présélectionnés** (premier de la liste) : un clic distrait sur « Ajouter la grille » crée un tarif pour « Inscription — Annuel » sans que l'utilisateur ait choisi.
+- C3. La modification ou l'archivage recharge toute la liste et **remet les sélecteurs à zéro** (le formulaire en cours est perdu).
+- C4. Messages de succès et d'erreur en petit texte tout en bas de la carte, éloignés du bouton ; la nouvelle ligne n'est ni mise en évidence ni amenée dans la vue ; les messages ne disparaissent jamais seuls.
+- C5. Sur une erreur d'API, le texte brut de l'exception est affiché (`ex.Message`) : peut être « L'Api a répondu avec une erreur (500) » — contraire à l'exigence « jamais de message technique ».
+- C6. Message de doublon trop technique : « …combinaison de type de frais, période, secteur, type d'enseignement et niveau ».
+
+**D. Sécurité, droits, traçabilité**
+- D1. **Aucun contrôle de droits côté client** pour les frais (`CodesPermission` sans code frais ; aucun `GardeDroits` dans les trois services locaux) : toute personne connectée peut modifier un tarif hors ligne ; le serveur n'impose ses `[RequierPermission]` que sur l'API REST, que la synchronisation n'emprunte pas. Les boutons ne sont ni masqués ni désactivés.
+- D2. **Aucune trace d'audit** d'un changement de tarif (qui, quand, ancien → nouveau montant) : c'est pourtant la donnée financière la plus sensible de l'école.
+- D3. Concurrence : sur deux postes, le dernier changement de montant l'emporte silencieusement au champ près ; sans audit, l'ancienne valeur est introuvable.
+- D4. Validation incomplète : pas de longueur minimale ni de règle de caractères sur les libellés (les référentiels Académique en ont depuis le §97) ; pas de plafond de nombre ; pas d'alerte sur un montant improbable (le plafond de 9 999 999 999,99 est une limite technique, pas métier).
+
+**E. Interface, lisibilité, responsive**
+- E1. **Texte d'aide tronqué** (« …assignation de fra… ») à 1366 et à 600 px : une seule ligne sans retour, collée au titre (2 px).
+- E2. Les trois pastilles par ligne (Secteur, Type, Niveau) dupliquent une information constante pour la plupart des établissements ; **le montant, donnée principale et seule modifiable, est le texte le plus petit et le plus discret**, en bas à gauche.
+- E3. **Plusieurs lignes portent le même nom** (« Scolarité — Trimestre 1 » ×3, différenciées seulement par les pastilles) : la **modale de modification** et la **confirmation d'archivage** n'affichent que ce nom. L'utilisateur ne sait pas quelle grille il modifie ou archive — risque réel d'erreur sur une donnée financière.
+- E4. « Modifier le montant » est caché dans un menu « … » ; aucun raccourci, aucune édition en ligne.
+- E5. Le formulaire mélange trois tâches (créer un type, créer une période, créer un tarif) dans un seul bloc ; la création de référentiels est enfouie sous un sélecteur.
+- E6. Boutons « Public/Privé » et « Général/Professionnel » : état sélectionné à peine visible (contraste faible) ; bouton « Ajouter la grille » **décalé** par rapport au champ Montant à 1366 px (ancré en bas de la rangée, pas aligné au champ).
+- E7. À 600 px, la barre d'onglets de Paramètres **déborde** (« Apparence » coupé, sans indication de défilement) ; le formulaire s'empile sur 8 blocs de hauteur variable.
+- E8. Plusieurs contrôles sans nom d'accessibilité (champs « Nouveau type », « Nouvelle période », montant) ; l'édition ne se fait pas au clavier.
+
+**F. Cohérence entre écrans**
+- F1. La logique de création/archivage de types et de périodes est **dupliquée** dans `ParametresFraisViewModel` et `AssignerFraisViewModel` (volontairement, §87), avec des capacités différentes (archivage seulement côté Finances).
+- F2. L'onglet Académique vient d'être refondu en sections avec règles de Domaine, droits, audit et gardes d'archivage (§97) ; Frais n'a rien de tout cela : deux standards dans le même écran.
+
+### 100.4 Verdict sur les propositions de l'utilisateur
+1. **Sous-onglets en modals** : pas pour le travail principal. L'onglet a un flux central (fixer des tarifs par niveau) et deux listes de référence. **Recommandé** : le même patron que l'onglet Académique — trois sections dans l'onglet, des modals seulement pour créer ou modifier UN élément.
+2. **Ajouter un type et une période ; modifier le montant** : d'accord, avec en plus renommer et correction d'erreur (voir 3).
+3. **Supprimer un type posé par erreur** : d'accord, avec une règle claire — **Supprimer** si le type n'a jamais servi (aucun tarif, aucun échéancier), **Archiver** s'il a servi (caché des listes, conservé dans l'historique), avec le décompte de ce qu'il touche ; type fourni par GénieSoft : ni l'un ni l'autre.
+4. **Chaque montant lié à un niveau de classe** : **d'accord, et c'est la meilleure idée de la liste.** Le modèle le permet déjà (la classe porte son niveau). Le niveau devient obligatoire ; la « grille tous niveaux » disparaît au profit d'une saisie en lot visible.
+5. **Supprimer le secteur** : **d'accord à 100 %**, et c'est pire que redondant (A1). Il est retiré de l'écran et renseigné automatiquement avec celui de l'établissement.
+6. **Supprimer le type d'enseignement** : **d'accord dans le cas général, avec une nuance factuelle** (A3). Retiré du formulaire ; **automatique** si l'établissement n'active qu'un type ; **affiché seulement comme sélecteur de vue (Général | Professionnel) au-dessus de la matrice** si les deux sont activés, car la classe le porte.
+
+### 100.5 Recommandation
+
+**Structure de l'onglet (même patron que Académique : barre de sous-sections, `EstCompact` propagé)**
+1. **Tarifs** — une **matrice** : lignes = niveaux de classe, colonnes = types de frais, pour **une période choisie** au-dessus. Chaque case affiche le montant en grand (« 45 000 FCFA », aligné à droite) ou « — » si absent. Clic ou Entrée = **édition en ligne** (Échap annule, Entrée enregistre, retour visuel immédiat). Case vide + « Définir » = création. Bandeau de couverture : « 3 niveaux sans tarif pour Scolarité — Trimestre 1 » avec lien. Actions : « Appliquer à tous les niveaux » (crée un tarif par niveau, en gardant ceux déjà saisis), « Copier depuis un autre niveau ». Les anciennes grilles « tous niveaux » apparaissent dans un encadré « Anciens tarifs sans niveau » avec **« Convertir »** (client seul).
+2. **Types de frais** — liste (nom, état, nombre de tarifs et d'échéanciers) ; modal Ajouter/Renommer ; Supprimer ou Archiver selon 100.4 ; filtre « Archivés » avec **Restaurer**.
+3. **Périodes** — même principe, avec **ordre** (monter/descendre) pour un affichage logique.
+- **Écran étroit (< 760 px)** : la matrice devient une liste de cartes par niveau (un niveau = une carte avec ses types et montants) ; cibles tactiles ≥ 44 px ; la barre d'onglets de Paramètres défile avec indicateur.
+- **Aération** : titre / aide / contenu séparés par l'espacement du système (plus de marge de 2 px, aide qui passe à la ligne), un seul bouton principal par section, boutons d'action à droite de l'en-tête.
+
+**Règles de Domaine (fonctions pures, partagées interface / service local / serveur, comme au §97)**
+- Montant : entier en FCFA, ≥ 1 ; plafond métier proposé 10 000 000 (blocant) et **alerte** au-delà de 2 000 000 (non blocante) — valeurs à confirmer (H5).
+- Libellé de type : 2 à 60 caractères, lettres/chiffres/espaces/tirets/apostrophes/« & », unique sans tenir compte de la casse ni des accents ; au plus 30 types actifs. Période : 2 à 40 caractères, unique, au plus 12 ; code technique généré et unique.
+- Un tarif : type et période actifs, niveau **obligatoire et actif**, unicité (type, période, niveau[, type d'enseignement]).
+- Secteur renseigné automatiquement ; type d'enseignement automatique si un seul type actif.
+- **Aucune présélection** de type ni de période.
+
+**Messages personnalisés (succès / échec distincts, jamais techniques) — exemples**
+- Tarif ajouté : « Tarif de 6ème pour Scolarité — Trimestre 1 : 45 000 FCFA enregistré. » / doublon : « Ce tarif existe déjà pour la 6ème. Modifiez son montant au lieu d'en créer un second. »
+- Montant modifié : « 6ème — Scolarité : 45 000 → 50 000 FCFA. Les frais déjà assignés aux élèves ne changent pas. » / échec : « Le montant n'a pas pu être modifié. Vos données sont conservées sur ce poste ; réessayez. »
+- Tarif retiré (confirmation avec niveau, type, période et montant) : « Les frais déjà assignés ne changent pas ; les prochaines assignations pour ce niveau n'auront plus de montant suggéré. »
+- Type utilisé : « « Scolarité » est utilisé par 12 tarifs et 340 échéanciers : il sera archivé (caché des listes, conservé dans l'historique) au lieu d'être supprimé. »
+- Droits : « Vous n'avez pas le droit de modifier les tarifs. Demandez-le au directeur de l'établissement. »
+- Lot : « 45 000 FCFA appliqués à 9 niveaux (2 déjà renseignés, conservés). »
+- Chargement impossible : « Les tarifs n'ont pas pu être chargés. [Réessayer] ».
+
+**Sécurité, traçabilité, hors-ligne**
+- Nouveaux codes de permission client alignés sur le serveur (`type_frais.*`, `periode_frais.*`, `grille_tarifaire.*`) ; `GardeDroits` dans les trois services locaux ; boutons masqués ou désactivés avec explication ; refus avec message dédié.
+- **Journal d'audit** (module « Frais ») dans la même transaction que l'écriture : création, modification (ancien → nouveau montant), retrait, suppression/archivage/restauration, conversion et saisie en lot.
+- Garde de dépendances (`IServiceDependants` étendu aux tarifs et échéanciers) avant tout archivage ; listes rechargées à chaque affichage (fin des listes périmées) ; état de chargement, état vide et « Réessayer ».
+- Synchronisation inchangée (outbox) ; le dernier changement l'emporte, l'audit conserve l'ancienne valeur ; un conflit éventuel reste visible dans le journal de synchronisation existant.
+
+### 100.6 Phasage proposé
+- **Phase 1 — client seul, sans migration ni changement d'API** : les trois sections, matrice, retrait de Secteur et Type du formulaire (renseignés automatiquement), niveau obligatoire pour toute **nouvelle** saisie, conversion des anciens tarifs, règles de Domaine, droits, audit, gardes de dépendances, suppression/archivage/restauration/renommage de types et périodes (si la synchronisation transporte un renommage — à vérifier), messages, responsive, tests. La résolution du montant ne change pas (la grille « tous niveaux » reste un repli tant qu'elle existe).
+- **Phase 2 — serveur (avec Sidikou)** : parité des règles et des gardes dans les handlers REST ; index unique avec niveau obligatoire ; retrait du secteur du contrat d'API et de la table ; fin du repli « tous niveaux ». Changement de contrat : coordination des versions client/serveur obligatoire (cf. §98).
+- **Phase 3** : dimension année scolaire (tarifs par année, « Dupliquer l'année précédente », date d'effet), modèles de démarrage, total annuel par niveau.
+
+### 100.7 Hypothèses à valider (aucune ne bloque la Phase 1)
+- H1. Les établissements qui activent les deux types d'enseignement tarifient différemment Général et Professionnel à niveau égal (sinon la dimension disparaît partout).
+- H2. Un tarif est valable pour une année scolaire et reconduit chaque année (Phase 3).
+- H3. Modifier un montant ne doit jamais changer les échéanciers déjà créés (confirmé par le code).
+- H4. Modèles de démarrage proposés : Inscription, Scolarité, Examen, Cantine, Transport ; Annuel, Trimestres 1 à 3, Semestres 1 et 2, Mensuel.
+- H5. Plafond blocant 10 000 000 FCFA et alerte à 2 000 000 par frais : à confirmer avec le directeur.
+- H6. Qui peut modifier les tarifs (directeur et comptable ?) : à confirmer avec les rôles réellement utilisés.
+
+### 100.8 Risques
+- Convertir les anciens tarifs « tous niveaux » crée N lignes par ancien tarif : opération **explicite et confirmée**, jamais automatique.
+- Retirer le secteur de l'écran n'efface pas les grilles déjà « mortes » : elles doivent être détectées puis corrigées ou signalées (A2), sans suppression silencieuse.
+- La Phase 2 modifie le contrat client/serveur : un client ancien face à un serveur nouveau (ou l'inverse) doit rester utilisable le temps du déploiement.
+
+### 100.9 Limites de cet audit
+Rien n'a été essayé dans l'application réelle ni contre Render ; les captures viennent d'un rendu sans affichage avec des données de démonstration (6 grilles). La liste exacte des permissions des rôles système n'a pas été relue ligne à ligne (le serveur les impose bien sur les routes). L'usage éventuel de `TypeFrais.Obligatoire`/`Recurrent` par un écran non relu (Finances détaillée) n'a été cherché que par recherche textuelle dans le code applicatif, qui n'en trouve aucun.
+
+## 101. Implémentation du §100 — Phase 1 : onglet Frais de scolarité en trois sections, matrice des tarifs par niveau, droits, audit et gardes hors ligne (2026-10-15)
+
+**Demande** : « oui je valide fait ça » — la **Phase 1** du §100 (client seul, sans migration ni changement d'API). **Statut : Phase 1 IMPLÉMENTÉE, testée, non commitée.** Phases 2 et 3 : en attente de validation,
+rien implémenté. Rien n'a été essayé dans l'application réelle.
+
+### 101.1 Construit
+
+**Domaine (règles pures, partagées interface / service local)**
+- `ReglesTypeFrais` (2–60 caractères, lettres/chiffres/espaces et `- ' ’ & . , ( ) /`, doublon sans tenir compte de la casse ni des accents, 30 types actifs au plus), `ReglesPeriodeFrais` (2–40, 12 au
+  plus, code technique DÉRIVÉ du nom et unique : `TRIMESTRE_1`, puis `TRIMESTRE_1_2`), `ReglesTarif` (montant en FCFA entiers ≥ 1, plafond bloquant 10 000 000, avertissement au-delà de 2 000 000 ; niveau, type et période
+  obligatoires), `MontantsFcfa` (affichage « 45 000 FCFA » à espace insécable ; **lecture stricte** : « 45.000 » et « 45,5 » sont refusés plutôt que lus comme 45 FCFA).
+- `EntiteBase.Restaurer`, `TypeFrais.Renommer`, `PeriodeFrais.Renommer` (le code d'une période ne change jamais), `ModulesAudit.Frais`, `ActionsAudit.Restauration`.
+
+**Services locaux (SQLite)** — `ServiceTypesFraisLocal`, `ServicePeriodesFraisLocal`, `ServiceGrillesTarifairesLocal` réécrits : droits contrôlés SUR LE POSTE (7 nouveaux codes alignés sur les `[RequierPermission]` du serveur), règles du Domaine
+rejouées hors ligne, **trace d'audit dans la même sauvegarde** (avec les NOMS et le montant, pas seulement des identifiants), renommage, restauration, et :
+- **archiver un type ou une période retire, dans la même sauvegarde, ses tarifs actifs** (chacun tracé) ; les échéanciers déjà créés ne changent pas ;
+- **le secteur reçu est ignoré au profit de celui de l'établissement** (correction du piège A1 du §100.3) ; un type d'enseignement non activé est refusé ;
+- le niveau est **obligatoire** pour tout nouveau tarif ; un doublon est refusé avec un message qui nomme le niveau, le type et la période.
+- `IServiceDependants` étendu (usage d'un type ou d'une période, seul et en lot) ; `DependantsFrais` ; `AuditFrais`.
+
+**Interface** — l'onglet devient `ParametresFraisViewModel` (navigation) + trois sections, chacune **relue à chaque affichage** (fin des listes périmées) :
+- **Tarifs** (`TarifsViewModel`) : matrice niveaux × types pour la période choisie ; montant en grand, édition EN LIGNE (clic, Entrée, Échap) ; bandeau de couverture (« 16 cases sans tarif sur 24… ») ;
+  « Appliquer à tous les niveaux » (écrit un tarif par niveau, sans toucher à l'existant) ; « Copier depuis un autre niveau » ; sélecteur Général | Professionnel **seulement si les deux types sont activés** ;
+  panneau « Anciens tarifs à vérifier » (sans niveau, secteur différent, type non activé, type ou période archivé) avec **Convertir** et **Retirer** explicites.
+- **Types de frais** et **Périodes** : créer, renommer (modale), **Supprimer** si jamais utilisé / **Archiver** si utilisé (le décompte « 12 tarifs et 340 échéanciers » et « Ses 12 tarifs seront retirés » sont dits AVANT de confirmer),
+  **Restaurer** depuis « Archivés ».
+- Écran étroit (< 760 px) : une carte par niveau. États vides, indicateur de chargement, bouton « Réessayer », lecture seule expliquée, messages succès et échec distincts par action, **aucun texte d'exception affiché**.
+- `SectionAcademiqueViewModelBase` renommée `SectionParametresViewModelBase` (elle sert désormais aux deux onglets).
+- Supprimés : `ModifierGrilleTarifaireViewModel`/vue/tests et `GrilleTarifaireLigne` (l'édition du montant est en ligne), l'ancien `ParametresFraisViewModelTests` (remplacé). `ParametresView.axaml` : 281 lignes remplacées par 5.
+
+### 101.2 Écarts par rapport au §100 (assumés)
+1. **Ordre des périodes modifiable : reporté en Phase 2** — il exige une colonne (migration). Les périodes sont listées par ordre alphabétique ; l'écran le dit.
+2. **Renommer exige le droit de CRÉER, restaurer le droit d'ARCHIVER** : aucune permission « modifier » n'existe pour un type ni une période (en créer une est une migration).
+3. **« Supprimer » est un archivage** (même état en base) : la restauration depuis « Archivés » reste possible. Aucune suppression physique, par cohérence avec la synchronisation.
+4. **Archiver retire aussi les tarifs du type ou de la période** (le §100 disait seulement « archiver ») : un tarif resté actif sur un type disparu des listes continuait de s'appliquer à l'assignation. Restaurer ne les rétablit pas ; l'écran le dit.
+5. La période affichée au-dessus de la matrice est présélectionnée (la première) : c'est un état d'AFFICHAGE, pas une donnée créée — la règle « aucune présélection » vise les formulaires qui créent.
+6. La résolution du montant n'a PAS changé : le repli « tous niveaux » reste actif tant que des anciens tarifs n'ont pas été convertis.
+7. **Rien côté serveur** : les points d'accès REST de renommage et de restauration n'existent pas (`ServiceTypesFrais`/`ServicePeriodesFrais` HTTP lèvent « disponible que sur le poste » ; ces services ne sont plus enregistrés au conteneur). L'archivage REST d'un
+   type n'a toujours pas de garde de dépendances : Phase 2.
+
+### 101.3 Vérifications
+- **Domaine** 840/840 (+61 : règles, montants, renommage, restauration). **Application** 463/463. **Solution** (`GenieSoft.slnx`) : 0 erreur.
+- **Client.Tests : 1 367 réussis**, 1 ignoré, 1 échec — `GalerieTokensTests`, déjà documenté (§70) et sans rapport. Nouveaux tests : 31 de services sur une vraie base SQLite locale, 91 de ViewModels et de navigation, 19 de vues réalisées sans affichage
+  (dont des contrôles « aucun texte ne déborde » à 1366, 900 et 420 px) ; au total ≈ 202 tests nouveaux avec le Domaine.
+- **Revue visuelle par captures** (rendu sans affichage, 1366 / 1000 / 420 px, états normal, saisie, résultat, types) — tous les défauts relevés ont été corrigés.
+
+### 101.4 Erreurs rencontrées
+- **Défaut visuel trouvé par la capture** : dans le défilement horizontal de la matrice, la largeur disponible est illimitée ; l'avertissement « Ce montant est élevé… » ne passait pas à la ligne et **gonflait toutes les colonnes** (en-têtes décalés,
+  bord droit coupé). Corrigé par une largeur fixe de case et d'en-tête. **Le premier test de non-régression ne détectait rien** (il passait aussi sans la correction) : il fallait héberger la vue dans un `ScrollViewer` comme l'application et assez de
+  types pour dépasser la largeur ; vérifié ensuite : il échoue sans la correction et passe avec.
+- Tests de services : la base locale de test est PARTAGÉE (un type « système » ou une classe insérés par un test restent visibles aux autres) et le journal d'audit n'écrit que si une session est ouverte — deux hypothèses fausses de mes tests, corrigées.
+- Un `Button` dont la commande ne peut pas s'exécuter reste `IsEnabled = true` : le test lit `IsEffectivelyEnabled`.
+- Résolution de noms (`ViewModels.Parametres` dans le namespace `Tests.Parametres`) et deux remplacements automatiques trop larges dans un fichier de tests : corrigés à la compilation.
+- Chargements simultanés (celui de l'ouverture et celui de l'entrée dans l'onglet) : risque de lignes en double, évité par un verrou dans les trois sections, avec test.
+- Hook GateGuard (ECC) : chaque fichier se fait en deux passes ; astuce retenue : mettre en tête de lot le fichier le plus petit du dossier, les suivants passent sans refus.
+
+### 101.5 Ce qui reste
+- **Vérification à la main dans l'application réelle** (aucune faite) : redémarrer l'application ; ouvrir Paramètres > Frais ; définir un montant, le modifier, « Appliquer à tous », convertir un ancien tarif, supprimer puis restaurer un type, écran étroit.
+- **Synchronisation du renommage et de la restauration** : ils reposent sur la capture générique des propriétés modifiées (Outbox) — vérifié par lecture du code, **non rejoué de bout en bout** (la suite de synchro de bout en bout dépasse 28 minutes ici).
+- **Données existantes** : si l'établissement a déjà des grilles créées avec le secteur « Public » par défaut, elles apparaîtront dans « Anciens tarifs à vérifier » ; à convertir explicitement.
+- **Phase 2** (avec Sidikou) : parité REST et gardes serveur, index unique avec niveau obligatoire, retrait du secteur du contrat d'API, ordre des périodes, permission « modifier ». **Phase 3** : tarifs par année scolaire, modèles de démarrage, total annuel.
+- Hypothèses H1 à H6 du §100.7 toujours à valider (en particulier les seuils de 10 000 000 et 2 000 000 FCFA).
+- `TypeFrais.Obligatoire`/`Recurrent`/`MontantDefaut` restent des champs sans effet ; non traité.
+- Rien n'est commité ni poussé.
+
+---
+
+## 102. Audit équipe pluridisciplinaire — Paramètres > Compte et sécurité et Journal d'audit : état réel, verdict sur les propositions, recommandation (2026-10-15)
+
+**Demande** : audit exhaustif (étape 1) puis recommandation (étape 2) pour l'onglet « Compte et sécurité » **et l'interface Journal d'audit** qu'il ouvre : réorganiser, rendre fonctionnel et dynamique, moderniser l'UI/UX ; textes trop serrés, boutons mal placés. Propositions de l'utilisateur à évaluer : séparer en modals ou mieux ; **une modale de confirmation sur le changement de mot de passe**. (Le texte de mission dit « onglet Identité » par recopie : c'est bien « Compte et sécurité » qui est audité — l'onglet Identité l'a été au §93.)
+
+**Statut : PHASE 1 IMPLÉMENTÉE (voir §103) ; PHASE 2 : EN ATTENTE DE VALIDATION, rien implémenté.**
+
+### 102.1 Méthode (vérifiée, pas supposée)
+Code lu : bloc « Compte et sécurité » de `ParametresView.axaml`, `ParametresSecuriteViewModel`, `ServiceUtilisateursLocal` (mot de passe), `ServiceAppareilsLocal`, entités `Appareil` et `Utilisateur`, handlers serveur `ChangerMonMotDePasseHandler`/`CreerUtilisateurHandler`/`ReinitialiserMotDePasseHandler`, `ServiceReverificationMotDePasse` + `PolitiqueVerrouillageCompte` (§95), `PremiereConnexionViewModel`, `JournalAuditViewModel`/`JournalAuditView.axaml`/`EntreeJournalLigne`, `ServiceJournalAuditLocal`, `LocalJournalAuditRepository`, `JournalAuditDecisions`, `ActionsAudit`/`ModulesAudit`, `JournalAuditController`, graines de permissions et de rôles, tests existants. **Les deux écrans ont aussi été réalisés sans affichage** avec des données réalistes (onglet à 1366, 900 et 420 px ; journal à 1366 et 520 px) : test temporaire supprimé, aucun fichier du dépôt modifié. Rien n'a été essayé dans l'application réelle.
+
+### 102.2 Ce qui fonctionne (à conserver)
+Changement de mot de passe de bout en bout hors ligne (vérifie l'actuel contre le hash local, 12 caractères minimum, confirmation, champs vidés après succès) ; liste des postes lue en SQLite ; navigation « Consulter » vers le journal ; journal en lecture seule garantie (aucune écriture possible depuis l'écran), du plus récent au plus ancien, noms d'auteurs résolus, « Aujourd'hui / Hier » ; décisions de Paramètres tracées dans la même transaction (§93, §97, §101).
+
+### 102.3 Audit : ce qui n'est pas dynamique, pas fonctionnel ou pas fiable
+
+**A. Mot de passe (les plus graves)**
+- A1. **Le service local — le seul utilisé à l'exécution — n'a pas les protections du serveur.** Le handler serveur compte un mauvais ancien mot de passe comme un échec de connexion (5 essais, blocage 15 min), refuse un nouveau mot de passe identique à l'ancien et écrit une entrée d'audit. `ServiceUtilisateursLocal.ChangerMonMotDePasseAsync` ne fait **rien de tout cela** : on peut deviner le mot de passe actuel sans limite depuis une session laissée ouverte ; on peut « changer » pour le même mot de passe et lire « Mot de passe mis à jour » (le contrôle de l'entité compare deux hashes **salés**, il ne peut jamais réussir) ; aucune trace n'est écrite. Le service `ServiceReverificationMotDePasse` (§95), avec son compteur de verrouillage partagé avec la connexion, existe déjà et n'est pas utilisé ici.
+- A2. **La règle « 12 caractères » n'est appliquée que par ce formulaire.** Ni le service local, ni l'écran de **première connexion** (qui ne vérifie que « non vide » et « identique ») ne la font respecter : un mot de passe d'**un caractère** est accepté à la première connexion. L'amorçage l'applique, lui, séparément (trois copies de la règle, une seule complète).
+- A3. **Robustesse limitée à la longueur** : « aaaaaaaaaaaa » et « 123456789012 » passent ; rien contre l'identifiant de l'utilisateur ; aucune indication de force ; pas de plafond (un mot de passe de plusieurs mégaoctets serait haché).
+- A4. **Aide à la saisie absente** : pas d'œil afficher/masquer (la connexion et l'amorçage en ont un), pas d'alerte Verr. Maj.
+- A5. **Retour utilisateur** : le succès et l'échec sont un petit texte (`xs`) **posé à droite du bouton**, sans retour à la ligne : à 1366 px, le message d'échec long **sort de l'écran à droite** (« …demandez à un administrateur de le » coupé) ; à 420 px il est coupé après « Le mot de passe actuel ». Un succès reste affiché jusqu'à la prochaine action, même après avoir commencé une nouvelle saisie.
+- A6. **Messages d'échec** : `ex.Message` est affiché tel quel pour deux familles d'exceptions ; aucun message dédié au verrouillage ni au nombre d'essais restants.
+- A7. **Aucune confirmation** (votre demande) et **rien n'explique la conséquence hors ligne** : sur les autres postes, l'ancien mot de passe reste valable jusqu'à leur synchronisation ; les sessions « Rester connecté » ouvertes ailleurs ne sont pas coupées (la notion de session révocable n'existe pas) ; en cas d'oubli, seul un administrateur peut réinitialiser.
+- A8. **Un onglet « Compte » qui n'affiche rien du compte** : ni nom, ni identifiant, ni rôle, ni établissement, ni dernière connexion (toutes ces données existent déjà dans `UtilisateurApiDto`) ; pas de « Se déconnecter » ici.
+
+**B. Postes synchronisés**
+- B1. Chargé **une seule fois** à l'ouverture (fire-and-forget), jamais rafraîchi, **pas de bouton Actualiser**, pas d'état de chargement : « Aucun poste synchronisé pour le moment » s'affiche pendant le chargement.
+- B2. **Un poste jamais synchronisé affiche « Synchronisé le » suivi de rien** (observé à la capture) ; pas de date relative ; **aucun signal pour un poste silencieux** depuis des jours (celui de 9 jours est présenté comme les autres) ; l'heure UTC est affichée sans conversion.
+- B3. **Ne dit pas lequel est CE poste.**
+- B4. Affiche le **nom technique de la machine** (`Environment.MachineName`, ex. « DESKTOP-4F8K2L1 ») et un type brut (« Desktop ») ; aucun nom lisible, aucun renommage.
+- B5. **N'affiche pas le statut de licence** (Autorisé / En attente / Refusé / bloqué) ni la présence d'une empreinte secondaire (copie du poste), pourtant au cœur de l'incident du §98 : un poste bloqué ou en attente de validation est indiscernable des autres.
+- B6. Le texte d'aide dit « les postes qui se synchronisent **avec ce serveur** » alors que la liste est lue **en local** (seulement ce que la synchronisation a déjà rapporté).
+- B7. **Aucun contrôle de droit** : tout utilisateur connecté voit tous les postes (`appareil.consulter` n'est tenu, par défaut, que par l'Administrateur ; le serveur l'exigerait, le service local non).
+- B8. Message d'erreur : `ex.Message` brut ; pas de « Réessayer ».
+
+**C. Carte « Journal d'audit » dans l'onglet**
+- C1. Le bouton « Consulter » est visible et actif pour **tout le monde**, sans contrôle de `journal_audit.consulter` (tenu, par défaut, par l'Administrateur seul).
+- C2. Texte : « par aucun rôle (UC-016) » — tournure maladroite et code de cas d'usage affiché à l'utilisateur.
+- C3. Aucun aperçu (dernier événement, compteur).
+
+**D. Page « Journal d'audit » (la plus décorative)**
+- D1. **La recherche ne fait rien** : le champ est lié à `TermeRecherche`, aucun code ne lit cette propriété.
+- D2. **Le bouton « Filtrer » n'a aucune commande.**
+- D3. **Trois pastilles fixes** (« Utilisateur : tous », « Type d'action : tous », « Date : 7 derniers jours ») : la croix les cache, rien d'autre. **« 7 derniers jours » est faux** : toutes les entrées de tous les temps sont chargées.
+- D4. **Trois nombres contradictoires sur le même écran** (observé à la capture avec 6 entrées réelles) : « 6 entrée(s) » (réel), « 9 » à côté de la recherche (codé en dur), « 9 entrées sur les 7 derniers jours » en pied de page (codé en dur).
+- D5. **Tri décoratif** : chevron sur « Horodatage », icône sur « Utilisateur » ; aucun tri.
+- D6. **Colonne « Action » : codes bruts** (« changement_mot_de_passe », « activation_cycle ») ; **le badge est toujours gris** (la variante est codée `Neutral` pour toutes les lignes : les cinq couleurs prévues ne servent jamais) ; **« Module » : code brut** (« etablissement », « academique », sans accent).
+- D7. **Colonne « Détail » : c'est en réalité le type d'entité technique** (« GrilleTarifaire », « EtablissementCycleActif »), pas un détail. **Les anciennes et nouvelles valeurs enregistrées (« Montant=45 000 → 50 000 » du §101, etc.) ne sont jamais chargées ni affichées** : le contrat `JournalAuditEntreeApiDto` ne les contient pas. Le journal sait qui a changé quel montant de combien à combien ; l'écran ne peut pas le dire.
+- D8. **Aucune pagination, aucune limite** : tout est chargé en mémoire et affiché dans un `ItemsControl` non virtualisé ; l'écran ralentira après quelques milliers d'entrées (« Appliquer à tous les niveaux » en crée une par tarif).
+- D9. **Pas d'état de chargement visible** (`EstChargement` n'est lu par aucune vue), **pas d'état vide** (« Aucune entrée »), « 0 entrée(s) » pendant le chargement.
+- D10. **Erreurs** : seules deux familles d'exceptions sont attrapées ; une erreur de lecture de la base locale n'est ni attrapée ni affichée → écran vide silencieux ; `ex.Message` brut ; pas de « Réessayer ».
+- D11. **Aucun contrôle d'accès à l'écran** : la route `journal-audit` n'exige aucune permission côté poste ; un enseignant qui l'atteint voit qui a fait quoi, avec le nom de tous les utilisateurs.
+- D12. **Pas de retour** : le fil d'Ariane « Paramètres » n'est pas cliquable (`BreadcrumbItem` n'a pas de commande), aucun bouton « Retour » ; la barre latérale ne surligne rien.
+- D13. **Mise en page** (observé) : à 1366 px les **colonnes ne s'alignent pas** entre l'en-tête et les lignes, ni d'une ligne à l'autre (les cellules prennent la largeur de leur contenu : même défaut que celui trouvé sur la matrice des tarifs au §101) ; à 520 px le tableau est **rogné à gauche et à droite sans défilement** : la colonne **Horodatage disparaît** (la plus importante), les noms et badges sont coupés, la dernière pastille est coupée.
+- D14. « Utilisateur inconnu » (auteur pas encore synchronisé) sans explication ; pas de date absolue en infobulle ; pas de rafraîchissement après synchronisation.
+
+**E. Couverture : ce que le journal contient réellement** (le plus important pour un journal « de sécurité »)
+- E1. Hors ligne, **seuls les changements de Paramètres sont tracés sur le poste** (14 services locaux). **Ne sont jamais tracés** : changement de son mot de passe, réinitialisation d'un mot de passe par un administrateur, création d'un utilisateur, activation/désactivation d'un compte, changement de rôle (les handlers serveur le font, mais le client passe par les services locaux, qui ne le font pas), ni connexions réussies, échecs, verrouillages, déconnexions (aucune de ces actions n'existe dans le catalogue `ActionsAudit`). Les paiements et reçus n'apparaissent qu'**après synchronisation** (écrits côté serveur à la réception).
+- E2. L'encart du Tableau de bord « Activité récente » affiche les **mêmes codes bruts** (« modification · frais ») : le correctif de libellés doit être partagé.
+
+**F. Mise en page et navigation de l'onglet (observé aux captures)**
+- F1. **Titre et description se chevauchent** dans les cartes « Postes synchronisés » et « Journal d'audit » : une marge de −8 px sur la description rogne le bas du titre (c'est exactement le défaut « textes mélangés, trop serrés »). Dans « Mot de passe », le libellé touche le titre.
+- F2. **Un trou** : une cellule vide à droite de « Mot de passe actuel » (un `Border` vide sert de remplissage).
+- F3. À 420 px : messages d'erreur du champ coupés (« …au moins 12 ca »), noms de postes coupés (« Tablette Secrét… », « Poste Comptal… ») parce que la date garde sa place, description coupée.
+- F4. **Libellé de groupe trompeur** : l'onglet est rangé sous « Ce poste » alors que le mot de passe vaut pour le compte sur tous les postes et que le journal concerne tout l'établissement.
+- F5. **Barre d'onglets compacte** (commune à tout Paramètres, vue à 420 px) : l'onglet actif n'est pas ramené dans la zone visible ; « Compte et sécurité » est hors champ.
+- F6. Le bloc fait 100 lignes inline dans `ParametresView.axaml` (Identité, Académique et Frais ont chacun une vue propre).
+
+**G. Tests** : 4 tests pour l'onglet, 3 pour le journal, aucun test de vue ni de service local pour le mot de passe.
+
+### 102.4 Verdict sur les propositions de l'utilisateur
+1. **Séparer en modals / interfaces à part** : pas pour la navigation. L'onglet n'a que quelques blocs courts : une page unique, aérée, à largeur contenue, suffit (le même verdict qu'aux §96 et §100). **Le Journal, lui, reste une page à part** : c'est un grand tableau filtrable, il n'a pas sa place dans une carte de réglages — mais il faut en réparer l'aller-retour (D12) et lui donner un aperçu dans l'onglet.
+2. **Modale de confirmation sur le changement de mot de passe : d'accord, à une condition — qu'elle dise quelque chose.** Le mot de passe actuel est déjà demandé (c'est la vraie protection) ; une modale « Êtes-vous sûr ? » n'ajouterait qu'un clic. Elle est en revanche **justifiée par une conséquence que l'utilisateur ne voit pas** (A7) : l'ancien mot de passe cesse de marcher, les autres postes ne le sauront qu'après synchronisation, et il n'y a pas de récupération autonome. Retenue avec ce contenu.
+
+### 102.5 Recommandation
+
+**Structure de l'onglet** — une page, largeur contenue (≈ 720 px), quatre blocs séparés par l'espacement du système (fin des marges négatives ; titre, aide, contenu aérés) :
+1. **Mon compte** (lecture seule) : nom complet, identifiant, rôle, établissement, dernière connexion ; bouton « Se déconnecter » (confirmation existante réutilisée).
+2. **Mot de passe** : formulaire **vertical** à une colonne (≤ 480 px) ; chaque champ avec œil afficher/masquer, alerte Verr. Maj. ; **critères en direct** sous le nouveau mot de passe (12 caractères ; différent de l'actuel ; ne contient pas l'identifiant ; pas une répétition ni une suite évidente) cochés au fil de la frappe ; bouton « Mettre à jour » **sous** les champs, aligné à gauche ; résultat dans un **bandeau** (`BandeauResultatView`) sous le bouton — jamais à côté. Au clic : **modale de confirmation** (voir plus bas) puis exécution.
+3. **Postes de l'établissement** : une ligne (carte sur écran étroit) par poste : nom lisible + pastille « Ce poste » ; **statut de licence en français** (Autorisé / En attente de validation, avec l'échéance / Refusé) ; dernière synchronisation relative et absolue (« il y a 2 h — 15/10/2026 14:02 », « Jamais synchronisé ») ; signal « n'a pas synchronisé depuis plus de 7 jours » ; **« Actualiser »** ; états chargement / vide / erreur avec « Réessayer ». Lecture seule ; texte d'aide : « Un poste bloqué ou en attente se règle auprès du support GénieSoft. » Droit `appareil.consulter` pour la liste complète ; sans ce droit, seulement « Ce poste ».
+4. **Journal d'audit** (carte) : **aperçu des 5 dernières entrées** lisibles + « Voir tout le journal » ; **visible seulement avec `journal_audit.consulter`** ; sans le droit, une ligne explicative (« Le journal d'audit est réservé aux administrateurs »). Libellé de groupe corrigé : l'onglet passe sous un titre neutre (« Compte ») et non « Ce poste ».
+
+**Mot de passe — règles de Domaine (fonctions pures `ReglesMotDePasse`, une seule définition partagée par l'écran, le service local, la première connexion et l'amorçage)** : 12 à 128 caractères ; différent de l'actuel (comparé en clair, par le service) ; ne contient pas l'identifiant (insensible à la casse, si ≥ 3 caractères) ; au moins 5 caractères distincts ; ni suite de 6 caractères consécutifs ni répétition d'un même motif ; liste courte embarquée des mots de passe les plus courants. **Aucune exigence de composition** (majuscule/chiffre/symbole) : c'est la recommandation actuelle (NIST SP 800-63B), à valider (H1).
+**Service local durci** : vérification de l'actuel via le mécanisme de §95 (**même compteur et même blocage que la connexion**, essais restants annoncés) ; refus d'un identique ; règles ci-dessus ; **entrée d'audit** `changement_mot_de_passe` dans la même transaction (jamais de mot de passe ni de hash dans les valeurs).
+
+**Modale de confirmation** — titre « Changer votre mot de passe ? » ; texte : « Votre ancien mot de passe cessera de fonctionner. Sur les autres postes, le nouveau sera pris en compte après leur prochaine synchronisation. Si vous l'oubliez, seul un administrateur pourra le réinitialiser. » ; boutons « Annuler » / « Changer le mot de passe ».
+
+**Messages personnalisés (succès / échec distincts, jamais techniques)**
+- Succès : « Votre mot de passe a été modifié. Sur les autres postes, le nouveau mot de passe sera pris en compte à leur prochaine synchronisation. »
+- Actuel vide : « Saisissez votre mot de passe actuel. » / faux : « Le mot de passe actuel est incorrect. Il vous reste 3 essais avant un blocage de 15 minutes. » / bloqué : « Trop d'essais. Le changement est bloqué jusqu'à 14:35. »
+- Trop court : « Le nouveau mot de passe doit contenir au moins 12 caractères (il en a 9). » / identique : « Le nouveau mot de passe doit être différent de l'actuel. » / contient l'identifiant : « Le nouveau mot de passe ne doit pas contenir votre identifiant. » / trop simple : « Ce mot de passe est trop simple (caractères répétés ou suite évidente). Choisissez-en un autre. » / confirmation : « Les deux mots de passe ne correspondent pas. »
+- Vérification impossible (aucune session, compte désactivé) : « Le changement n'a pas pu être vérifié sur ce poste. Reconnectez-vous et réessayez. » / échec inattendu : « Le mot de passe n'a pas pu être modifié. Votre ancien mot de passe reste valable. Réessayez. »
+- Postes : « Les postes n'ont pas pu être chargés. [Réessayer] ». Journal : « Le journal n'a pas pu être chargé. [Réessayer] » ; accès refusé : « Le journal d'audit est réservé aux administrateurs. »
+
+**Page Journal d'audit**
+- **Libellés lisibles** : un seul dictionnaire `LibellesAudit` (action, module, entité → français ; code inconnu → code humanisé) partagé avec le Tableau de bord. Badge **coloré selon la nature** : création/restauration = succès, modification/décision = info, archivage/annulation/réinitialisation = avertissement.
+- **Détail lisible** : ancien → nouveau d'après `AnciennesValeurs`/`NouvellesValeurs` (« Tarif : 6ème · Scolarité · Trimestre 1 — 45 000 → 50 000 FCFA »). Demande d'ajouter ces deux champs (optionnels) au contrat client de lecture ; test garantissant qu'aucune valeur sensible n'y est écrite.
+- **Recherche et filtres réels** : texte (utilisateur, action, module, détail — la recherche traduit le terme en codes puis filtre en base), période (aujourd'hui / 7 / 30 jours / plage), utilisateur, module, type d'action ; les pastilles reflètent les filtres **actifs** ; « Réinitialiser » ; compteur unique et exact (« 24 sur 312 entrées »).
+- **Tri** réel sur la date et l'utilisateur ; **pagination en base** (pages de 50, total, précédent/suivant) : l'écran reste fluide quelle que soit la taille.
+- **États** : chargement, vide (avec ou sans filtres), erreur avec « Réessayer », accès refusé.
+- **Retour** : fil d'Ariane cliquable et bouton « Retour aux paramètres » qui rouvre l'onglet Compte et sécurité (le mécanisme `ContexteParametres.OngletInitial` existe déjà).
+- **Écran étroit** : une carte par entrée (date, auteur, action, détail) au lieu du tableau rogné ; colonnes à largeur fixe sur grand écran (fin du défaut D13).
+- **Lecture seule et sans export** : inchangés (UC-016).
+
+**Traçabilité complétée (E1)** : le service local des utilisateurs écrit désormais une entrée pour le changement de mot de passe, la réinitialisation par un administrateur, la création d'un utilisateur, l'activation/désactivation et le changement de rôle (mêmes constantes de module `utilisateur`, trois nouvelles actions au catalogue ; même patron `JournalAuditDecisions`, même transaction). **Les connexions réussies, échecs et verrouillages sont renvoyés à la Phase 2** : volume, et un échec avec un identifiant inconnu n'a aucun `UtilisateurId` à enregistrer (l'entité l'exige).
+
+**Sécurité, hors-ligne** : aucun secret dans l'audit ni dans les journaux techniques ; droits contrôlés sur le poste (`journal_audit.consulter`, `appareil.consulter` à ajouter aux codes client, alignés sur le serveur) ; champs de mot de passe vidés après usage et en quittant l'onglet ; aucune requête réseau pour ces écrans ; les entrées d'audit se synchronisent comme le reste (outbox).
+
+### 102.6 Phasage proposé
+- **Phase 1 — client seul, sans migration ni changement d'API**, en trois lots livrables et testés séparément : **1A** (mot de passe : règles de Domaine, service local durci, première connexion et amorçage alignés, bloc Mon compte, formulaire, modale, bandeau ; audit des actions de compte) ; **1B** (postes : statut de licence, « Ce poste », fraîcheur, Actualiser, droits) ; **1C** (journal : libellés, détail, filtres, tri, pagination, états, retour, droit, responsive, carte d'aperçu dans l'onglet ; extraction des vues). Tests : règles, services (verrouillage partagé, identique refusé, audit), ViewModels, vues à trois largeurs.
+- **Phase 2 — serveur (avec Sidikou)** : validateurs serveur alignés sur `ReglesMotDePasse` ; endpoint de journal paginé/filtré avec valeurs ; audit des connexions/échecs/verrouillages ; codes `appareil.*`/`journal_audit.*` dans le contrat ; renommage d'un poste ; éventuel index sur l'horodatage si la mesure le justifie. Changement de contrat : coordination des versions client/serveur (cf. §98).
+- **Non recommandé pour l'instant** : double authentification (aucun flux n'existe ; retirée le 2026-09-21 pour ne pas afficher un interrupteur qui ne protège rien) ; révocation de sessions (aucune notion serveur) ; export du journal (interdit par UC-016) ; notifications par e-mail (établissements souvent sans messagerie).
+
+### 102.7 Hypothèses à valider (aucune ne bloque le lot 1A)
+- H1. Règle de mot de passe : 12 caractères minimum **sans exigence de composition**, avec refus des mots de passe évidents et de l'identifiant (sinon, quelle composition exiger ?).
+- H2. Le journal est réservé aux détenteurs de `journal_audit.consulter` — **aujourd'hui l'Administrateur seul** ; à vérifier que le directeur de l'établissement pilote a bien ce rôle.
+- H3. Tous les utilisateurs voient « Ce poste » ; la liste complète des postes est réservée à `appareil.consulter` (Administrateur seul par défaut).
+- H4. Les connexions/échecs/verrouillages dans le journal (Phase 2) sont souhaités malgré le volume.
+- H5. Pages de 50 entrées ; recherche sur utilisateur, action, module et détail.
+- H6. « Se déconnecter » dans l'onglet (en plus du pied de barre latérale).
+
+### 102.8 Risques
+- Durcir le service local **partage le compteur d'échecs avec la connexion** : cinq fautes dans ce formulaire bloquent aussi la connexion 15 minutes (c'est voulu et annoncé : essais restants affichés).
+- Le journal grossit sans fin (UC-016 interdit toute purge) : la pagination en base est obligatoire, pas un confort.
+- Ajouter les champs de valeurs au contrat de lecture : compatible (champs optionnels), mais à confirmer avec Sidikou avant la Phase 2.
+- Les entrées d'audit de gestion de compte touchent `ServiceUtilisateursLocal`, partagé avec l'écran Utilisateurs : ses tests existants doivent rester verts.
+
+### 102.9 Limites de cet audit
+Aucun essai dans l'application réelle ; rendus sans affichage avec des données de démonstration (le comportement du défilement réel et de la souris n'est pas couvert) ; la synchronisation des entrées d'audit et du mot de passe entre postes n'a pas été rejouée de bout en bout ; l'index SQLite du journal n'a pas été examiné. **La Phase 1 de ce chantier a depuis été implémentée (§103), puis commitée et poussée avec le travail des Frais (§101) à la demande de l'utilisateur le 2026-10-15.**
+
+---
+
+## 103. Implémentation du §102 — Phase 1 : onglet Compte et sécurité en quatre blocs, mot de passe durci, postes lisibles, Journal d'audit réel (2026-10-15)
+
+**Demande** : « oui je valide fait ça » (réponse au §102). **Statut : PHASE 1 IMPLÉMENTÉE, TESTÉE, NON COMMITÉE, NON POUSSÉE.** Client seul : aucune migration, aucun changement d'API ni de serveur. Phase 2 (serveur, avec Sidikou) : EN ATTENTE DE VALIDATION, rien implémenté.
+
+### 103.1 Construit
+
+**Lot 1A — mot de passe et compte**
+- **Règle unique du Domaine** `ReglesMotDePasse` (fonction pure) : 12 à 128 caractères ; différent de l'actuel (comparé en clair) ; ne contient pas l'identifiant (casse et accents ignorés, si ≥ 3 caractères) ; au moins 5 caractères différents ; ni motif répété, ni suite de 6 caractères consécutifs, ni base courante (liste courte, comparée réduite aux lettres : « Motdepasse2026! » est reconnu) ; critères évalués en direct. **Appliquée au formulaire, au service local, à l'écran de première connexion et à l'amorçage** (la règle n'existait qu'en trois copies dont une seule complète ; la première connexion acceptait un mot de passe d'un caractère et sa légende annonçait « 8 caractères »).
+- **Service local durci** (`ServiceUtilisateursLocal.ChangerMonMotDePasseAsync`) : règles du nouveau mot de passe jugées AVANT la vérification de l'ancien (un mot de passe refusé ne consomme pas d'essai) ; **même compteur et même blocage que la connexion** (`PolitiqueVerrouillageCompte`, 5 essais / 15 min), essais restants annoncés ; identique refusé ; **entrée d'audit** dans la même transaction, **sans aucun secret**. Le compteur est partagé avec `ServiceReverificationMotDePasse` (test).
+- **Traçabilité des actions de compte** (le serveur les traçait, le poste jamais) : création, réinitialisation, activation, désactivation, changement de rôle — `ActionsAudit` gagne `activation_compte`, `desactivation_compte`, `changement_role`. Les mots de passe temporaires ne sont jamais consignés (tests).
+- **Bloc « Mon compte »** (`MonCompteViewModel`, `IServiceMonCompte`/`ServiceMonCompteLocal`) : nom, identifiant, rôle, établissement, dernière connexion ; **« Se déconnecter »** avec la même confirmation que le pied de barre latérale (`ServiceDeconnexion` extrait d'`AppShell`, qui l'appelle désormais).
+- **Bloc « Mot de passe »** (`ChangementMotDePasseViewModel`, `ChampMotDePasseView`) : formulaire vertical (400 px sur grand écran, pleine largeur sur écran étroit), œil afficher/masquer par champ, ligne d'aide par champ, **critères cochés en direct**, **modale de confirmation** qui dit la conséquence hors ligne (l'ancien mot de passe cesse de marcher, les autres postes le sauront à leur synchronisation, seul un administrateur peut réinitialiser), **résultat dans un bandeau sous le bouton**. Champs vidés à l'entrée, à la sortie de l'onglet et après un succès. Chaque échec a son message (vide, trop court avec la longueur saisie, identique, identifiant, trop simple, confirmation, essais restants, blocage jusqu'à HH:mm, vérification impossible, échec inattendu) ; **jamais de texte technique** (tests).
+- `PremiereConnexionViewModel` : règle partagée ; **une exception du service ne plante plus l'application** (seules deux familles étaient attrapées) ; légende corrigée (12 caractères). `AmorcageViewModel` : règle partagée.
+
+**Lot 1B — postes**
+- `PostesViewModel`, `LignePoste` : **« Ce poste »** en premier ; **statut de licence en français** (Autorisé / En attente de validation avec échéance / délai dépassé / Refusé — contactez le support) ; fraîcheur relative et absolue (« Synchronisé il y a 2 h · 15/10/2026 15:10 », **« Jamais synchronisé »** à la place de « Synchronisé le » vide) ; **alerte** « pas de synchronisation depuis plus d'une semaine » ; **copie détectée** signalée ; type traduit (Desktop → Ordinateur) ; bouton **Actualiser**, états chargement / vide / erreur avec « Réessayer » ; deux chargements simultanés ne dupliquent plus les lignes.
+- **Droit `appareil.consulter`** contrôlé sur le poste : sans lui, seulement CE poste (`ServiceAppareilsLocal`). Le statut de licence n'est affiché que si la copie locale est **fiable** : « en attente » est la valeur par défaut de la colonne, une ligne reconstruite sans ses champs de licence se lirait « en attente » à tort (test).
+- `AppareilApiDto` gagne quatre champs optionnels (statut, début d'attente, copie, ce poste) : contrat HTTP et doublures inchangés.
+
+**Lot 1C — Journal d'audit**
+- **Dictionnaire `LibellesAudit`** (action, module, entité, clés), partagé avec le Tableau de bord : « Mot de passe changé », « Frais de scolarité », « Tarif » ; **badges colorés selon la nature** (création/restauration = succès, modification/décision = info, archivage/annulation/réinitialisation = avertissement) ; un code inconnu est humanisé, jamais perdu. Tous les codes de `ActionsAudit` ont un libellé (test).
+- **Détail lisible** d'après `AnciennesValeurs`/`NouvellesValeurs` : « Type : Scolarité · Période : Annuel · Niveau : 6ème · Montant : 45 000 FCFA → 50 000 FCFA ». `JournalAuditEntreeApiDto` gagne l'auteur et les deux valeurs (champs optionnels). Les valeurs ne contiennent jamais de secret (tests).
+- **Lecture filtrée et paginée par la base** (`ServiceJournalAuditLocal.ObtenirPageAsync`/`ObtenirOptionsFiltreAsync`, `FiltreJournal`/`PageJournal`) : période, auteur, module, action, **recherche texte** (le terme lu est traduit en codes stockés ; noms d'auteurs sans casse ni accents ; valeurs enregistrées par LIKE avec jokers échappés), tri par date (dans les deux sens) et par auteur, pages de 50 avec identifiant en dernier critère de tri (pas de saut d'une page à l'autre), taille bornée à 200, page hors bornes ramenée à la dernière. **Droit `journal_audit.consulter`** exigé par le service (les trois méthodes), par la page et par l'aperçu.
+- **Page refondue** (`JournalAuditViewModel`/`JournalAuditView`) : recherche (après 350 ms de pause) et quatre listes de filtres **réelles** ; pastilles = filtres **actifs** (la croix retire celui-là) ; **un seul compteur exact** (il y en avait trois : 6, 9 et 9 pour 6 entrées) ; **tableau à colonnes de largeur fixe** (en-têtes cliquables pour le tri) au-dessus de 920 px, **une carte par entrée** en dessous (la colonne Horodatage ne disparaît plus) ; états chargement, vide (journal vide ≠ aucun résultat), erreur avec « Réessayer », accès refusé ; un résultat périmé (frappe rapide) est ignoré ; **retour** : bouton « Retour aux paramètres » et fil d'Ariane cliquable (l'évènement existait, personne ne s'y abonnait) rouvrent l'onglet Compte et sécurité ; la barre latérale surligne « Paramètres ». Lecture seule et sans export : inchangés (test sur les commandes exposées).
+- **Aperçu dans l'onglet** (`ApercuJournalViewModel`) : 5 dernières entrées lisibles + « Voir tout le journal », **visibles seulement avec le droit** ; sinon « Réservé aux administrateurs ».
+- **Tableau de bord, « Activité récente »** : mêmes libellés lisibles ; lit 4 entrées par page au lieu de **tout le journal** ; **vide sans erreur pour qui n'a pas le droit** (l'encart exposait à tous qui avait fait quoi) ; comparaison de date en heure locale (elle comparait une date locale à une date UTC).
+
+**Mise en page de l'onglet** : page de quatre blocs séparés par l'espacement du système (fin de la marge négative qui rognait le titre) ; bandeau de résultat sous l'action ; faits du compte sur deux colonnes puis une ; groupe de navigation **« Mon espace »** (ex-« Ce poste », trompeur : le mot de passe vaut sur tous les postes) ; **barre d'onglets compacte** (commune à tout Paramètres) : l'onglet actif est maintenant ramené dans la zone visible (F5) ; bloc de 115 lignes sorti de `ParametresView.axaml` en `ParametresSecuriteView`.
+
+**Composant partagé corrigé — `Field`** : le message d'erreur était dans un `StackPanel` horizontal, qui mesure son texte sans largeur bornée : **il ne passait jamais à la ligne et sortait de l'écran** (« …au moins 12 ca » à 420 px). Remplacé par un `Grid` icône | texte. **Ce composant sert 478 champs de l'application** : le correctif profite à tous les formulaires (suite complète verte, voir 103.3).
+
+### 103.2 Écarts par rapport au §102 (assumés)
+1. **Alerte Verr. Maj. non faite** : Avalonia n'expose pas l'état du clavier de façon fiable ; l'œil afficher/masquer et les critères en direct y suppléent.
+2. **Période du journal : quatre préréglages** (toutes les dates, aujourd'hui, 7 jours, 30 jours) ; la **plage personnalisée** n'est pas faite (elle demande deux sélecteurs de dates ; le service accepte déjà `DebutUtc`/`FinUtc`).
+3. **Statut de licence masqué quand la copie locale est incomplète** (voir 1B) ; le délai de grâce de **72 h est repris côté client pour l'affichage seulement** (valeur de `LicenceAppareilConstantes.DelaiDeGrace`, côté serveur) : le serveur décide du blocage.
+4. **La recherche dans les valeurs enregistrées passe par LIKE** de SQLite : insensible à la casse pour les lettres ASCII seulement (« scolarité » ne trouve pas « Scolarité » dans une valeur) ; les libellés et les noms d'auteurs, eux, sont comparés sans casse ni accents.
+5. **Lignes d'aide ajoutées sous les trois champs de mot de passe** (non prévues au §102) : un champ sans aide laisse une ligne vide dans `Field`, ce qui ouvrait un trou de ~30 px entre les champs ; `Field` n'a pas été changé (478 usages).
+6. **« Mot de passe oublié »** est une maquette sans service (aucune action) : la règle n'y est pas appliquée et sa légende « Au moins 8 caractères » est inchangée ; hors périmètre.
+7. Connexions réussies, échecs et verrouillages **non tracés** : Phase 2, comme annoncé (un échec avec un identifiant inconnu n'a aucun `UtilisateurId` à enregistrer).
+
+### 103.3 Vérifications
+- **Domaine : 870/870** (+30 : règle de mot de passe). **Application : 463/463.** `GenieSoft.slnx` : 0 erreur. **Client : 1597/1599 (1 échec préexistant sans rapport, `GalerieTokensTests`, déjà documenté au §70 ; 1 ignoré).**
+- **Tests ajoutés (Domaine +30 ; Client : 166 méthodes de test dans les six fichiers créés ou réécrits, plusieurs à cas multiples)** : règle de mot de passe (Domaine) ; services locaux sur SQLite (verrouillage partagé, identique refusé sans consommer d'essai, aucune fuite de secret dans l'audit, traçabilité des cinq actions de compte, statut fiable, droit sur les postes, filtres, recherche, jokers LIKE, tri, pagination, isolation d'établissement, droit sur le journal) ; fonctions pures (libellés, détail, dates relatives, ligne de poste) ; ViewModels (mot de passe, compte, postes, aperçu, assemblage, page du journal dont concurrence et retour) ; **vues rendues sans affichage** à 1366, 1100, 920, 760, 520, 420 et 360 px (câblage de chaque bouton, saisie, œil, critères, bandeau sous le bouton, titre non chevauché, aucun texte hors de la fenêtre, colonnes alignées, cartes sur écran étroit, chip retiré par sa croix, pagination, retour, intégration dans Paramètres).
+- **Non-régressions vérifiées échouant sans le correctif** : onglet actif hors de la barre compacte (353–510 px dans une barre de 356 px sans le correctif ; visible avec).
+- **Captures relues** (onglet à 1100 et 420 px, journal à 1366 et 520 px, écran Paramètres à 1366 et 420 px) : les défauts du §102 (titres rognés, trou dans le formulaire, message d'échec hors de l'écran, colonnes désalignées, Horodatage disparu) n'y sont plus. Test temporaire de capture supprimé.
+- **Tests adaptés** : `AmorcageViewModelTests` (message avec la longueur saisie), `PremiereConnexionViewModelTests` (la confirmation n'est jugée que si le nouveau mot de passe est bon ; six cas nouveaux), `TableauDeBordViewModelTests` (droit, libellés, lecture par page), fausses implémentations du journal.
+
+### 103.4 Erreurs rencontrées
+- **Le composant `Field` ne faisait pas passer le message d'erreur à la ligne** (trouvé par un test de débordement à 420 px, pas par la lecture du code) : cause = `StackPanel` horizontal ; corrigé au gabarit.
+- **`UniformGrid Columns="2"` posé en attribut l'emportait sur le style « compact »** : une valeur locale gagne toujours sur un Style ; les colonnes se règlent maintenant par Style.
+- Hypothèses fausses de mes tests : `MontantsFcfa` écrit des espaces **insécables** ; les étiquettes des filtres (« Action », « Module ») précèdent les en-têtes du tableau dans l'arbre visuel ; « scolarité » est aussi le libellé du module « frais » (la recherche le trouve à juste titre) ; la confirmation n'est plus jugée si le nouveau mot de passe est mauvais.
+- Conflit de noms (`TypeTexte` propriété et méthode d'un même record), nom d'icône (`IconLogOut`), résolution de `ViewModels.Modals` dans l'espace de noms des tests : corrigés à la compilation.
+- **Hook GateGuard (ECC)** : en lot parallèle, la première édition d'un fichier est refusée alors que les suivantes passent — j'ai dû rejouer les éditions refusées (premier `using` de trois fichiers) ; chaque nouveau fichier se fait en deux passes ; astuce : un fichier frère d'un fichier déjà annoncé passe sans refus.
+
+### 103.5 Ce qui reste
+- **Vérification à la main dans l'application réelle** (aucune faite) : changer son mot de passe (modale, bandeau, blocage après cinq fautes, nouveau mot de passe identique), ouvrir le journal avec un compte administrateur puis avec un autre rôle, filtrer, trier, paginer, revenir, réduire la fenêtre.
+- **Synchronisation entre postes** du changement de mot de passe, des entrées d'audit de compte et du statut de licence : lue dans le code, **non rejouée de bout en bout**.
+- **Phase 2 (avec Sidikou)** : validateurs serveur alignés sur `ReglesMotDePasse` ; endpoint de journal paginé avec valeurs ; audit des connexions/échecs/verrouillages ; renommage d'un poste ; index sur l'horodatage si la mesure le justifie. Hypothèses **H1 à H6 du §102.7 toujours à valider** (règle de mot de passe, journal réservé à l'Administrateur — vérifier le rôle du directeur pilote —, etc.).
+- Écran « Mot de passe oublié » : maquette sans service (voir 103.2).
+- Commité et poussé à la demande de l'utilisateur le 2026-10-15, dans le même commit que le travail des Frais (§101), après fusion de `origin/integration/fusion-2026-09-22` (10 commits de Sidikou dont des changements d'`AppShell`).

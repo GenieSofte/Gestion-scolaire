@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.Parametres.ChampMotDePasseView"
+             x:Name="Racine">
+  <!-- Un champ de mot de passe réutilisable (RAPPORT.md §102, lot 1A) : libellé, erreur sous le champ, cadenas, et œil afficher/masquer — que la connexion et l'amorçage avaient
+       déjà, et que le formulaire de Paramètres n'avait pas. L'état « visible » est LOCAL au champ : le ViewModel ne sait jamais si un mot de passe est affiché à l'écran.
+       La valeur est liée dans les deux sens ; l'erreur et l'aide viennent du ViewModel de l'hôte. -->
+  <controls:Field Label="{Binding Libelle, ElementName=Racine}" Error="{Binding Erreur, ElementName=Racine}" Help="{Binding Aide, ElementName=Racine}" IsRequired="True">
+    <Grid>
+      <TextBox Text="{Binding Valeur, ElementName=Racine, Mode=TwoWay}" MaxLength="128" PlaceholderText="••••••••••"
+               PasswordChar="{Binding EstVisible, ElementName=Racine, Converter={x:Static conv:VisibiliteMotDePasseEnCaractereConverter.Instance}}"
+               AutomationProperties.Name="{Binding Libelle, ElementName=Racine}">
+        <TextBox.Padding>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                   ConverterParameter="Space8,Space8" />
+        </TextBox.Padding>
+      </TextBox>
+      <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}"
+                     IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" />
+      <Button Classes="icon ghost sm" Click="SurBasculerVisibilite" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"
+              AutomationProperties.Name="Afficher ou masquer le mot de passe">
+        <Panel>
+          <controls:Icon Data="{DynamicResource IconEye}" Size="{DynamicResource IconSm}"
+                         IsVisible="{Binding EstVisible, ElementName=Racine, Converter={x:Static convBase:BoolConverters.Not}}" />
+          <controls:Icon Data="{DynamicResource IconEyeOff}" Size="{DynamicResource IconSm}"
+                         IsVisible="{Binding EstVisible, ElementName=Racine}" />
+        </Panel>
+      </Button>
+    </Grid>
+  </controls:Field>
+</UserControl>

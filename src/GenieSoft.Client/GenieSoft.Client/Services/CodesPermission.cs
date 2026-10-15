@@ -31,4 +31,20 @@ public static class CodesPermission
     public const string FiliereModifier = "filiere.modifier";
     public const string FiliereArchiver = "filiere.archiver";
     public const string TypeFiliereCreer = "type_filiere.creer";
+
+    // Paramètres > Frais de scolarité (RAPPORT.md §100, Phase 1) : mêmes codes que les [RequierPermission] de TypesFraisController,
+    // PeriodesFraisController et GrillesTarifairesController. Aucune permission « modifier » n'existe pour un type de frais ni pour une période
+    // (la migration qui l'ajouterait relève de la Phase 2) : renommer exige donc le droit de CRÉER, et restaurer le droit d'ARCHIVER.
+    public const string TypeFraisCreer = "type_frais.creer";
+    public const string TypeFraisArchiver = "type_frais.archiver";
+    public const string PeriodeFraisCreer = "periode_frais.creer";
+    public const string PeriodeFraisArchiver = "periode_frais.archiver";
+    public const string GrilleTarifaireCreer = "grille_tarifaire.creer";
+    public const string GrilleTarifaireModifier = "grille_tarifaire.modifier";
+    public const string GrilleTarifaireArchiver = "grille_tarifaire.archiver";
+
+    // Paramètres > Compte et sécurité (RAPPORT.md §102) : mêmes codes que les [RequierPermission] de JournalAuditController et AppareilsController.
+    // Tenus, par défaut, par le seul rôle Administrateur ; le service local ne les contrôlait pas, le serveur seul les aurait refusés.
+    public const string JournalAuditConsulter = "journal_audit.consulter";
+    public const string AppareilConsulter = "appareil.consulter";
 }

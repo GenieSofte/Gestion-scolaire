@@ -1,142 +1,73 @@
 using System;
-using System.Collections.ObjectModel;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
-using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Parametres;
 
 /// <summary>
-/// Onglet « Compte et sécurité » de Paramètres (renommé le 2026-09-21,
-/// ex-« Sécurité »), extrait de ParametresViewModel (découpage du
-/// 2026-09-28) : changement de mot de passe (self-service) et postes
-/// synchronisés. Le Journal d'audit (navigation réelle) reste dans
-/// ParametresViewModel — c'est un contrat au niveau de l'écran entier
-/// (<see cref="ParametresViewModel.NavigationDemandee"/>), pas propre à cet
-/// onglet. Contenu déplacé tel quel — aucun comportement changé, voir
-/// RAPPORT.md pour l'historique de conception.
+/// Onglet « Compte et sécurité » de Paramètres, refondu le 2026-10-15 (RAPPORT.md §102). L'ancien onglet (trois cartes serrées, un formulaire dont les messages sortaient de l'écran,
+/// une liste de postes lue une seule fois, un bouton « Consulter » offert à tous) devient quatre blocs aérés, dans l'ordre où l'on en a besoin :
+/// <list type="number">
+/// <item><see cref="Compte"/> — qui je suis (lecture seule) et « Se déconnecter » ;</item>
+/// <item><see cref="MotDePasse"/> — changer mon mot de passe (critères en direct, confirmation par une modale, bandeau de résultat) ;</item>
+/// <item><see cref="Postes"/> — les postes de l'établissement : lequel est celui-ci, autorisé ou non, quand ils se sont synchronisés ;</item>
+/// <item><see cref="Journal"/> — un aperçu des dernières entrées du journal d'audit, pour qui y a droit.</item>
+/// </list>
+/// Cette classe ne garde que l'assemblage : chaque bloc porte son état, ses messages et ses échecs. Les blocs sont RELUS à chaque entrée dans l'onglet
+/// (<see cref="ActualiserAsync"/>), et le formulaire de mot de passe est vidé à l'entrée comme à la sortie : un mot de passe ne reste pas en mémoire plus longtemps que nécessaire.
 /// </summary>
-public partial class ParametresSecuriteViewModel : ViewModelBase
+public sealed partial class ParametresSecuriteViewModel : ViewModelBase
 {
-    private readonly IUtilisateurRepository _serviceUtilisateurs;
-    private readonly IAppareilRepository _serviceAppareils;
-
-    public ParametresSecuriteViewModel(IUtilisateurRepository serviceUtilisateurs, IAppareilRepository serviceAppareils)
+    public ParametresSecuriteViewModel(
+        IUtilisateurRepository utilisateurs, IAppareilRepository appareils,
+        IServiceMonCompte? monCompte = null, IJournalAuditRepository? journalAudit = null, IServiceModal? modal = null)
     {
-        _serviceUtilisateurs = serviceUtilisateurs;
-        _serviceAppareils = serviceAppareils;
+        Compte = new MonCompteViewModel(monCompte, modal);
+        MotDePasse = new ChangementMotDePasseViewModel(utilisateurs, modal);
+        Postes = new PostesViewModel(appareils);
+        Journal = new ApercuJournalViewModel(journalAudit ?? new ServiceJournalAuditLocal());
 
-        _ = ChargerPostesSynchronisesAsync();
+        // Les règles du mot de passe refusent l'identifiant : il vient du profil, lu après coup.
+        Compte.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MonCompteViewModel.NomUtilisateur))
+            {
+                MotDePasse.Identifiant = string.IsNullOrEmpty(Compte.NomUtilisateur) ? null : Compte.NomUtilisateur;
+            }
+        };
+
+        Compte.DeconnexionConfirmee += (_, _) => NavigationDemandee?.Invoke(this, "deconnexion");
+        Journal.VoirToutDemande += (_, _) => NavigationDemandee?.Invoke(this, "journal-audit");
     }
 
-    // ---------- Mot de passe — réel (2026-09-21) ----------
-    //
-    // POST /api/utilisateurs/moi/mot-de-passe (self-service, cible toujours
-    // l'utilisateur connecté). Les 3 champs sont bindés comme n'importe quel
-    // formulaire de ce projet (même patron que AmorcageViewModel.MotDePasseAdmin) :
-    // gardés en mémoire le temps de la requête HTTPS, jamais journalisés.
+    public MonCompteViewModel Compte { get; }
 
+    public ChangementMotDePasseViewModel MotDePasse { get; }
+
+    public PostesViewModel Postes { get; }
+
+    public ApercuJournalViewModel Journal { get; }
+
+    /// <summary>Demande une navigation (« journal-audit », « deconnexion ») : l'écran Paramètres la relaie à la fenêtre principale, qui sait changer d'écran.</summary>
+    public event EventHandler<string>? NavigationDemandee;
+
+    /// <summary>Vrai sur un écran étroit (posé par <see cref="ParametresViewModel"/> d'après la largeur réelle de la fenêtre).</summary>
     [ObservableProperty]
-    public partial string MotDePasseActuel { get; set; } = string.Empty;
+    public partial bool EstCompact { get; set; }
 
-    [ObservableProperty]
-    public partial string? MotDePasseActuelErreur { get; set; }
-
-    [ObservableProperty]
-    public partial string NouveauMotDePasse { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string? NouveauMotDePasseErreur { get; set; }
-
-    [ObservableProperty]
-    public partial string ConfirmationNouveauMotDePasse { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string? ConfirmationNouveauMotDePasseErreur { get; set; }
-
-    [ObservableProperty]
-    public partial bool EstEnCoursChangementMotDePasse { get; set; }
-
-    [ObservableProperty]
-    public partial string? MessageSuccesMotDePasse { get; set; }
-
-    [ObservableProperty]
-    public partial string? ErreurMotDePasse { get; set; }
-
-    [RelayCommand]
-    private async Task ChangerMotDePasseAsync()
+    partial void OnEstCompactChanged(bool value)
     {
-        MotDePasseActuelErreur = string.IsNullOrEmpty(MotDePasseActuel) ? "Saisissez votre mot de passe actuel." : null;
-        NouveauMotDePasseErreur = NouveauMotDePasse.Length < 12 ? "Le nouveau mot de passe doit contenir au moins 12 caractères." : null;
-        ConfirmationNouveauMotDePasseErreur = ConfirmationNouveauMotDePasse != NouveauMotDePasse ? "Les mots de passe ne correspondent pas." : null;
-        if (MotDePasseActuelErreur is not null || NouveauMotDePasseErreur is not null || ConfirmationNouveauMotDePasseErreur is not null) return;
-
-        EstEnCoursChangementMotDePasse = true;
-        MessageSuccesMotDePasse = null;
-        ErreurMotDePasse = null;
-        try
-        {
-            await _serviceUtilisateurs.ChangerMonMotDePasseAsync(
-                new ChangerMotDePasseApiRequest(MotDePasseActuel, NouveauMotDePasse), CancellationToken.None);
-            MessageSuccesMotDePasse = "Mot de passe mis à jour.";
-            MotDePasseActuel = string.Empty;
-            NouveauMotDePasse = string.Empty;
-            ConfirmationNouveauMotDePasse = string.Empty;
-        }
-        catch (AppelApiEchoueException ex)
-        {
-            ErreurMotDePasse = ex.Message;
-        }
-        catch (DomainException ex)
-        {
-            ErreurMotDePasse = ex.Message;
-        }
-        catch (Exception ex)
-        {
-            ErreurMotDePasse = TraducteurErreurs.VersMessageHumain(ex);
-        }
-        finally
-        {
-            EstEnCoursChangementMotDePasse = false;
-        }
+        Compte.EstCompact = value;
+        MotDePasse.EstCompact = value;
+        Postes.EstCompact = value;
+        Journal.EstCompact = value;
     }
 
-    // ---------- Postes synchronisés — réel (2026-09-21) ----------
-    //
-    // Remplace "Appareils connectés" (2 lignes littérales, un bouton
-    // "Révoquer" sans commande) : ce concept de session de connexion révocable
-    // n'existe pas côté serveur. L'entité réelle la plus proche est Appareil
-    // (GET/POST /api/appareils), utilisée pour la synchronisation hors-ligne
-    // — moins spectaculaire qu'une "session active", mais réel : dernière
-    // synchronisation de chaque poste, sans action de révocation inventée.
-
-    public ObservableCollection<AppareilApiDto> PostesSynchronises { get; } = [];
-
-    [ObservableProperty]
-    public partial string? ErreurPostesSynchronises { get; set; }
-
-    private async Task ChargerPostesSynchronisesAsync()
+    /// <summary>Relit les quatre blocs et vide le formulaire de mot de passe. Appelée à l'entrée dans l'onglet ; ne lève jamais (chaque bloc gère son propre échec).</summary>
+    public async Task ActualiserAsync()
     {
-        try
-        {
-            var appareils = await _serviceAppareils.ObtenirAppareilsAsync(CancellationToken.None);
-            PostesSynchronises.Clear();
-            foreach (var appareil in appareils) PostesSynchronises.Add(appareil);
-        }
-        catch (AppelApiEchoueException ex)
-        {
-            ErreurPostesSynchronises = ex.Message;
-        }
-        catch (DomainException ex)
-        {
-            ErreurPostesSynchronises = ex.Message;
-        }
-        catch (Exception ex)
-        {
-            ErreurPostesSynchronises = TraducteurErreurs.VersMessageHumain(ex);
-        }
+        MotDePasse.Reinitialiser();
+        await Task.WhenAll(Compte.ChargerAsync(), Postes.ChargerAsync(), Journal.ChargerAsync());
     }
 }

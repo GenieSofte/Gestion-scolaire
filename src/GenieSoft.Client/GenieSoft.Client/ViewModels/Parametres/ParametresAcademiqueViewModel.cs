@@ -77,7 +77,7 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
 
     partial void OnEstCompactChanged(bool value)
     {
-        foreach (var section in new SectionAcademiqueViewModelBase[] { Annees, Regles, Niveaux, TypesEvaluation, StatutsEleves, StatutsEnseignants })
+        foreach (var section in new SectionParametresViewModelBase[] { Annees, Regles, Niveaux, TypesEvaluation, StatutsEleves, StatutsEnseignants })
         {
             section.EstCompact = value;
         }

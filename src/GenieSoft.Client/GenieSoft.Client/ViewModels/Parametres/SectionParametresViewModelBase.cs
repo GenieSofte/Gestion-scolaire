@@ -8,12 +8,13 @@ using GenieSoft.Domain.Exceptions;
 namespace GenieSoft.Client.ViewModels.Parametres;
 
 /// <summary>
-/// Socle commun aux six sections de Paramètres &gt; Académique (RAPPORT.md §96, Phase 1) : le résultat de la DERNIÈRE action s'affiche
+/// Socle commun aux sections de Paramètres &gt; Académique (RAPPORT.md §96, Phase 1) et Frais de scolarité (RAPPORT.md §100, Phase 1), renommé en
+/// conséquence : le résultat de la DERNIÈRE action s'affiche
 /// dans une bannière en haut de la section (jamais en petit texte au bas d'une longue carte, hors de l'écran), un échec de
 /// chargement verrouille les formulaires (on ne crée pas de doublon à l'aveugle) avec un bouton « Réessayer », et aucun message
 /// technique n'atteint l'utilisateur : une exception inattendue donne le message PROPRE À L'OPTION concernée.
 /// </summary>
-public abstract partial class SectionAcademiqueViewModelBase : ViewModelBase
+public abstract partial class SectionParametresViewModelBase : ViewModelBase
 {
     /// <summary>Non nul uniquement après une action réussie — jamais en même temps que <see cref="MessageErreur"/>.</summary>
     [ObservableProperty]
@@ -25,7 +26,7 @@ public abstract partial class SectionAcademiqueViewModelBase : ViewModelBase
     [ObservableProperty]
     public partial bool EstEnCoursChargement { get; set; }
 
-    /// <summary>Vrai sur un écran étroit (posé par <see cref="ParametresAcademiqueViewModel"/>) : les colonnes se rangent l'une sous l'autre.</summary>
+    /// <summary>Vrai sur un écran étroit (posé par le conteneur de l'onglet : <see cref="ParametresAcademiqueViewModel"/> ou <see cref="ParametresFraisViewModel"/>) : les colonnes se rangent l'une sous l'autre.</summary>
     [ObservableProperty]
     public partial bool EstCompact { get; set; }
 

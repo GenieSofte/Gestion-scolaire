@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.CopierTarifsNiveauView"
+             x:DataType="vm:CopierTarifsNiveauViewModel">
+  <!-- Modale « Copier depuis un autre niveau » (RAPPORT.md §100, Phase 1) : le niveau source se choisit dans une liste qui indique combien de tarifs il porte ;
+       seuls les tarifs que le niveau cible n'a pas déjà sont copiés. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center"
+          Padding="24">
+    <StackPanel Spacing="{DynamicResource Space4}">
+      <TextBlock Text="Copier depuis un autre niveau" Classes="card-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+      <TextBlock Classes="small" Text="{Binding Resume}" TextWrapping="Wrap" />
+
+      <controls:Field Label="Niveau à copier" Error="{Binding SourceErreur}" IsRequired="True">
+        <ComboBox ItemsSource="{Binding Sources}" SelectedItem="{Binding SourceSelectionnee}" HorizontalAlignment="Stretch"
+                  PlaceholderText="Choisissez un niveau" AutomationProperties.Name="Niveau dont copier les tarifs">
+          <ComboBox.ItemTemplate>
+            <DataTemplate DataType="vm:SourceNiveau">
+              <TextBlock Text="{Binding Libelle}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </controls:Field>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <Button Content="Copier" Classes="primary" Command="{Binding CopierCommand}" IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

@@ -27,7 +27,7 @@ namespace GenieSoft.Client.ViewModels.Parametres;
 /// <item>Les filières (et leurs types) vivent ici, avec les mêmes règles d'unicité et de dépendants.</item>
 /// </list>
 /// </summary>
-public sealed partial class NiveauxFilieresViewModel : SectionAcademiqueViewModelBase
+public sealed partial class NiveauxFilieresViewModel : SectionParametresViewModelBase
 {
     private const string EchecChargement = "Les niveaux scolaires n'ont pas pu être chargés sur ce poste.";
     private const string EchecNiveau = "Le niveau n'a pas pu être enregistré sur ce poste. Réessayez ; si le problème persiste, contactez l'assistance.";

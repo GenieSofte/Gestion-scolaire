@@ -42,4 +42,19 @@ public sealed class TypeFrais : EntiteBase, IEntiteHybrideEtablissement
         EtablissementId = etablissementId;
         DateCreation = DateTime.UtcNow;
     }
+
+    /// <summary>Corrige le nom (RAPPORT.md §100, Phase 1) : une faute de frappe ne force plus à archiver puis recréer le type, ce qui orphelinait ses
+    /// tarifs. Seul le NOM change : les tarifs et échéanciers déjà créés pointent vers l'identifiant, ils suivent donc le nouveau nom. Un type fourni
+    /// par GénieSoft ne se renomme pas.</summary>
+    public void Renommer(string nom, DateTime maintenant)
+    {
+        if (Systeme)
+            throw new DomainException($"« {Nom} » est un type de frais fourni par GénieSoft et ne peut pas être renommé.");
+        if (string.IsNullOrWhiteSpace(nom))
+            throw new DomainException("Le nom du type de frais est obligatoire.");
+        Garde.Longueur(nom, 150, "Le nom du type de frais");
+
+        Nom = nom;
+        MarquerModifie(maintenant);
+    }
 }

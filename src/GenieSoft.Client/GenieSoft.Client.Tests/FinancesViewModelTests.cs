@@ -71,6 +71,8 @@ public class FinancesViewModelTests
             => Task.FromResult<IReadOnlyList<TypeFraisApiDto>>([new TypeFraisApiDto(IdTypeFrais, "Scolarité", null, true, true, null, true, null)]);
         public Task<Guid> CreerTypeFraisAsync(CreerTypeFraisApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverTypeFraisAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public Task RenommerTypeFraisAsync(Guid id, string nom, CancellationToken ct) => throw new NotSupportedException();
+        public Task RestaurerTypeFraisAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakePeriodeFraisRepository : IPeriodeFraisRepository
@@ -79,6 +81,8 @@ public class FinancesViewModelTests
             => Task.FromResult<IReadOnlyList<PeriodeFraisApiDto>>([new PeriodeFraisApiDto(IdPeriodeFrais, "T1", "Trimestre 1", true, null)]);
         public Task<Guid> CreerPeriodeFraisAsync(CreerPeriodeFraisApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverPeriodeFraisAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public Task RenommerPeriodeFraisAsync(Guid id, string libelle, CancellationToken ct) => throw new NotSupportedException();
+        public Task RestaurerPeriodeFraisAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
     }
 
     /// <summary>RAPPORT.md §74 : non exercée par les tests de ce fichier (aucun n'ouvre la

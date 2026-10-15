@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:views="using:GenieSoft.Client.Views.Parametres"
+             x:Class="GenieSoft.Client.Views.Parametres.CelluleTarifView"
+             x:DataType="vm:CelluleTarif">
+  <!-- Case de la matrice des tarifs (RAPPORT.md §100, Phase 1). Trois états dans une seule vue : le montant (un bouton, cible tactile de 44 px), la saisie en ligne
+       (champ + valider / annuler / retirer) et, en carte d'écran étroit, le nom du type au-dessus. Le montant est la donnée principale : en gras, jamais en petit
+       texte discret comme dans l'ancienne liste. -->
+  <UserControl.Styles>
+    <!-- Le Button de base fixe sa hauteur : on la laisse libre pour que la cible tactile (MinHeight) prime. -->
+    <Style Selector="Button.montant">
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="MinHeight" Value="{DynamicResource TapTarget}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.mini">
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="MinWidth" Value="36" />
+    </Style>
+    <!-- Case sans tarif : le « — » s'efface devant un vrai montant. -->
+    <Style Selector="Button.vide TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource InkFaintBrush}" />
+      <Setter Property="FontWeight" Value="{DynamicResource WeightRegular}" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="{DynamicResource Space1}" Margin="4">
+    <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding TypeNom}"
+               IsVisible="{Binding $parent[views:CelluleTarifView].Compact}" />
+
+    <Button Classes="secondary montant" Classes.vide="{Binding !ADesTarif}" Command="{Binding CommencerCommand}"
+            IsVisible="{Binding !EstEnEdition}"
+            AutomationProperties.Name="{Binding NomAccessible}">
+      <TextBlock Text="{Binding MontantTexte}" FontWeight="{DynamicResource WeightSemibold}" />
+    </Button>
+
+    <StackPanel Spacing="{DynamicResource Space1}" IsVisible="{Binding EstEnEdition}">
+      <TextBox x:Name="ChampMontant" Text="{Binding Brouillon}" MaxLength="18" PlaceholderText="ex. 45 000"
+               IsEnabled="{Binding !EstEnCours}" AutomationProperties.Name="{Binding NomAccessible}">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding ValiderCommand}" />
+          <KeyBinding Gesture="Escape" Command="{Binding AnnulerCommand}" />
+        </TextBox.KeyBindings>
+      </TextBox>
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+        <Button Classes="primary mini icon" Command="{Binding ValiderCommand}" Classes.loading="{Binding EstEnCours}"
+                AutomationProperties.Name="Enregistrer ce montant">
+          <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconSm}" />
+        </Button>
+        <Button Classes="secondary mini icon" Command="{Binding AnnulerCommand}"
+                AutomationProperties.Name="Annuler la modification">
+          <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+        </Button>
+        <Button Classes="ghost mini icon danger" Command="{Binding RetirerCommand}" IsVisible="{Binding PeutRetirer}"
+                AutomationProperties.Name="Retirer ce tarif">
+          <controls:Icon Data="{DynamicResource IconTrash}" Size="{DynamicResource IconSm}" />
+        </Button>
+      </StackPanel>
+      <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Text="{Binding Erreur}"
+                 IsVisible="{Binding Erreur, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock Classes="xs" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" Text="{Binding Avertissement}"
+                 IsVisible="{Binding Avertissement, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

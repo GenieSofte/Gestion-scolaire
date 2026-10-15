@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:views="using:GenieSoft.Client.Views.Parametres"
+             x:Class="GenieSoft.Client.Views.Parametres.ParametresFraisView"
+             x:DataType="vm:ParametresFraisViewModel">
+  <!-- Onglet « Frais de scolarité » de Paramètres — refonte du 2026-10-15 (RAPPORT.md §100, Phase 1). L'ancienne carte unique (une liste de grilles suivie d'un
+       formulaire qui mélangeait trois tâches) devient TROIS sections, une seule visible à la fois, choisies dans une barre de sous-onglets — le même patron que
+       l'onglet Académique. Les sections restent dans l'arbre visuel (seule la visibilité change) : une saisie en cours n'est pas perdue en changeant de section. -->
+  <UserControl.Styles>
+    <Style Selector="Button.sous-onglet">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="MinHeight" Value="{DynamicResource TapTarget}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Button.sous-onglet TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+      <Setter Property="FontWeight" Value="{DynamicResource WeightMedium}" />
+    </Style>
+    <Style Selector="Button.sous-onglet:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+    <Style Selector="Button.sous-onglet:pointerover TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+    </Style>
+    <!-- Déclaré APRÈS :pointerover pour l'emporter sur un sous-onglet à la fois sélectionné et survolé. -->
+    <Style Selector="Button.sous-onglet.selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+    <Style Selector="Button.sous-onglet.selected TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Sage700Brush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="{DynamicResource Space6}">
+    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+          <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstTarifs}"
+                  Command="{Binding SelectionnerSectionCommand}" CommandParameter="tarifs"
+                  AutomationProperties.Name="Section Tarifs">
+            <TextBlock Text="Tarifs" />
+          </Button>
+          <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstTypes}"
+                  Command="{Binding SelectionnerSectionCommand}" CommandParameter="types"
+                  AutomationProperties.Name="Section Types de frais">
+            <TextBlock Text="Types de frais" />
+          </Button>
+          <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstPeriodes}"
+                  Command="{Binding SelectionnerSectionCommand}" CommandParameter="periodes"
+                  AutomationProperties.Name="Section Périodes">
+            <TextBlock Text="Périodes" />
+          </Button>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <Panel IsVisible="{Binding SectionEstTarifs}">
+      <views:TarifsView DataContext="{Binding Tarifs}" />
+    </Panel>
+    <Panel IsVisible="{Binding SectionEstTypes}">
+      <views:TypesFraisView DataContext="{Binding Types}" />
+    </Panel>
+    <Panel IsVisible="{Binding SectionEstPeriodes}">
+      <views:PeriodesFraisView DataContext="{Binding Periodes}" />
+    </Panel>
+  </StackPanel>
+</UserControl>

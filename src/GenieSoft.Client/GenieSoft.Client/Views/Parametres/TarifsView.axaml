@@ -1,0 +1,242 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:views="using:GenieSoft.Client.Views.Parametres"
+             x:Class="GenieSoft.Client.Views.Parametres.TarifsView"
+             x:DataType="vm:TarifsViewModel">
+  <!-- Section « Tarifs » de Paramètres > Frais de scolarité (RAPPORT.md §100, Phase 1). Une MATRICE : une ligne par niveau de classe, une colonne par type de frais,
+       pour la période choisie en pastille. Le montant est la donnée principale (grand, en gras, modifiable sur place). Sur écran étroit, la même information se range en
+       UNE CARTE PAR NIVEAU : les cases (CelluleTarifView) portent leurs propres commandes et servent aux deux dispositions. -->
+  <UserControl.Styles>
+    <Style Selector="Button.pastille">
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Padding" Value="14,6" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+    <Style Selector="Button.pastille TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+    </Style>
+    <Style Selector="Button.pastille:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
+    </Style>
+    <!-- Déclaré APRÈS :pointerover pour l'emporter sur une pastille à la fois sélectionnée et survolée. -->
+    <Style Selector="Button.pastille.selected">
+      <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+    <Style Selector="Button.pastille.selected TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Sage700Brush}" />
+      <Setter Property="FontWeight" Value="{DynamicResource WeightSemibold}" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.Resources>
+    <!-- En-tête d'une colonne : le type de frais et l'action « Appliquer à tous les niveaux ». -->
+    <!-- Largeur FIXE (142 + 2 × 4 de marge = 150, comme une case) : dans le défilement horizontal, la largeur disponible est illimitée, et un texte qui passe à la ligne
+         (un avertissement, un nom de type long) s'étalerait sur UNE ligne en gonflant toutes les colonnes de l'UniformGrid — en-têtes décalés des cases, bord coupé. -->
+    <DataTemplate x:Key="EnTeteColonneModele" x:DataType="vm:ColonneTarif">
+      <StackPanel Spacing="2" Margin="4,0" Width="142" HorizontalAlignment="Center">
+        <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}"
+                   TextWrapping="Wrap" TextAlignment="Center" />
+        <Button Classes="ghost sm" Command="{Binding AppliquerATousCommand}" HorizontalAlignment="Center"
+                AutomationProperties.Name="{Binding Nom, StringFormat='Appliquer un montant à tous les niveaux pour {0}'}">
+          <TextBlock Classes="xs" Text="Appliquer à tous" />
+        </Button>
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="CelluleMatriceModele" x:DataType="vm:CelluleTarif">
+      <views:CelluleTarifView Width="150" HorizontalAlignment="Center" />
+    </DataTemplate>
+
+    <DataTemplate x:Key="CelluleCarteModele" x:DataType="vm:CelluleTarif">
+      <views:CelluleTarifView Compact="True" />
+    </DataTemplate>
+
+    <!-- Une ligne de la matrice : le niveau à gauche, ses cases à droite (même largeur de colonne que l'en-tête : UniformGrid des deux côtés). -->
+    <DataTemplate x:Key="LigneMatriceModele" x:DataType="vm:LigneNiveauTarifs">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,8">
+        <Grid ColumnDefinitions="200,*">
+          <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center" Margin="0,0,8,0">
+            <TextBlock Text="{Binding NiveauNom}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+            <TextBlock Classes="xs" Text="{Binding CycleTexte}" />
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Badge Content="{Binding ResumeTexte}" Classes.success="{Binding ATousLesTarifs}" Classes.warn="{Binding !ATousLesTarifs}" />
+              <Button Classes="ghost sm" Command="{Binding CopierCommand}"
+                      AutomationProperties.Name="{Binding NiveauNom, StringFormat='Copier les tarifs d\'un autre niveau vers {0}'}">
+                <TextBlock Classes="xs" Text="Copier…" />
+              </Button>
+            </StackPanel>
+          </StackPanel>
+          <ItemsControl Grid.Column="1" ItemsSource="{Binding Cellules}" ItemTemplate="{StaticResource CelluleMatriceModele}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Rows="1" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <!-- Écran étroit : une carte par niveau, ses types en colonne. -->
+    <DataTemplate x:Key="CarteNiveauModele" x:DataType="vm:LigneNiveauTarifs">
+      <Border Classes="card card-pad">
+        <StackPanel Spacing="{DynamicResource Space3}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space3}">
+            <StackPanel Grid.Column="0" Spacing="2">
+              <TextBlock Text="{Binding NiveauNom}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+              <TextBlock Classes="xs" Text="{Binding CycleTexte}" />
+            </StackPanel>
+            <controls:Badge Grid.Column="1" Content="{Binding ResumeTexte}" VerticalAlignment="Top"
+                            Classes.success="{Binding ATousLesTarifs}" Classes.warn="{Binding !ATousLesTarifs}" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Cellules}" ItemTemplate="{StaticResource CelluleCarteModele}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="{DynamicResource Space2}" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+          <Button Classes="ghost sm" Command="{Binding CopierCommand}" HorizontalAlignment="Left"
+                  AutomationProperties.Name="{Binding NiveauNom, StringFormat='Copier les tarifs d\'un autre niveau vers {0}'}">
+            <TextBlock Classes="xs" Text="Copier depuis un autre niveau…" />
+          </Button>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="PastillePeriodeModele" x:DataType="vm:ChoixPeriode">
+      <Button Classes="pastille" Classes.selected="{Binding EstSelectionnee}" Command="{Binding SelectionnerCommand}"
+              AutomationProperties.Name="{Binding Libelle, StringFormat='Afficher les tarifs de la période {0}'}">
+        <TextBlock Text="{Binding Libelle}" />
+      </Button>
+    </DataTemplate>
+
+    <!-- Un ancien tarif à vérifier : titre, détail, motifs, et les deux actions possibles. -->
+    <DataTemplate x:Key="AncienTarifModele" x:DataType="vm:LigneAncienTarif">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,10">
+        <StackPanel Spacing="{DynamicResource Space2}">
+          <TextBlock Text="{Binding Titre}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+          <TextBlock Classes="small" Text="{Binding Detail}" TextWrapping="Wrap" />
+          <TextBlock Classes="xs" Foreground="{DynamicResource WarnBrush}" Text="{Binding RaisonsTexte}" TextWrapping="Wrap" />
+          <TextBlock Classes="xs" Text="{Binding MotifConversionImpossible}" TextWrapping="Wrap"
+                     IsVisible="{Binding MotifConversionImpossible, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <WrapPanel ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+            <Button Classes="primary sm" Command="{Binding ConvertirCommand}"
+                    AutomationProperties.Name="{Binding Titre, StringFormat='Convertir l\'ancien tarif {0}'}">
+              <TextBlock Text="Convertir" />
+            </Button>
+            <Button Classes="ghost sm danger" Command="{Binding RetirerCommand}"
+                    AutomationProperties.Name="{Binding Titre, StringFormat='Retirer l\'ancien tarif {0}'}">
+              <TextBlock Text="Retirer" />
+            </Button>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <StackPanel Spacing="{DynamicResource Space4}">
+    <StackPanel Spacing="{DynamicResource Space2}">
+      <TextBlock Classes="card-title" Text="Tarifs par niveau" />
+      <TextBlock Classes="small" TextWrapping="Wrap"
+                 Text="Le montant de chaque type de frais, niveau par niveau. Il est proposé automatiquement quand vous assignez des frais à un élève, et vous pouvez toujours le modifier à ce moment-là." />
+    </StackPanel>
+
+    <views:BandeauResultatView />
+
+    <controls:Banner Classes="info" IsVisible="{Binding EstEnLectureSeule}" Icon="{DynamicResource IconLock}"
+                     Title="Lecture seule"
+                     Text="Seul un administrateur peut modifier les tarifs. Vous pouvez les consulter, mais pas les changer." />
+
+    <TextBlock Classes="small muted" IsVisible="{Binding EstEnCoursChargement}" Text="Chargement des tarifs…" />
+
+    <!-- États vides : on dit quoi faire, au lieu d'une zone blanche. -->
+    <controls:Banner Classes="warn" IsVisible="{Binding AucunNiveau}" Icon="{DynamicResource IconAlertTriangle}"
+                     Title="Aucun niveau de classe"
+                     Text="Créez d'abord vos niveaux dans Paramètres > Académique > Niveaux et filières : chaque tarif se fixe niveau par niveau." />
+    <controls:Banner Classes="info" IsVisible="{Binding AucunType}" Icon="{DynamicResource IconInfo}"
+                     Title="Aucun type de frais"
+                     Text="Ajoutez votre premier type dans la section « Types de frais » (ex. Scolarité, Inscription, Cantine)." />
+    <controls:Banner Classes="info" IsVisible="{Binding AucunePeriode}" Icon="{DynamicResource IconInfo}"
+                     Title="Aucune période"
+                     Text="Ajoutez une période dans la section « Périodes » (ex. Annuel, Trimestre 1)." />
+
+    <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding MatriceDisponible}">
+      <!-- Choix de la période (et du type d'enseignement si l'établissement en active deux) : un état d'AFFICHAGE, jamais une donnée créée. -->
+      <StackPanel Spacing="{DynamicResource Space2}">
+        <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Période" />
+        <ItemsControl ItemsSource="{Binding Periodes}" ItemTemplate="{StaticResource PastillePeriodeModele}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </StackPanel>
+
+      <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding AfficherChoixTypeEnseignement}">
+        <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Type d'enseignement" />
+        <WrapPanel ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+          <Button Classes="pastille" Classes.selected="{Binding VueGenerale}" Command="{Binding AfficherVueGeneraleCommand}"
+                  AutomationProperties.Name="Afficher les tarifs de l'enseignement général">
+            <TextBlock Text="Général" />
+          </Button>
+          <Button Classes="pastille" Classes.selected="{Binding VueProfessionnelle}" Command="{Binding AfficherVueProfessionnelleCommand}"
+                  AutomationProperties.Name="Afficher les tarifs de l'enseignement professionnel">
+            <TextBlock Text="Professionnel" />
+          </Button>
+        </WrapPanel>
+      </StackPanel>
+
+      <controls:Banner Classes="success" IsVisible="{Binding CouvertureComplete}" Icon="{DynamicResource IconCheck}" Text="{Binding CouvertureTexte}" />
+      <controls:Banner Classes="warn" IsVisible="{Binding CouvertureIncomplete}" Icon="{DynamicResource IconAlertTriangle}" Text="{Binding CouvertureTexte}" />
+
+      <!-- Écran large : la matrice, qui défile horizontalement si les types sont nombreux. -->
+      <Border Classes="card card-pad" IsVisible="{Binding !EstCompact}">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+          <StackPanel MinWidth="{Binding LargeurMatrice}">
+            <Grid ColumnDefinitions="200,*" Margin="0,0,0,8">
+              <TextBlock Grid.Column="0" Text="Niveau" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" VerticalAlignment="Bottom" />
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding Colonnes}" ItemTemplate="{StaticResource EnTeteColonneModele}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <UniformGrid Rows="1" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Lignes}" ItemTemplate="{StaticResource LigneMatriceModele}" />
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <!-- Écran étroit : une carte par niveau. -->
+      <ItemsControl ItemsSource="{Binding Lignes}" ItemTemplate="{StaticResource CarteNiveauModele}" IsVisible="{Binding EstCompact}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="{DynamicResource Space3}" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+      </ItemsControl>
+    </StackPanel>
+
+    <!-- Anciens tarifs : ils ne figurent pas dans la matrice ; chacun dit pourquoi et se convertit ou se retire explicitement. -->
+    <Border Classes="card card-pad" IsVisible="{Binding ADesAnciensTarifs}">
+      <StackPanel Spacing="{DynamicResource Space3}">
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <TextBlock Classes="card-title" Text="{Binding AnciensTarifsTitre}" />
+          <TextBlock Classes="small" TextWrapping="Wrap"
+                     Text="Ces tarifs ne figurent pas dans la matrice : ils n'ont pas de niveau de classe, ou ils ne s'appliqueraient à aucune classe de votre établissement. Convertissez-les pour qu'ils s'appliquent, ou retirez-les." />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding AnciensTarifs}" ItemTemplate="{StaticResource AncienTarifModele}" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

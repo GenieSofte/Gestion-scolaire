@@ -80,4 +80,41 @@ public class PeriodeFraisTests
         var libelle = new string('a', 151);
         Assert.Throws<DomainException>(() => new PeriodeFrais("CODE", libelle, systeme: true, etablissementId: null));
     }
+
+    // ---------- Renommer (RAPPORT.md §100, Phase 1) ----------
+
+    [Fact]
+    public void Renommer_change_le_libelle_mais_jamais_le_code()
+    {
+        var periode = new PeriodeFrais("TRIMESTRE_1", "Trimestre un", systeme: false, etablissementId: Guid.NewGuid());
+        var maintenant = new DateTime(2026, 10, 15, 9, 0, 0, DateTimeKind.Utc);
+
+        periode.Renommer("Trimestre 1", maintenant);
+
+        Assert.Equal("Trimestre 1", periode.Libelle);
+        Assert.Equal("TRIMESTRE_1", periode.Code);
+        Assert.Equal(maintenant, periode.DateModification);
+    }
+
+    [Fact]
+    public void Renommer_refuse_une_periode_fournie_par_GenieSoft()
+    {
+        var periode = new PeriodeFrais("ANNUEL", "Annuel", systeme: true, etablissementId: null);
+
+        var erreur = Assert.Throws<DomainException>(() => periode.Renommer("Autre", DateTime.UtcNow));
+
+        Assert.Contains("fournie par GénieSoft", erreur.Message);
+        Assert.Equal("Annuel", periode.Libelle);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void Renommer_refuse_un_libelle_vide(string libelle)
+    {
+        var periode = new PeriodeFrais("MENSUEL", "Mensuel", systeme: false, etablissementId: Guid.NewGuid());
+
+        Assert.Throws<DomainException>(() => periode.Renommer(libelle, DateTime.UtcNow));
+        Assert.Equal("Mensuel", periode.Libelle);
+    }
 }

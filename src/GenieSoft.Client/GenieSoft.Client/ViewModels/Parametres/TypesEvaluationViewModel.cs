@@ -23,7 +23,7 @@ namespace GenieSoft.Client.ViewModels.Parametres;
 /// <item>Archiver un type encore utilisé par des évaluations est refusé, chiffres à l'appui, avant la demande de confirmation.</item>
 /// </list>
 /// </summary>
-public sealed partial class TypesEvaluationViewModel : SectionAcademiqueViewModelBase
+public sealed partial class TypesEvaluationViewModel : SectionParametresViewModelBase
 {
     private const string EchecChargement = "Les types d'évaluation n'ont pas pu être chargés sur ce poste.";
     private const string EchecCreation = "Le type d'évaluation n'a pas pu être enregistré sur ce poste. Réessayez ; si le problème persiste, contactez l'assistance.";

@@ -28,6 +28,21 @@ public abstract class EntiteBase
         MarquerModifie(maintenant);
     }
 
+    /// <summary>Annule un archivage (RAPPORT.md §100, Phase 1). Sans effet si l'élément n'est pas archivé. Les propriétés modifiées passent par l'Outbox
+    /// comme n'importe quelle modification : la restauration se synchronise vers les autres postes.</summary>
+    public void Restaurer(DateTime maintenant)
+    {
+        if (!EstSupprime)
+        {
+            return;
+        }
+
+        EstSupprime = false;
+        SupprimeLe = null;
+        SupprimeParId = null;
+        MarquerModifie(maintenant);
+    }
+
     public Dictionary<string, DateTime> ObtenirHorodatagesChamps() =>
         JsonSerializer.Deserialize<Dictionary<string, DateTime>>(HorodatagesChamps) ?? new Dictionary<string, DateTime>();
 

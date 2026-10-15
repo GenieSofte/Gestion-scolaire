@@ -72,4 +72,33 @@ public class EntiteBaseTests
         Assert.Single(relu);
         Assert.Equal(horodatage, relu["Nom"]);
     }
+
+    // ---------- Restaurer (RAPPORT.md §100, Phase 1) ----------
+
+    [Fact]
+    public void Restaurer_annule_un_archivage_et_efface_sa_trace()
+    {
+        var entite = new EntiteDeTest();
+        var archive = new DateTime(2026, 10, 14, 8, 0, 0, DateTimeKind.Utc);
+        var restaure = new DateTime(2026, 10, 15, 9, 0, 0, DateTimeKind.Utc);
+        entite.MarquerSupprime(Guid.NewGuid(), archive);
+
+        entite.Restaurer(restaure);
+
+        Assert.False(entite.EstSupprime);
+        Assert.Null(entite.SupprimeLe);
+        Assert.Null(entite.SupprimeParId);
+        Assert.Equal(restaure, entite.DateModification);
+    }
+
+    [Fact]
+    public void Restaurer_ne_fait_rien_sur_un_element_non_archive()
+    {
+        var entite = new EntiteDeTest();
+
+        entite.Restaurer(new DateTime(2026, 10, 15, 9, 0, 0, DateTimeKind.Utc));
+
+        Assert.False(entite.EstSupprime);
+        Assert.Null(entite.DateModification);
+    }
 }

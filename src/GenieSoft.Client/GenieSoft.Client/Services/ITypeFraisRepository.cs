@@ -16,4 +16,11 @@ public interface ITypeFraisRepository
     /// <summary>Archive un type de frais personnalisé (2026-10-06, audit dédié) — un type système
     /// ne peut pas être archivé.</summary>
     Task ArchiverTypeFraisAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Corrige le nom d'un type de frais personnalisé (RAPPORT.md §100, Phase 1) : ses tarifs et échéanciers suivent, ils pointent vers
+    /// l'identifiant. Opération du poste (hors ligne) ; aucun point d'accès REST n'existe encore (Phase 2).</summary>
+    Task RenommerTypeFraisAsync(Guid id, string nom, CancellationToken ct);
+
+    /// <summary>Annule l'archivage d'un type de frais (RAPPORT.md §100, Phase 1). Les tarifs retirés avec lui ne reviennent pas.</summary>
+    Task RestaurerTypeFraisAsync(Guid id, CancellationToken ct);
 }

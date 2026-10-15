@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Modals.RenommerElementFraisView"
+             x:DataType="vm:RenommerElementFraisViewModel">
+  <!-- Modale « Renommer » d'un type de frais ou d'une période (RAPPORT.md §100, Phase 1) : un seul champ, la règle du Domaine qui s'applique à la création
+       s'applique aussi ici. L'aide rappelle que les tarifs et échéanciers déjà créés suivent le nouveau nom. -->
+  <Border Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalW}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center"
+          Padding="24">
+    <StackPanel Spacing="{DynamicResource Space4}">
+      <TextBlock Text="{Binding Titre}" Classes="card-title" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+
+      <controls:Field Label="{Binding LibelleChamp}" Error="{Binding ValeurErreur}" IsRequired="True" Help="{Binding Aide}">
+        <TextBox Text="{Binding Valeur}" MaxLength="60" AutomationProperties.Name="{Binding LibelleChamp}">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding EnregistrerCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+      </controls:Field>
+
+      <controls:Banner Classes="danger"
+                       IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Icon="{DynamicResource IconAlertCircle}"
+                       Text="{Binding MessageErreur}" />
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space3}">
+        <Button Content="Annuler" Classes="secondary" Command="{Binding AnnulerCommand}" IsCancel="True" />
+        <Button Content="Enregistrer" Classes="primary" Classes.loading="{Binding EstEnCours}"
+                Command="{Binding EnregistrerCommand}" IsEnabled="{Binding !EstEnCours}" IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

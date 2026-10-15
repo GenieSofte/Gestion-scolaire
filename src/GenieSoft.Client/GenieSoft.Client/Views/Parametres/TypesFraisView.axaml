@@ -1,0 +1,143 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:views="using:GenieSoft.Client.Views.Parametres"
+             x:Class="GenieSoft.Client.Views.Parametres.TypesFraisView"
+             x:DataType="vm:TypesFraisViewModel"
+             x:Name="RacineTypes">
+  <!-- Section « Types de frais » (RAPPORT.md §100, Phase 1). Chaque ligne dit D'OÙ vient le type et CE QUI S'Y RATTACHE (« 12 tarifs et 340 échéanciers » ou
+       « Jamais utilisé ») : l'action de retrait porte le bon mot — « Supprimer » ce qui n'a jamais servi, « Archiver » ce qui sert. Les types fournis par GénieSoft
+       portent un cadenas au lieu d'un bouton absent sans explication. -->
+  <UserControl.Resources>
+    <DataTemplate x:Key="LigneTypeModele" x:DataType="vm:LigneTypeFrais">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,10">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+          <Panel Grid.Column="0" VerticalAlignment="Top" Width="20">
+            <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}" IsVisible="{Binding EstSysteme}"
+                           ToolTip.Tip="Fourni par GénieSoft : ce type ne peut pas être modifié." />
+          </Panel>
+          <StackPanel Grid.Column="1" Spacing="2">
+            <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+            <TextBlock Classes="xs" TextWrapping="Wrap">
+              <Run Text="{Binding OrigineTexte}" /><Run Text=" · " /><Run Text="{Binding UsageTexte}" />
+            </TextBlock>
+          </StackPanel>
+          <Button Grid.Column="2" Classes="ghost icon sm" VerticalAlignment="Center" IsVisible="{Binding PeutEtreModifie}"
+                  AutomationProperties.Name="{Binding Nom, StringFormat='Actions sur le type de frais {0}'}">
+            <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+            <Button.Flyout>
+              <Flyout>
+                <StackPanel>
+                  <Button Classes="dropdown-item"
+                          IsVisible="{Binding ((vm:TypesFraisViewModel)DataContext).PeutCreer, ElementName=RacineTypes}"
+                          Command="{Binding ((vm:TypesFraisViewModel)DataContext).RenommerCommand, ElementName=RacineTypes}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconEdit}" />
+                      <TextBlock Text="Renommer" />
+                    </StackPanel>
+                  </Button>
+                  <Border Classes="dropdown-sep" />
+                  <Button Classes="dropdown-item danger"
+                          IsVisible="{Binding ((vm:TypesFraisViewModel)DataContext).PeutArchiver, ElementName=RacineTypes}"
+                          Command="{Binding ((vm:TypesFraisViewModel)DataContext).RetirerCommand, ElementName=RacineTypes}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconTrash}" />
+                      <TextBlock Text="{Binding RetraitTexte}" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="LigneArchiveModele" x:DataType="vm:LigneTypeFrais">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,10">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <StackPanel Grid.Column="0" Spacing="2">
+            <TextBlock Text="{Binding Nom}" Foreground="{DynamicResource InkMutedBrush}" TextWrapping="Wrap" />
+            <TextBlock Classes="xs" Text="{Binding UsageTexte}" TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="secondary sm" VerticalAlignment="Center"
+                  IsVisible="{Binding ((vm:TypesFraisViewModel)DataContext).PeutArchiver, ElementName=RacineTypes}"
+                  Command="{Binding ((vm:TypesFraisViewModel)DataContext).RestaurerCommand, ElementName=RacineTypes}"
+                  CommandParameter="{Binding}"
+                  AutomationProperties.Name="{Binding Nom, StringFormat='Restaurer le type de frais {0}'}">
+            <TextBlock Text="Restaurer" />
+          </Button>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <StackPanel Spacing="{DynamicResource Space4}">
+    <StackPanel Spacing="{DynamicResource Space2}">
+      <TextBlock Classes="card-title" Text="Types de frais" />
+      <TextBlock Classes="small" TextWrapping="Wrap"
+                 Text="Les frais que vous facturez : scolarité, inscription, cantine… Chaque type reçoit ensuite un tarif pour chaque niveau, dans la section Tarifs. Une faute de frappe se corrige en le renommant ; un type créé par erreur se supprime." />
+    </StackPanel>
+
+    <views:BandeauResultatView />
+
+    <controls:Banner Classes="info" IsVisible="{Binding EstEnLectureSeule}" Icon="{DynamicResource IconLock}"
+                     Title="Lecture seule"
+                     Text="Seul un administrateur peut modifier les types de frais. Vous pouvez les consulter, mais pas les changer." />
+
+    <controls:Banner Classes="info" IsVisible="{Binding EstVide}" Icon="{DynamicResource IconInfo}"
+                     Title="Aucun type de frais"
+                     Text="Ajoutez votre premier type ci-dessous (ex. Inscription, Scolarité, Cantine). Il pourra ensuite recevoir un tarif pour chaque niveau." />
+
+    <Border Classes="card card-pad">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <TextBlock Classes="small muted" IsVisible="{Binding EstEnCoursChargement}" Text="Chargement des types de frais…" />
+
+        <ItemsControl ItemsSource="{Binding Types}" ItemTemplate="{StaticResource LigneTypeModele}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding PeutCreer}">
+          <Border Height="1" Background="{DynamicResource LineBrush}" />
+          <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Ajouter un type de frais" />
+          <controls:Field Label="Nom du type de frais" Error="{Binding NouveauNomErreur}" IsRequired="True"
+                          Help="2 à 60 caractères. Chaque nom doit être différent des autres, sans tenir compte des majuscules ni des accents.">
+            <TextBox Text="{Binding NouveauNom}" MaxLength="60" PlaceholderText="ex. Scolarité"
+                     IsEnabled="{Binding PeutAjouter}" AutomationProperties.Name="Nom du nouveau type de frais">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding AjouterCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+          </controls:Field>
+          <Button Classes="primary" HorizontalAlignment="Left" Command="{Binding AjouterCommand}"
+                  IsEnabled="{Binding AjoutActif}" Classes.loading="{Binding EstEnCoursAjout}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Ajouter le type de frais" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding ADesArchives}">
+      <Button Classes="ghost sm" HorizontalAlignment="Left" Command="{Binding BasculerArchivesCommand}">
+        <TextBlock Text="{Binding TexteBasculeArchives}" />
+      </Button>
+      <Border Classes="card card-pad" IsVisible="{Binding AfficherListeArchives}">
+        <StackPanel Spacing="{DynamicResource Space2}">
+          <TextBlock Classes="small" TextWrapping="Wrap"
+                     Text="Types archivés : cachés des listes, conservés dans l'historique des échéanciers. Restaurer un type ne rétablit pas ses anciens tarifs." />
+          <ItemsControl ItemsSource="{Binding Archives}" ItemTemplate="{StaticResource LigneArchiveModele}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </StackPanel>
+</UserControl>
