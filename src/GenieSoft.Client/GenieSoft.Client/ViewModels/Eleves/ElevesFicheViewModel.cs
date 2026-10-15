@@ -82,8 +82,11 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     public string NomAffiche { get; }
     public string InitialesAffichees { get; }
     public string MatriculeAffiche { get; }
-    public bool ActifAffiche { get; }
-    public string StatutAffiche { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatutAffiche))]
+    public partial bool ActifAffiche { get; set; }
+
+    public string StatutAffiche => ActifAffiche ? "Actif" : "Inactif";
     public string DateNaissanceAffichee { get; }
     public string SexeAffiche { get; }
 
@@ -193,7 +196,6 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         InitialesAffichees = _eleve?.Initiales ?? "AS";
         MatriculeAffiche = _eleve?.Matricule ?? "NE-LSA-2026-0107";
         ActifAffiche = _eleve?.Actif ?? true;
-        StatutAffiche = _eleve?.StatutLibelle ?? "Actif";
         DateNaissanceAffichee = _eleve is { DateNaissance.Ticks: > 0 } ? _eleve.DateNaissance.ToString("dd/MM/yyyy") : "—";
         SexeAffiche = string.IsNullOrWhiteSpace(_eleve?.Sexe) ? "—" : _eleve.Sexe;
 
@@ -454,7 +456,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
             ? $"{NomAffiche} redeviendra actif et apparaîtra de nouveau parmi les élèves actifs."
             : $"{NomAffiche} sera marqué comme inactif. Il restera consultable et pourra être réactivé plus tard.";
 
-        await ServiceModal.Instance.ConfirmerAsync(
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
             titre, message,
             async ct =>
             {
@@ -476,6 +478,11 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
             },
             texteConfirmer: nouvelActif ? "Réactiver" : "Désactiver",
             destructif: !nouvelActif);
+
+        if (confirme)
+        {
+            ActifAffiche = nouvelActif;
+        }
     }
 
     /// <summary>Les 9 lignes de démonstration du relevé de notes

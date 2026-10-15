@@ -58,8 +58,11 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
 
     public string NomAffiche { get; }
     public string InitialesAffichees { get; }
-    public bool ActifAffiche { get; }
-    public string StatutAffiche { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatutAffiche))]
+    public partial bool ActifAffiche { get; set; }
+
+    public string StatutAffiche => ActifAffiche ? "Actif" : "Inactif";
     public string? TelephoneAffiche { get; }
     public string? QualificationAffichee { get; }
     public string? SpecialiteAffichee { get; }
@@ -111,7 +114,6 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
         NomAffiche = _enseignant?.Nom ?? "Zeinabou Moussa";
         InitialesAffichees = _enseignant?.Initiales ?? "ZM";
         ActifAffiche = _enseignant?.Actif ?? true;
-        StatutAffiche = _enseignant?.StatutLibelle ?? "Actif";
         TelephoneAffiche = _enseignant?.Telephone;
         QualificationAffichee = _enseignant?.Qualification;
         SpecialiteAffichee = _enseignant?.Specialite;
@@ -303,10 +305,15 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
             ? $"{NomAffiche} redeviendra actif et apparaîtra de nouveau parmi les enseignants actifs."
             : $"{NomAffiche} sera marqué comme inactif. Il restera consultable et pourra être réactivé plus tard.";
 
-        await ServiceModal.Instance.ConfirmerAsync(
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
             titre, message,
             ct => _serviceEnseignants.ChangerStatutActifEnseignantAsync(_enseignant.Id, nouvelActif, ct),
             texteConfirmer: nouvelActif ? "Réactiver" : "Désactiver",
             destructif: !nouvelActif);
+
+        if (confirme)
+        {
+            ActifAffiche = nouvelActif;
+        }
     }
 }
