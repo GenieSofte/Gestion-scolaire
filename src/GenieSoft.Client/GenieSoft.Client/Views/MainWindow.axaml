@@ -7,6 +7,7 @@
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="GenieSoft.Client.Views.MainWindow"
         Icon="/Assets/avalonia-logo.ico"
-        Title="GenieSoft.Client">
+        Title="GenieSoft.Client"
+        MinWidth="860" MinHeight="700">
         <views:MainView />
 </Window>
