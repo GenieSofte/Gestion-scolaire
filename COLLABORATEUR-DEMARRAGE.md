@@ -488,6 +488,25 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-15 02:20** (`bd1a81f`, branche `main`) — **Zone
+  `ViewModels/Views/Controls` touchée, sur demande explicite de
+  l'utilisateur**. Suite directe de l'entrée précédente (`a0ee57c`) :
+  discussion avec l'utilisateur sur la refonte des messages personnalisés/
+  validation/responsive des interfaces Élève et Enseignant, découpée en
+  sous-projets. Sous-projet 1 : en creusant, le vrai trou n'était pas
+  l'absence de toast de succès (la convention déjà établie partout
+  ailleurs — modale qui se ferme + écran qui se met à jour visiblement —
+  suffit), mais que `EnseignantsFicheViewModel`/`ElevesFicheViewModel.
+  ModifierAsync` ignoraient le résultat de la modale "Modifier" et ne
+  rafraîchissaient jamais les champs d'identité affichés (Nom/Téléphone/
+  Qualification/Spécialité pour Enseignant ; Nom/Date de naissance/Sexe
+  pour Élève) — même famille de bug que le correctif Réactiver précédent,
+  déjà documentée comme limite connue dans le code avant cette revue.
+  Même traitement : propriétés observables + réapplication depuis la
+  modale fermée en succès. 2 nouveaux tests
+  (`EnseignantsFicheViewModelModifierTests.cs`,
+  `ElevesFicheViewModelModifierTests.cs`), 898/900 sur toute la suite
+  (même seul échec préexistant et sans rapport qu'à l'entrée précédente).
 - **2026-10-15 01:46** (`a0ee57c`, branche `main`) — **Zone
   `ViewModels/Views/Controls` touchée, sur demande explicite de
   l'utilisateur** (bug signalé : "le bouton Réactiver Eleve et Enseignant
