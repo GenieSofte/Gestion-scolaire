@@ -1,0 +1,132 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             x:Class="GenieSoft.Client.Views.Parametres.ParametresDecisionsView"
+             x:DataType="vm:ParametresStructureViewModel"
+             x:Name="RacineDecisions">
+  <!-- Carte « Décisions définitives » (RAPPORT.md §93) : numéro d'agrément, cycles proposés, types d'enseignement.
+
+       Pourquoi une carte à part : ces trois décisions sont IRRÉVERSIBLES (le domaine n'offre aucune désactivation et
+       verrouille le numéro d'agrément dès qu'il est défini). L'ancien formulaire les mélangeait avec des champs
+       ordinaires, sous un seul bouton « Enregistrer » qui ne les concernait pas — chaque case s'enregistrait au clic.
+
+       Plus de cases à cocher : une case suggère un état réversible. Chaque ligne affiche son ÉTAT (cadenas + date
+       quand c'est décidé) et un bouton « Activer… » dont les points de suspension annoncent qu'un assistant s'ouvre
+       (choix, récapitulatif, confirmation par mot de passe) : rien ne se produit au clic. Cadre ambre = zone sensible.
+
+       Les commandes du ViewModel parent sont jointes depuis le DataTemplate par ElementName=RacineDecisions, même
+       patron que ParametresView (le DataContext d'une ligne est une DecisionDefinitive, pas le ViewModel). -->
+  <UserControl.Resources>
+    <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+
+    <DataTemplate x:Key="LigneDecision" x:DataType="vm:DecisionDefinitive">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+        <Border.Padding>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                   ConverterParameter="Space1,Space3" />
+        </Border.Padding>
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+          <!-- Cadenas = décidé et définitif ; cercle d'alerte = pas encore décidé. L'état est AUSSI écrit en toutes
+               lettres juste à côté : jamais l'icône ou la couleur seules. -->
+          <Panel Grid.Column="0" VerticalAlignment="Top">
+            <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource Sage700Brush}"
+                           IsVisible="{Binding EstDefinie}" />
+            <controls:Icon Data="{DynamicResource IconAlertCircle}" Foreground="{DynamicResource InkFaintBrush}"
+                           IsVisible="{Binding !EstDefinie}" />
+          </Panel>
+
+          <StackPanel Grid.Column="1" Spacing="{DynamicResource Space1}">
+            <TextBlock Text="{Binding Libelle}" FontWeight="{DynamicResource WeightMedium}"
+                       Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+            <TextBlock Classes="xs" Text="{Binding EtatTexte}" TextWrapping="Wrap" />
+            <TextBlock Classes="xs" Text="{Binding Description}" TextWrapping="Wrap"
+                       IsVisible="{Binding ANecessiteSaisie}" />
+          </StackPanel>
+
+          <Button Grid.Column="2" Classes="secondary sm" VerticalAlignment="Top"
+                  Content="{Binding LibelleAction}"
+                  AutomationProperties.Name="{Binding NomAccessibleAction}"
+                  IsVisible="{Binding !EstDefinie}"
+                  IsEnabled="{Binding ((vm:ParametresStructureViewModel)DataContext).PeutDefinir, ElementName=RacineDecisions}"
+                  Command="{Binding ((vm:ParametresStructureViewModel)DataContext).OuvrirAssistantCommand, ElementName=RacineDecisions}"
+                  CommandParameter="{Binding}" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Border Classes="card card-pad" BorderBrush="{DynamicResource WarnBrush}" BorderThickness="1">
+    <StackPanel Spacing="{DynamicResource Space4}">
+
+      <StackPanel Spacing="{DynamicResource Space1}">
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+          <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource WarnBrush}" VerticalAlignment="Center" />
+          <TextBlock Classes="card-title" Text="Décisions définitives" VerticalAlignment="Center" />
+        </StackPanel>
+        <TextBlock Classes="xs" TextWrapping="Wrap"
+                   Text="Ces décisions s'appliquent à tout l'établissement et ne peuvent plus être annulées une fois prises. Elles se prennent dans un assistant qui vous demande de relire, puis de confirmer avec votre mot de passe." />
+      </StackPanel>
+
+      <controls:Banner Classes="info"
+                       IsVisible="{Binding EstEnLectureSeule}"
+                       Icon="{DynamicResource IconLock}"
+                       Title="Lecture seule"
+                       Text="Seul un administrateur peut prendre ces décisions. Vous pouvez consulter leur état ci-dessous." />
+
+      <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding ChargementEchoue}">
+        <controls:Banner Classes="danger"
+                         Icon="{DynamicResource IconAlertCircle}"
+                         Title="État des décisions indisponible"
+                         Text="{Binding ErreurChargement}" />
+        <Button Classes="secondary sm" Content="Réessayer" HorizontalAlignment="Left"
+                Command="{Binding ReessayerCommand}" />
+      </StackPanel>
+
+      <TextBlock Classes="xs" Text="Chargement de l'état des décisions…" IsVisible="{Binding EstEnChargement}" />
+
+      <!-- Première configuration : rien n'est encore décidé. On l'explique et on met l'action en avant. -->
+      <controls:Banner Classes="warn"
+                       IsVisible="{Binding AucuneStructureDefinie}"
+                       Icon="{DynamicResource IconAlertTriangle}"
+                       Title="Votre établissement n'a encore aucun cycle ni type d'enseignement activé"
+                       Text="Activez-les pour pouvoir créer des classes, des filières et des grilles tarifaires." />
+
+      <controls:Banner Classes="success"
+                       IsVisible="{Binding MessageSucces, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Icon="{DynamicResource IconCheck}"
+                       Text="{Binding MessageSucces}" />
+      <controls:Banner Classes="danger"
+                       IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Icon="{DynamicResource IconAlertCircle}"
+                       Text="{Binding MessageErreur}" />
+
+      <StackPanel Spacing="{DynamicResource Space1}" IsVisible="{Binding AAfficherAide}">
+        <ContentControl Content="{Binding Agrement}" ContentTemplate="{StaticResource LigneDecision}" />
+      </StackPanel>
+
+      <StackPanel Spacing="{DynamicResource Space1}" IsVisible="{Binding AAfficherAide}">
+        <TextBlock Text="Cycles proposés" FontSize="{DynamicResource TextSm}"
+                   FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" />
+        <TextBlock Classes="xs" TextWrapping="Wrap"
+                   Text="Déterminent le référentiel des niveaux configurables (onglet Académique) et les cycles proposés à la création d'une classe." />
+        <ItemsControl ItemsSource="{Binding Cycles}" ItemTemplate="{StaticResource LigneDecision}" />
+      </StackPanel>
+
+      <StackPanel Spacing="{DynamicResource Space1}" IsVisible="{Binding AAfficherAide}">
+        <TextBlock Text="Types d'enseignement actifs" FontSize="{DynamicResource TextSm}"
+                   FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" />
+        <TextBlock Classes="xs" TextWrapping="Wrap"
+                   Text="Déterminent les filières et les grilles tarifaires disponibles." />
+        <ItemsControl ItemsSource="{Binding Types}" ItemTemplate="{StaticResource LigneDecision}" />
+      </StackPanel>
+
+      <Button Classes="primary" HorizontalAlignment="Left" Content="Définir les décisions…"
+              IsVisible="{Binding PeutDefinir}"
+              AutomationProperties.Name="Ouvrir l'assistant de décisions définitives"
+              Command="{Binding OuvrirAssistantCommand}" />
+    </StackPanel>
+  </Border>
+</UserControl>

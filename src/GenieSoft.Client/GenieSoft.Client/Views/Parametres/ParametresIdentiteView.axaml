@@ -1,0 +1,164 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             x:Class="GenieSoft.Client.Views.Parametres.ParametresIdentiteView"
+             x:DataType="vm:ParametresGeneralViewModel">
+  <!-- Onglet « Identité » de Paramètres, extrait de ParametresView.axaml (RAPPORT.md §93).
+       DataContext : ParametresGeneralViewModel (posé par la vue parente).
+
+       Deux cartes seulement, qui obéissent à UNE SEULE logique de sauvegarde (modifier puis « Enregistrer »,
+       dans la barre d'enregistrement de la vue parente) : « Informations générales » et « Documents officiels ».
+       Tout ce qui est DÉFINITIF (numéro d'agrément, cycles, types d'enseignement) vit dans la carte séparée
+       ParametresDecisionsView : il n'y avait auparavant qu'un seul bouton « Enregistrer » pour des éléments qui
+       s'enregistraient en réalité au clic, ce qui induisait en erreur.
+
+       Espacement : l'aide d'un titre est le 2e enfant d'un StackPanel Spacing=Space1, plus aucune marge négative
+       (« Margin="0,-8,0,8" » collait l'aide au titre). Les contrôles qui peuvent se retrouver côte à côte sur un
+       écran large passent à la ligne sur un écran étroit (WrapPanel ; Grid form-grid replié par GrilleFormulaire). -->
+  <UserControl.Resources>
+    <conv:DataUriEnBitmapConverter x:Key="DataUriEnBitmapConverter" />
+  </UserControl.Resources>
+
+  <StackPanel Spacing="{DynamicResource Space4}">
+
+    <!-- Lecture seule : mieux vaut expliquer que proposer des champs qui échoueraient à l'enregistrement. -->
+    <controls:Banner Classes="info"
+                     IsVisible="{Binding EstEnLectureSeule}"
+                     Icon="{DynamicResource IconLock}"
+                     Title="Lecture seule"
+                     Text="Seul un administrateur peut modifier ces informations. Vous pouvez les consulter, mais pas les changer." />
+
+    <!-- Échec du chargement : le formulaire reste VERROUILLÉ (EstFormulaireModifiable), sinon enregistrer un
+         formulaire resté vide effacerait les informations existantes. -->
+    <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding ChargementEchoue}">
+      <controls:Banner Classes="danger"
+                       Icon="{DynamicResource IconAlertCircle}"
+                       Title="Informations de l'établissement indisponibles"
+                       Text="{Binding ErreurChargement}" />
+      <TextBlock Classes="xs" TextWrapping="Wrap"
+                 Text="Le formulaire est verrouillé tant que ces informations ne sont pas chargées, pour éviter d'écraser des données déjà enregistrées." />
+      <Button Classes="secondary sm" Content="Réessayer" HorizontalAlignment="Left"
+              Command="{Binding ReessayerChargementCommand}" />
+    </StackPanel>
+
+    <TextBlock Classes="xs" Text="Chargement des informations de l'établissement…"
+               IsVisible="{Binding EstEnCoursChargementIdentite}" />
+
+    <!-- ===================== Carte 1 : Informations générales ===================== -->
+    <Border Classes="card card-pad">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <TextBlock Classes="card-title" Text="Informations générales" />
+          <TextBlock Classes="xs" TextWrapping="Wrap"
+                     Text="Elles apparaissent sur les bulletins, cartes scolaires et documents officiels." />
+        </StackPanel>
+
+        <!-- Logo : choisir ou retirer ne fait que METTRE EN ATTENTE (aperçu immédiat) ; l'enregistrement se fait avec le
+             reste du formulaire, après validation de l'ensemble (RAPPORT.md §93, F2). -->
+        <!-- Grid (et non un StackPanel horizontal) : la colonne * donne au texte une largeur BORNÉE, donc il passe à la ligne
+             au lieu de déborder à droite sur un écran étroit. -->
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space4}">
+          <Border Grid.Column="0" Classes="avatar avatar-2xl avatar-square" VerticalAlignment="Top">
+            <Panel>
+              <controls:Icon Data="{DynamicResource IconBuilding}" Size="{DynamicResource Icon2Xl}"
+                             IsVisible="{Binding LogoUrl, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+              <Image Source="{Binding LogoUrl, Converter={StaticResource DataUriEnBitmapConverter}}"
+                     Stretch="UniformToFill"
+                     IsVisible="{Binding LogoUrl, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </Panel>
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
+            <WrapPanel ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+              <Button Classes="secondary sm" Click="SurClicChoisirLogo"
+                      IsEnabled="{Binding EstFormulaireModifiable}"
+                      AutomationProperties.Name="Choisir un logo pour l'établissement">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Choisir un logo" />
+                </StackPanel>
+              </Button>
+              <Button Classes="ghost sm" Content="Retirer le logo" Command="{Binding RetirerLogoCommand}"
+                      IsVisible="{Binding LogoUrl, Converter={x:Static ObjectConverters.IsNotNull}}"
+                      IsEnabled="{Binding EstFormulaireModifiable}" />
+            </WrapPanel>
+            <TextBlock Classes="xs" TextWrapping="Wrap"
+                       Text="PNG, JPG ou WEBP · 2 Mo maximum · ramené automatiquement à 512 pixels de côté au plus." />
+            <TextBlock Classes="xs" TextWrapping="Wrap" Foreground="{DynamicResource Sage700Brush}"
+                       Text="Ce logo sera enregistré avec les autres informations (bouton « Enregistrer »)."
+                       IsVisible="{Binding LogoEnAttente}" />
+            <TextBlock Classes="xs" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}"
+                       Text="{Binding ErreurLogo}"
+                       IsVisible="{Binding ErreurLogo, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </Grid>
+
+        <!-- Nom en premier (l'ancien formulaire plaçait le numéro d'agrément AVANT le nom). Grille à 2 colonnes,
+             repliée à 1 colonne sur un écran étroit (ctrl:GrilleFormulaire, posé par la classe form-grid). Grid.Column et
+             Grid.Row explicites sur chaque enfant direct, nécessaires à la restauration de disposition après repli. -->
+        <Grid Classes="form-grid">
+          <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom de l'établissement" IsRequired="True"
+                          Error="{Binding NomEtablissementErreur}">
+            <TextBox Text="{Binding NomEtablissement}" MaxLength="200"
+                     IsReadOnly="{Binding !EstFormulaireModifiable}"
+                     AutomationProperties.Name="Nom de l'établissement" />
+          </controls:Field>
+
+          <controls:Field Grid.Column="1" Grid.Row="0" Label="Secteur"
+                          Help="Défini à la création de l'établissement : il ne peut pas être modifié ici. Il détermine les grilles tarifaires applicables.">
+            <controls:Badge Content="{Binding SecteurLibelle}" HorizontalAlignment="Left"
+                            Background="{DynamicResource SageTintBrush}" Foreground="{DynamicResource Sage700Brush}" />
+          </controls:Field>
+
+          <controls:Field Grid.Column="0" Grid.Row="1" Label="Ville" Error="{Binding VilleErreur}">
+            <TextBox Text="{Binding Ville}" MaxLength="100"
+                     IsReadOnly="{Binding !EstFormulaireModifiable}"
+                     AutomationProperties.Name="Ville" />
+          </controls:Field>
+          <controls:Field Grid.Column="1" Grid.Row="1" Label="Région" Error="{Binding RegionErreur}">
+            <TextBox Text="{Binding Region}" MaxLength="100"
+                     IsReadOnly="{Binding !EstFormulaireModifiable}"
+                     AutomationProperties.Name="Région" />
+          </controls:Field>
+
+          <controls:Field Grid.Column="0" Grid.Row="2" Label="Téléphone" Error="{Binding TelephoneErreur}">
+            <TextBox Text="{Binding Telephone}" MaxLength="30" PlaceholderText="ex. +227 90 00 00 00"
+                     IsReadOnly="{Binding !EstFormulaireModifiable}"
+                     AutomationProperties.Name="Téléphone" />
+          </controls:Field>
+          <controls:Field Grid.Column="1" Grid.Row="2" Label="Email" Error="{Binding EmailErreur}">
+            <TextBox Text="{Binding Email}" MaxLength="200" PlaceholderText="ex. contact@ecole.ne"
+                     IsReadOnly="{Binding !EstFormulaireModifiable}"
+                     AutomationProperties.Name="Adresse email" />
+          </controls:Field>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- ===================== Carte 2 : Documents officiels ===================== -->
+    <Border Classes="card card-pad">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <TextBlock Classes="card-title" Text="Documents officiels" />
+          <TextBlock Classes="xs" TextWrapping="Wrap"
+                     Text="Le signataire et sa fonction figurent en bas des bulletins, attestations et autres documents officiels." />
+        </StackPanel>
+
+        <Grid Classes="form-grid">
+          <controls:Field Grid.Column="0" Grid.Row="0" Label="Signataire des documents" Error="{Binding SignataireErreur}">
+            <TextBox Text="{Binding Signataire}" MaxLength="200"
+                     IsReadOnly="{Binding !EstFormulaireModifiable}"
+                     AutomationProperties.Name="Signataire des documents" />
+          </controls:Field>
+          <controls:Field Grid.Column="1" Grid.Row="0" Label="Fonction du signataire" Error="{Binding FonctionSignataireErreur}">
+            <TextBox Text="{Binding FonctionSignataire}" MaxLength="200" PlaceholderText="ex. Directeur"
+                     IsReadOnly="{Binding !EstFormulaireModifiable}"
+                     AutomationProperties.Name="Fonction du signataire" />
+          </controls:Field>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+  </StackPanel>
+</UserControl>

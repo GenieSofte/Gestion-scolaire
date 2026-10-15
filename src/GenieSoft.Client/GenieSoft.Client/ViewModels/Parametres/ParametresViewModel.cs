@@ -22,7 +22,7 @@ namespace GenieSoft.Client.ViewModels.Parametres;
 /// L'upload réel du logo (longtemps hors périmètre) est désormais implémenté
 /// — voir <see cref="General"/>/RAPPORT.md §73.
 /// </summary>
-public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
+public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IChangementsNonEnregistres
 {
     // ---------- Navigation verticale des paramètres ----------
     //
@@ -54,6 +54,52 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
         OnPropertyChanged(nameof(OngletEstFrais));
         OnPropertyChanged(nameof(OngletEstSecurite));
         OnPropertyChanged(nameof(OngletEstApparence));
+        OnPropertyChanged(nameof(BarreIdentiteVisible));
+    }
+
+    // ---------- Sous-titre, mise en page compacte, modifications non enregistrées (RAPPORT.md §93) ----------
+
+    /// <summary>Sous-titre de la page : le VRAI nom de l'établissement enregistré (il était codé en dur
+    /// « Complexe Scolaire Le Sahel » pour tous les établissements — §93, F8).</summary>
+    public string SousTitre => General.NomEtablissementEnregistre is { Length: > 0 } nom
+        ? $"{nom} · les réglages ci-dessous s'appliquent à tout l'établissement, sauf indication contraire."
+        : "Les réglages ci-dessous s'appliquent à tout l'établissement, sauf indication contraire.";
+
+    /// <summary>Vrai sur un écran étroit : la navigation latérale fixe (220 px) laisse alors trop peu de place au
+    /// contenu, elle devient une barre horizontale au-dessus. Posé par le code-behind de la vue d'après sa largeur réelle.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstLarge))]
+    public partial bool EstCompact { get; set; }
+
+    public bool EstLarge => !EstCompact;
+
+    /// <summary>La barre d'enregistrement n'apparaît que sur l'onglet Identité : quand des modifications attendent d'être
+    /// enregistrées, puis — après un enregistrement réussi — le temps d'afficher la confirmation, jusqu'à la saisie suivante.</summary>
+    public bool BarreIdentiteVisible => OngletEstGeneral
+        && (General.AChangementsNonEnregistres || General.MessageSuccesIdentite is not null || General.MessageErreurIdentite is not null);
+
+    /// <inheritdoc />
+    public bool ADesChangementsNonEnregistres => General.AChangementsNonEnregistres;
+
+    /// <inheritdoc />
+    public string MessageAvantDeQuitter =>
+        "Vous avez modifié les informations de l'établissement sans les enregistrer. Si vous quittez maintenant, ces modifications seront perdues.";
+
+    private void SurChangementGeneral(object? expediteur, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ParametresGeneralViewModel.NomEtablissementEnregistre))
+        {
+            OnPropertyChanged(nameof(SousTitre));
+        }
+        else if (e.PropertyName is nameof(ParametresGeneralViewModel.MessageSuccesIdentite) or nameof(ParametresGeneralViewModel.MessageErreurIdentite))
+        {
+            OnPropertyChanged(nameof(BarreIdentiteVisible));
+        }
+        else if (e.PropertyName == nameof(ParametresGeneralViewModel.AChangementsNonEnregistres))
+        {
+            OnPropertyChanged(nameof(BarreIdentiteVisible));
+            OnPropertyChanged(nameof(ADesChangementsNonEnregistres));
+        }
     }
 
     [RelayCommand]
@@ -64,6 +110,10 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
     /// constructeur ci-dessous avec les mêmes services (partagés avec les
     /// paramètres académiques pour <c>IEtablissementRepository</c>).</summary>
     public ParametresGeneralViewModel General { get; }
+
+    /// <summary>Carte « Décisions définitives » de l'onglet Identité (numéro d'agrément, cycles, types d'enseignement) —
+    /// extraite de <see cref="General"/> le 2026-10-14 (RAPPORT.md §93).</summary>
+    public ParametresStructureViewModel Structure { get; }
 
     /// <summary>Onglet « Académique » — extrait dans sa propre classe le
     /// 2026-09-28 (découpage progressif, voir RAPPORT.md).</summary>
@@ -97,7 +147,8 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
             ConteneurApplication.Fournisseur.GetRequiredService<ITypeFraisRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeFraisRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IGrilleTarifaireRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<INiveauClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IAppareilRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<IStatutEnseignantRepository>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IStatutEnseignantRepository>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IServiceReverificationMotDePasse>())
     {
     }
 
@@ -109,9 +160,13 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation
         IAnneeScolaireRepository serviceAnneesScolaires, IPeriodeNotationRepository servicePeriodesNotation,
         INiveauClasseRepository serviceNiveauxClasses, ITypeEvaluationRepository serviceTypesEvaluation,
         IUtilisateurRepository serviceUtilisateurs, IAppareilRepository serviceAppareils,
-        IStatutEleveRepository serviceStatutsEleves, IStatutEnseignantRepository serviceStatutsEnseignants)
+        IStatutEleveRepository serviceStatutsEleves, IStatutEnseignantRepository serviceStatutsEnseignants,
+        IServiceReverificationMotDePasse? reverification = null)
     {
-        General = new ParametresGeneralViewModel(serviceEtablissement, serviceTypesEnseignement, serviceCyclesActifs);
+        General = new ParametresGeneralViewModel(serviceEtablissement);
+        General.PropertyChanged += SurChangementGeneral;
+        Structure = new ParametresStructureViewModel(
+            serviceEtablissement, serviceTypesEnseignement, serviceCyclesActifs, reverification ?? new ServiceReverificationMotDePasse());
         Academique = new ParametresAcademiqueViewModel(
             serviceEtablissement, serviceAnneesScolaires, servicePeriodesNotation, serviceNiveauxClasses,
             serviceTypesEvaluation, serviceTypesFilieres, serviceFilieres, serviceStatutsEleves, serviceStatutsEnseignants);

@@ -4,6 +4,7 @@
              xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
              xmlns:services="using:GenieSoft.Client.Services"
              xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:views="using:GenieSoft.Client.Views.Parametres"
              xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              x:Class="GenieSoft.Client.Views.Parametres.ParametresView"
              x:DataType="vm:ParametresViewModel"
@@ -86,6 +87,18 @@
          d'Avalonia (12.1.2, même prudence que le verrou ItemsRepeater déjà
          rencontré), donc écart assumé : la 1ère grille affiche aussi un filet
          au-dessus (cosmétique, sous le sous-texte de la carte). -->
+    <!-- Barre d'enregistrement : boutons à droite du texte par défaut, SOUS le texte (alignés à droite) en mise en page
+         compacte. Le DockPanel.Dock est posé ici et non en attribut : une valeur locale l'emporterait toujours sur un
+         Style, et la version compacte ne s'appliquerait jamais. -->
+    <Style Selector="DockPanel.barre-enregistrement > StackPanel.actions-barre">
+      <Setter Property="DockPanel.Dock" Value="Right" />
+    </Style>
+    <Style Selector="DockPanel.barre-enregistrement.compact > StackPanel.actions-barre">
+      <Setter Property="DockPanel.Dock" Value="Bottom" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="Margin" Value="0,8,0,0" />
+    </Style>
+
     <Style Selector="Border.device-row">
       <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
       <Setter Property="BorderThickness" Value="0,1,0,0" />
@@ -121,7 +134,10 @@
     </Style>
   </UserControl.Styles>
 
-  <ScrollViewer>
+  <!-- Racine en 2 lignes : le contenu défile (ligne *), la barre d'enregistrement de l'onglet Identité reste COLLÉE en
+       bas de la fenêtre (ligne Auto) — l'ancien bouton « Enregistrer » était tout en bas d'une longue carte. -->
+  <Grid RowDefinitions="*,Auto">
+  <ScrollViewer Grid.Row="0">
     <!-- Contrairement à .page d'origine (largeur maximale ContentMax,
          centrée), l'écran occupe toute la largeur disponible en permanence
          — même décision produit qu'ElevesListeView/ElevesFicheView,
@@ -141,8 +157,9 @@
              encore présente sur CarteScolaireView/StatistiquesView. -->
         <controls:PageHeader Title="Paramètres">
           <controls:PageHeader.Subtitle>
-            <TextBlock Classes="small"
-                       Text="Complexe Scolaire Le Sahel · les réglages ci-dessous s'appliquent à tout l'établissement, sauf indication contraire." />
+            <!-- Nom RÉEL de l'établissement enregistré (RAPPORT.md §93, F8) : ce texte était codé en dur « Complexe
+                 Scolaire Le Sahel » pour tous les établissements. -->
+            <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding SousTitre}" />
           </controls:PageHeader.Subtitle>
         </controls:PageHeader>
 
@@ -152,17 +169,12 @@
              colonne sidebar d'AppShell) : ColumnDefinition.Width EST une
              AvaloniaProperty (contrairement à Grid.ColumnDefinitions
              lui-même), donc bindable à une ressource sans détour de Style. -->
-        <Grid ColumnSpacing="{DynamicResource Space6}">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition>
-              <ColumnDefinition.Width>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourceEnGridLength}"
-                         ConverterParameter="SettingsNavW" />
-              </ColumnDefinition.Width>
-            </ColumnDefinition>
-            <ColumnDefinition Width="*" />
-          </Grid.ColumnDefinitions>
+        <!-- Navigation : colonne latérale de 220 px sur écran large, barre horizontale défilante au-dessus du contenu
+             sur écran étroit (EstCompact, posé par le code-behind d'après la largeur réelle) — la colonne fixe écrasait le
+             contenu sur un petit écran (RAPPORT.md §93, R1). DockPanel plutôt que Grid : une colonne masquée garderait
+             l'écart (ColumnSpacing) qui la sépare du contenu. L'écart de 24 px (Space6) est un littéral : aucun
+             convertisseur de marge droite seule n'existe. -->
+        <DockPanel LastChildFill="True">
 
           <!-- Nav réorganisée le 2026-09-21 (recommandation UX/UI validée) :
                2 groupes séparés par un en-tête (même style que les groupes
@@ -174,7 +186,8 @@
                SelectionnerOngletCommand/OngletCle plutôt qu'un index de
                position — ce qui permet d'intercaler ces en-têtes sans jamais
                décaler l'index d'un onglet. -->
-          <StackPanel Grid.Column="0" Spacing="{DynamicResource Space1}">
+          <StackPanel DockPanel.Dock="Left" Width="{DynamicResource SettingsNavW}" Margin="0,0,24,0"
+                      IsVisible="{Binding EstLarge}" Spacing="{DynamicResource Space1}">
             <TextBlock Text="Établissement" FontSize="{DynamicResource TextXs}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkFaintBrush}">
               <TextBlock.Margin>
                 <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnMargeHorizontaleEtBasse}" ConverterParameter="Space3,Space1" />
@@ -244,6 +257,23 @@
             </Button>
           </StackPanel>
 
+          <!-- Navigation compacte (écran étroit) : mêmes 5 sections, mêmes commandes, en barre horizontale défilante. -->
+          <ScrollViewer DockPanel.Dock="Top" Margin="0,0,0,16" IsVisible="{Binding EstCompact}"
+                        HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstGeneral}" HorizontalAlignment="Left"
+                      Command="{Binding SelectionnerOngletCommand}" CommandParameter="general" Content="Identité" />
+              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstAcademique}" HorizontalAlignment="Left"
+                      Command="{Binding SelectionnerOngletCommand}" CommandParameter="academique" Content="Académique" />
+              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstFrais}" HorizontalAlignment="Left"
+                      Command="{Binding SelectionnerOngletCommand}" CommandParameter="frais" Content="Frais de scolarité" />
+              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstSecurite}" HorizontalAlignment="Left"
+                      Command="{Binding SelectionnerOngletCommand}" CommandParameter="securite" Content="Compte et sécurité" />
+              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstApparence}" HorizontalAlignment="Left"
+                      Command="{Binding SelectionnerOngletCommand}" CommandParameter="apparence" Content="Apparence" />
+            </StackPanel>
+          </ScrollViewer>
+
           <!-- .settings-content (parametres.css:26-27) : un seul panneau
                visible à la fois (attribut "hidden" HTML sur les 4 autres,
                :156/284/351/395) -> IsVisible bindé à OngletEst* du
@@ -251,243 +281,19 @@
                ignore l'espace des enfants IsVisible=False (même effet que
                "hidden"), donc Spacing="Space4" ne compte jamais qu'un seul
                panneau réel à la fois. -->
-          <StackPanel Grid.Column="1" Spacing="{DynamicResource Space4}">
+          <StackPanel Spacing="{DynamicResource Space4}">
 
-            <!-- Onglet « Général » (:96-153) — extrait dans
-                 ParametresGeneralViewModel (découpage du 2026-09-28) :
-                 DataContext basculé sur ce sous-ViewModel pour tout le
-                 contenu, IsVisible ci-dessous reste sur le ViewModel parent
-                 (OngletEstGeneral n'existe que là). -->
-            <Border Classes="card card-pad" IsVisible="{Binding OngletEstGeneral}">
-              <StackPanel DataContext="{Binding General}">
-                <TextBlock Classes="card-title" Text="Identité de l'établissement" />
-
-                <!-- .settings-hint (parametres.css:29 : margin-top:
-                     calc(-1*space-2), margin-bottom: space-2) — classe non
-                     encore portée en Style Avalonia (aucun consommateur
-                     avant ce lot, vérifié dans Utilitaires.axaml/Text.axaml) :
-                     les 2 marges littérales sont donc posées directement ici,
-                     comme le permet explicitement le brief H1. -8/8 = -Space2/
-                     Space2 (Dimensions.axaml), même convention que les
-                     littéraux déjà assumés ailleurs dans le projet (ex. le
-                     -1 de TabItem, le -48 de Button.skip-link). -->
-                <TextBlock Classes="xs"
-                           Text="Utilisée sur les bulletins, cartes scolaires et documents officiels — jamais codée en dur dans un gabarit."
-                           Margin="0,-8,0,8" />
-
-                <!-- Espacement aéré (2026-10-08, RAPPORT.md §73, retour
-                     utilisateur : "écritures mélangées" entre le logo et le
-                     numéro d'agrément) : Spacing="Space4" remplace l'ancien
-                     Spacing=0 "fidèle à la lettre du CSS" — décision
-                     explicitement renversée par ce même retour. -->
-                <StackPanel Spacing="{DynamicResource Space4}">
-
-                  <!-- Logo réel (RAPPORT.md §73) : sélection/validation
-                       (2 Mo max, PNG/JPG/WEBP)/aperçu/retrait — voir
-                       ParametresGeneralViewModel.DefinirLogoAsync/
-                       RetirerLogoAsync et ParametresView.axaml.cs pour le
-                       sélecteur de fichiers (dépendance de plateforme).
-                       Stocké en data URI base64 dans Etablissement.LogoUrl,
-                       même chemin de persistance que les autres champs
-                       d'identité (hors-ligne : SQLite local + synchro en
-                       arrière-plan). Image (DataUriEnBitmapConverter) et
-                       IconBuilding (placeholder) sont mutuellement exclusifs
-                       via IsVisible sur LogoUrl. -->
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space4}">
-                    <Border Classes="avatar avatar-2xl avatar-square">
-                      <Panel>
-                        <controls:Icon Data="{DynamicResource IconBuilding}" Size="{DynamicResource Icon2Xl}"
-                                       IsVisible="{Binding LogoUrl, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-                        <Image Source="{Binding LogoUrl, Converter={StaticResource DataUriEnBitmapConverter}}"
-                               Stretch="UniformToFill"
-                               IsVisible="{Binding LogoUrl, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                      </Panel>
-                    </Border>
-                    <StackPanel Spacing="{DynamicResource Space2}" VerticalAlignment="Top">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <Button Classes="secondary sm" HorizontalAlignment="Left" Click="SurClicChoisirLogo"
-                                IsEnabled="{Binding !EstEnCoursTeleversementLogo}">
-                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                            <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
-                            <TextBlock Text="Choisir un logo" />
-                          </StackPanel>
-                        </Button>
-                        <Button Classes="ghost sm" Content="Retirer le logo" Command="{Binding RetirerLogoCommand}"
-                                IsVisible="{Binding LogoUrl, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                IsEnabled="{Binding !EstEnCoursTeleversementLogo}" />
-                      </StackPanel>
-                      <TextBlock Classes="xs" Text="PNG, JPG ou WEBP, 2 Mo maximum" />
-                      <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"
-                                 Text="{Binding ErreurLogo}"
-                                 IsVisible="{Binding ErreurLogo, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    </StackPanel>
-                  </StackPanel>
-
-                  <!-- Numéro d'agrément (:121). Verrouillé une fois défini
-                       (2026-09-30) : référence légale/officielle, même
-                       patron que TypeGeneralActif/TypeProfessionnelActif
-                       plus bas (IsEnabled sur la négation d'un indicateur
-                       "déjà posé"). -->
-                  <controls:Field Label="Numéro d'agrément" Error="{Binding NumeroAgrementErreur}">
-                    <TextBox Text="{Binding NumeroAgrement}" PlaceholderText="ex. MEP/A-2019-00214"
-                             IsEnabled="{Binding !NumeroAgrementDejaDefini}" />
-                  </controls:Field>
-                </StackPanel>
-
-                <!-- .form-grid (:124-152), margin-top:Space4 — même patron
-                     GrilleFormulaire que C4 (Grid.Column/Row explicites sur
-                     chaque enfant direct, nécessaires à la restauration de
-                     disposition après repli <640px). -->
-                <Grid Classes="form-grid">
-                  <Grid.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeHaute}"
-                             ConverterParameter="Space4" />
-                  </Grid.Margin>
-
-                  <controls:Field Grid.Column="0" Grid.Row="0" Label="Nom de l'établissement" IsRequired="True" Error="{Binding NomEtablissementErreur}">
-                    <TextBox Text="{Binding NomEtablissement}" />
-                  </controls:Field>
-
-                  <!-- Secteur : SegmentedControl à 2 Button "secondary sm"
-                       côte à côte, coins/chevauchement traités par instance
-                       (CornerRadius/Margin -1), même patron que
-                       AppelLigne.DefinirPresenceCommand (PresencesView) et
-                       resultat-group (ExamensView). Classes.pressed="{Binding
-                       SecteurEstPublic}" réutilise le Style
-                       "^.secondary.pressed" (Resources/Controls/Button.axaml). -->
-                  <controls:Field Grid.Column="1" Grid.Row="0" Label="Secteur"
-                                  Help="Défini à la création de l'établissement — contactez le support pour le modifier. Détermine les grilles tarifaires applicables (voir l'onglet « Frais de scolarité »).">
-                    <controls:Badge Content="{Binding SecteurLibelle}" HorizontalAlignment="Left"
-                                     Background="{DynamicResource SageTintBrush}" Foreground="{DynamicResource Sage700Brush}" />
-                  </controls:Field>
-
-                  <controls:Field Grid.Column="0" Grid.Row="1" Label="Ville" Error="{Binding VilleErreur}">
-                    <TextBox Text="{Binding Ville}" />
-                  </controls:Field>
-                  <controls:Field Grid.Column="1" Grid.Row="1" Label="Téléphone" Error="{Binding TelephoneErreur}">
-                    <TextBox Text="{Binding Telephone}" />
-                  </controls:Field>
-
-                  <controls:Field Grid.Column="0" Grid.Row="2" Label="Email" Error="{Binding EmailErreur}">
-                    <TextBox Text="{Binding Email}" />
-                  </controls:Field>
-                  <controls:Field Grid.Column="1" Grid.Row="2" Label="Signataire des documents" Error="{Binding SignataireErreur}">
-                    <TextBox Text="{Binding Signataire}" />
-                  </controls:Field>
-
-                  <controls:Field Grid.Column="0" Grid.Row="3" Label="Fonction du signataire" Error="{Binding FonctionSignataireErreur}">
-                    <TextBox Text="{Binding FonctionSignataire}" />
-                  </controls:Field>
-
-                  <!-- Cycles proposés — réécrit le 2026-10-08 (RAPPORT.md
-                       §73) : activation réelle et définitive via
-                       IEtablissementCycleActifRepository, même patron que
-                       "Types d'enseignement actifs" juste en dessous (plus
-                       d'astérisque "obligatoire" : ce n'est plus un champ de
-                       formulaire classique mais une liste d'activations,
-                       comme Types d'enseignement). "Jardin d'enfants"
-                       (Cycle.Prescolaire) affiché en premier dans la liste. -->
-                  <Border Classes="field-full" Grid.Row="4">
-                    <StackPanel Spacing="{DynamicResource Space1}">
-                      <TextBlock Text="Cycles proposés"
-                                 FontSize="{DynamicResource TextSm}"
-                                 FontWeight="{DynamicResource WeightMedium}"
-                                 Foreground="{DynamicResource InkBrush}" />
-                      <TextBlock Classes="xs"
-                                 Text="Une fois activé, un cycle ne peut plus être désactivé. Détermine le référentiel des niveaux configurables (onglet Académique) et les cycles proposés à la création d'une classe."
-                                 TextWrapping="Wrap" />
-                      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space5}" LineSpacing="{DynamicResource Space2}">
-                        <WrapPanel.Margin>
-                          <Binding RelativeSource="{RelativeSource Self}"
-                                   Converter="{StaticResource RessourceEnMargeHaute}"
-                                   ConverterParameter="Space2" />
-                        </WrapPanel.Margin>
-                        <!-- IsChecked en Mode=OneWay (RAPPORT.md, bug signalé 2026-10-12) : en TwoWay
-                             (défaut Avalonia), ToggleButton.OnClick() pose IsChecked (donc la propriété
-                             liée) à true AVANT d'exécuter Command — la garde "si déjà actif, ne rien
-                             faire" côté ViewModel voyait alors un état déjà "actif" dès le premier clic
-                             et n'appelait jamais le repository. Ces propriétés ne doivent être posées à
-                             true QUE par le ViewModel lui-même, après confirmation réelle (voir
-                             ActiverCycleAsync) — jamais directement par la case elle-même. -->
-                        <CheckBox IsChecked="{Binding CyclePrescolaireActif, Mode=OneWay}" IsEnabled="{Binding !CyclePrescolaireActif}"
-                                  Command="{Binding ActiverCyclePrescolaireCommand}">
-                          <TextBlock Classes="small" Text="Jardin d'enfants" />
-                        </CheckBox>
-                        <CheckBox IsChecked="{Binding CyclePrimaireActif, Mode=OneWay}" IsEnabled="{Binding !CyclePrimaireActif}"
-                                  Command="{Binding ActiverCyclePrimaireCommand}">
-                          <TextBlock Classes="small" Text="Primaire" />
-                        </CheckBox>
-                        <CheckBox IsChecked="{Binding CycleCollegeActif, Mode=OneWay}" IsEnabled="{Binding !CycleCollegeActif}"
-                                  Command="{Binding ActiverCycleCollegeCommand}">
-                          <TextBlock Classes="small" Text="Collège" />
-                        </CheckBox>
-                        <CheckBox IsChecked="{Binding CycleLyceeActif, Mode=OneWay}" IsEnabled="{Binding !CycleLyceeActif}"
-                                  Command="{Binding ActiverCycleLyceeCommand}">
-                          <TextBlock Classes="small" Text="Lycée" />
-                        </CheckBox>
-                      </WrapPanel>
-                      <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"
-                                 Text="{Binding ErreurCycle}"
-                                 IsVisible="{Binding ErreurCycle, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    </StackPanel>
-                  </Border>
-
-                  <!-- Types d'enseignement actifs : activation réelle et
-                       définitive (aucun endpoint de désactivation) — une
-                       fois cochée, la case reste cochée et désactivée. -->
-                  <Border Classes="field-full" Grid.Row="5">
-                    <StackPanel Spacing="{DynamicResource Space1}">
-                      <TextBlock Text="Types d'enseignement actifs"
-                                 FontSize="{DynamicResource TextSm}"
-                                 FontWeight="{DynamicResource WeightMedium}"
-                                 Foreground="{DynamicResource InkBrush}" />
-                      <TextBlock Classes="xs"
-                                 Text="Une fois activé, un type d'enseignement ne peut plus être désactivé. Détermine les filières et grilles tarifaires disponibles."
-                                 TextWrapping="Wrap" />
-                      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space5}" LineSpacing="{DynamicResource Space2}">
-                        <WrapPanel.Margin>
-                          <Binding RelativeSource="{RelativeSource Self}"
-                                   Converter="{StaticResource RessourceEnMargeHaute}"
-                                   ConverterParameter="Space2" />
-                        </WrapPanel.Margin>
-                        <!-- IsChecked en Mode=OneWay : même correctif et même raison que les cases de
-                             cycles juste au-dessus (RAPPORT.md, bug signalé 2026-10-12). -->
-                        <CheckBox IsChecked="{Binding TypeGeneralActif, Mode=OneWay}" IsEnabled="{Binding !TypeGeneralActif}"
-                                  Command="{Binding ActiverTypeGeneralCommand}">
-                          <TextBlock Classes="small" Text="Général" />
-                        </CheckBox>
-                        <CheckBox IsChecked="{Binding TypeProfessionnelActif, Mode=OneWay}" IsEnabled="{Binding !TypeProfessionnelActif}"
-                                  Command="{Binding ActiverTypeProfessionnelCommand}">
-                          <TextBlock Classes="small" Text="Professionnel" />
-                        </CheckBox>
-                      </WrapPanel>
-                      <TextBlock Classes="xs" Foreground="{DynamicResource DangerBrush}"
-                                 Text="{Binding ErreurTypeEnseignement}"
-                                 IsVisible="{Binding ErreurTypeEnseignement, Converter={x:Static convBase:ObjectConverters.IsNotNull}}" />
-                    </StackPanel>
-                  </Border>
-                </Grid>
-
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" HorizontalAlignment="Left">
-                  <StackPanel.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}"
-                             Converter="{StaticResource RessourceEnMargeHaute}"
-                             ConverterParameter="Space4" />
-                  </StackPanel.Margin>
-                  <Button Classes="primary" Content="Enregistrer" Command="{Binding EnregistrerIdentiteCommand}"
-                          IsEnabled="{Binding !EstEnCoursEnregistrementIdentite}" Classes.loading="{Binding EstEnCoursEnregistrementIdentite}" />
-                  <TextBlock Classes="xs" VerticalAlignment="Center" TextWrapping="Wrap"
-                             Foreground="{DynamicResource SuccessBrush}"
-                             Text="{Binding MessageSuccesIdentite}"
-                             IsVisible="{Binding MessageSuccesIdentite, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                  <TextBlock Classes="xs" VerticalAlignment="Center" TextWrapping="Wrap"
-                             Foreground="{DynamicResource DangerBrush}"
-                             Text="{Binding MessageErreurIdentite}"
-                             IsVisible="{Binding MessageErreurIdentite, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                </StackPanel>
-              </StackPanel>
-            </Border>
+            <!-- Onglet « Identité » (code : « Général ») — refonte du 2026-10-14 (RAPPORT.md §93) : extrait dans deux vues
+                 propres (il tenait en 235 lignes d'une même carte) et séparé en DEUX logiques :
+                 - ParametresIdentiteView (DataContext = General) : informations générales et documents officiels,
+                   enregistrés ensemble par la barre d'enregistrement ci-dessous (modifier puis « Enregistrer ») ;
+                 - ParametresDecisionsView (DataContext = Structure) : décisions DÉFINITIVES (numéro d'agrément, cycles, types
+                   d'enseignement), prises dans un assistant avec confirmation par mot de passe, jamais par un simple clic.
+                 IsVisible reste ici : OngletEstGeneral n'existe que sur le ViewModel parent. -->
+            <StackPanel Spacing="{DynamicResource Space6}" IsVisible="{Binding OngletEstGeneral}">
+              <views:ParametresIdentiteView DataContext="{Binding General}" />
+              <views:ParametresDecisionsView DataContext="{Binding Structure}" />
+            </StackPanel>
 
             <!-- Onglet « Académique » — réécrit le 2026-09-21 (recommandation
                  UX/UI validée) : grille 2 colonnes (au lieu de 4-5 cartes
@@ -1094,7 +900,7 @@
                    largeur (ColumnSpan=2) : contenu plus dense que les autres
                    cartes (2 formulaires + 2 listes). -->
               <Border Grid.Column="0" Grid.Row="2" Grid.ColumnSpan="2" Classes="card card-pad"
-                      IsVisible="{Binding ((vm:ParametresViewModel)DataContext).General.TypeProfessionnelActif, ElementName=RacineParametres}">
+                      IsVisible="{Binding ((vm:ParametresViewModel)DataContext).Structure.TypeProfessionnelActif, ElementName=RacineParametres}">
                 <StackPanel>
                   <TextBlock Classes="card-title" Text="Filières professionnelles" />
                   <TextBlock Classes="xs" TextWrapping="Wrap" Margin="0,-8,0,8"
@@ -1806,8 +1612,57 @@
               </Border>
             </StackPanel>
           </StackPanel>
-        </Grid>
+        </DockPanel>
       </StackPanel>
     </Border>
   </ScrollViewer>
+  <!-- Barre d'enregistrement (RAPPORT.md §93) : trois états, un seul emplacement.
+       1. Modifications non enregistrées : pastille ambre + texte + Annuler / Enregistrer.
+       2. Après un enregistrement réussi : coche + message de succès, jusqu'à la saisie suivante.
+       3. Échec d'enregistrement : message d'échec (les boutons restent, pour réessayer ; les saisies sont conservées).
+       Les boutons n'existent que s'il y a des modifications ; Enregistrer est inactif tant que rien n'est valide. -->
+  <Border Grid.Row="1" IsVisible="{Binding BarreIdentiteVisible}"
+          Background="{DynamicResource SurfaceRaisedBrush}"
+          BorderBrush="{DynamicResource LineStrongBrush}" BorderThickness="0,1,0,0">
+    <Border.Padding>
+      <Binding RelativeSource="{RelativeSource Self}"
+               Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
+               ConverterParameter="Space8,Space3,Space3" />
+    </Border.Padding>
+    <!-- Classes.compact : sur écran étroit, les boutons passent SOUS le texte (voir le Style barre-enregistrement dans
+         UserControl.Styles) au lieu de lui disputer une largeur qu'il n'a pas — le texte se retrouvait sous les boutons. -->
+    <DockPanel LastChildFill="True" Classes="barre-enregistrement" Classes.compact="{Binding EstCompact}">
+      <StackPanel Classes="actions-barre" Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center"
+                  IsVisible="{Binding General.AChangementsNonEnregistres}">
+        <Button Classes="secondary" Content="Annuler les modifications"
+                Command="{Binding General.AnnulerModificationsCommand}" />
+        <Button Classes="primary" Content="Enregistrer"
+                Command="{Binding General.EnregistrerIdentiteCommand}"
+                Classes.loading="{Binding General.EstEnCoursEnregistrementIdentite}"
+                AutomationProperties.Name="Enregistrer les informations de l'établissement" />
+      </StackPanel>
+      <!-- Colonne * : le texte a une largeur bornée et passe à la ligne. L'icône porte sa propre marge droite (littéral
+           Space2 = 8) pour ne rien réserver quand elle est masquée. -->
+      <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+        <Panel Grid.Column="0" VerticalAlignment="Top" Margin="0,0,8,0">
+          <controls:Icon Data="{DynamicResource IconCheck}" Foreground="{DynamicResource SuccessBrush}"
+                         IsVisible="{Binding General.MessageSuccesIdentite, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <controls:Icon Data="{DynamicResource IconAlertCircle}" Foreground="{DynamicResource DangerBrush}"
+                         IsVisible="{Binding General.MessageErreurIdentite, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Panel>
+        <Panel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Classes="small" TextWrapping="Wrap" Foreground="{DynamicResource SuccessBrush}"
+                     Text="{Binding General.MessageSuccesIdentite}"
+                     IsVisible="{Binding General.MessageSuccesIdentite, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Classes="small" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}"
+                     Text="{Binding General.MessageErreurIdentite}"
+                     IsVisible="{Binding General.MessageErreurIdentite, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Classes="small" TextWrapping="Wrap"
+                     Text="Vous avez des modifications non enregistrées."
+                     IsVisible="{Binding General.AfficherTexteModificationsEnAttente}" />
+        </Panel>
+      </Grid>
+    </DockPanel>
+  </Border>
+  </Grid>
 </UserControl>
