@@ -59,12 +59,22 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     private IReadOnlyList<EnseignantApiDto> _enseignantsDisponibles = [];
     private IReadOnlyList<MatiereApiDto> _matieresDisponibles = [];
 
-    public string NomAffiche { get; }
+    [ObservableProperty]
+    public partial string NomAffiche { get; set; }
+
     public string TypeAffiche { get; }
-    public string EffectifAffiche { get; }
-    public string SalleAffichee { get; }
-    public string CycleAffiche { get; }
-    public string TitulaireAffiche { get; }
+
+    [ObservableProperty]
+    public partial string EffectifAffiche { get; set; }
+
+    [ObservableProperty]
+    public partial string SalleAffichee { get; set; }
+
+    [ObservableProperty]
+    public partial string CycleAffiche { get; set; }
+
+    [ObservableProperty]
+    public partial string TitulaireAffiche { get; set; }
 
     [ObservableProperty]
     public partial string NiveauAffiche { get; set; } = "—";
@@ -88,12 +98,14 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     [ObservableProperty]
     public partial string TexteAffichageEleves { get; set; } = string.Empty;
 
-    /// <summary>Confirmation de "Modifier" (2026-10-04, RAPPORT.md §45) :
-    /// cette fiche ne se recharge jamais en place (NomAffiche etc. sont en
-    /// lecture seule, posés une seule fois au constructeur), donc le message
-    /// invite explicitement à revenir à la liste pour voir le résultat —
-    /// avant cette revue, le résultat de la modale était entièrement ignoré,
-    /// aucun message n'était affiché ni en succès ni en échec.</summary>
+    /// <summary>Confirmation de "Modifier" — les champs affichés sont
+    /// désormais réappliqués en place après un enregistrement réussi (voir
+    /// ModifierAsync), même patron que BasculerActifAsync sur les fiches
+    /// Élève/Enseignant. Avant une première revue (2026-10-04, RAPPORT.md
+    /// §45), le résultat de la modale était entièrement ignoré, aucun
+    /// message n'était affiché ni en succès ni en échec ; cette revue avait
+    /// ajouté un message invitant à revenir à la liste, devenu inutile
+    /// maintenant que la fiche se met à jour elle-même.</summary>
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
 
@@ -253,12 +265,11 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     }
 
     /// <summary>"Modifier" (bouton d'en-tête) : même modale que
-    /// ClassesListeViewModel.ModifierClasseCommand. Recharger l'identité
-    /// affichée n'est PAS possible après coup ici (NomAffiche etc. sont en
-    /// lecture seule, posés une seule fois au constructeur) — un message
-    /// invite donc explicitement à revenir à la liste pour voir le résultat
-    /// (2026-10-04, RAPPORT.md §45 : avant cette revue, le résultat de la
-    /// modale était entièrement ignoré, aucun message n'était affiché).</summary>
+    /// ClassesListeViewModel.ModifierClasseCommand. Les champs affichés
+    /// sont réappliqués après un enregistrement réussi (même patron que
+    /// BasculerActifAsync sur les fiches Élève/Enseignant) — TypeAffiche
+    /// n'est pas concerné, ModifierClasseViewModel ne permet pas de changer
+    /// le type d'enseignement d'une classe existante.</summary>
     [RelayCommand]
     private async Task ModifierAsync()
     {
@@ -266,9 +277,31 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
         MessageConfirmation = null;
         var vm = new ModifierClasseViewModel(_classe, _enseignantsDisponibles, _matieresDisponibles, _serviceClasses, _serviceAffectations);
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+
         if (enregistre == true)
         {
-            MessageConfirmation = $"{_classe.Nom} a été modifiée avec succès. Retournez à la liste des classes pour voir les changements.";
+            NomAffiche = vm.Nom;
+            // Même repli que le constructeur (_classe?.Salle ?? "Salle 7") :
+            // pas une vraie donnée de démonstration ici, juste la valeur de
+            // repli déjà utilisée pour "aucune salle renseignée".
+            SalleAffichee = string.IsNullOrWhiteSpace(vm.SalleHabituelle) ? "Salle 7" : vm.SalleHabituelle;
+            CycleAffiche = (CycleApi)vm.CycleIndex switch
+            {
+                CycleApi.Primaire => "Primaire",
+                CycleApi.College => "Collège",
+                CycleApi.Lycee => "Lycée",
+                _ => string.Empty,
+            };
+            EffectifAffiche = vm.EffectifMaximum is { } capacite
+                ? $"{_classe.EffectifActuel} / {(int)capacite} élèves"
+                : $"{_classe.EffectifActuel} élève(s) inscrit(s)";
+
+            if (vm.ProfPrincipalSelectionne is { } enseignant && vm.MatiereSelectionnee is { } matiere)
+            {
+                TitulaireAffiche = $"{enseignant.Prenom} {enseignant.Nom} · {matiere.Nom}";
+            }
+
+            MessageConfirmation = $"{NomAffiche} a été modifiée avec succès.";
         }
     }
 }

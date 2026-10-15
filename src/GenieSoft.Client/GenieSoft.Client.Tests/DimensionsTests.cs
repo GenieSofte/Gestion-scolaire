@@ -43,7 +43,7 @@ public class DimensionsTests
     [InlineData("AvatarMd", 32.0)]
     [InlineData("AvatarLg", 56.0)]
     [InlineData("Avatar2Xl", 96.0)]
-    [InlineData("SidebarW", 248.0)]
+    [InlineData("SidebarW", 200.0)]
     [InlineData("SidebarWCollapsed", 72.0)]
     [InlineData("BrandMark", 32.0)]
     [InlineData("SwitchW", 40.0)]

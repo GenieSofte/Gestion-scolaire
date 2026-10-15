@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Metadata;
 using Avalonia.Threading;
@@ -78,12 +79,25 @@ public sealed record NavGroupeAffiche(string? Libelle, IReadOnlyList<NavElementA
 /// est explicitement hors périmètre de cette tâche (fin de feuille de
 /// route).
 ///
-/// HORS PÉRIMÈTRE (voir le rapport de tâche pour le détail) : repli de la
-/// sidebar (is-sidebar-collapsed), tiroir mobile (.drawer-scrim,
-/// .mobile-topbar). Le changement de thème depuis le menu du pied de
-/// sidebar (bascule rapide clair/sombre) et la palette de commandes réelle
-/// derrière .sidebar-search (élèves/enseignants/classes/écrans, RAPPORT.md
-/// §91) sont désormais dans le périmètre — voir
+/// HORS PÉRIMÈTRE (voir le rapport de tâche pour le détail) : tiroir
+/// mobile (.drawer-scrim, .mobile-topbar).
+///
+/// REPLI AUTOMATIQUE DE LA SIDEBAR (<see cref="EstReplie"/>, ajouté lors du
+/// chantier "responsive fenêtre desktop") : reprend le breakpoint déjà
+/// défini dans le prototype de référence jamais implémenté jusqu'ici
+/// (PLAN/prototype/design-system.css, section "15. Responsive",
+/// @media (max-width: 1024px)) — sidebar réduite au jeton "SidebarWCollapsed"
+/// (Dimensions.axaml, icônes seules), libellés de marque/nav-item/
+/// nav-group/org-switcher masqués. Volontairement PAS le tiroir mobile (.drawer-scrim,
+/// .mobile-topbar, @media max-width:767px du même prototype) : la fenêtre
+/// a un plancher (MainWindow.axaml, MinWidth/MinHeight) qui empêche
+/// d'atteindre cette largeur — portée tranchée avec l'utilisateur (desktop
+/// redimensionné, jamais une vraie cible tablette/mobile, les projets
+/// Android/iOS/Browser de ce client restant des squelettes Avalonia par
+/// défaut, jamais développés). Le changement de thème depuis le menu du
+/// pied de sidebar (bascule rapide clair/sombre) et la palette de
+/// commandes réelle derrière .sidebar-search (élèves/enseignants/classes/
+/// écrans, RAPPORT.md §91) sont dans le périmètre — voir
 /// <see cref="BasculerThemeCommand"/>/<see cref="RechercheDemandee"/>/RAPPORT.md.
 /// </summary>
 public class AppShell : TemplatedControl
@@ -252,6 +266,17 @@ public class AppShell : TemplatedControl
     public static readonly DirectProperty<AppShell, string> IconeBasculeThemeProperty =
         AvaloniaProperty.RegisterDirect<AppShell, string>(nameof(IconeBasculeTheme), o => o.IconeBasculeTheme);
 
+    /// <summary>Largeur de fenêtre à partir de laquelle la sidebar se replie
+    /// (voir <see cref="EstReplie"/>) — reprend tel quel le breakpoint du
+    /// prototype de référence, jamais choisi arbitrairement ici.</summary>
+    public const double SeuilRepliLargeur = 1024;
+
+    public static readonly DirectProperty<AppShell, bool> EstReplieProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, bool>(nameof(EstReplie), o => o.EstReplie);
+
+    public static readonly DirectProperty<AppShell, GridLength> SidebarLargeurProperty =
+        AvaloniaProperty.RegisterDirect<AppShell, GridLength>(nameof(SidebarLargeur), o => o.SidebarLargeur);
+
     private IReadOnlyList<NavGroupeAffiche> _navGroupsAffiches = ProjeterGroupes(GroupesParDefaut, null);
 
     private string _etatSynchroIcone = DeterminerIcone(EtatSynchronisation.DernierCycleReussi, EtatSynchronisation.EstEnCours);
@@ -271,6 +296,9 @@ public class AppShell : TemplatedControl
     private bool _estThemeSombre = ServiceTheme.EstSombreActuellement();
     private string _libelleBasculeTheme = DeterminerLibelleBasculeTheme(ServiceTheme.EstSombreActuellement());
     private string _iconeBasculeTheme = DeterminerIconeBasculeTheme(ServiceTheme.EstSombreActuellement());
+
+    private bool _estReplie;
+    private GridLength _sidebarLargeur = new(ObtenirLargeurResource("SidebarW", 200));
 
     /// <summary>Contenu de la page hôte, affiché dans la colonne principale
     /// (à droite de la sidebar).</summary>
@@ -443,6 +471,27 @@ public class AppShell : TemplatedControl
     {
         get => _iconeBasculeTheme;
         private set => SetAndRaise(IconeBasculeThemeProperty, ref _iconeBasculeTheme, value);
+    }
+
+    /// <summary>Vrai sous <see cref="SeuilRepliLargeur"/> de largeur de
+    /// fenêtre — masque les libellés de marque/nav-item/nav-group/
+    /// org-switcher et centre les nav-item (voir Resources/Controls/
+    /// AppShell.axaml), recalculé à chaque changement de <see cref="Visual.Bounds"/>
+    /// (voir <see cref="OnPropertyChanged"/>).</summary>
+    public bool EstReplie
+    {
+        get => _estReplie;
+        private set => SetAndRaise(EstReplieProperty, ref _estReplie, value);
+    }
+
+    /// <summary>Largeur réelle de la colonne sidebar — jeton "SidebarWCollapsed"
+    /// repliée, "SidebarW" sinon (Dimensions.axaml). C'est elle que le
+    /// gabarit lie, jamais <see cref="EstReplie"/> directement dans un
+    /// convertisseur de largeur.</summary>
+    public GridLength SidebarLargeur
+    {
+        get => _sidebarLargeur;
+        private set => SetAndRaise(SidebarLargeurProperty, ref _sidebarLargeur, value);
     }
 
     /// <summary>Commande du bouton "Synchroniser maintenant" du Flyout.</summary>
@@ -825,7 +874,32 @@ public class AppShell : TemplatedControl
         {
             NavGroupsAffiches = ProjeterGroupes(NavGroups, NavActif);
         }
+        else if (change.Property == BoundsProperty)
+        {
+            AppliquerRepliSidebar(Bounds.Width <= SeuilRepliLargeur);
+        }
     }
+
+    private void AppliquerRepliSidebar(bool replie)
+    {
+        if (replie == EstReplie) return;
+
+        EstReplie = replie;
+        SidebarLargeur = new GridLength(ObtenirLargeurResource(
+            replie ? "SidebarWCollapsed" : "SidebarW",
+            replie ? 72 : 200));
+    }
+
+    /// <summary>Même résolution que RessourceEnGridLength/RessourceEnLargeur
+    /// (Converters/RessourceConverters.cs), dupliquée ici plutôt que
+    /// réutilisée : ces convertisseurs lisent leur clé depuis le binding
+    /// (ConverterParameter ou value), jamais depuis un champ qui change dans
+    /// le temps comme <see cref="EstReplie"/> — pas le bon outil pour une
+    /// clé qui doit changer après la résolution initiale du gabarit.</summary>
+    private static double ObtenirLargeurResource(string cle, double repli) =>
+        Application.Current is { } app && app.TryGetResource(cle, app.ActualThemeVariant, out var v) && v is double d
+            ? d
+            : repli;
 
     private static IReadOnlyList<NavGroupeAffiche> ProjeterGroupes(IReadOnlyList<NavGroupe> groupes, string? actif)
         => groupes

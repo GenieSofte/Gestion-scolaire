@@ -329,9 +329,7 @@ public class MatieresFicheViewModelTests
             await modal.EnregistrerCommand.ExecuteAsync(null);
             await tacheModifier;
 
-            Assert.Equal(
-                "Mathématiques a été modifiée avec succès. Retournez à la liste des matières pour voir les changements.",
-                vm.MessageConfirmation);
+            Assert.Equal("Mathématiques a été modifiée avec succès.", vm.MessageConfirmation);
         }
         finally
         {
