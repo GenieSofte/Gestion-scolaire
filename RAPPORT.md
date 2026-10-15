@@ -8226,3 +8226,119 @@ marquait bien la ligne comme supprimée, puis l'écran rechargeait la liste… o
 - **Index uniques en base** et règles dans les handlers REST : voir §97.3, points 4 et 5.
 - **Dépôts locaux d'autres modules** sans filtre « archivé » (classes, inscriptions, évaluations…) : à relire.
 - **Migration prudente des années existantes** : sans objet en Phase 1 (aucune colonne ajoutée) ; les dates déjà enregistrées « la veille à 23:00 » sont lues correctement et corrigées à la prochaine modification.
+
+## 98. Incident : « Poste non autorisé — Reconnectez ce poste à internet » après un changement d'école (2026-10-15)
+
+**Demande** : l'utilisateur a mis le bon `EtablissementId` (`be78d57e-256f-483b-a4d4-f05aaaa95326`) et l'URL de l'API
+Render dans `client.settings.json`, relancé l'application plusieurs fois, et obtient chaque fois l'écran « Poste non autorisé ».
+Il demande quel est le problème. **Statut : diagnostic posé ; correctif 1 (§98.4) IMPLÉMENTÉ le 2026-10-15 (voir §99.1) ; correctifs 2 à 4 en attente de validation, rien implémenté.**
+
+### 98.1 Constat (mesuré)
+- Le message vient de `ConnexionViewModel.VerifierLicenceAppareilAsync` (appelée juste après la connexion). Le texte « Reconnectez ce
+  poste à internet » est celui de la branche **« hors ligne »** : l'appel `POST api/appareils/licence` a échoué ET aucune confirmation
+  `Autorise` n'est en cache. Un vrai refus de licence afficherait un autre texte (« Contactez le support »).
+- **Le client traite comme « hors ligne » toute réponse non réussie du serveur** (500, 403, 404…), pas seulement une panne de réseau
+  (`ServiceLicenceAppareil` lève `AppelApiEchoueException`, interceptée avec les erreurs réseau). Défaut déjà signalé au §93 ; il
+  masque ici la vraie cause.
+- API Render **en ligne** : `POST /api/appareils/licence` sans jeton répond **401 en 0,3 s** (la route existe, l'API est réveillée).
+  Ce n'est donc ni un hébergeur endormi ni une route absente.
+- Configuration bien prise en compte : `client.settings.json` modifié à 09:21:18, application démarrée à 09:21:39.
+- L'identité du poste `appareil-id.txt` (`93f9d899-e720-4c38-be34-93bc0b1189c8`) a été créée à **02:21:54** par la remise à zéro
+  (sauvegarde `~/geniesoft-sauvegarde-2026-10-15_022145/`), donc **7 heures avant** le changement d'`EtablissementId` de 09:21.
+- Table `appareil` : clé primaire sur `appareil_id` **seul** (`AppareilConfiguration.cs:13`), alors que la recherche du handler filtre sur
+  l'identifiant ET l'établissement (`EfAppareilRepository.cs:13`).
+
+### 98.2 Diagnostic
+**Cause la plus probable (déduite du code, non vérifiée sur le serveur)** : ce poste a déjà été enregistré sur le serveur sous un autre
+établissement (l'identifiant utilisé entre 02:21 et 09:21, avant la correction). Avec le nouvel établissement,
+`EnregistrerContactLicenceAppareilHandler` ne trouve rien pour (identifiant, nouvel établissement), crée un `Appareil` avec le **même**
+identifiant et tente l'`INSERT` : **violation de clé primaire → erreur 500** → le client affiche « Reconnectez ce poste à internet ».
+La synchronisation (`POST /api/appareils`) passe par le même chemin d'insertion et échouerait pareillement.
+
+**Hypothèse alternative (même symptôme)** : la base PostgreSQL de Render n'a pas les migrations de licence (`AjoutLicenceAppareil`,
+`AjoutEmpreinteSecondaireAppareil`, `AjoutSuspensionEtablissement`) — l'API n'applique jamais les migrations toute seule (§ plus haut,
+« 9 migrations de retard »). Colonnes absentes → 500 à chaque appel de licence.
+
+**Ce qui n'a pas pu être vérifié** : je n'ai pas accès au journal de Render ni à la base distante, et je n'ai volontairement pas réutilisé
+le jeton de session de l'utilisateur pour appeler la production. La preuve définitive est dans le **journal Render** juste après un essai :
+`duplicate key value violates unique constraint "PK_appareil"` (hypothèse 1) ou `column "statut_licence" … does not exist` (hypothèse 2).
+
+### 98.3 Contournement donné à l'utilisateur
+Fermer la fenêtre ET arrêter `dotnet run`, lancer `~/reinitialiser-geniesoft.sh` (sauvegarde horodatée, supprime la base locale, la session
+et `appareil-id.txt`), relancer et se connecter **en ligne**. Un nouvel identifiant de poste est alors généré. Si l'écran revient, c'est
+l'hypothèse 2 : le serveur est en retard de migrations (à traiter avec Sidikou).
+
+### 98.4 Recommandations — Statut : en attente de validation, rien implémenté
+1. **[IMPLÉMENTÉ — voir §99.1]** **Client — dire la vraie cause.** Dans `VerifierLicenceAppareilAsync`, séparer « réseau indisponible » de « le serveur a répondu par une
+   erreur » et afficher pour le second cas un message distinct (« Le serveur n'a pas pu enregistrer ce poste. Réessayez, ou contactez le
+   support en indiquant le code N »). Décision à prendre : ce cas bloque-t-il le poste (comme aujourd'hui) ou le tolère-t-il quelques heures ?
+2. **Serveur — jamais de 500 sur ce cas.** Quand un identifiant de poste existe déjà sous un AUTRE établissement, répondre par un refus clair
+   (409) au lieu d'une exception. Touche la logique de licence (sécurité) et le déploiement Render : à valider avec Sidikou.
+3. **Client — lier l'identité du poste à l'établissement.** Régénérer `appareil-id.txt` quand `EtablissementId` change (ou le consigner à côté),
+   pour que changer d'école ne laisse plus un ancien identifiant. À arbitrer avec la protection contre la copie du client (spec licence).
+4. **Test** : un test d'intégration (vrai PostgreSQL) enregistrant le même identifiant pour deux établissements, pour figer le comportement choisi.
+
+## 99. Correctif 1 du §98 (message de licence) et incident « sidebar à 50 % de la fenêtre » (2026-10-15)
+
+### 99.1 Correctif 1 du §98 — « dire la vraie cause » : IMPLÉMENTÉ
+**Demande** : « ok fait le 1 ». **Principe** : la cause d'un échec de vérification de licence ne change que le MESSAGE, jamais la décision
+de bloquer (tolérance hors ligne de 14 jours inchangée).
+
+**Construit**
+- `AppelApiEchoueException` porte maintenant `CodeHttp` (paramètre facultatif : les ~110 appels existants sont inchangés) ;
+  `ServiceLicenceAppareil` le renseigne.
+- Nouveau `MotifBlocageLicence` (titre + message) : refus du serveur → « Poste non autorisé » ; réseau coupé → « Reconnectez ce poste à
+  internet… » ; délai dépassé → « Le serveur met trop de temps à répondre… » ; 401/403 → « confirmer votre connexion… » ; 429 → trop de demandes ;
+  502/503/504 → « momentanément indisponible (code N) » ; autre erreur du serveur → « n'a pas pu vérifier l'autorisation de ce poste (code N) …
+  en indiquant ce code » ; erreur imprévue → message dédié. **Jamais le texte de l'exception** (technique) : seul le code HTTP est repris.
+- `ConnexionViewModel.VerifierLicenceAppareilAsync` : les deux branches de repli identiques sont fusionnées en une ; nouvelle propriété
+  `TitreBlocageAppareil` ; un blocage ne survit pas à une vérification réussie (testé).
+- `AppareilBloqueViewModel.Titre` (défaut « Poste non autorisé », paramètre facultatif), `AppareilBloqueView.axaml` lie le titre
+  (passage à la ligne, largeur max 480), `MainViewModel` le transmet.
+
+**Écart à signaler** : le titre « Vérification du poste impossible » (pour tout échec qui n'est pas un refus) est un choix de ma part, non
+demandé explicitement — un poste dont la vérification échoue n'est pas « non autorisé ».
+
+**Tests (32 nouveaux)** : `MotifBlocageLicenceTests` (18), `ConnexionViewModelTests` (+6), `ServiceLicenceAppareilTests` (4, vrai serveur HTTP
+local : 500, 503 HTML, 404, 401), `AppareilBloqueVueTests` (4, dont 2 vues réalisées sans affichage). Résultat : **56/56** sur les suites ciblées ;
+**83/83** avec les tests de la coquille.
+
+**Non vérifié** : l'écran dans l'application réelle (non relancée) ; aucun appel de test contre Render.
+**Reste** : l'écran de blocage n'a aucun bouton « Réessayer » (les messages demandent de fermer puis relancer GenieSoft) — à proposer si souhaité,
+en attente de validation, rien implémenté.
+
+### 99.2 Incident : la sidebar occupe la moitié de la fenêtre, impossible d'agrandir (signalé par l'utilisateur)
+**Symptôme** : « le sidebar a tellement grandi qu'il occupe plus de la moitié de l'espace, et on ne peut pas cliquer sur agrandir l'écran » ;
+demande : remettre comme avant.
+
+**Constat (mesuré, pas supposé)** : test headless temporaire (supprimé ensuite) mesurant la largeur RÉELLE de la colonne de la sidebar —
+avant correction : **50 % de la fenêtre à 1366, 1100, 1000 et 860 px** (683, 550, 500, 430 px) alors que la propriété `AppShell.SidebarLargeur`
+valait bien 248 ou 72. Cause : `ColumnDefinition Width="{TemplateBinding SidebarLargeur}"` n'est jamais appliqué (la colonne garde son défaut `1*`
+face à la colonne `*` : partage 50/50). Les 4 tests de Sidikou (`AppShellResponsiveTests`) ne lisaient que la propriété, jamais la largeur affichée,
+donc ne pouvaient pas le voir.
+
+**Origine** : commit `2876633` de Sidikou (15/10, 02:55, « plancher de fenêtre + repli automatique de la sidebar sous 1024px »), entré dans la
+branche par ma fusion `f22040f`. **Aucun de mes commits (`7cf3a58`, `a410645`, `b4c1555`, `ce3cf9f`) ne touche la coquille** (vérifié fichier par
+fichier). Mon manquement : à la fusion j'avais vérifié la compilation et les tests (76/76 sur les fichiers en commun), pas l'apparence de la
+coquille partagée — une capture aurait suffi.
+
+**Hypothèse non vérifiée sur « impossible d'agrandir »** : le même commit impose `MinHeight=700` à la fenêtre ; l'écran de l'utilisateur fait
+1366×768 (zone utile ≈ 699 px une fois la barre de titre retirée) et certains gestionnaires de fenêtres désactivent l'agrandissement quand le minimum
+dépasse la zone disponible. Non testé sur la vraie fenêtre.
+
+**Action** : `git revert --no-commit 2876633` dans le répertoire de travail — **non commité, non poussé**. Restaure `AppShell.cs`, `AppShell.axaml`,
+`MainWindow.axaml` ; supprime `AppShellResponsiveTests.cs` (4 tests). Mesure après : colonne **248 px à toutes les tailles** (18 % à 1366 px, 29 % à
+860 px), capture vérifiée. Tests : 83/83. L'application en cours d'exécution tient l'ancien binaire : elle doit être arrêtée puis relancée.
+
+**À faire / en attente de validation (rien implémenté)**
+- **Prévenir Sidikou** : son commit est sur `origin` ; tant que l'annulation n'est pas commitée et poussée, un `git pull` de sa part ou la prochaine
+  fusion le réintroduit.
+- Si on veut le repli sous 1024 px : lier la largeur par code (ou style) au lieu de `TemplateBinding` sur une `ColumnDefinition`, ajouter un test qui
+  MESURE la largeur réellement affichée, et choisir un `MinHeight` compatible avec un écran 768 px (≤ 600).
+
+### 99.3 Erreurs et frictions rencontrées
+- Outil `Grep` absent de la session : recherches faites avec `grep` via Bash.
+- Le hook GateGuard du plugin ECC (installé plus tôt) refuse le PREMIER Bash, et la première modification ou création de chaque fichier, tant que
+  des « faits » ne sont pas énoncés (12 refus sur cette séance) ; chaque fichier se fait en deux passes. Désactivable (`ECC_GATEGUARD=off`).
+- Répertoire courant décalé à plusieurs reprises par les commandes : chemins absolus.
+- Demande ambiguë (« responsive … remettre comme avant ») : posé une question à l'utilisateur plutôt que d'annuler au hasard (un commit poussé était en jeu).
