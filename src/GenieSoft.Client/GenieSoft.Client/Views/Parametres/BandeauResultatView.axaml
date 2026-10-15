@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             x:Class="GenieSoft.Client.Views.Parametres.BandeauResultatView"
+             x:DataType="vm:SectionAcademiqueViewModelBase">
+  <!-- Résultat de la DERNIÈRE action d'une section de Paramètres > Académique (RAPPORT.md §96, Phase 1). Placé EN HAUT de la section :
+       les anciens messages étaient de petits textes tout en bas d'une longue carte, hors de l'écran au moment où on les attendait.
+       Région « live » : un lecteur d'écran annonce le résultat sans que l'utilisateur ait à le chercher.
+       Le DataContext est celui de la section qui l'héberge (n'importe quel dérivé de SectionAcademiqueViewModelBase). -->
+  <StackPanel Spacing="{DynamicResource Space2}" AutomationProperties.LiveSetting="Polite">
+    <controls:Banner Classes="success"
+                     IsVisible="{Binding MessageSucces, Converter={x:Static ObjectConverters.IsNotNull}}"
+                     Icon="{DynamicResource IconCheck}"
+                     Text="{Binding MessageSucces}" />
+    <controls:Banner Classes="danger"
+                     IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"
+                     Icon="{DynamicResource IconAlertCircle}"
+                     Text="{Binding MessageErreur}" />
+
+    <!-- Échec du chargement : les formulaires de création restent VERROUILLÉS (impossible de repérer un doublon sans connaître l'existant). -->
+    <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding ChargementEchoue}">
+      <controls:Banner Classes="danger"
+                       Icon="{DynamicResource IconAlertCircle}"
+                       Title="Chargement impossible"
+                       Text="{Binding ErreurChargement}" />
+      <Button Classes="secondary sm" Content="Réessayer" HorizontalAlignment="Left"
+              Command="{Binding ReessayerChargementCommand}"
+              AutomationProperties.Name="Réessayer le chargement de cette section" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

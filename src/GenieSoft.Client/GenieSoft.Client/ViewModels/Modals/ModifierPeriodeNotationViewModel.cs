@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
@@ -28,6 +30,12 @@ public sealed partial class ModifierPeriodeNotationViewModel : ModalViewModelBas
     public partial DateTimeOffset? DateFin { get; set; }
 
     [ObservableProperty]
+    public partial string? DateDebutErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string? DateFinErreur { get; set; }
+
+    [ObservableProperty]
     public partial bool EstEnCours { get; set; }
 
     [ObservableProperty]
@@ -39,33 +47,39 @@ public sealed partial class ModifierPeriodeNotationViewModel : ModalViewModelBas
         _servicePeriodesNotation = servicePeriodesNotation;
 
         Nom = periode.Nom;
-        DateDebut = periode.DateDebut;
-        DateFin = periode.DateFin;
+        DateDebut = DatesCalendaires.VersSelecteur(periode.DateDebut);
+        DateFin = DatesCalendaires.VersSelecteur(periode.DateFin);
     }
 
     [RelayCommand]
     private async Task EnregistrerAsync()
     {
-        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom est obligatoire."
-            : DateFin <= DateDebut ? "La date de fin doit être postérieure à la date de début."
-            : null;
-        if (NomErreur is not null) return;
+        // Contrôle immédiat de ce qui se voit sur le formulaire seul ; le service vérifie ensuite que la période reste dans les dates de
+        // son année, sans chevaucher les autres, et sous un nom unique (RAPPORT.md §96).
+        var resultat = ReglesPeriodeNotation.Valider(Nom,
+            DateDebut is { } d ? DatesCalendaires.DepuisSelecteur(d) : null,
+            DateFin is { } f ? DatesCalendaires.DepuisSelecteur(f) : null, null, []);
+        NomErreur = resultat.Erreur(ReglesPeriodeNotation.ChampNom);
+        DateDebutErreur = resultat.Erreur(ReglesPeriodeNotation.ChampDateDebut);
+        DateFinErreur = resultat.Erreur(ReglesPeriodeNotation.ChampDateFin);
+        if (!resultat.EstValide) return;
 
         EstEnCours = true;
         MessageErreur = null;
         try
         {
             await _servicePeriodesNotation.ModifierPeriodeNotationAsync(_periodeNotationId,
-                new ModifierPeriodeNotationApiRequest(Nom, DateDebut!.Value.UtcDateTime, DateFin!.Value.UtcDateTime), CancellationToken.None);
+                new ModifierPeriodeNotationApiRequest(TexteNormalise.Nettoyer(Nom),
+                    DatesCalendaires.DepuisSelecteur(DateDebut!.Value), DatesCalendaires.DepuisSelecteur(DateFin!.Value)), CancellationToken.None);
             Fermer(true);
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception ex) when (ex is AppelApiEchoueException or DomainException)
         {
             MessageErreur = ex.Message;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
+            MessageErreur = "La période de notation n'a pas pu être modifiée sur ce poste. Réessayez ; si le problème persiste, contactez l'assistance.";
         }
         finally
         {

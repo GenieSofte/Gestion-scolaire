@@ -1,0 +1,288 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:views="using:GenieSoft.Client.Views.Parametres"
+             x:Class="GenieSoft.Client.Views.Parametres.AnneesScolairesView"
+             x:DataType="vm:AnneesScolairesViewModel"
+             x:Name="RacineAnnees">
+  <!-- Section « Années scolaires » de Paramètres > Académique (RAPPORT.md §96, Phase 1).
+       Deux colonnes sur écran large (la liste des années, puis les périodes de l'année sélectionnée) ; l'une sous l'autre sur écran
+       étroit (EstCompact). Le DockPanel est piloté par des Styles et non par des attributs : une valeur locale l'emporterait toujours
+       sur un Style, et la version compacte ne s'appliquerait jamais. Plus aucune marge négative : l'espace vient du Spacing des
+       conteneurs. -->
+  <UserControl.Styles>
+    <Style Selector="DockPanel.deux-colonnes > Border.colonne-liste">
+      <Setter Property="DockPanel.Dock" Value="Left" />
+      <Setter Property="Width" Value="380" />
+      <Setter Property="Margin" Value="0,0,20,0" />
+    </Style>
+    <Style Selector="DockPanel.deux-colonnes.compact > Border.colonne-liste">
+      <Setter Property="DockPanel.Dock" Value="Top" />
+      <Setter Property="Width" Value="NaN" />
+      <Setter Property="Margin" Value="0,0,0,20" />
+    </Style>
+
+    <!-- Height NaN : le style de base des Button fixe une hauteur de contrôle d'une seule ligne, qui tronquait ici les dates sous le libellé. -->
+    <Style Selector="Button.ligne-annee">
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Padding" Value="12,10" />
+    </Style>
+    <Style Selector="Button.ligne-annee:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+    <!-- Déclaré APRÈS :pointerover pour l'emporter sur une ligne à la fois sélectionnée et survolée. -->
+    <Style Selector="Button.ligne-annee.selected">
+      <Setter Property="Background" Value="{DynamicResource SageTintBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.Resources>
+    <!-- Menu « … » d'une ligne d'année. -->
+    <DataTemplate x:Key="LigneAnneeModele" x:DataType="vm:LigneAnnee">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+        <Button Grid.Column="0" Classes="ligne-annee" Classes.selected="{Binding EstSelectionnee}"
+                Command="{Binding ((vm:AnneesScolairesViewModel)DataContext).SelectionnerAnneeCommand, ElementName=RacineAnnees}"
+                CommandParameter="{Binding}"
+                AutomationProperties.Name="{Binding Libelle, StringFormat='Voir les périodes de {0}'}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Grid.Column="0" Spacing="2">
+              <TextBlock Text="{Binding Libelle}" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+              <TextBlock Classes="xs" Text="{Binding PlageTexte}" />
+            </StackPanel>
+            <controls:Badge Grid.Column="1" Classes="success" Content="En cours" VerticalAlignment="Center" IsVisible="{Binding EstEnCours}" />
+          </Grid>
+        </Button>
+        <Button Grid.Column="1" Classes="ghost icon sm" VerticalAlignment="Center"
+                AutomationProperties.Name="{Binding Libelle, StringFormat='Actions sur {0}'}">
+          <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+          <Button.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+              <Binding Path="((vm:AnneesScolairesViewModel)DataContext).PeutModifierAnnee" ElementName="RacineAnnees" />
+              <Binding Path="((vm:AnneesScolairesViewModel)DataContext).PeutArchiverAnnee" ElementName="RacineAnnees" />
+            </MultiBinding>
+          </Button.IsVisible>
+          <Button.Flyout>
+            <Flyout>
+              <StackPanel>
+                <Button Classes="dropdown-item"
+                        IsVisible="{Binding ((vm:AnneesScolairesViewModel)DataContext).PeutModifierAnnee, ElementName=RacineAnnees}"
+                        Command="{Binding ((vm:AnneesScolairesViewModel)DataContext).ModifierAnneeCommand, ElementName=RacineAnnees}"
+                        CommandParameter="{Binding}">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <controls:Icon Data="{DynamicResource IconEdit}" />
+                    <TextBlock Text="Modifier" />
+                  </StackPanel>
+                </Button>
+                <Border Classes="dropdown-sep" />
+                <Button Classes="dropdown-item danger"
+                        IsVisible="{Binding ((vm:AnneesScolairesViewModel)DataContext).PeutArchiverAnnee, ElementName=RacineAnnees}"
+                        Command="{Binding ((vm:AnneesScolairesViewModel)DataContext).ArchiverAnneeCommand, ElementName=RacineAnnees}"
+                        CommandParameter="{Binding}">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                    <controls:Icon Data="{DynamicResource IconTrash}" />
+                    <TextBlock Text="Archiver" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate x:Key="LignePeriodeModele" x:DataType="vm:LignePeriode">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,10">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+            <TextBlock Classes="xs" Text="{Binding PlageTexte}" />
+          </StackPanel>
+          <controls:Badge Grid.Column="1" Classes="success" Content="En cours" VerticalAlignment="Center" IsVisible="{Binding EstEnCours}" />
+          <Button Grid.Column="2" Classes="ghost icon sm" VerticalAlignment="Center"
+                  AutomationProperties.Name="{Binding Nom, StringFormat='Actions sur {0}'}">
+            <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+            <Button.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                <Binding Path="((vm:AnneesScolairesViewModel)DataContext).PeutModifierPeriode" ElementName="RacineAnnees" />
+                <Binding Path="((vm:AnneesScolairesViewModel)DataContext).PeutArchiverPeriode" ElementName="RacineAnnees" />
+              </MultiBinding>
+            </Button.IsVisible>
+            <Button.Flyout>
+              <Flyout>
+                <StackPanel>
+                  <Button Classes="dropdown-item"
+                          IsVisible="{Binding ((vm:AnneesScolairesViewModel)DataContext).PeutModifierPeriode, ElementName=RacineAnnees}"
+                          Command="{Binding ((vm:AnneesScolairesViewModel)DataContext).ModifierPeriodeCommand, ElementName=RacineAnnees}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconEdit}" />
+                      <TextBlock Text="Modifier" />
+                    </StackPanel>
+                  </Button>
+                  <Border Classes="dropdown-sep" />
+                  <Button Classes="dropdown-item danger"
+                          IsVisible="{Binding ((vm:AnneesScolairesViewModel)DataContext).PeutArchiverPeriode, ElementName=RacineAnnees}"
+                          Command="{Binding ((vm:AnneesScolairesViewModel)DataContext).ArchiverPeriodeCommand, ElementName=RacineAnnees}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconTrash}" />
+                      <TextBlock Text="Archiver" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <StackPanel Spacing="{DynamicResource Space4}">
+    <StackPanel Spacing="{DynamicResource Space1}">
+      <TextBlock Classes="card-title" Text="Années scolaires" />
+      <TextBlock Classes="small" TextWrapping="Wrap"
+                 Text="Le calendrier de l'établissement : chaque année scolaire et ses périodes de notation (trimestres ou semestres)." />
+    </StackPanel>
+
+    <views:BandeauResultatView />
+
+    <controls:Banner Classes="info" IsVisible="{Binding EstEnLectureSeule}" Icon="{DynamicResource IconLock}"
+                     Title="Lecture seule"
+                     Text="Seul un administrateur peut créer ou modifier les années scolaires. Vous pouvez les consulter, mais pas les changer." />
+
+    <DockPanel Classes="deux-colonnes" Classes.compact="{Binding EstCompact}" LastChildFill="True">
+
+      <!-- ===================== Colonne 1 : les années ===================== -->
+      <Border Classes="card card-pad colonne-liste">
+        <StackPanel Spacing="{DynamicResource Space4}">
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <TextBlock Classes="card-title" Text="Vos années" />
+            <TextBlock Classes="xs" TextWrapping="Wrap" Text="Choisissez une année pour voir et gérer ses périodes de notation." />
+          </StackPanel>
+
+          <controls:EmptyState IsVisible="{Binding AucuneAnnee}" Icon="{DynamicResource IconCalendar}"
+                               Text="Aucune année scolaire pour le moment. Créez la première ci-dessous." />
+
+          <ItemsControl ItemsSource="{Binding Annees}" ItemTemplate="{StaticResource LigneAnneeModele}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="{DynamicResource Space1}" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+
+          <!-- Création d'une année. Le libellé se propose d'après les dates ; chaque message d'erreur vit sous son champ. -->
+          <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding PeutCreerAnnee}">
+            <Border Height="1" Background="{DynamicResource LineBrush}" />
+            <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Nouvelle année scolaire" />
+
+            <controls:Field Label="Date de début" Error="{Binding NouvelleAnneeDebutErreur}" IsRequired="True">
+              <DatePicker SelectedDate="{Binding NouvelleAnneeDebut}" HorizontalAlignment="Stretch"
+                          IsEnabled="{Binding PeutAjouterAnnee}" AutomationProperties.Name="Date de début de la nouvelle année scolaire" />
+            </controls:Field>
+            <controls:Field Label="Date de fin" Error="{Binding NouvelleAnneeFinErreur}" IsRequired="True">
+              <DatePicker SelectedDate="{Binding NouvelleAnneeFin}" HorizontalAlignment="Stretch"
+                          IsEnabled="{Binding PeutAjouterAnnee}" AutomationProperties.Name="Date de fin de la nouvelle année scolaire" />
+            </controls:Field>
+            <controls:Field Label="Libellé" Error="{Binding NouvelleAnneeLibelleErreur}" IsRequired="True"
+                            Help="Proposé d'après les dates ; vous pouvez le modifier.">
+              <TextBox Text="{Binding NouvelleAnneeLibelle}" MaxLength="50" PlaceholderText="ex. 2027-2028"
+                       IsEnabled="{Binding PeutAjouterAnnee}" AutomationProperties.Name="Libellé de la nouvelle année scolaire" />
+            </controls:Field>
+
+            <controls:Banner Classes="warn" IsVisible="{Binding NouvelleAnneeAvertissement, Converter={x:Static ObjectConverters.IsNotNull}}"
+                             Icon="{DynamicResource IconAlertTriangle}" Text="{Binding NouvelleAnneeAvertissement}" />
+
+            <Button Classes="primary" HorizontalAlignment="Left" Command="{Binding AjouterAnneeScolaireCommand}"
+                    IsEnabled="{Binding AjoutAnneeActif}" Classes.loading="{Binding EstEnCoursAjoutAnnee}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="Créer l'année scolaire" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- ===================== Colonne 2 : les périodes de l'année sélectionnée ===================== -->
+      <Border Classes="card card-pad">
+        <StackPanel Spacing="{DynamicResource Space4}">
+          <StackPanel Spacing="{DynamicResource Space1}">
+            <TextBlock Classes="card-title" Text="{Binding TitrePeriodes}" TextWrapping="Wrap" />
+            <TextBlock Classes="xs" TextWrapping="Wrap"
+                       Text="Trimestres ou semestres : ils servent à la saisie des notes et aux bulletins. Chaque période doit rester dans les dates de l'année." />
+          </StackPanel>
+
+          <controls:EmptyState IsVisible="{Binding !AnneeSelectionneeExiste}" Icon="{DynamicResource IconCalendar}"
+                               Text="Sélectionnez ou créez une année scolaire pour gérer ses périodes." />
+
+          <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding AnneeSelectionneeExiste}">
+            <!-- Année sans période : créer le découpage habituel en un geste. -->
+            <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding AucunePeriode}">
+              <controls:EmptyState Icon="{DynamicResource IconClock}" Text="Cette année n'a pas encore de période de notation." />
+              <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding PeutGenererPeriodes}">
+                <TextBlock Classes="xs" TextWrapping="Wrap"
+                           Text="Les dates sont réparties automatiquement sur l'année ; vous pourrez les ajuster ensuite." />
+                <WrapPanel ItemSpacing="{DynamicResource Space2}" LineSpacing="{DynamicResource Space2}">
+                  <Button Classes="secondary sm" Content="Créer 3 trimestres" Command="{Binding GenererPeriodesCommand}"
+                          CommandParameter="trimestres" IsEnabled="{Binding AjoutPeriodeActif}" />
+                  <Button Classes="secondary sm" Content="Créer 2 semestres" Command="{Binding GenererPeriodesCommand}"
+                          CommandParameter="semestres" IsEnabled="{Binding AjoutPeriodeActif}" />
+                </WrapPanel>
+              </StackPanel>
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{Binding Periodes}" ItemTemplate="{StaticResource LignePeriodeModele}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+
+            <!-- Ajout d'une période. -->
+            <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding PeutCreerPeriode}">
+              <Border Height="1" Background="{DynamicResource LineBrush}" />
+              <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Ajouter une période" />
+
+              <controls:Field Label="Nom de la période" Error="{Binding NouvellePeriodeNomErreur}" IsRequired="True">
+                <TextBox Text="{Binding NouvellePeriodeNom}" MaxLength="50" PlaceholderText="ex. Trimestre 1"
+                         IsEnabled="{Binding PeutAjouterPeriode}" AutomationProperties.Name="Nom de la nouvelle période" />
+              </controls:Field>
+              <Grid Classes="form-grid">
+                <controls:Field Grid.Column="0" Grid.Row="0" Label="Date de début" Error="{Binding NouvellePeriodeDebutErreur}" IsRequired="True">
+                  <DatePicker SelectedDate="{Binding NouvellePeriodeDebut}" HorizontalAlignment="Left"
+                              IsEnabled="{Binding PeutAjouterPeriode}" AutomationProperties.Name="Date de début de la nouvelle période" />
+                </controls:Field>
+                <controls:Field Grid.Column="1" Grid.Row="0" Label="Date de fin" Error="{Binding NouvellePeriodeFinErreur}" IsRequired="True">
+                  <DatePicker SelectedDate="{Binding NouvellePeriodeFin}" HorizontalAlignment="Left"
+                              IsEnabled="{Binding PeutAjouterPeriode}" AutomationProperties.Name="Date de fin de la nouvelle période" />
+                </controls:Field>
+              </Grid>
+
+              <controls:Banner Classes="warn" IsVisible="{Binding NouvellePeriodeAvertissement, Converter={x:Static ObjectConverters.IsNotNull}}"
+                               Icon="{DynamicResource IconAlertTriangle}" Text="{Binding NouvellePeriodeAvertissement}" />
+
+              <Button Classes="primary" HorizontalAlignment="Left" Command="{Binding AjouterPeriodeCommand}"
+                      IsEnabled="{Binding AjoutPeriodeActif}" Classes.loading="{Binding EstEnCoursAjoutPeriode}">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Ajouter la période" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </DockPanel>
+  </StackPanel>
+</UserControl>

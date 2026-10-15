@@ -32,7 +32,7 @@
                    Converter="{StaticResource RessourceEnMargeBasse}"
                    ConverterParameter="Space4" />
         </controls:Field.Margin>
-        <TextBox Text="{Binding Nom}" />
+        <TextBox Text="{Binding Nom}" MaxLength="150" AutomationProperties.Name="Nom de la filière" />
       </controls:Field>
 
       <controls:Banner Classes="danger"

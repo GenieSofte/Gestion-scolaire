@@ -12,10 +12,10 @@ public sealed class LocalTypeEvaluationRepository : ITypeEvaluationRepository
     public LocalTypeEvaluationRepository(GenieSoftLocalDbContext contexte) => _contexte = contexte;
 
     public Task<TypeEvaluation?> ObtenirParIdAsync(Guid id, CancellationToken ct) =>
-        _contexte.TypesEvaluation.SingleOrDefaultAsync(t => t.Id == id, ct);
+        _contexte.TypesEvaluation.SingleOrDefaultAsync(t => t.Id == id && !t.EstSupprime, ct);
 
     public async Task<IReadOnlyList<TypeEvaluation>> ObtenirTousAsync(Guid? etablissementId, CancellationToken ct) =>
-        await _contexte.TypesEvaluation.Where(t => t.EtablissementId == null || t.EtablissementId == etablissementId).ToListAsync(ct);
+        await _contexte.TypesEvaluation.Where(t => (t.EtablissementId == null || t.EtablissementId == etablissementId) && !t.EstSupprime).ToListAsync(ct);
 
     public void Ajouter(TypeEvaluation typeEvaluation) => _contexte.TypesEvaluation.Add(typeEvaluation);
 }

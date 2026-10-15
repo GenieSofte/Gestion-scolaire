@@ -35,25 +35,36 @@
                    Converter="{StaticResource RessourceEnMargeBasse}"
                    ConverterParameter="Space3" />
         </controls:Field.Margin>
-        <TextBox Text="{Binding Libelle}" />
+        <TextBox Text="{Binding Libelle}" MaxLength="50" AutomationProperties.Name="Libellé de l'année scolaire" />
       </controls:Field>
 
-      <controls:Field Label="Date de début" IsRequired="True">
+      <controls:Field Label="Date de début" Error="{Binding DateDebutErreur}" IsRequired="True">
         <controls:Field.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourceEnMargeBasse}"
                    ConverterParameter="Space3" />
         </controls:Field.Margin>
-        <DatePicker SelectedDate="{Binding DateDebut}" HorizontalAlignment="Stretch" />
+        <DatePicker SelectedDate="{Binding DateDebut}" HorizontalAlignment="Stretch" AutomationProperties.Name="Date de début de l'année" />
       </controls:Field>
-      <controls:Field Label="Date de fin" IsRequired="True">
+      <controls:Field Label="Date de fin" Error="{Binding DateFinErreur}" IsRequired="True">
         <controls:Field.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourceEnMargeBasse}"
                    ConverterParameter="Space4" />
         </controls:Field.Margin>
-        <DatePicker SelectedDate="{Binding DateFin}" HorizontalAlignment="Stretch" />
+        <DatePicker SelectedDate="{Binding DateFin}" HorizontalAlignment="Stretch" AutomationProperties.Name="Date de fin de l'année" />
       </controls:Field>
+
+      <controls:Banner Classes="warn"
+                        IsVisible="{Binding Avertissement, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Icon="{DynamicResource IconAlertCircle}"
+                        Text="{Binding Avertissement}">
+        <controls:Banner.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space3" />
+        </controls:Banner.Margin>
+      </controls:Banner>
 
       <controls:Banner Classes="danger"
                         IsVisible="{Binding MessageErreur, Converter={x:Static ObjectConverters.IsNotNull}}"

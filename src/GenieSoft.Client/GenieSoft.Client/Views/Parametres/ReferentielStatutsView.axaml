@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:views="using:GenieSoft.Client.Views.Parametres"
+             x:Class="GenieSoft.Client.Views.Parametres.ReferentielStatutsView"
+             x:DataType="vm:ReferentielStatutsViewModel">
+  <!-- UN composant pour les statuts des élèves ET des enseignants (RAPPORT.md §96, Phase 1) : l'ancienne vue en dupliquait deux cartes.
+       Son DataContext est l'un ou l'autre ViewModel (tous deux dérivent de ReferentielStatutsViewModel). -->
+  <UserControl.Resources>
+    <DataTemplate x:Key="LigneStatutModele" x:DataType="vm:LigneStatut">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,10">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+          <Panel Grid.Column="0" VerticalAlignment="Top" Width="20">
+            <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}" IsVisible="{Binding EstSysteme}"
+                           ToolTip.Tip="Fourni par GénieSoft." />
+          </Panel>
+          <StackPanel Grid.Column="1" Spacing="2">
+            <TextBlock Text="{Binding Libelle}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+            <TextBlock Classes="xs" Text="{Binding OrigineTexte}" />
+          </StackPanel>
+          <controls:Badge Grid.Column="2" VerticalAlignment="Center" Content="{Binding EtatEffectifsTexte}" IsVisible="{Binding AUnEtatEffectifs}"
+                          Classes="neutral" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <StackPanel Spacing="{DynamicResource Space4}">
+    <StackPanel Spacing="{DynamicResource Space1}">
+      <TextBlock Classes="card-title" Text="{Binding Titre}" />
+      <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding Description}" />
+    </StackPanel>
+
+    <views:BandeauResultatView />
+
+    <controls:Banner Classes="info" IsVisible="{Binding EstEnLectureSeule}" Icon="{DynamicResource IconLock}"
+                     Title="Lecture seule"
+                     Text="Seul un administrateur peut ajouter des statuts. Vous pouvez les consulter, mais pas les changer." />
+
+    <Border Classes="card card-pad">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <ItemsControl ItemsSource="{Binding Statuts}" ItemTemplate="{StaticResource LigneStatutModele}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding PeutCreer}">
+          <Border Height="1" Background="{DynamicResource LineBrush}" />
+          <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Ajouter un statut" />
+
+          <StackPanel MaxWidth="520" HorizontalAlignment="Left" Spacing="{DynamicResource Space3}">
+            <controls:Field Label="Libellé" Error="{Binding NouveauLibelleErreur}" IsRequired="True"
+                            Help="Un statut ne pourra plus être renommé ni supprimé : relisez-le avant de l'ajouter.">
+              <TextBox Text="{Binding NouveauLibelle}" MaxLength="100" PlaceholderText="{Binding Exemple, StringFormat='ex. {0}'}"
+                       IsEnabled="{Binding PeutAjouter}" AutomationProperties.Name="Libellé du nouveau statut" />
+            </controls:Field>
+
+            <!-- Statuts d'élèves seulement : le comportement du statut est choisi DANS le formulaire, avec sa conséquence écrite. -->
+            <controls:Field Label="Les élèves de ce statut sont…" IsVisible="{Binding AvecEffectifs}">
+              <StackPanel Spacing="{DynamicResource Space2}">
+                <StackPanel Orientation="Horizontal" Spacing="1">
+                  <RadioButton GroupName="EffectifsStatut" Classes="segment" Content="Hors effectifs" IsEnabled="{Binding PeutAjouter}"
+                               IsChecked="{Binding !CompteDansLesEffectifs, Mode=OneWay}"
+                               Command="{Binding DefinirHorsEffectifsCommand}" />
+                  <RadioButton GroupName="EffectifsStatut" Classes="segment" Content="Dans les effectifs" IsEnabled="{Binding PeutAjouter}"
+                               IsChecked="{Binding CompteDansLesEffectifs, Mode=OneWay}"
+                               Command="{Binding DefinirDansEffectifsCommand}" />
+                </StackPanel>
+                <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding ConsequenceEffectifs}" />
+              </StackPanel>
+            </controls:Field>
+          </StackPanel>
+
+          <Button Classes="primary" HorizontalAlignment="Left" Command="{Binding AjouterCommand}"
+                  IsEnabled="{Binding AjoutActif}" Classes.loading="{Binding EstEnCoursAjout}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Ajouter le statut" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

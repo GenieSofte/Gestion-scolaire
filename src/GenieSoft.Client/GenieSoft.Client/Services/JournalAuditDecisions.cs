@@ -15,7 +15,7 @@ namespace GenieSoft.Client.Services;
 public static class JournalAuditDecisions
 {
     public static void Ajouter(GenieSoftLocalDbContext contexte, string action, string typeEntite, Guid? entiteId,
-        string? nouvellesValeurs, string? anciennesValeurs = null)
+        string? nouvellesValeurs, string? anciennesValeurs = null, string module = ModulesAudit.Etablissement)
     {
         if (SessionUtilisateur.UtilisateurId is not { } utilisateurId)
         {
@@ -24,6 +24,6 @@ public static class JournalAuditDecisions
 
         contexte.JournauxAudit.Add(new JournalAudit(
             ConfigurationClient.Actuelle.EtablissementId, utilisateurId, action, DateTime.UtcNow,
-            ModulesAudit.Etablissement, typeEntite, entiteId, anciennesValeurs, nouvellesValeurs));
+            module, typeEntite, entiteId, anciennesValeurs, nouvellesValeurs));
     }
 }

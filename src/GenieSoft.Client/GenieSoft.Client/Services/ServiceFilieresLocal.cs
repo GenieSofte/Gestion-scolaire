@@ -7,6 +7,8 @@ using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.Services;
 
@@ -27,14 +29,22 @@ public sealed class ServiceFilieresLocal : IFiliereRepository
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
+        GardeDroits.Exiger(CodesPermission.FiliereCreer, GardeDroits.MessageRefus("créer une filière"));
+
         var typeFiliere = await new LocalTypeFiliereRepository(contexte).ObtenirParIdAsync(requete.TypeFiliereId, ct);
         if (typeFiliere is null || (!typeFiliere.Systeme && typeFiliere.EtablissementId != etablissementId))
             throw new DomainException("Type de filière introuvable.");
 
         var repository = new LocalFiliereRepository(contexte);
-        var filiere = new Filiere(etablissementId, requete.Nom, requete.TypeFiliereId);
+        ReglesFiliere.ValiderFiliere(requete.Nom, requete.TypeFiliereId,
+            (await repository.ObtenirToutesAsync(etablissementId, ct)).Select(f => new FiliereExistante(f.Id, f.Nom, f.TypeFiliereId)).ToList()).LeverSiInvalide();
+
+        var nom = TexteNormalise.Nettoyer(requete.Nom);
+        var filiere = new Filiere(etablissementId, nom, requete.TypeFiliereId);
 
         repository.Ajouter(filiere);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(Filiere), filiere.Id, $"Nom={nom};Type={typeFiliere.Code}",
+            module: ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
 
         return filiere.Id;
@@ -42,23 +52,40 @@ public sealed class ServiceFilieresLocal : IFiliereRepository
 
     public async Task ModifierFiliereAsync(Guid filiereId, ModifierFiliereApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.FiliereModifier, GardeDroits.MessageRefus("modifier une filière"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalFiliereRepository(contexte);
-        var filiere = await repository.ObtenirParIdAsync(filiereId, ConfigurationClient.Actuelle.EtablissementId, ct)
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+        var filiere = await repository.ObtenirParIdAsync(filiereId, etablissementId, ct)
             ?? throw new DomainException("Filière introuvable.");
 
-        filiere.Modifier(requete.Nom, DateTime.UtcNow);
+        ReglesFiliere.ValiderFiliere(requete.Nom, filiere.TypeFiliereId,
+            (await repository.ObtenirToutesAsync(etablissementId, ct)).Select(f => new FiliereExistante(f.Id, f.Nom, f.TypeFiliereId)).ToList(),
+            ignorerId: filiereId).LeverSiInvalide();
+
+        var anciennes = $"Nom={filiere.Nom}";
+        var nom = TexteNormalise.Nettoyer(requete.Nom);
+        filiere.Modifier(nom, DateTime.UtcNow);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(Filiere), filiere.Id, $"Nom={nom}", anciennes, ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
     }
 
     public async Task ArchiverFiliereAsync(Guid filiereId, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.FiliereArchiver, GardeDroits.MessageRefus("archiver une filière"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalFiliereRepository(contexte);
         var filiere = await repository.ObtenirParIdAsync(filiereId, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Filière introuvable.");
 
+        var dependants = await ServiceDependantsLocal.FiliereAsync(contexte, filiereId, ct);
+        if (dependants.EstBloquant)
+            throw new DomainException(dependants.MessageFiliere(filiere.Nom));
+
         filiere.MarquerSupprime(SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Archivage, nameof(Filiere), filiere.Id, null, $"Nom={filiere.Nom}", ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
     }
 }

@@ -5,6 +5,8 @@ public static class ActionsAudit
 {
     public const string Creation = "creation";
     public const string Annulation = "annulation";
+    public const string Modification = "modification";
+    public const string Archivage = "archivage";
     public const string ChangementMotDePasse = "changement_mot_de_passe";
     public const string ReinitialisationMotDePasse = "reinitialisation_mot_de_passe";
 

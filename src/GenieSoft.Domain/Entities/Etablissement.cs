@@ -96,8 +96,12 @@ public sealed class Etablissement : EntiteBase
             throw new DomainException("Le seuil de moyenne pour le passage doit être compris entre 0 et 20.");
         if (delaiJustificationAbsenceJours < 0)
             throw new DomainException("Le délai de justification d'une absence ne peut pas être négatif.");
+        if (delaiJustificationAbsenceJours > 365)
+            throw new DomainException("Le délai de justification d'une absence ne peut pas dépasser 365 jours.");
         if (capaciteMaxClasse <= 0)
             throw new DomainException("La capacité maximale d'une classe doit être strictement positive.");
+        if (capaciteMaxClasse > 500)
+            throw new DomainException("La capacité maximale d'une classe ne peut pas dépasser 500 élèves.");
 
         SeuilMoyennePassage = seuilMoyennePassage;
         DelaiJustificationAbsenceJours = delaiJustificationAbsenceJours;

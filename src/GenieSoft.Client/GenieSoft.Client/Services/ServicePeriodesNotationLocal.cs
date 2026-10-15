@@ -7,6 +7,8 @@ using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.Services;
 
@@ -19,17 +21,39 @@ public sealed class ServicePeriodesNotationLocal : IPeriodeNotationRepository
         var repository = new LocalPeriodeNotationRepository(contexte);
         var periodes = await repository.ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
-        return periodes.Select(p => new PeriodeNotationApiDto(p.Id, p.AnneeScolaireId, p.Nom, p.DateDebut, p.DateFin, p.Cloturee, p.EnCours)).ToList();
+        return periodes.Select(p => new PeriodeNotationApiDto(p.Id, p.AnneeScolaireId, p.Nom, p.DateDebut, p.DateFin, p.Cloturee, p.EstEnCoursLe(DateTime.Today))).ToList();
     }
 
+    private static string Valeurs(string nom, DateTime debut, DateTime fin) =>
+        $"Nom={nom};DateDebut={ReglesAnneeScolaire.Formater(debut)};DateFin={ReglesAnneeScolaire.Formater(fin)}";
+
+    private static List<PeriodeExistante> Existantes(IEnumerable<PeriodeNotation> periodes, Guid anneeId) =>
+        periodes.Where(p => p.AnneeScolaireId == anneeId).Select(p => new PeriodeExistante(p.Id, p.Nom, p.DateDebut, p.DateFin)).ToList();
+
+    /// <summary>Crée une période (trimestre, semestre…) : droit <c>periode_notation.creer</c>, règles du Domaine (dans les dates de
+    /// l'année, aucun chevauchement, nom unique dans l'année — RAPPORT.md §96), audit dans la même sauvegarde.</summary>
     public async Task<Guid> CreerPeriodeNotationAsync(CreerPeriodeNotationApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.PeriodeNotationCreer, GardeDroits.MessageRefus("créer une période de notation"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalPeriodeNotationRepository(contexte);
-        var periode = new PeriodeNotation(
-            ConfigurationClient.Actuelle.EtablissementId, requete.AnneeScolaireId, requete.Nom, requete.DateDebut, requete.DateFin);
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+
+        var annee = await new LocalAnneeScolaireRepository(contexte).ObtenirParIdAsync(requete.AnneeScolaireId, etablissementId, ct)
+            ?? throw new DomainException("Année scolaire introuvable.");
+        ReglesPeriodeNotation.Valider(requete.Nom, requete.DateDebut, requete.DateFin,
+            new BornesAnnee(annee.Libelle, annee.DateDebut, annee.DateFin),
+            Existantes(await repository.ObtenirToutesAsync(etablissementId, ct), annee.Id)).LeverSiInvalide();
+
+        var nom = TexteNormalise.Nettoyer(requete.Nom);
+        var debut = DatesCalendaires.Enregistrable(requete.DateDebut);
+        var fin = DatesCalendaires.Enregistrable(requete.DateFin);
+        var periode = new PeriodeNotation(etablissementId, requete.AnneeScolaireId, nom, debut, fin);
 
         repository.Ajouter(periode);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(PeriodeNotation), periode.Id,
+            $"Annee={annee.Libelle};{Valeurs(nom, debut, fin)}", module: ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
 
         return periode.Id;
@@ -37,23 +61,47 @@ public sealed class ServicePeriodesNotationLocal : IPeriodeNotationRepository
 
     public async Task ModifierPeriodeNotationAsync(Guid periodeNotationId, ModifierPeriodeNotationApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.PeriodeNotationModifier, GardeDroits.MessageRefus("modifier une période de notation"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalPeriodeNotationRepository(contexte);
-        var periode = await repository.ObtenirParIdAsync(periodeNotationId, ConfigurationClient.Actuelle.EtablissementId, ct)
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+        var periode = await repository.ObtenirParIdAsync(periodeNotationId, etablissementId, ct)
             ?? throw new DomainException("Période de notation introuvable.");
 
-        periode.Modifier(requete.Nom, requete.DateDebut, requete.DateFin, DateTime.UtcNow);
+        var annee = await new LocalAnneeScolaireRepository(contexte).ObtenirParIdAsync(periode.AnneeScolaireId, etablissementId, ct);
+        ReglesPeriodeNotation.Valider(requete.Nom, requete.DateDebut, requete.DateFin,
+            annee is null ? null : new BornesAnnee(annee.Libelle, annee.DateDebut, annee.DateFin),
+            Existantes(await repository.ObtenirToutesAsync(etablissementId, ct), periode.AnneeScolaireId), ignorerId: periodeNotationId)
+            .LeverSiInvalide();
+
+        var anciennes = Valeurs(periode.Nom, periode.DateDebut, periode.DateFin);
+        var nom = TexteNormalise.Nettoyer(requete.Nom);
+        var debut = DatesCalendaires.Enregistrable(requete.DateDebut);
+        var fin = DatesCalendaires.Enregistrable(requete.DateFin);
+
+        periode.Modifier(nom, debut, fin, DateTime.UtcNow);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(PeriodeNotation), periode.Id, Valeurs(nom, debut, fin),
+            anciennes, ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
     }
 
     public async Task ArchiverPeriodeNotationAsync(Guid periodeNotationId, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.PeriodeNotationArchiver, GardeDroits.MessageRefus("archiver une période de notation"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalPeriodeNotationRepository(contexte);
         var periode = await repository.ObtenirParIdAsync(periodeNotationId, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Période de notation introuvable.");
 
+        var dependants = await ServiceDependantsLocal.PeriodeAsync(contexte, periodeNotationId, ct);
+        if (dependants.EstBloquant)
+            throw new DomainException(dependants.MessagePeriode(periode.Nom));
+
         periode.MarquerSupprime(SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Archivage, nameof(PeriodeNotation), periode.Id, null,
+            Valeurs(periode.Nom, periode.DateDebut, periode.DateFin), ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
     }
 }

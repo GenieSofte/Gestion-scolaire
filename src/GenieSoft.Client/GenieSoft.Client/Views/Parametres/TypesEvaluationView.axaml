@@ -1,0 +1,108 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:views="using:GenieSoft.Client.Views.Parametres"
+             x:Class="GenieSoft.Client.Views.Parametres.TypesEvaluationView"
+             x:DataType="vm:TypesEvaluationViewModel"
+             x:Name="RacineTypes">
+  <!-- Section « Types d'évaluation » de Paramètres > Académique (RAPPORT.md §96, Phase 1). Un tableau de lignes à la place des puces :
+       l'origine de chaque type est écrite (les types fournis par GénieSoft portent un cadenas), plus de bouton invisible. -->
+  <UserControl.Resources>
+    <DataTemplate x:Key="LigneTypeModele" x:DataType="vm:LigneTypeEvaluation">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,10">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+          <Panel Grid.Column="0" VerticalAlignment="Top" Width="20">
+            <controls:Icon Data="{DynamicResource IconLock}" Foreground="{DynamicResource InkFaintBrush}" IsVisible="{Binding EstSysteme}"
+                           ToolTip.Tip="Fourni par GénieSoft : ce type ne peut pas être modifié." />
+          </Panel>
+          <StackPanel Grid.Column="1" Spacing="2">
+            <TextBlock Text="{Binding Libelle}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+            <TextBlock Classes="xs" TextWrapping="Wrap">
+              <Run Text="Code : " /><Run Text="{Binding Code}" /><Run Text=" · " /><Run Text="{Binding OrigineTexte}" />
+            </TextBlock>
+          </StackPanel>
+          <Button Grid.Column="2" Classes="ghost icon sm" VerticalAlignment="Center" IsVisible="{Binding EstPersonnalise}"
+                  AutomationProperties.Name="{Binding Libelle, StringFormat='Actions sur le type {0}'}">
+            <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+            <Button.Flyout>
+              <Flyout>
+                <StackPanel>
+                  <Button Classes="dropdown-item"
+                          IsVisible="{Binding ((vm:TypesEvaluationViewModel)DataContext).PeutModifier, ElementName=RacineTypes}"
+                          Command="{Binding ((vm:TypesEvaluationViewModel)DataContext).ModifierCommand, ElementName=RacineTypes}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconEdit}" />
+                      <TextBlock Text="Renommer" />
+                    </StackPanel>
+                  </Button>
+                  <Border Classes="dropdown-sep" />
+                  <Button Classes="dropdown-item danger"
+                          IsVisible="{Binding ((vm:TypesEvaluationViewModel)DataContext).PeutArchiver, ElementName=RacineTypes}"
+                          Command="{Binding ((vm:TypesEvaluationViewModel)DataContext).ArchiverCommand, ElementName=RacineTypes}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                      <controls:Icon Data="{DynamicResource IconTrash}" />
+                      <TextBlock Text="Archiver" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <StackPanel Spacing="{DynamicResource Space4}">
+    <StackPanel Spacing="{DynamicResource Space1}">
+      <TextBlock Classes="card-title" Text="Types d'évaluation" />
+      <TextBlock Classes="small" TextWrapping="Wrap"
+                 Text="Les types proposés au moment de la saisie des notes (Notes et bulletins). Les types fournis par GénieSoft ne se modifient pas ; ajoutez les vôtres si votre établissement en utilise d'autres." />
+    </StackPanel>
+
+    <views:BandeauResultatView />
+
+    <controls:Banner Classes="info" IsVisible="{Binding EstEnLectureSeule}" Icon="{DynamicResource IconLock}"
+                     Title="Lecture seule"
+                     Text="Seul un administrateur peut modifier les types d'évaluation. Vous pouvez les consulter, mais pas les changer." />
+
+    <Border Classes="card card-pad">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <ItemsControl ItemsSource="{Binding Types}" ItemTemplate="{StaticResource LigneTypeModele}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding PeutCreer}">
+          <Border Height="1" Background="{DynamicResource LineBrush}" />
+          <TextBlock Classes="small" FontWeight="{DynamicResource WeightSemibold}" Foreground="{DynamicResource InkBrush}" Text="Ajouter un type d'évaluation" />
+
+          <Grid Classes="form-grid">
+            <controls:Field Grid.Column="0" Grid.Row="0" Label="Libellé" Error="{Binding NouveauLibelleErreur}" IsRequired="True">
+              <TextBox Text="{Binding NouveauLibelle}" MaxLength="100" PlaceholderText="ex. Travaux pratiques"
+                       IsEnabled="{Binding PeutAjouter}" AutomationProperties.Name="Libellé du nouveau type d'évaluation" />
+            </controls:Field>
+            <controls:Field Grid.Column="1" Grid.Row="0" Label="Code" Error="{Binding NouveauCodeErreur}" IsRequired="True"
+                            Help="Proposé d'après le libellé. En majuscules, sans espace ; il ne pourra plus changer.">
+              <TextBox Text="{Binding NouveauCode}" MaxLength="50" PlaceholderText="ex. TP"
+                       IsEnabled="{Binding PeutAjouter}" AutomationProperties.Name="Code du nouveau type d'évaluation" />
+            </controls:Field>
+          </Grid>
+          <Button Classes="primary" HorizontalAlignment="Left" Command="{Binding AjouterCommand}"
+                  IsEnabled="{Binding AjoutActif}" Classes.loading="{Binding EstEnCoursAjout}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Icon Data="{DynamicResource IconPlus}" Size="{DynamicResource IconSm}" />
+              <TextBlock Text="Ajouter le type" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

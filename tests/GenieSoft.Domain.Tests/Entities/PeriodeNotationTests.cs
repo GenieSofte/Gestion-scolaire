@@ -131,4 +131,32 @@ public class PeriodeNotationTests
         Assert.Equal(maintenant, periode.SupprimeLe);
         Assert.Equal(utilisateurId, periode.SupprimeParId);
     }
+
+    // ---------- EstEnCoursLe : « en cours » est CALCULÉ d'après les dates (RAPPORT.md §96, Phase 1) ----------
+
+    [Theory]
+    [InlineData(2026, 9, 1, true)]    // premier jour
+    [InlineData(2026, 10, 15, true)]
+    [InlineData(2026, 12, 20, true)]  // dernier jour, quelle que soit l'heure
+    [InlineData(2026, 8, 31, false)]
+    [InlineData(2026, 12, 21, false)]
+    public void EstEnCoursLe_est_vrai_du_premier_au_dernier_jour_inclus(int annee, int mois, int jour, bool attendu)
+    {
+        var periode = new PeriodeNotation(Guid.NewGuid(), Guid.NewGuid(), "T1",
+            new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc));
+
+        Assert.Equal(attendu, periode.EstEnCoursLe(new DateTime(annee, mois, jour, 17, 45, 0)));
+    }
+
+    [Fact]
+    public void EstEnCoursLe_tolere_une_date_enregistree_la_veille_a_23h()
+    {
+        // Avant le correctif des dates de calendrier, 01/09 pouvait être enregistré « 31/08 à 23:00 UTC ».
+        var periode = new PeriodeNotation(Guid.NewGuid(), Guid.NewGuid(), "T1",
+            new DateTime(2026, 8, 31, 23, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 19, 23, 0, 0, DateTimeKind.Utc));
+
+        Assert.True(periode.EstEnCoursLe(new DateTime(2026, 9, 1)));
+        Assert.False(periode.EstEnCoursLe(new DateTime(2026, 8, 31)));
+        Assert.True(periode.EstEnCoursLe(new DateTime(2026, 12, 20)));
+    }
 }

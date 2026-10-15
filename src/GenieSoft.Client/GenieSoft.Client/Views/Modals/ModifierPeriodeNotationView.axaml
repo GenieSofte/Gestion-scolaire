@@ -19,7 +19,7 @@
                ConverterParameter="Space6,Space6" />
     </Border.Padding>
     <StackPanel>
-      <TextBlock Text="Modifier le trimestre" Classes="card-title" Foreground="{DynamicResource InkBrush}">
+      <TextBlock Text="Modifier la période de notation" Classes="card-title" Foreground="{DynamicResource InkBrush}">
         <TextBlock.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourceEnMargeBasse}"
@@ -33,24 +33,24 @@
                    Converter="{StaticResource RessourceEnMargeBasse}"
                    ConverterParameter="Space3" />
         </controls:Field.Margin>
-        <TextBox Text="{Binding Nom}" />
+        <TextBox Text="{Binding Nom}" MaxLength="50" AutomationProperties.Name="Nom de la période" />
       </controls:Field>
 
-      <controls:Field Label="Date de début" IsRequired="True">
+      <controls:Field Label="Date de début" Error="{Binding DateDebutErreur}" IsRequired="True">
         <controls:Field.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourceEnMargeBasse}"
                    ConverterParameter="Space3" />
         </controls:Field.Margin>
-        <DatePicker SelectedDate="{Binding DateDebut}" HorizontalAlignment="Stretch" />
+        <DatePicker SelectedDate="{Binding DateDebut}" HorizontalAlignment="Stretch" AutomationProperties.Name="Date de début de la période" />
       </controls:Field>
-      <controls:Field Label="Date de fin" IsRequired="True">
+      <controls:Field Label="Date de fin" Error="{Binding DateFinErreur}" IsRequired="True">
         <controls:Field.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourceEnMargeBasse}"
                    ConverterParameter="Space4" />
         </controls:Field.Margin>
-        <DatePicker SelectedDate="{Binding DateFin}" HorizontalAlignment="Stretch" />
+        <DatePicker SelectedDate="{Binding DateFin}" HorizontalAlignment="Stretch" AutomationProperties.Name="Date de fin de la période" />
       </controls:Field>
 
       <controls:Banner Classes="danger"

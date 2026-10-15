@@ -37,6 +37,18 @@ public sealed class PeriodeNotation : EntiteEtablissement
         DateCreation = DateTime.UtcNow;
     }
 
+    /// <summary>Vrai si la période est en cours le <paramref name="jour"/> donné : ses dates le contiennent et elle n'est pas clôturée.
+    /// CALCULÉ d'après les dates (RAPPORT.md §96, Phase 1) : le drapeau <see cref="EnCours"/> n'a jamais pu être positionné par
+    /// aucun code, si bien que « Aucune période active » s'affichait en permanence sur le tableau de bord.</summary>
+    public bool EstEnCoursLe(DateTime jour)
+    {
+        if (Cloturee)
+            return false;
+
+        var j = jour.Date;
+        return Regles.DatesCalendaires.Normaliser(DateDebut) <= j && j <= Regles.DatesCalendaires.Normaliser(DateFin);
+    }
+
     public void Modifier(string nom, DateTime dateDebut, DateTime dateFin, DateTime maintenant)
     {
         if (string.IsNullOrWhiteSpace(nom))

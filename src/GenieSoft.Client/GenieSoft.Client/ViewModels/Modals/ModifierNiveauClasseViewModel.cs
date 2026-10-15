@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Regles;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
@@ -20,6 +22,7 @@ public sealed partial class ModifierNiveauClasseViewModel : ModalViewModelBase<b
 {
     private readonly Guid _niveauClasseId;
     private readonly INiveauClasseRepository _serviceNiveauxClasses;
+    private readonly GenieSoft.Domain.Enums.Cycle _cycle;
 
     [ObservableProperty]
     public partial string Nom { get; set; }
@@ -42,6 +45,7 @@ public sealed partial class ModifierNiveauClasseViewModel : ModalViewModelBase<b
     {
         _niveauClasseId = niveau.Id;
         _serviceNiveauxClasses = serviceNiveauxClasses;
+        _cycle = (GenieSoft.Domain.Enums.Cycle)niveau.Cycle;
 
         Nom = niveau.Nom;
         OptionExamenSelectionnee = OptionsTypeExamen.Toutes.First(o => o.Valeur == niveau.TypeExamenAssocie);
@@ -50,7 +54,8 @@ public sealed partial class ModifierNiveauClasseViewModel : ModalViewModelBase<b
     [RelayCommand]
     private async Task EnregistrerAsync()
     {
-        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom est obligatoire." : null;
+        // Contrôle du seul formulaire ; le service vérifie l'unicité du nom dans le cycle (RAPPORT.md §96).
+        NomErreur = ReglesNiveauClasse.Valider(Nom, _cycle, []).Erreur(ReglesNiveauClasse.ChampNom);
         if (NomErreur is not null) return;
 
         EstEnCours = true;
@@ -58,16 +63,16 @@ public sealed partial class ModifierNiveauClasseViewModel : ModalViewModelBase<b
         try
         {
             await _serviceNiveauxClasses.ModifierNiveauClasseAsync(
-                _niveauClasseId, new ModifierNiveauClasseApiRequest(Nom, OptionExamenSelectionnee.Valeur), CancellationToken.None);
+                _niveauClasseId, new ModifierNiveauClasseApiRequest(TexteNormalise.Nettoyer(Nom), OptionExamenSelectionnee.Valeur), CancellationToken.None);
             Fermer(true);
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception ex) when (ex is AppelApiEchoueException or DomainException)
         {
             MessageErreur = ex.Message;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
+            MessageErreur = "Le niveau n'a pas pu être modifié sur ce poste. Réessayez ; si le problème persiste, contactez l'assistance.";
         }
         finally
         {

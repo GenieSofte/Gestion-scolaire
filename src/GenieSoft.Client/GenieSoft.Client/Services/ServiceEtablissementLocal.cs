@@ -5,6 +5,7 @@ using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.Services;
 
@@ -60,15 +61,35 @@ public sealed class ServiceEtablissementLocal : IEtablissementRepository
         await contexte.SaveChangesAsync(ct);
     }
 
+    private static string ValeursReglages(decimal seuil, int delai, int capacite, bool blocage) =>
+        $"Seuil={seuil.ToString(System.Globalization.CultureInfo.InvariantCulture)};DelaiJustificationJours={delai};CapaciteMaxClasse={capacite};BlocageBulletinSiImpaye={blocage}";
+
+    /// <summary>Enregistre les réglages académiques : droit <c>etablissement.modifier</c>, bornes du Domaine (seuil de 0 à 20 par pas de
+    /// 0,25, délai de 0 à 365 jours, capacité de 1 à 500 — RAPPORT.md §96), audit des valeurs avant/après dans la même sauvegarde.
+    /// Le mode de génération du matricule est transmis tel quel : il n'a aucun effet tant que la génération automatique n'existe pas.</summary>
     public async Task ModifierParametresAcademiquesAsync(ModifierParametresAcademiquesEtablissementApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.EtablissementModifier, GardeDroits.MessageRefus("modifier les réglages académiques"));
+        ReglesParametresAcademiques.Valider(requete.SeuilMoyennePassage, requete.DelaiJustificationAbsenceJours, requete.CapaciteMaxClasse).LeverSiInvalide();
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalEtablissementRepository(contexte);
         var etablissement = await repository.ObtenirParIdAsync(ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Établissement introuvable en local — synchronisez d'abord.");
 
+        var anciennes = ValeursReglages(etablissement.SeuilMoyennePassage, etablissement.DelaiJustificationAbsenceJours,
+            etablissement.CapaciteMaxClasse, etablissement.BlocageBulletinSiImpaye);
         etablissement.ModifierParametresAcademiques(requete.SeuilMoyennePassage, requete.DelaiJustificationAbsenceJours,
             requete.CapaciteMaxClasse, requete.BlocageBulletinSiImpaye, requete.GenerationMatriculeAutomatique, DateTime.UtcNow);
+
+        var nouvelles = ValeursReglages(requete.SeuilMoyennePassage, requete.DelaiJustificationAbsenceJours,
+            requete.CapaciteMaxClasse, requete.BlocageBulletinSiImpaye);
+        if (nouvelles != anciennes)
+        {
+            JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(Domain.Entities.Etablissement), etablissement.Id,
+                nouvelles, anciennes, ModulesAudit.Academique);
+        }
+
         await contexte.SaveChangesAsync(ct);
     }
 }

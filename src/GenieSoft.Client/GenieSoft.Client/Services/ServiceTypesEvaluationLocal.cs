@@ -7,6 +7,8 @@ using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.Services;
 
@@ -22,13 +24,28 @@ public sealed class ServiceTypesEvaluationLocal : ITypeEvaluationRepository
         return types.Select(t => new TypeEvaluationApiDto(t.Id, t.Code, t.Libelle, t.Systeme)).ToList();
     }
 
+    private static List<TypeEvaluationExistant> Existants(IEnumerable<TypeEvaluation> types) =>
+        types.Select(t => new TypeEvaluationExistant(t.Id, t.Code, t.Libelle, t.Systeme)).ToList();
+
+    /// <summary>Crée un type propre à l'établissement : droit <c>type_evaluation.creer</c>, règles du Domaine (code en majuscules, unique
+    /// y compris face aux types fournis par GénieSoft ; libellé unique — RAPPORT.md §96), audit dans la même sauvegarde.</summary>
     public async Task<Guid> CreerTypeEvaluationAsync(CreerTypeEvaluationApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.TypeEvaluationCreer, GardeDroits.MessageRefus("créer un type d'évaluation"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalTypeEvaluationRepository(contexte);
-        var type = new TypeEvaluation(requete.Code, requete.Libelle, systeme: false, ConfigurationClient.Actuelle.EtablissementId);
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+
+        ReglesTypeEvaluation.Valider(requete.Code, requete.Libelle, Existants(await repository.ObtenirTousAsync(etablissementId, ct))).LeverSiInvalide();
+
+        var code = ReglesTypeEvaluation.NormaliserCode(requete.Code);
+        var libelle = TexteNormalise.Nettoyer(requete.Libelle);
+        var type = new TypeEvaluation(code, libelle, systeme: false, etablissementId);
 
         repository.Ajouter(type);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(TypeEvaluation), type.Id, $"Code={code};Libelle={libelle}",
+            module: ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
 
         return type.Id;
@@ -36,25 +53,45 @@ public sealed class ServiceTypesEvaluationLocal : ITypeEvaluationRepository
 
     public async Task ModifierTypeEvaluationAsync(Guid typeEvaluationId, ModifierTypeEvaluationApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.TypeEvaluationModifier, GardeDroits.MessageRefus("modifier un type d'évaluation"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalTypeEvaluationRepository(contexte);
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
         var type = await repository.ObtenirParIdAsync(typeEvaluationId, ct);
-        if (type is null || type.EtablissementId != ConfigurationClient.Actuelle.EtablissementId)
+        if (type is null || type.EtablissementId != etablissementId)
             throw new DomainException("Type d'évaluation introuvable.");
 
-        type.Modifier(requete.Code, requete.Libelle, DateTime.UtcNow);
+        // Seul le LIBELLÉ se renomme : le code d'un type ne change jamais une fois créé (il donnerait un autre sens aux
+        // évaluations déjà saisies). Le code reçu est ignoré (RAPPORT.md §96, Phase 1).
+        ReglesTypeEvaluation.Valider(null, requete.Libelle, Existants(await repository.ObtenirTousAsync(etablissementId, ct)),
+            ignorerId: typeEvaluationId, verifierCode: false).LeverSiInvalide();
+
+        var anciennes = $"Code={type.Code};Libelle={type.Libelle}";
+        var libelle = TexteNormalise.Nettoyer(requete.Libelle);
+        type.Modifier(type.Code, libelle, DateTime.UtcNow);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(TypeEvaluation), type.Id, $"Code={type.Code};Libelle={libelle}",
+            anciennes, ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
     }
 
     public async Task ArchiverTypeEvaluationAsync(Guid typeEvaluationId, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.TypeEvaluationArchiver, GardeDroits.MessageRefus("archiver un type d'évaluation"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalTypeEvaluationRepository(contexte);
         var type = await repository.ObtenirParIdAsync(typeEvaluationId, ct);
         if (type is null || type.EtablissementId != ConfigurationClient.Actuelle.EtablissementId)
             throw new DomainException("Type d'évaluation introuvable.");
 
+        var dependants = await ServiceDependantsLocal.TypeEvaluationAsync(contexte, typeEvaluationId, ct);
+        if (dependants.EstBloquant)
+            throw new DomainException(dependants.MessageTypeEvaluation(type.Libelle));
+
         type.MarquerSupprime(SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Archivage, nameof(TypeEvaluation), type.Id, null,
+            $"Code={type.Code};Libelle={type.Libelle}", ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
     }
 }

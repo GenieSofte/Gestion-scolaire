@@ -50,8 +50,29 @@ internal sealed class FauxEtablissement : IEtablissementRepository
         return Task.CompletedTask;
     }
 
+    /// <summary>Si renseigné, l'écriture des réglages académiques échoue avec cette exception.</summary>
+    public Exception? EchecEcritureAcademique { get; set; }
+
+    public List<ModifierParametresAcademiquesEtablissementApiRequest> ModificationsAcademiques { get; } = [];
+
+    public ModifierParametresAcademiquesEtablissementApiRequest? DerniereModificationAcademique => ModificationsAcademiques.LastOrDefault();
+
     public Task ModifierParametresAcademiquesAsync(ModifierParametresAcademiquesEtablissementApiRequest requete, CancellationToken ct)
-        => throw new NotSupportedException();
+    {
+        if (EchecEcritureAcademique is { } e)
+        {
+            return Task.FromException(e);
+        }
+
+        ModificationsAcademiques.Add(requete);
+        Etablissement = Etablissement with
+        {
+            SeuilMoyennePassage = requete.SeuilMoyennePassage, DelaiJustificationAbsenceJours = requete.DelaiJustificationAbsenceJours,
+            CapaciteMaxClasse = requete.CapaciteMaxClasse, BlocageBulletinSiImpaye = requete.BlocageBulletinSiImpaye,
+            GenerationMatriculeAutomatique = requete.GenerationMatriculeAutomatique,
+        };
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FauxTypesEnseignement : IEtablissementTypeEnseignementRepository
@@ -162,7 +183,8 @@ internal sealed class FauxServiceModal : IServiceModal
         NombreOuvertures++;
         DerniereModale = viewModel;
         if (Echec is { } e) throw e;
-        return Task.FromResult((TResult?)Resultat);
+        // null = l'utilisateur a annulé : on renvoie la valeur par défaut (un cast direct d'un null vers un type valeur lèverait).
+        return Task.FromResult(Resultat is null ? default : (TResult?)Resultat);
     }
 
     /// <summary>Réponse donnée aux demandes de confirmation (true = « oui, quitter »).</summary>
@@ -170,11 +192,26 @@ internal sealed class FauxServiceModal : IServiceModal
 
     public List<(string Titre, string Message, string TexteConfirmer, string TexteAnnuler, bool Destructif)> Confirmations { get; } = [];
 
-    public Task<bool> ConfirmerAsync(string titre, string message, Func<CancellationToken, Task> actionSiConfirme,
+    /// <summary>Exception levée par l'action confirmée (le vrai modal l'affiche en restant ouvert, donc ConfirmerAsync renvoie false).</summary>
+    public Exception? DerniereErreurAction { get; private set; }
+
+    public async Task<bool> ConfirmerAsync(string titre, string message, Func<CancellationToken, Task> actionSiConfirme,
         string texteConfirmer = "Confirmer", string texteAnnuler = "Annuler", bool destructif = false)
     {
         Confirmations.Add((titre, message, texteConfirmer, texteAnnuler, destructif));
         if (Echec is { } e) throw e;
-        return Task.FromResult(ReponseConfirmation);
+        if (!ReponseConfirmation) return false;
+
+        // Comme le vrai ConfirmationViewModel : l'action n'est exécutée QUE si l'utilisateur confirme, et un échec laisse la modale ouverte.
+        try
+        {
+            await actionSiConfirme(CancellationToken.None);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            DerniereErreurAction = ex;
+            return false;
+        }
     }
 }

@@ -46,6 +46,7 @@ public static class EnregistrementServices
         services.AddSingleton<IServicePhotoEleve, ServicePhotoEleve>();
         services.AddSingleton<IServiceLicenceAppareil, ServiceLicenceAppareil>();
         services.AddSingleton<IServiceReverificationMotDePasse, ServiceReverificationMotDePasse>();
+        services.AddSingleton<IServiceDependants, ServiceDependantsLocal>();
         services.AddSingleton<IMatiereRepository, ServiceMatieresLocal>();
         services.AddSingleton<IMotifAbsenceRepository, ServiceMotifsAbsenceLocal>();
         services.AddSingleton<IModePaiementRepository, ServiceModesPaiementLocal>();

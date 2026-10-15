@@ -14,6 +14,14 @@ public static class GardeDroits
     /// plutôt qu'un bouton qui échouerait).</summary>
     public static bool Autorise(string code) => !SessionUtilisateur.EstConnecte || SessionUtilisateur.APermission(code);
 
+    /// <summary>Phrase de refus uniforme : « Vous n'avez pas le droit de créer une année scolaire. Demandez à un administrateur de le faire. »</summary>
+    public static string MessageRefus(string action)
+    {
+        // Élision : « de créer », mais « d'archiver ».
+        var de = action.Length > 0 && "aeiouyàâéèêëîïôûh".Contains(char.ToLowerInvariant(action[0])) ? "d'" : "de ";
+        return $"Vous n'avez pas le droit {de}{action}. Demandez à un administrateur de le faire.";
+    }
+
     /// <summary>Lève une <see cref="DomainException"/> (message destiné à l'utilisateur) si une
     /// session est ouverte et ne possède pas <paramref name="code"/>.</summary>
     public static void Exiger(string code, string messageRefus)

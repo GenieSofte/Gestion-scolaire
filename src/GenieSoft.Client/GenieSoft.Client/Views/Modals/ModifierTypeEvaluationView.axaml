@@ -33,12 +33,13 @@
                    ConverterParameter="Space4" />
         </Grid.Margin>
 
-        <controls:Field Grid.Column="0" Grid.Row="0" Label="Code" Error="{Binding CodeErreur}" IsRequired="True">
-          <TextBox Text="{Binding Code}" />
+        <controls:Field Grid.Column="0" Grid.Row="0" Label="Code" Error="{Binding CodeErreur}"
+                        Help="Non modifiable : il identifie ce type dans les évaluations déjà saisies.">
+          <TextBox Text="{Binding Code}" IsReadOnly="True" AutomationProperties.Name="Code du type d'évaluation (non modifiable)" ToolTip.Tip="Le code identifie ce type dans les évaluations déjà saisies : il ne peut pas être modifié. Seul le libellé peut être renommé." />
         </controls:Field>
 
         <controls:Field Grid.Column="1" Grid.Row="0" Label="Libellé" Error="{Binding LibelleErreur}" IsRequired="True">
-          <TextBox Text="{Binding Libelle}" />
+          <TextBox Text="{Binding Libelle}" MaxLength="100" AutomationProperties.Name="Libellé du type d'évaluation" />
         </controls:Field>
       </Grid>
 

@@ -55,6 +55,7 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
         OnPropertyChanged(nameof(OngletEstSecurite));
         OnPropertyChanged(nameof(OngletEstApparence));
         OnPropertyChanged(nameof(BarreIdentiteVisible));
+        OnPropertyChanged(nameof(BarreReglesVisible));
     }
 
     // ---------- Sous-titre, mise en page compacte, modifications non enregistrées (RAPPORT.md §93) ----------
@@ -73,17 +74,49 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
 
     public bool EstLarge => !EstCompact;
 
+    partial void OnEstCompactChanged(bool value) => Academique.EstCompact = value;
+
     /// <summary>La barre d'enregistrement n'apparaît que sur l'onglet Identité : quand des modifications attendent d'être
     /// enregistrées, puis — après un enregistrement réussi — le temps d'afficher la confirmation, jusqu'à la saisie suivante.</summary>
     public bool BarreIdentiteVisible => OngletEstGeneral
         && (General.AChangementsNonEnregistres || General.MessageSuccesIdentite is not null || General.MessageErreurIdentite is not null);
 
-    /// <inheritdoc />
-    public bool ADesChangementsNonEnregistres => General.AChangementsNonEnregistres;
+    /// <summary>Barre d'enregistrement de la section « Règles » de l'onglet Académique : mêmes conditions que celle de l'Identité
+    /// (modifications en attente, puis le temps d'afficher le résultat de l'enregistrement).</summary>
+    public bool BarreReglesVisible => OngletEstAcademique && Academique.SectionEstRegles
+        && (Academique.Regles.AChangementsNonEnregistres || Academique.Regles.MessageSucces is not null || Academique.Regles.MessageErreur is not null);
 
     /// <inheritdoc />
-    public string MessageAvantDeQuitter =>
-        "Vous avez modifié les informations de l'établissement sans les enregistrer. Si vous quittez maintenant, ces modifications seront perdues.";
+    public bool ADesChangementsNonEnregistres => General.AChangementsNonEnregistres || Academique.Regles.AChangementsNonEnregistres;
+
+    /// <inheritdoc />
+    public string MessageAvantDeQuitter => General.AChangementsNonEnregistres && Academique.Regles.AChangementsNonEnregistres
+        ? "Vous avez modifié les informations de l'établissement et les règles académiques sans les enregistrer. Si vous quittez maintenant, ces modifications seront perdues."
+        : Academique.Regles.AChangementsNonEnregistres
+            ? "Vous avez modifié les règles académiques sans les enregistrer. Si vous quittez maintenant, ces modifications seront perdues."
+            : "Vous avez modifié les informations de l'établissement sans les enregistrer. Si vous quittez maintenant, ces modifications seront perdues.";
+
+    private void SurChangementRegles(object? expediteur, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ReglesAcademiquesViewModel.MessageSucces) or nameof(ReglesAcademiquesViewModel.MessageErreur))
+        {
+            OnPropertyChanged(nameof(BarreReglesVisible));
+        }
+        else if (e.PropertyName == nameof(ReglesAcademiquesViewModel.AChangementsNonEnregistres))
+        {
+            OnPropertyChanged(nameof(BarreReglesVisible));
+            OnPropertyChanged(nameof(ADesChangementsNonEnregistres));
+            OnPropertyChanged(nameof(MessageAvantDeQuitter));
+        }
+    }
+
+    private void SurChangementAcademique(object? expediteur, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ParametresAcademiqueViewModel.SectionCle))
+        {
+            OnPropertyChanged(nameof(BarreReglesVisible));
+        }
+    }
 
     private void SurChangementGeneral(object? expediteur, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -99,6 +132,7 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
         {
             OnPropertyChanged(nameof(BarreIdentiteVisible));
             OnPropertyChanged(nameof(ADesChangementsNonEnregistres));
+            OnPropertyChanged(nameof(MessageAvantDeQuitter));
         }
     }
 
@@ -148,7 +182,8 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
             ConteneurApplication.Fournisseur.GetRequiredService<IPeriodeNotationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<INiveauClasseRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeEvaluationRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IUtilisateurRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IAppareilRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>(),
             ConteneurApplication.Fournisseur.GetRequiredService<IStatutEnseignantRepository>(),
-            ConteneurApplication.Fournisseur.GetRequiredService<IServiceReverificationMotDePasse>())
+            ConteneurApplication.Fournisseur.GetRequiredService<IServiceReverificationMotDePasse>(),
+            ConteneurApplication.Fournisseur.GetRequiredService<IServiceDependants>())
     {
     }
 
@@ -161,15 +196,21 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
         INiveauClasseRepository serviceNiveauxClasses, ITypeEvaluationRepository serviceTypesEvaluation,
         IUtilisateurRepository serviceUtilisateurs, IAppareilRepository serviceAppareils,
         IStatutEleveRepository serviceStatutsEleves, IStatutEnseignantRepository serviceStatutsEnseignants,
-        IServiceReverificationMotDePasse? reverification = null)
+        IServiceReverificationMotDePasse? reverification = null, IServiceDependants? dependants = null, IServiceModal? modal = null)
     {
         General = new ParametresGeneralViewModel(serviceEtablissement);
         General.PropertyChanged += SurChangementGeneral;
         Structure = new ParametresStructureViewModel(
             serviceEtablissement, serviceTypesEnseignement, serviceCyclesActifs, reverification ?? new ServiceReverificationMotDePasse());
         Academique = new ParametresAcademiqueViewModel(
-            serviceEtablissement, serviceAnneesScolaires, servicePeriodesNotation, serviceNiveauxClasses,
-            serviceTypesEvaluation, serviceTypesFilieres, serviceFilieres, serviceStatutsEleves, serviceStatutsEnseignants);
+            new AnneesScolairesViewModel(serviceAnneesScolaires, servicePeriodesNotation, dependants, modal),
+            new ReglesAcademiquesViewModel(serviceEtablissement),
+            new NiveauxFilieresViewModel(serviceNiveauxClasses, serviceCyclesActifs, serviceTypesFilieres, serviceFilieres, Structure, dependants, modal),
+            new TypesEvaluationViewModel(serviceTypesEvaluation, dependants, modal),
+            new StatutsElevesViewModel(serviceStatutsEleves),
+            new StatutsEnseignantsViewModel(serviceStatutsEnseignants));
+        Academique.Regles.PropertyChanged += SurChangementRegles;
+        Academique.PropertyChanged += SurChangementAcademique;
         Frais = new ParametresFraisViewModel(serviceTypesFrais, servicePeriodesFrais, serviceGrillesTarifaires, serviceNiveauxClasses);
         Securite = new ParametresSecuriteViewModel(serviceUtilisateurs, serviceAppareils);
 

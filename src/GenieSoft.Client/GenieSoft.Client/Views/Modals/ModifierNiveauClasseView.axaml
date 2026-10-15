@@ -32,7 +32,7 @@
                    Converter="{StaticResource RessourceEnMargeBasse}"
                    ConverterParameter="Space4" />
         </controls:Field.Margin>
-        <TextBox Text="{Binding Nom}" />
+        <TextBox Text="{Binding Nom}" MaxLength="50" AutomationProperties.Name="Nom du niveau" />
       </controls:Field>
 
       <controls:Field Label="Examen national associé"

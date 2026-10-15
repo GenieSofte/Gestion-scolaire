@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Regles;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
@@ -46,24 +48,25 @@ public sealed partial class ModifierTypeEvaluationViewModel : ModalViewModelBase
     [RelayCommand]
     private async Task EnregistrerAsync()
     {
-        CodeErreur = string.IsNullOrWhiteSpace(Code) ? "Le code est obligatoire." : null;
-        LibelleErreur = string.IsNullOrWhiteSpace(Libelle) ? "Le libellé est obligatoire." : null;
-        if (CodeErreur is not null || LibelleErreur is not null) return;
+        // Le code est immuable (RAPPORT.md §96) : seul le libellé se renomme. L'unicité du libellé est vérifiée par le service.
+        CodeErreur = null;
+        LibelleErreur = ReglesTypeEvaluation.Valider(null, Libelle, [], verifierCode: false).Erreur(ReglesTypeEvaluation.ChampLibelle);
+        if (LibelleErreur is not null) return;
 
         EstEnCours = true;
         MessageErreur = null;
         try
         {
-            await _serviceTypesEvaluation.ModifierTypeEvaluationAsync(_typeEvaluationId, new ModifierTypeEvaluationApiRequest(Code, Libelle), CancellationToken.None);
+            await _serviceTypesEvaluation.ModifierTypeEvaluationAsync(_typeEvaluationId, new ModifierTypeEvaluationApiRequest(Code, TexteNormalise.Nettoyer(Libelle)), CancellationToken.None);
             Fermer(true);
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception ex) when (ex is AppelApiEchoueException or DomainException)
         {
             MessageErreur = ex.Message;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
+            MessageErreur = "Le type d'évaluation n'a pas pu être modifié sur ce poste. Réessayez ; si le problème persiste, contactez l'assistance.";
         }
         finally
         {

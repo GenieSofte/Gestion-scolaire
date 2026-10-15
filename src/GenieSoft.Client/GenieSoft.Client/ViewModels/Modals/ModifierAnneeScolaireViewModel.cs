@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
@@ -28,6 +30,16 @@ public sealed partial class ModifierAnneeScolaireViewModel : ModalViewModelBase<
     public partial DateTimeOffset? DateFin { get; set; }
 
     [ObservableProperty]
+    public partial string? DateDebutErreur { get; set; }
+
+    [ObservableProperty]
+    public partial string? DateFinErreur { get; set; }
+
+    /// <summary>Avertissement non bloquant (durée inhabituelle, libellé qui ne correspond pas aux dates).</summary>
+    [ObservableProperty]
+    public partial string? Avertissement { get; set; }
+
+    [ObservableProperty]
     public partial bool EstEnCours { get; set; }
 
     [ObservableProperty]
@@ -39,33 +51,40 @@ public sealed partial class ModifierAnneeScolaireViewModel : ModalViewModelBase<
         _serviceAnneesScolaires = serviceAnneesScolaires;
 
         Libelle = annee.Libelle;
-        DateDebut = annee.DateDebut;
-        DateFin = annee.DateFin;
+        DateDebut = DatesCalendaires.VersSelecteur(annee.DateDebut);
+        DateFin = DatesCalendaires.VersSelecteur(annee.DateFin);
     }
 
     [RelayCommand]
     private async Task EnregistrerAsync()
     {
-        LibelleErreur = string.IsNullOrWhiteSpace(Libelle) ? "Le libellé est obligatoire."
-            : DateFin <= DateDebut ? "La date de fin doit être postérieure à la date de début."
-            : null;
-        if (LibelleErreur is not null) return;
+        // Contrôle immédiat de ce qui se voit sur le formulaire seul ; l'unicité du libellé, l'absence de chevauchement avec les autres
+        // années et la tenue des périodes dans les nouvelles dates sont vérifiées par le service (RAPPORT.md §96) et affichées ici.
+        var resultat = ReglesAnneeScolaire.Valider(Libelle,
+            DateDebut is { } d ? DatesCalendaires.DepuisSelecteur(d) : null,
+            DateFin is { } f ? DatesCalendaires.DepuisSelecteur(f) : null, []);
+        LibelleErreur = resultat.Erreur(ReglesAnneeScolaire.ChampLibelle);
+        DateDebutErreur = resultat.Erreur(ReglesAnneeScolaire.ChampDateDebut);
+        DateFinErreur = resultat.Erreur(ReglesAnneeScolaire.ChampDateFin);
+        Avertissement = resultat.EstValide ? resultat.Avertissement(ReglesAnneeScolaire.ChampDateFin) ?? resultat.Avertissement(ReglesAnneeScolaire.ChampLibelle) : null;
+        if (!resultat.EstValide) return;
 
         EstEnCours = true;
         MessageErreur = null;
         try
         {
             await _serviceAnneesScolaires.ModifierAnneeScolaireAsync(_anneeScolaireId,
-                new ModifierAnneeScolaireApiRequest(Libelle, DateDebut!.Value.UtcDateTime, DateFin!.Value.UtcDateTime), CancellationToken.None);
+                new ModifierAnneeScolaireApiRequest(TexteNormalise.Nettoyer(Libelle),
+                    DatesCalendaires.DepuisSelecteur(DateDebut!.Value), DatesCalendaires.DepuisSelecteur(DateFin!.Value)), CancellationToken.None);
             Fermer(true);
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception ex) when (ex is AppelApiEchoueException or DomainException)
         {
             MessageErreur = ex.Message;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
+            MessageErreur = "L'année scolaire n'a pas pu être modifiée sur ce poste. Réessayez ; si le problème persiste, contactez l'assistance.";
         }
         finally
         {

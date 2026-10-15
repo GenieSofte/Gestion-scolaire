@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             x:Class="GenieSoft.Client.Views.Parametres.ReglesAcademiquesView"
+             x:DataType="vm:ReglesAcademiquesViewModel">
+  <!-- Section « Règles » de Paramètres > Académique (RAPPORT.md §96, Phase 1) : trois cartes, UNE logique de sauvegarde (modifier puis
+       « Enregistrer » dans la barre collée en bas de l'écran, avec « Annuler »). Le résultat de l'enregistrement s'affiche dans cette
+       barre, comme pour l'onglet Identité. Chaque réglage dit honnêtement s'il est déjà appliqué par l'application. -->
+  <StackPanel Spacing="{DynamicResource Space4}">
+    <StackPanel Spacing="{DynamicResource Space1}">
+      <TextBlock Classes="card-title" Text="Règles académiques" />
+      <TextBlock Classes="small" TextWrapping="Wrap"
+                 Text="Les réglages qui encadrent la scolarité de l'établissement. Un changement ne modifie jamais les données déjà enregistrées." />
+    </StackPanel>
+
+    <controls:Banner Classes="info" IsVisible="{Binding EstEnLectureSeule}" Icon="{DynamicResource IconLock}"
+                     Title="Lecture seule"
+                     Text="Seul un administrateur peut modifier ces règles. Vous pouvez les consulter, mais pas les changer." />
+
+    <!-- Échec du chargement : le formulaire reste VERROUILLÉ, sinon enregistrer des valeurs par défaut écraserait les vraies. -->
+    <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding ChargementEchoue}">
+      <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}"
+                       Title="Règles indisponibles" Text="{Binding ErreurChargement}" />
+      <TextBlock Classes="xs" TextWrapping="Wrap"
+                 Text="Le formulaire est verrouillé tant que les règles ne sont pas chargées, pour éviter d'écraser des valeurs déjà enregistrées." />
+      <Button Classes="secondary sm" Content="Réessayer" HorizontalAlignment="Left" Command="{Binding ReessayerChargementCommand}" />
+    </StackPanel>
+
+    <TextBlock Classes="xs" Text="Chargement des règles de l'établissement…" IsVisible="{Binding EstEnCoursChargement}" />
+
+    <!-- ===================== Passage en classe supérieure ===================== -->
+    <Border Classes="card card-pad">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <TextBlock Classes="card-title" Text="Passage en classe supérieure" />
+          <TextBlock Classes="xs" TextWrapping="Wrap" Text="La moyenne annuelle minimale pour qu'un élève passe dans la classe supérieure." />
+        </StackPanel>
+
+        <StackPanel MaxWidth="480" HorizontalAlignment="Left" Spacing="{DynamicResource Space2}">
+          <controls:Field Label="Seuil de moyenne pour le passage" Error="{Binding SeuilErreur}"
+                          Help="Une note sur 20, par pas de 0,25 (par exemple 9,75 ou 10).">
+            <NumericUpDown Value="{Binding SeuilMoyennePassage}" Minimum="0" Maximum="20" Increment="0.25" FormatString="0.##"
+                           ShowButtonSpinner="False" IsEnabled="{Binding EstFormulaireModifiable}"
+                           AutomationProperties.Name="Seuil de moyenne pour le passage en classe supérieure, sur 20" />
+          </controls:Field>
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+            <controls:Badge Classes="warn" Content="Pas encore appliqué" VerticalAlignment="Center" />
+            <TextBlock Classes="xs" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AppliqueTexteSeuil}" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- ===================== Numérotation des matricules ===================== -->
+    <Border Classes="card card-pad">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <TextBlock Classes="card-title" Text="Numérotation des matricules" />
+          <TextBlock Classes="xs" TextWrapping="Wrap" Text="La façon dont le matricule d'un nouvel élève est attribué." />
+        </StackPanel>
+        <controls:Banner Classes="info" Icon="{DynamicResource IconInfo}"
+                         Title="Saisie manuelle"
+                         Text="Le matricule de chaque élève est saisi à l'inscription. La numérotation automatique n'est pas encore disponible ; elle sera proposée prochainement, avec un format que vous définirez." />
+      </StackPanel>
+    </Border>
+
+    <!-- ===================== Règles de fonctionnement ===================== -->
+    <Border Classes="card card-pad">
+      <StackPanel Spacing="{DynamicResource Space4}">
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <TextBlock Classes="card-title" Text="Règles de fonctionnement" />
+          <TextBlock Classes="xs" TextWrapping="Wrap" Text="Absences, taille des classes et bulletins." />
+        </StackPanel>
+
+        <StackPanel MaxWidth="480" HorizontalAlignment="Left" Spacing="{DynamicResource Space5}">
+          <StackPanel Spacing="{DynamicResource Space2}">
+            <controls:Field Label="Délai de justification d'une absence (en jours)" Error="{Binding DelaiErreur}"
+                            Help="Un nombre entier de jours, de 0 à 365. Au-delà, l'absence reste non justifiée.">
+              <NumericUpDown Value="{Binding DelaiJustificationAbsenceJours}" Minimum="0" Maximum="365" Increment="1" FormatString="0"
+                             ShowButtonSpinner="False" IsEnabled="{Binding EstFormulaireModifiable}"
+                             AutomationProperties.Name="Délai de justification d'une absence, en jours" />
+            </controls:Field>
+            <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding AppliqueTexteDelai}" />
+          </StackPanel>
+
+          <StackPanel Spacing="{DynamicResource Space2}">
+            <controls:Field Label="Capacité maximale d'une classe" Error="{Binding CapaciteErreur}"
+                            Help="Un nombre entier d'élèves, de 1 à 500. Sert à prévenir quand une classe est pleine.">
+              <NumericUpDown Value="{Binding CapaciteMaxClasse}" Minimum="1" Maximum="500" Increment="1" FormatString="0"
+                             ShowButtonSpinner="False" IsEnabled="{Binding EstFormulaireModifiable}"
+                             AutomationProperties.Name="Capacité maximale d'une classe, en élèves" />
+            </controls:Field>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Badge Classes="warn" Content="Pas encore appliqué" VerticalAlignment="Center" />
+              <TextBlock Classes="xs" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AppliqueTexteCapacite}" />
+            </StackPanel>
+          </StackPanel>
+
+          <StackPanel Spacing="{DynamicResource Space2}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space4}">
+              <StackPanel Grid.Column="0" Spacing="{DynamicResource Space1}">
+                <TextBlock Classes="body" Text="Blocage du bulletin en cas d'impayé" TextWrapping="Wrap" />
+                <TextBlock Classes="xs" TextWrapping="Wrap" Text="Empêche de générer le bulletin d'un élève tant que son échéance n'est pas réglée." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding BlocageBulletinImpaye}" VerticalAlignment="Center"
+                            IsEnabled="{Binding EstFormulaireModifiable}"
+                            AutomationProperties.Name="Blocage du bulletin en cas d'impayé" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+              <controls:Badge Classes="warn" Content="Pas encore appliqué" VerticalAlignment="Center" />
+              <TextBlock Classes="xs" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AppliqueTexteBlocage}" />
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Regles;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
@@ -14,6 +16,7 @@ public sealed partial class ModifierFiliereViewModel : ModalViewModelBase<bool>
 {
     private readonly Guid _filiereId;
     private readonly IFiliereRepository _serviceFilieres;
+    private readonly Guid _typeFiliereId;
 
     [ObservableProperty]
     public partial string Nom { get; set; }
@@ -31,6 +34,7 @@ public sealed partial class ModifierFiliereViewModel : ModalViewModelBase<bool>
     {
         _filiereId = filiere.Id;
         _serviceFilieres = serviceFilieres;
+        _typeFiliereId = filiere.TypeFiliereId;
 
         Nom = filiere.Nom;
     }
@@ -38,23 +42,24 @@ public sealed partial class ModifierFiliereViewModel : ModalViewModelBase<bool>
     [RelayCommand]
     private async Task EnregistrerAsync()
     {
-        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom est obligatoire." : null;
+        // Contrôle du seul formulaire ; le service vérifie l'unicité du nom dans le type de filière (RAPPORT.md §96).
+        NomErreur = ReglesFiliere.ValiderFiliere(Nom, _typeFiliereId, []).Erreur(ReglesFiliere.ChampNom);
         if (NomErreur is not null) return;
 
         EstEnCours = true;
         MessageErreur = null;
         try
         {
-            await _serviceFilieres.ModifierFiliereAsync(_filiereId, new ModifierFiliereApiRequest(Nom), CancellationToken.None);
+            await _serviceFilieres.ModifierFiliereAsync(_filiereId, new ModifierFiliereApiRequest(TexteNormalise.Nettoyer(Nom)), CancellationToken.None);
             Fermer(true);
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception ex) when (ex is AppelApiEchoueException or DomainException)
         {
             MessageErreur = ex.Message;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
+            MessageErreur = "La filière n'a pas pu être modifiée sur ce poste. Réessayez ; si le problème persiste, contactez l'assistance.";
         }
         finally
         {

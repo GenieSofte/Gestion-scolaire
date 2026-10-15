@@ -10,4 +10,7 @@ public static class ModulesAudit
     public const string Depense = "depense";
     public const string Utilisateur = "utilisateur";
     public const string Etablissement = "etablissement";
+
+    /// <summary>Paramètres &gt; Académique : années, périodes, niveaux, types d'évaluation, statuts, réglages (RAPPORT.md §96).</summary>
+    public const string Academique = "academique";
 }

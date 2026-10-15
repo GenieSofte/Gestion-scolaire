@@ -9,4 +9,26 @@ public static class CodesPermission
     public const string EtablissementModifier = "etablissement.modifier";
     public const string EtablissementCycleCreer = "etablissement_cycle.creer";
     public const string EtablissementTypeEnseignementCreer = "etablissement_type_enseignement.creer";
+
+    // Paramètres > Académique (RAPPORT.md §96, Phase 1) : mêmes codes que les [RequierPermission] des contrôleurs, contrôlés AUSSI sur
+    // le poste (hors ligne, rien d'autre ne refusait avant la synchro). Aucune permission « modifier / archiver » n'existe pour
+    // les statuts ni pour les types de filière : seule la création y est possible.
+    public const string AnneeScolaireCreer = "annee_scolaire.creer";
+    public const string AnneeScolaireModifier = "annee_scolaire.modifier";
+    public const string AnneeScolaireArchiver = "annee_scolaire.archiver";
+    public const string PeriodeNotationCreer = "periode_notation.creer";
+    public const string PeriodeNotationModifier = "periode_notation.modifier";
+    public const string PeriodeNotationArchiver = "periode_notation.archiver";
+    public const string NiveauClasseCreer = "niveau_classe.creer";
+    public const string NiveauClasseModifier = "niveau_classe.modifier";
+    public const string NiveauClasseArchiver = "niveau_classe.archiver";
+    public const string TypeEvaluationCreer = "type_evaluation.creer";
+    public const string TypeEvaluationModifier = "type_evaluation.modifier";
+    public const string TypeEvaluationArchiver = "type_evaluation.archiver";
+    public const string StatutEleveCreer = "statut_eleve.creer";
+    public const string StatutEnseignantCreer = "statut_enseignant.creer";
+    public const string FiliereCreer = "filiere.creer";
+    public const string FiliereModifier = "filiere.modifier";
+    public const string FiliereArchiver = "filiere.archiver";
+    public const string TypeFiliereCreer = "type_filiere.creer";
 }

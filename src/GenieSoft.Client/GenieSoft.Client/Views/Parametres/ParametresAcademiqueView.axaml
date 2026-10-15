@@ -1,0 +1,102 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:views="using:GenieSoft.Client.Views.Parametres"
+             x:Class="GenieSoft.Client.Views.Parametres.ParametresAcademiqueView"
+             x:DataType="vm:ParametresAcademiqueViewModel">
+  <!-- Onglet « Académique » de Paramètres — refonte du 2026-10-15 (RAPPORT.md §96, Phase 1). L'ancienne page de sept cartes (une grille
+       fixe à deux colonnes de 800 lignes) devient SIX sections, une seule visible à la fois, choisies dans une barre de sous-onglets.
+
+       Barre horizontale et non colonne latérale : l'écran Paramètres a déjà sa propre navigation verticale de 220 px ; une seconde
+       colonne à gauche aurait laissé moins de 600 px au contenu sur un écran de 1 280 px. Sur écran étroit, la barre défile horizontalement.
+
+       Les sections restent toutes dans l'arbre visuel (seule la visibilité change) : une saisie en cours n'est pas perdue en passant
+       d'une section à l'autre. Le DataContext de chaque section est posé sur la vue elle-même ; l'IsVisible, lui, est porté par un
+       Panel englobant qui garde le DataContext du conteneur. -->
+  <UserControl.Styles>
+    <Style Selector="Button.sous-onglet">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="MinHeight" Value="{DynamicResource TapTarget}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Button.sous-onglet TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource InkMutedBrush}" />
+      <Setter Property="FontWeight" Value="{DynamicResource WeightMedium}" />
+    </Style>
+    <Style Selector="Button.sous-onglet:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}" />
+    </Style>
+    <Style Selector="Button.sous-onglet:pointerover TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+    </Style>
+    <!-- Déclaré APRÈS :pointerover pour l'emporter sur un sous-onglet à la fois sélectionné et survolé. -->
+    <Style Selector="Button.sous-onglet.selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+    <Style Selector="Button.sous-onglet.selected TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Sage700Brush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="{DynamicResource Space6}">
+    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+          <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstAnnees}"
+                  Command="{Binding SelectionnerSectionCommand}" CommandParameter="annees"
+                  AutomationProperties.Name="Section Années scolaires">
+            <TextBlock Text="Années scolaires" />
+          </Button>
+          <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstRegles}"
+                  Command="{Binding SelectionnerSectionCommand}" CommandParameter="regles"
+                  AutomationProperties.Name="Section Règles académiques">
+            <TextBlock Text="Règles" />
+          </Button>
+          <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstNiveaux}"
+                  Command="{Binding SelectionnerSectionCommand}" CommandParameter="niveaux"
+                  AutomationProperties.Name="Section Niveaux et filières">
+            <TextBlock Text="Niveaux et filières" />
+          </Button>
+          <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstEvaluations}"
+                  Command="{Binding SelectionnerSectionCommand}" CommandParameter="evaluations"
+                  AutomationProperties.Name="Section Types d'évaluation">
+            <TextBlock Text="Types d'évaluation" />
+          </Button>
+          <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstStatutsEleves}"
+                  Command="{Binding SelectionnerSectionCommand}" CommandParameter="statuts-eleves"
+                  AutomationProperties.Name="Section Statuts des élèves">
+            <TextBlock Text="Statuts des élèves" />
+          </Button>
+          <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstStatutsEnseignants}"
+                  Command="{Binding SelectionnerSectionCommand}" CommandParameter="statuts-enseignants"
+                  AutomationProperties.Name="Section Statuts des enseignants">
+            <TextBlock Text="Statuts des enseignants" />
+          </Button>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <Panel IsVisible="{Binding SectionEstAnnees}">
+      <views:AnneesScolairesView DataContext="{Binding Annees}" />
+    </Panel>
+    <Panel IsVisible="{Binding SectionEstRegles}">
+      <views:ReglesAcademiquesView DataContext="{Binding Regles}" />
+    </Panel>
+    <Panel IsVisible="{Binding SectionEstNiveaux}">
+      <views:NiveauxFilieresView DataContext="{Binding Niveaux}" />
+    </Panel>
+    <Panel IsVisible="{Binding SectionEstEvaluations}">
+      <views:TypesEvaluationView DataContext="{Binding TypesEvaluation}" />
+    </Panel>
+    <Panel IsVisible="{Binding SectionEstStatutsEleves}">
+      <views:ReferentielStatutsView DataContext="{Binding StatutsEleves}" />
+    </Panel>
+    <Panel IsVisible="{Binding SectionEstStatutsEnseignants}">
+      <views:ReferentielStatutsView DataContext="{Binding StatutsEnseignants}" />
+    </Panel>
+  </StackPanel>
+</UserControl>

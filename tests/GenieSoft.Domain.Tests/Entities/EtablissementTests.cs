@@ -247,6 +247,20 @@ public class EtablissementTests
     }
 
     [Fact]
+    public void ModifierParametresAcademiques_refuse_un_delai_superieur_a_un_an_et_une_capacite_superieure_a_500()
+    {
+        var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);
+
+        var delai = Assert.Throws<DomainException>(() =>
+            etablissement.ModifierParametresAcademiques(10m, 366, 60, true, true, DateTime.UtcNow));
+        var capacite = Assert.Throws<DomainException>(() =>
+            etablissement.ModifierParametresAcademiques(10m, 5, 501, true, true, DateTime.UtcNow));
+
+        Assert.Equal("Le délai de justification d'une absence ne peut pas dépasser 365 jours.", delai.Message);
+        Assert.Equal("La capacité maximale d'une classe ne peut pas dépasser 500 élèves.", capacite.Message);
+    }
+
+    [Fact]
     public void ModifierParametresAcademiques_refuse_une_capacite_de_classe_nulle_ou_negative()
     {
         var etablissement = new Etablissement(Guid.NewGuid(), "Complexe Scolaire Le Sahel", Secteur.Prive);

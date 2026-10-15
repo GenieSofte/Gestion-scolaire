@@ -453,58 +453,166 @@ public class ParametresViewModelTests
         Assert.Equal("general", vm.OngletCle);
     }
 
-    /// <summary>Même préoccupation que ElevesListeViewFlyoutTests (Fix 7) :
-    /// les menus "…" ajoutés le 2026-09-21 (refonte Paramètres) relient leurs
-    /// Command via <c>((vm:ParametresViewModel)DataContext).XCommand,
-    /// ElementName=RacineParametres</c> depuis l'intérieur d'un Button.Flyout
-    /// — donc, une fois ouvert, dans un Popup séparé de l'arbre visuel de
-    /// ParametresView. La compilation XAML ne garantit jamais que la
-    /// résolution de NameScope à l'exécution retrouve l'élément nommé depuis
-    /// ce Popup ; ce test ouvre RÉELLEMENT un Flyout (celui du niveau
-    /// scolaire "6ème") et vérifie que son bouton "Modifier" expose bien la
-    /// même instance que ParametresViewModel.Academique.ModifierNiveauClasseCommand
-    /// (Academique : sous-ViewModel extrait le 2026-09-28) — la même syntaxe
-    /// étant réutilisée à l'identique pour les 7 autres menus de cet écran,
-    /// une résolution réussie ici vaut pour tous.</summary>
+    /// <summary>Même préoccupation que ElevesListeViewFlyoutTests (Fix 7) : les menus « … » de l'onglet Académique relient leurs Command via
+    /// <c>((vm:NiveauxFilieresViewModel)DataContext).XCommand, ElementName=RacineNiveaux</c> depuis l'intérieur d'un Button.Flyout — donc,
+    /// une fois ouvert, dans un Popup séparé de l'arbre visuel. La compilation XAML ne garantit jamais que la résolution de NameScope à
+    /// l'exécution retrouve l'élément nommé depuis ce Popup ; ce test ouvre RÉELLEMENT un Flyout (celui du niveau « 6ème », dans la
+    /// section « Niveaux et filières » refondue au §96) et vérifie que son bouton « Modifier » expose bien la même instance que
+    /// <c>Academique.Niveaux.ModifierNiveauCommand</c>. La même syntaxe étant utilisée pour tous les autres menus des sections, une
+    /// résolution réussie ici vaut pour tous.</summary>
     [AvaloniaFact]
     public async Task LeMenuDUnNiveauScolaireResoutSaCommandeViaElementName()
     {
         ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
 
-        var (vm, _, _, _, _, _, _, _, niveaux, _, _, _, _, _) = CreerViewModel();
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        await vm.Academique.Niveaux.ChargerAsync();
         vm.OngletCle = "academique";
-        vm.Academique.NouveauNiveauNom = "6ème";
-        vm.Academique.DefinirNouveauNiveauCycleCollegeCommand.Execute(null);
-        await vm.Academique.AjouterNiveauClasseCommand.ExecuteAsync(null);
-        Assert.Single(vm.Academique.NiveauxCollege);
+        vm.Academique.SectionCle = "niveaux";
+        vm.Academique.Niveaux.Cycles[2].Niveaux.Add(new LigneNiveau(new NiveauClasseApiDto(Guid.NewGuid(), "6ème", CycleApi.College)));
 
         var vue = new ParametresView { DataContext = vm };
-        var fenetre = new Window { Width = 1400, Height = 1000, Content = vue };
-        fenetre.Show();
-        fenetre.Measure(new Size(1400, 1000));
-        fenetre.Arrange(new Rect(0, 0, 1400, 1000));
+        var fenetre = RealiserParametres(vue);
+        try
+        {
+            var boutonMenu = vue.GetVisualDescendants()
+                .OfType<Button>()
+                .FirstOrDefault(b => b.Flyout is Flyout && Avalonia.Automation.AutomationProperties.GetName(b) == "Actions sur le niveau 6ème");
+            Assert.True(boutonMenu is not null, "Le menu « … » du niveau 6ème est introuvable dans la vue réalisée.");
 
-        var boutonNiveau = vue.GetVisualDescendants()
-            .OfType<Button>()
-            .FirstOrDefault(b => b.Flyout is Flyout && b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "6ème"));
-        Assert.True(boutonNiveau is not null, "Aucun bouton \"6ème\" avec Flyout trouvé dans la vue réalisée.");
+            var flyout = (Flyout)boutonMenu!.Flyout!;
+            flyout.ShowAt(boutonMenu);
 
-        var flyout = (Flyout)boutonNiveau!.Flyout!;
-        flyout.ShowAt(boutonNiveau);
+            var contenuFlyout = flyout.Content as Control;
+            Assert.NotNull(contenuFlyout);
 
-        var contenuFlyout = flyout.Content as Control;
-        Assert.NotNull(contenuFlyout);
+            var texteModifier = contenuFlyout!.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Text == "Modifier");
+            Assert.True(texteModifier is not null, "Aucun TextBlock « Modifier » trouvé dans le contenu ouvert du Flyout.");
 
-        var texteModifier = contenuFlyout!.GetVisualDescendants()
-            .OfType<TextBlock>()
-            .FirstOrDefault(t => t.Text == "Modifier");
-        Assert.True(texteModifier is not null, "Aucun TextBlock \"Modifier\" trouvé dans le contenu ouvert du Flyout.");
+            var boutonModifier = texteModifier!.GetVisualAncestors().OfType<Button>().FirstOrDefault();
+            Assert.True(boutonModifier is not null, "Le TextBlock « Modifier » n'est enveloppé par aucun Button ancêtre.");
 
-        var boutonModifier = texteModifier!.GetVisualAncestors().OfType<Button>().FirstOrDefault();
-        Assert.True(boutonModifier is not null, "Le TextBlock \"Modifier\" n'est enveloppé par aucun Button ancêtre.");
+            Assert.NotNull(boutonModifier!.Command);
+            Assert.Same(vm.Academique.Niveaux.ModifierNiveauCommand, boutonModifier.Command);
+        }
+        finally { fenetre.Close(); }
+    }
 
-        Assert.NotNull(boutonModifier!.Command);
-        Assert.Same(vm.Academique.ModifierNiveauClasseCommand, boutonModifier.Command);
+    // ---------- Refonte de l'onglet Académique (RAPPORT.md §96) : navigation entre sections et barre d'enregistrement des règles ----------
+
+    [Fact]
+    public void L_onglet_Academique_s_ouvre_sur_les_annees_et_une_seule_section_est_choisie_a_la_fois()
+    {
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+
+        Assert.True(vm.Academique.SectionEstAnnees);
+
+        foreach (var (cle, estActive) in new (string, Func<ParametresAcademiqueViewModel, bool>)[]
+        {
+            ("regles", a => a.SectionEstRegles), ("niveaux", a => a.SectionEstNiveaux), ("evaluations", a => a.SectionEstEvaluations),
+            ("statuts-eleves", a => a.SectionEstStatutsEleves), ("statuts-enseignants", a => a.SectionEstStatutsEnseignants), ("annees", a => a.SectionEstAnnees),
+        })
+        {
+            vm.Academique.SelectionnerSectionCommand.Execute(cle);
+
+            Assert.Equal(cle, vm.Academique.SectionCle);
+            Assert.True(estActive(vm.Academique));
+            var actives = new[]
+            {
+                vm.Academique.SectionEstAnnees, vm.Academique.SectionEstRegles, vm.Academique.SectionEstNiveaux,
+                vm.Academique.SectionEstEvaluations, vm.Academique.SectionEstStatutsEleves, vm.Academique.SectionEstStatutsEnseignants,
+            };
+            Assert.Single(actives, a => a);
+        }
+    }
+
+    [Fact]
+    public void Le_mode_compact_de_l_ecran_est_propage_a_chacune_des_sections()
+    {
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+
+        vm.EstCompact = true;
+
+        Assert.True(vm.Academique.EstCompact);
+        Assert.True(vm.Academique.Annees.EstCompact);
+        Assert.True(vm.Academique.Regles.EstCompact);
+        Assert.True(vm.Academique.Niveaux.EstCompact);
+        Assert.True(vm.Academique.TypesEvaluation.EstCompact);
+        Assert.True(vm.Academique.StatutsEleves.EstCompact);
+        Assert.True(vm.Academique.StatutsEnseignants.EstCompact);
+
+        vm.EstCompact = false;
+
+        Assert.False(vm.Academique.Annees.EstCompact);
+    }
+
+    [Fact]
+    public async Task La_barre_des_regles_et_le_garde_de_sortie_suivent_les_modifications_de_la_section_Regles()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        await vm.Academique.Regles.ChargerAsync();
+        vm.OngletCle = "academique";
+        vm.Academique.SelectionnerSectionCommand.Execute("regles");
+
+        Assert.False(vm.BarreReglesVisible);
+        Assert.False(vm.ADesChangementsNonEnregistres);
+
+        vm.Academique.Regles.CapaciteMaxClasse = 33m;
+
+        Assert.True(vm.BarreReglesVisible);
+        Assert.True(vm.ADesChangementsNonEnregistres);
+        Assert.Contains("règles académiques", vm.MessageAvantDeQuitter);
+        Assert.DoesNotContain("informations de l'établissement", vm.MessageAvantDeQuitter);
+
+        // Changer de section masque la barre (elle ne concerne que « Règles ») mais la saisie est conservée et le garde reste actif.
+        vm.Academique.SelectionnerSectionCommand.Execute("niveaux");
+        Assert.False(vm.BarreReglesVisible);
+        Assert.True(vm.ADesChangementsNonEnregistres);
+        Assert.Equal(33m, vm.Academique.Regles.CapaciteMaxClasse);
+
+        vm.Academique.SelectionnerSectionCommand.Execute("regles");
+        Assert.True(vm.BarreReglesVisible);
+
+        // Même chose en changeant d'onglet.
+        vm.OngletCle = "general";
+        Assert.False(vm.BarreReglesVisible);
+        Assert.True(vm.ADesChangementsNonEnregistres);
+    }
+
+    [Fact]
+    public async Task Le_message_de_sortie_cite_les_deux_zones_quand_identite_et_regles_sont_modifiees()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => !vm.General.EstEnCoursChargementIdentite);
+        await vm.Academique.Regles.ChargerAsync();
+
+        vm.General.Ville = "Zinder";
+        vm.Academique.Regles.CapaciteMaxClasse = 33m;
+
+        Assert.Contains("informations de l'établissement et les règles académiques", vm.MessageAvantDeQuitter);
+    }
+
+    [Fact]
+    public async Task Apres_un_enregistrement_des_regles_la_barre_reste_le_temps_de_confirmer_puis_se_retire_a_la_saisie_suivante()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        await vm.Academique.Regles.ChargerAsync();
+        vm.OngletCle = "academique";
+        vm.Academique.SelectionnerSectionCommand.Execute("regles");
+        vm.Academique.Regles.CapaciteMaxClasse = 33m;
+
+        await vm.Academique.Regles.EnregistrerReglesCommand.ExecuteAsync(null);
+
+        Assert.False(vm.ADesChangementsNonEnregistres);
+        Assert.True(vm.BarreReglesVisible);
+        Assert.NotNull(vm.Academique.Regles.MessageSucces);
+
+        vm.Academique.Regles.CapaciteMaxClasse = 34m;
+        Assert.Null(vm.Academique.Regles.MessageSucces);
+        Assert.True(vm.BarreReglesVisible);
     }
 
     // ---------- Refonte de l'onglet Identité (RAPPORT.md §93) : l'écran Paramètres réalisé dans son ensemble ----------
