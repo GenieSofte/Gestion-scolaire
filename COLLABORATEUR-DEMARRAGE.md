@@ -488,6 +488,37 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-15 12:31** (`0f6ecd4`, branche `main`) — **Zone
+  `ViewModels/Views/Controls` touchée, sur demande explicite de
+  l'utilisateur**. Bug réel trouvé juste après l'entrée précédente :
+  l'utilisateur a renvoyé une capture d'écran montrant la sidebar à
+  ~680px sur une fenêtre de 1366px (quasi 50% !) avec les cartes-stat du
+  tableau de bord tronquées — pas un problème de build chez lui comme je
+  le pensais d'abord. Diagnostiqué avec un vrai rendu headless Avalonia
+  (`CaptureRenderedFrame`, déjà utilisé par la suite de tests existante,
+  voir `UseHeadlessDrawing = false` dans `TestAppBuilder.cs`) : un
+  spike jetable a reproduit EXACTEMENT le bug signalé avant même
+  d'écrire le correctif. Cause réelle : `{TemplateBinding
+  SidebarLargeur}` posé sur `ColumnDefinition.Width` (mon commit
+  précédent, `d81d3b7`) échouait silencieusement —
+  `ColumnDefinition` ne fait pas partie de l'arbre visuel du
+  `ControlTemplate`, pas de `TemplatedParent` résolu — la colonne
+  retombant sur le défaut de `GridLength` (1\*), identique à la colonne
+  de contenu juste à côté, d'où le partage 50/50. Corrigé avec un
+  binding explicite (`{Binding SidebarLargeur,
+  RelativeSource={RelativeSource TemplatedParent}}`), confirmé par un
+  second rendu avant de répondre à l'utilisateur. **À retenir si tu
+  poses un jour un binding sur un ColumnDefinition/RowDefinition dans un
+  ControlTemplate : jamais TemplateBinding, toujours Binding +
+  RelativeSource explicite.**
+  `AppShellResponsiveTests.cs` ne vérifiait jusqu'ici que la propriété
+  C# `AppShell.SidebarLargeur`, jamais la largeur réellement rendue —
+  exactement pourquoi ce bug n'avait pas été détecté par les tests du
+  commit précédent. Ajout d'une vérification du rendu réel
+  (`ColumnDefinitions[0].ActualWidth` via le visual tree) sur 3 des 4
+  tests (le 4e documente pourquoi ce n'est pas fiable en headless après
+  un changement de Bounds manuel, sans rapport avec ce bug). 1085/1087
+  sur toute la suite (même seul échec préexistant).
 - **2026-10-15 12:04** (`d81d3b7`, branche `main`) — **Zone
   `ViewModels/Views/Controls` touchée, sur demande explicite de
   l'utilisateur**. Retouche visuelle demandée directement ("la sidebar
