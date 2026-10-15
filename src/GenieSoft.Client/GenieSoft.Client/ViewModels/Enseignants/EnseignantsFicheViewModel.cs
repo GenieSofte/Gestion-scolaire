@@ -56,16 +56,26 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
 
     private System.Collections.Generic.IReadOnlyList<StatutEnseignantApiDto> _statutsDisponibles = [];
 
-    public string NomAffiche { get; }
-    public string InitialesAffichees { get; }
+    [ObservableProperty]
+    public partial string NomAffiche { get; set; }
+
+    [ObservableProperty]
+    public partial string InitialesAffichees { get; set; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatutAffiche))]
     public partial bool ActifAffiche { get; set; }
 
     public string StatutAffiche => ActifAffiche ? "Actif" : "Inactif";
-    public string? TelephoneAffiche { get; }
-    public string? QualificationAffichee { get; }
-    public string? SpecialiteAffichee { get; }
+
+    [ObservableProperty]
+    public partial string? TelephoneAffiche { get; set; }
+
+    [ObservableProperty]
+    public partial string? QualificationAffichee { get; set; }
+
+    [ObservableProperty]
+    public partial string? SpecialiteAffichee { get; set; }
 
     /// <summary>Fil d'Ariane (enseignants-fiche.html:78-82).</summary>
     public IReadOnlyList<BreadcrumbItem> FilAriane { get; }
@@ -279,10 +289,11 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
     }
 
     /// <summary>"Modifier" (bouton d'en-tête) : même modale
-    /// qu'EnseignantsListeViewModel.ModifierEnseignantCommand. Recharger
-    /// l'identité affichée en place n'est pas possible ici (NomAffiche etc.
-    /// sont en lecture seule, posés une seule fois au constructeur) — même
-    /// limite assumée que ClassesFicheViewModel.ModifierAsync.</summary>
+    /// qu'EnseignantsListeViewModel.ModifierEnseignantCommand. Depuis cette
+    /// revue, les champs affichés sont réappliqués après un enregistrement
+    /// réussi (même patron que BasculerActifAsync) — avant ça, la fiche
+    /// restait figée sur l'identité d'origine malgré une modification
+    /// réussie.</summary>
     [RelayCommand]
     private async Task ModifierAsync()
     {
@@ -290,7 +301,26 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
         var vm = new ModifierEnseignantViewModel(
             _enseignant, _statutsDisponibles, _serviceEnseignants,
             ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>());
-        await ServiceModal.Instance.OuvrirAsync(vm);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+
+        if (enregistre == true)
+        {
+            NomAffiche = $"{vm.Prenom} {vm.Nom}";
+            InitialesAffichees = CalculerInitiales(vm.Prenom, vm.Nom);
+            TelephoneAffiche = string.IsNullOrWhiteSpace(vm.Telephone) ? null : vm.Telephone.Trim();
+            QualificationAffichee = string.IsNullOrWhiteSpace(vm.Qualification) ? null : vm.Qualification.Trim();
+            SpecialiteAffichee = string.IsNullOrWhiteSpace(vm.Specialite) ? null : vm.Specialite.Trim();
+        }
+    }
+
+    /// <summary>Même calcul que EnseignantLigne.CalculerInitiales (privé sur
+    /// cette classe-là) — dupliqué ici plutôt qu'exposé publiquement pour ne
+    /// pas élargir la surface d'EnseignantLigne pour un seul appelant.</summary>
+    private static string CalculerInitiales(string prenom, string nom)
+    {
+        var premiere = prenom.Length > 0 ? char.ToUpperInvariant(prenom[0]) : '?';
+        var seconde = nom.Length > 0 ? char.ToUpperInvariant(nom[0]) : '?';
+        return $"{premiere}{seconde}";
     }
 
     /// <summary>"Désactiver l'enseignant" / "Réactiver" (menu "…") : même
