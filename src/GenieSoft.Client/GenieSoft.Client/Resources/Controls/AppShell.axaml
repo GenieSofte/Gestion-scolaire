@@ -1,7 +1,8 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:controls="using:GenieSoft.Client.Controls"
-                    xmlns:conv="using:GenieSoft.Client.Converters">
+                    xmlns:conv="using:GenieSoft.Client.Converters"
+                    xmlns:convBase="using:Avalonia.Data.Converters">
 
   <conv:RessourceEnGeometrie x:Key="RessourceEnGeometrie" />
   <conv:RessourceEnGridLength x:Key="RessourceEnGridLength" />
@@ -42,13 +43,14 @@
       <ControlTemplate>
         <Grid>
           <Grid.ColumnDefinitions>
-            <ColumnDefinition>
-              <ColumnDefinition.Width>
-                <Binding RelativeSource="{RelativeSource Self}"
-                         Converter="{StaticResource RessourceEnGridLength}"
-                         ConverterParameter="SidebarW" />
-              </ColumnDefinition.Width>
-            </ColumnDefinition>
+            <!-- Largeur pilotée par AppShell.SidebarLargeur (jeton
+                 "SidebarWCollapsed" repliée sous 1024px de largeur de
+                 fenêtre, "SidebarW" sinon — voir AppShell.cs,
+                 EstReplie/SeuilRepliLargeur) plutôt que par le même
+                 convertisseur à clé figée qu'avant cette revue (figé sur
+                 "SidebarW", jamais recalculé : le repli ne peut pas
+                 passer par une ConverterParameter statique). -->
+            <ColumnDefinition Width="{TemplateBinding SidebarLargeur}" />
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
 
@@ -110,10 +112,13 @@
                              HorizontalAlignment="Center"
                              VerticalAlignment="Center" />
                 </Border>
+                <!-- .sidebar-brand-name, masqué sous SeuilRepliLargeur
+                     (design-system.css §15, @media max-width:1024px). -->
                 <TextBlock Text="GénieSoft"
                            FontWeight="{DynamicResource WeightSemibold}"
                            FontSize="{DynamicResource TextMd}"
-                           VerticalAlignment="Center" />
+                           VerticalAlignment="Center"
+                           IsVisible="{TemplateBinding EstReplie, Converter={x:Static convBase:BoolConverters.Not}}" />
               </StackPanel>
 
               <!-- .sidebar-search (:106-116). Ouvre désormais la vraie palette de recherche
@@ -153,11 +158,19 @@
                              color:ink-faint, weight-medium, PAS la classe de
                              texte "xs" (Resources/Text.axaml), qui pose
                              ink-muted, une couleur différente. -->
+                        <!-- .nav-group-label, masqué sous SeuilRepliLargeur
+                             EN PLUS de la règle d'absence existante
+                             (premier groupe sans libellé). -->
                         <TextBlock Text="{Binding Libelle}"
                                    FontSize="{DynamicResource TextXs}"
                                    FontWeight="{DynamicResource WeightMedium}"
-                                   Foreground="{DynamicResource InkFaintBrush}"
-                                   IsVisible="{Binding Libelle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                   Foreground="{DynamicResource InkFaintBrush}">
+                          <TextBlock.IsVisible>
+                            <MultiBinding Converter="{x:Static convBase:BoolConverters.And}">
+                              <Binding Path="Libelle" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                              <Binding Path="$parent[controls:AppShell].EstReplie" Converter="{x:Static convBase:BoolConverters.Not}" />
+                            </MultiBinding>
+                          </TextBlock.IsVisible>
                           <TextBlock.Margin>
                             <Binding RelativeSource="{RelativeSource Self}"
                                      Converter="{StaticResource RessourcesEnMargeHorizontaleEtBasse}"
@@ -195,14 +208,24 @@
                                           IsVisible="{Binding EstActif}" />
                                   <controls:Icon Grid.Column="1"
                                                   Data="{Binding IconeCle, Converter={StaticResource RessourceEnGeometrie}}" />
+                                  <!-- .nav-item-label, masqué sous SeuilRepliLargeur. -->
                                   <TextBlock Grid.Column="2"
                                              Classes="truncate"
                                              Text="{Binding Libelle}"
-                                             VerticalAlignment="Center" />
+                                             VerticalAlignment="Center"
+                                             IsVisible="{Binding $parent[controls:AppShell].EstReplie, Converter={x:Static convBase:BoolConverters.Not}}" />
+                                  <!-- Masqué avec le libellé (pas dans le prototype, qui ne traite
+                                       pas ce cas) : un badge resterait seul, désolidarisé de son
+                                       item, dans la bande 72px icônes-seules. -->
                                   <Border Grid.Column="3"
                                           Classes="nav-item-badge"
-                                          VerticalAlignment="Center"
-                                          IsVisible="{Binding Badge, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                          VerticalAlignment="Center">
+                                    <Border.IsVisible>
+                                      <MultiBinding Converter="{x:Static convBase:BoolConverters.And}">
+                                        <Binding Path="Badge" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                                        <Binding Path="$parent[controls:AppShell].EstReplie" Converter="{x:Static convBase:BoolConverters.Not}" />
+                                      </MultiBinding>
+                                    </Border.IsVisible>
                                     <TextBlock Text="{Binding Badge}" />
                                   </Border>
                                 </Grid>
@@ -360,7 +383,10 @@
                     <Border Grid.Column="0" Classes="avatar">
                       <TextBlock Text="{TemplateBinding InitialesUtilisateur}" />
                     </Border>
-                    <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center" MinWidth="0">
+                    <!-- .org-switcher-text/.sidebar-org-detail, masqué sous
+                         SeuilRepliLargeur (design-system.css §15). -->
+                    <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center" MinWidth="0"
+                                IsVisible="{TemplateBinding EstReplie, Converter={x:Static convBase:BoolConverters.Not}}">
                       <TextBlock Classes="truncate" Text="{TemplateBinding NomUtilisateurAffiche}"
                                  FontSize="{DynamicResource TextSm}"
                                  FontWeight="{DynamicResource WeightMedium}" />
