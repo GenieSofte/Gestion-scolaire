@@ -155,6 +155,12 @@ public partial class ConnexionViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? MessageBlocageAppareil { get; set; }
 
+    /// <summary>Titre affiché par AppareilBloqueView quand <see cref="EstAppareilBloque"/> est vrai : « Poste non autorisé »
+    /// seulement si le serveur a refusé ce poste, « Vérification du poste impossible » si la vérification a échoué (réseau, erreur
+    /// du serveur…) — voir <see cref="MotifBlocageLicence"/>. Null quand le poste n'est pas bloqué.</summary>
+    [ObservableProperty]
+    public partial string? TitreBlocageAppareil { get; set; }
+
     /// <summary>Levé depuis <see cref="SeConnecter"/> lui-même (avant toute connexion
     /// réussie) quand l'Api refuse la connexion parce que l'établissement est suspendu —
     /// voir docs/superpowers/specs/2026-10-13-suspension-etablissement-design.md.</summary>
@@ -330,7 +336,9 @@ public partial class ConnexionViewModel : ViewModelBase
     /// confirmé. Chemin hors ligne (Api injoignable, ou toute autre erreur inattendue) : se
     /// replie sur la dernière confirmation "Autorise" connue, tolérée pendant
     /// <see cref="DelaiToleranceHorsLigne"/> — passé ce délai (ou si aucune confirmation n'a
-    /// jamais été obtenue), le poste est bloqué. Voir
+    /// jamais été obtenue), le poste est bloqué. Le titre et le message du blocage disent la
+    /// VRAIE cause (<see cref="MotifBlocageLicence"/> : refus, réseau, erreur du serveur avec son
+    /// code…), sans jamais changer qui est bloqué. Voir
     /// docs/superpowers/specs/2026-10-12-licence-appareil-design.md.</summary>
     private async Task VerifierLicenceAppareilAsync(CancellationToken ct)
     {
@@ -344,36 +352,28 @@ public partial class ConnexionViewModel : ViewModelBase
             var statut = await _serviceLicence.EnregistrerContactEtObtenirStatutAsync(
                 appareilId, Environment.MachineName, "Desktop", GestionnaireEmpreinteMaterielle.Calculer(), ct);
             await StockageLicence.EcrireAsync(contexte, statut.Statut.ToString(), maintenant, ct);
+            var refus = statut.EstBloque ? MotifBlocageLicence.Refuse() : null;
             EstAppareilBloque = statut.EstBloque;
-            MessageBlocageAppareil = statut.EstBloque
-                ? "Ce poste n'est pas autorisé à utiliser GenieSoft. Contactez le support."
-                : null;
-        }
-        catch (Exception e) when (e is AppelApiEchoueException or System.Net.Http.HttpRequestException or TaskCanceledException)
-        {
-            // Hors ligne (ou API indisponible) : repli sur la dernière confirmation connue.
-            var (statutConnu, derniereConfirmation) = await StockageLicence.LireAsync(contexte, ct);
-            var toujoursValide = statutConnu == "Autorise" && derniereConfirmation is { } date && maintenant - date < DelaiToleranceHorsLigne;
-
-            EstAppareilBloque = !toujoursValide;
-            MessageBlocageAppareil = toujoursValide
-                ? null
-                : "Reconnectez ce poste à internet pour continuer à utiliser GenieSoft.";
+            TitreBlocageAppareil = refus?.Titre;
+            MessageBlocageAppareil = refus?.Message;
         }
         catch (Exception e)
         {
-            // Erreur inattendue (désérialisation, SQLite...) : ne jamais laisser une connexion
-            // planter silencieusement sur un appel qui n'est qu'une vérification de poste —
-            // on se replie sur le même chemin "hors ligne" que ci-dessus plutôt que de
-            // propager (Important #2 de la revue finale du 2026-10-13).
-            System.Diagnostics.Debug.WriteLine($"VerifierLicenceAppareilAsync : erreur inattendue, repli hors-ligne. {e}");
+            // Vérification impossible : réseau coupé, serveur lent ou en erreur (500, 503…), session non reconnue, ou erreur
+            // inattendue (désérialisation, SQLite…). Dans tous les cas on ne laisse jamais une connexion planter sur un appel qui
+            // n'est qu'une vérification de poste (Important #2 de la revue finale du 2026-10-13) : on se replie sur la dernière
+            // confirmation connue. Qui est bloqué ne dépend PAS de la cause ; seul le MESSAGE en dépend (RAPPORT.md §98) —
+            // auparavant, une erreur 500 du serveur s'affichait comme une coupure d'internet.
+            System.Diagnostics.Debug.WriteLine(
+                $"VerifierLicenceAppareilAsync : vérification impossible ({e.GetType().Name}, code {(e as AppelApiEchoueException)?.CodeHttp?.ToString() ?? "aucun"}), repli sur la dernière confirmation. {e.Message}");
+
             var (statutConnu, derniereConfirmation) = await StockageLicence.LireAsync(contexte, ct);
             var toujoursValide = statutConnu == "Autorise" && derniereConfirmation is { } date && maintenant - date < DelaiToleranceHorsLigne;
+            var motif = toujoursValide ? null : MotifBlocageLicence.Depuis(e);
 
             EstAppareilBloque = !toujoursValide;
-            MessageBlocageAppareil = toujoursValide
-                ? null
-                : "Reconnectez ce poste à internet pour continuer à utiliser GenieSoft.";
+            TitreBlocageAppareil = motif?.Titre;
+            MessageBlocageAppareil = motif?.Message;
         }
     }
 }

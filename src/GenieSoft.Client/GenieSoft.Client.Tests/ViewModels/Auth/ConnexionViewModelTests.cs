@@ -625,4 +625,129 @@ public class ConnexionViewModelTests
             File.Delete(chemin);
         }
     }
+
+    // ---------- Motif du blocage (RAPPORT.md §98) : la CAUSE change le message, jamais la décision de bloquer ----------
+
+    /// <summary>Répond dans l'ordre donné (une exception à lever, ou un statut), puis répète la dernière réponse : sert à vérifier
+    /// qu'un blocage ne survit pas à une vérification réussie.</summary>
+    private sealed class FakeServiceLicenceEnSequence(params object[] reponses) : IServiceLicenceAppareil
+    {
+        private int _appel;
+
+        public Task<StatutLicenceApiDto> EnregistrerContactEtObtenirStatutAsync(
+            Guid appareilId, string nomAppareil, string typeAppareil, string? empreinteMaterielle, CancellationToken ct)
+        {
+            var reponse = reponses[Math.Min(_appel++, reponses.Length - 1)];
+            return reponse is Exception exception
+                ? Task.FromException<StatutLicenceApiDto>(exception)
+                : Task.FromResult((StatutLicenceApiDto)reponse);
+        }
+    }
+
+    private static async Task AvecBaseDeLicenceAsync(Func<string, GenieSoftLocalDbContext, Task> corps)
+    {
+        var (chemin, contexte) = CreerContexteLicenceDeTest();
+        try
+        {
+            await corps(chemin, contexte);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            await contexte.DisposeAsync();
+            File.Delete(chemin);
+        }
+    }
+
+    private static async Task<ConnexionViewModel> SeConnecterAvecLicenceAsync(IServiceLicenceAppareil licence, GenieSoftLocalDbContext contexte)
+    {
+        var vm = CreerViewModel(new ServiceAuthentificationDeTest(), new ServiceAuthentificationDeTest(),
+            serviceLicence: licence, ouvrirContexteLocal: () => contexte);
+        await vm.SeConnecterCommand.ExecuteAsync(null);
+        return vm;
+    }
+
+    [Fact]
+    public Task ConnexionAsync_erreur_du_serveur_sans_confirmation_bloque_et_donne_le_code_au_lieu_de_parler_d_internet() =>
+        AvecBaseDeLicenceAsync(async (_, contexte) =>
+        {
+            var vm = await SeConnecterAvecLicenceAsync(
+                new FakeServiceLicenceAppareil(new AppelApiEchoueException("L'Api a répondu avec une erreur (500).", 500)), contexte);
+
+            Assert.True(vm.EstAppareilBloque);
+            Assert.Equal(MotifBlocageLicence.TitreVerificationImpossible, vm.TitreBlocageAppareil);
+            Assert.Contains("(code 500)", vm.MessageBlocageAppareil);
+            Assert.DoesNotContain("internet", vm.MessageBlocageAppareil);
+        });
+
+    [Fact]
+    public Task ConnexionAsync_reseau_coupe_sans_confirmation_bloque_en_demandant_de_reconnecter_internet() =>
+        AvecBaseDeLicenceAsync(async (_, contexte) =>
+        {
+            var vm = await SeConnecterAvecLicenceAsync(new FakeServiceLicenceAppareil(new HttpRequestException("Hors ligne.")), contexte);
+
+            Assert.True(vm.EstAppareilBloque);
+            Assert.Equal(MotifBlocageLicence.TitreVerificationImpossible, vm.TitreBlocageAppareil);
+            Assert.Equal(MotifBlocageLicence.MessageReseau, vm.MessageBlocageAppareil);
+        });
+
+    [Fact]
+    public Task ConnexionAsync_erreur_inattendue_sans_confirmation_bloque_avec_le_message_d_erreur_inattendue() =>
+        AvecBaseDeLicenceAsync(async (_, contexte) =>
+        {
+            var vm = await SeConnecterAvecLicenceAsync(
+                new FakeServiceLicenceAppareil(new InvalidOperationException("Réponse vide de l'Api de statut de licence.")), contexte);
+
+            Assert.True(vm.EstAppareilBloque);
+            Assert.Equal(MotifBlocageLicence.TitreVerificationImpossible, vm.TitreBlocageAppareil);
+            Assert.Equal(MotifBlocageLicence.MessageErreurInattendue, vm.MessageBlocageAppareil);
+        });
+
+    [Fact]
+    public Task ConnexionAsync_erreur_du_serveur_avec_confirmation_recente_ne_bloque_toujours_pas() =>
+        AvecBaseDeLicenceAsync(async (_, contexte) =>
+        {
+            // La tolérance hors ligne de 14 jours ne dépend pas de la cause : seule la formulation du blocage a changé.
+            await StockageLicence.EcrireAsync(contexte, StatutLicenceAppareil.Autorise.ToString(), DateTime.UtcNow.AddDays(-10), CancellationToken.None);
+
+            var vm = await SeConnecterAvecLicenceAsync(
+                new FakeServiceLicenceAppareil(new AppelApiEchoueException("L'Api a répondu avec une erreur (500).", 500)), contexte);
+
+            Assert.False(vm.EstAppareilBloque);
+            Assert.Null(vm.TitreBlocageAppareil);
+            Assert.Null(vm.MessageBlocageAppareil);
+        });
+
+    [Fact]
+    public Task ConnexionAsync_un_vrai_refus_du_serveur_garde_le_titre_poste_non_autorise() =>
+        AvecBaseDeLicenceAsync(async (_, contexte) =>
+        {
+            var vm = await SeConnecterAvecLicenceAsync(new FakeServiceLicenceAppareil(estBloque: true), contexte);
+
+            Assert.True(vm.EstAppareilBloque);
+            Assert.Equal("Poste non autorisé", vm.TitreBlocageAppareil);
+            Assert.Equal(MotifBlocageLicence.MessageRefus, vm.MessageBlocageAppareil);
+        });
+
+    [Fact]
+    public Task ConnexionAsync_un_blocage_ne_survit_pas_a_une_verification_reussie() =>
+        AvecBaseDeLicenceAsync(async (chemin, _) =>
+        {
+            // Première connexion : le serveur répond 500 (poste bloqué). Seconde : tout va bien. Aucun titre ni message périmé ne doit rester.
+            var licence = new FakeServiceLicenceEnSequence(
+                new AppelApiEchoueException("L'Api a répondu avec une erreur (500).", 500),
+                new StatutLicenceApiDto(StatutLicenceAppareil.Autorise, false));
+            var vm = CreerViewModel(new ServiceAuthentificationDeTest(), new ServiceAuthentificationDeTest(),
+                serviceLicence: licence,
+                ouvrirContexteLocal: () => new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin)));
+
+            await vm.SeConnecterCommand.ExecuteAsync(null);
+            Assert.True(vm.EstAppareilBloque);
+            Assert.NotNull(vm.TitreBlocageAppareil);
+
+            await vm.SeConnecterCommand.ExecuteAsync(null);
+            Assert.False(vm.EstAppareilBloque);
+            Assert.Null(vm.TitreBlocageAppareil);
+            Assert.Null(vm.MessageBlocageAppareil);
+        });
 }

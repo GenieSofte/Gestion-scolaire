@@ -27,7 +27,7 @@ public sealed class ServiceLicenceAppareil : ServiceApiBase, IServiceLicenceAppa
         using var reponse = await Http.SendAsync(requete, ct);
 
         if (!reponse.IsSuccessStatusCode)
-            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct), (int)reponse.StatusCode);
 
         return await reponse.Content.ReadFromJsonAsync<StatutLicenceApiDto>(cancellationToken: ct)
             ?? throw new InvalidOperationException("Réponse vide de l'Api de statut de licence.");

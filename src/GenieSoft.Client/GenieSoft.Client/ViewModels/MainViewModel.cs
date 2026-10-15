@@ -229,7 +229,9 @@ public partial class MainViewModel : ViewModelBase
         // (écran autonome avec sa propre coquille/absence de coquille).
         new("Poste bloqué", () => new AppareilBloqueView
         {
-            DataContext = new AppareilBloqueViewModel(_connexionAbonnee?.MessageBlocageAppareil ?? "Ce poste n'est pas autorisé à utiliser GenieSoft."),
+            DataContext = new AppareilBloqueViewModel(
+                _connexionAbonnee?.MessageBlocageAppareil ?? MotifBlocageLicence.MessageRefus,
+                _connexionAbonnee?.TitreBlocageAppareil),
         }),
         // Suspension d'établissement (voir
         // docs/superpowers/specs/2026-10-13-suspension-etablissement-design.md) : écran

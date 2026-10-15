@@ -9,8 +9,14 @@ using GenieSoft.Client.Configuration;
 
 namespace GenieSoft.Client.Services;
 
-/// <summary>Levée quand l'Api refuse ou échoue un appel (hors authentification, voir <see cref="ConnexionEchoueeException"/>).</summary>
-public sealed class AppelApiEchoueException(string message) : Exception(message);
+/// <summary>Levée quand l'Api refuse ou échoue un appel (hors authentification, voir <see cref="ConnexionEchoueeException"/>).
+/// <see cref="CodeHttp"/> porte le code de la réponse quand il est connu (500, 503…) : il permet de distinguer « le serveur a
+/// répondu par une erreur » d'une panne de réseau, et de donner au support un code à communiquer.</summary>
+public sealed class AppelApiEchoueException(string message, int? codeHttp = null) : Exception(message)
+{
+    /// <summary>Code HTTP de la réponse en échec, ou null si l'échec ne vient pas d'une réponse (message construit localement).</summary>
+    public int? CodeHttp { get; } = codeHttp;
+}
 
 /// <summary>
 /// Base commune aux services qui appellent l'Api GénieSoft : configure l'url

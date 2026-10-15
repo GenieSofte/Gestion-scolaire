@@ -13,7 +13,7 @@
        sur un écran plein. -->
   <Border Background="{DynamicResource PaperBrush}">
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Space4}">
-      <TextBlock Classes="card-title" Text="Poste non autorisé" HorizontalAlignment="Center" />
+      <TextBlock Classes="card-title" Text="{Binding Titre}" HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="480" TextAlignment="Center" />
       <TextBlock Classes="muted" TextWrapping="Wrap" MaxWidth="480" HorizontalAlignment="Center"
                  Text="{Binding Message}" />
     </StackPanel>
