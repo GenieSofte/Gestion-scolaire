@@ -21,7 +21,7 @@ jobs:
             contexte: .
           - nom_image: gestion-scolaire-dashboard
             dockerfile: dashboard-controle/DashboardControle.Web/Dockerfile
-            contexte: .
+            contexte: dashboard-controle/DashboardControle.Web
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
