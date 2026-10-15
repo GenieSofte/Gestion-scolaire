@@ -488,6 +488,117 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-15 12:31** (`0f6ecd4`, branche `main`) — **Zone
+  `ViewModels/Views/Controls` touchée, sur demande explicite de
+  l'utilisateur**. Bug réel trouvé juste après l'entrée précédente :
+  l'utilisateur a renvoyé une capture d'écran montrant la sidebar à
+  ~680px sur une fenêtre de 1366px (quasi 50% !) avec les cartes-stat du
+  tableau de bord tronquées — pas un problème de build chez lui comme je
+  le pensais d'abord. Diagnostiqué avec un vrai rendu headless Avalonia
+  (`CaptureRenderedFrame`, déjà utilisé par la suite de tests existante,
+  voir `UseHeadlessDrawing = false` dans `TestAppBuilder.cs`) : un
+  spike jetable a reproduit EXACTEMENT le bug signalé avant même
+  d'écrire le correctif. Cause réelle : `{TemplateBinding
+  SidebarLargeur}` posé sur `ColumnDefinition.Width` (mon commit
+  précédent, `d81d3b7`) échouait silencieusement —
+  `ColumnDefinition` ne fait pas partie de l'arbre visuel du
+  `ControlTemplate`, pas de `TemplatedParent` résolu — la colonne
+  retombant sur le défaut de `GridLength` (1\*), identique à la colonne
+  de contenu juste à côté, d'où le partage 50/50. Corrigé avec un
+  binding explicite (`{Binding SidebarLargeur,
+  RelativeSource={RelativeSource TemplatedParent}}`), confirmé par un
+  second rendu avant de répondre à l'utilisateur. **À retenir si tu
+  poses un jour un binding sur un ColumnDefinition/RowDefinition dans un
+  ControlTemplate : jamais TemplateBinding, toujours Binding +
+  RelativeSource explicite.**
+  `AppShellResponsiveTests.cs` ne vérifiait jusqu'ici que la propriété
+  C# `AppShell.SidebarLargeur`, jamais la largeur réellement rendue —
+  exactement pourquoi ce bug n'avait pas été détecté par les tests du
+  commit précédent. Ajout d'une vérification du rendu réel
+  (`ColumnDefinitions[0].ActualWidth` via le visual tree) sur 3 des 4
+  tests (le 4e documente pourquoi ce n'est pas fiable en headless après
+  un changement de Bounds manuel, sans rapport avec ce bug). 1085/1087
+  sur toute la suite (même seul échec préexistant).
+- **2026-10-15 12:04** (`d81d3b7`, branche `main`) — **Zone
+  `ViewModels/Views/Controls` touchée, sur demande explicite de
+  l'utilisateur**. Retouche visuelle demandée directement ("la sidebar
+  est trop large") : `SidebarW` (`Dimensions.axaml`) passe de 248 à
+  200px. Le prototype de référence (`PLAN/prototype/tokens.css
+  --sidebar-w`) est mis à jour en même temps pour rester la source de
+  vérité que `DimensionsTests.LesDimensionsCorrespondentAuCss` vérifie
+  déjà — sans cette mise à jour, ce test casse. Découverte au passage :
+  `GalerieTokensViewModel.Dimensions` recopie les valeurs de
+  `Dimensions.axaml` À LA MAIN (commentaire de tête : "valeurs recopiées
+  de Dimensions.axaml") au lieu de les résoudre dynamiquement — tout
+  changement de valeur dans `Dimensions.axaml` doit donc être répercuté
+  manuellement ici aussi, sans quoi `GalerieTokensTests` casse
+  silencieusement. Probablement la même cause de fond que l'échec
+  préexistant déjà documenté (`StatCardW`/`SwitchH`), pas creusé plus
+  loin ici. 1085/1087 sur toute la suite (même seul échec préexistant).
+- **2026-10-15 03:39** (`2ae0028`, branche `main`) — **Zone
+  `ViewModels/Views/Controls` touchée, sur demande explicite de
+  l'utilisateur**. Signalement de départ : "on ne peut pas réactiver une
+  matière" — investigation qui a révélé que ce n'est PAS un bug mais une
+  fonctionnalité jamais construite (`IMatiereRepository`/`Matiere`
+  domaine/`MatieresController` n'ont aucune méthode de restauration ;
+  `EntiteBase.MarquerSupprime()`, partagé par toutes les entités, n'a
+  aucune contrepartie inverse nulle part dans le projet). **Reporté sur
+  demande de l'utilisateur** ("laisse ça") — proposition déjà écrite si
+  le sujet revient : `EntiteBase.Restaurer()` + `RestaurerMatiereCommand`/
+  `PUT /api/matieres/{id}/restaurer` + case "Afficher aussi les matières
+  archivées" sur l'écran Liste (aujourd'hui, une matière archivée
+  disparaît purement et simplement, `EfMatiereRepository.ObtenirToutesAsync`
+  filtre `!EstSupprime`).
+  Suite donnée à la place : balayage demandé explicitement pour la même
+  famille de bug que le correctif Réactiver Élève/Enseignant (fiche qui
+  ne se rafraîchit pas après une action). Trouvé : `ClassesFicheViewModel`/
+  `MatieresFicheViewModel.ModifierAsync` n'étaient pas cassées (message
+  honnête "retournez à la liste", RAPPORT.md §45/§54) mais en retard sur
+  le meilleur patron maintenant en place — alignées sur demande explicite
+  ("aligne les"). `NomAffiche`/`SalleAffichee`/`CycleAffiche`/
+  `EffectifAffiche`/`TitulaireAffiche` (Classes) et `NomAffiche`/`Code`/
+  `CodeAffiche`/`Initiales` (Matières) deviennent observables, réappliqués
+  après un enregistrement réussi ; le message "retournez à la liste"
+  disparaît (devenu inutile). 2 nouveaux tests + 1 test existant mis à
+  jour (message de confirmation changé), 1085/1087 sur toute la suite
+  (même seul échec préexistant et sans rapport).
+- **2026-10-15 03:01** (`5504ca4`, branche `main`) — **Zone
+  `ViewModels/Views/Controls` touchée, sur demande explicite de
+  l'utilisateur**. Sous-projet 3 ("responsive fenêtre desktop", approche
+  pragmatique retenue après discussion) : aucune fenêtre n'avait de
+  taille minimale et la sidebar (AppShell, partagée par tous les écrans)
+  avait une largeur fixe de 248px sans aucun mécanisme de repli — audit
+  des écrans Élève/Enseignant eux-mêmes : déjà proportionnels, rien à
+  corriger là, le seul vrai risque structurel était la coquille globale.
+  `MainWindow.axaml` : `MinWidth=860`/`MinHeight=700`. `AppShell`/sidebar :
+  repli automatique à 72px (jeton `SidebarWCollapsed`, déjà présent dans
+  `Dimensions.axaml` mais jamais utilisé) sous 1024px de largeur de
+  fenêtre — reprend tel quel un breakpoint déjà défini dans le prototype
+  de référence (`PLAN/prototype/design-system.css` §15 "Responsive")
+  mais jamais implémenté côté Avalonia. Volontairement PAS le tiroir
+  mobile du même prototype (portée tranchée : desktop redimensionné
+  seulement, jamais une vraie cible tablette/mobile — les projets
+  Android/iOS/Browser de ce client restent des squelettes Avalonia par
+  défaut). 4 nouveaux tests, 904/906 sur toute la suite (même seul échec
+  préexistant et sans rapport).
+  **Incident de branche pendant ce commit, corrigé dans la foulée** : le
+  commit original (`2876633`) est parti par erreur sur
+  `integration/fusion-2026-09-22` (basculement de branche entre deux
+  tours de conversation, cause exacte non identifiée). Rapatrié sur
+  `main` par `git cherry-pick`, avec un conflit de fusion résolu dans
+  `AppShell.cs`/`MainWindow.axaml` — la cause du conflit : la branche
+  d'intégration contient déjà ta palette de recherche globale Ctrl/Cmd+K
+  (`OuvrirRechercheCommand`/`RechercheDemandee`, commit `678006d`), pas
+  encore fusionnée dans `main` au moment de ce cherry-pick, donc exclue
+  de la résolution (rien à voir avec le repli de sidebar). **Le commit
+  `2876633` reste tel quel sur ta copie locale d'`integration/fusion-2026-09-22`
+  (jamais touchée, jamais resetée)** — cette branche avait de toute façon
+  déjà divergé de `origin/integration/fusion-2026-09-22` avant mon
+  erreur (tu avais poussé `b4c1555`/`ce3cf9f` depuis une autre session,
+  absents de ta copie locale) : à réconcilier toi-même, ce n'est pas lié
+  à ce chantier. Une prochaine fusion main→integration verra probablement
+  ce commit comme un doublon inoffensif (même contenu, deux SHA
+  différents) plutôt qu'un conflit.
 - **2026-10-15 02:29** (`2cafd12`, branche `main`) — **Zone
   `ViewModels/Views/Controls` touchée, sur demande explicite de
   l'utilisateur**. Sous-projet 2 ("audit validation", suite du découpage
