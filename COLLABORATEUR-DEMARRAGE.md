@@ -488,6 +488,22 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-15 12:04** (`d81d3b7`, branche `main`) — **Zone
+  `ViewModels/Views/Controls` touchée, sur demande explicite de
+  l'utilisateur**. Retouche visuelle demandée directement ("la sidebar
+  est trop large") : `SidebarW` (`Dimensions.axaml`) passe de 248 à
+  200px. Le prototype de référence (`PLAN/prototype/tokens.css
+  --sidebar-w`) est mis à jour en même temps pour rester la source de
+  vérité que `DimensionsTests.LesDimensionsCorrespondentAuCss` vérifie
+  déjà — sans cette mise à jour, ce test casse. Découverte au passage :
+  `GalerieTokensViewModel.Dimensions` recopie les valeurs de
+  `Dimensions.axaml` À LA MAIN (commentaire de tête : "valeurs recopiées
+  de Dimensions.axaml") au lieu de les résoudre dynamiquement — tout
+  changement de valeur dans `Dimensions.axaml` doit donc être répercuté
+  manuellement ici aussi, sans quoi `GalerieTokensTests` casse
+  silencieusement. Probablement la même cause de fond que l'échec
+  préexistant déjà documenté (`StatCardW`/`SwitchH`), pas creusé plus
+  loin ici. 1085/1087 sur toute la suite (même seul échec préexistant).
 - **2026-10-15 03:39** (`2ae0028`, branche `main`) — **Zone
   `ViewModels/Views/Controls` touchée, sur demande explicite de
   l'utilisateur**. Signalement de départ : "on ne peut pas réactiver une
