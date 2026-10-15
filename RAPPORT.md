@@ -7313,3 +7313,554 @@ de migrations appliquées en dur (`10`) — mises à jour à `11`, commentaire e
 attrapé cet oubli avant un vrai lancement manuel (`dotnet run`) : pas de test qui vérifie l'absence
 de changements de modèle en attente sur `GenieSoftLocalDbContext` — amélioration possible, pas
 faite ici (hors périmètre de ce correctif ponctuel).
+
+## 91. Audit équipe pluridisciplinaire — Recherche de sidebar (2026-10-08, renuméroté §82 → §91 à la fusion du 2026-10-14)
+
+**Demande** : même audit équipe pluridisciplinaire que les chantiers précédents, appliqué cette fois
+à la barre de recherche de la sidebar (bouton "Rechercher… ⌘K") — citer tout ce qui n'est pas
+dynamique/fonctionnel, puis recommandation et implémentation complète d'une vraie recherche globale,
+en respectant l'architecture hors-ligne (SQLite + synchro en arrière-plan), avec validation,
+gestion d'erreurs et messages personnalisés, responsive, UI/UX moderne.
+
+**Constat de l'audit** : le bouton "sidebar-search" (`Resources/Controls/AppShell.axaml`) était
+purement décoratif — une icône loupe, un texte "Rechercher…" et un raccourci "⌘K" affichés en dur,
+sans aucun `Command`, explicitement documenté comme "hors périmètre" depuis la construction initiale
+de la coquille (`Controls/AppShell.cs`). Le raccourci clavier affiché n'existait nulle part non plus.
+
+**Décision d'équipe** : une palette de recherche globale (Ctrl/Cmd+K), pas une simple recherche
+locale à un écran — cherche parmi les 3 entités métier qui ont un sens à être retrouvées depuis
+n'importe où (Élèves, Enseignants, Classes) ET parmi les écrans de la sidebar (navigation directe,
+convention VSCode/Linear/Notion). Chargement UNE SEULE FOIS à l'ouverture des 3 listes complètes
+depuis le cache SQLite local (`IEleveRepository`/`IEnseignantRepository`/`IClasseRepository`,
+résolus par DI vers leurs implémentations `*Local` — jamais HTTP), puis filtrage en mémoire à chaque
+frappe (`Contains` `OrdinalIgnoreCase`, même convention que `ElevesListeViewModel.TermeRecherche` —
+pas de normalisation d'accents, rien d'autre dans l'application n'en fait). Chaque sélection
+construit le MÊME objet que l'écran de liste d'origine (`EleveLigne`/`EnseignantLigne`/`ClasseCarte`)
+à partir des seuls champs que le DTO de cache fournit réellement, puis pose le même `Contexte*`
+statique et la même clé de navigation que `ElevesListeViewModel`/`EnseignantsListeViewModel`/
+`ClassesListeViewModel` utilisent déjà pour ouvrir une fiche — aucun nouveau mécanisme de navigation,
+aucune donnée inventée (pour `ClasseCarte`, `Titulaire*`/`EffectifActuel` restent vides/à 0, la Fiche
+classe les recharge elle-même dès sa construction, même choix déjà documenté au §80 pour
+`TableauDeBordEnseignantViewModel.VoirClasse`). Ancrée en haut de l'écran (pas centrée) : convention
+des palettes de commandes modernes que le raccourci ⌘K annonçait sans jamais le tenir. Entrée
+sélectionne le premier résultat (ordre de priorité Écrans puis Élèves puis Enseignants puis Classes),
+Échap ferme sans naviguer — les deux via un bouton invisible `IsDefault`/`IsCancel`, la même capacité
+réelle d'Avalonia déjà éprouvée par `ConfirmationView` plutôt qu'un nouveau mécanisme de gestion
+clavier. Pas de surlignage par flèches haut/bas : complexité d'état supplémentaire pour un gain jugé
+secondaire face à Entrée/clic, écarté explicitement plutôt que construit à moitié.
+
+**Mesure empirique qui a guidé le correctif de performance (voir aussi §81, chantier précédent)** :
+`Database.Migrate()` coûte ~1,1 à 2,8 s par appel même sans migration en attente — un rappel que
+toute nouvelle fonctionnalité de ce projet doit impérativement passer par `OuvrirBaseParDefaut()`
+(déjà corrigé) et jamais réinventer un chemin d'ouverture de base parallèle ; cette palette, comme
+tout le reste de l'application, en bénéficie automatiquement sans rien faire de spécial.
+
+**Construit** :
+- `ViewModels/Modals/RecherchePaletteViewModel.cs` (nouveau) : `ModalViewModelBase<string>`, charge
+  les 3 listes en parallèle (`Task.WhenAll`), `TermeRecherche`/`EstEnChargement`/`ErreurChargement`
+  (catch non filtré + `TraducteurErreurs`), 4 `ObservableCollection<ResultatRecherche>` (Écrans/
+  Élèves/Enseignants/Classes, 6 résultats max chacune), `AucunResultat`/`AResultats*` (état vide réel
+  distinct de l'état initial), commandes `Selectionner`/`ValiderPremierResultat`/`Annuler`.
+- `Views/Modals/RecherchePaletteView.axaml`/`.axaml.cs` (nouveau) : champ de recherche (focus posé au
+  `Loaded`), 4 sections avec en-tête conditionnel, lignes `Classes="dropdown-item"` (réutilise le
+  style déjà existant de `DropdownStyles.axaml`, jamais redessiné), bannière d'erreur, `EmptyState`,
+  les 2 boutons invisibles Entrée/Échap, pied "↵ Ouvrir · Échap Fermer".
+- `Controls/AppShell.cs` : nouvel événement `RechercheDemandee` + `OuvrirRechercheCommand`, même
+  patron que `NavigationDemandee`/`NaviguerCommand` — AppShell ne décide jamais rien lui-même.
+- `Resources/Controls/AppShell.axaml`/`AppShellStyles.axaml` : bouton "sidebar-search" câblé sur
+  `OuvrirRechercheCommand`, commentaires "hors périmètre" retirés.
+- `ViewModels/MainViewModel.cs` : abonnement/désabonnement à `RechercheDemandee` (même cycle de vie
+  que `NavigationDemandee`), nouvelle commande `OuvrirRechercheCommand` (`ServiceModal.Instance.
+  OuvrirAsync`, résout les 3 dépôts via le conteneur DI, catch `InvalidOperationException` si une
+  autre modal est déjà active) — partagée par le clic sidebar ET le raccourci clavier global, puisque
+  aucune instance d'AppShell n'est stable entre deux navigations pour porter elle-même un raccourci.
+- `Views/MainWindow.axaml` : `Window.KeyBindings` — Ctrl+K (Windows/Linux) et Meta+K (Cmd, macOS),
+  `x:DataType="vm:MainViewModel"` ajouté (requis par Avalonia pour un `KeyBinding.Command` en
+  binding compilé, absent jusqu'ici car ce fichier n'avait jamais eu de binding réel).
+
+**Tests** : `RecherchePaletteViewModelTests` (nouveau, 15) — recherche par prénom/nom/matricule/code
+enseignant/nom de classe/libellé d'écran, état vide réel vs terme vide, erreur de chargement
+(message humain), sélection élève/enseignant/classe/écran (Contexte* posé + bonne clé de fermeture),
+priorité Écrans de `ValiderPremierResultat`, `Annuler` ferme avec `null`. Build complet (Client +
+Client.Desktop) : 0 erreur, 0 avertissement. Suite ciblée 15/15 verte. Suite complète `Client.Tests` :
+887 réussis, 1 ignoré, 1 échec préexistant et sans rapport (`GalerieTokensTests.
+LaGalerieMontreChaqueDimensionDeDimensionsAxaml`, déjà documenté au §70) — 872 + les 15 nouveaux
+tests, aucune régression.
+
+**Complément du 2026-10-14 — signalement « la fermeture de la barre de recherche ne fonctionne
+pas » (non documenté lors de la rédaction initiale de cette section)** : le signalement a été traité
+après l'écriture ci-dessus mais n'avait pas été consigné ici ; c'est corrigé maintenant.
+- *Diagnostic* : deux causes possibles ont été distinguées plutôt que supposées. (1) Le câblage
+  clavier d'Échap (bouton invisible `IsCancel` → `AnnulerCommand` → `Fermer(null)`) : vérifié par un
+  vrai test clavier Avalonia headless, `RecherchePaletteViewEscapeTests.
+  Echap_ferme_reellement_la_palette_via_le_clavier` — **il passe** (1/1 sur le code fusionné du
+  2026-10-14), donc Échap lui-même est correct. (2) Re-déclencher le geste d'ouverture (re-cliquer le
+  bouton de la sidebar, ré-appuyer Ctrl/Cmd+K) pendant que la palette est déjà ouverte levait
+  `InvalidOperationException` (une seule modal active à la fois), attrapée en silence : le geste
+  « ne faisait rien » au lieu de fermer, perçu comme une fermeture défaillante.
+- *Correctif* : `MainViewModel.OuvrirRechercheAsync` referme la palette (`AnnulerCommand`) si elle est
+  déjà la modal active, au lieu d'échouer silencieusement — le bouton et le raccourci deviennent une
+  vraie bascule ouvrir/fermer, comme n'importe quel menu de la sidebar.
+- *Limites assumées* : aucun test automatisé ne couvre la bascule elle-même (`MainViewModel` est
+  trop couplé à `ServiceModal`/au conteneur DI pour un test unitaire simple) ; **non vérifié
+  visuellement**, à confirmer en cliquant/en appuyant sur Ctrl+K deux fois sur un poste réel. La
+  formulation exacte du symptôme observé par l'utilisateur n'a pas été conservée : si la fermeture
+  échoue encore après ce correctif, c'est qu'une troisième cause existe, à rechercher dans ce cas.
+- *Fichiers* : `ViewModels/MainViewModel.cs`, `Tests/RecherchePaletteViewEscapeTests.cs` (nouveau).
+
+## 92. Fusion des 92 commits de Sidikou (10–13 octobre) dans `integration/fusion-2026-09-22`, puis publication (2026-10-14)
+
+**Demande** : commiter et pousser tout le travail en cours sur `integration/fusion-2026-09-22`, après
+avoir vérifié tout ce que Sidikou avait poussé et l'avoir comparé à notre état, pour éviter tout
+problème.
+
+**Constat (mesuré)** : après `git fetch`, notre branche locale avait **0 commit en avance et 92 en
+retard** sur `origin/integration/fusion-2026-09-22` — tous les commits locaux étaient déjà publiés,
+seul le travail non commité (§91) était en jeu. Les 92 commits sont tous de Sidikou (10 → 13 octobre),
+156 fichiers, ~89 900 lignes ajoutées (dont l'essentiel : le nouveau projet `dashboard-controle/`, des
+specs/plans et des tests). Aucune autre branche distante n'a de travail de lui absent de celle-ci
+(`origin/main` est contenue dans `origin/integration/fusion-2026-09-22`, qui n'a que 2 commits de fusion
+de plus).
+
+**Ce que Sidikou a livré** (détail dans ses propres §82 à §90 plus bas, et dans
+`COLLABORATEUR-DEMARRAGE.md` §7) :
+- §82 session expirée mal diagnostiquée comme panne réseau (+ bouton « Se reconnecter ») ; §83 perte
+  silencieuse d'un paiement après synchro (`HorodatageChampsInterceptor`) ; §84 dashboard de contrôle
+  séparé (monitoring + onboarding, rôle Postgres `dashboard_lecture`) ; §85 le client enregistre son
+  appareil et journalise chaque cycle de synchro ; §86 cases Cycles/Types d'enseignement qui
+  n'enregistraient jamais ; §87 création à la volée d'un type de frais/période ; §88 4 étapes manquantes
+  dans `MigrationsLocales` ; §89 un seul échéancier par élève × type × période (+ « Modifier ») ;
+  §90 migration EF client manquante pour `echeancier.modifier`.
+- **Licence d'appareil (anti-copie) — aucune section de RAPPORT.md ne la décrit**, seulement une spec
+  (`docs/superpowers/specs/2026-10-12-licence-appareil-design.md`), un plan et `COLLABORATEUR-DEMARRAGE.md` :
+  empreinte matérielle, statut `EnAttente`/`Autorise`/`Refuse`, délai de grâce de 72 h, tolérance
+  hors ligne de 14 jours, validation/refus par l'opérateur depuis le dashboard, écran « Poste bloqué »
+  (`MainViewModel`, `ConnexionViewModel`), endpoint `POST /api/appareils/licence`. Nouvelle règle :
+  la table `appareil` est entièrement refusée en `POST /api/sync/push` (commit `322a9f7`).
+- Côté UI, Sidikou a aussi masqué « Stages » si « Professionnel » n'est pas actif (`AppShell`), et
+  touché `Finances*`, `AssignerFrais*`, `EnregistrerPaiement*`, `ParametresFrais*`, `ParametresView` (sur
+  demande explicite de l'utilisateur, exceptions documentées dans `COLLABORATEUR-DEMARRAGE.md` §3).
+
+**Recoupement avec notre travail non commité (§91)** : 4 de nos fichiers étaient aussi modifiés côté
+Sidikou — `RAPPORT.md`, `AppShell.cs`, `AppShell.axaml`, `MainViewModel.cs`. Simulation préalable de la
+fusion (`git merge-tree`, sans toucher l'arbre) : **un seul vrai conflit, `RAPPORT.md`**. Les trois
+fichiers de code se fusionnent automatiquement et la compilation confirme qu'ils sont compatibles
+(`MainViewModel.Ecrans` est devenu un champ assigné au constructeur côté Sidikou, notre ajout de la
+commande de recherche n'y touche pas).
+
+**Décisions** :
+- **Fusion (`git merge --no-ff`), pas de rebase** : la branche est partagée et déjà publiée, on ne
+  réécrit pas son historique. Notre travail a d'abord été commité seul (`678006d`), puis la branche de
+  Sidikou fusionnée par-dessus, donc le push final est un simple avance-rapide, sans `--force`.
+- **Conflit `RAPPORT.md`** : collision de numérotation (nos deux côtés avaient ajouté un « §82 »).
+  La version de Sidikou (§82 à §90) est conservée à l'identique ; notre section de recherche est
+  **renumérotée §91** (aucune réécriture de son historique, conformément au §0). Les 11 renvois
+  « RAPPORT.md §82 » écrits dans nos commentaires de code (`AppShell.cs`, `MainViewModel.cs`,
+  `MainWindow.axaml`, `RecherchePalette*`, `AppShell*.axaml`) ont été corrigés en §91 ; ceux de
+  `COLLABORATEUR-DEMARRAGE.md` désignent le §82 de Sidikou et n'ont pas été touchés.
+- **`.backups/` volontairement non commité** : dump Postgres de 1,1 Mo (`geniesoft_dev_avant_fusion_statuts_*.dump`),
+  donnée de base de développement qui n'a pas sa place sur GitHub.
+
+**Erreurs et pièges rencontrés pendant la vérification** :
+1. *Collision de numérotation de RAPPORT.md* — voir ci-dessus, résolue.
+2. *Faux positifs de test : les projets `tests/*` ne sont pas dans `GenieSoft.slnx`.* Seuls `Client.Tests`
+   et `Client.Desktop` y figurent : `dotnet build GenieSoft.slnx` ne recompile donc PAS
+   `Domain.Tests`/`Application.Tests`/`Persistence.Commun.Tests`/`Infrastructure.Tests`/`Api.Tests`.
+   Un premier passage `--no-build` a affiché 660/424/3 tests verts sur des DLL du 7–8 octobre — des
+   chiffres **sans valeur** pour le code fusionné (détecté parce que `Persistence.Commun.Tests` donnait 3
+   tests là où Sidikou en annonce 6). Résultats ci-dessous obtenus après recompilation explicite.
+3. *`ConnexionViewModelTests.Au_demarrage_une_session_persistee_valide_est_restauree_silencieusement`
+   échouait de façon reproductible (3/3 isolé)*. Diagnostic : pas une régression de logique — la
+   restauration de session passe depuis la licence d'appareil par `VerifierLicenceAppareilAsync`
+   (ouverture d'un contexte SQLite neuf en `EnsureCreated`, empreinte matérielle), ce qui dépasse à froid
+   le plafond de 1 s (100 × 10 ms) de l'aide de test `AttendreAsync`. Preuve : avec un plafond de 10 s le
+   test passe. Correctif (test de Sidikou, modification minimale et documentée dans le fichier) : plafond
+   relevé à 10 s ; la boucle sort dès que la condition est vraie, aucun test qui passe n'est ralenti
+   (tous les usages attendent une condition positive). Hors de ce poste (disque plus rapide) l'échec
+   ne se produisait probablement pas.
+4. *`Client.Data.Tests` — `SynchronisationBoutEnBoutTests.Un_appareil_cree_hors_ligne_arrive_sur_un_2e_appareil_apres_synchro`
+   échoue (`EnvoyesAvecSucces` attendu 1, obtenu 0), reproductible, **déjà présent sur le dernier commit de
+   Sidikou** (le backend et `Client.Data` sont identiques octet pour octet à sa branche : différence vide).
+   Cause : le commit `322a9f7` (13 octobre) refuse désormais toute poussée sur la table `appareil`
+   (`DomainException`, décision de sécurité délibérée — un établissement ne doit pas pouvoir forger sa
+   propre licence) alors que ce test, écrit le 29 septembre, utilisait justement un `Appareil` comme
+   exemple d'entité générique à synchroniser. Ce n'est pas un bug produit mais un test devenu périmé. **Non
+   corrigé ici** : le réécrire (changer d'entité d'exemple, ou l'inverser pour affirmer le refus) est un
+   choix qui revient à Sidikou, propriétaire du code de synchro ; signalé.
+
+**Vérifications effectuées sur le résultat de la fusion (2026-10-14)** :
+- Compilation de `GenieSoft.slnx` : 0 erreur, 39 avertissements (non analysés un par un ; le §91
+  annonçait 0 avertissement mais seulement sur Client + Client.Desktop).
+- `Client.Tests` complet : **909 réussis, 1 ignoré, 1 échec** — `GalerieTokensTests.
+  LaGalerieMontreChaqueDimensionDeDimensionsAxaml`, déjà documenté (§70) et sans rapport. Avant le
+  correctif du point 3 : 3 échecs, dont `PerformanceListeTests` (sonde de performance sensible à la charge
+  machine, documentée depuis le §39.17) qui a repassé au vert à la relance.
+- Tests ciblés palette/AppShell/MainViewModel/Connexion : 48/48, dont le test clavier Échap.
+- `Domain.Tests` 686/686 ; `Application.Tests` 454/454 ; `Persistence.Commun.Tests` 6/6 ;
+  `Infrastructure.Tests` 55/55 (vrai Postgres, Testcontainers) ; `Api.Tests` 82/82 ;
+  `Client.Data.Tests` 207/208 (l'échec du point 4), **hors** `Appels_concurrents_sur_base_ancienne_…`
+  (~17 min, déjà documenté comme non rejoué à chaque chantier ; non exécuté ici).
+- Migrations appariées serveur/client pour les trois dernières (`AjoutPermissionModifierEcheancier`,
+  `AjoutLicenceAppareil`, `AjoutEmpreinteSecondaireAppareil`) — la règle du §90 est respectée ; seule
+  `AjoutRoleEtVueDashboardLecture` est serveur seul, normal (rôle/vue Postgres, hors modèle partagé).
+- Production (Render) : `GET /api/appareils/licence` répond 405 (la route existe) contre 404 pour une
+  route inexistante prise comme témoin — l'API déployée connaît donc déjà la licence.
+
+**Point d'attention d'exploitation** : `ConnexionViewModel.VerifierLicenceAppareilAsync` traite toute
+réponse non réussie de l'API (y compris un 404 d'API pas encore redéployée) comme « hors ligne » ; sans
+confirmation `Autorise` antérieure, le poste est alors **bloqué** avec le message « Reconnectez ce poste à
+internet » — trompeur si la cause est un serveur en retard de version. Pas un défaut ici (l'API de production
+a bien la route), mais à garder en tête à chaque déploiement : API et client doivent évoluer ensemble.
+
+**Statut** : fusion terminée localement et vérifiée ; publication sur `origin` voir ci-dessous ; reste à
+traiter par Sidikou : le test périmé du point 4. Reste côté utilisateur : vérification visuelle de la
+bascule de la palette de recherche (§91, complément).
+
+## 93. Audit équipe pluridisciplinaire — Paramètres > Identité : état réel, verdict sur la proposition « mot de passe à l'entrée », recommandation (2026-10-14)
+
+**Statut : recommandation validée par l'utilisateur le 2026-10-14 et IMPLÉMENTÉE — voir §95** (Phases 1 et 2
+complètes, Phase 3 partielle). Le texte ci-dessous est conservé tel que validé : audit et recommandation d'origine,
+écrits avant toute modification du code.
+
+**Demande** : audit exhaustif de l'onglet « Identité » (Paramètres) — tout ce qui n'est pas dynamique ou
+fonctionnel — puis meilleure recommandation pour réorganiser Paramètres (en commençant par Identité),
+protéger la saisie des informations sensibles et irréversibles (« Cycle proposé », « Type d'enseignement
+actif »), et moderniser l'UI/UX, dans l'architecture hors-ligne (SQLite + synchro), avec messages
+d'erreur/succès personnalisés par option, jamais de message technique, et un rendu adapté à tous les écrans.
+Proposition initiale de l'utilisateur à évaluer : sous-onglets en modales/interfaces séparées ; mot de passe
+administrateur à chaque entrée dans le sous-onglet ; modale de confirmation avant tout choix irréversible.
+
+**Contexte vérifié** : le §73 (2026-10-08) avait déjà remis l'onglet à niveau (logo réel, validation au clic,
+cycles branchés sur `EtablissementCycleActif`), le §86 (Sidikou, 2026-10-12) a passé les 6 cases en
+`Mode=OneWay`. Cet audit part donc du code réel de `integration/fusion-2026-09-22` à jour au 2026-10-14
+(les 14 derniers commits de Sidikou — suspension d'établissement — ne touchent aucun fichier Paramètres).
+L'onglet « Identité » s'appelle `OngletEstGeneral` dans le code (`ParametresView.axaml:256-490`,
+`ParametresGeneralViewModel.cs`).
+
+### Constat de l'audit (exhaustif, vérifié dans le code)
+
+**Sécurité et irréversibilité**
+- **S1 — Critique.** L'activation d'un cycle ou d'un type d'enseignement est exécutée **dès le clic sur la case**
+  (`ActiverCycleAsync` l.416, `ActiverTypeEnseignementAsync` l.508) : aucune confirmation, aucun mot de passe,
+  aucun récapitulatif des conséquences, aucune annulation. Le domaine n'offre aucune désactivation
+  (`EtablissementCycleActif`) : un clic malencontreux est définitif.
+- **S2 — Critique.** **Aucun contrôle de droits côté poste** : `SessionUtilisateur.Permissions` n'est lu nulle part
+  dans le client. L'écran Paramètres est ouvert à tous les rôles et les services locaux
+  (`ServiceEtablissementsCyclesActifsLocal`, `ServiceEtablissementTypesEnseignementLocal`,
+  `ServiceEtablissementLocal.ModifierIdentiteAsync`) n'appliquent aucune permission. Le serveur exige
+  `etablissement_cycle.creer`, `etablissement_type_enseignement.creer`, `etablissement.modifier`, mais seulement
+  quand la modification lui parvient (HTTP ou synchro).
+- **S3 — Élevé.** Le **numéro d'agrément devient irréversible dès le premier enregistrement**
+  (`Etablissement.ModifierIdentite`, Domain l.75) sans avertissement ni confirmation : une faute de frappe est
+  définitive. Le verrou de l'interface (`NumeroAgrementDejaDefini`) n'apparaît qu'après coup. C'est une 3e
+  information irréversible, absente de la demande initiale.
+- **S4 — Moyen.** Ni « qui » ni « quand » ne sont montrés (`DateActivation` existe pourtant sur
+  `EtablissementCycleActif`) et aucun des 4 fichiers du chemin d'activation (services locaux + handlers
+  serveur) n'écrit dans le journal d'audit.
+
+**Données et fonctionnement**
+- **F1 — Élevé (perte de données).** `ConstruireRequeteIdentite` passe `null` en 3e argument, qui est la
+  **Région** (`ModifierIdentiteEtablissementApiRequest(Nom, Ville, Region, …)`) : chaque « Enregistrer » et chaque
+  action sur le logo efface la région existante (`Etablissement.ModifierIdentite` écrit `Region = region`). La
+  région est lue par `ConnexionViewModel`. Elle n'est ni affichée ni éditable dans l'onglet.
+- **F2 — Élevé.** Choisir ou retirer le logo **enregistre aussi tous les autres champs** avec les valeurs saisies,
+  sans passer par `Valider()` : modification involontaire de champs non confirmés, ou échec si le nom est vide.
+- **F3 — Élevé.** Si le chargement initial échoue, le **formulaire reste vide et modifiable** ; un « Enregistrer »
+  avec seulement un nom écraserait ville, téléphone, email, signataire et logo par des blancs. Le message d'échec
+  s'affiche uniquement à côté du bouton Enregistrer, en bas.
+- **F4 — Moyen.** Logo : le type est deviné **d'après l'extension** (`DevinerTypeContenu`, code-behind), jamais
+  d'après le contenu ; ni dimensions maximales ni redimensionnement ; 2 Mo stockés en base64 dans `LogoUrl` puis
+  renvoyés à chaque enregistrement d'identité, donc synchro alourdie.
+- **F5 — Moyen.** Pas de suivi des modifications : « Enregistrer » toujours actif, pas d'« Annuler », aucune
+  alerte en quittant avec des modifications non enregistrées.
+- **F6 — Moyen.** Validation uniquement au clic sur Enregistrer (ni vivante ni compteur de caractères), alors
+  que les écrans récents l'ont (§43 à §47).
+- **F7 — Mineur.** `EstEnCoursChargementIdentite`, `EstEnCoursActivationCycle`,
+  `EstEnCoursActivationTypeEnseignement` existent mais ne sont liés à rien dans la vue : aucun indicateur de
+  chargement, cases actives pendant l'appel (un double clic est sans danger — l'activation locale est
+  idempotente — mais sans aucun retour visuel).
+- **F8 — Moyen.** Sous-titre de page codé en dur « Complexe Scolaire Le Sahel · … »
+  (`ParametresView.axaml:145`), affiché sur tous les onglets.
+- **F9 — Mineur.** Secteur en lecture seule (voulu), mais l'aide renvoie à « contactez le support » sans canal.
+
+**Messages**
+- **M1.** Cycles et types : aucun message de succès (seule la case se grise) ; un seul message d'échec pour tout
+  le groupe (`ErreurCycle`, `ErreurTypeEnseignement`), non rattaché à l'option, et `AppelApiEchoueException.Message`
+  est affiché tel quel.
+- **M2.** Le message de succès de l'identité reste affiché après une nouvelle saisie (obsolète) jusqu'au prochain
+  enregistrement.
+- **M3.** Succès et échec sont rendus en texte `xs` sur la même ligne que le bouton, avec retour à la ligne : serré.
+- **M4.** Aucun message propre au mode hors-ligne (« enregistré sur ce poste, en attente d'envoi »).
+
+**Mise en page et ergonomie**
+- **U1.** Une seule carte longue mélange 4 sujets (identité, contact, signature, structure pédagogique) et un seul
+  bouton « Enregistrer », alors que deux blocs (cycles, types) n'obéissent pas à ce bouton (effet immédiat) :
+  **deux sémantiques de sauvegarde dans le même formulaire**, ce qui induit en erreur.
+- **U2.** Ordre de lecture incohérent : logo, **numéro d'agrément avant le nom**, nom, secteur, ville…
+- **U3.** Des cases à cocher pour des choix irréversibles (une case suggère un état réversible) ; l'état verrouillé
+  est une case grisée, sans cadenas ni date.
+- **U4.** Aide placée avec une marge négative (`Margin="0,-8,0,8"`, l.276) : texte collé au titre.
+- **U5.** Boutons et textes très rapprochés (Choisir/Retirer le logo + 3 textes `xs` empilés sous l'aperçu).
+- **U6.** « Enregistrer » en bas à gauche de la carte, suivi des messages : bouton mal placé (l'action principale
+  doit rester visible, en bas à droite) et éloigné des champs.
+- **U7.** `ParametresView.axaml` : 1 813 lignes / 130 Ko pour les 5 onglets (maintenabilité, temps de chargement).
+- **R1.** Responsive : colonne de navigation fixe de 220 px sans repli ; `form-grid` se replie à une colonne mais
+  pas la navigation ; aucun schéma liste → détail pour petit écran (des hôtes Android/iOS existent).
+- **A1.** Accessibilité : 0 `AutomationProperties` dans la vue, erreurs non annoncées aux lecteurs d'écran.
+
+### Verdict sur la proposition initiale
+
+- **Confirmation avant irréversible : oui, conservée.** C'est la bonne intuition.
+- **Mot de passe à chaque entrée dans le sous-onglet : non, déplacé.** Il sur-protège tout ce qui est réversible
+  (nom, ville, logo…), crée de la fatigue de mot de passe (les gens finissent par saisir sans réfléchir) et
+  protège au **mauvais moment** : l'entrée, pas le point de non-retour. Règle retenue : la friction est
+  proportionnelle au risque et placée **au moment de l'action irréversible** (ré-authentification au point de
+  non-retour, « step-up »).
+- **Sous-onglets en modales : non.** Les modales sont réservées aux actions ponctuelles (confirmation, saisie
+  courte). Une section de réglages en modale perd le contexte, se comporte mal sur petit écran, n'offre ni
+  retour ni lien profond, et `ServiceModal` n'autorise qu'**une seule modale à la fois** (piège déjà rencontré au §89 :
+  un mot de passe ne peut donc pas être une seconde modale par-dessus la première). Les sections restent des
+  pages ; seule la décision irréversible passe par une modale.
+
+### Recommandation (décisions de l'équipe)
+
+1. **Trois cartes thématiques** dans l'onglet Identité au lieu d'une carte unique :
+   (a) *Informations générales* — logo, nom, secteur (lecture seule), ville, région, téléphone, email ;
+   (b) *Documents officiels* — signataire, fonction ; (c) *Décisions définitives* (visuel distinct, ambre, cadenas)
+   — **numéro d'agrément, cycles, types d'enseignement**. Règle : tout ce qui est définitif vit dans une seule
+   carte, avec le même rituel. L'ordre de lecture devient : nom avant agrément.
+2. **Sauvegarde** : barre d'action collante en bas (« Modifications non enregistrées · Annuler · Enregistrer »),
+   Enregistrer désactivé tant que rien n'a changé, alerte en quittant avec des modifications en attente. La
+   barre ne concerne que les cartes (a) et (b).
+3. **Décisions définitives** : plus de cases à cocher. Chaque ligne affiche son état (« Non activé » ou
+   « Activé le … 🔒 ») et un bouton « Activer… ». Un **assistant en une seule modale, en 3 étapes** :
+   *Choix* (sélection groupée des cycles/types/agrément à définir, utile à la première configuration d'une
+   école) → *Récapitulatif* (liste exacte de ce qui sera activé + conséquences concrètes en toutes lettres) →
+   *Confirmation* (mot de passe de l'administrateur connecté, œil d'affichage, case « J'ai compris que cette
+   action est définitive »). Bouton final désactivé tant que les deux ne sont pas remplis ; focus initial sur
+   « Annuler », Échap annule. Résultat **par option** (« Collège : activé · Lycée : échec — motif »). Le mot de
+   passe est demandé dans la **même modale**, pas dans une seconde.
+4. **Droits** : lecture seule + explication (« Réservé à l'administrateur ») pour tout autre rôle ; les
+   décisions définitives sont réservées à l'Administrateur ; l'identité réversible suit `etablissement.modifier`.
+   Contrôle ajouté dans l'interface **et** dans les services locaux (pas seulement côté serveur).
+5. **Ré-authentification hors ligne** : vérification du mot de passe de l'utilisateur connecté contre la copie
+   locale du hash (`LocalUtilisateurRepository` + `LocalPasswordHasher`, déjà utilisés par `ServiceAuthLocale`),
+   donc fonctionnelle sans internet ; 3 essais puis blocage de 5 minutes ; mot de passe jamais journalisé, effacé
+   de la mémoire après usage. **Limite assumée** : c'est une protection du poste, le serveur ne peut pas
+   re-vérifier ce mot de passe pour une action faite hors ligne puis synchronisée ; le serveur garde donc ses
+   contrôles de permission, et la défense de fond reste l'irréversibilité inscrite dans le domaine.
+6. **Traçabilité** : chaque décision définitive écrit une entrée de journal d'audit (qui, quand, quoi) dans la
+   même transaction que l'activation (donc synchronisée), et l'interface affiche « Activé le … par … ».
+7. **Corrections de bugs associées** : conserver et afficher la région (F1) ; le logo n'envoie que le logo, jamais
+   les autres champs (F2) ; échec de chargement → formulaire verrouillé + bouton « Réessayer » + indicateur de
+   chargement (F3, F7) ; logo vérifié sur son **contenu** (signature PNG/JPEG/WEBP), dimensions maximales,
+   redimensionnement et aperçu avant enregistrement (F4) ; sous-titre dynamique avec le vrai nom (F8) ; messages
+   effacés à la première nouvelle saisie (M2).
+8. **Messages — un catalogue par option**, toujours « ce qui s'est passé + ce que l'on peut faire », jamais de
+   détail technique : succès propre (« Le cycle « Collège » est maintenant actif. »), échec propre (« Le cycle
+   « Collège » n'a pas pu être activé. Rien n'a été modifié. Réessayez ou contactez le support. »), mot de passe
+   incorrect (« Mot de passe incorrect. Il vous reste 2 essais. »), trop d'essais, droits insuffisants, fichier de
+   logo trop lourd/invalide, enregistré hors ligne (« Enregistré sur ce poste, il sera envoyé au serveur à la
+   prochaine synchronisation. »), échec de chargement.
+9. **Espacement** : échelle fixe (cartes `Space6`, champs `Space4`, étiquette/aide `Space1`, boutons groupés
+   `Space3`), fin des marges négatives, aide sous le champ, messages dans une bannière sous le titre de carte
+   ou en notification, jamais sur la ligne d'un bouton.
+10. **Responsive** : au-dessous d'environ 720 px, la navigation latérale devient un schéma liste → détail avec
+    bouton « Retour » ; la modale d'activation passe en plein écran ; cibles tactiles ≥ 44 px.
+11. **Accessibilité** : noms d'automation sur chaque contrôle, erreurs annoncées, état (verrouillé/activé)
+    porté par une icône et un texte, jamais par la couleur seule.
+12. **Technique** : scinder `ParametresGeneralViewModel` (534 lignes) en `ParametresIdentiteViewModel` et un
+    `ParametresStructureViewModel` ; une `UserControl` par onglet au lieu des 1 813 lignes de
+    `ParametresView.axaml` ; un service `IServiceReverificationMotDePasse` ; un helper de permissions côté
+    client ; tests ViewModel pour chaque flux (dont région conservée, verrouillage des essais, droits refusés) et
+    un test d'interface sur l'enchaînement de la modale.
+
+**Ordre proposé** : *Phase 1 — sécurité et pertes de données* (S1, S2, S3, F1, F2, F3 : droits, assistant
+d'activation avec ré-authentification, confirmation de l'agrément, correctif région/logo, échec de chargement) ;
+*Phase 2 — réorganisation de l'onglet Identité* (cartes, barre collante, messages, espacement, validation vivante,
+traçabilité) ; *Phase 3 — le reste de Paramètres* (découpage en vues, navigation responsive, accessibilité).
+
+**Hors périmètre de cet audit** : les autres onglets (Académique, Frais de scolarité, Compte et sécurité,
+Apparence) n'ont été parcourus que pour leur structure et leurs titres ; leur audit propre reste à faire.
+
+## 94. Incidents et livrables de la session du 2026-10-14
+
+**Livrable — guide d'architecture.** `GUIDE-ARCHITECTURE.pdf` (racine, 14 pages) : explication, pour tout
+public, de la communication entre les couches (poste, serveur, code partagé, synchronisation, licence,
+dashboard). Généré par un script de la session (non versionné) ; à régénérer si l'architecture évolue.
+
+**Incident 1 — plantage à la connexion quand l'API hébergée est indisponible.** Symptôme :
+`JsonException: '<' is an invalid start of a value`, application arrêtée, au clic sur « Se connecter » après une
+remise à zéro de la base locale. Diagnostic (vérifié) : l'API Render a répondu **HTTP 502 avec une page HTML**
+(`x-render-routing: no-deploy`, serveur momentanément sans déploiement actif) ; `ServiceAuthentification.cs:56`
+lit alors le corps de l'échec comme du JSON (`ReadFromJsonAsync<ReponseErreur>`) sans protection, d'où une
+exception non interceptée ; `ServiceApiBase.LireMessageErreurAsync` gère déjà ce cas mais n'est pas utilisé ici.
+Le serveur répondait de nouveau à 20 h 39 (405 sur `GET /api/auth/login`). **Statut : cause serveur passagère ;
+bug client CORRIGÉ le 2026-10-15 (voir §95)** : toute réponse non JSON ou 5xx est traitée comme « serveur
+momentanément indisponible », avec un message clair et un test.
+
+**Incident 2 — remise à zéro de la base locale pour une nouvelle école.** Les commandes reçues de Sidikou
+contenaient ses chemins (`/home/sidikou/…`). Vérifié avant d'agir : l'application tournait et la base
+(46 Mo) avait été écrite 28 minutes plus tôt. Une copie de secours a été faite par l'utilisateur
+(`~/geniesoft-sauvegarde-2026-10-14/`, base + session + identité du poste). Les erreurs « Aucun fichier » vues
+ensuite venaient d'une **seconde exécution** du bloc, sans conséquence. Point de vigilance : supprimer la base
+**sous une application ouverte** la laisse avec un fichier disparu (la vérification de migration étant mémorisée
+par processus depuis le §81) → toujours fermer puis relancer. Un script réutilisable
+(`~/reinitialiser-geniesoft.sh`, hors dépôt) a été fourni : refuse de s'exécuter si l'application tourne, copie de
+secours horodatée à la seconde, suppression de `geniesoft-local.db*`, `session-persistante.dat`, `appareil-id.txt`,
+vérification. **Ne jamais supprimer** `cle-base-locale.dat`, `cles-protection/`, `cles-session/` (clés de chiffrement :
+les sauvegardes deviendraient illisibles). Après un changement d'école, vérifier `EtablissementId` dans
+`client.settings.json` : tous les services locaux filtrent sur cette valeur. Le script n'a pas été créé par
+l'assistant (commande fournie à l'utilisateur).
+
+## 95. Implémentation du §93 — onglet Identité : décisions définitives protégées, formulaire refondu, correctif de connexion (2026-10-14/15)
+
+**Demande** : « oui je valide, implémente ça » — la recommandation du §93, dans l'ordre proposé (Phase 1 sécurité et pertes
+de données, Phase 2 refonte de l'onglet, Phase 3 le reste de Paramètres), plus le correctif du plantage de connexion
+resté en attente au §94 (incident 1), les deux ayant été listés ensemble dans la même demande de validation.
+
+**Statut** : Phases 1 et 2 **implémentées et testées** ; Phase 3 **partielle** (voir « Ce qui reste »). Rien n'est commité ni
+poussé : la demande ne portait que sur l'implémentation.
+
+### Construit
+
+**Phase 1 — sécurité et pertes de données**
+- **S1 (activation sans garde-fou).** Les 6 cases à cocher disparaissent. Chaque décision (cycles, types, numéro d'agrément)
+  est une ligne avec son état (cadenas + « Activé le … ») et un bouton « Activer… » / « Définir… » qui ouvre
+  `ActivationDefinitiveViewModel` / `ActivationDefinitiveView` : **une seule modale en 4 étapes** (Choix → Récapitulatif →
+  Confirmation par mot de passe + case « j'ai compris » → Résultat option par option). Rien ne se produit au clic.
+  L'échec d'une option n'empêche pas les autres ; chaque option a son message de succès ou d'échec propre.
+- **S2 (aucun contrôle de droits côté poste).** `CodesPermission`, `SessionUtilisateur.APermission`, `GardeDroits`
+  (`Autorise` pour l'interface, `Exiger` pour les services). Appliqué dans `ServiceEtablissementsCyclesActifsLocal`,
+  `ServiceEtablissementTypesEnseignementLocal` et `ServiceEtablissementLocal.ModifierIdentiteAsync` : refus avec un message
+  clair (« Seul un administrateur peut… »). L'interface passe en lecture seule avec un bandeau explicatif. Le garde ne
+  s'applique que si une session est ouverte (l'écran n'est jamais atteint sans connexion ; les appels hors session —
+  amorçage, tests — ne doivent pas être bloqués).
+- **S3 (numéro d'agrément irréversible sans avertissement).** Il se définit désormais par l'assistant, avec **double saisie**
+  (la seconde saisie porte l'erreur « les deux saisies ne sont pas identiques »), récapitulatif et mot de passe. La règle du
+  domaine (`Etablissement.ModifierIdentite`) est inchangée : c'est elle, pas l'interface, qui garantit le verrou.
+- **S4 (aucune trace).** `JournalAuditDecisions` ajoute au contexte l'entrée de journal d'audit (nouvelles constantes
+  `ModulesAudit.Etablissement`, `ActionsAudit.ActivationCycle` / `ActivationTypeEnseignement` / `DefinitionNumeroAgrement`)
+  **dans la même sauvegarde — donc la même transaction — que la décision** ; synchronisée comme toute entité
+  (`JournalAudit` figure dans `EntitesSynchronisables`, traité génériquement par `PousserChangementsHandler`).
+- **Ré-authentification hors ligne.** `IServiceReverificationMotDePasse` / `ServiceReverificationMotDePasse` : vérifie le
+  mot de passe de l'utilisateur connecté contre la copie locale du hash (`LocalPasswordHasher`), sans réseau. Cas
+  « vérification impossible » (aucune session, utilisateur pas encore synchronisé, compte désactivé) distingué d'un mot de
+  passe faux et jamais décompté comme un essai. `PolitiqueVerrouillageCompte` (5 essais, 15 min) est désormais
+  **partagée avec `ServiceAuthLocale`** : une seule définition pour deux chemins qui devinent le même mot de passe.
+- **F1 (région effacée).** La région est chargée, éditable (nouveau champ) et renvoyée à chaque enregistrement.
+- **F2 (le logo enregistrait en cachette les autres champs).** Choisir ou retirer un logo ne fait plus que le **mettre en
+  attente** (aperçu immédiat) ; il est enregistré avec le formulaire, après validation de l'ensemble.
+- **F3 (formulaire vide et modifiable après un échec de chargement).** Le formulaire est **verrouillé** avec le message
+  d'échec, une explication et un bouton « Réessayer » ; « Enregistrer » est impossible tant que le chargement n'a pas réussi.
+
+**Phase 2 — refonte de l'onglet Identité**
+- Trois cartes : « Informations générales » (logo, nom avant tout le reste, secteur en lecture seule, ville, région,
+  téléphone, email), « Documents officiels » (signataire, fonction), « Décisions définitives » (cadre ambre, cadenas).
+  Extraites en deux vues (`ParametresIdentiteView`, `ParametresDecisionsView`) ; `ParametresGeneralViewModel` ne garde que
+  l'identité, `ParametresStructureViewModel` porte les décisions.
+- **Une seule logique de sauvegarde** pour les deux premières cartes : barre d'enregistrement **collée en bas**
+  (« Vous avez des modifications non enregistrées » · Annuler les modifications · Enregistrer ; après un succès elle affiche
+  la confirmation jusqu'à la saisie suivante ; en cas d'échec, le message et les boutons pour réessayer). « Enregistrer »
+  n'est actif que s'il y a quelque chose à enregistrer.
+- Validation **vivante**, champ par champ (messages propres, `MaxLength` sur chaque champ aux limites du domaine).
+- **Garde de sortie** : `IChangementsNonEnregistres` (implémenté par `ParametresViewModel`) + `GardeChangementsNonEnregistres`
+  (appelé par `MainViewModel.NaviguerAsync`) : quitter l'écran avec des modifications en attente demande confirmation
+  (« Quitter sans enregistrer ? » — bouton destructif, Entrée ne confirme jamais). Sans modification en attente, la
+  navigation reste synchrone (les tests existants ne sont pas touchés).
+- Messages : succès et échec propres à chaque action, sans détail technique (`TraducteurErreurs` + messages fixes) ; le
+  message de succès disparaît à la première nouvelle saisie ; message d'échec d'enregistrement qui précise que les saisies
+  sont conservées.
+- **Logo** : `PreparateurLogo` (projet Client, dépendance de plateforme) décode réellement l'image, la ramène à 512 px au
+  plus (proportions conservées), vérifie qu'elle est **complète** (fin de fichier PNG/JPEG, taille WEBP) ; le ViewModel
+  vérifie en plus le type d'après les **octets** (jamais le nom). Fichier de plus de 25 Mo jamais lu en mémoire.
+- Sous-titre de la page : le **vrai nom** enregistré (il était codé en dur « Complexe Scolaire Le Sahel »).
+- Espacement : fin des marges négatives, aide sous le champ, `Spacing` des jetons du design, messages jamais sur la ligne
+  d'un bouton, listes (récapitulatif, résultat) aérées.
+
+**Phase 3 (partielle)**
+- Navigation latérale de 220 px → barre horizontale défilante sous 760 px de large (`ParametresViewModel.EstCompact`, posé par
+  le code-behind d'après la largeur réelle) ; barre d'enregistrement qui empile ses boutons sous le texte en mode compact ;
+  modale en largeur maximale (`MaxWidth`, jamais une largeur fixe) avec corps défilant.
+- `AutomationProperties.Name` sur les contrôles des trois nouvelles vues.
+- `ParametresView.axaml` : 1 814 → ~1 650 lignes (l'onglet Identité en est sorti).
+
+**Correctif de connexion (§94, incident 1)** — `ServiceAuthentification` : erreur 5xx (page HTML d'un hébergeur) → `ConnexionReseauIndisponibleException`
+avec « Le serveur est momentanément indisponible… » (le repli local reste possible) ; corps d'erreur ni JSON ni vide → message
+générique au lieu d'une exception non interceptée ; 429 → « Trop de tentatives… » ; délai dépassé (`TaskCanceledException` hors
+annulation demandée) → « Le serveur met trop de temps à répondre… » ; « succès » dont le corps n'est pas du JSON → serveur indisponible.
+La suspension d'établissement de Sidikou (403 « Établissement suspendu… ») est conservée et testée.
+
+### Écarts assumés par rapport au §93
+1. **Verrouillage : 5 essais / 15 min, compteur persistant du compte — au lieu de « 3 essais / 5 min en mémoire »** du §93.
+   Raison : un compteur en mémoire repart à zéro au redémarrage, et « Rester connecté » restaure la session sans mot de
+   passe : quelqu'un devant un poste d'administrateur resté ouvert aurait pu relancer l'application pour obtenir des essais à
+   l'infini. Le compteur du compte (`Utilisateur.TentativesEchec`, SQLite, synchronisé) n'est pas contournable ainsi, et la
+   politique est celle déjà annoncée à la connexion. Conséquence : des échecs en confirmation comptent aussi contre la connexion.
+2. **Focus initial sur « Annuler » : non fait.** Le curseur est placé dans le champ du mot de passe à l'arrivée sur l'étape de
+   confirmation ; Échap annule ; Entrée valide l'action principale de l'étape, qui reste inactive tant que mot de passe et case
+   de compréhension manquent.
+3. **Compteur de caractères : remplacé** par `MaxLength` sur chaque champ + validation vivante.
+4. **« Activé le … par … »** : la date est affichée ; l'auteur est enregistré dans le journal d'audit mais n'est pas (encore)
+   affiché sur la carte.
+5. **Messages hors ligne** : un seul libellé toujours vrai (« …seront synchronisées avec le serveur automatiquement »), au lieu de
+   deux variantes selon la connectivité — le poste écrit toujours en local d'abord, la distinction n'a pas de sens fiable côté écran.
+
+### Erreurs et pièges rencontrés (sans exception)
+- **AVLN2000 à la compilation** : l'onglet Académique liait `General.TypeProfessionnelActif` (propriété déplacée). Corrigé :
+  `ParametresStructureViewModel.TypeProfessionnelActif`, liaison repointée. À savoir pour toute future extraction de ViewModel.
+- **CS8115** : `x ??= throw …` n'est pas autorisé (l'expression `throw` n'existe que du côté droit d'un `??`).
+- **Tests de services — clés étrangères** : le modèle local impose Établissement et Utilisateur existants (`JournalAudit` référence
+  les deux) ; des identifiants tirés au hasard auraient échoué. Les tests créent de vraies lignes.
+- **Tests d'interface** : (a) l'état d'un bouton lié à une commande se lit sur `IsEffectivelyEnabled`, pas `IsEnabled` ; (b) un
+  `Measure()` manuel est ignoré tant que la fenêtre se croit à jour — `UpdateLayout()` exécute les invalidations ; (c) un contrôle
+  `IsVisible=false` n'est jamais mesuré : son gabarit (`ScrollViewer`, `Field`, `ItemsControl`) n'existe pas encore, il est donc
+  absent de l'arbre visuel tant qu'il n'est pas devenu visible ET mesuré ; (d) plusieurs onglets ont un bouton « Enregistrer » :
+  sélectionner par **commande**, pas par texte.
+- **Défauts visuels trouvés par captures d'écran réelles** (rendu Skia headless, 11 scènes, retirées ensuite) et corrigés :
+  récapitulatif et résultat sans espacement entre les lignes ; erreur de ressaisie affichée sous le premier champ au lieu du
+  second ; texte d'aide du logo qui débordait sur mobile (`StackPanel` horizontal = largeur infinie : utiliser une `Grid`
+  avec colonne `*`) ; texte de la barre d'enregistrement passant sous ses boutons ; et **`DockPanel.Dock` posé en attribut
+  l'emporte sur tout `Style`** (une valeur locale gagne toujours) : la version compacte ne s'appliquait pas tant que
+  l'attribut n'était pas déplacé dans un style.
+- **Trouvaille réelle** : le décodeur d'image (Skia) **accepte un PNG tronqué** (il décode ce qu'il peut) — un fichier abîmé
+  aurait été enregistré comme logo. D'où la vérification de complétude avant décodage.
+- `Bitmap.Save(Stream, int?)` est obsolète dans Avalonia 12.1.2 : `PngBitmapEncoderOptions.Default`.
+- **Deux vérifications lancées en parallèle** (un lancement en arrière-plan imbriqué ne s'était pas arrêté) se sont gênées sur
+  les mêmes fichiers (« being used by another process ») : une seule vérification à la fois sur ce poste. Les builds durent 2 à
+  9 minutes ici (disque et processeur chargés, serveur de langage VS Code actif en parallèle).
+
+### Vérifications
+- **Compilation** de `GenieSoft.slnx` (Api, Application, Domain, Infrastructure, Client, Client.Desktop…) : réussie, 0 erreur.
+  Avertissements : aucun nouveau (un avertissement d'API obsolète et une règle xUnit2012 introduits par ce travail ont été corrigés ;
+  ceux qui restent sont préexistants, dont NU1510 sur `Microsoft.Win32.Registry`).
+- **`GenieSoft.Client.Tests` complet : 1 073 réussis, 1 ignoré, 1 échec** — `GalerieTokensTests.LaGalerieMontreChaqueDimensionDeDimensionsAxaml`,
+  préexistant et sans rapport (§70), contre 909 réussis avant ce travail. Les tests ajoutés ou réécrits :
+  `ParametresGeneralViewModelTests` (réécrit, 26 méthodes), `ParametresStructureViewModelTests` (21), `ActivationDefinitiveViewModelTests` (38),
+  `ServiceReverificationMotDePasseTests` (12, sur une vraie base SQLite jetable), `ServicesDecisionsDefinitivesTests` (14, sur la base locale de
+  test : droits, trace d'audit, verrou du domaine), `ServiceAuthentificationTests` (11, contre un vrai serveur HTTP local),
+  `PreparateurLogoTests` (10, avec de vraies images décodées par Skia), `ParametresIdentiteVuesTests` (15) et 8 tests ajoutés à
+  `ParametresViewModelTests`. Les `[Theory]` multiplient ces nombres à l'exécution.
+- **Tests d'interface réels** : les vues `ParametresView`, `ParametresIdentiteView`, `ParametresDecisionsView` et `ActivationDefinitiveView`
+  sont RÉALISÉES dans une fenêtre sans affichage ; on vérifie les textes affichés, la visibilité (barre, bandeaux, navigation compacte), les
+  liaisons de chaque bouton à la bonne instance de commande, le parcours complet de l'assistant et Échap.
+- **Contrôle visuel** : 11 captures d'écran réelles (grand écran, 560 px, assistant à chaque étape, lecture seule, échec de chargement) examinées
+  une à une ; elles ont révélé quatre défauts de mise en page corrigés (voir plus haut).
+- `Domain.Tests` 692/692 et `Application.Tests` 461/461 (+6 et +7 par rapport au §92 : tests de suspension d'établissement de Sidikou, récupérés par
+  l'avance rapide du début de session ; ce travail n'ajoute au Domain que des constantes d'audit).
+- **Non relancés** : `Client.Data.Tests`, `Infrastructure.Tests`, `Api.Tests`, `Persistence.Commun.Tests` — le backend et `Client.Data` ne sont pas
+  touchés par ce travail.
+
+### Ce qui reste (état réel)
+- **Autres onglets de Paramètres** (Académique, Frais de scolarité, Compte et sécurité, Apparence) : ni audités ni restructurés ;
+  ils restent dans `ParametresView.axaml` (~1 650 lignes). Même chose pour `AutomationProperties` (absents hors Identité) et la
+  vérification des cibles tactiles ≥ 44 px (non mesurées sur les nouvelles vues).
+- Aucun lecteur d'écran réel n'a été utilisé : les erreurs ne sont pas annoncées comme « régions vives ».
+- Garde de sortie : testé au niveau de `GardeChangementsNonEnregistres` ; **le chemin complet `MainViewModel` → modale réelle n'a
+  pas de test automatisé** (aucun test ne construit `MainViewModel`, qui exige le conteneur d'injection complet).
+- Délai d'attente dépassé à la connexion : implémenté, **non testé automatiquement** (le délai de `HttpClient` — 100 s — n'est pas
+  configurable depuis un test).
+- Un identifiant inconnu de ce poste avec le serveur injoignable donne toujours « Identifiants invalides. » (le repli local ne
+  distingue volontairement pas « inconnu » de « faux mot de passe »). Message trompeur à améliorer séparément.
+- **Non vérifié à la main sur l'application réelle** (aucun affichage utilisable ici) : à confirmer en l'ouvrant — activation d'un
+  cycle avec le vrai mot de passe, barre d'enregistrement, mise en page étroite.

@@ -33,6 +33,18 @@ internal sealed record ReponseErreur(string Erreur);
 /// <summary>Appelle l'endpoint d'authentification de l'Api GénieSoft et ouvre la session utilisateur.</summary>
 public sealed class ServiceAuthentification : ServiceApiBase, IServiceAuthentification
 {
+    /// <summary>Le serveur répond mais ne sait pas servir la connexion : page d'erreur HTML d'un hébergeur qui redémarre
+    /// ou se réveille (502/503), serveur en panne (5xx), ou réponse qui n'est pas du JSON. Ce n'est pas un refus
+    /// d'identifiants : la cause est côté serveur, et l'utilisateur doit le savoir.</summary>
+    public const string MessageServeurIndisponible =
+        "Le serveur est momentanément indisponible. Patientez une ou deux minutes puis réessayez ; si le problème persiste, contactez le support.";
+
+    public const string MessageServeurTropLent =
+        "Le serveur met trop de temps à répondre. Patientez une minute puis réessayez ; si le problème persiste, contactez le support.";
+
+    public const string MessageTropDeTentatives =
+        "Trop de tentatives de connexion en peu de temps. Patientez un instant avant de réessayer.";
+
     /// <summary>
     /// Authentifie l'utilisateur auprès de l'établissement de ce poste et
     /// ouvre <see cref="SessionUtilisateur"/> en cas de succès.
@@ -54,11 +66,28 @@ public sealed class ServiceAuthentification : ServiceApiBase, IServiceAuthentifi
         {
             throw new ConnexionReseauIndisponibleException("Impossible de joindre le serveur. Vérifiez votre connexion.");
         }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // Délai d'attente de HttpClient dépassé (et non annulation demandée par l'appelant) : serveur très lent, par
+            // exemple un hébergeur gratuit qui se réveille. Auparavant non intercepté : l'application s'arrêtait.
+            throw new ConnexionReseauIndisponibleException(MessageServeurTropLent);
+        }
 
         if (!reponse.IsSuccessStatusCode)
         {
-            var erreur = await reponse.Content.ReadFromJsonAsync<ReponseErreur>(cancellationToken: ct);
-            var message = erreur?.Erreur ?? "Connexion refusée par le serveur.";
+            // Une erreur 5xx vient du serveur ou de l'hébergeur (souvent une page HTML), jamais d'un refus d'identifiants :
+            // même traitement qu'un serveur injoignable — le repli local reste possible, et le message dit la vraie cause.
+            if ((int)reponse.StatusCode >= 500)
+            {
+                throw new ConnexionReseauIndisponibleException(MessageServeurIndisponible);
+            }
+
+            if (reponse.StatusCode == (System.Net.HttpStatusCode)429)
+            {
+                throw new ConnexionEchoueeException(MessageTropDeTentatives);
+            }
+
+            var message = await LireMessageErreurJsonAsync(reponse, ct) ?? "Connexion refusée par le serveur.";
             if (reponse.StatusCode == System.Net.HttpStatusCode.Forbidden
                 && message.StartsWith("Établissement suspendu", StringComparison.Ordinal))
             {
@@ -67,8 +96,21 @@ public sealed class ServiceAuthentification : ServiceApiBase, IServiceAuthentifi
             throw new ConnexionEchoueeException(message);
         }
 
-        var resultat = await reponse.Content.ReadFromJsonAsync<ReponseConnexion>(cancellationToken: ct)
-            ?? throw new ConnexionEchoueeException("Réponse du serveur invalide.");
+        ReponseConnexion? resultat;
+        try
+        {
+            resultat = await reponse.Content.ReadFromJsonAsync<ReponseConnexion>(cancellationToken: ct);
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException)
+        {
+            // « Succès » dont le corps n'est pas du JSON (portail captif, proxy intermédiaire…) : ce n'est pas notre API.
+            throw new ConnexionReseauIndisponibleException(MessageServeurIndisponible);
+        }
+
+        if (resultat is null)
+        {
+            throw new ConnexionEchoueeException("Réponse du serveur invalide.");
+        }
 
         SessionUtilisateur.Ouvrir(resultat.Token, resultat.UtilisateurId, resultat.NomComplet, resultat.Permissions, resultat.DoitChangerMotDePasse, resultat.RoleNom);
 
@@ -87,6 +129,22 @@ public sealed class ServiceAuthentification : ServiceApiBase, IServiceAuthentifi
         }
         catch (Exception) when (ct.IsCancellationRequested is false)
         {
+        }
+    }
+
+    /// <summary>Lit le message d'une réponse d'erreur de l'Api. Renvoie null si le corps est vide ou n'est pas du JSON (un
+    /// 401/403 émis par le pipeline d'authentification, ou une page d'erreur d'hébergeur) : tenter de le désérialiser levait
+    /// une exception non interceptée qui arrêtait l'application, au lieu d'un message.</summary>
+    private static async Task<string?> LireMessageErreurJsonAsync(HttpResponseMessage reponse, CancellationToken ct)
+    {
+        try
+        {
+            var erreur = await reponse.Content.ReadFromJsonAsync<ReponseErreur>(cancellationToken: ct);
+            return string.IsNullOrWhiteSpace(erreur?.Erreur) ? null : erreur.Erreur;
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException)
+        {
+            return null;
         }
     }
 }

@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 
@@ -29,6 +30,9 @@ public sealed class ServiceEtablissementsCyclesActifsLocal : IEtablissementCycle
     /// établissement+cycle, cf. IEtablissementCycleActifRepository.ObtenirParCycleAsync).</summary>
     public async Task<Guid> ActiverCycleAsync(ActiverCycleApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.EtablissementCycleCreer,
+            "Seul un administrateur peut activer un cycle. Demandez-lui de le faire.");
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalEtablissementCycleActifRepository(contexte);
         var cycle = (Cycle)requete.Cycle;
@@ -40,6 +44,7 @@ public sealed class ServiceEtablissementsCyclesActifsLocal : IEtablissementCycle
         var cycleActif = new EtablissementCycleActif(ConfigurationClient.Actuelle.EtablissementId, cycle, DateTime.UtcNow);
 
         repository.Ajouter(cycleActif);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.ActivationCycle, nameof(EtablissementCycleActif), cycleActif.Id, $"Cycle={cycle}");
         await contexte.SaveChangesAsync(ct);
 
         return cycleActif.Id;

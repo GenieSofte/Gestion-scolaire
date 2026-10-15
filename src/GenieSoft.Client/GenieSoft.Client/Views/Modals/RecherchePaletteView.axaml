@@ -1,0 +1,158 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.Modals.RecherchePaletteView"
+             x:DataType="vm:RecherchePaletteViewModel">
+  <UserControl.Resources>
+    <conv:RessourceEnGeometrie x:Key="RessourceEnGeometrie" />
+    <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+
+    <!-- Même gabarit pour les 4 catégories (écrans/élèves/enseignants/classes) : icône + titre +
+         sous-titre, Classes="dropdown-item" (Resources/Controls/DropdownStyles.axaml) plutôt qu'un
+         Button nu redessiné ici — pleine largeur, survol, curseur main déjà fournis, exactement le
+         même composant que les menus "…" de ligne ailleurs dans l'application. -->
+    <DataTemplate x:Key="ModeleResultat" x:DataType="vm:ResultatRecherche">
+      <Button Classes="dropdown-item"
+              Command="{Binding ((vm:RecherchePaletteViewModel)DataContext).SelectionnerCommand, ElementName=RacineRecherche}"
+              CommandParameter="{Binding}">
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}">
+          <controls:Icon Data="{Binding IconeCle, Converter={StaticResource RessourceEnGeometrie}}"
+                          Size="{DynamicResource IconSm}" VerticalAlignment="Center" />
+          <StackPanel VerticalAlignment="Center" Spacing="{DynamicResource Space1}">
+            <TextBlock Text="{Binding Titre}" Classes="body" />
+            <TextBlock Text="{Binding SousTitre}" Classes="xs muted" />
+          </StackPanel>
+        </StackPanel>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <!-- Palette de recherche globale (RAPPORT.md §91). Ancrée en haut de l'écran (VerticalAlignment=
+       Top + marge, pas centrée) : convention des palettes de commandes modernes (VSCode, Linear,
+       Notion — Ctrl/Cmd+K) que le raccourci déjà affiché sur le bouton déclencheur (⌘K,
+       Resources/Controls/AppShell.axaml) annonçait sans jamais le tenir. ModalWLg (640) plutôt que
+       ModalW (480, réservé aux boîtes de dialogue à message court) : des lignes de résultat avec
+       icône + titre + sous-titre ont besoin de plus de largeur. -->
+  <Border x:Name="RacineRecherche"
+          Background="{DynamicResource SurfaceRaisedBrush}"
+          CornerRadius="{DynamicResource RadiusFloat}"
+          BoxShadow="{DynamicResource ShadowModal}"
+          Width="{DynamicResource ModalWLg}"
+          MaxHeight="520"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Top"
+          Margin="0,64,0,0">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+      <!-- Deux boutons invisibles plutôt qu'une gestion de KeyDown en code-behind : IsDefault/
+           IsCancel sont une capacité réelle d'Avalonia.Controls.Button déjà éprouvée par
+           ConfirmationView (Échap) dans ce même ModalHost — réutilisée ici pour Entrée (premier
+           résultat) ET Échap (fermer sans naviguer), sans ajouter de mécanisme. Taille nulle +
+           Opacity=0 plutôt que IsVisible="False" : reste présent dans l'arbre visuel (donc dans la
+           portée de routage clavier), simplement invisible et non cliquable à la souris. -->
+      <Button Width="0" Height="0" Opacity="0" IsTabStop="False" IsDefault="True"
+              Command="{Binding ValiderPremierResultatCommand}" />
+      <Button Width="0" Height="0" Opacity="0" IsTabStop="False" IsCancel="True"
+              Command="{Binding AnnulerCommand}" />
+
+      <!-- Champ de recherche. Focus posé par le code-behind au chargement de la vue (Loaded) —
+           contrairement au focus initial d'une modal générique (décliné sur ConfirmationView,
+           host générique trop coûteux pour un gain marginal), cette vue contrôle son propre
+           code-behind : un Focus() direct sur Loaded n'a ni le même coût ni le même risque. -->
+      <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+        <Grid.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                   ConverterParameter="Space5,Space4" />
+        </Grid.Margin>
+        <controls:Icon Grid.Column="0" Data="{DynamicResource IconSearch}" Size="{DynamicResource IconMd}"
+                        VerticalAlignment="Center" Foreground="{DynamicResource InkMutedBrush}" />
+        <TextBox Grid.Column="1" x:Name="ChampRecherche"
+                 Text="{Binding TermeRecherche}"
+                 PlaceholderText="Rechercher un élève, un enseignant, une classe, un écran…"
+                 BorderThickness="0"
+                 Background="Transparent"
+                 FontSize="{DynamicResource TextMd}" />
+        <!-- Bouton de fermeture explicite (signalement utilisateur, RAPPORT.md §91) : Échap ferme
+             déjà réellement (vérifié par un test clavier headless), mais rien ne le montrait — un
+             ✕ visible, même patron que StagesListeView (Classes="ghost icon sm"), donne une sortie
+             évidente à qui ne connaît pas le raccourci. -->
+        <Button Grid.Column="2" Classes="ghost icon sm" VerticalAlignment="Center"
+                Command="{Binding AnnulerCommand}">
+          <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+        </Button>
+      </Grid>
+
+      <Separator Grid.Row="1" Background="{DynamicResource LineBrush}" Height="1" />
+
+      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="{DynamicResource Space1}">
+          <StackPanel.Margin>
+            <Binding RelativeSource="{RelativeSource Self}"
+                     Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                     ConverterParameter="Space3,Space3" />
+          </StackPanel.Margin>
+
+          <TextBlock Text="Recherche en cours…" Classes="muted" IsVisible="{Binding EstEnChargement}" />
+
+          <controls:Banner Classes="danger"
+                            IsVisible="{Binding ErreurChargement, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                            Icon="{DynamicResource IconAlertCircle}"
+                            Text="{Binding ErreurChargement}" />
+
+          <controls:EmptyState IsVisible="{Binding AucunResultat}"
+                                Icon="{DynamicResource IconSearch}"
+                                Title="Aucun résultat"
+                                Text="Aucun élève, enseignant, classe ou écran ne correspond à cette recherche." />
+
+          <!-- État initial (rien saisi encore) : visible seulement si le terme est vide ET que le
+               chargement initial est terminé — ni pendant le chargement (le message ci-dessus
+               suffit), ni une fois qu'une recherche a produit des résultats ou l'état vide
+               ci-dessus. -->
+          <TextBlock Text="Tapez pour rechercher — élèves, enseignants, classes et écrans de l'application."
+                     Classes="muted">
+            <TextBlock.IsVisible>
+              <MultiBinding Converter="{x:Static convBase:BoolConverters.And}">
+                <Binding Path="!EstEnChargement" />
+                <Binding Path="ErreurChargement" Converter="{x:Static convBase:ObjectConverters.IsNull}" />
+                <Binding Path="TermeRecherche" Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+              </MultiBinding>
+            </TextBlock.IsVisible>
+          </TextBlock>
+
+          <StackPanel Spacing="{DynamicResource Space1}" IsVisible="{Binding AResultatsEcrans}">
+            <TextBlock Text="ÉCRANS" Classes="xs muted" FontWeight="{DynamicResource WeightMedium}" />
+            <ItemsControl ItemsSource="{Binding ResultatsEcrans}" ItemTemplate="{StaticResource ModeleResultat}" />
+          </StackPanel>
+
+          <StackPanel Spacing="{DynamicResource Space1}" IsVisible="{Binding AResultatsEleves}">
+            <TextBlock Text="ÉLÈVES" Classes="xs muted" FontWeight="{DynamicResource WeightMedium}" />
+            <ItemsControl ItemsSource="{Binding ResultatsEleves}" ItemTemplate="{StaticResource ModeleResultat}" />
+          </StackPanel>
+
+          <StackPanel Spacing="{DynamicResource Space1}" IsVisible="{Binding AResultatsEnseignants}">
+            <TextBlock Text="ENSEIGNANTS" Classes="xs muted" FontWeight="{DynamicResource WeightMedium}" />
+            <ItemsControl ItemsSource="{Binding ResultatsEnseignants}" ItemTemplate="{StaticResource ModeleResultat}" />
+          </StackPanel>
+
+          <StackPanel Spacing="{DynamicResource Space1}" IsVisible="{Binding AResultatsClasses}">
+            <TextBlock Text="CLASSES" Classes="xs muted" FontWeight="{DynamicResource WeightMedium}" />
+            <ItemsControl ItemsSource="{Binding ResultatsClasses}" ItemTemplate="{StaticResource ModeleResultat}" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <TextBlock Grid.Row="3" Classes="xs muted" HorizontalAlignment="Right">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                   ConverterParameter="Space4,Space2" />
+        </TextBlock.Margin>
+        <Run Text="↵ Ouvrir" /><Run Text="   " /><Run Text="Échap Fermer" />
+      </TextBlock>
+    </Grid>
+  </Border>
+</UserControl>

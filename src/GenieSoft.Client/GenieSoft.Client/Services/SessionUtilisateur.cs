@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace GenieSoft.Client.Services;
 
@@ -31,6 +32,10 @@ public static class SessionUtilisateur
 
     /// <summary>Vrai si un utilisateur est actuellement connecté sur ce poste.</summary>
     public static bool EstConnecte => UtilisateurId is not null;
+
+    /// <summary>Vrai si l'utilisateur connecté possède la permission <paramref name="code"/>
+    /// (ex. <see cref="CodesPermission.EtablissementModifier"/>). Faux si personne n'est connecté.</summary>
+    public static bool APermission(string code) => EstConnecte && Permissions.Contains(code);
 
     /// <summary>Vrai si l'utilisateur connecté doit changer son mot de passe
     /// avant de pouvoir continuer (première connexion, ou réinitialisation

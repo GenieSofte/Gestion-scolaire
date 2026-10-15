@@ -1,0 +1,237 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Modals"
+             xmlns:vmp="using:GenieSoft.Client.ViewModels.Parametres"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:conv="using:GenieSoft.Client.Converters"
+             xmlns:convBase="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="GenieSoft.Client.Views.Modals.ActivationDefinitiveView"
+             x:DataType="vm:ActivationDefinitiveViewModel">
+  <!-- Assistant de décisions définitives (RAPPORT.md §93) : UNE modale en 4 étapes (Choix, Récapitulatif, Confirmation,
+       Résultat) — jamais une modale par-dessus une autre, ServiceModal n'en autorise qu'une à la fois (piège du §89).
+
+       Gabarit repris de ConfirmationView : seule la carte est ici, le fond semi-transparent plein écran est posé par
+       l'overlay de MainView. Largeur : ModalWLg en MAXIMUM (HorizontalAlignment Stretch + MaxWidth) plutôt qu'une largeur
+       fixe, pour ne jamais déborder d'un petit écran. Hauteur : la carte ne dépasse jamais la fenêtre — l'en-tête et
+       les boutons restent fixes, seul le corps défile (ligne * de la grille).
+
+       Boutons : « Annuler » (Échap) et « Terminer » portent IsCancel ; un seul est visible à la fois, et un bouton
+       masqué est ignoré par Avalonia. Entrée valide l'action principale de l'étape (IsDefault). -->
+  <UserControl.Resources>
+    <conv:RessourcesEnEpaisseurHorizontaleVerticale x:Key="RessourcesEnEpaisseurHorizontaleVerticale" />
+    <conv:RessourcesEnPaddingGaucheDroite x:Key="RessourcesEnPaddingGaucheDroite" />
+  </UserControl.Resources>
+
+  <Grid Margin="16">
+    <Border Background="{DynamicResource SurfaceRaisedBrush}"
+            CornerRadius="{DynamicResource RadiusFloat}"
+            BoxShadow="{DynamicResource ShadowModal}"
+            MaxWidth="{DynamicResource ModalWLg}"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Center">
+      <Border.Padding>
+        <Binding RelativeSource="{RelativeSource Self}"
+                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                 ConverterParameter="Space6,Space6" />
+      </Border.Padding>
+
+      <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource Space4}">
+
+        <!-- En-tête : étape + titre -->
+        <StackPanel Grid.Row="0" Spacing="{DynamicResource Space1}">
+          <TextBlock Classes="xs" Text="{Binding TexteEtape}" />
+          <TextBlock Classes="card-title" Text="{Binding TitreEtape}" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- Corps : défile si la fenêtre est trop petite -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <Panel>
+
+            <!-- ===== Étape 1 : Choix ===== -->
+            <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding EstEtapeChoix}">
+              <controls:Banner Classes="warn"
+                               Icon="{DynamicResource IconAlertTriangle}"
+                               Title="Ces décisions sont définitives"
+                               Text="Une fois validées, elles ne pourront plus être modifiées ni annulées, par personne. Prenez le temps de les vérifier." />
+
+              <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding AOptionAgrement}">
+                <TextBlock Text="Numéro d'agrément" FontSize="{DynamicResource TextSm}"
+                           FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" />
+                <CheckBox IsChecked="{Binding OptionAgrement.EstSelectionnee}"
+                          AutomationProperties.Name="Définir le numéro d'agrément">
+                  <TextBlock Classes="small" Text="Définir le numéro d'agrément" TextWrapping="Wrap" />
+                </CheckBox>
+                <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding OptionAgrement.EstSelectionnee}">
+                  <controls:Field Label="Numéro d'agrément" IsRequired="True" Error="{Binding OptionAgrement.ErreurSaisie}">
+                    <TextBox Text="{Binding OptionAgrement.Valeur}" MaxLength="100" PlaceholderText="ex. MEP/A-2019-00214"
+                             AutomationProperties.Name="Numéro d'agrément" />
+                  </controls:Field>
+                  <controls:Field Label="Saisissez-le une seconde fois"
+                                  Error="{Binding OptionAgrement.ErreurConfirmationSaisie}"
+                                  Help="Une faute de frappe ne pourra pas être corrigée : ressaisissez le numéro à l'identique.">
+                    <TextBox Text="{Binding OptionAgrement.ValeurConfirmation}" MaxLength="100"
+                             AutomationProperties.Name="Numéro d'agrément, seconde saisie" />
+                  </controls:Field>
+                </StackPanel>
+              </StackPanel>
+
+              <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding AOptionsCycles}">
+                <TextBlock Text="Cycles proposés" FontSize="{DynamicResource TextSm}"
+                           FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" />
+                <ItemsControl ItemsSource="{Binding OptionsCycles}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vmp:DecisionDefinitive">
+                      <CheckBox IsChecked="{Binding EstSelectionnee}" AutomationProperties.Name="{Binding NomAccessibleAction}">
+                        <TextBlock Classes="small" Text="{Binding Libelle}" TextWrapping="Wrap" />
+                      </CheckBox>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding AOptionsTypes}">
+                <TextBlock Text="Types d'enseignement" FontSize="{DynamicResource TextSm}"
+                           FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkBrush}" />
+                <ItemsControl ItemsSource="{Binding OptionsTypes}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vmp:DecisionDefinitive">
+                      <CheckBox IsChecked="{Binding EstSelectionnee}" AutomationProperties.Name="{Binding NomAccessibleAction}">
+                        <TextBlock Classes="small" Text="{Binding Libelle}" TextWrapping="Wrap" />
+                      </CheckBox>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <TextBlock Classes="xs" TextWrapping="Wrap" Text="Cochez au moins une décision pour continuer."
+                         IsVisible="{Binding AucuneSelection}" />
+            </StackPanel>
+
+            <!-- ===== Étape 2 : Récapitulatif ===== -->
+            <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding EstEtapeRecapitulatif}">
+              <controls:Banner Classes="warn"
+                               Icon="{DynamicResource IconAlertTriangle}"
+                               Title="Vous allez prendre des décisions définitives"
+                               Text="Relisez chacune avant de continuer. Si quelque chose ne convient pas, utilisez « Retour »." />
+              <!-- Une carte par décision, avec de l'air entre elles : sans cet espacement, le titre d'une décision se
+                   collait à la description de la précédente (textes « mélangés »). -->
+              <ItemsControl ItemsSource="{Binding LignesRecapitulatif}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="{DynamicResource Space3}" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:LigneRecapitulatif">
+                    <Border Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusControl}">
+                      <Border.Padding>
+                        <Binding RelativeSource="{RelativeSource Self}"
+                                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
+                                 ConverterParameter="Space4,Space3" />
+                      </Border.Padding>
+                      <StackPanel Spacing="{DynamicResource Space1}">
+                        <TextBlock Text="{Binding Titre}" FontWeight="{DynamicResource WeightMedium}"
+                                   Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" />
+                        <TextBlock Classes="xs" Text="{Binding Detail}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <!-- ===== Étape 3 : Confirmation (mot de passe) ===== -->
+            <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding EstEtapeConfirmation}">
+              <TextBlock Classes="body" TextWrapping="Wrap" Foreground="{DynamicResource InkMutedBrush}"
+                         Text="Pour votre sécurité, saisissez votre mot de passe : il confirme que c'est bien vous qui prenez ces décisions." />
+
+              <controls:Field Label="Votre mot de passe">
+                <Grid>
+                  <TextBox x:Name="ChampMotDePasse" Text="{Binding MotDePasse}"
+                           PasswordChar="{Binding MotDePasseVisible, Converter={x:Static conv:VisibiliteMotDePasseEnCaractereConverter.Instance}}"
+                           IsEnabled="{Binding !EstVerrouille}"
+                           AutomationProperties.Name="Votre mot de passe">
+                    <TextBox.Padding>
+                      <Binding RelativeSource="{RelativeSource Self}"
+                               Converter="{StaticResource RessourcesEnPaddingGaucheDroite}"
+                               ConverterParameter="Space3,Space8" />
+                    </TextBox.Padding>
+                  </TextBox>
+                  <Button Classes="icon ghost sm" HorizontalAlignment="Right" VerticalAlignment="Center"
+                          Command="{Binding BasculerVisibiliteMotDePasseCommand}"
+                          AutomationProperties.Name="Afficher ou masquer le mot de passe">
+                    <Panel>
+                      <controls:Icon Data="{DynamicResource IconEye}" Size="{DynamicResource IconSm}"
+                                     IsVisible="{Binding MotDePasseVisible, Converter={x:Static convBase:BoolConverters.Not}}" />
+                      <controls:Icon Data="{DynamicResource IconEyeOff}" Size="{DynamicResource IconSm}"
+                                     IsVisible="{Binding MotDePasseVisible}" />
+                    </Panel>
+                  </Button>
+                </Grid>
+              </controls:Field>
+
+              <controls:Banner Classes="danger"
+                               IsVisible="{Binding MessageMotDePasse, Converter={x:Static ObjectConverters.IsNotNull}}"
+                               Icon="{DynamicResource IconAlertCircle}"
+                               Text="{Binding MessageMotDePasse}" />
+
+              <CheckBox IsChecked="{Binding ConsentementDonne}" IsEnabled="{Binding !EstVerrouille}"
+                        AutomationProperties.Name="J'ai compris que ces décisions sont définitives">
+                <TextBlock Classes="small" TextWrapping="Wrap"
+                           Text="J'ai compris que ces décisions sont définitives et ne pourront plus être annulées." />
+              </CheckBox>
+            </StackPanel>
+
+            <!-- ===== Étape 4 : Résultat, option par option ===== -->
+            <StackPanel Spacing="{DynamicResource Space4}" IsVisible="{Binding EstEtapeResultat}">
+              <controls:Banner Classes="success" IsVisible="{Binding BilanEstSucces}"
+                               Icon="{DynamicResource IconCheck}" Text="{Binding TitreBilan}" />
+              <controls:Banner Classes="warn" IsVisible="{Binding BilanEstPartiel}"
+                               Icon="{DynamicResource IconAlertTriangle}" Text="{Binding TitreBilan}" />
+              <controls:Banner Classes="danger" IsVisible="{Binding BilanEstEchec}"
+                               Icon="{DynamicResource IconAlertCircle}" Text="{Binding TitreBilan}" />
+
+              <ItemsControl ItemsSource="{Binding Resultats}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="{DynamicResource Space3}" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vmp:DecisionDefinitive">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space3}">
+                      <Panel Grid.Column="0" VerticalAlignment="Top">
+                        <controls:Icon Data="{DynamicResource IconCheck}" Foreground="{DynamicResource SuccessBrush}"
+                                       IsVisible="{Binding ResultatEstSucces}" />
+                        <controls:Icon Data="{DynamicResource IconAlertCircle}" Foreground="{DynamicResource DangerBrush}"
+                                       IsVisible="{Binding ResultatEstEchec}" />
+                      </Panel>
+                      <TextBlock Grid.Column="1" Classes="small" TextWrapping="Wrap" Text="{Binding MessageResultat}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+          </Panel>
+        </ScrollViewer>
+
+        <!-- Boutons : Annuler et Retour à gauche de l'action principale, alignés à droite (convention du projet).
+             WrapPanel : sur un écran très étroit, les boutons passent à la ligne au lieu de déborder. -->
+        <WrapPanel Grid.Row="2" HorizontalAlignment="Right" ItemSpacing="{DynamicResource Space3}" LineSpacing="{DynamicResource Space2}">
+          <Button Classes="ghost" Content="Retour" Command="{Binding RetourCommand}"
+                  IsVisible="{Binding AfficherRetour}" />
+          <Button Classes="secondary" Content="Annuler" Command="{Binding AnnulerCommand}"
+                  IsCancel="True" IsVisible="{Binding AfficherAnnuler}" />
+          <Button Classes="primary" Content="{Binding TexteContinuer}" Command="{Binding SuivantCommand}"
+                  IsDefault="{Binding AfficherContinuer}" IsVisible="{Binding AfficherContinuer}" />
+          <Button Classes="destructive" Content="Activer définitivement" Command="{Binding ConfirmerCommand}"
+                  Classes.loading="{Binding EstEnCours}"
+                  IsDefault="{Binding EstEtapeConfirmation}" IsVisible="{Binding EstEtapeConfirmation}" />
+          <Button Classes="primary" Content="Terminer" Command="{Binding TerminerCommand}"
+                  IsCancel="True" IsDefault="{Binding EstEtapeResultat}" IsVisible="{Binding EstEtapeResultat}" />
+        </WrapPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

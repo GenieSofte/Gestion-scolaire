@@ -506,4 +506,201 @@ public class ParametresViewModelTests
         Assert.NotNull(boutonModifier!.Command);
         Assert.Same(vm.Academique.ModifierNiveauClasseCommand, boutonModifier.Command);
     }
+
+    // ---------- Refonte de l'onglet Identité (RAPPORT.md §93) : l'écran Paramètres réalisé dans son ensemble ----------
+
+    private static Window RealiserParametres(ParametresView vue, double largeur = 1400, double hauteur = 1000)
+    {
+        var fenetre = new Window { Width = largeur, Height = hauteur, Content = vue };
+        fenetre.Show();
+        RemesurerParametres(fenetre);
+        return fenetre;
+    }
+
+    private static void RemesurerParametres(Window fenetre)
+    {
+        // UpdateLayout() exécute les invalidations en attente (un Measure() manuel est ignoré tant que la fenêtre se croit à jour).
+        for (var i = 0; i < 2; i++)
+        {
+            fenetre.UpdateLayout();
+        }
+    }
+
+    [Fact]
+    public async Task La_barre_d_enregistrement_et_le_garde_de_sortie_suivent_les_modifications_de_l_onglet_Identite()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => !vm.General.EstEnCoursChargementIdentite);
+
+        Assert.False(vm.ADesChangementsNonEnregistres);
+        Assert.False(vm.BarreIdentiteVisible);
+
+        vm.General.Ville = "Zinder";
+        Assert.True(vm.ADesChangementsNonEnregistres);
+        Assert.True(vm.BarreIdentiteVisible);
+        Assert.Contains("seront perdues", vm.MessageAvantDeQuitter);
+
+        // La barre ne concerne que l'onglet Identité : sur un autre onglet elle disparaît, mais le garde de sortie reste actif.
+        vm.OngletCle = "academique";
+        Assert.False(vm.BarreIdentiteVisible);
+        Assert.True(vm.ADesChangementsNonEnregistres);
+    }
+
+    [Fact]
+    public async Task Apres_un_enregistrement_reussi_la_barre_reste_le_temps_de_confirmer_puis_se_retire_a_la_saisie_suivante()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => !vm.General.EstEnCoursChargementIdentite);
+        vm.General.Ville = "Zinder";
+
+        await vm.General.EnregistrerIdentiteCommand.ExecuteAsync(null);
+
+        Assert.False(vm.ADesChangementsNonEnregistres);
+        Assert.True(vm.BarreIdentiteVisible);
+        Assert.NotNull(vm.General.MessageSuccesIdentite);
+
+        vm.General.Ville = "Agadez";
+        Assert.True(vm.BarreIdentiteVisible);
+        Assert.Null(vm.General.MessageSuccesIdentite);
+    }
+
+    [Fact]
+    public async Task Le_sous_titre_reprend_le_nom_enregistre_et_plus_un_nom_code_en_dur()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        var (vm, etab, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        etab.Etablissement = etab.Etablissement with { Nom = "Lycée Les Cocotiers" };
+
+        await vm.General.ChargerEtablissementAsync();
+
+        Assert.StartsWith("Lycée Les Cocotiers · les réglages ci-dessous", vm.SousTitre);
+    }
+
+    [AvaloniaFact]
+    public async Task L_ecran_realise_affiche_le_vrai_nom_dans_son_sous_titre_et_les_deux_vues_de_l_onglet_Identite()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        var (vm, etab, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        etab.Etablissement = etab.Etablissement with { Nom = "Lycée Les Cocotiers" };
+        await vm.General.ChargerEtablissementAsync();
+
+        var vue = new ParametresView { DataContext = vm };
+        var fenetre = RealiserParametres(vue);
+        try
+        {
+            var textes = vue.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+            Assert.Contains(textes, t => t != null && t.StartsWith("Lycée Les Cocotiers ·"));
+            Assert.DoesNotContain(textes, t => t != null && t.Contains("Le Sahel ·"));
+
+            Assert.Single(vue.GetVisualDescendants().OfType<ParametresIdentiteView>());
+            Assert.Single(vue.GetVisualDescendants().OfType<ParametresDecisionsView>());
+            Assert.Contains("Décisions définitives", textes);
+        }
+        finally { fenetre.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task La_barre_d_enregistrement_apparait_avec_les_modifications_et_ses_boutons_sont_relies_aux_bonnes_commandes()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => !vm.General.EstEnCoursChargementIdentite);
+        var vue = new ParametresView { DataContext = vm };
+        var fenetre = RealiserParametres(vue);
+        try
+        {
+            // Sélection PAR COMMANDE : d'autres onglets ont aussi un bouton « Enregistrer », mais pas celle-ci.
+            var enregistrer = vue.GetVisualDescendants().OfType<Button>().Single(b => ReferenceEquals(b.Command, vm.General.EnregistrerIdentiteCommand));
+            var annuler = vue.GetVisualDescendants().OfType<Button>().Single(b => ReferenceEquals(b.Command, vm.General.AnnulerModificationsCommand));
+            Assert.Equal("Enregistrer", enregistrer.Content);
+            Assert.Equal("Annuler les modifications", annuler.Content);
+            Assert.False(enregistrer.IsEffectivelyVisible);
+
+            vm.General.Ville = "Zinder";
+            RemesurerParametres(fenetre);
+            Assert.True(enregistrer.IsEffectivelyVisible);
+            Assert.True(enregistrer.IsEffectivelyEnabled);
+            Assert.True(annuler.IsEffectivelyVisible);
+            Assert.Contains(vue.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == "Vous avez des modifications non enregistrées.");
+
+            await vm.General.EnregistrerIdentiteCommand.ExecuteAsync(null);
+            RemesurerParametres(fenetre);
+            Assert.False(enregistrer.IsEffectivelyVisible);
+            Assert.Contains(vue.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text != null && t.Text.StartsWith("Les informations de l'établissement ont été enregistrées."));
+            Assert.DoesNotContain(vue.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == "Vous avez des modifications non enregistrées.");
+        }
+        finally { fenetre.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task La_navigation_laterale_devient_une_barre_horizontale_sur_un_ecran_compact()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => !vm.General.EstEnCoursChargementIdentite);
+        var vue = new ParametresView { DataContext = vm };
+        var fenetre = RealiserParametres(vue);
+        try
+        {
+            // Écran large : la barre compacte est masquée (son gabarit n'est même pas appliqué tant qu'elle est invisible).
+            Assert.False(vm.EstCompact);
+            Assert.True(vm.EstLarge);
+
+            vm.EstCompact = true;
+            RemesurerParametres(fenetre);
+
+            // Barre compacte = Buttons dont le contenu est un simple texte ; la navigation latérale a des Buttons à contenu riche.
+            var compacts = vue.GetVisualDescendants().OfType<Button>()
+                .Where(b => b.Content as string is "Identité" or "Académique" or "Frais de scolarité" or "Compte et sécurité" or "Apparence").ToList();
+            Assert.Equal(5, compacts.Count);
+            Assert.False(vm.EstLarge);
+            Assert.All(compacts, b => Assert.True(b.IsEffectivelyVisible));
+
+            // Retour à un écran large : la barre compacte disparaît.
+            vm.EstCompact = false;
+            RemesurerParametres(fenetre);
+            Assert.All(compacts, b => Assert.False(b.IsEffectivelyVisible));
+            vm.EstCompact = true;
+            RemesurerParametres(fenetre);
+
+            // Chaque bouton compact navigue réellement vers son onglet.
+            compacts.Single(b => b.Content as string == "Frais de scolarité").Command!.Execute("frais");
+            Assert.True(vm.OngletEstFrais);
+        }
+        finally { fenetre.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Une_fenetre_etroite_bascule_la_page_en_mise_en_page_compacte_d_apres_sa_largeur_reelle()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => !vm.General.EstEnCoursChargementIdentite);
+        var vue = new ParametresView { DataContext = vm };
+        var fenetre = RealiserParametres(vue, 600, 900);
+        try
+        {
+            Assert.True(vm.EstCompact, "Une fenêtre de 600 px de large doit passer en mise en page compacte (seuil : 760 px).");
+            Assert.False(vm.EstLarge);
+        }
+        finally { fenetre.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Une_fenetre_large_garde_la_navigation_laterale()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        var (vm, _, _, _, _, _, _, _, _, _, _, _, _, _) = CreerViewModel();
+        await AttendreAsync(() => !vm.General.EstEnCoursChargementIdentite);
+        var vue = new ParametresView { DataContext = vm };
+        var fenetre = RealiserParametres(vue, 1400, 900);
+        try
+        {
+            Assert.False(vm.EstCompact);
+            Assert.True(vm.EstLarge);
+        }
+        finally { fenetre.Close(); }
+    }
 }

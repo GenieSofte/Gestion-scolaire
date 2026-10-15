@@ -1,197 +1,431 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
+using System.Linq;
 using System.Threading.Tasks;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.Tests.Parametres;
 using GenieSoft.Client.ViewModels.Parametres;
+using GenieSoft.Domain.Exceptions;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
 
 /// <summary>
-/// Couvre ParametresGeneralViewModel, extrait de ParametresViewModel le
-/// 2026-09-28 (découpage progressif, voir RAPPORT.md) — mêmes cas que
-/// l'ancien ParametresViewModelTests, ViewModel testé directement plutôt
-/// qu'à travers la coquille.
+/// Couvre ParametresGeneralViewModel — onglet « Identité » (RAPPORT.md §93). Les cycles, les types d'enseignement et
+/// le numéro d'agrément ont quitté ce ViewModel pour ParametresStructureViewModel (voir ParametresStructureViewModelTests) ;
+/// restent ici : informations générales, documents officiels, logo, suivi des modifications, droits et échecs.
 /// </summary>
-public class ParametresGeneralViewModelTests
+[Collection("État applicatif statique séquentiel")]
+public class ParametresGeneralViewModelTests : IDisposable
 {
-    private sealed class FakeEtablissementRepository : IEtablissementRepository
-    {
-        public EtablissementApiDto Etablissement { get; set; } = new(
-            Guid.NewGuid(), "Complexe Scolaire Le Sahel", SecteurApi.Prive, "Niamey", null, "+22790000000", "contact@sahel.ne",
-            null, "Amadou Sahel", "Directeur", "AG-2026-001", 10m, 5, 60, true, true);
+    // Les droits se lisent sur la session statique : chaque test repart d'un poste sans session ouverte.
+    public ParametresGeneralViewModelTests() => SessionUtilisateur.Fermer();
 
-        public ModifierIdentiteEtablissementApiRequest? DerniereModification { get; private set; }
-
-        public Task<EtablissementApiDto> ObtenirEtablissementAsync(CancellationToken ct) => Task.FromResult(Etablissement);
-
-        public Task ModifierIdentiteAsync(ModifierIdentiteEtablissementApiRequest requete, CancellationToken ct)
-        {
-            DerniereModification = requete;
-            return Task.CompletedTask;
-        }
-
-        public Task ModifierParametresAcademiquesAsync(ModifierParametresAcademiquesEtablissementApiRequest requete, CancellationToken ct)
-            => throw new NotSupportedException();
-    }
-
-    private sealed class FakeTypeEnseignementRepository : IEtablissementTypeEnseignementRepository
-    {
-        private readonly List<TypeEnseignementActifApiDto> _actifs = [];
-        public bool EchouerActivation { get; set; }
-
-        public Task<IReadOnlyList<TypeEnseignementActifApiDto>> ObtenirTypesEnseignementActifsAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<TypeEnseignementActifApiDto>>(_actifs.ToList());
-
-        public Task<Guid> ActiverTypeEnseignementAsync(ActiverTypeEnseignementApiRequest requete, CancellationToken ct)
-        {
-            if (EchouerActivation) throw new AppelApiEchoueException("Déjà activé.");
-            var dto = new TypeEnseignementActifApiDto(Guid.NewGuid(), requete.TypeEnseignement, DateTime.UtcNow);
-            _actifs.Add(dto);
-            return Task.FromResult(dto.Id);
-        }
-    }
-
-    private sealed class FakeCycleActifRepository : IEtablissementCycleActifRepository
-    {
-        private readonly List<EtablissementCycleActifApiDto> _actifs = [];
-        public bool EchouerActivation { get; set; }
-
-        public Task<IReadOnlyList<EtablissementCycleActifApiDto>> ObtenirCyclesActifsAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<EtablissementCycleActifApiDto>>(_actifs.ToList());
-
-        public Task<Guid> ActiverCycleAsync(ActiverCycleApiRequest requete, CancellationToken ct)
-        {
-            if (EchouerActivation) throw new AppelApiEchoueException("Déjà activé.");
-            var dto = new EtablissementCycleActifApiDto(Guid.NewGuid(), requete.Cycle, DateTime.UtcNow);
-            _actifs.Add(dto);
-            return Task.FromResult(dto.Id);
-        }
-    }
-
-    private static (ParametresGeneralViewModel vm, FakeEtablissementRepository etab, FakeTypeEnseignementRepository typesEns, FakeCycleActifRepository cycles) CreerViewModel()
-    {
-        var etab = new FakeEtablissementRepository();
-        var typesEns = new FakeTypeEnseignementRepository();
-        var cycles = new FakeCycleActifRepository();
-        var vm = new ParametresGeneralViewModel(etab, typesEns, cycles);
-        return (vm, etab, typesEns, cycles);
-    }
+    /// <summary>La session est un état statique partagé : on la referme après chaque test pour ne rien laisser aux suivants.</summary>
+    public void Dispose() => SessionUtilisateur.Fermer();
 
     private static async Task AttendreAsync(Func<bool> condition)
     {
-        for (var i = 0; i < 100 && !condition(); i++) await Task.Delay(10);
+        for (var i = 0; i < 300 && !condition(); i++) await Task.Delay(10);
     }
 
-    [Fact]
-    public async Task Constructeur_charge_lidentite_reelle_et_le_secteur_en_lecture_seule()
+    private static async Task<(ParametresGeneralViewModel Vm, FauxEtablissement Etab)> CreerChargeAsync(Action<FauxEtablissement>? preparer = null)
     {
-        var (vm, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => vm.NomEtablissement.Length > 0);
+        var etab = new FauxEtablissement();
+        preparer?.Invoke(etab);
+        var vm = new ParametresGeneralViewModel(etab);
+        await AttendreAsync(() => !vm.EstEnCoursChargementIdentite);
+        return (vm, etab);
+    }
+
+    private static byte[] OctetsPng() => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D];
+
+    private static void ConnecterAvec(params string[] permissions) =>
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Utilisateur Test", permissions);
+
+    // ---------- Chargement ----------
+
+    [Fact]
+    public async Task Le_chargement_remplit_tous_les_champs_dont_la_region_et_le_secteur_en_lecture_seule()
+    {
+        var (vm, _) = await CreerChargeAsync();
 
         Assert.Equal("Complexe Scolaire Le Sahel", vm.NomEtablissement);
-        Assert.Equal("AG-2026-001", vm.NumeroAgrement);
-        Assert.True(vm.NumeroAgrementDejaDefini);
-        Assert.False(vm.SecteurEstPublic);
+        Assert.Equal("Niamey", vm.Ville);
+        Assert.Equal("Niamey", vm.Region);
+        Assert.Equal("+22790000000", vm.Telephone);
+        Assert.Equal("contact@sahel.ne", vm.Email);
+        Assert.Equal("Amadou Sahel", vm.Signataire);
+        Assert.Equal("Directeur", vm.FonctionSignataire);
         Assert.Equal("Privé", vm.SecteurLibelle);
+        Assert.False(vm.SecteurEstPublic);
+        Assert.Equal("Complexe Scolaire Le Sahel", vm.NomEtablissementEnregistre);
+        Assert.False(vm.AChangementsNonEnregistres);
+        Assert.False(vm.ChargementEchoue);
+        Assert.True(vm.EstFormulaireModifiable);
     }
 
     [Fact]
-    public async Task NumeroAgrementDejaDefini_reste_faux_tant_quaucun_numero_nest_enregistre_puis_se_verrouille_apres_enregistrement()
+    public async Task Un_echec_de_chargement_verrouille_le_formulaire_et_interdit_d_enregistrer_pour_ne_rien_ecraser()
     {
-        // Corrige un vrai trou signalé par l'utilisateur (2026-09-30) : le
-        // numéro d'agrément est une référence légale/officielle qui ne
-        // devrait plus être modifiable une fois définie — même patron que
-        // TypeGeneralActif (ActiverTypeGeneral_active_reellement_puis_devient_non_reactivable
-        // ci-dessus) : verrou posé côté ViewModel dès l'enregistrement
-        // réussi, sans attendre un rechargement complet de l'écran.
-        var etab = new FakeEtablissementRepository { Etablissement = new FakeEtablissementRepository().Etablissement with { NumeroAgrement = null } };
-        var vm = new ParametresGeneralViewModel(etab, new FakeTypeEnseignementRepository(), new FakeCycleActifRepository());
-        await AttendreAsync(() => vm.NomEtablissement.Length > 0);
+        var (vm, etab) = await CreerChargeAsync(e => e.EchecLecture = new DomainException("Établissement introuvable en local — synchronisez d'abord."));
 
-        Assert.False(vm.NumeroAgrementDejaDefini);
+        Assert.True(vm.ChargementEchoue);
+        Assert.Equal("Établissement introuvable en local — synchronisez d'abord.", vm.ErreurChargement);
+        Assert.False(vm.EstFormulaireModifiable);
 
-        vm.NumeroAgrement = "AG-2026-001";
-        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
-
-        Assert.True(vm.NumeroAgrementDejaDefini);
+        // Même si l'utilisateur tape un nom dans un formulaire resté vide, rien ne peut partir : sinon ville, téléphone,
+        // email, signataire et logo existants seraient écrasés par des blancs.
+        vm.NomEtablissement = "Nouveau nom";
+        Assert.False(vm.EnregistrerIdentiteCommand.CanExecute(null));
+        Assert.Empty(etab.Modifications);
     }
 
     [Fact]
-    public async Task EnregistrerIdentiteAsync_transmet_les_champs_modifies()
+    public async Task Reessayer_apres_un_echec_de_chargement_recharge_et_deverrouille_le_formulaire()
     {
-        var (vm, etab, _, _) = CreerViewModel();
-        await AttendreAsync(() => vm.NomEtablissement.Length > 0);
+        var (vm, etab) = await CreerChargeAsync(e => e.EchecLecture = new DomainException("Indisponible."));
+        Assert.True(vm.ChargementEchoue);
 
-        vm.NomEtablissement = "CS Le Sahel — Site Niamey";
-        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+        etab.EchecLecture = null;
+        await vm.ReessayerChargementCommand.ExecuteAsync(null);
 
-        Assert.NotNull(etab.DerniereModification);
-        Assert.Equal("CS Le Sahel — Site Niamey", etab.DerniereModification!.Nom);
-        Assert.Equal("AG-2026-001", etab.DerniereModification.NumeroAgrement);
-        Assert.Equal("Identité enregistrée avec succès.", vm.MessageSuccesIdentite);
-        Assert.Null(vm.MessageErreurIdentite);
+        Assert.False(vm.ChargementEchoue);
+        Assert.Null(vm.ErreurChargement);
+        Assert.Equal("Complexe Scolaire Le Sahel", vm.NomEtablissement);
+        Assert.True(vm.EstFormulaireModifiable);
     }
 
     [Fact]
-    public async Task EnregistrerIdentiteAsync_refuse_un_nom_vide_avec_un_message_dedie()
+    public async Task Un_echec_de_chargement_inattendu_n_affiche_jamais_de_detail_technique()
     {
-        var (vm, etab, _, _) = CreerViewModel();
-        await AttendreAsync(() => vm.NomEtablissement.Length > 0);
+        var (vm, _) = await CreerChargeAsync(e => e.EchecLecture = new InvalidOperationException("SQLite Error 1: no such table: etablissement"));
 
-        vm.NomEtablissement = "   ";
-        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+        Assert.True(vm.ChargementEchoue);
+        Assert.DoesNotContain("SQLite", vm.ErreurChargement);
+        Assert.DoesNotContain("no such table", vm.ErreurChargement);
+    }
 
-        Assert.Equal("Le nom de l'établissement est obligatoire.", vm.NomEtablissementErreur);
-        Assert.NotNull(vm.MessageErreurIdentite);
-        Assert.Null(etab.DerniereModification);
+    // ---------- Suivi des modifications ----------
+
+    [Fact]
+    public async Task Modifier_un_champ_active_le_suivi_et_revenir_a_la_valeur_d_origine_le_desactive()
+    {
+        var (vm, _) = await CreerChargeAsync();
+        Assert.False(vm.EnregistrerIdentiteCommand.CanExecute(null));
+
+        vm.Ville = "Zinder";
+        Assert.True(vm.AChangementsNonEnregistres);
+        Assert.True(vm.EnregistrerIdentiteCommand.CanExecute(null));
+        Assert.True(vm.AnnulerModificationsCommand.CanExecute(null));
+
+        vm.Ville = "Niamey";
+        Assert.False(vm.AChangementsNonEnregistres);
+        Assert.False(vm.EnregistrerIdentiteCommand.CanExecute(null));
     }
 
     [Fact]
-    public async Task EnregistrerIdentiteAsync_refuse_un_email_mal_forme()
+    public async Task Les_espaces_autour_d_une_valeur_ne_comptent_pas_comme_une_modification()
     {
-        var (vm, _, _, _) = CreerViewModel();
-        await AttendreAsync(() => vm.NomEtablissement.Length > 0);
+        var (vm, _) = await CreerChargeAsync();
+
+        vm.Ville = "  Niamey  ";
+
+        Assert.False(vm.AChangementsNonEnregistres);
+    }
+
+    [Fact]
+    public async Task Annuler_retablit_l_etat_enregistre_les_erreurs_et_le_logo()
+    {
+        var (vm, _) = await CreerChargeAsync();
+        vm.Ville = "Zinder";
+        vm.Email = "pas-un-email";
+        vm.ChoisirLogo(OctetsPng());
+
+        vm.AnnulerModificationsCommand.Execute(null);
+
+        Assert.Equal("Niamey", vm.Ville);
+        Assert.Equal("contact@sahel.ne", vm.Email);
+        Assert.Null(vm.EmailErreur);
+        Assert.Null(vm.LogoUrl);
+        Assert.False(vm.AChangementsNonEnregistres);
+    }
+
+    // ---------- Validation vivante ----------
+
+    [Fact]
+    public async Task La_validation_est_immediate_champ_par_champ_sans_attendre_le_clic_sur_Enregistrer()
+    {
+        var (vm, _) = await CreerChargeAsync();
 
         vm.Email = "pas-un-email";
+        Assert.Equal("Cette adresse email n'est pas valide (exemple : contact@ecole.ne).", vm.EmailErreur);
+        Assert.Null(vm.NomEtablissementErreur);
+
+        vm.Email = "contact@ecole.ne";
+        Assert.Null(vm.EmailErreur);
+
+        vm.NomEtablissement = "   ";
+        Assert.Equal("Le nom de l'établissement est obligatoire.", vm.NomEtablissementErreur);
+
+        vm.Telephone = "abc";
+        Assert.NotNull(vm.TelephoneErreur);
+
+        vm.Region = new string('x', 101);
+        Assert.Equal("La région ne peut pas dépasser 100 caractères.", vm.RegionErreur);
+    }
+
+    // ---------- Enregistrement ----------
+
+    [Fact]
+    public async Task Enregistrer_transmet_les_champs_modifies_et_confirme_par_un_message_propre()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+        vm.NomEtablissement = "  Collège Moderne  ";
+        vm.Ville = "Maradi";
+
         await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
 
-        Assert.Equal("Cette adresse email n'est pas valide.", vm.EmailErreur);
+        var envoye = Assert.Single(etab.Modifications);
+        Assert.Equal("Collège Moderne", envoye.Nom);
+        Assert.Equal("Maradi", envoye.Ville);
+        Assert.Equal("Les informations de l'établissement ont été enregistrées. Elles seront synchronisées avec le serveur automatiquement.", vm.MessageSuccesIdentite);
+        Assert.Null(vm.MessageErreurIdentite);
+        Assert.False(vm.AChangementsNonEnregistres);
+        Assert.Equal("Collège Moderne", vm.NomEtablissementEnregistre);
     }
 
     [Fact]
-    public async Task ActiverCyclePrescolaire_active_reellement_puis_devient_non_reactivable()
+    public async Task Enregistrer_conserve_la_region_qui_etait_auparavant_effacee_a_chaque_enregistrement()
     {
-        var (vm, _, _, cycles) = CreerViewModel();
-        await AttendreAsync(() => true);
+        var (vm, etab) = await CreerChargeAsync();
+        vm.Ville = "Maradi";
 
-        await vm.ActiverCyclePrescolaireCommand.ExecuteAsync(null);
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
 
-        Assert.True(vm.CyclePrescolaireActif);
-        Assert.Null(vm.ErreurCycle);
-
-        cycles.EchouerActivation = true;
-        await vm.ActiverCyclePrescolaireCommand.ExecuteAsync(null);
-        Assert.Null(vm.ErreurCycle);
+        Assert.Equal("Niamey", etab.DerniereModification!.Region);
     }
 
     [Fact]
-    public async Task ActiverTypeGeneral_active_reellement_puis_devient_non_reactivable()
+    public async Task Enregistrer_envoie_le_numero_d_agrement_reellement_enregistre_au_moment_de_l_ecriture_sans_jamais_le_contredire()
     {
-        var (vm, _, typesEns, _) = CreerViewModel();
-        await AttendreAsync(() => true);
+        var (vm, etab) = await CreerChargeAsync();
+        vm.Ville = "Maradi";
 
-        await vm.ActiverTypeGeneralCommand.ExecuteAsync(null);
+        // L'agrément est défini (assistant de décisions définitives) APRÈS le chargement de l'écran.
+        etab.Etablissement = etab.Etablissement with { NumeroAgrement = "MEP/A-2019-00214" };
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
 
-        Assert.True(vm.TypeGeneralActif);
-        Assert.Null(vm.ErreurTypeEnseignement);
+        Assert.Equal("MEP/A-2019-00214", etab.DerniereModification!.NumeroAgrement);
+    }
 
-        // Deuxième appel : no-op côté ViewModel (garde locale), le repo réel
-        // (EtablissementTypeEnseignementActif) refuserait de toute façon un
-        // doublon — cohérent avec ActiverCycleHandler côté serveur.
-        typesEns.EchouerActivation = true;
-        await vm.ActiverTypeGeneralCommand.ExecuteAsync(null);
-        Assert.Null(vm.ErreurTypeEnseignement);
+    [Fact]
+    public async Task Enregistrer_refuse_un_formulaire_invalide_sans_rien_envoyer()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+        vm.NomEtablissement = string.Empty;
+        vm.Email = "pas-un-email";
+
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+
+        Assert.Empty(etab.Modifications);
+        Assert.Equal("Corrigez les champs signalés en rouge avant d'enregistrer.", vm.MessageErreurIdentite);
+        Assert.Null(vm.MessageSuccesIdentite);
+        Assert.True(vm.AChangementsNonEnregistres);
+    }
+
+    [Fact]
+    public async Task Un_echec_d_enregistrement_garde_les_saisies_et_explique_sans_detail_technique()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+        vm.Ville = "Maradi";
+        etab.EchecEcriture = new InvalidOperationException("SQLite Error 5: 'database is locked'");
+
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("Les informations n'ont pas pu être enregistrées :", vm.MessageErreurIdentite);
+        Assert.Contains("vous pouvez réessayer", vm.MessageErreurIdentite);
+        Assert.DoesNotContain("SQLite", vm.MessageErreurIdentite);
+        Assert.DoesNotContain("locked", vm.MessageErreurIdentite);
+        Assert.Null(vm.MessageSuccesIdentite);
+        Assert.Equal("Maradi", vm.Ville);
+        Assert.True(vm.AChangementsNonEnregistres);
+    }
+
+    [Fact]
+    public async Task Un_refus_du_domaine_est_explique_avec_son_motif_en_langage_clair()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+        vm.Ville = "Maradi";
+        etab.EchecEcriture = new DomainException("Seul un administrateur peut modifier les informations de l'établissement. Demandez-lui de le faire.");
+
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+
+        Assert.Contains("Seul un administrateur peut modifier les informations de l'établissement.", vm.MessageErreurIdentite);
+    }
+
+    [Fact]
+    public async Task Une_nouvelle_saisie_efface_le_message_de_succes_devenu_obsolete()
+    {
+        var (vm, _) = await CreerChargeAsync();
+        vm.Ville = "Maradi";
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+        Assert.NotNull(vm.MessageSuccesIdentite);
+
+        vm.Ville = "Agadez";
+
+        Assert.Null(vm.MessageSuccesIdentite);
+        Assert.True(vm.AChangementsNonEnregistres);
+    }
+
+    [Fact]
+    public async Task Le_texte_de_la_barre_depend_de_l_etat_modifications_succes_ou_echec()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+        Assert.False(vm.AfficherTexteModificationsEnAttente);
+
+        vm.Ville = "Maradi";
+        Assert.True(vm.AfficherTexteModificationsEnAttente);
+
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+        Assert.False(vm.AfficherTexteModificationsEnAttente);
+
+        vm.Ville = "Agadez";
+        etab.EchecEcriture = new DomainException("Refusé.");
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+        Assert.False(vm.AfficherTexteModificationsEnAttente);
+    }
+
+    // ---------- Logo ----------
+
+    [Fact]
+    public async Task Choisir_un_logo_le_met_en_attente_sans_rien_enregistrer()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+
+        vm.ChoisirLogo(OctetsPng());
+
+        Assert.StartsWith("data:image/png;base64,", vm.LogoUrl);
+        Assert.True(vm.LogoEnAttente);
+        Assert.True(vm.AChangementsNonEnregistres);
+        Assert.Empty(etab.Modifications);
+        Assert.Null(vm.ErreurLogo);
+    }
+
+    [Fact]
+    public async Task Choisir_un_logo_n_enregistre_pas_en_cachette_les_autres_champs_saisis()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+        vm.NomEtablissement = string.Empty; // saisie invalide, non enregistrée
+
+        vm.ChoisirLogo(OctetsPng());
+
+        Assert.Empty(etab.Modifications);
+    }
+
+    [Fact]
+    public async Task Le_logo_en_attente_est_enregistre_avec_le_reste_du_formulaire()
+    {
+        var (vm, etab) = await CreerChargeAsync();
+        vm.ChoisirLogo(OctetsPng());
+        vm.Ville = "Maradi";
+
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+
+        var envoye = Assert.Single(etab.Modifications);
+        Assert.StartsWith("data:image/png;base64,", envoye.LogoUrl);
+        Assert.Equal("Maradi", envoye.Ville);
+        Assert.False(vm.LogoEnAttente);
+    }
+
+    [Fact]
+    public async Task Un_fichier_qui_n_est_pas_une_image_est_refuse_meme_s_il_porte_une_extension_d_image()
+    {
+        var (vm, _) = await CreerChargeAsync();
+
+        vm.ChoisirLogo("ceci est du texte renommé en logo.png"u8.ToArray());
+
+        Assert.Null(vm.LogoUrl);
+        Assert.Equal("Ce fichier n'est pas une image PNG, JPG ou WEBP valide. Choisissez une autre image.", vm.ErreurLogo);
+        Assert.False(vm.AChangementsNonEnregistres);
+    }
+
+    [Fact]
+    public async Task Un_logo_trop_lourd_est_refuse_avec_sa_taille_et_la_limite()
+    {
+        var (vm, _) = await CreerChargeAsync();
+        var gros = new byte[3 * 1024 * 1024];
+        OctetsPng().CopyTo(gros, 0);
+
+        vm.ChoisirLogo(gros);
+
+        Assert.Null(vm.LogoUrl);
+        Assert.Contains("trop lourde (3,0 Mo)", vm.ErreurLogo!.Replace('.', ','));
+        Assert.Contains("2 Mo", vm.ErreurLogo);
+    }
+
+    [Fact]
+    public async Task Une_erreur_de_logo_laisse_le_logo_actuel_intact()
+    {
+        var (vm, _) = await CreerChargeAsync(e => e.Etablissement = e.Etablissement with { LogoUrl = "data:image/png;base64,AAAA" });
+
+        vm.ChoisirLogo("pas une image"u8.ToArray());
+
+        Assert.Equal("data:image/png;base64,AAAA", vm.LogoUrl);
+        Assert.NotNull(vm.ErreurLogo);
+    }
+
+    [Fact]
+    public async Task Retirer_le_logo_est_mis_en_attente_puis_enregistre_avec_le_formulaire()
+    {
+        var (vm, etab) = await CreerChargeAsync(e => e.Etablissement = e.Etablissement with { LogoUrl = "data:image/png;base64,AAAA" });
+
+        vm.RetirerLogoCommand.Execute(null);
+        Assert.Null(vm.LogoUrl);
+        Assert.True(vm.AChangementsNonEnregistres);
+        Assert.Empty(etab.Modifications);
+
+        await vm.EnregistrerIdentiteCommand.ExecuteAsync(null);
+        Assert.Null(etab.DerniereModification!.LogoUrl);
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00 }, "image/png")]
+    [InlineData(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00 }, "image/jpeg")]
+    [InlineData(new byte[] { 0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50 }, "image/webp")]
+    [InlineData(new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61 }, null)]
+    [InlineData(new byte[] { 0x25, 0x50, 0x44, 0x46 }, null)]
+    [InlineData(new byte[] { }, null)]
+    public void Le_type_d_image_se_lit_dans_les_octets_du_fichier(byte[] octets, string? attendu)
+    {
+        Assert.Equal(attendu, ParametresGeneralViewModel.DetecterTypeImage(octets));
+    }
+
+    // ---------- Droits ----------
+
+    [Fact]
+    public async Task Sans_la_permission_de_modification_le_formulaire_est_en_lecture_seule()
+    {
+        ConnecterAvec("eleve.consulter");
+
+        var (vm, etab) = await CreerChargeAsync();
+        vm.Ville = "Maradi";
+
+        Assert.True(vm.EstEnLectureSeule);
+        Assert.False(vm.EstAutorise);
+        Assert.False(vm.EstFormulaireModifiable);
+        Assert.False(vm.EnregistrerIdentiteCommand.CanExecute(null));
+        Assert.Empty(etab.Modifications);
+    }
+
+    [Fact]
+    public async Task Avec_la_permission_de_modification_le_formulaire_est_modifiable()
+    {
+        ConnecterAvec(CodesPermission.EtablissementModifier);
+
+        var (vm, _) = await CreerChargeAsync();
+
+        Assert.False(vm.EstEnLectureSeule);
+        Assert.True(vm.EstFormulaireModifiable);
     }
 }

@@ -121,14 +121,13 @@
                            IsVisible="{TemplateBinding EstReplie, Converter={x:Static convBase:BoolConverters.Not}}" />
               </StackPanel>
 
-              <!-- .sidebar-search (:106-116). Visuel seulement : aucune
-                   palette de commandes réelle derrière (hors périmètre de
-                   cette tâche, voir Controls/AppShell.cs). Aucun Command
-                   posé : un Button sans Command est déjà inerte au clic,
-                   nul besoin de le désactiver (IsEnabled=False changerait
-                   son rendu via le ^:disabled de Button.axaml, ce que le
-                   CSS ne demande pas ici). -->
-              <Button Grid.Row="1" Classes="sidebar-search">
+              <!-- .sidebar-search (:106-116). Ouvre désormais la vraie palette de recherche
+                   globale (RAPPORT.md §91, RecherchePaletteView) — élèves/enseignants/classes/
+                   écrans, via Controls/AppShell.cs OuvrirRechercheCommand/RechercheDemandee, géré
+                   par MainViewModel (même point d'extension que NavigationDemandee). Le raccourci
+                   ⌘K affiché ci-dessous fonctionne réellement (Ctrl+K/Cmd+K, MainWindow.axaml). -->
+              <Button Grid.Row="1" Classes="sidebar-search"
+                      Command="{Binding OuvrirRechercheCommand, RelativeSource={RelativeSource TemplatedParent}}">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space2}">
                   <controls:Icon Grid.Column="0" Data="{DynamicResource IconSearch}" Size="{DynamicResource IconSm}" />
                   <TextBlock Grid.Column="1" Text="Rechercher…" VerticalAlignment="Center" HorizontalAlignment="Left" />

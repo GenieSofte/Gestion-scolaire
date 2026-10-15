@@ -6,8 +6,19 @@
         xmlns:views="using:GenieSoft.Client.Views"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="GenieSoft.Client.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
         Icon="/Assets/avalonia-logo.ico"
         Title="GenieSoft.Client"
         MinWidth="860" MinHeight="700">
+        <!-- Raccourci global de la palette de recherche (RAPPORT.md §91) : posé sur la Window
+             (DataContext = MainViewModel, voir App.axaml.cs) plutôt que sur AppShell — aucune
+             instance d'AppShell n'est stable entre deux navigations (reconstruite à chaque écran),
+             alors que la Window, elle, vit pour toute la session. Deux gestes plutôt qu'un seul :
+             "Meta" est le nom Avalonia du modificateur Cmd sur macOS (pas traduit automatiquement
+             depuis "Ctrl" pour un KeyBinding personnalisé) — Ctrl+K couvre Windows/Linux. -->
+        <Window.KeyBindings>
+                <KeyBinding Gesture="Ctrl+K" Command="{Binding OuvrirRechercheCommand}" />
+                <KeyBinding Gesture="Meta+K" Command="{Binding OuvrirRechercheCommand}" />
+        </Window.KeyBindings>
         <views:MainView />
 </Window>

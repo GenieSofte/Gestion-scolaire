@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;
@@ -25,6 +26,9 @@ public sealed class ServiceEtablissementTypesEnseignementLocal : IEtablissementT
 
     public async Task<Guid> ActiverTypeEnseignementAsync(ActiverTypeEnseignementApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.EtablissementTypeEnseignementCreer,
+            "Seul un administrateur peut activer un type d'enseignement. Demandez-lui de le faire.");
+
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
         var typeEnseignement = (TypeEnseignement)requete.TypeEnseignement;
 
@@ -38,6 +42,7 @@ public sealed class ServiceEtablissementTypesEnseignementLocal : IEtablissementT
         var activation = new EtablissementTypeEnseignementActif(etablissementId, typeEnseignement, DateTime.UtcNow);
 
         repository.Ajouter(activation);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.ActivationTypeEnseignement, nameof(EtablissementTypeEnseignementActif), activation.Id, $"Type={typeEnseignement}");
         await contexte.SaveChangesAsync(ct);
 
         return activation.Id;
