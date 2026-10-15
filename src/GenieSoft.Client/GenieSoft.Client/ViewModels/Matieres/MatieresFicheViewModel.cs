@@ -51,12 +51,14 @@ public sealed record CoefficientLigne(string NiveauNom, string AnneeLibelle, str
 /// - "Archiver la matière" (DELETE /api/matieres/{id}) et "Modifier" (PUT)
 ///   sont désormais réellement fonctionnels.
 ///
-/// Revue d'équipe du 2026-10-05 (RAPPORT.md §54) :
-/// - "Modifier" affiche enfin un retour (<see cref="MessageConfirmation"/>) —
-///   même limite assumée et même message honnête que
-///   ClassesFicheViewModel.ModifierAsync (NomAffiche/Code sont posés une
-///   seule fois au constructeur, donc on invite à retourner à la liste
-///   plutôt que de laisser croire que rien ne s'est passé).
+/// Revue d'équipe du 2026-10-05 (RAPPORT.md §54), complétée depuis : "Modifier"
+/// affiche un retour (<see cref="MessageConfirmation"/>) ET réapplique
+/// NomAffiche/Code/CodeAffiche/Initiales en place après un enregistrement
+/// réussi (voir ModifierAsync) — même patron que BasculerActifAsync sur les
+/// fiches Élève/Enseignant. La revue du 2026-10-05 n'avait posé que le
+/// message, avec un aveu explicite ("retournez à la liste pour voir les
+/// changements") — devenu inutile maintenant que la fiche se met à jour
+/// elle-même.
 /// - "Alertes" (<see cref="Alertes"/>) n'est plus la carte figée "Aucune
 ///   alerte" recopiée sur Classes/Enseignants/Élèves : elle détecte un vrai
 ///   risque calculable depuis les données déjà chargées — une classe où
@@ -79,15 +81,20 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
     private readonly IEnseignantRepository _serviceEnseignants;
     private readonly MatiereLigne? _matiere;
 
-    public string NomAffiche { get; }
+    [ObservableProperty]
+    public partial string NomAffiche { get; set; }
 
     /// <summary>Code brut ("MATH"), pour la ligne "Code" de la carte
     /// "Informations générales" — distinct de <see cref="CodeAffiche"/>
     /// ("Code MATH"), utilisé dans le sous-titre de l'en-tête.</summary>
-    public string? Code { get; }
+    [ObservableProperty]
+    public partial string? Code { get; set; }
 
-    public string CodeAffiche { get; }
-    public string Initiales { get; }
+    [ObservableProperty]
+    public partial string CodeAffiche { get; set; }
+
+    [ObservableProperty]
+    public partial string Initiales { get; set; }
     public int TeinteIndex { get; }
     public bool EstTeinte0 => TeinteIndex == 0;
     public bool EstTeinte1 => TeinteIndex == 1;
@@ -440,10 +447,9 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
     private void Retour() => NavigationDemandee?.Invoke(this, "matieres");
 
     /// <summary>"Modifier" (bouton d'en-tête) : même modale que
-    /// MatieresListeViewModel.ModifierMatiereCommand. Recharger l'identité
-    /// affichée en place n'est pas possible ici (NomAffiche/CodeAffiche sont
-    /// en lecture seule, posés une seule fois au constructeur) — même limite
-    /// assumée que ClassesFicheViewModel/EnseignantsFicheViewModel.ModifierAsync.</summary>
+    /// MatieresListeViewModel.ModifierMatiereCommand. Les champs affichés
+    /// sont réappliqués après un enregistrement réussi (même patron que
+    /// BasculerActifAsync sur les fiches Élève/Enseignant).</summary>
     [RelayCommand]
     private async Task ModifierAsync()
     {
@@ -451,9 +457,14 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
         MessageConfirmation = null;
         var vm = new ModifierMatiereViewModel(_matiere, _serviceMatieres);
         var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+
         if (enregistre == true)
         {
-            MessageConfirmation = $"{NomAffiche} a été modifiée avec succès. Retournez à la liste des matières pour voir les changements.";
+            NomAffiche = vm.Nom;
+            Code = string.IsNullOrWhiteSpace(vm.Code) ? null : vm.Code.Trim();
+            CodeAffiche = Code is { Length: > 0 } ? $"Code {Code}" : string.Empty;
+            Initiales = NomAffiche.Length >= 2 ? NomAffiche[..2].ToUpperInvariant() : NomAffiche.ToUpperInvariant();
+            MessageConfirmation = $"{NomAffiche} a été modifiée avec succès.";
         }
     }
 
