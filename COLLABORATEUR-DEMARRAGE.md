@@ -488,6 +488,26 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-15 02:29** (`2cafd12`, branche `main`) — **Zone
+  `ViewModels/Views/Controls` touchée, sur demande explicite de
+  l'utilisateur**. Sous-projet 2 ("audit validation", suite du découpage
+  discuté après l'entrée précédente) : audit de tous les formulaires
+  Élève/Enseignant restants — résultat honnête, presque rien à combler
+  (`EnseignantsNouveauViewModel` et les deux modales Modifier sont déjà
+  au même niveau de rigueur que ce qui avait déjà été vérifié). Seul écart
+  réel trouvé : le dépôt de document enseignant (diplôme/contrat) n'était
+  refusé pour taille excessive que côté serveur
+  (`[RequestSizeLimit]` 10 Mo sur `DocumentsEnseignantController.Deposer`),
+  retombant sur "L'Api a répondu avec une erreur (413)." —
+  `ServiceApiBase.LireMessageErreurAsync` n'a aucun message dédié pour un
+  413 Kestrel (corps non-JSON). `EnseignantsFicheViewModel.
+  DeposerDocumentAsync` vérifie maintenant la taille avant l'envoi, message
+  personnalisé nommant le fichier et sa taille. Sweep confirmé (grep
+  `RequestSizeLimit` sur tous les contrôleurs) : seul endpoint concerné
+  dans tout le projet. 2 nouveaux tests
+  (`EnseignantsFicheViewModelDeposerDocumentTests.cs`), 900/902 sur toute
+  la suite (même seul échec préexistant et sans rapport). Sous-projet 3
+  (responsive, transverse à tout le client) reste à discuter séparément.
 - **2026-10-15 02:20** (`bd1a81f`, branche `main`) — **Zone
   `ViewModels/Views/Controls` touchée, sur demande explicite de
   l'utilisateur**. Suite directe de l'entrée précédente (`a0ee57c`) :
