@@ -49,8 +49,18 @@
                  EstReplie/SeuilRepliLargeur) plutôt que par le même
                  convertisseur à clé figée qu'avant cette revue (figé sur
                  "SidebarW", jamais recalculé : le repli ne peut pas
-                 passer par une ConverterParameter statique). -->
-            <ColumnDefinition Width="{TemplateBinding SidebarLargeur}" />
+                 passer par une ConverterParameter statique).
+
+                 Binding explicite à TemplatedParent, PAS TemplateBinding :
+                 ColumnDefinition n'est pas un Control du template visuel
+                 (pas de TemplatedParent résolu), TemplateBinding y échoue
+                 silencieusement — la largeur retombe alors sur le défaut de
+                 GridLength (1*), identique à la colonne de contenu, d'où le
+                 partage 50/50 observé (bug trouvé par capture d'écran
+                 headless avant publication, jamais vu dans aucun test
+                 existant puisqu'aucun ne lisait la largeur réellement
+                 rendue de cette colonne). -->
+            <ColumnDefinition Width="{Binding SidebarLargeur, RelativeSource={RelativeSource TemplatedParent}}" />
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
 

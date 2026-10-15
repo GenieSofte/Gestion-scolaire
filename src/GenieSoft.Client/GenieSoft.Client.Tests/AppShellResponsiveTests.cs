@@ -1,5 +1,7 @@
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using GenieSoft.Client.Controls;
 using Xunit;
 
@@ -27,6 +29,21 @@ public class AppShellResponsiveTests
         return (shell, fenetre);
     }
 
+    /// <summary>Largeur RÉELLEMENT rendue de la colonne sidebar (Grid racine
+    /// du ControlTemplate, colonne 0) — pas seulement la propriété C#
+    /// <see cref="AppShell.SidebarLargeur"/>. Les deux ont divergé une
+    /// première fois en pratique : un {TemplateBinding} posé sur
+    /// ColumnDefinition.Width échouait silencieusement (ColumnDefinition
+    /// n'a pas de TemplatedParent), la colonne retombant sur le défaut de
+    /// GridLength (1*, identique à la colonne de contenu) — un partage
+    /// 50/50 jamais détecté par un test qui ne lisait que SidebarLargeur,
+    /// trouvé seulement par capture d'écran headless réelle. Corrigé avec
+    /// un {Binding ..., RelativeSource={RelativeSource TemplatedParent}}
+    /// explicite — ce test lit directement le rendu pour qu'une régression
+    /// similaire ne puisse plus passer inaperçue.</summary>
+    private static double LargeurSidebarRendue(AppShell shell)
+        => shell.GetVisualDescendants().OfType<Grid>().First().ColumnDefinitions[0].ActualWidth;
+
     [AvaloniaFact]
     public void SidebarResteEtendueAuDessusDuSeuil()
     {
@@ -35,6 +52,7 @@ public class AppShellResponsiveTests
         {
             Assert.False(shell.EstReplie);
             Assert.Equal(new GridLength(200), shell.SidebarLargeur);
+            Assert.Equal(200, LargeurSidebarRendue(shell));
         }
         finally
         {
@@ -50,6 +68,7 @@ public class AppShellResponsiveTests
         {
             Assert.True(shell.EstReplie);
             Assert.Equal(new GridLength(72), shell.SidebarLargeur);
+            Assert.Equal(72, LargeurSidebarRendue(shell));
         }
         finally
         {
@@ -65,6 +84,7 @@ public class AppShellResponsiveTests
         {
             Assert.True(shell.EstReplie);
             Assert.Equal(new GridLength(72), shell.SidebarLargeur);
+            Assert.Equal(72, LargeurSidebarRendue(shell));
         }
         finally
         {
@@ -91,6 +111,16 @@ public class AppShellResponsiveTests
 
             Assert.False(shell.EstReplie);
             Assert.Equal(new GridLength(200), shell.SidebarLargeur);
+
+            // Pas de vérification LargeurSidebarRendue ici : la propagation
+            // du changement de ColumnDefinition.Width jusqu'à l'ActualWidth
+            // rendu passe par la file du Dispatcher, que deux appels manuels
+            // Measure/Arrange successifs ne suffisent pas à vider en mode
+            // headless (vérifié : reste bloqué sur l'ancienne valeur même
+            // après un second passage). La correspondance SidebarLargeur ->
+            // rendu réel est déjà couverte, à la construction, par les 3
+            // tests précédents — celui-ci vérifie seulement que les
+            // propriétés C# réagissent bien au changement de Bounds.
         }
         finally
         {
