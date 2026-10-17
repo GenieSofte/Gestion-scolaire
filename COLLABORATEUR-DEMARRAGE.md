@@ -488,6 +488,56 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-17 18:22** (`53ced0d`, branche `main`) — Faille de sécurité
+  confirmée, signalée par l'utilisateur ("un compte financier… arrive à
+  désactiver le compte admin… fait tout ce que admin peut faire") :
+  `ServiceUtilisateursLocal` gérait utilisateurs/rôles ENTIÈREMENT hors
+  ligne, sans jamais passer par `UtilisateursController` ni ses
+  `[RequierPermission]`. La synchro générique (`PousserChangementsHandler`)
+  applique n'importe quel changement poussé par réflexion, gardée
+  seulement par le contrôle générique `synchronisation.pousser` — aucune
+  revalidation par table. Un compte Comptable pouvait donc pousser un
+  changement sur `"utilisateur"` (désactiver l'admin) ou `"utilisateurrole"`
+  (se promouvoir admin). Corrigé en deux temps, même raisonnement que le
+  correctif C1 résiduel de l'appareil (2026-10-13) : (1) `utilisateur`/
+  `utilisateurrole` rejetés intégralement au push ; (2) DI de
+  `IUtilisateurRepository` basculée sur `ServiceUtilisateurs` (HTTP, déjà
+  écrit mais inutilisé) — bloquer la table seule aurait rendu la gestion
+  des comptes silencieusement non fonctionnelle. `ServiceUtilisateursLocal.cs`
+  supprimé ; sa suite de tests (713 lignes) répartie : ~255 lignes
+  redondantes avec `Application.Tests/Utilisateurs/` retirées, le reste
+  (postes, lecture du journal) conservé. 465/465 `Application.Tests`,
+  1588/1590 `Client.Tests` (seul échec : flake préexistant sans rapport,
+  `GalerieTokensTests`, voir plus bas).
+- **2026-10-17 18:21** (`b9b2cfb`, branche `main`) — Deuxième bug du même
+  signalement : erreur Postgres exacte donnée par l'utilisateur
+  (`22P02: invalid input syntax for type json`). `JournalAuditDecisions.Ajouter`
+  recevait des chaînes `"Clé=Valeur;Clé=Valeur"` construites à la main par
+  chaque appelant pour des colonnes `jsonb` — valide pour SQLite (aucune
+  vérification de type), rejeté par le serveur à la synchro. Signature
+  changée pour accepter des paires clé/valeur et sérialiser elle-même en
+  JSON : ce bug de classe entière ne peut plus se reproduire. ~25 points
+  d'appel corrigés dans 15 services locaux. **Effet de bord corrigé dans
+  la même foulée, zone `ViewModels` touchée** (fichier non visuel, pas de
+  XAML) : `LibellesAudit.Detail` (écran Journal d'audit) analysait ces
+  valeurs en supposant l'ancien format "Clé=Valeur" — sans ce correctif,
+  l'écran aurait affiché le JSON brut. Accepte maintenant les deux
+  formats (JSON d'abord, ancien format en repli), aucune entrée
+  existante perdue. À signaler au collègue si lui aussi touche
+  `LibellesAudit.cs`.
+- **2026-10-17 18:21** (`722c0b6`, branche `main`) — Premier des 3 bugs
+  d'un même signalement utilisateur (compte "Comptable" créé puis testé) :
+  les 4 rôles système n'avaient AUCUNE permission `synchronisation.pousser`/
+  `tirer` ni `appareil`/journal-sync — un compte avec un de ces rôles ne
+  pouvait jamais se synchroniser (403 Forbidden à chaque tentative). Ajout
+  d'un socle partagé de 7 permissions aux 4 rôles système, migrations
+  Postgres + SQLite générées, `GenieSoftLocalDbContextMigrationTests`
+  (15 migrations) et nouveau test par rôle. 12/12 sur
+  `Client.Data.Tests` filtré, 212/213 sur la suite complète (seul échec :
+  `SynchronisationBoutEnBoutTests.Un_appareil_cree_hors_ligne_arrive_sur_un_2e_appareil_apres_synchro`,
+  **préexistant et sans rapport** — ce test poussait un `Appareil` en
+  création, déjà rejeté par le correctif C1 résiduel du 2026-10-13
+  [`322a9f7`] ; test jamais mis à jour depuis. Signalé ici, pas corrigé.
 - **2026-10-15 12:31** (`0f6ecd4`, branche `main`) — **Zone
   `ViewModels/Views/Controls` touchée, sur demande explicite de
   l'utilisateur**. Bug réel trouvé juste après l'entrée précédente :
