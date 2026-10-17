@@ -496,6 +496,17 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-17** (`03b6f21`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
+  Sous-projet 1, tâche 9 : `ParametresViewModel` expose `OngletVisibleGeneral`,
+  `OngletVisibleAcademique`, `OngletVisibleFrais`, `OngletVisibleSecurite` et
+  `OngletVisibleApparence`, et se redirige vers le premier onglet visible si
+  l'onglet demandé ne l'est pas. **Corrections par rapport au plan initial** :
+  Académique teste `AnneeScolaireConsulter` seul, et Sécurité `JournalAuditConsulter`
+  seul. `PeriodeNotationConsulter` (Enseignant) et `AppareilConsulter` (accordé à
+  tous les rôles) auraient affiché ces onglets à des rôles qui ne doivent pas les
+  voir. La vue n'a pas encore de binding sur ces propriétés. 21/21 sur
+  `ParametresViewModel`, 266/266 sur `Parametres`, `JournalAudit` et `AppShell`.
+
 - **2026-10-17** (`819600a`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
   Sous-projet 1, tâche 8 : `ParametresAcademiqueViewModel` et
   `ParametresFraisViewModel` exposent `AccesRefuseMessage`. **Correction par
