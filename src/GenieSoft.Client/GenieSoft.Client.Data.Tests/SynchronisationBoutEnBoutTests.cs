@@ -5,6 +5,7 @@ using GenieSoft.Application.Amorcage.Commands.AmorcerEtablissement;
 using GenieSoft.Application.Appareils.Queries.ObtenirAppareils;
 using GenieSoft.Application.JournauxSynchronisation.Queries.ObtenirJournauxSynchronisation;
 using GenieSoft.Application.Utilisateurs.Commands.AuthentifierUtilisateur;
+using GenieSoft.Application.Utilisateurs.Commands.CreerUtilisateur;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Persistence.Commun.Configurations;
 using Microsoft.EntityFrameworkCore;
@@ -96,52 +97,36 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminB);
     }
 
+    /// <summary>Depuis le correctif sécurité du 2026-10-17, "utilisateur"/"utilisateurrole"
+    /// sont rejetés intégralement au push (même raisonnement que "appareil", cf.
+    /// PousserChangementsHandler) : un utilisateur ne se crée plus par la synchro
+    /// générique, seulement par l'endpoint dédié POST /api/utilisateurs, qui assigne
+    /// le rôle ET génère le mot de passe temporaire. Remplace l'ancienne version (qui
+    /// créait l'utilisateur et son rôle localement puis les poussait, un chemin
+    /// désormais rejeté) : vérifie que les deux arrivent par simple PULL sur un 2e
+    /// appareil qui ne les a jamais vus, avec le mot de passe généré par le serveur.</summary>
     [Fact]
-    public async Task Un_utilisateur_cree_hors_ligne_sur_un_appareil_arrive_sur_un_2e_appareil_et_reste_authentifiable()
+    public async Task Un_utilisateur_cree_par_l_endpoint_dedie_arrive_sur_un_2e_appareil_et_reste_authentifiable()
     {
         var suffixe = Guid.NewGuid().ToString("N")[..8];
         var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
 
-        var appareilAId = Guid.NewGuid();
-        var contexteA = CreerBaseLocale(out var cheminA);
-        var moteurA = new MoteurSynchronisation(contexteA);
+        var reponseCreation = await client.PostAsJsonAsync("/api/utilisateurs",
+            new CreerUtilisateurRequeteApi($"nouveau.{suffixe}", "Nouvel Utilisateur", RoleConfiguration.IdRoleAdministrateur),
+            TestContext.Current.CancellationToken);
+        reponseCreation.EnsureSuccessStatusCode();
+        var resultatCreation = await reponseCreation.Content.ReadFromJsonAsync<CreerUtilisateurResult>(TestContext.Current.CancellationToken);
 
-        // Étape 1 : crée et synchronise l'utilisateur seul — garantit qu'il
-        // existe côté serveur avant que son rôle (qui le référence par clé
-        // étrangère) ne soit poussé dans un second aller-retour, sans
-        // dépendre de l'ordre d'insertion d'EF Core pour deux entités
-        // ajoutées dans le même SaveChanges.
-        var hasher = new LocalPasswordHasher();
-        var utilisateur = new GenieSoft.Domain.Entities.Utilisateur(
-            etablissementId, $"nouveau.{suffixe}", hasher.Hacher("MotDePasseSolide123!"), "Nouvel Utilisateur");
-        var utilisateurIdCreeParA = utilisateur.Id;
-        contexteA.Utilisateurs.Add(utilisateur);
-        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var resultatUtilisateur = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
-        Assert.Equal(1, resultatUtilisateur.EnvoyesAvecSucces);
-        Assert.Equal(0, resultatUtilisateur.Conflits);
-
-        // Étape 2 : crée et synchronise son rôle, maintenant que l'utilisateur existe côté serveur.
-        contexteA.UtilisateurRoles.Add(new GenieSoft.Domain.Entities.UtilisateurRole(
-            etablissementId, utilisateurIdCreeParA, RoleConfiguration.IdRoleAdministrateur, rolePrincipal: true, attribuePar: null));
-        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var resultatRole = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
-        Assert.Equal(1, resultatRole.EnvoyesAvecSucces);
-        Assert.Equal(0, resultatRole.Conflits);
-
-        // Appareil B : synchronise, doit recevoir l'utilisateur ET son rôle créés par A.
         var appareilBId = Guid.NewGuid();
         var contexteB = CreerBaseLocale(out var cheminB);
         var moteurB = new MoteurSynchronisation(contexteB);
         await moteurB.SynchroniserAsync(appareilBId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
 
         var utilisateurRecuParB = await contexteB.Utilisateurs.FirstOrDefaultAsync(
-            u => u.Id == utilisateurIdCreeParA, TestContext.Current.CancellationToken);
+            u => u.Id == resultatCreation!.Id, TestContext.Current.CancellationToken);
         Assert.NotNull(utilisateurRecuParB);
         Assert.Equal($"nouveau.{suffixe}", utilisateurRecuParB!.NomUtilisateur);
-        Assert.True(hasher.Verifier("MotDePasseSolide123!", utilisateurRecuParB.MotDePasseHash));
+        Assert.True(new LocalPasswordHasher().Verifier(resultatCreation!.MotDePasseTemporaire, utilisateurRecuParB.MotDePasseHash));
 
         // Version est une propriété publique ordinaire (absente de
         // HorodatageChampsInterceptor.ProprietesIgnorees) : elle est donc
@@ -156,12 +141,10 @@ public class SynchronisationBoutEnBoutTests
         Assert.NotEqual(default, utilisateurRecuParB.DateCreation);
 
         var repoRolesB = new LocalUtilisateurRoleRepository(contexteB);
-        var rolesRecus = await repoRolesB.ObtenirParUtilisateurAsync(utilisateurIdCreeParA, TestContext.Current.CancellationToken);
+        var rolesRecus = await repoRolesB.ObtenirParUtilisateurAsync(resultatCreation!.Id, TestContext.Current.CancellationToken);
         Assert.NotEmpty(rolesRecus);
 
-        await contexteA.DisposeAsync();
         await contexteB.DisposeAsync();
-        File.Delete(cheminA);
         File.Delete(cheminB);
     }
 
@@ -484,26 +467,24 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminB);
     }
 
+    /// <summary>Depuis le correctif sécurité du 2026-10-17, "utilisateur" est rejeté
+    /// intégralement au push (même raisonnement que "appareil") : contrairement à ses
+    /// voisins de cette famille de tests (Élève, Matière, Enseignant…), un utilisateur
+    /// ne se crée plus via LocalUtilisateurRepository + push, seulement via l'endpoint
+    /// dédié POST /api/utilisateurs. Vérifie la lecture par LocalUtilisateurRepository
+    /// (plutôt que directement par le DbContext, comme le test "endpoint dédié"
+    /// ci-dessus) après un simple PULL.</summary>
     [Fact]
-    public async Task Un_utilisateur_cree_via_le_repository_local_se_synchronise_et_reste_lisible_par_le_repository()
+    public async Task Un_utilisateur_cree_par_l_endpoint_dedie_reste_lisible_par_le_repository_sur_un_2e_appareil()
     {
         var suffixe = Guid.NewGuid().ToString("N")[..8];
         var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
 
-        var appareilAId = Guid.NewGuid();
-        var contexteA = CreerBaseLocale(out var cheminA);
-        var repositoryA = new LocalUtilisateurRepository(contexteA);
-        var hasher = new LocalPasswordHasher();
-        var utilisateur = new GenieSoft.Domain.Entities.Utilisateur(
-            etablissementId, $"utilisateur-{suffixe}", hasher.Hacher("MotDePasseSolide123!"), "Test Utilisateur");
-        var utilisateurIdCreeParA = utilisateur.Id;
-        repositoryA.Ajouter(utilisateur);
-        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var moteurA = new MoteurSynchronisation(contexteA);
-        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
-        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
-        Assert.Equal(0, resultatA.Conflits);
+        var reponseCreation = await client.PostAsJsonAsync("/api/utilisateurs",
+            new CreerUtilisateurRequeteApi($"utilisateur-{suffixe}", "Test Utilisateur", RoleConfiguration.IdRoleAdministrateur),
+            TestContext.Current.CancellationToken);
+        reponseCreation.EnsureSuccessStatusCode();
+        var resultatCreation = await reponseCreation.Content.ReadFromJsonAsync<CreerUtilisateurResult>(TestContext.Current.CancellationToken);
 
         var appareilBId = Guid.NewGuid();
         var contexteB = CreerBaseLocale(out var cheminB);
@@ -512,12 +493,10 @@ public class SynchronisationBoutEnBoutTests
 
         var repositoryB = new LocalUtilisateurRepository(contexteB);
         var utilisateursRecusParB = await repositoryB.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
-        var utilisateurRecu = Assert.Single(utilisateursRecusParB, u => u.Id == utilisateurIdCreeParA);
+        var utilisateurRecu = Assert.Single(utilisateursRecusParB, u => u.Id == resultatCreation!.Id);
         Assert.Equal($"utilisateur-{suffixe}", utilisateurRecu.NomUtilisateur);
 
-        await contexteA.DisposeAsync();
         await contexteB.DisposeAsync();
-        File.Delete(cheminA);
         File.Delete(cheminB);
     }
 
