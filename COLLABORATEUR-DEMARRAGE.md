@@ -496,6 +496,17 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-17 21:39** (`a5235a7`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
+  Sous-projet 1, tâche 4 : `UtilisateursListeViewModel.ChargerUtilisateursAsync`
+  refuse de charger (aucun appel au dépôt) si le rôle connecté n'a pas
+  `utilisateur.consulter` — même garde-fou que la tâche 3, même message de
+  refus uniforme. Deux tests existants sans cette permission ont été mis à
+  jour pour l'accorder (leurs assertions ne portent pas sur les permissions).
+  11/12 sur `UtilisateursListeViewModelTests` — le seul échec restant
+  (`ConstructeurParameterless_resout_via_le_conteneur_sans_exception`) est
+  sans rapport avec ce lot : `client.settings.json` absent du bin de test,
+  touche aussi `BulletinViewModelTests`/`PremiereConnexion`/`UtilisateursFiche`.
+
 - **2026-10-17 21:24** (`a5051d2`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
   Sous-projet 1, tâche 3 : `FinancesViewModel.ChargerDonneesInitialesAsync`
   refuse de charger (aucun appel aux dépôts) si le rôle connecté n'a ni
