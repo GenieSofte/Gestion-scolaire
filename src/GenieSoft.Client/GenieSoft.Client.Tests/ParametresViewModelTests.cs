@@ -23,6 +23,7 @@ namespace GenieSoft.Client.Tests;
 /// de l'écran (Trimestres, Types d'évaluation, Sécurité, Apparence) reste
 /// hors périmètre de ce lot.
 /// </summary>
+[Collection("État applicatif statique séquentiel")]
 public class ParametresViewModelTests
 {
     private static readonly Guid IdTypeFrais = Guid.NewGuid();
