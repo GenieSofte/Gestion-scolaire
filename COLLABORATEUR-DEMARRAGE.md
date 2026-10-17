@@ -496,6 +496,21 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-17 22:46** (`32a54d9`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
+  Sous-projet 1, tâche 7 : `ParametresSecuriteViewModel.ActualiserAsync` refuse
+  de recharger sans `journal_audit.consulter`. **Correction par rapport au
+  plan initial** : la garde ne doit PAS tester aussi `appareil.consulter`
+  (comme le plan le prévoyait), car ce dernier est accordé aux 4 rôles non-
+  admin via `PermissionsSocleSynchronisation` (ajouté le même jour pour la
+  synchro) — l'inclure aurait rendu la garde toujours vraie, donc inutile,
+  pour cet écran. Un test de vue existant (`ParametresSecuriteVuesTests.cs`)
+  corrigé en conséquence (l'assertion "uniquement ce poste" était devenue
+  obsolète). La vue n'a pas encore de binding pour `AccesRefuseMessage` —
+  le message de refus n'est donc pas encore affiché à l'écran, seulement
+  exposé par le ViewModel. 41/41 sur `ParametresSecuriteViewModelTests`,
+  17/19 sur `ParametresSecuriteVuesTests` (2 échecs = le même problème
+  `client.settings.json` déjà noté aux tâches 4/5, sans rapport avec ce lot).
+
 - **2026-10-17 22:22** (`0832e0e`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
   Sous-projet 1, tâche 6 : `ParametresGeneralViewModel.ChargerEtablissementAsync`
   refuse de charger sans `etablissement.consulter`. Deux tests existants
