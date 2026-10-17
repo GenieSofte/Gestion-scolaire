@@ -105,6 +105,11 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
 
     // ---------- Rôle (audit RBAC, 2026-10-07) ----------
 
+    /// <summary>Non nul si la session connectée n'a pas la permission de consulter cet écran — la
+    /// vue affiche alors ce message à la place du formulaire (2026-10-17, sous-projet 1 du
+    /// masquage d'écrans sensibles).</summary>
+    public string? AccesRefuseMessage { get; }
+
     public ObservableCollection<RoleApiDto> RolesDisponibles { get; } = [];
 
     [ObservableProperty]
@@ -152,7 +157,15 @@ public partial class UtilisateursNouveauViewModel : ViewModelBase, IDemandeNavig
     {
         _serviceUtilisateurs = serviceUtilisateurs;
         _serviceRoles = serviceRoles;
-        _ = ChargerRolesAsync();
+
+        AccesRefuseMessage = GardeDroits.AutoriseUnDe(CodesPermission.UtilisateurConsulter)
+            ? null
+            : GardeDroits.MessageRefus("consulter cet écran");
+
+        if (AccesRefuseMessage is null)
+        {
+            _ = ChargerRolesAsync();
+        }
     }
 
     private async Task ChargerRolesAsync()

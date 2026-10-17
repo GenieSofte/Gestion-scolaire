@@ -194,7 +194,7 @@ public class UtilisateursFicheViewModelTests
         ContexteFicheUtilisateur.Prochain = null;
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", IdUtilisateur, "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", IdUtilisateur, "Test", [CodesPermission.UtilisateurConsulter]);
             ContexteFicheUtilisateur.Prochain = CreerLigne(actif: true);
             var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository(), new FakeRoleRepository());
 
@@ -205,6 +205,38 @@ public class UtilisateursFicheViewModelTests
         {
             SessionUtilisateur.Fermer();
             ContexteFicheUtilisateur.Prochain = null;
+        }
+    }
+
+    [Fact]
+    public void Sans_permission_utilisateur_la_fiche_pose_un_message_de_refus()
+    {
+        SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Test", ["eleve.consulter"]);
+        try
+        {
+            var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository(), new FakeRoleRepository());
+
+            Assert.Equal("Vous n'avez pas le droit de consulter cet écran. Demandez à un administrateur de le faire.", vm.AccesRefuseMessage);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public void Avec_permission_utilisateur_la_fiche_naffiche_aucun_message_de_refus()
+    {
+        SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Test", [CodesPermission.UtilisateurConsulter]);
+        try
+        {
+            var vm = new UtilisateursFicheViewModel(new FakeUtilisateurRepository(), new FakeRoleRepository());
+
+            Assert.Null(vm.AccesRefuseMessage);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
         }
     }
 

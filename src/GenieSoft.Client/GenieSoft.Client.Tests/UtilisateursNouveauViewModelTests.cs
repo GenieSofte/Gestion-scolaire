@@ -166,6 +166,23 @@ public class UtilisateursNouveauViewModelTests
     }
 
     [Fact]
+    public void Sans_permission_utilisateur_le_formulaire_pose_un_message_de_refus_sans_charger_les_roles()
+    {
+        SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Test", ["eleve.consulter"]);
+        try
+        {
+            var vm = new UtilisateursNouveauViewModel(new FakeUtilisateurRepository(), new FakeRoleRepository());
+
+            Assert.Equal("Vous n'avez pas le droit de consulter cet écran. Demandez à un administrateur de le faire.", vm.AccesRefuseMessage);
+            Assert.Empty(vm.RolesDisponibles);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
     public void NomComplet_genere_lidentifiant_tant_quil_nest_pas_modifie_manuellement()
     {
         var vm = CreerViewModel(new FakeUtilisateurRepository());

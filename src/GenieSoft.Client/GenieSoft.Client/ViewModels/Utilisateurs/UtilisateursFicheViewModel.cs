@@ -36,6 +36,11 @@ public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemande
     private readonly Guid _utilisateurId;
     private string? _motDePasseReinitialiseTemp;
 
+    /// <summary>Non nul si la session connectée n'a pas la permission de consulter cet écran — la
+    /// vue affiche alors ce message à la place de la fiche (2026-10-17, sous-projet 1 du masquage
+    /// d'écrans sensibles).</summary>
+    public string? AccesRefuseMessage { get; }
+
     public string NomAffiche { get; }
     public string InitialesAffichees { get; }
     public string IdentifiantAffiche { get; }
@@ -83,7 +88,11 @@ public sealed partial class UtilisateursFicheViewModel : ViewModelBase, IDemande
         _serviceUtilisateurs = serviceUtilisateurs;
         _serviceRoles = serviceRoles;
 
-        var utilisateur = ContexteFicheUtilisateur.Prochain;
+        AccesRefuseMessage = GardeDroits.AutoriseUnDe(CodesPermission.UtilisateurConsulter)
+            ? null
+            : GardeDroits.MessageRefus("consulter cet écran");
+
+        var utilisateur = AccesRefuseMessage is null ? ContexteFicheUtilisateur.Prochain : null;
         ContexteFicheUtilisateur.Prochain = null;
 
         _utilisateurId = utilisateur?.Id ?? Guid.Empty;
