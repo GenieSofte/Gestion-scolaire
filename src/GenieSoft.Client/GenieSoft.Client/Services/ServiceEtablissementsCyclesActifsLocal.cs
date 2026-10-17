@@ -44,7 +44,8 @@ public sealed class ServiceEtablissementsCyclesActifsLocal : IEtablissementCycle
         var cycleActif = new EtablissementCycleActif(ConfigurationClient.Actuelle.EtablissementId, cycle, DateTime.UtcNow);
 
         repository.Ajouter(cycleActif);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.ActivationCycle, nameof(EtablissementCycleActif), cycleActif.Id, $"Cycle={cycle}");
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.ActivationCycle, nameof(EtablissementCycleActif), cycleActif.Id,
+            new Dictionary<string, object?> { ["Cycle"] = cycle.ToString() });
         await contexte.SaveChangesAsync(ct);
 
         return cycleActif.Id;

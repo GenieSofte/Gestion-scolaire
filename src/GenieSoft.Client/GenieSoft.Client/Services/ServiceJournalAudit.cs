@@ -10,8 +10,8 @@ namespace GenieSoft.Client.Services;
 /// <summary>Une entrée du journal d'audit telle que renvoyée par GET /api/journal-audit. Les trois derniers champs (RAPPORT.md §102, lot 1C) sont optionnels : le contrat HTTP et les
 /// doublures de test restent valides ; la lecture locale les renseigne. Les valeurs ne contiennent jamais de secret (aucun mot de passe, aucun hash).</summary>
 /// <param name="UtilisateurId">L'auteur (pour filtrer), ou null si l'appelant ne le fournit pas.</param>
-/// <param name="AnciennesValeurs">« Clé=Valeur;Clé=Valeur » avant le changement, ou null.</param>
-/// <param name="NouvellesValeurs">« Clé=Valeur;Clé=Valeur » après le changement, ou null.</param>
+/// <param name="AnciennesValeurs">JSON « {"Clé":"Valeur"} » avant le changement (ou l'ancien format « Clé=Valeur;Clé=Valeur » pour une entrée antérieure au 2026-10-17), ou null.</param>
+/// <param name="NouvellesValeurs">JSON « {"Clé":"Valeur"} » après le changement (ou l'ancien format « Clé=Valeur;Clé=Valeur » pour une entrée antérieure au 2026-10-17), ou null.</param>
 public sealed record JournalAuditEntreeApiDto(
     Guid Id, DateTime Horodatage, string NomUtilisateur, string Action, string? Module, string? TypeEntite,
     Guid? UtilisateurId = null, string? AnciennesValeurs = null, string? NouvellesValeurs = null);

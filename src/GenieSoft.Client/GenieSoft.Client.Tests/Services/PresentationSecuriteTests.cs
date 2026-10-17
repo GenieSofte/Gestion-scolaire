@@ -151,6 +151,36 @@ public class PresentationSecuriteTests
         Assert.Equal("Montant : n'importe quoi", LibellesAudit.Detail(null, "Montant=n'importe quoi"));
     }
 
+    // ---------- Détail au format JSON (correctif du 2026-10-17, remplace « Clé=Valeur;... ») ----------
+
+    [Fact]
+    public void Un_detail_de_modification_au_format_json_montre_le_contexte_puis_ce_qui_a_change()
+    {
+        var detail = LibellesAudit.Detail(
+            """{"Type":"Scolarité","Periode":"Annuel","Niveau":"6ème","Montant":45000}""",
+            """{"Type":"Scolarité","Periode":"Annuel","Niveau":"6ème","Montant":50000}""");
+
+        Assert.Equal($"Type : Scolarité · Période : Annuel · Niveau : 6ème · Montant : {F(45000m)} → {F(50000m)}", detail);
+    }
+
+    [Fact]
+    public void Un_detail_de_creation_au_format_json_ne_montre_que_les_nouvelles_valeurs()
+    {
+        Assert.Equal("Nom : Cantine", LibellesAudit.Detail(null, """{"Nom":"Cantine"}"""));
+        Assert.Equal(
+            "Compte : mtraore · Nom : Moussa Traoré · Rôle : Comptable",
+            LibellesAudit.Detail(null, """{"Utilisateur":"mtraore","Nom":"Moussa Traoré","Role":"Comptable"}"""));
+    }
+
+    [Fact]
+    public void Les_booleens_json_se_lisent_oui_ou_non()
+    {
+        var detail = LibellesAudit.Detail(
+            """{"CompteCommeActif":false}""", """{"CompteCommeActif":true}""");
+
+        Assert.Equal("Compte comme actif : Non → Oui", detail);
+    }
+
     // ---------- Dates relatives ----------
 
     [Theory]

@@ -28,8 +28,8 @@ public sealed class ServiceNiveauxClassesLocal : INiveauClasseRepository
     private static List<NiveauExistant> Existants(IEnumerable<NiveauClasse> niveaux) =>
         niveaux.Select(n => new NiveauExistant(n.Id, n.Nom, n.Cycle)).ToList();
 
-    private static string Valeurs(string nom, Cycle cycle, TypeExamen? examen) =>
-        $"Nom={nom};Cycle={cycle};Examen={(examen is null ? "aucun" : examen.ToString())}";
+    private static IReadOnlyDictionary<string, object?> Valeurs(string nom, Cycle cycle, TypeExamen? examen) =>
+        new Dictionary<string, object?> { ["Nom"] = nom, ["Cycle"] = cycle.ToString(), ["Examen"] = examen?.ToString() ?? "aucun" };
 
     /// <summary>Crée un niveau : droit <c>niveau_classe.creer</c>, règles du Domaine (nom unique dans son cycle, 20 niveaux au
     /// plus par cycle — RAPPORT.md §96), audit dans la même sauvegarde.</summary>

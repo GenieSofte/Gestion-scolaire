@@ -44,7 +44,8 @@ public sealed class ServiceTypesEvaluationLocal : ITypeEvaluationRepository
         var type = new TypeEvaluation(code, libelle, systeme: false, etablissementId);
 
         repository.Ajouter(type);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(TypeEvaluation), type.Id, $"Code={code};Libelle={libelle}",
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(TypeEvaluation), type.Id,
+            new Dictionary<string, object?> { ["Code"] = code, ["Libelle"] = libelle },
             module: ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
 
@@ -67,10 +68,11 @@ public sealed class ServiceTypesEvaluationLocal : ITypeEvaluationRepository
         ReglesTypeEvaluation.Valider(null, requete.Libelle, Existants(await repository.ObtenirTousAsync(etablissementId, ct)),
             ignorerId: typeEvaluationId, verifierCode: false).LeverSiInvalide();
 
-        var anciennes = $"Code={type.Code};Libelle={type.Libelle}";
+        var anciennes = new Dictionary<string, object?> { ["Code"] = type.Code, ["Libelle"] = type.Libelle };
         var libelle = TexteNormalise.Nettoyer(requete.Libelle);
         type.Modifier(type.Code, libelle, DateTime.UtcNow);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(TypeEvaluation), type.Id, $"Code={type.Code};Libelle={libelle}",
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(TypeEvaluation), type.Id,
+            new Dictionary<string, object?> { ["Code"] = type.Code, ["Libelle"] = libelle },
             anciennes, ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
     }
@@ -91,7 +93,7 @@ public sealed class ServiceTypesEvaluationLocal : ITypeEvaluationRepository
 
         type.MarquerSupprime(SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Archivage, nameof(TypeEvaluation), type.Id, null,
-            $"Code={type.Code};Libelle={type.Libelle}", ModulesAudit.Academique);
+            new Dictionary<string, object?> { ["Code"] = type.Code, ["Libelle"] = type.Libelle }, ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
     }
 }

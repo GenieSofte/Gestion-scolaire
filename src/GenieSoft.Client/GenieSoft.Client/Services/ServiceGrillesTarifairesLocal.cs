@@ -93,7 +93,14 @@ public sealed class ServiceGrillesTarifairesLocal : IGrilleTarifaireRepository
 
         repository.Ajouter(grille);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(GrilleTarifaire), grille.Id,
-            $"Type={typeFrais.Nom};Periode={periodeFrais.Libelle};Niveau={niveauClasse.Nom};Montant={requete.Montant:0}", module: ModulesAudit.Frais);
+            new Dictionary<string, object?>
+            {
+                ["Type"] = typeFrais.Nom,
+                ["Periode"] = periodeFrais.Libelle,
+                ["Niveau"] = niveauClasse.Nom,
+                ["Montant"] = requete.Montant,
+            },
+            module: ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
 
         return grille.Id;

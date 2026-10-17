@@ -40,8 +40,8 @@ public sealed class ServiceTypesFilieresLocal : ITypeFiliereRepository
         var type = new TypeFiliere(code, nom, systeme: false, etablissementId);
 
         repository.Ajouter(type);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(TypeFiliere), type.Id, $"Code={code};Nom={nom}",
-            module: ModulesAudit.Academique);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(TypeFiliere), type.Id,
+            new Dictionary<string, object?> { ["Code"] = code, ["Nom"] = nom }, module: ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
 
         return type.Id;

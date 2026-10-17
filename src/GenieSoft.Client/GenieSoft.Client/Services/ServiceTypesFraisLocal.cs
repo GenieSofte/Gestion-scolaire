@@ -56,7 +56,8 @@ public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
         var type = new TypeFrais(nom, requete.Code, requete.Obligatoire, requete.Recurrent, requete.MontantDefaut, systeme: false, etablissementId);
 
         repository.Ajouter(type);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(TypeFrais), type.Id, $"Nom={nom}", module: ModulesAudit.Frais);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(TypeFrais), type.Id,
+            new Dictionary<string, object?> { ["Nom"] = nom }, module: ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
 
         return type.Id;
@@ -95,7 +96,9 @@ public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
         }
 
         type.MarquerSupprime(SessionUtilisateur.UtilisateurId, maintenant);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Archivage, nameof(TypeFrais), type.Id, $"TarifsRetires={tarifs.Count}", $"Nom={type.Nom}", ModulesAudit.Frais);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Archivage, nameof(TypeFrais), type.Id,
+            new Dictionary<string, object?> { ["TarifsRetires"] = tarifs.Count },
+            new Dictionary<string, object?> { ["Nom"] = type.Nom }, ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
     }
 
@@ -122,7 +125,8 @@ public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
 
         var ancien = type.Nom;
         type.Renommer(propre, DateTime.UtcNow);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(TypeFrais), type.Id, $"Nom={propre}", $"Nom={ancien}", ModulesAudit.Frais);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(TypeFrais), type.Id,
+            new Dictionary<string, object?> { ["Nom"] = propre }, new Dictionary<string, object?> { ["Nom"] = ancien }, ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
     }
 
@@ -145,7 +149,8 @@ public sealed class ServiceTypesFraisLocal : ITypeFraisRepository
             throw new DomainException($"« {type.Nom} » ne peut pas être restauré. {verdict.Erreur(ReglesTypeFrais.ChampNom)}");
 
         type.Restaurer(DateTime.UtcNow);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Restauration, nameof(TypeFrais), type.Id, $"Nom={type.Nom}", module: ModulesAudit.Frais);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Restauration, nameof(TypeFrais), type.Id,
+            new Dictionary<string, object?> { ["Nom"] = type.Nom }, module: ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
     }
 }

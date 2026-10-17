@@ -54,6 +54,11 @@ public class ServicesAcademiqueTests : IDisposable
         return await contexte.JournauxAudit.AsNoTracking().Where(a => a.EtablissementId == etablissementId).OrderBy(a => a.Horodatage).ToListAsync(Ct);
     }
 
+    /// <summary>Sérialise comme JournalAuditDecisions.Ajouter (correctif du 2026-10-17) : les
+    /// valeurs attendues d'une trace d'audit s'écrivent comme le dictionnaire que le service produit,
+    /// jamais comme une chaîne JSON écrite à la main (fragile face à l'échappement Unicode par défaut).</summary>
+    private static string Json(IReadOnlyDictionary<string, object?> valeurs) => System.Text.Json.JsonSerializer.Serialize(valeurs);
+
     private static async Task<Guid> CreerAnneeAsync(string libelle = "2026-2027", DateTime? debut = null, DateTime? fin = null) =>
         await new ServiceAnneesScolairesLocal().CreerAnneeScolaireAsync(new CreerAnneeScolaireApiRequest(libelle, debut ?? Debut, fin ?? Fin), Ct);
 
@@ -135,7 +140,9 @@ public class ServicesAcademiqueTests : IDisposable
         Assert.Equal(nameof(AnneeScolaire), audit.TypeEntite);
         Assert.Equal(id, audit.EntiteId);
         Assert.Equal(utilisateurId, audit.UtilisateurId);
-        Assert.Equal("Libelle=2026-2027;DateDebut=01/09/2026;DateFin=30/06/2027", audit.NouvellesValeurs);
+        Assert.Equal(
+            Json(new Dictionary<string, object?> { ["Libelle"] = "2026-2027", ["DateDebut"] = "01/09/2026", ["DateFin"] = "30/06/2027" }),
+            audit.NouvellesValeurs);
     }
 
     [Fact]
@@ -183,8 +190,12 @@ public class ServicesAcademiqueTests : IDisposable
         var maj = Assert.Single(await annees.ObtenirAnneesScolairesAsync(Ct));
         Assert.Equal("2026-2027 (révisée)", maj.Libelle);
         var modification = (await LireAuditAsync(etablissementId)).Single(a => a.Action == ActionsAudit.Modification);
-        Assert.Equal("Libelle=2026-2027;DateDebut=01/09/2026;DateFin=30/06/2027", modification.AnciennesValeurs);
-        Assert.Equal("Libelle=2026-2027 (révisée);DateDebut=01/09/2026;DateFin=15/07/2027", modification.NouvellesValeurs);
+        Assert.Equal(
+            Json(new Dictionary<string, object?> { ["Libelle"] = "2026-2027", ["DateDebut"] = "01/09/2026", ["DateFin"] = "30/06/2027" }),
+            modification.AnciennesValeurs);
+        Assert.Equal(
+            Json(new Dictionary<string, object?> { ["Libelle"] = "2026-2027 (révisée)", ["DateDebut"] = "01/09/2026", ["DateFin"] = "15/07/2027" }),
+            modification.NouvellesValeurs);
     }
 
     [Fact]
@@ -358,8 +369,8 @@ public class ServicesAcademiqueTests : IDisposable
         Assert.Equal("TP", type.Code);
         Assert.Equal("Travaux pratiques notés", type.Libelle);
         var audit = (await LireAuditAsync(etablissementId)).Single(a => a.Action == ActionsAudit.Modification);
-        Assert.Equal("Code=TP;Libelle=Travaux pratiques", audit.AnciennesValeurs);
-        Assert.Equal("Code=TP;Libelle=Travaux pratiques notés", audit.NouvellesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Code"] = "TP", ["Libelle"] = "Travaux pratiques" }), audit.AnciennesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Code"] = "TP", ["Libelle"] = "Travaux pratiques notés" }), audit.NouvellesValeurs);
     }
 
     [Fact]
@@ -411,7 +422,9 @@ public class ServicesAcademiqueTests : IDisposable
         Assert.Equal("Un statut équivalent existe déjà.", erreur.Message);
         Assert.Single(await service.ObtenirStatutsElevesAsync(Ct), s => !s.Systeme);
         var audit = Assert.Single(await LireAuditAsync(etablissementId));
-        Assert.Equal("Code=ABANDON;Libelle=Abandon;CompteCommeActif=False", audit.NouvellesValeurs);
+        Assert.Equal(
+            Json(new Dictionary<string, object?> { ["Code"] = "ABANDON", ["Libelle"] = "Abandon", ["CompteCommeActif"] = false }),
+            audit.NouvellesValeurs);
     }
 
     [Fact]
@@ -514,8 +527,18 @@ public class ServicesAcademiqueTests : IDisposable
         var audit = Assert.Single(await LireAuditAsync(etablissementId));
         Assert.Equal(ActionsAudit.Modification, audit.Action);
         Assert.Equal(ModulesAudit.Academique, audit.Module);
-        Assert.Equal("Seuil=12.5;DelaiJustificationJours=7;CapaciteMaxClasse=45;BlocageBulletinSiImpaye=False", audit.NouvellesValeurs);
-        Assert.Equal($"Seuil={avant.SeuilMoyennePassage.ToString(System.Globalization.CultureInfo.InvariantCulture)};DelaiJustificationJours={avant.DelaiJustificationAbsenceJours};CapaciteMaxClasse={avant.CapaciteMaxClasse};BlocageBulletinSiImpaye={avant.BlocageBulletinSiImpaye}", audit.AnciennesValeurs);
+        Assert.Equal(
+            Json(new Dictionary<string, object?> { ["Seuil"] = 12.5m, ["DelaiJustificationJours"] = 7, ["CapaciteMaxClasse"] = 45, ["BlocageBulletinSiImpaye"] = false }),
+            audit.NouvellesValeurs);
+        Assert.Equal(
+            Json(new Dictionary<string, object?>
+            {
+                ["Seuil"] = avant.SeuilMoyennePassage,
+                ["DelaiJustificationJours"] = avant.DelaiJustificationAbsenceJours,
+                ["CapaciteMaxClasse"] = avant.CapaciteMaxClasse,
+                ["BlocageBulletinSiImpaye"] = avant.BlocageBulletinSiImpaye,
+            }),
+            audit.AnciennesValeurs);
     }
 
     // ---------- Dépendants ----------

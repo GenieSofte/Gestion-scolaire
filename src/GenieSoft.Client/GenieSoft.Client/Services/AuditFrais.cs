@@ -18,8 +18,11 @@ internal sealed class NomsFrais
     public required Dictionary<Guid, string> Niveaux { get; init; }
 }
 
-/// <summary>Description d'un tarif pour le journal d'audit (RAPPORT.md §100, Phase 1) : « Type=Scolarité;Periode=Trimestre 1;Niveau=6ème;Montant=45000 ».
-/// Les NOMS sont consignés avec le montant : un identifiant seul ne dirait plus rien le jour où le type ou le niveau est renommé ou archivé.</summary>
+/// <summary>Description d'un tarif pour le journal d'audit (RAPPORT.md §100, Phase 1) : les NOMS sont
+/// consignés avec le montant — un identifiant seul ne dirait plus rien le jour où le type ou le niveau
+/// est renommé ou archivé. Renvoie des paires clé/valeur (pas une chaîne pré-formatée) : voir
+/// JournalAuditDecisions, qui sérialise elle-même en JSON pour une colonne Postgres jsonb (22P02 corrigé
+/// le 2026-10-17).</summary>
 internal static class AuditFrais
 {
     public static async Task<NomsFrais> ChargerNomsAsync(GenieSoftLocalDbContext contexte, Guid etablissementId, CancellationToken ct)
@@ -36,9 +39,14 @@ internal static class AuditFrais
         };
     }
 
-    public static string Tarif(GrilleTarifaire grille, NomsFrais noms) =>
-        $"Type={Nom(noms.Types, grille.TypeFraisId)};Periode={Nom(noms.Periodes, grille.PeriodeFraisId)};" +
-        $"Niveau={(grille.NiveauClasseId is { } niveau ? Nom(noms.Niveaux, niveau) : "(tous niveaux)")};Montant={grille.Montant:0}";
+    public static IReadOnlyDictionary<string, object?> Tarif(GrilleTarifaire grille, NomsFrais noms) =>
+        new Dictionary<string, object?>
+        {
+            ["Type"] = Nom(noms.Types, grille.TypeFraisId),
+            ["Periode"] = Nom(noms.Periodes, grille.PeriodeFraisId),
+            ["Niveau"] = grille.NiveauClasseId is { } niveau ? Nom(noms.Niveaux, niveau) : "(tous niveaux)",
+            ["Montant"] = grille.Montant,
+        };
 
     private static string Nom(Dictionary<Guid, string> noms, Guid id) => noms.GetValueOrDefault(id, "?");
 }

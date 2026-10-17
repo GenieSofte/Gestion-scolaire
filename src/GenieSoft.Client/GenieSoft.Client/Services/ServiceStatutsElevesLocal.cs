@@ -50,7 +50,8 @@ public sealed class ServiceStatutsElevesLocal : IStatutEleveRepository
 
         repository.Ajouter(statut);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(StatutEleve), statut.Id,
-            $"Code={statut.Code};Libelle={libelle};CompteCommeActif={statut.CompteCommeActif}", module: ModulesAudit.Academique);
+            new Dictionary<string, object?> { ["Code"] = statut.Code, ["Libelle"] = libelle, ["CompteCommeActif"] = statut.CompteCommeActif },
+            module: ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
 
         return statut.Id;

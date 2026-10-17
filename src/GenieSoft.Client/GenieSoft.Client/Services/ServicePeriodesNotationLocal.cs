@@ -24,8 +24,13 @@ public sealed class ServicePeriodesNotationLocal : IPeriodeNotationRepository
         return periodes.Select(p => new PeriodeNotationApiDto(p.Id, p.AnneeScolaireId, p.Nom, p.DateDebut, p.DateFin, p.Cloturee, p.EstEnCoursLe(DateTime.Today))).ToList();
     }
 
-    private static string Valeurs(string nom, DateTime debut, DateTime fin) =>
-        $"Nom={nom};DateDebut={ReglesAnneeScolaire.Formater(debut)};DateFin={ReglesAnneeScolaire.Formater(fin)}";
+    private static Dictionary<string, object?> Valeurs(string nom, DateTime debut, DateTime fin) =>
+        new()
+        {
+            ["Nom"] = nom,
+            ["DateDebut"] = ReglesAnneeScolaire.Formater(debut),
+            ["DateFin"] = ReglesAnneeScolaire.Formater(fin),
+        };
 
     private static List<PeriodeExistante> Existantes(IEnumerable<PeriodeNotation> periodes, Guid anneeId) =>
         periodes.Where(p => p.AnneeScolaireId == anneeId).Select(p => new PeriodeExistante(p.Id, p.Nom, p.DateDebut, p.DateFin)).ToList();
@@ -52,8 +57,10 @@ public sealed class ServicePeriodesNotationLocal : IPeriodeNotationRepository
         var periode = new PeriodeNotation(etablissementId, requete.AnneeScolaireId, nom, debut, fin);
 
         repository.Ajouter(periode);
+        var valeursCreation = Valeurs(nom, debut, fin);
+        valeursCreation["Annee"] = annee.Libelle;
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(PeriodeNotation), periode.Id,
-            $"Annee={annee.Libelle};{Valeurs(nom, debut, fin)}", module: ModulesAudit.Academique);
+            valeursCreation, module: ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
 
         return periode.Id;

@@ -47,6 +47,9 @@ public class ServicesDecisionsDefinitivesTests : IDisposable
         return await contexte.JournauxAudit.AsNoTracking().Where(a => a.EtablissementId == etablissementId).ToListAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>Sérialise comme JournalAuditDecisions.Ajouter (correctif du 2026-10-17).</summary>
+    private static string Json(IReadOnlyDictionary<string, object?> valeurs) => System.Text.Json.JsonSerializer.Serialize(valeurs);
+
     // ---------- Cycles ----------
 
     [Fact]
@@ -79,7 +82,7 @@ public class ServicesDecisionsDefinitivesTests : IDisposable
         Assert.Equal(nameof(EtablissementCycleActif), audit.TypeEntite);
         Assert.Equal(id, audit.EntiteId);
         Assert.Equal(utilisateurId, audit.UtilisateurId);
-        Assert.Equal("Cycle=Lycee", audit.NouvellesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Cycle"] = "Lycee" }), audit.NouvellesValeurs);
     }
 
     [Fact]
@@ -136,7 +139,7 @@ public class ServicesDecisionsDefinitivesTests : IDisposable
         Assert.Equal(nameof(EtablissementTypeEnseignementActif), audit.TypeEntite);
         Assert.Equal(id, audit.EntiteId);
         Assert.Equal(utilisateurId, audit.UtilisateurId);
-        Assert.Equal("Type=Professionnel", audit.NouvellesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Type"] = "Professionnel" }), audit.NouvellesValeurs);
     }
 
     [Fact]
@@ -185,7 +188,7 @@ public class ServicesDecisionsDefinitivesTests : IDisposable
         Assert.Equal(nameof(Etablissement), audit.TypeEntite);
         Assert.Equal(etablissementId, audit.EntiteId);
         Assert.Equal(utilisateurId, audit.UtilisateurId);
-        Assert.Equal("NumeroAgrement=MEP/A-2019-00214", audit.NouvellesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["NumeroAgrement"] = "MEP/A-2019-00214" }), audit.NouvellesValeurs);
     }
 
     [Fact]

@@ -63,6 +63,12 @@ public class ServicesFraisTests : IDisposable
         return await contexte.JournauxAudit.AsNoTracking().Where(a => a.EtablissementId == etablissementId).ToListAsync(Ct);
     }
 
+    /// <summary>Sérialise comme JournalAuditDecisions.Ajouter (correctif du 2026-10-17).</summary>
+    private static string Json(IReadOnlyDictionary<string, object?> valeurs) => System.Text.Json.JsonSerializer.Serialize(valeurs);
+
+    private static string JsonTarif(string type, string periode, string niveau, decimal montant) =>
+        Json(new Dictionary<string, object?> { ["Type"] = type, ["Periode"] = periode, ["Niveau"] = niveau, ["Montant"] = montant });
+
     private static Task<Guid> CreerTypeAsync(string nom = "Scolarité") =>
         Types.CreerTypeFraisAsync(new CreerTypeFraisApiRequest(nom, null, Obligatoire: true, Recurrent: true, MontantDefaut: null), Ct);
 
@@ -131,7 +137,7 @@ public class ServicesFraisTests : IDisposable
         Assert.Equal(ModulesAudit.Frais, audit.Module);
         Assert.Equal(nameof(TypeFrais), audit.TypeEntite);
         Assert.Equal(id, audit.EntiteId);
-        Assert.Equal("Nom=Scolarité", audit.NouvellesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Nom"] = "Scolarité" }), audit.NouvellesValeurs);
     }
 
     [Fact]
@@ -172,8 +178,8 @@ public class ServicesFraisTests : IDisposable
 
         Assert.Equal("Scolarité", Assert.Single(await TypesAsync()).Nom);
         var audit = Assert.Single(await LireAuditAsync(etablissementId), a => a.Action == ActionsAudit.Modification);
-        Assert.Equal("Nom=Scolarite", audit.AnciennesValeurs);
-        Assert.Equal("Nom=Scolarité", audit.NouvellesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Nom"] = "Scolarite" }), audit.AnciennesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Nom"] = "Scolarité" }), audit.NouvellesValeurs);
     }
 
     [Fact]
@@ -206,10 +212,11 @@ public class ServicesFraisTests : IDisposable
         Assert.Empty(await Grilles.ObtenirGrillesTarifairesAsync(Ct));
         var audit = await LireAuditAsync(etablissementId);
         Assert.Equal(2, audit.Count(a => a.Action == ActionsAudit.Archivage && a.TypeEntite == nameof(GrilleTarifaire)));
-        Assert.Contains(audit, a => a.TypeEntite == nameof(GrilleTarifaire) && a.AnciennesValeurs == "Type=Scolarité;Periode=Annuel;Niveau=6ème;Montant=45000");
+        var tarifAttendu = JsonTarif("Scolarité", "Annuel", "6ème", 45000m);
+        Assert.Contains(audit, a => a.TypeEntite == nameof(GrilleTarifaire) && a.AnciennesValeurs == tarifAttendu);
         var archivage = Assert.Single(audit, a => a.Action == ActionsAudit.Archivage && a.TypeEntite == nameof(TypeFrais));
-        Assert.Equal("Nom=Scolarité", archivage.AnciennesValeurs);
-        Assert.Equal("TarifsRetires=2", archivage.NouvellesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Nom"] = "Scolarité" }), archivage.AnciennesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["TarifsRetires"] = 2 }), archivage.NouvellesValeurs);
     }
 
     [Fact]
@@ -298,7 +305,7 @@ public class ServicesFraisTests : IDisposable
         Assert.Equal("Trimestre 1", periode.Libelle);
         Assert.Equal("TRIMESTRE_UN", periode.Code);
         var audit = Assert.Single(await LireAuditAsync(etablissementId), a => a.Action == ActionsAudit.Modification);
-        Assert.Equal("Libelle=Trimestre un", audit.AnciennesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Libelle"] = "Trimestre un" }), audit.AnciennesValeurs);
     }
 
     [Fact]
@@ -462,7 +469,7 @@ public class ServicesFraisTests : IDisposable
         Assert.Equal(ActionsAudit.Creation, audit.Action);
         Assert.Equal(ModulesAudit.Frais, audit.Module);
         Assert.Equal(id, audit.EntiteId);
-        Assert.Equal("Type=Scolarité;Periode=Annuel;Niveau=6ème;Montant=45000", audit.NouvellesValeurs);
+        Assert.Equal(JsonTarif("Scolarité", "Annuel", "6ème", 45000m), audit.NouvellesValeurs);
     }
 
     [Fact]
@@ -481,8 +488,8 @@ public class ServicesFraisTests : IDisposable
 
         Assert.Equal(50000m, Assert.Single(await Grilles.ObtenirGrillesTarifairesAsync(Ct)).Montant);
         var audit = Assert.Single(await LireAuditAsync(etablissementId), a => a.Action == ActionsAudit.Modification);
-        Assert.Equal("Type=Scolarité;Periode=Annuel;Niveau=6ème;Montant=45000", audit.AnciennesValeurs);
-        Assert.Equal("Type=Scolarité;Periode=Annuel;Niveau=6ème;Montant=50000", audit.NouvellesValeurs);
+        Assert.Equal(JsonTarif("Scolarité", "Annuel", "6ème", 45000m), audit.AnciennesValeurs);
+        Assert.Equal(JsonTarif("Scolarité", "Annuel", "6ème", 50000m), audit.NouvellesValeurs);
     }
 
     [Fact]
@@ -524,7 +531,7 @@ public class ServicesFraisTests : IDisposable
 
         Assert.Empty(await Grilles.ObtenirGrillesTarifairesAsync(Ct));
         var audit = Assert.Single(await LireAuditAsync(etablissementId), a => a.Action == ActionsAudit.Archivage);
-        Assert.Equal("Type=Scolarité;Periode=Annuel;Niveau=6ème;Montant=45000", audit.AnciennesValeurs);
+        Assert.Equal(JsonTarif("Scolarité", "Annuel", "6ème", 45000m), audit.AnciennesValeurs);
     }
 
     // ---------- Ce qui se rattache à un type ou à une période ----------

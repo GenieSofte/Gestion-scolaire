@@ -24,8 +24,13 @@ public sealed class ServiceAnneesScolairesLocal : IAnneeScolaireRepository
         return annees.Select(a => new AnneeScolaireApiDto(a.Id, a.Libelle, a.DateDebut, a.DateFin)).ToList();
     }
 
-    private static string Valeurs(string libelle, DateTime debut, DateTime fin) =>
-        $"Libelle={libelle};DateDebut={ReglesAnneeScolaire.Formater(debut)};DateFin={ReglesAnneeScolaire.Formater(fin)}";
+    private static IReadOnlyDictionary<string, object?> Valeurs(string libelle, DateTime debut, DateTime fin) =>
+        new Dictionary<string, object?>
+        {
+            ["Libelle"] = libelle,
+            ["DateDebut"] = ReglesAnneeScolaire.Formater(debut),
+            ["DateFin"] = ReglesAnneeScolaire.Formater(fin),
+        };
 
     private static List<AnneeExistante> Existantes(IEnumerable<AnneeScolaire> annees) =>
         annees.Select(a => new AnneeExistante(a.Id, a.Libelle, a.DateDebut, a.DateFin)).ToList();

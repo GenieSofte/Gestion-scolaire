@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
@@ -55,14 +56,20 @@ public sealed class ServiceEtablissementLocal : IEtablissementRepository
         if (agrementEtaitVide && !string.IsNullOrWhiteSpace(requete.NumeroAgrement))
         {
             JournalAuditDecisions.Ajouter(contexte, ActionsAudit.DefinitionNumeroAgrement, nameof(Domain.Entities.Etablissement),
-                etablissement.Id, $"NumeroAgrement={requete.NumeroAgrement}");
+                etablissement.Id, new Dictionary<string, object?> { ["NumeroAgrement"] = requete.NumeroAgrement });
         }
 
         await contexte.SaveChangesAsync(ct);
     }
 
-    private static string ValeursReglages(decimal seuil, int delai, int capacite, bool blocage) =>
-        $"Seuil={seuil.ToString(System.Globalization.CultureInfo.InvariantCulture)};DelaiJustificationJours={delai};CapaciteMaxClasse={capacite};BlocageBulletinSiImpaye={blocage}";
+    private static IReadOnlyDictionary<string, object?> ValeursReglages(decimal seuil, int delai, int capacite, bool blocage) =>
+        new Dictionary<string, object?>
+        {
+            ["Seuil"] = seuil,
+            ["DelaiJustificationJours"] = delai,
+            ["CapaciteMaxClasse"] = capacite,
+            ["BlocageBulletinSiImpaye"] = blocage,
+        };
 
     /// <summary>Enregistre les réglages académiques : droit <c>etablissement.modifier</c>, bornes du Domaine (seuil de 0 à 20 par pas de
     /// 0,25, délai de 0 à 365 jours, capacité de 1 à 500 — RAPPORT.md §96), audit des valeurs avant/après dans la même sauvegarde.
@@ -77,15 +84,19 @@ public sealed class ServiceEtablissementLocal : IEtablissementRepository
         var etablissement = await repository.ObtenirParIdAsync(ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Établissement introuvable en local — synchronisez d'abord.");
 
+        var aChange = etablissement.SeuilMoyennePassage != requete.SeuilMoyennePassage
+            || etablissement.DelaiJustificationAbsenceJours != requete.DelaiJustificationAbsenceJours
+            || etablissement.CapaciteMaxClasse != requete.CapaciteMaxClasse
+            || etablissement.BlocageBulletinSiImpaye != requete.BlocageBulletinSiImpaye;
         var anciennes = ValeursReglages(etablissement.SeuilMoyennePassage, etablissement.DelaiJustificationAbsenceJours,
             etablissement.CapaciteMaxClasse, etablissement.BlocageBulletinSiImpaye);
         etablissement.ModifierParametresAcademiques(requete.SeuilMoyennePassage, requete.DelaiJustificationAbsenceJours,
             requete.CapaciteMaxClasse, requete.BlocageBulletinSiImpaye, requete.GenerationMatriculeAutomatique, DateTime.UtcNow);
 
-        var nouvelles = ValeursReglages(requete.SeuilMoyennePassage, requete.DelaiJustificationAbsenceJours,
-            requete.CapaciteMaxClasse, requete.BlocageBulletinSiImpaye);
-        if (nouvelles != anciennes)
+        if (aChange)
         {
+            var nouvelles = ValeursReglages(requete.SeuilMoyennePassage, requete.DelaiJustificationAbsenceJours,
+                requete.CapaciteMaxClasse, requete.BlocageBulletinSiImpaye);
             JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(Domain.Entities.Etablissement), etablissement.Id,
                 nouvelles, anciennes, ModulesAudit.Academique);
         }

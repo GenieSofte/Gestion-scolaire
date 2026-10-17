@@ -42,7 +42,8 @@ public sealed class ServiceEtablissementTypesEnseignementLocal : IEtablissementT
         var activation = new EtablissementTypeEnseignementActif(etablissementId, typeEnseignement, DateTime.UtcNow);
 
         repository.Ajouter(activation);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.ActivationTypeEnseignement, nameof(EtablissementTypeEnseignementActif), activation.Id, $"Type={typeEnseignement}");
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.ActivationTypeEnseignement, nameof(EtablissementTypeEnseignementActif), activation.Id,
+            new Dictionary<string, object?> { ["Type"] = typeEnseignement.ToString() });
         await contexte.SaveChangesAsync(ct);
 
         return activation.Id;

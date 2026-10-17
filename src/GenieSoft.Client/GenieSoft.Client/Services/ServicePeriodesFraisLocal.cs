@@ -57,7 +57,8 @@ public sealed class ServicePeriodesFraisLocal : IPeriodeFraisRepository
         var periode = new PeriodeFrais(code, libelle, systeme: false, etablissementId);
 
         repository.Ajouter(periode);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(PeriodeFrais), periode.Id, $"Code={code};Libelle={libelle}", module: ModulesAudit.Frais);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(PeriodeFrais), periode.Id,
+            new Dictionary<string, object?> { ["Code"] = code, ["Libelle"] = libelle }, module: ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
 
         return periode.Id;
@@ -95,7 +96,9 @@ public sealed class ServicePeriodesFraisLocal : IPeriodeFraisRepository
         }
 
         periode.MarquerSupprime(SessionUtilisateur.UtilisateurId, maintenant);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Archivage, nameof(PeriodeFrais), periode.Id, $"TarifsRetires={tarifs.Count}", $"Libelle={periode.Libelle}", ModulesAudit.Frais);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Archivage, nameof(PeriodeFrais), periode.Id,
+            new Dictionary<string, object?> { ["TarifsRetires"] = tarifs.Count },
+            new Dictionary<string, object?> { ["Libelle"] = periode.Libelle }, ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
     }
 
@@ -122,7 +125,8 @@ public sealed class ServicePeriodesFraisLocal : IPeriodeFraisRepository
 
         var ancien = periode.Libelle;
         periode.Renommer(propre, DateTime.UtcNow);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(PeriodeFrais), periode.Id, $"Libelle={propre}", $"Libelle={ancien}", ModulesAudit.Frais);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(PeriodeFrais), periode.Id,
+            new Dictionary<string, object?> { ["Libelle"] = propre }, new Dictionary<string, object?> { ["Libelle"] = ancien }, ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
     }
 
@@ -145,7 +149,8 @@ public sealed class ServicePeriodesFraisLocal : IPeriodeFraisRepository
             throw new DomainException($"« {periode.Libelle} » ne peut pas être restaurée. {verdict.Erreur(ReglesPeriodeFrais.ChampLibelle)}");
 
         periode.Restaurer(DateTime.UtcNow);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Restauration, nameof(PeriodeFrais), periode.Id, $"Libelle={periode.Libelle}", module: ModulesAudit.Frais);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Restauration, nameof(PeriodeFrais), periode.Id,
+            new Dictionary<string, object?> { ["Libelle"] = periode.Libelle }, module: ModulesAudit.Frais);
         await contexte.SaveChangesAsync(ct);
     }
 }

@@ -43,8 +43,8 @@ public sealed class ServiceFilieresLocal : IFiliereRepository
         var filiere = new Filiere(etablissementId, nom, requete.TypeFiliereId);
 
         repository.Ajouter(filiere);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(Filiere), filiere.Id, $"Nom={nom};Type={typeFiliere.Code}",
-            module: ModulesAudit.Academique);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(Filiere), filiere.Id,
+            new Dictionary<string, object?> { ["Nom"] = nom, ["Type"] = typeFiliere.Code }, module: ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
 
         return filiere.Id;
@@ -64,10 +64,11 @@ public sealed class ServiceFilieresLocal : IFiliereRepository
             (await repository.ObtenirToutesAsync(etablissementId, ct)).Select(f => new FiliereExistante(f.Id, f.Nom, f.TypeFiliereId)).ToList(),
             ignorerId: filiereId).LeverSiInvalide();
 
-        var anciennes = $"Nom={filiere.Nom}";
+        var anciennes = new Dictionary<string, object?> { ["Nom"] = filiere.Nom };
         var nom = TexteNormalise.Nettoyer(requete.Nom);
         filiere.Modifier(nom, DateTime.UtcNow);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(Filiere), filiere.Id, $"Nom={nom}", anciennes, ModulesAudit.Academique);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(Filiere), filiere.Id,
+            new Dictionary<string, object?> { ["Nom"] = nom }, anciennes, ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
     }
 
@@ -85,7 +86,8 @@ public sealed class ServiceFilieresLocal : IFiliereRepository
             throw new DomainException(dependants.MessageFiliere(filiere.Nom));
 
         filiere.MarquerSupprime(SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
-        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Archivage, nameof(Filiere), filiere.Id, null, $"Nom={filiere.Nom}", ModulesAudit.Academique);
+        JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Archivage, nameof(Filiere), filiere.Id, null,
+            new Dictionary<string, object?> { ["Nom"] = filiere.Nom }, ModulesAudit.Academique);
         await contexte.SaveChangesAsync(ct);
     }
 }

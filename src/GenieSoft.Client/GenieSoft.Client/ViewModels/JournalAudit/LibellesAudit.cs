@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.ViewModels.JournalAudit;
@@ -115,8 +116,9 @@ public static class LibellesAudit
     /// <summary>Les actions connues, pour le filtre (code et libellé).</summary>
     public static IReadOnlyList<(string Code, string Libelle)> ActionsConnues => Actions.Select(a => (a.Key, a.Value.Libelle)).ToList();
 
-    /// <summary>Le détail lisible d'une entrée, d'après ses valeurs « Clé=Valeur;Clé=Valeur » : l'ancien → le nouveau pour ce qui a changé (« Montant : 45 000 → 50 000 FCFA »),
-    /// précédé du contexte inchangé (« Type : Scolarité · Niveau : 6ème »). Sans valeur : « — ». Ne lève jamais : un format inattendu est affiché tel quel, jamais perdu.</summary>
+    /// <summary>Le détail lisible d'une entrée, d'après ses valeurs (JSON « {"Clé":"Valeur"} », ou l'ancien format « Clé=Valeur;Clé=Valeur » en repli) : l'ancien → le nouveau pour
+    /// ce qui a changé (« Montant : 45 000 → 50 000 FCFA »), précédé du contexte inchangé (« Type : Scolarité · Niveau : 6ème »). Sans valeur : « — ». Ne lève jamais : un format
+    /// inattendu est affiché tel quel, jamais perdu.</summary>
     public static string Detail(string? anciennes, string? nouvelles)
     {
         var avant = Analyser(anciennes);
@@ -158,6 +160,15 @@ public static class LibellesAudit
             return resultat;
         }
 
+        // Depuis le correctif du 2026-10-17 (JournalAuditDecisions.Ajouter sérialise en
+        // JSON pour rester compatible avec la colonne jsonb de Postgres), le format stocké
+        // est { "Clé": valeur, ... }. L'ancien format « Clé=Valeur;Clé=Valeur » reste géré
+        // en repli pour les entrées déjà écrites avant ce correctif : jamais perdu.
+        if (AnalyserJson(valeurs, resultat))
+        {
+            return resultat;
+        }
+
         foreach (var morceau in valeurs.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var egal = morceau.IndexOf('=');
@@ -166,6 +177,38 @@ public static class LibellesAudit
 
         return resultat;
     }
+
+    private static bool AnalyserJson(string valeurs, List<(string, string)> resultat)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(valeurs);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            foreach (var propriete in document.RootElement.EnumerateObject())
+            {
+                resultat.Add((propriete.Name, ValeurJson(propriete.Value)));
+            }
+
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static string ValeurJson(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.True => "True",
+        JsonValueKind.False => "False",
+        JsonValueKind.Null => "",
+        JsonValueKind.String => element.GetString() ?? "",
+        _ => element.GetRawText(),
+    };
 
     private static string Cle(string cle) => cle.Length == 0 ? "Valeur" : Cles.TryGetValue(cle, out var libelle) ? libelle : Humaniser(cle);
 
