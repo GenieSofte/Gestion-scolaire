@@ -496,6 +496,18 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-17** (`819600a`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
+  Sous-projet 1, tâche 8 : `ParametresAcademiqueViewModel` et
+  `ParametresFraisViewModel` exposent `AccesRefuseMessage`. **Correction par
+  rapport au plan initial** : la garde Académique teste `AnneeScolaireConsulter`
+  seul, et non `PeriodeNotationConsulter` aussi, car ce dernier est accordé aux
+  Enseignants (saisie des notes) et rendait la garde vraie pour eux. La garde
+  Frais est inchangée (3 codes, tous réservés Comptable/Admin). Les sous-ViewModels
+  se chargent toujours dans leur propre constructeur : seule la visibilité du
+  contenu est garantie, comme prévu par la note de portée. La vue n'a pas encore
+  de binding pour `AccesRefuseMessage`. 4/4 sur `ParametresVisibiliteOngletsTests`,
+  194/194 sur l'ensemble `Parametres`.
+
 - **2026-10-17 22:46** (`32a54d9`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
   Sous-projet 1, tâche 7 : `ParametresSecuriteViewModel.ActualiserAsync` refuse
   de recharger sans `journal_audit.consulter`. **Correction par rapport au
