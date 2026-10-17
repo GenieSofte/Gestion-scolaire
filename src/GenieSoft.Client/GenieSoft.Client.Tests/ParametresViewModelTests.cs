@@ -493,6 +493,44 @@ public class ParametresViewModelTests
         }
     }
 
+    // Filet de sécurité (2026-10-17, Task 10 du sous-projet 1) : vérifie en un seul test, pour
+    // les 4 rôles non-admin et avec les VRAIES permissions "Consulter" de chaque rôle (copiées de
+    // RolePermissionConfiguration.cs), que les 5 onglets Paramètres respectent exactement la
+    // table de visibilité des Global Constraints. Complète AppShellVisibiliteEcransTests (qui
+    // couvre les 2 items de sidebar Finances/Utilisateurs) pour les 5 lignes restantes de la
+    // table : Général/Académique/Frais/Sécurité/Apparence.
+    [Theory]
+    [InlineData("Enseignant", new string[] { }, false, false, false, false, true)]
+    [InlineData("Secretariat", null, false, true, false, false, true)]
+    [InlineData("Comptable", null, false, false, true, false, true)]
+    [InlineData("VieScolaire", new string[] { }, false, false, false, false, true)]
+    public void La_table_de_visibilite_des_onglets_Parametres_du_sous_projet_1_est_respectee(
+        string role, string[]? permissionsExplicites,
+        bool general, bool academique, bool frais, bool securite, bool apparence)
+    {
+        var permissions = role switch
+        {
+            "Secretariat" => new[] { CodesPermission.AnneeScolaireConsulter, CodesPermission.PeriodeNotationConsulter },
+            "Comptable" => new[] { CodesPermission.PaiementConsulter, CodesPermission.DepenseConsulter, CodesPermission.TypeFraisConsulter, CodesPermission.PeriodeFraisConsulter, CodesPermission.GrilleTarifaireConsulter },
+            _ => permissionsExplicites!,
+        };
+        SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), role, permissions);
+        try
+        {
+            var vm = CreerViewModel().vm;
+
+            Assert.Equal(general, vm.OngletVisibleGeneral);
+            Assert.Equal(academique, vm.OngletVisibleAcademique);
+            Assert.Equal(frais, vm.OngletVisibleFrais);
+            Assert.Equal(securite, vm.OngletVisibleSecurite);
+            Assert.Equal(apparence, vm.OngletVisibleApparence);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
     /// <summary>Même préoccupation que ElevesListeViewFlyoutTests (Fix 7) : les menus « … » de l'onglet Académique relient leurs Command via
     /// <c>((vm:NiveauxFilieresViewModel)DataContext).XCommand, ElementName=RacineNiveaux</c> depuis l'intérieur d'un Button.Flyout — donc,
     /// une fois ouvert, dans un Popup séparé de l'arbre visuel. La compilation XAML ne garantit jamais que la résolution de NameScope à

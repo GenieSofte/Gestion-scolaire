@@ -84,4 +84,45 @@ public class AppShellVisibiliteEcransTests
             fenetre.Close();
         }
     }
+
+    // Copié tel quel de RolePermissionConfiguration.cs (PermissionsComptable) : seules les
+    // permissions "Consulter" pertinentes pour ce sous-projet sont nécessaires ici, le reste du
+    // bundle réel du rôle n'affecte pas ce test.
+    private static readonly string[] PermissionsComptable =
+    [
+        CodesPermission.PaiementConsulter, CodesPermission.DepenseConsulter,
+        CodesPermission.TypeFraisConsulter, CodesPermission.PeriodeFraisConsulter, CodesPermission.GrilleTarifaireConsulter,
+    ];
+
+    private static readonly string[] PermissionsSecretariat =
+    [
+        CodesPermission.AnneeScolaireConsulter, CodesPermission.PeriodeNotationConsulter,
+    ];
+
+    [AvaloniaTheory]
+    [InlineData("Enseignant", new string[] { }, "apparence")]
+    [InlineData("Secretariat", null, "academique")]
+    [InlineData("Comptable", null, "frais")]
+    [InlineData("VieScolaire", new string[] { }, "apparence")]
+    public void La_table_de_visibilite_du_sous_projet_1_est_respectee(string role, string[]? permissionsExplicites, string ongletParametresAttendu)
+    {
+        var permissions = role switch
+        {
+            "Secretariat" => PermissionsSecretariat,
+            "Comptable" => PermissionsComptable,
+            _ => permissionsExplicites!,
+        };
+        SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), role, permissions);
+        var (shell, fenetre) = CreerShell();
+        try
+        {
+            Assert.Equal(role == "Comptable", AItem(shell, "finances"));
+            Assert.False(AItem(shell, "utilisateurs"));
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+            fenetre.Close();
+        }
+    }
 }
