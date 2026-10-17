@@ -379,6 +379,14 @@ Les dossiers ci-dessous restent ceux où j'ai travaillé jusqu'ici (sous-projets
 serveur est injoignable au moment de la connexion. Tu peux le lire, pas
 besoin de le modifier.
 
+**Mise à jour 2026-10-17 (sous-projet 1 du masquage d'écrans par rôle,
+branche `worktree-masquage-ecrans-non-admin-sous-projet-1`)** : ce lot touche
+de l'UI, hors de mon périmètre habituel. Fichier concerné :
+`src/GenieSoft.Client/GenieSoft.Client/Controls/AppShell.cs` (sidebar : masquage
+de "Finances"/"Utilisateurs" selon les permissions). Les tâches suivantes du
+même sous-projet toucheront aussi des écrans Finances/Utilisateurs/Paramètres.
+Pas de commande de fusion tant que le collègue n'a pas donné son accord.
+
 **Évite les fichiers/dossiers listés ci-dessus**, ou préviens-moi avant
 d'y toucher — le risque de conflit de fusion et de travail en double y est
 le plus élevé.
@@ -487,6 +495,14 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-17 21:14** (`5fc85a3`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
+  Sous-projet 1, tâche 2 : `AppShell` retire "Finances" (sans permission
+  `paiement.consulter` ni `depense.consulter`) et "Utilisateurs" (sans
+  `utilisateur.consulter`) de la sidebar. Synchrone, via `RetirerElementNav`.
+  Sans session ouverte, rien n'est masqué. **Premier commit UI de ce
+  sous-projet** (fichier `Controls/AppShell.cs`, voir section 3). 6/6 sur
+  `AppShellVisibiliteEcransTests` (nouveau fichier).
 
 - **2026-10-17 21:06** (`9398fb0`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
   Sous-projet 1 (masquage écrans Finances/Utilisateurs/Paramètres), tâche 1 :
