@@ -374,23 +374,24 @@ public class SynchronisationBoutEnBoutTests
         File.Delete(cheminB);
     }
 
+    /// <summary>Depuis le correctif C1 résiduel du 2026-10-13, la table "appareil" est gérée
+    /// exclusivement par le serveur : un appareil ne se crée plus par la synchro générique
+    /// (push), seulement par l'endpoint dédié POST /api/appareils (ou /licence) —
+    /// PousserChangementsHandlerTests.TraiterChangementAsync_creation_appareil_est_rejetee_integralement
+    /// couvre ce rejet. Cette preuve bout-en-bout vérifie donc la moitié qui reste vraie :
+    /// un appareil créé via l'endpoint dédié arrive bien, par simple PULL, sur un 2e appareil
+    /// qui ne l'a jamais vu — remplace l'ancienne version (qui créait l'appareil localement
+    /// puis le poussait, un chemin désormais rejeté et donc plus jamais atteint).</summary>
     [Fact]
-    public async Task Un_appareil_cree_hors_ligne_arrive_sur_un_2e_appareil_apres_synchro()
+    public async Task Un_appareil_cree_par_l_endpoint_dedie_arrive_sur_un_2e_appareil_apres_synchro()
     {
         var suffixe = Guid.NewGuid().ToString("N")[..8];
         var (client, etablissementId) = await ObtenirClientAuthentifieAsync(suffixe);
 
-        var appareilAId = Guid.NewGuid();
-        var contexteA = CreerBaseLocale(out var cheminA);
-        var appareilCree = new GenieSoft.Domain.Entities.Appareil(etablissementId, $"Tablette {suffixe}", "Android");
-        var appareilCreeId = appareilCree.Id;
-        contexteA.Appareils.Add(appareilCree);
-        await contexteA.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var moteurA = new MoteurSynchronisation(contexteA);
-        var resultatA = await moteurA.SynchroniserAsync(appareilAId, client, curseurActuel: 0, TestContext.Current.CancellationToken);
-        Assert.Equal(1, resultatA.EnvoyesAvecSucces);
-        Assert.Equal(0, resultatA.Conflits);
+        var appareilCreeId = Guid.NewGuid();
+        var reponseCreation = await client.PostAsJsonAsync("/api/appareils",
+            new CreerAppareilRequeteApi(appareilCreeId, $"Tablette {suffixe}", "Android"), TestContext.Current.CancellationToken);
+        reponseCreation.EnsureSuccessStatusCode();
 
         var appareilBId = Guid.NewGuid();
         var contexteB = CreerBaseLocale(out var cheminB);
@@ -403,9 +404,7 @@ public class SynchronisationBoutEnBoutTests
         Assert.Equal($"Tablette {suffixe}", appareilRecuParB!.NomAppareil);
         Assert.Equal(etablissementId, appareilRecuParB.EtablissementId);
 
-        await contexteA.DisposeAsync();
         await contexteB.DisposeAsync();
-        File.Delete(cheminA);
         File.Delete(cheminB);
     }
 
