@@ -496,6 +496,15 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-17 21:24** (`a5051d2`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
+  Sous-projet 1, tâche 3 : `FinancesViewModel.ChargerDonneesInitialesAsync`
+  refuse de charger (aucun appel aux dépôts) si le rôle connecté n'a ni
+  `paiement.consulter` ni `depense.consulter` — pose `ErreurChargement` au
+  message de refus uniforme à la place. Les sessions de test existantes qui
+  n'avaient aucune permission ont dû être mises à jour pour accorder ces
+  deux permissions, sinon le nouveau garde-fou les aurait toutes fait
+  échouer. 11/11 sur `FinancesViewModelTests`.
+
 - **2026-10-17 21:14** (`5fc85a3`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
   Sous-projet 1, tâche 2 : `AppShell` retire "Finances" (sans permission
   `paiement.consulter` ni `depense.consulter`) et "Utilisateurs" (sans
