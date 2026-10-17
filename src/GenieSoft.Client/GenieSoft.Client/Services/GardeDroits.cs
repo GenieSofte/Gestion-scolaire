@@ -1,3 +1,4 @@
+using System.Linq;
 using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.Services;
@@ -13,6 +14,14 @@ public static class GardeDroits
     /// soit l'utilisateur connecté possède <paramref name="code"/>. Sert aussi à l'INTERFACE (lecture seule
     /// plutôt qu'un bouton qui échouerait).</summary>
     public static bool Autorise(string code) => !SessionUtilisateur.EstConnecte || SessionUtilisateur.APermission(code);
+
+    /// <summary>Vrai si l'écran/la section est accessible : soit aucune session n'est ouverte,
+    /// soit l'utilisateur connecté possède AU MOINS UNE des permissions données. Sert à la
+    /// visibilité d'un écran/onglet entier (plusieurs permissions "Consulter" peuvent légitimer
+    /// l'accès au même écran), contrairement à <see cref="Autorise"/> qui teste UN seul code pour
+    /// UNE action précise.</summary>
+    public static bool AutoriseUnDe(params string[] codes) =>
+        !SessionUtilisateur.EstConnecte || codes.Any(SessionUtilisateur.APermission);
 
     /// <summary>Phrase de refus uniforme : « Vous n'avez pas le droit de créer une année scolaire. Demandez à un administrateur de le faire. »</summary>
     public static string MessageRefus(string action)
