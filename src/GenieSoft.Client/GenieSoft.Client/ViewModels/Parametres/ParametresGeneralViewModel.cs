@@ -149,6 +149,15 @@ public partial class ParametresGeneralViewModel : ViewModelBase
         EstEnCoursChargementIdentite = true;
         ChargementEchoue = false;
         ErreurChargement = null;
+
+        if (!GardeDroits.AutoriseUnDe(CodesPermission.EtablissementConsulter))
+        {
+            ChargementEchoue = true;
+            ErreurChargement = GardeDroits.MessageRefus("consulter cet écran");
+            EstEnCoursChargementIdentite = false;
+            return;
+        }
+
         try
         {
             var etablissement = await _serviceEtablissement.ObtenirEtablissementAsync(CancellationToken.None);

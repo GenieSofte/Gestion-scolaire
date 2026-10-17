@@ -406,7 +406,7 @@ public class ParametresGeneralViewModelTests : IDisposable
     [Fact]
     public async Task Sans_la_permission_de_modification_le_formulaire_est_en_lecture_seule()
     {
-        ConnecterAvec("eleve.consulter");
+        ConnecterAvec("eleve.consulter", CodesPermission.EtablissementConsulter);
 
         var (vm, etab) = await CreerChargeAsync();
         vm.Ville = "Maradi";
@@ -419,9 +419,27 @@ public class ParametresGeneralViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Sans_permission_etablissement_le_chargement_est_refuse()
+    {
+        SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Test", ["eleve.consulter"]);
+        try
+        {
+            var (vm, etab) = await CreerChargeAsync();
+
+            Assert.Equal("Vous n'avez pas le droit de consulter cet écran. Demandez à un administrateur de le faire.", vm.ErreurChargement);
+            Assert.True(vm.ChargementEchoue);
+            Assert.Equal(0, etab.NombreLectures);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
     public async Task Avec_la_permission_de_modification_le_formulaire_est_modifiable()
     {
-        ConnecterAvec(CodesPermission.EtablissementModifier);
+        ConnecterAvec(CodesPermission.EtablissementModifier, CodesPermission.EtablissementConsulter);
 
         var (vm, _) = await CreerChargeAsync();
 
