@@ -121,7 +121,7 @@ public sealed class GalerieTokensViewModel
         new("Space24", "96 px"),
     ];
 
-    /// <summary>Les 40 clés de Dimensions.axaml qui ne sont ni un pas
+    /// <summary>Les 41 clés de Dimensions.axaml qui ne sont ni un pas
     /// d'espacement ni un rayon — hauteurs de contrôle, tailles d'icône et
     /// d'avatar, largeurs de conteneur. Valeurs recopiées de Dimensions.axaml,
     /// qui transcrit lui-même PLAN/prototype/tokens.css.</summary>
@@ -161,6 +161,7 @@ public sealed class GalerieTokensViewModel
         new("PaletteW", "560 px"),
         new("PaletteListMaxH", "360 px"),
         new("TableMinW", "720 px"),
+        new("StatCardW", "240 px"),
         new("DonutSize", "120 px"),
         new("DonutStrokeW", "14 px"),
         new("SettingsNavW", "220 px"),
