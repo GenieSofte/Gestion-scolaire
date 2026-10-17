@@ -496,6 +496,17 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-17 22:00** (`dc44df0`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
+  Sous-projet 1, tâche 5 : `UtilisateursFicheViewModel`/`UtilisateursNouveauViewModel`
+  posent `AccesRefuseMessage` sans `utilisateur.consulter`. La fiche garde ses
+  champs par défaut (ne lit pas `ContexteFicheUtilisateur.Prochain`, qui est
+  quand même remis à `null` sans condition pour ne pas polluer la prochaine
+  ouverture) ; le formulaire "Nouveau" n'appelle pas `ChargerRolesAsync()`.
+  Un test existant mis à jour pour accorder la permission (assertions
+  inchangées). 19/20 — le seul échec est le même problème d'environnement
+  (`client.settings.json` absent) déjà noté aux tâches 4 et sans rapport
+  avec ce lot.
+
 - **2026-10-17 21:39** (`a5235a7`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
   Sous-projet 1, tâche 4 : `UtilisateursListeViewModel.ChargerUtilisateursAsync`
   refuse de charger (aucun appel au dépôt) si le rôle connecté n'a pas
