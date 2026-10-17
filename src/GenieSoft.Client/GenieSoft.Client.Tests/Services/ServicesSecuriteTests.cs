@@ -13,8 +13,9 @@ using Xunit;
 
 namespace GenieSoft.Client.Tests.Services;
 
-/// <summary>Services locaux (SQLite) de Paramètres &gt; Compte et sécurité (RAPPORT.md §102) : changement de mot de passe durci (règles du Domaine, verrouillage PARTAGÉ avec la connexion, nouveau mot de
-/// passe identique refusé, trace sans secret), traçabilité des actions de compte, postes (ce poste, statut fiable, droit), journal d'audit (droit, filtres, recherche, tri, pagination) et profil du compte.
+/// <summary>Services locaux (SQLite) de Paramètres &gt; Compte et sécurité (RAPPORT.md §102) : postes (ce poste, statut fiable, droit), journal d'audit (droit, filtres, recherche, tri, pagination) et
+/// profil du compte. Le changement de mot de passe et la gestion des comptes/rôles (création, désactivation, changement de rôle) sont couverts côté serveur depuis le correctif sécurité du 2026-10-17
+/// (voir tests/GenieSoft.Application.Tests/Utilisateurs/) — ServiceUtilisateursLocal, qui gérait ces actions entièrement hors ligne en contournant le RBAC serveur, a été supprimé.
 /// Chaque test crée son propre établissement : la base locale de test est PARTAGÉE, rien n'est supposé de son contenu.</summary>
 [Collection("État applicatif statique séquentiel")]
 public class ServicesSecuriteTests : IDisposable
@@ -26,9 +27,6 @@ public class ServicesSecuriteTests : IDisposable
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 
     private const string AncienMotDePasse = "AncienSecret-77";
-    private const string NouveauMotDePasse = "Cartable-Bleu-2026";
-
-    private static readonly ServiceUtilisateursLocal Utilisateurs = new();
 
     private sealed record Poste(Guid EtablissementId, Guid UtilisateurId, string NomUtilisateur);
 
@@ -88,6 +86,13 @@ public class ServicesSecuriteTests : IDisposable
         return role.Id;
     }
 
+    private static async Task AjouterUtilisateurRoleAsync(Guid etablissementId, Guid utilisateurId, Guid roleId)
+    {
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        contexte.UtilisateurRoles.Add(new UtilisateurRole(etablissementId, utilisateurId, roleId, rolePrincipal: true, attribuePar: null));
+        await contexte.SaveChangesAsync(Ct);
+    }
+
     private static async Task AjouterEntreeAsync(
         Guid etablissementId, Guid utilisateurId, string action, string? module, string? entite, DateTime quand, string? anciennes = null, string? nouvelles = null)
     {
@@ -97,259 +102,6 @@ public class ServicesSecuriteTests : IDisposable
     }
 
     private static readonly string[] Administrateur = [CodesPermission.JournalAuditConsulter, CodesPermission.AppareilConsulter];
-
-    // ====================================================================================================
-    // Changement de mot de passe
-    // ====================================================================================================
-
-    [Fact]
-    public async Task Changer_son_mot_de_passe_remplace_le_hash_trace_l_operation_et_ne_consigne_aucun_secret()
-    {
-        var poste = await PreparerAsync();
-        var avant = await LireUtilisateurAsync(poste.UtilisateurId);
-
-        await Utilisateurs.ChangerMonMotDePasseAsync(new ChangerMotDePasseApiRequest(AncienMotDePasse, NouveauMotDePasse), Ct);
-
-        var apres = await LireUtilisateurAsync(poste.UtilisateurId);
-        var hasher = new LocalPasswordHasher();
-        Assert.True(hasher.Verifier(NouveauMotDePasse, apres.MotDePasseHash));
-        Assert.False(hasher.Verifier(AncienMotDePasse, apres.MotDePasseHash));
-        Assert.NotEqual(avant.MotDePasseHash, apres.MotDePasseHash);
-
-        var audit = Assert.Single(await LireAuditAsync(poste.EtablissementId));
-        Assert.Equal(ActionsAudit.ChangementMotDePasse, audit.Action);
-        Assert.Equal(ModulesAudit.Utilisateur, audit.Module);
-        Assert.Equal(nameof(Utilisateur), audit.TypeEntite);
-        Assert.Equal(poste.UtilisateurId, audit.EntiteId);
-        Assert.Equal(poste.UtilisateurId, audit.UtilisateurId);
-        Assert.Equal($"Utilisateur={poste.NomUtilisateur}", audit.NouvellesValeurs);
-        Assert.Null(audit.AnciennesValeurs);
-        Assert.DoesNotContain(NouveauMotDePasse, audit.NouvellesValeurs ?? string.Empty);
-        Assert.DoesNotContain(AncienMotDePasse, audit.NouvellesValeurs ?? string.Empty);
-        Assert.DoesNotContain(apres.MotDePasseHash, audit.NouvellesValeurs ?? string.Empty);
-    }
-
-    [Fact]
-    public async Task Un_mauvais_mot_de_passe_actuel_est_refuse_compte_comme_un_echec_et_dit_combien_d_essais_restent()
-    {
-        var poste = await PreparerAsync();
-
-        var erreur = await Assert.ThrowsAsync<DomainException>(() =>
-            Utilisateurs.ChangerMonMotDePasseAsync(new ChangerMotDePasseApiRequest("pas-le-bon-mot-de-passe", NouveauMotDePasse), Ct));
-
-        Assert.Equal("Le mot de passe actuel est incorrect. Il vous reste 4 essais avant un blocage de 15 minutes.", erreur.Message);
-        var utilisateur = await LireUtilisateurAsync(poste.UtilisateurId);
-        Assert.Equal(1, utilisateur.TentativesEchec);
-        Assert.True(new LocalPasswordHasher().Verifier(AncienMotDePasse, utilisateur.MotDePasseHash));
-        Assert.Empty(await LireAuditAsync(poste.EtablissementId));
-    }
-
-    [Fact]
-    public async Task Cinq_echecs_bloquent_le_changement_et_la_connexion_et_meme_le_bon_mot_de_passe_est_alors_refuse()
-    {
-        var poste = await PreparerAsync();
-        var requeteFausse = new ChangerMotDePasseApiRequest("pas-le-bon-mot-de-passe", NouveauMotDePasse);
-
-        for (var i = 0; i < 4; i++)
-        {
-            await Assert.ThrowsAsync<DomainException>(() => Utilisateurs.ChangerMonMotDePasseAsync(requeteFausse, Ct));
-        }
-
-        var cinquieme = await Assert.ThrowsAsync<DomainException>(() => Utilisateurs.ChangerMonMotDePasseAsync(requeteFausse, Ct));
-        Assert.StartsWith("Trop d'essais. Le changement est bloqué jusqu'à ", cinquieme.Message);
-
-        var utilisateur = await LireUtilisateurAsync(poste.UtilisateurId);
-        Assert.True(utilisateur.EstVerrouille(DateTime.UtcNow));
-
-        // Le bon mot de passe ne passe pas non plus tant que le blocage dure.
-        var bon = await Assert.ThrowsAsync<DomainException>(() =>
-            Utilisateurs.ChangerMonMotDePasseAsync(new ChangerMotDePasseApiRequest(AncienMotDePasse, NouveauMotDePasse), Ct));
-        Assert.StartsWith("Trop d'essais.", bon.Message);
-        Assert.True(new LocalPasswordHasher().Verifier(AncienMotDePasse, (await LireUtilisateurAsync(poste.UtilisateurId)).MotDePasseHash));
-    }
-
-    [Fact]
-    public async Task Le_compteur_d_echecs_est_partage_avec_la_reverification_et_donc_avec_la_connexion()
-    {
-        await PreparerAsync();
-        var reverification = new ServiceReverificationMotDePasse();
-        for (var i = 0; i < 3; i++)
-        {
-            await reverification.VerifierAsync("faux", Ct);
-        }
-
-        var erreur = await Assert.ThrowsAsync<DomainException>(() =>
-            Utilisateurs.ChangerMonMotDePasseAsync(new ChangerMotDePasseApiRequest("faux", NouveauMotDePasse), Ct));
-
-        Assert.Equal("Le mot de passe actuel est incorrect. Il vous reste 1 essai avant un blocage de 15 minutes.", erreur.Message);
-    }
-
-    [Fact]
-    public async Task Un_changement_reussi_remet_le_compteur_d_echecs_a_zero()
-    {
-        var poste = await PreparerAsync();
-        await Assert.ThrowsAsync<DomainException>(() =>
-            Utilisateurs.ChangerMonMotDePasseAsync(new ChangerMotDePasseApiRequest("faux", NouveauMotDePasse), Ct));
-        await Assert.ThrowsAsync<DomainException>(() =>
-            Utilisateurs.ChangerMonMotDePasseAsync(new ChangerMotDePasseApiRequest("faux", NouveauMotDePasse), Ct));
-        Assert.Equal(2, (await LireUtilisateurAsync(poste.UtilisateurId)).TentativesEchec);
-
-        await Utilisateurs.ChangerMonMotDePasseAsync(new ChangerMotDePasseApiRequest(AncienMotDePasse, NouveauMotDePasse), Ct);
-
-        Assert.Equal(0, (await LireUtilisateurAsync(poste.UtilisateurId)).TentativesEchec);
-    }
-
-    [Fact]
-    public async Task Un_nouveau_mot_de_passe_identique_a_l_ancien_est_refuse_sans_consommer_d_essai()
-    {
-        var poste = await PreparerAsync();
-
-        var erreur = await Assert.ThrowsAsync<DomainException>(() =>
-            Utilisateurs.ChangerMonMotDePasseAsync(new ChangerMotDePasseApiRequest(AncienMotDePasse, AncienMotDePasse), Ct));
-
-        Assert.Equal("Le nouveau mot de passe doit être différent de l'actuel.", erreur.Message);
-        Assert.Equal(0, (await LireUtilisateurAsync(poste.UtilisateurId)).TentativesEchec);
-        Assert.Empty(await LireAuditAsync(poste.EtablissementId));
-    }
-
-    [Theory]
-    [InlineData("court", "Le nouveau mot de passe doit contenir au moins 12 caractères (il en a 5).")]
-    [InlineData("123456789012", "Ce mot de passe est trop simple (caractères répétés, suite évidente ou mot de passe courant). Choisissez-en un autre.")]
-    [InlineData("aaaaaaaaaaaaaa", "Ce mot de passe est trop simple (caractères répétés, suite évidente ou mot de passe courant). Choisissez-en un autre.")]
-    public async Task Un_nouveau_mot_de_passe_qui_ne_respecte_pas_les_regles_est_refuse_par_le_service_sans_consommer_d_essai(string nouveau, string message)
-    {
-        var poste = await PreparerAsync();
-
-        var erreur = await Assert.ThrowsAsync<DomainException>(() =>
-            Utilisateurs.ChangerMonMotDePasseAsync(new ChangerMotDePasseApiRequest(AncienMotDePasse, nouveau), Ct));
-
-        Assert.Equal(message, erreur.Message);
-        Assert.Equal(0, (await LireUtilisateurAsync(poste.UtilisateurId)).TentativesEchec);
-    }
-
-    [Fact]
-    public async Task Un_nouveau_mot_de_passe_contenant_l_identifiant_est_refuse()
-    {
-        var poste = await PreparerAsync();
-
-        var erreur = await Assert.ThrowsAsync<DomainException>(() =>
-            Utilisateurs.ChangerMonMotDePasseAsync(new ChangerMotDePasseApiRequest(AncienMotDePasse, $"Cartable-{poste.NomUtilisateur}-7"), Ct));
-
-        Assert.Equal("Le nouveau mot de passe ne doit pas contenir votre identifiant.", erreur.Message);
-    }
-
-    [Fact]
-    public async Task Un_mot_de_passe_actuel_vide_est_refuse_avec_son_message()
-    {
-        await PreparerAsync();
-
-        var erreur = await Assert.ThrowsAsync<DomainException>(() =>
-            Utilisateurs.ChangerMonMotDePasseAsync(new ChangerMotDePasseApiRequest(string.Empty, NouveauMotDePasse), Ct));
-
-        Assert.Equal("Saisissez votre mot de passe actuel.", erreur.Message);
-    }
-
-    [Fact]
-    public async Task Sans_session_le_changement_n_est_pas_verifiable_et_le_message_le_dit()
-    {
-        await PreparerAsync(ouvrirSession: false);
-
-        var erreur = await Assert.ThrowsAsync<DomainException>(() =>
-            Utilisateurs.ChangerMonMotDePasseAsync(new ChangerMotDePasseApiRequest(AncienMotDePasse, NouveauMotDePasse), Ct));
-
-        Assert.Equal("Le changement n'a pas pu être vérifié sur ce poste. Reconnectez-vous et réessayez.", erreur.Message);
-    }
-
-    [Fact]
-    public async Task Un_compte_desactive_ne_peut_pas_changer_son_mot_de_passe()
-    {
-        await PreparerAsync(actif: false);
-
-        var erreur = await Assert.ThrowsAsync<DomainException>(() =>
-            Utilisateurs.ChangerMonMotDePasseAsync(new ChangerMotDePasseApiRequest(AncienMotDePasse, NouveauMotDePasse), Ct));
-
-        Assert.Equal("Le changement n'a pas pu être vérifié sur ce poste. Reconnectez-vous et réessayez.", erreur.Message);
-    }
-
-    // ====================================================================================================
-    // Traçabilité des actions de compte
-    // ====================================================================================================
-
-    [Fact]
-    public async Task Creer_un_utilisateur_est_trace_sans_le_mot_de_passe_temporaire()
-    {
-        var poste = await PreparerAsync();
-        var roleId = await AjouterRoleAsync(poste.EtablissementId, "Secrétariat test");
-
-        var resultat = await Utilisateurs.CreerUtilisateurAsync(new CreerUtilisateurApiRequest("nouveau.compte", "Awa Diop", roleId, null, null), Ct);
-
-        var audit = Assert.Single(await LireAuditAsync(poste.EtablissementId));
-        Assert.Equal(ActionsAudit.Creation, audit.Action);
-        Assert.Equal(ModulesAudit.Utilisateur, audit.Module);
-        Assert.Equal(nameof(Utilisateur), audit.TypeEntite);
-        Assert.Equal(resultat.Id, audit.EntiteId);
-        Assert.Equal("Utilisateur=nouveau.compte;Nom=Awa Diop;Role=Secrétariat test", audit.NouvellesValeurs);
-        Assert.DoesNotContain(resultat.MotDePasseTemporaire, audit.NouvellesValeurs ?? string.Empty);
-    }
-
-    [Fact]
-    public async Task Reinitialiser_un_mot_de_passe_est_trace_sans_le_mot_de_passe_temporaire()
-    {
-        var poste = await PreparerAsync();
-        var cible = await AjouterUtilisateurAsync(poste.EtablissementId, "Awa Diop");
-
-        var temporaire = await Utilisateurs.ReinitialiserMotDePasseAsync(cible, Ct);
-
-        var audit = Assert.Single(await LireAuditAsync(poste.EtablissementId));
-        Assert.Equal(ActionsAudit.ReinitialisationMotDePasse, audit.Action);
-        Assert.Equal(ModulesAudit.Utilisateur, audit.Module);
-        Assert.Equal(cible, audit.EntiteId);
-        Assert.StartsWith("Utilisateur=", audit.NouvellesValeurs);
-        Assert.DoesNotContain(temporaire, audit.NouvellesValeurs ?? string.Empty);
-    }
-
-    [Fact]
-    public async Task Desactiver_puis_reactiver_un_compte_sont_traces_chacun_avec_leur_action()
-    {
-        var poste = await PreparerAsync();
-        var cible = await AjouterUtilisateurAsync(poste.EtablissementId, "Awa Diop");
-
-        await Utilisateurs.ChangerStatutActifAsync(cible, false, Ct);
-        await Utilisateurs.ChangerStatutActifAsync(cible, true, Ct);
-
-        var actions = (await LireAuditAsync(poste.EtablissementId)).Select(a => a.Action).OrderBy(a => a).ToList();
-        Assert.Equal([ActionsAudit.ActivationCompte, ActionsAudit.DesactivationCompte], actions);
-    }
-
-    [Fact]
-    public async Task Changer_le_role_d_un_compte_trace_l_ancien_et_le_nouveau_role()
-    {
-        var poste = await PreparerAsync();
-        var cible = await AjouterUtilisateurAsync(poste.EtablissementId, "Awa Diop");
-        var ancien = await AjouterRoleAsync(poste.EtablissementId, "Enseignant test");
-        var nouveau = await AjouterRoleAsync(poste.EtablissementId, "Comptable test");
-        await Utilisateurs.AssignerRoleAsync(cible, ancien, Ct);
-
-        await Utilisateurs.AssignerRoleAsync(cible, nouveau, Ct);
-
-        var changements = (await LireAuditAsync(poste.EtablissementId)).Where(a => a.Action == ActionsAudit.ChangementRole).OrderBy(a => a.Horodatage).ToList();
-        Assert.Equal(2, changements.Count);
-        Assert.Null(changements[0].AnciennesValeurs);
-        Assert.EndsWith("Role=Enseignant test", changements[0].NouvellesValeurs);
-        Assert.EndsWith("Role=Enseignant test", changements[1].AnciennesValeurs);
-        Assert.EndsWith("Role=Comptable test", changements[1].NouvellesValeurs);
-    }
-
-    [Fact]
-    public async Task Sans_session_ouverte_aucune_trace_n_est_ecrite_pour_une_action_de_compte()
-    {
-        var poste = await PreparerAsync(ouvrirSession: false);
-        var cible = await AjouterUtilisateurAsync(poste.EtablissementId, "Awa Diop");
-
-        await Utilisateurs.ChangerStatutActifAsync(cible, false, Ct);
-
-        Assert.Empty(await LireAuditAsync(poste.EtablissementId));
-    }
 
     // ====================================================================================================
     // Postes
@@ -674,7 +426,7 @@ public class ServicesSecuriteTests : IDisposable
     {
         var poste = await PreparerAsync();
         var roleId = await AjouterRoleAsync(poste.EtablissementId, "Comptable test");
-        await Utilisateurs.AssignerRoleAsync(poste.UtilisateurId, roleId, Ct);
+        await AjouterUtilisateurRoleAsync(poste.EtablissementId, poste.UtilisateurId, roleId);
 
         var profil = await new ServiceMonCompteLocal().ObtenirAsync(Ct);
 

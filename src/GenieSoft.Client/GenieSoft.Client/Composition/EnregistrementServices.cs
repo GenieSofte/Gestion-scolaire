@@ -68,7 +68,12 @@ public static class EnregistrementServices
         services.AddSingleton<ITypeEvaluationRepository, ServiceTypesEvaluationLocal>();
         services.AddSingleton<ITypeFiliereRepository, ServiceTypesFilieresLocal>();
         services.AddSingleton<ITypeFraisRepository, ServiceTypesFraisLocal>();
-        services.AddSingleton<IUtilisateurRepository, ServiceUtilisateursLocal>();
+        // Exception délibérée à la convention "*Local" ci-dessus (correctif sécurité du
+        // 2026-10-17) : la gestion des utilisateurs/rôles doit transiter par le serveur
+        // (permissions RBAC revalidées à chaque action), jamais par SQLite + synchro
+        // générique — voir PousserChangementsHandler.TraiterChangementAsync et
+        // EnregistrementServicesTests pour le contexte complet.
+        services.AddSingleton<IUtilisateurRepository, ServiceUtilisateurs>();
         services.AddSingleton<IServiceMonCompte, ServiceMonCompteLocal>();
 
         // Seul enregistrement de cette méthode qui n'est pas Singleton "par

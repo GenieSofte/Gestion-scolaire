@@ -378,6 +378,74 @@ public class PousserChangementsHandlerTests
         changementsServeur.Verify(c => c.Ajouter(It.IsAny<GenieSoft.Domain.Entities.ChangementServeur>()), Times.Never);
     }
 
+    // ---- Faille de contournement RBAC découverte le 2026-10-17 : utilisateur et
+    // utilisateurrole sont bloqués intégralement au push, comme appareil ----
+
+    [Fact]
+    public async Task TraiterChangementAsync_modification_utilisateur_est_rejetee_integralement()
+    {
+        // Avant correctif, un compte avec seulement "synchronisation.pousser" (donc tout
+        // rôle non-admin, une fois le socle de permissions de synchro accordé) pouvait
+        // pousser une Modification sur "utilisateur" pour désactiver/réactiver n'importe
+        // quel compte, y compris l'Administrateur — en contournant entièrement
+        // UtilisateursController et son [RequierPermission("utilisateur.desactiver")].
+        var etablissementId = Guid.NewGuid();
+        var enregistrementId = Guid.NewGuid();
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "utilisateur", enregistrementId, "Modification",
+            new Dictionary<string, JsonElement> { ["EstActif"] = VersJsonElement(false) },
+            new Dictionary<string, DateTime> { ["EstActif"] = DateTime.UtcNow });
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
+
+        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(commande, CancellationToken.None));
+
+        registre.Verify(r => r.ObtenirParIdAsync("utilisateur", It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        changementsServeur.Verify(c => c.Ajouter(It.IsAny<GenieSoft.Domain.Entities.ChangementServeur>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task TraiterChangementAsync_modification_utilisateurrole_est_rejetee_integralement()
+    {
+        // Même principe pour "utilisateurrole" : un compte avec seulement
+        // "synchronisation.pousser" pouvait pousser un changement de rôle vers
+        // Administrateur pour n'importe quel compte, sans jamais passer par
+        // AssignerRoleUtilisateurHandler ni son contrôle de permission dédié.
+        var etablissementId = Guid.NewGuid();
+        var enregistrementId = Guid.NewGuid();
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "utilisateurrole", enregistrementId, "Modification",
+            new Dictionary<string, JsonElement> { ["RoleId"] = VersJsonElement(Guid.NewGuid()) },
+            new Dictionary<string, DateTime> { ["RoleId"] = DateTime.UtcNow });
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(etablissementId, Guid.NewGuid(), [changement]);
+
+        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(commande, CancellationToken.None));
+
+        registre.Verify(r => r.ObtenirParIdAsync("utilisateurrole", It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        changementsServeur.Verify(c => c.Ajouter(It.IsAny<GenieSoft.Domain.Entities.ChangementServeur>()), Times.Never);
+    }
+
     [Fact]
     public async Task TraiterChangementAsync_creation_appareil_avec_datecreation_forgee_est_rejetee()
     {

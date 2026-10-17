@@ -192,6 +192,26 @@ public sealed class PousserChangementsHandler
                 "La table appareil est gérée exclusivement par le serveur (identité et licence) — aucune modification n'est acceptée depuis un client.");
         }
 
+        // Corrige la faille de contournement RBAC découverte le 2026-10-17 : un
+        // ServiceUtilisateursLocal (SQLite) créait/modifiait des utilisateurs et des
+        // rôles entièrement hors ligne, puis les poussait ici — ce chemin générique
+        // n'effectue AUCUNE revalidation de permission par table/action, seulement le
+        // contrôle générique "synchronisation.pousser" sur le contrôleur. Un compte
+        // Comptable/Enseignant/Secretariat/VieScolaire, qui possède cette permission
+        // pour la synchro ordinaire, pouvait ainsi pousser une Modification sur
+        // "utilisateurrole" (changement de rôle, y compris vers Administrateur) ou sur
+        // "utilisateur" (statut actif/inactif d'un autre compte, y compris
+        // l'Administrateur) sans jamais passer par les endpoints REST dédiés et leurs
+        // [RequierPermission] (UtilisateursController). Comme pour "appareil", aucun
+        // client n'a de raison légitime de pousser sur ces deux tables : la gestion des
+        // utilisateurs doit transiter par ServiceUtilisateurs (HTTP, endpoints dédiés),
+        // jamais par le mécanisme générique push-et-fusionne.
+        if (changement.NomTable == "utilisateur" || changement.NomTable == "utilisateurrole")
+        {
+            throw new DomainException(
+                "La gestion des utilisateurs et des rôles est gérée exclusivement par le serveur via les endpoints dédiés — aucune modification n'est acceptée depuis un client via la synchronisation générique.");
+        }
+
         if (await _changementsServeur.ExisteAvecIdChangementClientAsync(request.EtablissementId, changement.IdChangementClient, ct))
         {
             return new ResultatChangementDto(changement.IdChangementClient, "Applique", null);

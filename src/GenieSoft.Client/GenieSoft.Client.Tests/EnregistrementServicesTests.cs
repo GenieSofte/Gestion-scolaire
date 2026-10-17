@@ -51,7 +51,10 @@ public class EnregistrementServicesTests
         [typeof(ITypeEvaluationRepository)] = typeof(ServiceTypesEvaluationLocal),
         [typeof(ITypeFiliereRepository)] = typeof(ServiceTypesFilieresLocal),
         [typeof(ITypeFraisRepository)] = typeof(ServiceTypesFraisLocal),
-        [typeof(IUtilisateurRepository)] = typeof(ServiceUtilisateursLocal),
+        // Exception délibérée à la convention "*Local" (correctif sécurité du 2026-10-17) :
+        // la gestion des utilisateurs/rôles doit transiter par le serveur (RBAC revalidé à
+        // chaque action), pas par SQLite + synchro générique — voir EnregistrementServices.cs.
+        [typeof(IUtilisateurRepository)] = typeof(ServiceUtilisateurs),
     };
 
     [Fact]
