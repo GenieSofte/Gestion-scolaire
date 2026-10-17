@@ -488,6 +488,13 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-17 21:06** (`9398fb0`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
+  Sous-projet 1 (masquage écrans Finances/Utilisateurs/Paramètres), tâche 1 :
+  ajout de `GardeDroits.AutoriseUnDe(params string[])` (vrai sans session, ou
+  si la session possède au moins un des codes) et de 9 constantes
+  `CodesPermission` « Consulter ». Aucun changement de comportement existant.
+  4/4 sur `GardeDroitsTests` (nouveau fichier). Aucun fichier UI touché.
+
 - **2026-10-17 19:17** (`0945581`, branche `main`) — Le correctif RBAC
   (`53ced0d`) avait aussi cassé 2 tests de ce même fichier, non détectés
   avant faute d'avoir lancé la suite complète (c'est en la lançant pour
