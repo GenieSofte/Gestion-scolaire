@@ -488,6 +488,16 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-17 19:17** (`0945581`, branche `main`) — Le correctif RBAC
+  (`53ced0d`) avait aussi cassé 2 tests de ce même fichier, non détectés
+  avant faute d'avoir lancé la suite complète (c'est en la lançant pour
+  confirmer les 2 bugs ci-dessous que je les ai trouvés) :
+  `Un_utilisateur_cree_hors_ligne_sur_un_appareil_arrive_sur_un_2e_appareil_et_reste_authentifiable`
+  et `Un_utilisateur_cree_via_le_repository_local_se_synchronise_et_reste_lisible_par_le_repository`
+  créaient l'utilisateur (et son rôle) localement puis les poussaient —
+  chemin désormais rejeté. Remplacés par la création via l'endpoint
+  dédié `POST /api/utilisateurs`, même principe que pour le test
+  d'appareil juste en dessous. 29/29 sur `SynchronisationBoutEnBoutTests`.
 - **2026-10-17 18:53** (`4255705`, branche `main`) — Deuxième bug
   préexistant trouvé par le même balayage :
   `SynchronisationBoutEnBoutTests.Un_appareil_cree_hors_ligne_arrive_sur_un_2e_appareil_apres_synchro`
