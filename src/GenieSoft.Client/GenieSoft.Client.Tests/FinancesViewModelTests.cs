@@ -141,9 +141,39 @@ public class FinancesViewModelTests
         public Task AnnulerDepenseAsync(Guid id, string motifAnnulation, CancellationToken ct) => throw new NotSupportedException();
     }
 
+    private sealed class RepositoryInterditEleve : IEleveRepository
+    {
+        public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct) =>
+            throw new InvalidOperationException("Ne doit jamais être appelé sans permission.");
+        public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    [AvaloniaFact]
+    public void Sans_permission_finances_le_chargement_est_refuse_sans_appeler_le_service()
+    {
+        SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Test", ["eleve.consulter"]);
+        try
+        {
+            var vm = new FinancesViewModel(
+                new RepositoryInterditEleve(), new FakeClasseRepository(), new FakeInscriptionRepository(),
+                new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeGrilleTarifaireRepository(),
+                new FakeModePaiementRepository(), new FakeEcheancierRepository(), new FakePaiementRepository(),
+                new FakeRecuRepository(), new FakeCategorieDepenseRepository(), new FakeDepenseRepository());
+
+            Assert.Equal("Vous n'avez pas le droit de consulter cet écran. Demandez à un administrateur de le faire.", vm.ErreurChargement);
+            Assert.False(vm.EstChargement);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
     private static async Task<FinancesViewModel> CreerViewModelPretAsync(FakeEcheancierRepository echeanciers, FakeRecuRepository? recus = null)
     {
-        SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+        SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", [CodesPermission.PaiementConsulter, CodesPermission.DepenseConsulter]);
         var vm = new FinancesViewModel(
             new FakeEleveRepository(), new FakeClasseRepository(), new FakeInscriptionRepository(), new FakeTypeFraisRepository(),
             new FakePeriodeFraisRepository(), new FakeGrilleTarifaireRepository(), new FakeModePaiementRepository(), echeanciers, new FakePaiementRepository(), recus ?? new FakeRecuRepository(),
@@ -247,7 +277,7 @@ public class FinancesViewModelTests
             {
                 Echeanciers = eleves.Select(e => Echeancier(e.Id, 60000, 0, DateTime.Today.AddDays(-5))).ToList(),
             };
-            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", [CodesPermission.PaiementConsulter, CodesPermission.DepenseConsulter]);
             var vm = new FinancesViewModel(
                 new FakeEleveRepository { Eleves = eleves }, new FakeClasseRepository(), new FakeInscriptionRepository(), new FakeTypeFraisRepository(),
                 new FakePeriodeFraisRepository(), new FakeGrilleTarifaireRepository(), new FakeModePaiementRepository(), echeanciers, new FakePaiementRepository(), new FakeRecuRepository(),
@@ -398,7 +428,7 @@ public class FinancesViewModelTests
         {
             var idCategorie = Guid.NewGuid();
             var echeanciers = new FakeEcheancierRepository { Echeanciers = [Echeancier(IdEleveAJour, 60000, 60000, null)] };
-            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", IdEtablissement, "Test", [CodesPermission.PaiementConsulter, CodesPermission.DepenseConsulter]);
             var vm = new FinancesViewModel(
                 new FakeEleveRepository(), new FakeClasseRepository(), new FakeInscriptionRepository(), new FakeTypeFraisRepository(),
                 new FakePeriodeFraisRepository(), new FakeGrilleTarifaireRepository(), new FakeModePaiementRepository(), echeanciers, new FakePaiementRepository(), new FakeRecuRepository(),

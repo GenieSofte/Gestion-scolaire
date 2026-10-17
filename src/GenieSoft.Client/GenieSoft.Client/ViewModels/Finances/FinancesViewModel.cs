@@ -358,6 +358,13 @@ public partial class FinancesViewModel : ViewModelBase, IDemandeNavigation
             return;
         }
 
+        if (!GardeDroits.AutoriseUnDe(CodesPermission.PaiementConsulter, CodesPermission.DepenseConsulter))
+        {
+            ErreurChargement = GardeDroits.MessageRefus("consulter cet écran");
+            EstChargement = false;
+            return;
+        }
+
         try
         {
             var ct = CancellationToken.None;
