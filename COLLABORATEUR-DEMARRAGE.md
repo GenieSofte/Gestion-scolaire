@@ -496,6 +496,25 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-18** (`3d833d1`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
+  Sous-projet 1, tâche 10 (dernière du plan) : filet de sécurité bout en bout de
+  la table de visibilité complète (7 lignes), tests uniquement, aucun code de
+  production touché. `AppShellVisibiliteEcransTests` : nouvelle Theory couvrant
+  les 2 items de sidebar (Finances/Utilisateurs) pour les 4 rôles non-admin avec
+  leurs vraies permissions `Consulter` (copiées de `RolePermissionConfiguration.cs`).
+  `ParametresViewModelTests` : nouvelle Theory équivalente pour les 5 onglets
+  Paramètres (Général/Académique/Frais/Sécurité/Apparence). **Extension de
+  périmètre pré-approuvée** : le brief de la tâche 10 ne couvrait que 2 des 7
+  lignes malgré son titre « table de visibilité complète » — la Theory manquante
+  sur les 5 onglets Paramètres a été ajoutée dans `ParametresViewModelTests.cs`
+  (pas le fichier AppShell, qui n'a pas le helper `CreerViewModel()`).
+  **Correction mécanique au code du brief** : son exemple de test AppShell
+  utilisait `[Theory]` au lieu de `[AvaloniaTheory]`, ce qui provoquait une
+  `InvalidOperationException` (`IWindowingPlatform` introuvable) — pas un échec
+  d'assertion — car `CreerShell()` instancie une vraie `Window` Avalonia ; corrigé
+  pour suivre le patron des autres tests du même fichier. Suite complète
+  `GenieSoft.Client.Tests` : 1622/1622 (1 ignoré), aucune régression.
+
 - **2026-10-17** (`03b6f21`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
   Sous-projet 1, tâche 9 : `ParametresViewModel` expose `OngletVisibleGeneral`,
   `OngletVisibleAcademique`, `OngletVisibleFrais`, `OngletVisibleSecurite` et
