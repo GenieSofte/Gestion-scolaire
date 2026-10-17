@@ -579,6 +579,7 @@ public class AppShell : TemplatedControl
         _ = ChargerBadgeFinancesAsync();
         _ = ChargerCompteursAsync();
         _ = MasquerStagesSiProfessionnelInactifAsync();
+        MasquerElementsSansPermission();
     }
 
     /// <summary>Calcule le vrai badge de "Finances" (2026-10-07, audit dédié) : le
@@ -634,6 +635,24 @@ public class AppShell : TemplatedControl
         catch
         {
             // Décoratif seulement : jamais bloquant pour l'écran hôte.
+        }
+    }
+
+    /// <summary>Retire "Finances"/"Utilisateurs" de la sidebar si le rôle connecté n'a aucune
+    /// permission "Consulter" pertinente (2026-10-17, sous-projet 1 du masquage d'écrans
+    /// sensibles par rôle — voir docs/superpowers/specs/2026-10-17-masquage-ecrans-non-admin-sous-projet-1-design.md).
+    /// Synchrone, contrairement à <see cref="MasquerStagesSiProfessionnelInactifAsync"/> : la
+    /// permission est déjà en mémoire (SessionUtilisateur.Permissions), aucun appel réseau.</summary>
+    private void MasquerElementsSansPermission()
+    {
+        if (!GardeDroits.AutoriseUnDe(CodesPermission.PaiementConsulter, CodesPermission.DepenseConsulter))
+        {
+            RetirerElementNav("finances");
+        }
+
+        if (!GardeDroits.AutoriseUnDe(CodesPermission.UtilisateurConsulter))
+        {
+            RetirerElementNav("utilisateurs");
         }
     }
 
