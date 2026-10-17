@@ -152,15 +152,15 @@ public class ParametresSecuriteVuesTests : IDisposable
     [AvaloniaFact]
     public async Task Sans_le_droit_de_consulter_le_journal_la_carte_l_explique_et_n_offre_ni_aperçu_ni_bouton()
     {
-        var (_, vue, fenetre, _, _) = await CreerAsync(administrateur: false);
+        var (vm, vue, fenetre, _, _) = await CreerAsync(administrateur: false);
         try
         {
             var textes = Textes(vue);
 
+            Assert.Equal("Vous n'avez pas le droit de consulter cet écran. Demandez à un administrateur de le faire.", vm.AccesRefuseMessage);
             Assert.Contains("Réservé aux administrateurs", textes);
             Assert.DoesNotContain("Voir tout le journal", textes);
             Assert.DoesNotContain("Mot de passe changé", textes);
-            Assert.Contains(textes, t => t.Contains("uniquement ce poste"));
         }
         finally
         {

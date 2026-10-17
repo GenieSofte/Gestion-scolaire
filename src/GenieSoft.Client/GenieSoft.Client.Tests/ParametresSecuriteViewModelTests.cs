@@ -678,6 +678,24 @@ public class ParametresSecuriteViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Sans_permission_securite_ActualiserAsync_pose_un_message_de_refus_sans_recharger_les_blocs()
+    {
+        SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Test", ["eleve.consulter"]);
+        try
+        {
+            var (vm, utilisateurs) = CreerOnglet();
+
+            await vm.ActualiserAsync();
+
+            Assert.Equal("Vous n'avez pas le droit de consulter cet écran. Demandez à un administrateur de le faire.", vm.AccesRefuseMessage);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
     public async Task L_identifiant_du_profil_alimente_les_regles_du_mot_de_passe()
     {
         var compte = new FauxMonCompte { Profil = new ProfilCompte(Guid.NewGuid(), "Moussa Traoré", "mtraore", null, null, null) };

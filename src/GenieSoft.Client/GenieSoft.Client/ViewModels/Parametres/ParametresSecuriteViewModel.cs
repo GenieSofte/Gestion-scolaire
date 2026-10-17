@@ -64,9 +64,22 @@ public sealed partial class ParametresSecuriteViewModel : ViewModelBase
         Journal.EstCompact = value;
     }
 
+    /// <summary>Non nul si la session connectée n'a pas la permission de consulter cet onglet —
+    /// la vue affiche alors ce message à la place des quatre blocs (2026-10-17, sous-projet 1 du
+    /// masquage d'écrans sensibles).</summary>
+    [ObservableProperty]
+    public partial string? AccesRefuseMessage { get; set; }
+
     /// <summary>Relit les quatre blocs et vide le formulaire de mot de passe. Appelée à l'entrée dans l'onglet ; ne lève jamais (chaque bloc gère son propre échec).</summary>
     public async Task ActualiserAsync()
     {
+        if (!GardeDroits.AutoriseUnDe(CodesPermission.JournalAuditConsulter))
+        {
+            AccesRefuseMessage = GardeDroits.MessageRefus("consulter cet écran");
+            return;
+        }
+
+        AccesRefuseMessage = null;
         MotDePasse.Reinitialiser();
         await Task.WhenAll(Compte.ChargerAsync(), Postes.ChargerAsync(), Journal.ChargerAsync());
     }
