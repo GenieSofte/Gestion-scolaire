@@ -31,7 +31,16 @@ public sealed partial class ParametresAcademiqueViewModel : ViewModelBase
         TypesEvaluation = typesEvaluation;
         StatutsEleves = statutsEleves;
         StatutsEnseignants = statutsEnseignants;
+
+        // Seule AnneeScolaireConsulter est réservée à Secrétariat/Admin ; PeriodeNotationConsulter est aussi donnée aux Enseignants (saisie des notes).
+        AccesRefuseMessage = GardeDroits.AutoriseUnDe(CodesPermission.AnneeScolaireConsulter)
+            ? null
+            : GardeDroits.MessageRefus("consulter cet écran");
     }
+
+    /// <summary>Non nul si la session connectée n'a pas la permission de consulter cet onglet — la vue affiche alors ce message à la place des sections
+    /// (2026-10-17, sous-projet 1 du masquage d'écrans sensibles).</summary>
+    public string? AccesRefuseMessage { get; }
 
     public AnneesScolairesViewModel Annees { get; }
 

@@ -27,7 +27,16 @@ public sealed partial class ParametresFraisViewModel : ViewModelBase
         Tarifs = new TarifsViewModel(types, periodes, grilles, niveaux, etablissement, typesEnseignement, modal);
         Types = new TypesFraisViewModel(types, dependants, modal);
         Periodes = new PeriodesFraisViewModel(periodes, dependants, modal);
+
+        AccesRefuseMessage = GardeDroits.AutoriseUnDe(
+            CodesPermission.TypeFraisConsulter, CodesPermission.PeriodeFraisConsulter, CodesPermission.GrilleTarifaireConsulter)
+            ? null
+            : GardeDroits.MessageRefus("consulter cet écran");
     }
+
+    /// <summary>Non nul si la session connectée n'a pas la permission de consulter cet onglet — la vue affiche alors ce message à la place des sections
+    /// (2026-10-17, sous-projet 1 du masquage d'écrans sensibles).</summary>
+    public string? AccesRefuseMessage { get; }
 
     public TarifsViewModel Tarifs { get; }
 
