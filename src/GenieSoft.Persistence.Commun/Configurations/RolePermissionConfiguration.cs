@@ -210,11 +210,34 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
         // (voir RAPPORT.md) plutôt qu'un constructeur de permissions à la carte. Chaque bundle utilise
         // sa propre tranche d'identifiants (10000/20000/30000/40000) pour ne jamais entrer en
         // collision avec les identifiants 1..161 déjà attribués à Administrateur ci-dessus.
-        builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleEnseignant, PermissionsEnseignant, 10000));
-        builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleSecretariat, PermissionsSecretariat, 20000));
-        builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleComptable, PermissionsComptable, 30000));
-        builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleVieScolaire, PermissionsVieScolaire, 40000));
+        //
+        // PermissionsSocleSynchronisation ajoutée à chaque bundle (2026-10-17) : volontairement
+        // différée lors de ce premier lot RBAC ("élargir aux autres rôles explicitement différé"),
+        // bloquante en usage réel — un compte Comptable (et tout autre rôle non-Administrateur)
+        // échouait systématiquement à synchroniser ("403 Forbidden"), avec un effet de bord grave :
+        // dans l'attente de cette correction, l'application se repliait sur une revalidation de
+        // permission insuffisante côté serveur pour le push générique (voir PousserChangementsHandler),
+        // un compte sans ces permissions ne pouvait tout simplement jamais atteindre ce chemin. Ce
+        // sont des permissions "socle" nécessaires au fonctionnement hors-ligne pour N'IMPORTE QUEL
+        // compte connecté, pas une permission métier à doser par rôle — accordées identiquement aux 4
+        // bundles plutôt que réparties différemment.
+        builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleEnseignant, [.. PermissionsEnseignant, .. PermissionsSocleSynchronisation], 10000));
+        builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleSecretariat, [.. PermissionsSecretariat, .. PermissionsSocleSynchronisation], 20000));
+        builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleComptable, [.. PermissionsComptable, .. PermissionsSocleSynchronisation], 30000));
+        builder.HasData(ConstruireAttributions(RoleConfiguration.IdRoleVieScolaire, [.. PermissionsVieScolaire, .. PermissionsSocleSynchronisation], 40000));
     }
+
+    /// <summary>Socle commun aux 4 bundles ci-dessous — voir le commentaire au site d'appel.</summary>
+    private static readonly Guid[] PermissionsSocleSynchronisation =
+    [
+        PermissionConfiguration.IdSynchronisationPousser,
+        PermissionConfiguration.IdSynchronisationTirer,
+        PermissionConfiguration.IdAppareilConsulter,
+        PermissionConfiguration.IdAppareilCreer,
+        PermissionConfiguration.IdJournalSynchronisationConsulter,
+        PermissionConfiguration.IdJournalSynchronisationCommencer,
+        PermissionConfiguration.IdJournalSynchronisationTerminer,
+    ];
 
     /// <summary>Enseignant : ses propres classes — notes/évaluations, présences, consultation des
     /// bulletins, documents qu'il émet, et les signaux de vie scolaire de premier niveau (autorisation
