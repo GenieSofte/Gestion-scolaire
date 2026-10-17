@@ -48,6 +48,36 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
     public bool OngletEstSecurite => OngletCle == "securite";
     public bool OngletEstApparence => OngletCle == "apparence";
 
+    // Visibilité des onglets de la nav : un onglet est visible si le rôle connecté a AU MOINS UNE
+    // des permissions listées (GardeDroits.AutoriseUnDe, inchangé hors session). Le code unique
+    // retenu pour « Académique » et « Sécurité » n'est pas un choix de confort : la permission
+    // secondaire de chacun est aussi accordée à un autre rôle dans RolePermissionConfiguration.cs
+    // (PeriodeNotationConsulter → Enseignant ; AppareilConsulter → tous les rôles, via le socle de synchro),
+    // ce qui afficherait l'onglet à des rôles qui ne doivent pas le voir.
+    public bool OngletVisibleGeneral => GardeDroits.AutoriseUnDe(CodesPermission.EtablissementConsulter);
+    public bool OngletVisibleAcademique => GardeDroits.AutoriseUnDe(CodesPermission.AnneeScolaireConsulter);
+    public bool OngletVisibleFrais => GardeDroits.AutoriseUnDe(CodesPermission.TypeFraisConsulter, CodesPermission.PeriodeFraisConsulter, CodesPermission.GrilleTarifaireConsulter);
+    public bool OngletVisibleSecurite => GardeDroits.AutoriseUnDe(CodesPermission.JournalAuditConsulter);
+    public bool OngletVisibleApparence => true;
+
+    /// <summary>Premier onglet visible dans l'ordre de la nav — repli quand l'onglet par défaut
+    /// (« general ») ou celui posé par ContexteParametres n'est pas visible pour le rôle connecté.
+    /// « Apparence » est toujours visible : ce repli ne renvoie donc jamais une clé d'onglet cachée.</summary>
+    private string PremierOngletVisible() => OngletVisibleGeneral ? "general"
+        : OngletVisibleAcademique ? "academique"
+        : OngletVisibleFrais ? "frais"
+        : OngletVisibleSecurite ? "securite"
+        : "apparence";
+
+    private bool OngletEstVisible(string cle) => cle switch
+    {
+        "general" => OngletVisibleGeneral,
+        "academique" => OngletVisibleAcademique,
+        "frais" => OngletVisibleFrais,
+        "securite" => OngletVisibleSecurite,
+        _ => true,
+    };
+
     partial void OnOngletCleChanged(string value)
     {
         OnPropertyChanged(nameof(OngletEstGeneral));
@@ -264,6 +294,11 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
             {
                 _ = Securite.ActualiserAsync();
             }
+        }
+
+        if (!OngletEstVisible(OngletCle))
+        {
+            OngletCle = PremierOngletVisible();
         }
     }
 }

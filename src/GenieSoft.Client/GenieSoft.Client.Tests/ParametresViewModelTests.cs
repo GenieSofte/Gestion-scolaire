@@ -457,6 +457,41 @@ public class ParametresViewModelTests
         Assert.Equal("general", vm.OngletCle);
     }
 
+    [Theory]
+    [InlineData(new string[] { }, "apparence")]
+    [InlineData(new[] { CodesPermission.AnneeScolaireConsulter }, "academique")]
+    [InlineData(new[] { CodesPermission.EtablissementConsulter }, "general")]
+    public void OngletCle_se_redirige_vers_le_premier_onglet_visible_pour_le_role_connecte(string[] permissions, string ongletAttendu)
+    {
+        SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Test", permissions);
+        try
+        {
+            var vm = CreerViewModel().vm;
+
+            Assert.Equal(ongletAttendu, vm.OngletCle);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public void OngletVisibleApparence_est_toujours_vrai()
+    {
+        SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Test", []);
+        try
+        {
+            var vm = CreerViewModel().vm;
+
+            Assert.True(vm.OngletVisibleApparence);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
     /// <summary>Même préoccupation que ElevesListeViewFlyoutTests (Fix 7) : les menus « … » de l'onglet Académique relient leurs Command via
     /// <c>((vm:NiveauxFilieresViewModel)DataContext).XCommand, ElementName=RacineNiveaux</c> depuis l'intérieur d'un Button.Flyout — donc,
     /// une fois ouvert, dans un Popup séparé de l'arbre visuel. La compilation XAML ne garantit jamais que la résolution de NameScope à
