@@ -496,6 +496,15 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-17 22:22** (`0832e0e`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
+  Sous-projet 1, tâche 6 : `ParametresGeneralViewModel.ChargerEtablissementAsync`
+  refuse de charger sans `etablissement.consulter`. Deux tests existants
+  ajustés : l'un manquait la permission (cassé par le garde-fou), l'autre
+  passait déjà mais seulement parce que le chargement était refusé avant
+  d'atteindre le vrai test de permission de modification — accorder
+  `EtablissementConsulter` lui redonne son sens initial. 32/32 sur
+  `ParametresGeneralViewModelTests`.
+
 - **2026-10-17 22:00** (`dc44df0`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
   Sous-projet 1, tâche 5 : `UtilisateursFicheViewModel`/`UtilisateursNouveauViewModel`
   posent `AccesRefuseMessage` sans `utilisateur.consulter`. La fiche garde ses
