@@ -488,6 +488,23 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-17 18:53** (`4255705`, branche `main`) — Deuxième bug
+  préexistant trouvé par le même balayage :
+  `SynchronisationBoutEnBoutTests.Un_appareil_cree_hors_ligne_arrive_sur_un_2e_appareil_apres_synchro`
+  créait un `Appareil` en local puis le poussait via la synchro
+  générique — chemin rejeté intégralement depuis le correctif C1
+  résiduel du 2026-10-13 (`322a9f7`). Remplacé par un test qui crée
+  l'appareil via l'endpoint dédié (`POST /api/appareils`) et vérifie
+  qu'il arrive sur un 2e appareil par simple pull.
+- **2026-10-17 18:53** (`297ae75`, branche `main`) — **Zone `ViewModels`
+  touchée** (fichier de données du design-system, pas de XAML) : en
+  balayant la suite complète après les 3 correctifs ci-dessous, 1 échec
+  déterministe (pas un flake) trouvé dans
+  `GalerieTokensTests.LaGalerieMontreChaqueDimensionDeDimensionsAxaml` —
+  `StatCardW`, ajouté à `Dimensions.axaml` le 2026-10-07 pour
+  `FinancesView`, n'avait jamais été reporté dans
+  `GalerieTokensViewModel.Dimensions`. Un oubli préexistant, sans
+  rapport avec mes correctifs, corrigé au passage.
 - **2026-10-17 18:22** (`53ced0d`, branche `main`) — Faille de sécurité
   confirmée, signalée par l'utilisateur ("un compte financier… arrive à
   désactiver le compte admin… fait tout ce que admin peut faire") :
