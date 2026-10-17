@@ -58,7 +58,7 @@ public class UtilisateursListeViewModelTests
     private static async Task<(UtilisateursListeViewModel Vm, FakeUtilisateurRepository Fake)> CreerViewModelConnecteAsync(
         IReadOnlyList<UtilisateurApiDto>? utilisateurs = null, Guid? idConnecte = null)
     {
-        SessionUtilisateur.Ouvrir("jeton-test", idConnecte ?? Guid.NewGuid(), "Test", []);
+        SessionUtilisateur.Ouvrir("jeton-test", idConnecte ?? Guid.NewGuid(), "Test", [CodesPermission.UtilisateurConsulter]);
         var fake = new FakeUtilisateurRepository(utilisateurs);
         var vm = new UtilisateursListeViewModel(fake);
         for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
@@ -203,7 +203,7 @@ public class UtilisateursListeViewModelTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.UtilisateurConsulter]);
             var fake = new FakeUtilisateurRepository { EchecChargement = new AppelApiEchoueException("Session expirée.") };
             var vm = new UtilisateursListeViewModel(fake);
             for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
@@ -283,6 +283,34 @@ public class UtilisateursListeViewModelTests
 
             Assert.NotEqual(premierCroissant, vm.LignesAffichees[0].Nom);
             Assert.Equal(vm.LignesAffichees.OrderByDescending(l => l.Nom, StringComparer.OrdinalIgnoreCase).Select(l => l.Nom), vm.LignesAffichees.Select(l => l.Nom));
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    private sealed class RepositoryInterdit : IUtilisateurRepository
+    {
+        public Task<IReadOnlyList<UtilisateurApiDto>> ObtenirUtilisateursAsync(CancellationToken ct) =>
+            throw new InvalidOperationException("Ne doit jamais être appelé sans permission.");
+        public Task<CreerUtilisateurResultat> CreerUtilisateurAsync(CreerUtilisateurApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task<string> ReinitialiserMotDePasseAsync(Guid utilisateurId, CancellationToken ct) => throw new NotSupportedException();
+        public Task ChangerMonMotDePasseAsync(ChangerMotDePasseApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ChangerStatutActifAsync(Guid utilisateurId, bool actif, CancellationToken ct) => throw new NotSupportedException();
+        public Task AssignerRoleAsync(Guid utilisateurId, Guid roleId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    [AvaloniaFact]
+    public void Sans_permission_utilisateur_le_chargement_est_refuse_sans_appeler_le_service()
+    {
+        SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Test", ["eleve.consulter"]);
+        try
+        {
+            var vm = new UtilisateursListeViewModel(new RepositoryInterdit());
+
+            Assert.Equal("Vous n'avez pas le droit de consulter cet écran. Demandez à un administrateur de le faire.", vm.ErreurChargement);
+            Assert.False(vm.EstChargement);
         }
         finally
         {

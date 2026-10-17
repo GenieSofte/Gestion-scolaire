@@ -188,6 +188,13 @@ public partial class UtilisateursListeViewModel : ViewModelBase, IDemandeNavigat
             return;
         }
 
+        if (!GardeDroits.AutoriseUnDe(CodesPermission.UtilisateurConsulter))
+        {
+            ErreurChargement = GardeDroits.MessageRefus("consulter cet écran");
+            EstChargement = false;
+            return;
+        }
+
         try
         {
             var utilisateurs = await _serviceUtilisateurs.ObtenirUtilisateursAsync(CancellationToken.None);
