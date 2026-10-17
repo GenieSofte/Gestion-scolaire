@@ -683,11 +683,15 @@ public class ParametresSecuriteViewModelTests : IDisposable
         SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), "Test", ["eleve.consulter"]);
         try
         {
-            var (vm, utilisateurs) = CreerOnglet();
+            var appareils = new FauxAppareils { Postes = [Poste("Poste direction", cePoste: true)] };
+            var journal = new FauxJournal { Entrees = [Entree()] };
+            var (vm, _) = CreerOnglet(appareils: appareils, journal: journal);
 
             await vm.ActualiserAsync();
 
             Assert.Equal("Vous n'avez pas le droit de consulter cet écran. Demandez à un administrateur de le faire.", vm.AccesRefuseMessage);
+            Assert.Empty(vm.Postes.Lignes);
+            Assert.Empty(vm.Journal.Entrees);
         }
         finally
         {
