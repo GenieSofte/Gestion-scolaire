@@ -550,7 +550,10 @@ public class ParametresSecuriteViewModelTests : IDisposable
         await vm.ChargerAsync();
         Assert.Contains("uniquement ce poste", vm.AideTexte);
 
-        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Test", [CodesPermission.AppareilConsulter]);
+        // JournalAuditConsulter, pas AppareilConsulter (2026-10-18) : AppareilConsulter est
+        // devenu une permission "socle" accordée à tous les rôles pour la synchro (voir
+        // PostesViewModel.cs), donc plus pertinente ici pour distinguer un admin.
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Test", [CodesPermission.JournalAuditConsulter]);
         await vm.ChargerAsync();
         Assert.Contains("support GénieSoft", vm.AideTexte);
     }

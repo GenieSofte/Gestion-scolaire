@@ -53,7 +53,12 @@ public sealed partial class PostesViewModel : SectionParametresViewModelBase
                 }
 
                 EstVide = Lignes.Count == 0;
-                AideTexte = GardeDroits.Autorise(CodesPermission.AppareilConsulter) ? AideComplete : AideRestreinte;
+                // JournalAuditConsulter, pas AppareilConsulter (2026-10-18) : AppareilConsulter est
+                // devenu une permission "socle" accordée à tous les rôles pour la synchro (voir
+                // PermissionsSocleSynchronisation, RolePermissionConfiguration.cs) — elle ne
+                // distingue plus un compte admin d'un compte ordinaire. JournalAuditConsulter reste
+                // exclusif à l'Administrateur.
+                AideTexte = GardeDroits.Autorise(CodesPermission.JournalAuditConsulter) ? AideComplete : AideRestreinte;
             }, EchecChargementTexte);
         }
         finally

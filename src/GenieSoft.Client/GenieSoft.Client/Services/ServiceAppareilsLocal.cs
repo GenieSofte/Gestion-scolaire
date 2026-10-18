@@ -15,8 +15,11 @@ namespace GenieSoft.Client.Services;
 /// synchro).
 ///
 /// RAPPORT.md §102, lot 1B : la liste dit lequel est CE poste, porte le statut de licence quand il est fiable, et n'est complète que pour qui détient
-/// <see cref="CodesPermission.AppareilConsulter"/> (le serveur l'exigerait ; le service local, lui, ne contrôlait rien : tout utilisateur connecté voyait tous les postes).
-/// Sans ce droit, l'utilisateur ne voit que le poste sur lequel il travaille.</summary>
+/// <see cref="CodesPermission.JournalAuditConsulter"/> (le serveur l'exigerait via <see cref="CodesPermission.AppareilConsulter"/> ; le service local, lui, ne
+/// contrôlait rien à l'origine : tout utilisateur connecté voyait tous les postes). Sans ce droit, l'utilisateur ne voit que le poste sur lequel il travaille.
+/// <see cref="CodesPermission.AppareilConsulter"/> n'est PAS utilisée ici depuis le 2026-10-18 : devenue une permission "socle" accordée à tous les rôles pour la
+/// synchro (voir PermissionsSocleSynchronisation, RolePermissionConfiguration.cs), elle ne distingue plus un compte admin d'un compte ordinaire.
+/// <see cref="CodesPermission.JournalAuditConsulter"/> reste exclusif à l'Administrateur.</summary>
 public sealed class ServiceAppareilsLocal : IAppareilRepository
 {
     private readonly Func<Guid> _idDeCePoste;
@@ -32,7 +35,7 @@ public sealed class ServiceAppareilsLocal : IAppareilRepository
         var appareils = await repository.ObtenirTousAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
         var idDeCePoste = _idDeCePoste();
-        var visibles = GardeDroits.Autorise(CodesPermission.AppareilConsulter) ? appareils : appareils.Where(a => a.Id == idDeCePoste);
+        var visibles = GardeDroits.Autorise(CodesPermission.JournalAuditConsulter) ? appareils : appareils.Where(a => a.Id == idDeCePoste);
 
         return visibles
             .Select(a => new AppareilApiDto(
