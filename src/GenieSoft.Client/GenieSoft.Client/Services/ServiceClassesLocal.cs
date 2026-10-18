@@ -27,6 +27,8 @@ public sealed class ServiceClassesLocal : IClasseRepository
 
     public async Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.ClasseCreer, GardeDroits.MessageRefus("créer une classe"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalClasseRepository(contexte);
         var classe = new Classe(
@@ -42,6 +44,8 @@ public sealed class ServiceClassesLocal : IClasseRepository
 
     public async Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.ClasseModifier, GardeDroits.MessageRefus("modifier une classe"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalClasseRepository(contexte);
         var classe = await repository.ObtenirParIdAsync(classeId, ConfigurationClient.Actuelle.EtablissementId, ct)
