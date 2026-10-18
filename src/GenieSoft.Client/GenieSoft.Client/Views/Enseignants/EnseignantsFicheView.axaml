@@ -2,406 +2,533 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Enseignants"
+             xmlns:vme="using:GenieSoft.Client.ViewModels.Eleves"
+             xmlns:views="using:GenieSoft.Client.Views.Eleves"
              x:Class="GenieSoft.Client.Views.Enseignants.EnseignantsFicheView"
              x:DataType="vm:EnseignantsFicheViewModel">
-  <!-- Retravaillée en profondeur le 2026-09-20 (recommandation UX/UI
-       validée), même chantier que ClassesFicheView (Matières/Documents
-       réels) PLUS une correction structurelle propre à cet écran : l'ancien
-       gabarit (un seul ScrollViewer englobant tout, du fil d'Ariane au bas
-       des onglets) obligeait à remonter tout en haut pour revoir le nom de
-       l'enseignant ou cliquer "Modifier"/"Désactiver" une fois descendu dans
-       le contenu. Le fil d'Ariane et l'en-tête de fiche sont désormais
-       épinglés (DockPanel.Dock="Top", hors du ScrollViewer) : seul le
-       contenu des onglets défile. La sidebar est hors périmètre : cette vue
-       est faite pour être enveloppée dans un AppShell NavActif="enseignants"
-       (voir MainViewModel.Ecrans), jamais affichée seule. -->
+  <!-- Fiche Enseignant (RAPPORT.md §107 audit, §108 implémentation). Réécrite le 2026-10-16 : plus aucune valeur écrite en dur (date de naissance, adresse, historique, alertes) ;
+       chaque section affiche son chargement, son état vide ou son erreur (SectionEtatView, partagée avec la Fiche Élève) ; les actions ont un message de succès et d'échec (bannières du haut) ;
+       le contenu occupe TOUTE la largeur (le plafond de 1280 px et le centrage sont supprimés) et se compacte sous 760 px (EstCompact, posé par le code-behind) : en-tête sur deux lignes,
+       colonnes empilées, onglets qui passent à la ligne. Les écarts sont portés par les Spacing des StackPanel (jetons Space*) plutôt que par des marges. -->
   <UserControl.DataContext>
     <vm:EnseignantsFicheViewModel />
   </UserControl.DataContext>
 
-  <Border MaxWidth="{DynamicResource ContentMax}" HorizontalAlignment="Center">
-    <Border.Padding>
-      <Binding RelativeSource="{RelativeSource Self}"
-               Converter="{StaticResource RessourcesEnPaddingHorizontalHautBas}"
-               ConverterParameter="Space8,Space6,Space24" />
-    </Border.Padding>
-    <DockPanel>
+  <UserControl.Styles>
+    <!-- Marges de page : mêmes valeurs que Space8/Space6/Space24 (large) et Space4/Space4/Space12 (compact). Posées par Style, pas par une valeur locale, pour que « compact » puisse les remplacer. -->
+    <Style Selector="Border.page-fiche">
+      <Setter Property="Padding" Value="32,24,32,96" />
+    </Style>
+    <Style Selector="Border.page-fiche.compact">
+      <Setter Property="Padding" Value="16,16,16,48" />
+    </Style>
 
-      <!-- Zone épinglée : fil d'Ariane + en-tête de fiche. Jamais dans le
-           ScrollViewer ci-dessous — voir le commentaire de tête. -->
-      <StackPanel DockPanel.Dock="Top">
-        <controls:Breadcrumb Items="{Binding FilAriane}">
-          <controls:Breadcrumb.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space2" />
-          </controls:Breadcrumb.Margin>
-        </controls:Breadcrumb>
+    <!-- Emplacements par STYLE et non par attribut local : une valeur locale l'emporterait toujours sur le style compact. -->
+    <Style Selector="Grid.entete > StackPanel.actions-entete">
+      <Setter Property="Grid.Column" Value="3" />
+    </Style>
+    <Style Selector="Grid.apercu > StackPanel.apercu-principal">
+      <Setter Property="Grid.Column" Value="0" />
+    </Style>
+    <Style Selector="Grid.apercu > StackPanel.apercu-lateral">
+      <Setter Property="Grid.Column" Value="1" />
+    </Style>
 
-        <!-- .fiche-header (enseignants-fiche.html:84-104). -->
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space4}">
-          <Grid.Margin>
-            <Binding RelativeSource="{RelativeSource Self}"
-                     Converter="{StaticResource RessourceEnMargeBasse}"
-                     ConverterParameter="Space6" />
-          </Grid.Margin>
+    <!-- En-tête : sur écran étroit, les actions passent sous l'identité. -->
+    <Style Selector="Grid.entete.compact > StackPanel.actions-entete">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="4" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Margin" Value="0,12,0,0" />
+    </Style>
 
-          <Button Grid.Column="0" Classes="ghost icon" ToolTip.Tip="Retour à la liste">
-            <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
+    <!-- Vue d'ensemble : sur écran étroit, une seule colonne. -->
+    <Style Selector="Grid.apercu.compact > StackPanel.apercu-principal">
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+    <Style Selector="Grid.apercu.compact > StackPanel.apercu-lateral">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="Margin" Value="0,16,0,0" />
+    </Style>
+
+    <!-- Onglets : sur écran étroit, ils passent à la ligne au lieu de sortir de l'écran. -->
+    <Style Selector="TabControl.fiche-onglets.compact">
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <WrapPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </Setter>
+    </Style>
+
+    <!-- Pastille de l'historique : creuse, pleine pour l'année en cours. -->
+    <Style Selector="Ellipse.pastille">
+      <Setter Property="Fill" Value="{DynamicResource SurfaceSunkenBrush}" />
+      <Setter Property="Stroke" Value="{DynamicResource LineStrongBrush}" />
+    </Style>
+    <Style Selector="Ellipse.pastille.actuel">
+      <Setter Property="Fill" Value="{DynamicResource Sage600Brush}" />
+      <Setter Property="Stroke" Value="{DynamicResource Sage600Brush}" />
+    </Style>
+
+    <!-- Carte de document : les boutons (Déposer, Remplacer, Télécharger) sont à droite du texte sur grand écran, SOUS le texte sur petit écran (ils écrasaient le nom du document). -->
+    <Style Selector="Grid.carte-doc > WrapPanel.actions-doc">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="Grid.carte-doc.compact > WrapPanel.actions-doc">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Margin" Value="0,12,0,0" />
+    </Style>
+
+    <Style Selector="Border.ligne-detail">
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Padding" Value="0,12,0,12" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <Border Classes="page-fiche" Classes.compact="{Binding EstCompact}">
+      <StackPanel Spacing="{DynamicResource Space4}">
+
+        <controls:Breadcrumb x:Name="filAriane" Items="{Binding FilAriane}" />
+
+        <!-- Messages des actions : succès (vert) et échec (rouge), en français, jamais techniques. Effacés à l'action suivante ou par la croix. -->
+        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding AConfirmation}" ColumnSpacing="{DynamicResource Space2}">
+          <controls:Banner Grid.Column="0" Classes="success" Icon="{DynamicResource IconCheckCircle}" Text="{Binding MessageConfirmation}" />
+          <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessagesCommand}" VerticalAlignment="Top">
+            <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
           </Button>
-
-          <Border Grid.Column="1" Classes="avatar avatar-lg">
-            <TextBlock Text="{Binding InitialesAffichees}" />
-          </Border>
-
-          <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center" MinWidth="0">
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
-              <TextBlock Classes="page-title" Text="{Binding NomAffiche}" VerticalAlignment="Center" />
-              <controls:Badge Classes.success="{Binding ActifAffiche}" Classes.neutral="{Binding !ActifAffiche}"
-                              Content="{Binding StatutAffiche}" VerticalAlignment="Center" />
-            </StackPanel>
-            <TextBlock Classes="small" Text="{Binding SpecialiteAffichee}"
-                       IsVisible="{Binding SpecialiteAffichee, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          </StackPanel>
-
-          <!-- .page-actions (:94-103). "Modifier" ouvre la modale réelle
-               (2026-09-20, même gabarit que ClassesFicheView). "Imprimer la
-               fiche" retiré : aucune capacité PDF/impression réelle
-               n'existe dans ce projet (voir le commentaire de tête du
-               ViewModel). -->
-          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-            <Button Classes="secondary" Command="{Binding ModifierCommand}">
-              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                <controls:Icon Data="{DynamicResource IconEdit}" Size="{DynamicResource IconSm}" />
-                <TextBlock Text="Modifier" />
-              </StackPanel>
-            </Button>
-
-            <Button Classes="ghost icon" ToolTip.Tip="Plus d'actions">
-              <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
-              <Button.Flyout>
-                <Flyout Placement="BottomEdgeAlignedRight">
-                  <StackPanel>
-                    <Button Classes="dropdown-item" Command="{Binding VoirTableauDeBordCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconDashboard}" />
-                        <TextBlock Text="Tableau de bord" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="dropdown-item" Command="{Binding VoirEmploiDuTempsCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconAttendance}" />
-                        <TextBlock Text="Emploi du temps" />
-                      </StackPanel>
-                    </Button>
-                    <Border Classes="dropdown-sep" />
-                    <Button Classes="dropdown-item danger" IsVisible="{Binding ActifAffiche}" Command="{Binding BasculerActifCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconTrash}" />
-                        <TextBlock Text="Désactiver l'enseignant" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="dropdown-item" IsVisible="{Binding !ActifAffiche}" Command="{Binding BasculerActifCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                        <controls:Icon Data="{DynamicResource IconCheck}" />
-                        <TextBlock Text="Réactiver l'enseignant" />
-                      </StackPanel>
-                    </Button>
-                  </StackPanel>
-                </Flyout>
-              </Button.Flyout>
-            </Button>
-          </StackPanel>
         </Grid>
-      </StackPanel>
+        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding AUnEchec}" ColumnSpacing="{DynamicResource Space2}">
+          <controls:Banner Grid.Column="0" Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageEchec}" />
+          <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessagesCommand}" VerticalAlignment="Top">
+            <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+          </Button>
+        </Grid>
 
-      <!-- Seule cette zone défile : les onglets et leur contenu. -->
-      <ScrollViewer>
-        <TabControl>
+        <!-- La fiche ne peut pas s'afficher (aucun enseignant, dossier introuvable, session fermée) : un message clair et une sortie, jamais un écran à moitié vide. -->
+        <Border Classes="card card-pad" IsVisible="{Binding AErreurIdentite}">
+          <StackPanel Spacing="{DynamicResource Space4}">
+            <controls:Banner Classes="warn" Icon="{DynamicResource IconAlertTriangle}" Text="{Binding ErreurIdentite}" />
+            <Button Classes="secondary" HorizontalAlignment="Left" Content="Retour à la liste des enseignants" Command="{Binding RetourCommand}" />
+          </StackPanel>
+        </Border>
 
-          <TabItem Header="Vue d'ensemble">
-            <Grid ColumnDefinitions="2*,1*" ColumnSpacing="{DynamicResource Space4}">
+        <StackPanel Spacing="{DynamicResource Space6}" IsVisible="{Binding FicheAffichable}">
 
-              <StackPanel Grid.Column="0" Spacing="{DynamicResource Space4}">
+          <!-- En-tête : retour, avatar, nom et statut, actions. Modifier et Archiver sont séparés par un vrai espace et un trait ; le menu « … » ne garde que la navigation. -->
+          <Grid Classes="entete" Classes.compact="{Binding EstCompact}" ColumnDefinitions="Auto,Auto,*,Auto" RowDefinitions="Auto,Auto"
+                ColumnSpacing="{DynamicResource Space4}">
+            <Button Grid.Column="0" Classes="ghost icon" ToolTip.Tip="Retour à la liste" Command="{Binding RetourCommand}" VerticalAlignment="Center">
+              <controls:Icon Data="{DynamicResource IconArrowLeft}" Size="{DynamicResource IconSm}" />
+            </Button>
 
-                <!-- "Informations personnelles" : Sexe et Qualification
-                     (remplace "Diplôme") sont désormais réels ; Date de
-                     naissance et Adresse restent démonstratifs (Enseignant
-                     ne porte aucun de ces champs côté backend). -->
-                <Border Classes="card card-pad">
-                  <StackPanel>
-                    <TextBlock Classes="card-title" Text="Informations personnelles" />
-                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
-                          ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
-                      <Grid.Margin>
-                        <Binding RelativeSource="{RelativeSource Self}"
-                                 Converter="{StaticResource RessourceEnMargeHaute}"
-                                 ConverterParameter="Space3" />
-                      </Grid.Margin>
-                      <StackPanel Grid.Column="0" Grid.Row="0" Spacing="0">
-                        <TextBlock Classes="xs" Text="Date de naissance" />
-                        <TextBlock Classes="body" Text="14 juin 1989 · Niamey" />
-                      </StackPanel>
-                      <StackPanel Grid.Column="1" Grid.Row="0" Spacing="0">
-                        <TextBlock Classes="xs" Text="Téléphone" />
-                        <TextBlock Classes="body" Text="{Binding TelephoneAffiche}" />
-                      </StackPanel>
-                      <StackPanel Grid.Column="0" Grid.Row="1" Spacing="0">
-                        <TextBlock Classes="xs" Text="Adresse" />
-                        <TextBlock Classes="body" Text="Quartier Kalley, Niamey" />
-                      </StackPanel>
-                      <StackPanel Grid.Column="1" Grid.Row="1" Spacing="0">
-                        <TextBlock Classes="xs" Text="Qualification" />
-                        <TextBlock Classes="body" Text="{Binding QualificationAffichee}" />
-                      </StackPanel>
-                    </Grid>
-                  </StackPanel>
-                </Border>
+            <Border Grid.Column="1" Classes="avatar avatar-lg" VerticalAlignment="Center">
+              <TextBlock Text="{Binding InitialesAffichees}" />
+            </Border>
 
-                <!-- "Classes et matière" : désormais réel (2026-09-20),
-                     résolu depuis les affectations de l'enseignant — même
-                     patron que "Matières et enseignants" de ClassesFicheView. -->
-                <Border Classes="card card-pad">
-                  <StackPanel>
-                    <TextBlock Classes="card-title" Text="Classes et matière" />
-                    <Border Background="{DynamicResource SurfaceBrush}"
-                            BorderBrush="{DynamicResource LineBrush}"
-                            BorderThickness="1"
-                            CornerRadius="{DynamicResource RadiusCard}"
-                            ClipToBounds="True">
-                      <Border.Margin>
-                        <Binding RelativeSource="{RelativeSource Self}"
-                                 Converter="{StaticResource RessourceEnMargeHaute}"
-                                 ConverterParameter="Space3" />
-                      </Border.Margin>
-                      <StackPanel>
-                        <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                          <Grid ColumnDefinitions="2*,2*,Auto">
-                            <TextBlock Grid.Column="0" Text="Classe" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
-                              <TextBlock.Padding>
-                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                              </TextBlock.Padding>
-                            </TextBlock>
-                            <TextBlock Grid.Column="1" Text="Matière" FontSize="{DynamicResource TextSm}" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}">
-                              <TextBlock.Padding>
-                                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                              </TextBlock.Padding>
-                            </TextBlock>
-                          </Grid>
-                        </Border>
+            <StackPanel Grid.Column="2" Spacing="{DynamicResource Space1}" VerticalAlignment="Center" MinWidth="0">
+              <WrapPanel Orientation="Horizontal">
+                <TextBlock Classes="page-title" Text="{Binding NomAffiche}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <controls:Badge Classes.success="{Binding ActifAffiche}" Classes.neutral="{Binding !ActifAffiche}" Content="{Binding StatutAffiche}" VerticalAlignment="Center" />
+              </WrapPanel>
+              <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding ResumeEntete}" IsVisible="{Binding AUnResumeEntete}" />
+            </StackPanel>
 
-                        <ItemsControl ItemsSource="{Binding ClassesAssignees}">
+            <StackPanel Classes="actions-entete" Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
+              <Button Classes="secondary" Command="{Binding ModifierCommand}" IsVisible="{Binding PeutModifier}">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                  <controls:Icon Data="{DynamicResource IconEdit}" Size="{DynamicResource IconSm}" />
+                  <TextBlock Text="Modifier" />
+                </StackPanel>
+              </Button>
+
+              <!-- Archiver / Réactiver : un vrai bouton visible (il était caché dans le menu « … » sous le nom « Désactiver », avec une corbeille). Même vocabulaire que la Fiche Élève.
+                   Une seule des deux versions est présente à la fois (ActifAffiche) ; PeutChangerStatut masque l'ensemble sans le droit. -->
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" IsVisible="{Binding PeutChangerStatut}">
+                <Border Width="1" Height="24" Background="{DynamicResource LineBrush}" VerticalAlignment="Center" />
+                <Button Classes="ghost destructive" Content="Archiver" Command="{Binding BasculerActifCommand}" IsVisible="{Binding ActifAffiche}" />
+                <Button Classes="secondary" Content="Réactiver" Command="{Binding BasculerActifCommand}" IsVisible="{Binding !ActifAffiche}" />
+              </StackPanel>
+
+              <Button Classes="ghost icon" ToolTip.Tip="Tableau de bord et emploi du temps">
+                <controls:Icon Data="{DynamicResource IconMore}" Size="{DynamicResource IconSm}" />
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel>
+                      <Button Classes="dropdown-item" Command="{Binding VoirTableauDeBordCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconDashboard}" />
+                          <TextBlock Text="Tableau de bord" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="dropdown-item" Command="{Binding VoirEmploiDuTempsCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                          <controls:Icon Data="{DynamicResource IconAttendance}" />
+                          <TextBlock Text="Emploi du temps" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+            </StackPanel>
+          </Grid>
+
+          <!-- Onglets -->
+          <TabControl Classes="fiche-onglets" Classes.compact="{Binding EstCompact}" SelectedIndex="{Binding OngletIndex, Mode=TwoWay}">
+
+            <!-- Onglet : Vue d'ensemble -->
+            <TabItem Header="Vue d'ensemble">
+              <Grid Classes="apercu" Classes.compact="{Binding EstCompact}" ColumnDefinitions="2*,1*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space4}">
+
+                <StackPanel Classes="apercu-principal" Spacing="{DynamicResource Space4}">
+
+                  <!-- Identité et contact : uniquement des champs RÉELS de l'enseignant. La date de naissance et l'adresse ne sont pas des données de l'enseignant et n'apparaissent plus. -->
+                  <Border Classes="card card-pad">
+                    <StackPanel Spacing="{DynamicResource Space4}">
+                      <TextBlock Classes="card-title" Text="Identité et contact" />
+                      <WrapPanel Orientation="Horizontal">
+                        <StackPanel Width="240" Margin="0,0,16,16" Spacing="0">
+                          <TextBlock Classes="xs" Text="Code enseignant" />
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                            <TextBlock Classes="body" Text="{Binding CodeAffiche}" VerticalAlignment="Center" />
+                            <Button Classes="ghost icon sm" ToolTip.Tip="Copier le code" Command="{Binding CopierCommand}" CommandParameter="{Binding CodeAffiche}" IsVisible="{Binding CodeRenseigne}">
+                              <controls:Icon Data="{DynamicResource IconCopy}" Size="{DynamicResource IconXs}" />
+                            </Button>
+                          </StackPanel>
+                        </StackPanel>
+                        <StackPanel Width="240" Margin="0,0,16,16" Spacing="0">
+                          <TextBlock Classes="xs" Text="Statut contractuel" />
+                          <TextBlock Classes="body" Text="{Binding ContratAffiche}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Width="240" Margin="0,0,16,16" Spacing="0">
+                          <TextBlock Classes="xs" Text="Sexe" />
+                          <TextBlock Classes="body" Text="{Binding SexeAffiche}" />
+                        </StackPanel>
+                        <StackPanel Width="240" Margin="0,0,16,16" Spacing="0">
+                          <TextBlock Classes="xs" Text="Téléphone" />
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                            <TextBlock Classes="body" Text="{Binding TelephoneAffiche}" VerticalAlignment="Center" />
+                            <Button Classes="ghost icon sm" ToolTip.Tip="Copier le numéro" Command="{Binding CopierCommand}" CommandParameter="{Binding TelephoneAffiche}" IsVisible="{Binding TelephoneRenseigne}">
+                              <controls:Icon Data="{DynamicResource IconCopy}" Size="{DynamicResource IconXs}" />
+                            </Button>
+                          </StackPanel>
+                        </StackPanel>
+                        <StackPanel Width="240" Margin="0,0,16,16" Spacing="0">
+                          <TextBlock Classes="xs" Text="Email" />
+                          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
+                            <TextBlock Classes="body" Text="{Binding EmailAffiche}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <Button Classes="ghost icon sm" ToolTip.Tip="Copier l'adresse" Command="{Binding CopierCommand}" CommandParameter="{Binding EmailAffiche}" IsVisible="{Binding EmailRenseigne}">
+                              <controls:Icon Data="{DynamicResource IconCopy}" Size="{DynamicResource IconXs}" />
+                            </Button>
+                          </StackPanel>
+                        </StackPanel>
+                        <StackPanel Width="240" Margin="0,0,16,16" Spacing="0">
+                          <TextBlock Classes="xs" Text="Qualification" />
+                          <TextBlock Classes="body" Text="{Binding QualificationAffichee}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Width="240" Margin="0,0,16,16" Spacing="0">
+                          <TextBlock Classes="xs" Text="Spécialité" />
+                          <TextBlock Classes="body" Text="{Binding SpecialiteAffichee}" TextWrapping="Wrap" />
+                        </StackPanel>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Matières enseignées : celles que l'enseignant est qualifié pour enseigner, indépendamment de toute classe. -->
+                  <Border Classes="card card-pad">
+                    <StackPanel Spacing="{DynamicResource Space4}">
+                      <TextBlock Classes="card-title" Text="Matières enseignées" />
+                      <views:SectionEtatView DataContext="{Binding Matieres}" />
+                      <ItemsControl ItemsSource="{Binding Matieres.Donnees}" IsVisible="{Binding Matieres.ADonnees}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <controls:Badge Classes="neutral" Content="{Binding}" Margin="0,0,8,8" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Classes de l'année en cours : classe, matière, titulaire, salle, effectif et heures. -->
+                  <Border Classes="card card-pad">
+                    <StackPanel Spacing="{DynamicResource Space4}">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                        <TextBlock Grid.Column="0" Classes="card-title" Text="Classes et charge horaire" VerticalAlignment="Center" />
+                        <controls:Badge Grid.Column="1" Classes="neutral" Content="{Binding Classes.Donnees.AnneeLibelle}" IsVisible="{Binding Classes.ADonnees}" VerticalAlignment="Center" />
+                      </Grid>
+                      <views:SectionEtatView DataContext="{Binding Classes}" />
+                      <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding Classes.ADonnees}">
+                        <WrapPanel Orientation="Horizontal">
+                          <TextBlock Classes="body" Text="{Binding Classes.Donnees.Resume}" FontWeight="{DynamicResource WeightSemibold}" Margin="0,0,16,4" />
+                          <TextBlock Classes="small" Margin="0,0,0,4" VerticalAlignment="Center">
+                            <Run Text="Charge : " />
+                            <Run Text="{Binding Classes.Donnees.Charge, Mode=OneWay}" />
+                          </TextBlock>
+                        </WrapPanel>
+                        <ItemsControl ItemsSource="{Binding Classes.Donnees.Lignes}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <StackPanel Spacing="0" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="vm:ClasseAssigneeLigne">
-                              <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                                <Grid ColumnDefinitions="2*,2*,Auto">
-                                  <TextBlock Grid.Column="0" Text="{Binding Classe}" VerticalAlignment="Center">
-                                    <TextBlock.Padding>
-                                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                    </TextBlock.Padding>
-                                  </TextBlock>
-                                  <TextBlock Grid.Column="1" Text="{Binding Matiere}" VerticalAlignment="Center">
-                                    <TextBlock.Padding>
-                                      <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space3" />
-                                    </TextBlock.Padding>
-                                  </TextBlock>
-                                  <controls:Badge Grid.Column="2" Classes="neutral" Content="Titulaire" VerticalAlignment="Center"
-                                                  Margin="12,0,16,0"
-                                                  IsVisible="{Binding ProfesseurPrincipal}" />
+                            <DataTemplate DataType="vm:AffectationLigne">
+                              <Border Classes="ligne-detail">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                                  <StackPanel Grid.Column="0" Spacing="0" MinWidth="0">
+                                    <TextBlock Classes="body" TextWrapping="Wrap">
+                                      <Run Text="{Binding Classe, Mode=OneWay}" FontWeight="{DynamicResource WeightSemibold}" />
+                                      <Run Text=" · " />
+                                      <Run Text="{Binding Matiere, Mode=OneWay}" />
+                                    </TextBlock>
+                                    <TextBlock Classes="xs" Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding ADuDetail}" />
+                                  </StackPanel>
+                                  <controls:Badge Grid.Column="1" Classes="neutral" Content="Titulaire" VerticalAlignment="Center" IsVisible="{Binding EstTitulaire}" />
                                 </Grid>
                               </Border>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
-
-                        <controls:EmptyState IsVisible="{Binding !ClassesAssignees.Count}"
-                                              Icon="{DynamicResource IconLayers}"
-                                              Text="Aucune classe assignée pour le moment.">
-                          <controls:EmptyState.Padding>
-                            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space4,Space6" />
-                          </controls:EmptyState.Padding>
-                        </controls:EmptyState>
+                        <TextBlock Classes="small" TextWrapping="Wrap" IsVisible="{Binding !Classes.Donnees.ALignes}"
+                                   Text="Aucune classe n'est affectée à cet enseignant pour l'année en cours. Les affectations se font depuis la fiche d'une classe." />
                       </StackPanel>
-                    </Border>
-                  </StackPanel>
-                </Border>
-
-                <!-- "Historique au sein de l'établissement" : reste
-                     démonstratif, aucune source d'historique réelle. -->
-                <Border Classes="card card-pad">
-                  <StackPanel>
-                    <TextBlock Classes="card-title" Text="Historique au sein de l'établissement" />
-                    <StackPanel Spacing="{DynamicResource Space4}">
-                      <StackPanel.Margin>
-                        <Binding RelativeSource="{RelativeSource Self}"
-                                 Converter="{StaticResource RessourceEnMargeHaute}"
-                                 ConverterParameter="Space3" />
-                      </StackPanel.Margin>
-
-                      <Grid ColumnDefinitions="11,*" ColumnSpacing="{DynamicResource Space3}">
-                        <Grid Grid.Column="0" RowDefinitions="Auto,*">
-                          <Ellipse Grid.Row="0" Width="11" Height="11" Margin="0,3,0,0"
-                                   Fill="{DynamicResource Sage600Brush}" Stroke="{DynamicResource Sage600Brush}" StrokeThickness="2" />
-                          <Rectangle Grid.Row="1" Width="1" HorizontalAlignment="Center" VerticalAlignment="Stretch"
-                                     Fill="{DynamicResource LineBrush}" />
-                        </Grid>
-                        <StackPanel Grid.Column="1" Spacing="0">
-                          <TextBlock Classes="body" Text="2026–2027" FontWeight="{DynamicResource WeightSemibold}" />
-                          <TextBlock Classes="xs" Text="Année scolaire en cours" />
-                        </StackPanel>
-                      </Grid>
-
-                      <Grid ColumnDefinitions="11,*" ColumnSpacing="{DynamicResource Space3}">
-                        <Ellipse Grid.Column="0" Width="11" Height="11" Margin="0,3,0,0" VerticalAlignment="Top"
-                                 Fill="{DynamicResource SurfaceSunkenBrush}" Stroke="{DynamicResource LineStrongBrush}" StrokeThickness="2" />
-                        <StackPanel Grid.Column="1" Spacing="0">
-                          <TextBlock Classes="body" Text="Recrutement" />
-                          <TextBlock Classes="xs" Text="Date exacte non suivie par ce module." />
-                        </StackPanel>
-                      </Grid>
                     </StackPanel>
-                  </StackPanel>
-                </Border>
-              </StackPanel>
+                  </Border>
 
-              <StackPanel Grid.Column="1" Spacing="{DynamicResource Space4}">
-
-                <Border Classes="card card-pad">
-                  <StackPanel>
-                    <TextBlock Classes="card-title" Text="Emploi du temps" />
-                    <TextBlock Classes="small" Text="Voir le détail des créneaux réels de cet enseignant.">
-                      <TextBlock.Margin>
-                        <Binding RelativeSource="{RelativeSource Self}"
-                                 Converter="{StaticResource RessourceEnMargeHaute}"
-                                 ConverterParameter="Space3" />
-                      </TextBlock.Margin>
-                    </TextBlock>
-                    <Button Classes="secondary sm" HorizontalAlignment="Left" Content="Voir l'emploi du temps complet"
-                            Command="{Binding VoirEmploiDuTempsCommand}">
-                      <Button.Margin>
-                        <Binding RelativeSource="{RelativeSource Self}"
-                                 Converter="{StaticResource RessourceEnMargeHaute}"
-                                 ConverterParameter="Space3" />
-                      </Button.Margin>
-                    </Button>
-                  </StackPanel>
-                </Border>
-
-                <!-- "Documents" : désormais réel (liste + téléchargement).
-                     Le dépôt de documents vit dans l'onglet "Documents"
-                     (plus de place pour les deux boutons d'action). -->
-                <Border Classes="card card-pad">
-                  <StackPanel>
-                    <TextBlock Classes="card-title" Text="Documents" />
-                    <StackPanel Spacing="{DynamicResource Space3}">
-                      <StackPanel.Margin>
-                        <Binding RelativeSource="{RelativeSource Self}"
-                                 Converter="{StaticResource RessourceEnMargeHaute}"
-                                 ConverterParameter="Space3" />
-                      </StackPanel.Margin>
-
-                      <ItemsControl ItemsSource="{Binding Documents}">
+                  <!-- Historique : les années où l'enseignant a eu des classes, puis la création du dossier. Rien d'inventé : chaque ligne vient des affectations ou de la date de création. -->
+                  <Border Classes="card card-pad">
+                    <StackPanel Spacing="{DynamicResource Space4}">
+                      <TextBlock Classes="card-title" Text="Historique au sein de l'établissement" />
+                      <ItemsControl ItemsSource="{Binding Classes.Donnees.Historique}" IsVisible="{Binding Classes.ADonnees}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Spacing="0" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
-                          <DataTemplate DataType="vm:DocumentEnseignantLigne">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
-                              <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
-                              <TextBlock Grid.Column="1" Classes="body" Text="{Binding Libelle}" VerticalAlignment="Center" />
-                              <Button Grid.Column="2" Classes="ghost icon sm" ToolTip.Tip="Télécharger" Click="SurClicTelecharger">
-                                <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
-                              </Button>
+                          <DataTemplate DataType="vm:AnneeHistoriqueLigne">
+                            <Grid ColumnDefinitions="11,*" ColumnSpacing="{DynamicResource Space3}">
+                              <Grid Grid.Column="0" RowDefinitions="Auto,*">
+                                <Ellipse Grid.Row="0" Classes="pastille" Classes.actuel="{Binding EstActuelle}" Width="11" Height="11" Margin="0,4,0,0" StrokeThickness="2" />
+                                <Rectangle Grid.Row="1" Width="1" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                                           Fill="{DynamicResource LineBrush}" IsVisible="{Binding !EstDerniere}" />
+                              </Grid>
+                              <StackPanel Grid.Column="1" Spacing="0" Margin="0,0,0,16">
+                                <TextBlock Classes="body" Text="{Binding Titre}" TextWrapping="Wrap" FontWeight="{DynamicResource WeightSemibold}" />
+                                <TextBlock Classes="xs" Text="{Binding Detail}" TextWrapping="Wrap" />
+                              </StackPanel>
                             </Grid>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-
-                      <TextBlock Classes="xs muted" Text="Aucun document déposé."
-                                 IsVisible="{Binding !Documents.Count}" />
+                      <TextBlock Classes="small" Text="{Binding DossierCreeLe}" TextWrapping="Wrap" />
                     </StackPanel>
-                  </StackPanel>
-                </Border>
+                  </Border>
+                </StackPanel>
 
-                <Border Classes="card card-pad">
-                  <StackPanel>
-                    <TextBlock Classes="card-title" Text="Alertes" />
-                    <controls:EmptyState Icon="{DynamicResource IconCheck}"
-                                          Text="Aucune alerte active pour cet enseignant.">
-                      <controls:EmptyState.Padding>
-                        <Binding RelativeSource="{RelativeSource Self}"
-                                 Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}"
-                                 ConverterParameter="Space4,Space6" />
-                      </controls:EmptyState.Padding>
-                    </controls:EmptyState>
-                  </StackPanel>
-                </Border>
-              </StackPanel>
-            </Grid>
-          </TabItem>
+                <StackPanel Classes="apercu-lateral" Spacing="{DynamicResource Space4}">
 
-          <!-- Onglet Documents : liste complète + dépôt réel (diplôme /
-               contrat de travail), POST /api/enseignants/{id}/documents via
-               le sélecteur de fichiers du système (code-behind, voir
-               EnseignantsFicheView.axaml.cs — un ViewModel ne doit pas
-               dépendre directement d'Avalonia.Platform.Storage). -->
-          <TabItem Header="Documents">
-            <Border Classes="card card-pad">
-              <StackPanel>
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                  <Grid.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
-                  </Grid.Margin>
-                  <TextBlock Grid.Column="0" Classes="card-title" Text="Tous les documents" VerticalAlignment="Center" />
-                  <Button Grid.Column="1" Classes="secondary sm" Click="SurClicDeposerDiplome" IsEnabled="{Binding !EstEnCoursDepot}">
-                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                      <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
-                      <TextBlock Text="Déposer un diplôme" />
+                  <!-- Statut du dossier : actif ou archivé, création. L'action Archiver / Réactiver se trouve dans l'en-tête. -->
+                  <Border Classes="card card-pad">
+                    <StackPanel Spacing="{DynamicResource Space3}">
+                      <TextBlock Classes="card-title" Text="Statut du dossier" />
+                      <controls:Badge HorizontalAlignment="Left" Classes.success="{Binding ActifAffiche}" Classes.neutral="{Binding !ActifAffiche}" Content="{Binding StatutAffiche}" />
+                      <TextBlock Classes="small" TextWrapping="Wrap" IsVisible="{Binding ActifAffiche}"
+                                 Text="Cet enseignant peut être affecté à des classes, des emplois du temps et des stages." />
+                      <TextBlock Classes="small" TextWrapping="Wrap" IsVisible="{Binding !ActifAffiche}"
+                                 Text="Dossier archivé : l'enseignant n'est plus proposé pour de nouvelles affectations. Ses classes, notes et documents sont conservés." />
                     </StackPanel>
-                  </Button>
-                  <Button Grid.Column="2" Classes="secondary sm" Click="SurClicDeposerContrat" IsEnabled="{Binding !EstEnCoursDepot}">
-                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
-                      <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
-                      <TextBlock Text="Déposer un contrat" />
+                  </Border>
+
+                  <!-- Alertes : calculées, chacune avec son lien vers l'onglet où la traiter. -->
+                  <Border Classes="card card-pad">
+                    <StackPanel Spacing="{DynamicResource Space4}">
+                      <TextBlock Classes="card-title" Text="Alertes" />
+                      <views:SectionEtatView DataContext="{Binding Alertes}" />
+                      <ItemsControl ItemsSource="{Binding Alertes.Donnees}" IsVisible="{Binding Alertes.ADonnees}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Spacing="{DynamicResource Space3}" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="vme:AlerteFiche">
+                            <StackPanel Spacing="{DynamicResource Space1}">
+                              <controls:Banner Classes.danger="{Binding EstDanger}" Classes.warn="{Binding EstAvertissement}" Classes.info="{Binding EstInfo}"
+                                               Icon="{DynamicResource IconAlertCircle}" Title="{Binding Titre}" Text="{Binding Detail}" />
+                              <Button Classes="ghost sm" HorizontalAlignment="Left" Content="Voir" IsVisible="{Binding ALien}"
+                                      Command="{Binding $parent[UserControl].((vm:EnseignantsFicheViewModel)DataContext).AllerAOngletCommand}"
+                                      CommandParameter="{Binding OngletCible}" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
                     </StackPanel>
-                  </Button>
-                </Grid>
+                  </Border>
 
-                <controls:Banner Classes="danger"
-                                  IsVisible="{Binding ErreurDocument, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                  Icon="{DynamicResource IconAlertCircle}"
-                                  Text="{Binding ErreurDocument}">
-                  <controls:Banner.Margin>
-                    <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
-                  </controls:Banner.Margin>
-                </controls:Banner>
+                  <!-- Emploi du temps : les cours du jour (avec « en cours » et « prochain »), puis le lien vers la semaine complète. -->
+                  <Border Classes="card card-pad">
+                    <StackPanel Spacing="{DynamicResource Space4}">
+                      <TextBlock Classes="card-title" Text="Emploi du temps" />
+                      <views:SectionEtatView DataContext="{Binding Planning}" />
+                      <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding Planning.ADonnees}">
+                        <StackPanel Spacing="0">
+                          <TextBlock Classes="body" Text="{Binding Planning.Donnees.Jour}" FontWeight="{DynamicResource WeightSemibold}" />
+                          <TextBlock Classes="small" Text="{Binding Planning.Donnees.Resume}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Planning.Donnees.Cours}" IsVisible="{Binding Planning.Donnees.ADesCours}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <StackPanel Spacing="{DynamicResource Space3}" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:CoursLigne">
+                              <!-- Deux lignes : l'heure et l'état, puis la classe et la matière. La colonne latérale est étroite : une seule rangée coupait « Mathématiques » en plein mot. -->
+                              <StackPanel Spacing="2">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space2}">
+                                  <TextBlock Grid.Column="0" Classes="xs" Text="{Binding Heure}" VerticalAlignment="Center" />
+                                  <controls:Badge Grid.Column="1" Classes.success="{Binding EstEnCours}" Classes.info="{Binding EstProchain}" Classes.neutral="{Binding EstTermine}"
+                                                  Content="{Binding EtatLibelle}" IsVisible="{Binding ADeEtat}" VerticalAlignment="Center" />
+                                </Grid>
+                                <TextBlock Classes="body" TextWrapping="Wrap">
+                                  <Run Text="{Binding Classe, Mode=OneWay}" FontWeight="{DynamicResource WeightMedium}" />
+                                  <Run Text=" · " />
+                                  <Run Text="{Binding Matiere, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Classes="xs" Text="{Binding Salle}" IsVisible="{Binding ASalle}" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="xs" Text="{Binding Planning.Donnees.Semaine}" TextWrapping="Wrap" />
+                        <Button Classes="secondary sm" HorizontalAlignment="Left" Content="Voir l'emploi du temps complet" Command="{Binding VoirEmploiDuTempsCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
 
-                <StackPanel Spacing="{DynamicResource Space3}">
-                  <ItemsControl ItemsSource="{Binding Documents}">
+                  <!-- Documents (résumé) : l'état de chaque document ; le dépôt et le téléchargement sont dans l'onglet Documents. -->
+                  <Border Classes="card card-pad">
+                    <StackPanel Spacing="{DynamicResource Space4}">
+                      <TextBlock Classes="card-title" Text="Documents" />
+                      <views:SectionEtatView DataContext="{Binding Documents}" />
+                      <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding Documents.ADonnees}">
+                        <TextBlock Classes="body" Text="{Binding Documents.Donnees.Resume}" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding Documents.Donnees.Cartes}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <StackPanel Spacing="{DynamicResource Space2}" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:DocumentCarte">
+                              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                                <TextBlock Grid.Column="0" Classes="body" Text="{Binding Libelle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Classes="xs" Text="{Binding Etat}" TextWrapping="Wrap" VerticalAlignment="Center" TextAlignment="Right" />
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                      <Button Classes="secondary sm" HorizontalAlignment="Left" Content="Voir les documents" Command="{Binding AllerAOngletCommand}">
+                        <Button.CommandParameter>
+                          <x:Int32>1</x:Int32>
+                        </Button.CommandParameter>
+                      </Button>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Grid>
+            </TabItem>
+
+            <!-- Onglet : Documents. Seul service resté en ligne : si le serveur est injoignable, la section le dit et propose « Réessayer ». Formats et taille sont contrôlés avant tout envoi. -->
+            <TabItem Header="Documents">
+              <Border Classes="card card-pad">
+                <StackPanel Spacing="{DynamicResource Space4}">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                    <StackPanel Grid.Column="0" Spacing="0" VerticalAlignment="Center">
+                      <TextBlock Classes="card-title" Text="Documents de l'enseignant" />
+                      <TextBlock Classes="small" TextWrapping="Wrap" Text="Formats acceptés : PDF, JPG ou PNG, 10 Mo au plus. Un nouveau dépôt remplace le document du même type." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space2}" IsVisible="{Binding EstEnCoursDepot}" VerticalAlignment="Center">
+                      <controls:Spinner />
+                      <TextBlock Classes="small" Text="Envoi du document…" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Grid>
+
+                  <views:SectionEtatView DataContext="{Binding Documents}" />
+
+                  <ItemsControl ItemsSource="{Binding Documents.Donnees.Cartes}" IsVisible="{Binding Documents.ADonnees}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="0" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="vm:DocumentEnseignantLigne">
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
-                          <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Center" />
-                          <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center">
-                            <TextBlock Classes="body" Text="{Binding Libelle}" />
-                            <TextBlock Classes="xs muted" Text="{Binding NomFichier}" />
-                          </StackPanel>
-                          <TextBlock Grid.Column="2" Classes="xs muted" Text="{Binding TailleAffichee}" VerticalAlignment="Center" />
-                          <Button Grid.Column="3" Classes="ghost icon sm" ToolTip.Tip="Télécharger" Click="SurClicTelecharger">
-                            <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
-                          </Button>
-                        </Grid>
+                      <DataTemplate DataType="vm:DocumentCarte">
+                        <Border Classes="ligne-detail">
+                          <Grid Classes="carte-doc" Classes.compact="{Binding $parent[UserControl].((vm:EnseignantsFicheViewModel)DataContext).EstCompact}"
+                                ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+                            <controls:Icon Grid.Column="0" Data="{DynamicResource IconFileText}" Foreground="{DynamicResource InkFaintBrush}" VerticalAlignment="Top" />
+                            <StackPanel Grid.Column="1" Spacing="0" MinWidth="0">
+                              <WrapPanel Orientation="Horizontal">
+                                <TextBlock Classes="body" Text="{Binding Libelle}" FontWeight="{DynamicResource WeightSemibold}" Margin="0,0,8,4" VerticalAlignment="Center" />
+                                <controls:Badge Classes="success" Content="Fourni" IsVisible="{Binding Fourni}" Margin="0,0,8,4" VerticalAlignment="Center" />
+                                <controls:Badge Classes="warn" Content="Manquant" IsVisible="{Binding EstManquant}" Margin="0,0,8,4" VerticalAlignment="Center" />
+                              </WrapPanel>
+                              <TextBlock Classes="small" Text="{Binding Etat}" TextWrapping="Wrap" IsVisible="{Binding ADesDetails}" />
+                              <TextBlock Classes="small" Text="Aucun fichier déposé pour ce type de document." TextWrapping="Wrap" IsVisible="{Binding EstManquant}" />
+                              <TextBlock Classes="xs" TextWrapping="Wrap" IsVisible="{Binding ADesDetails}">
+                                <Run Text="{Binding NomFichier, Mode=OneWay}" />
+                                <Run Text=" · " />
+                                <Run Text="{Binding Taille, Mode=OneWay}" />
+                              </TextBlock>
+                            </StackPanel>
+                            <WrapPanel Classes="actions-doc" Orientation="Horizontal" VerticalAlignment="Top" ItemSpacing="8" LineSpacing="8">
+                              <Button Classes="secondary sm" Click="SurClicDeposer"
+                                      IsVisible="{Binding $parent[UserControl].((vm:EnseignantsFicheViewModel)DataContext).PeutDeposerDocument}"
+                                      IsEnabled="{Binding !$parent[UserControl].((vm:EnseignantsFicheViewModel)DataContext).EstEnCoursDepot}">
+                                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                  <controls:Icon Data="{DynamicResource IconUpload}" Size="{DynamicResource IconSm}" />
+                                  <TextBlock Text="{Binding ActionLibelle}" />
+                                </StackPanel>
+                              </Button>
+                              <!-- Le CONTENU d'un document est réservé au droit de consultation (un contrat peut mentionner un salaire) : sans lui, le bouton n'est pas proposé. -->
+                              <StackPanel IsVisible="{Binding $parent[UserControl].((vm:EnseignantsFicheViewModel)DataContext).PeutTelechargerDocument}">
+                                <Button Classes="ghost sm" Click="SurClicTelecharger" IsVisible="{Binding ADesDetails}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconDownload}" Size="{DynamicResource IconSm}" />
+                                    <TextBlock Text="Télécharger" />
+                                  </StackPanel>
+                                </Button>
+                              </StackPanel>
+                            </WrapPanel>
+                          </Grid>
+                        </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-
-                  <controls:EmptyState IsVisible="{Binding !Documents.Count}"
-                                        Icon="{DynamicResource IconFileText}"
-                                        Title="Aucun document"
-                                        Text="Déposez le diplôme ou le contrat de travail de cet enseignant avec les boutons ci-dessus." />
                 </StackPanel>
-              </StackPanel>
-            </Border>
-          </TabItem>
-        </TabControl>
-      </ScrollViewer>
-    </DockPanel>
-  </Border>
+              </Border>
+            </TabItem>
+          </TabControl>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
 </UserControl>

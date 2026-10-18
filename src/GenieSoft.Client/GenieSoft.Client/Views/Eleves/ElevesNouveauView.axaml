@@ -275,6 +275,10 @@
                 <controls:Field Grid.Column="1" Grid.Row="3" Label="Établissement précédent" Error="{Binding EtablissementPrecedentErreur}">
                   <TextBox Text="{Binding EtablissementPrecedent}" MaxLength="150" PlaceholderText="Facultatif" />
                 </controls:Field>
+                <!-- Adresse : texte libre facultatif (RAPPORT.md §106). -->
+                <controls:Field Label="Adresse" Error="{Binding AdresseErreur}">
+                  <TextBox Text="{Binding Adresse}" MaxLength="250" PlaceholderText="Facultatif — quartier, ville" />
+                </controls:Field>
                 <!-- Classe : facultative (2026-10-02, recommandation d'équipe
                      — voir le commentaire de tête du ViewModel). Remplie,
                      déclenche réellement POST /api/inscriptions juste après

@@ -25,7 +25,7 @@ public sealed class ModifierEleveHandler : IRequestHandler<ModifierEleveCommand,
 
         eleve.Modifier(
             request.Prenom, request.Nom, request.DateNaissance, request.Sexe,
-            request.LieuNaissance, request.EtablissementPrecedent, request.PhotoNomFichier, _horloge.Maintenant);
+            request.LieuNaissance, request.EtablissementPrecedent, request.PhotoNomFichier, request.Adresse, _horloge.Maintenant);
         await _uow.EnregistrerAsync(ct);
 
         return Unit.Value;

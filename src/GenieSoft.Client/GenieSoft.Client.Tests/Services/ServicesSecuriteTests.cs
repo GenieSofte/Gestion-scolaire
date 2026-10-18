@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using GenieSoft.Client.Data;
 using GenieSoft.Client.Services;
@@ -346,6 +347,25 @@ public class ServicesSecuriteTests : IDisposable
         Assert.Equal(["GrilleTarifaire"], parValeur.Entrees.Select(e => e.TypeEntite));
         Assert.Equal(["TypeFrais"], pourcent.Entrees.Select(e => e.TypeEntite));
         Assert.Empty(souligne.Entrees);
+    }
+
+    [Fact]
+    public async Task La_recherche_retrouve_un_mot_accentue_stocke_echappe_dans_le_json_du_serveur()
+    {
+        var poste = await PreparerAsync(permissions: Administrateur);
+        // Les gestionnaires du serveur écrivent du JSON : « é » y est stocké « é », « ' » « ' » (RAPPORT.md §104).
+        var json = JsonSerializer.Serialize(new { MotifAnnulation = "Réunion de l'économat" });
+        Assert.Contains("R\\u00E9union", json);
+        await AjouterEntreeAsync(poste.EtablissementId, poste.UtilisateurId, "annulation", "recu", "Recu", Midi, nouvelles: json);
+        await AjouterEntreeAsync(poste.EtablissementId, poste.UtilisateurId, "annulation", "recu", "Recu", Midi, nouvelles: JsonSerializer.Serialize(new { MotifAnnulation = "Erreur de saisie" }));
+
+        var accent = await Journal.ObtenirPageAsync(new FiltreJournal(Texte: "Réunion"), 1, 10, Ct);
+        var apostrophe = await Journal.ObtenirPageAsync(new FiltreJournal(Texte: "l'économat"), 1, 10, Ct);
+        var sansAccent = await Journal.ObtenirPageAsync(new FiltreJournal(Texte: "saisie"), 1, 10, Ct);
+
+        Assert.Equal(1, accent.Total);
+        Assert.Equal(1, apostrophe.Total);
+        Assert.Equal(1, sansAccent.Total);
     }
 
     [Fact]

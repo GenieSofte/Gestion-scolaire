@@ -148,6 +148,53 @@ public class ElevesNouveauViewModelTests
         }
     }
 
+    /// <summary>RAPPORT.md §106 : l'adresse est facultative, nettoyée à l'envoi, bornée à 250 caractères et remise à zéro après une inscription.</summary>
+    [Fact]
+    public async Task Adresse_est_envoyee_nettoyee_puis_le_champ_est_remis_a_zero()
+    {
+        try
+        {
+            var (vm, eleves, _) = await CreerViewModelPretAsync();
+            vm.Adresse = "  Quartier Boukoki, Niamey  ";
+
+            await vm.InscrireCommand.ExecuteAsync(null);
+
+            Assert.Equal("Quartier Boukoki, Niamey", Assert.Single(eleves.Creations).Adresse);
+            Assert.Equal(string.Empty, vm.Adresse);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
+    [Fact]
+    public async Task Adresse_vide_n_envoie_rien_et_adresse_trop_longue_bloque_l_inscription()
+    {
+        try
+        {
+            var (vm, eleves, _) = await CreerViewModelPretAsync();
+
+            await vm.InscrireCommand.ExecuteAsync(null);
+            Assert.Null(Assert.Single(eleves.Creations).Adresse);
+
+            vm.Matricule = "NE-0002";
+            vm.Prenom = "Aïcha";
+            vm.Nom = "Boubacar";
+            vm.DateNaissance = new DateTimeOffset(2010, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            vm.StatutSelectionne = new StatutEleveApiDto(IdStatut, "ACTIF", "Actif", true);
+            vm.Adresse = new string('A', 251);
+            await vm.InscrireCommand.ExecuteAsync(null);
+
+            Assert.Equal("L'adresse ne doit pas dépasser 250 caractères.", vm.AdresseErreur);
+            Assert.Single(eleves.Creations);
+        }
+        finally
+        {
+            SessionUtilisateur.Fermer();
+        }
+    }
+
     [Fact]
     public async Task Classe_selectionnee_cree_une_inscription_Nouvelle_apres_leleve_puis_se_reinitialise()
     {

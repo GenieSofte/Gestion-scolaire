@@ -1439,6 +1439,11 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("actif");
 
+                    b.Property<string>("Adresse")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("adresse");
+
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_creation");

@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Eleves;
 using GenieSoft.Client.ViewModels.Modals;
 
 using GenieSoft.Client.Composition;
@@ -49,6 +50,7 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
 {
     private readonly IEnseignantRepository _serviceEnseignants;
     private readonly IStatutEnseignantRepository _serviceStatutsEnseignants;
+    private readonly IServiceFicheEnseignant _serviceFiche;
 
     private System.Collections.Generic.IReadOnlyList<StatutEnseignantApiDto> _statutsDisponibles = [];
 
@@ -215,6 +217,19 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
 
+    /// <summary>Échec de la dernière action (archivage, réactivation), en français et sans détail technique (RAPPORT.md §108). Il ne passe plus par <see cref="ErreurChargement"/>, dont dépend
+    /// l'affichage du tableau : un archivage raté ne doit pas remplacer toute la liste par « Impossible de charger les enseignants ».</summary>
+    [ObservableProperty]
+    public partial string? MessageEchec { get; set; }
+
+    // Les ACTIONS sont gardées par leur permission (la consultation reste ouverte à tous les rôles) : sans le droit, l'entrée du menu n'est pas proposée.
+    public bool PeutModifier { get; } = GardeDroits.Autorise(CodesPermission.EnseignantModifier);
+    public bool PeutChangerStatut { get; } = GardeDroits.Autorise(CodesPermission.EnseignantDesactiver);
+
+    private ChangementStatutEnseignant? _changementStatut;
+
+    private ChangementStatutEnseignant ChangementStatut => _changementStatut ??= new ChangementStatutEnseignant(_serviceEnseignants, _serviceFiche);
+
     /// <summary>Champ de recherche de la barre d'outils : filtre
     /// <see cref="LignesAffichees"/> par nom/prénom (<see cref="EnseignantLigne.Nom"/>),
     /// code enseignant ou spécialité, insensible à la casse — pas d'aller-retour
@@ -270,10 +285,11 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     {
     }
 
-    public EnseignantsListeViewModel(IEnseignantRepository serviceEnseignants, IStatutEnseignantRepository serviceStatutsEnseignants)
+    public EnseignantsListeViewModel(IEnseignantRepository serviceEnseignants, IStatutEnseignantRepository serviceStatutsEnseignants, IServiceFicheEnseignant? serviceFiche = null)
     {
         _serviceEnseignants = serviceEnseignants;
         _serviceStatutsEnseignants = serviceStatutsEnseignants;
+        _serviceFiche = serviceFiche ?? ConteneurApplication.Fournisseur.GetRequiredService<IServiceFicheEnseignant>();
         _ = ChargerEnseignantsAsync();
     }
 
@@ -282,6 +298,7 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
         EstChargement = true;
         ErreurChargement = null;
         MessageConfirmation = null;
+        MessageEchec = null;
         LigneConsultee = null;
 
         if (!SessionUtilisateur.EstConnecte)
@@ -410,6 +427,13 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
     [RelayCommand]
     private async Task ModifierEnseignantAsync(EnseignantLigne ligne)
     {
+        if (!PeutModifier)
+        {
+            MessageConfirmation = null;
+            MessageEchec = GardeDroits.MessageRefus("modifier un enseignant");
+            return;
+        }
+
         var vm = new ModifierEnseignantViewModel(
             ligne, _statutsDisponibles, _serviceEnseignants,
             ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>());
@@ -431,28 +455,24 @@ public partial class EnseignantsListeViewModel : ViewModelBase, IDemandeNavigati
         NavigationDemandee?.Invoke(this, "enseignants-emploi-du-temps");
     }
 
-    /// <summary>"Désactiver l'enseignant" / "Réactiver" (menu "…" de chaque
-    /// ligne) : bascule Enseignant.Actif via PUT /api/enseignants/{id}/statut,
-    /// avec confirmation (ServiceModal.ConfirmerAsync, même patron
-    /// qu'ElevesListeViewModel.ArchiverAsync), puis recharge la liste.</summary>
+    /// <summary>"Archiver" / "Réactiver" (menu « … » de chaque ligne) : la MÊME implémentation que la Fiche Enseignant (<see cref="ChangementStatutEnseignant"/>) — droit, constats annoncés
+    /// avant l'archivage, journal d'audit, message de succès ou d'échec. Le rechargement de la liste se fait APRÈS : un échec de relecture ne se fait plus passer pour un échec d'archivage.</summary>
     [RelayCommand]
     private async Task BasculerActifAsync(EnseignantLigne ligne)
     {
-        var nouvelActif = !ligne.Actif;
-        var titre = nouvelActif ? "Réactiver cet enseignant ?" : "Désactiver cet enseignant ?";
-        var message = nouvelActif
-            ? $"{ligne.Nom} redeviendra actif et apparaîtra de nouveau parmi les enseignants actifs."
-            : $"{ligne.Nom} sera marqué comme inactif. Il restera consultable et pourra être réactivé plus tard.";
+        MessageConfirmation = null;
+        MessageEchec = null;
 
-        var confirme = await ServiceModal.Instance.ConfirmerAsync(
-            titre, message,
-            ct => _serviceEnseignants.ChangerStatutActifEnseignantAsync(ligne.Id, nouvelActif, ct),
-            texteConfirmer: nouvelActif ? "Réactiver" : "Désactiver",
-            destructif: !nouvelActif);
-
-        if (confirme)
+        var resultat = ligne.Actif ? await ChangementStatut.ArchiverAsync(ligne) : await ChangementStatut.ReactiverAsync(ligne);
+        switch (resultat.Issue)
         {
-            await ChargerEnseignantsAsync();
+            case IssueChangementStatut.Reussi:
+                await ChargerEnseignantsAsync();
+                MessageConfirmation = resultat.Message;
+                break;
+            case IssueChangementStatut.Echec:
+                MessageEchec = resultat.Message;
+                break;
         }
     }
 }

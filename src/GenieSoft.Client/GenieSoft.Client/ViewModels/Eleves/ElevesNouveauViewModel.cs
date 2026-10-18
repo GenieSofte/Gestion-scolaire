@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
@@ -181,6 +182,13 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
     [ObservableProperty]
     public partial string? LieuNaissanceErreur { get; set; }
 
+    /// <summary>Adresse de résidence, texte libre facultatif borné à <see cref="Eleve.LongueurAdresseMax"/> caractères (RAPPORT.md §106).</summary>
+    [ObservableProperty]
+    public partial string Adresse { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? AdresseErreur { get; set; }
+
     /// <summary>Index sélectionné du ComboBox Sexe (0=Féminin, 1=Masculin,
     /// -1=aucun). Réellement optionnel côté Api (Eleve.Sexe est nullable) :
     /// aucune erreur n'est calculée sur ce champ — écart assumé par rapport
@@ -340,6 +348,8 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         ApresChangementChamp();
     }
 
+    partial void OnAdresseChanged(string value) => ValiderAdresse();
+
     partial void OnLieuNaissanceChanged(string value)
     {
         ValiderLieuNaissance();
@@ -454,6 +464,10 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
                 ? "Cette date de naissance semble incorrecte."
                 : null;
     }
+
+    private void ValiderAdresse() =>
+        AdresseErreur = Adresse.Trim().Length > Eleve.LongueurAdresseMax
+            ? $"L'adresse ne doit pas dépasser {Eleve.LongueurAdresseMax} caractères." : null;
 
     private void ValiderLieuNaissance() =>
         LieuNaissanceErreur = LieuNaissance.Trim().Length > 100 ? "Le lieu de naissance ne doit pas dépasser 100 caractères." : null;
@@ -631,6 +645,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         ValiderLieuNaissance();
         ValiderStatut();
         ValiderEtablissementPrecedent();
+        ValiderAdresse();
 
         var tuteurRempli = BlocTuteurEstRempli();
         ValiderTuteurPrenom();
@@ -638,7 +653,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         ValiderTuteurTel();
 
         if (MatriculeErreur is not null || PrenomErreur is not null || NomErreur is not null
-            || DateNaissanceErreur is not null || LieuNaissanceErreur is not null || StatutErreur is not null
+            || DateNaissanceErreur is not null || LieuNaissanceErreur is not null || AdresseErreur is not null || StatutErreur is not null
             || EtablissementPrecedentErreur is not null
             || TuteurPrenomErreur is not null || TuteurNomErreur is not null || TuteurTelErreur is not null)
         {
@@ -662,7 +677,8 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
                 Matricule, Prenom, Nom, DateNaissance!.Value.Date, StatutSelectionne!.Id, sexe,
                 string.IsNullOrWhiteSpace(LieuNaissance) ? null : LieuNaissance,
                 string.IsNullOrWhiteSpace(EtablissementPrecedent) ? null : EtablissementPrecedent,
-                PhotoNomFichier);
+                PhotoNomFichier,
+                string.IsNullOrWhiteSpace(Adresse) ? null : Adresse.Trim());
             eleveId = await _serviceEleves.CreerEleveAsync(requete, CancellationToken.None);
         }
         catch (AppelApiEchoueException ex)
@@ -705,6 +721,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         Nom = string.Empty;
         DateNaissance = null;
         LieuNaissance = string.Empty;
+        Adresse = string.Empty;
         SexeIndex = -1;
         StatutSelectionne = null;
         EtablissementPrecedent = string.Empty;
@@ -726,6 +743,7 @@ public partial class ElevesNouveauViewModel : ViewModelBase, IDemandeNavigation
         NomErreur = null;
         DateNaissanceErreur = null;
         LieuNaissanceErreur = null;
+        AdresseErreur = null;
         StatutErreur = null;
         EtablissementPrecedentErreur = null;
         MatriculeAvertissement = null;

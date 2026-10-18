@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,329 +9,365 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Composition;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Classes;
+using GenieSoft.Client.ViewModels.Eleves;
 using GenieSoft.Client.ViewModels.Enseignants;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels;
 
-/// <summary>Une classe assignée à l'enseignant du tableau de bord consulté,
-/// avec son effectif réel (compté via les inscriptions de la même année
-/// scolaire que l'affectation).</summary>
-public sealed record ClasseEnseignantLigne(Guid ClasseId, string Nom, string? Salle, int EffectifEleves, bool ProfesseurPrincipal)
+/// <summary>Une année proposée dans le sélecteur du tableau de bord.</summary>
+public sealed record AnneeOption(Guid Id, string Libelle, bool EstEnCours)
 {
-    /// <summary>"1 élève" au singulier, "N élèves" sinon (accord du pluriel,
-    /// revue finale de branche M12).</summary>
-    public string EffectifAffiche => EffectifEleves == 1 ? "1 élève" : $"{EffectifEleves} élèves";
-
-    /// <summary>" · Salle" seulement si Salle est renseignée — évite un
-    /// séparateur orphelin en fin de ligne quand Salle est null/vide (M12).</summary>
-    public string SalleAffichee => string.IsNullOrEmpty(Salle) ? "" : $" · {Salle}";
+    public override string ToString() => EstEnCours ? $"{Libelle} (en cours)" : Libelle;
 }
 
-/// <summary>Un créneau de l'emploi du temps du jour, prêt à l'affichage.</summary>
-public sealed record CreneauAujourdhuiLigne(string HeureAffichee, string Classe, string? Salle);
-
 /// <summary>
-/// Alimente TableauDeBordEnseignantView : le tableau de bord d'un enseignant,
-/// atteint depuis EnseignantsFicheViewModel.VoirTableauDeBordCommand.
+/// Alimente TableauDeBordEnseignantView : le tableau de bord d'un enseignant, atteint depuis EnseignantsFicheViewModel.VoirTableauDeBordCommand (RAPPORT.md §107 audit, §108 implémentation).
 ///
-/// Câblée le 2026-09-23 (câblage sur données réelles, voir
-/// docs/superpowers/specs/2026-09-23-tableau-de-bord-enseignant-design.md) :
-/// l'identité et les classes viennent de ContexteTableauDeBordEnseignant.Prochain.
-///
-/// Audit équipe pluridisciplinaire (RAPPORT.md) : repli "Zeinabou Moussa"
-/// remplacé par un repli neutre ("Enseignant", jamais une identité fictive
-/// précise) ; eyebrow établissement/année et "Aujourd'hui · {jour}" rendus
-/// réels (mêmes sources que TableauDeBordViewModel/admin) ; la carte
-/// "Absences à traiter" est désormais câblée (IPresenceRepository, filtrée
-/// sur les classes de l'enseignant — l'écran ClassesFicheView qu'elle
-/// pointait vers l'origine existe depuis longtemps, "décision de portée
-/// actée" n'avait plus lieu d'être) ; les 5 boutons/cartes sans Command sont
-/// désormais de vraies navigations.
+/// Refonte du 2026-10-16 : cet écran est la vue d'un enseignant PAR l'administration (la connexion de l'enseignant en libre-service est un autre chantier, §16) — le titre le dit
+/// (« Tableau de bord · {nom} », pastille « Vue administration ») au lieu de saluer l'enseignant qui n'est pas celui qui regarde. Avant : toutes les présences, évaluations, inscriptions et
+/// créneaux de l'établissement étaient lus puis filtrés en mémoire, toutes années confondues ; désormais chaque panneau lit SEULEMENT les lignes de l'enseignant pour l'ANNÉE choisie
+/// (<see cref="IServiceFicheEnseignant"/>), se charge, se vide ou échoue indépendamment (<see cref="SectionFiche{T}"/>) avec « Réessayer », et n'affiche aucun texte technique.
+/// « Attention requise » n'affiche que ce qui existe (jamais « 0 évaluation(s) ») ; l'horloge est injectable (tests), un seul « maintenant » pour le jour, les créneaux et la fenêtre des absences.
 /// </summary>
 public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, IDemandeNavigation
 {
-    private readonly IAffectationEnseignantRepository _serviceAffectations;
-    private readonly IClasseRepository _serviceClasses;
-    private readonly IInscriptionRepository _serviceInscriptions;
-    private readonly ICreneauEdtRepository _serviceCreneaux;
-    private readonly IEvaluationRepository _serviceEvaluations;
-    private readonly IPresenceRepository _servicePresences;
-    private readonly IEtablissementRepository _serviceEtablissement;
-    private readonly IAnneeScolaireRepository _serviceAnneesScolaires;
+    private readonly IServiceFicheEnseignant _fiche;
+    private readonly IClasseRepository _classes;
+    private readonly Func<DateTime> _maintenant;
     private readonly EnseignantLigne? _enseignant;
     private readonly Guid _enseignantId;
 
-    /// <summary>Classes complètes (Cycle/TypeEnseignement/Capacite/…) de
-    /// l'enseignant, indexées par Id — posées par
-    /// ChargerAffectationsClassesEtCreneauxAsync, lues par VoirClasse pour
-    /// construire un ClasseCarte fidèle avant de naviguer vers la fiche.</summary>
-    private Dictionary<Guid, ClasseApiDto> _classesParId = [];
-
-    /// <summary>Même rôle que TableauDeBordViewModel._delaiJustificationJours
-    /// (admin) : chargé depuis l'établissement, 5 jours en repli.</summary>
+    private bool _initialisation;
     private int _delaiJustificationJours = 5;
+    private string _nomEtablissement = "—";
+    private SignauxEnseignant? _signaux;
 
     public string NomAffiche { get; }
+
+    /// <summary>« Tableau de bord · Awa Kader » : l'écran dit de QUI il s'agit.</summary>
+    public string Titre => $"Tableau de bord · {NomAffiche}";
+
+    // ---------- État global ----------
 
     [ObservableProperty]
     public partial bool EstChargement { get; set; } = true;
 
-    /// <summary>Voir le commentaire de tête — jusqu'ici un littéral XAML
-    /// ("Complexe Scolaire Le Sahel · Année 2026–2027"), sans rapport avec
-    /// l'établissement réellement connecté.</summary>
+    /// <summary>Message quand l'écran lui-même ne peut pas s'afficher (aucun enseignant, session fermée).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AErreurIdentite))]
+    [NotifyPropertyChangedFor(nameof(TableauAffichable))]
+    public partial string? ErreurIdentite { get; set; }
+
+    public bool AErreurIdentite => ErreurIdentite is not null;
+
+    public bool TableauAffichable => ErreurIdentite is null;
+
+    [ObservableProperty]
+    public partial bool EstCompact { get; set; }
+
+    /// <summary>Écran de largeur moyenne (moins de 1000 px) : les cartes de chiffres passent par deux, pour que leur détail (« 32 en 3ème A · 28 en 4ème B ») ne soit pas coupé.</summary>
+    [ObservableProperty]
+    public partial bool EstMoyen { get; set; }
+
+    /// <summary>Écran très étroit (téléphone) : les cartes de chiffres passent sur une seule colonne.</summary>
+    [ObservableProperty]
+    public partial bool EstTresEtroit { get; set; }
+
+    /// <summary>« Complexe Scolaire Le Sahel · Année 2026–2027 » : établissement et année CHOISIE.</summary>
     [ObservableProperty]
     public partial string EtablissementEtAnneeAffiche { get; set; } = "…";
 
-    /// <summary>"Aujourd'hui · lundi" était un littéral XAML figé, affiché
-    /// quel que soit le jour réel — calculé une seule fois à la
-    /// construction (le jour ne change jamais pendant qu'un tableau de bord
-    /// reste affiché).</summary>
-    public string JourAujourdhuiAffiche { get; } =
-        $"Aujourd'hui · {DateTime.Now.ToString("dddd", CultureInfo.GetCultureInfo("fr-FR"))}";
+    /// <summary>Échec d'une navigation (la fiche d'une classe n'a pas pu s'ouvrir), en français et sans détail technique.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AUnEchec))]
+    public partial string? MessageEchec { get; set; }
+
+    public bool AUnEchec => MessageEchec is not null;
+
+    // ---------- Année ----------
+
+    public ObservableCollection<AnneeOption> Annees { get; } = [];
 
     [ObservableProperty]
-    public partial string? ErreurChargement { get; set; }
+    [NotifyPropertyChangedFor(nameof(AUneAnnee))]
+    public partial AnneeOption? AnneeSelectionnee { get; set; }
+
+    public bool AUneAnnee => AnneeSelectionnee is not null;
+
+    // ---------- Cartes de chiffres ----------
 
     [ObservableProperty]
-    public partial int NombreAbsencesATraiter { get; set; }
+    public partial string ClassesValeur { get; set; } = "…";
 
     [ObservableProperty]
-    public partial string DetailAbsencesATraiter { get; set; } = "…";
-
-    /// <summary>Phrase complète de la carte "Attention requise" — jusqu'ici
-    /// "3 absences et retards de 3ème A en attente de justification" figé en
-    /// XAML (2 Runs gras/normal). Composée ici en une seule chaîne (perd
-    /// l'emphase en gras du nombre, acceptable pour un texte entièrement
-    /// calculé) plutôt que de jongler avec 2 Runs sur un cas à zéro absence
-    /// qui ne se formule pas pareil ("de {classes}" n'a pas de sens sans
-    /// classe concernée).</summary>
-    [ObservableProperty]
-    public partial string PhraseAttentionAbsences { get; set; } = "…";
-
-    /// <summary>"Délai de justification : N jours" — N venait d'un littéral
-    /// XAML ("5 jours"), sans rapport avec le délai réellement configuré
-    /// (EtablissementApiDto.DelaiJustificationAbsenceJours, Paramètres &gt;
-    /// Académique) ni avec la fenêtre de calcul ci-dessus (qui, elle,
-    /// restait sur 5 jours en dur — les deux sont désormais la même
-    /// valeur).</summary>
-    [ObservableProperty]
-    public partial string TexteDelaiJustification { get; set; } = "Délai de justification : 5 jours";
-
-    public ObservableCollection<ClasseEnseignantLigne> MesClasses { get; } = [];
-
-    public string ClassesResumeAffiche => MesClasses.Count == 0 ? "—" : string.Join(" · ", MesClasses.Select(c => c.Nom));
-
-    public int ElevesSuivisTotal => MesClasses.Sum(c => c.EffectifEleves);
-
-    public string ElevesSuivisDetailAffiche =>
-        MesClasses.Count == 0 ? "—" : string.Join(" · ", MesClasses.Select(c => $"{c.EffectifEleves} en {c.Nom}"));
-
-    public ObservableCollection<CreneauAujourdhuiLigne> CreneauxAujourdhui { get; } = [];
-
-    public int CoursAujourdhuiCount => CreneauxAujourdhui.Count;
+    public partial string ClassesDetail { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial int EvaluationsEnBrouillonCount { get; set; }
+    public partial string ElevesValeur { get; set; } = "…";
+
+    [ObservableProperty]
+    public partial string ElevesDetail { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string CoursValeur { get; set; } = "…";
+
+    [ObservableProperty]
+    public partial string CoursDetail { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string AbsencesValeur { get; set; } = "…";
+
+    [ObservableProperty]
+    public partial string AbsencesDetail { get; set; } = string.Empty;
+
+    // ---------- Panneaux ----------
+
+    public SectionFiche<IReadOnlyList<ClasseTableauLigne>> Classes { get; }
+    public SectionFiche<PlanningAffichage> Planning { get; }
+    public SectionFiche<IReadOnlyList<ItemAttention>> Attention { get; }
+
+    /// <summary>Lecture initiale (établissement, années, puis panneaux) : les tests l'attendent ; l'écran la lance à la construction.</summary>
+    public Task ChargementInitial { get; private set; }
+
+    /// <summary>Dernier rechargement déclenché par un changement d'année (observable par les tests).</summary>
+    public Task ChargementAnnee { get; private set; } = Task.CompletedTask;
 
     public TableauDeBordEnseignantViewModel()
-        : this(ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<ICreneauEdtRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IEvaluationRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IPresenceRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IEtablissementRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IAnneeScolaireRepository>())
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IServiceFicheEnseignant>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>())
     {
     }
 
-    public TableauDeBordEnseignantViewModel(
-        IAffectationEnseignantRepository serviceAffectations,
-        IClasseRepository serviceClasses,
-        IInscriptionRepository serviceInscriptions,
-        ICreneauEdtRepository serviceCreneaux,
-        IEvaluationRepository serviceEvaluations,
-        IPresenceRepository servicePresences,
-        IEtablissementRepository serviceEtablissement,
-        IAnneeScolaireRepository serviceAnneesScolaires)
+    public TableauDeBordEnseignantViewModel(IServiceFicheEnseignant fiche, IClasseRepository classes, Func<DateTime>? maintenant = null)
     {
-        _serviceAffectations = serviceAffectations;
-        _serviceClasses = serviceClasses;
-        _serviceInscriptions = serviceInscriptions;
-        _serviceCreneaux = serviceCreneaux;
-        _serviceEvaluations = serviceEvaluations;
-        _servicePresences = servicePresences;
-        _serviceEtablissement = serviceEtablissement;
-        _serviceAnneesScolaires = serviceAnneesScolaires;
+        _fiche = fiche;
+        _classes = classes;
+        _maintenant = maintenant ?? (() => DateTime.Now);
 
         var contexte = ContexteTableauDeBordEnseignant.Prochain;
         ContexteTableauDeBordEnseignant.Prochain = null;
 
         _enseignant = contexte;
         _enseignantId = contexte?.Id ?? Guid.Empty;
+        // Sans enseignant transmis, l'écran n'invente RIEN : libellé neutre, puis un message clair (ErreurIdentite).
         NomAffiche = contexte?.Nom ?? "Enseignant";
 
-        _ = ChargerAsync();
+        Classes = new(
+            async ct =>
+            {
+                var affectations = await _fiche.ObtenirAffectationsAsync(_enseignantId, AnneeSelectionnee?.Id ?? Guid.Empty, ct);
+                return PresentationFicheEnseignant.ClassesTableau(affectations);
+            },
+            () => AnneeSelectionnee is null
+                ? "Aucune année scolaire n'est configurée pour cet établissement."
+                : $"Aucune classe n'est affectée à {NomAffiche} pour l'année {AnneeSelectionnee.Libelle}.",
+            () => $"Les classes de {NomAffiche} n'ont pas pu être chargées.",
+            l => l.Count == 0);
+
+        Planning = new(
+            async ct =>
+            {
+                var creneaux = await _fiche.ObtenirCreneauxAsync(_enseignantId, AnneeSelectionnee?.Id ?? Guid.Empty, ct);
+                return AnneeSelectionnee is { EstEnCours: false } autre
+                    ? PresentationFicheEnseignant.PlanningAutreAnnee(autre.Libelle, creneaux)
+                    : PresentationFicheEnseignant.Planning(creneaux, _maintenant());
+            },
+            () => "L'emploi du temps n'est pas disponible.",
+            () => $"L'emploi du temps de {NomAffiche} n'a pas pu être chargé.");
+
+        Attention = new(
+            async ct =>
+            {
+                var signaux = await _fiche.ObtenirSignauxAsync(_enseignantId, [AnneeSelectionnee?.Id ?? Guid.Empty], _maintenant(), ct);
+                _signaux = signaux;
+                return PresentationFicheEnseignant.Attention(signaux, _delaiJustificationJours);
+            },
+            () => "Tout est à jour : aucune absence à justifier ni évaluation en brouillon.",
+            () => $"Les points d'attention de {NomAffiche} n'ont pas pu être calculés.",
+            i => i.Count == 0);
+
+        // Les cartes de chiffres suivent l'état de leur panneau — aussi après un « Réessayer » (qui ne passe pas par ChargerPanneauxAsync).
+        Classes.PropertyChanged += (_, e) => SurChangementPanneau(e.PropertyName);
+        Planning.PropertyChanged += (_, e) => SurChangementPanneau(e.PropertyName);
+        Attention.PropertyChanged += (_, e) => SurChangementPanneau(e.PropertyName);
+
+        ChargementInitial = ChargerAsync();
     }
+
+    private void SurChangementPanneau(string? propriete)
+    {
+        if (propriete == nameof(ISectionFiche.Etat))
+        {
+            AppliquerChiffres();
+        }
+    }
+
+    // ====================================================================================================
+    // Chargement
+    // ====================================================================================================
 
     private async Task ChargerAsync()
     {
         EstChargement = true;
+        ErreurIdentite = null;
 
-        if (_enseignantId == Guid.Empty || !SessionUtilisateur.EstConnecte)
+        try
+        {
+            if (_enseignant is null)
+            {
+                ErreurIdentite = "Aucun enseignant n'est sélectionné. Ouvrez le tableau de bord depuis la fiche d'un enseignant.";
+                return;
+            }
+
+            if (!SessionUtilisateur.EstConnecte)
+            {
+                ErreurIdentite = "Votre session n'est plus ouverte. Reconnectez-vous pour consulter ce tableau de bord.";
+                return;
+            }
+
+            await ChargerEtablissementEtAnneesAsync();
+            await ChargerPanneauxAsync();
+        }
+        finally
         {
             EstChargement = false;
+        }
+    }
+
+    /// <summary>Établissement, délai de justification et années. Un échec n'empêche pas le reste : les panneaux disent alors qu'aucune année n'est disponible.</summary>
+    private async Task ChargerEtablissementEtAnneesAsync()
+    {
+        _initialisation = true;
+        try
+        {
+            var etablissement = await _fiche.ObtenirEtablissementAsync(CancellationToken.None);
+            _nomEtablissement = etablissement.NomEtablissement;
+            _delaiJustificationJours = etablissement.DelaiJustificationJours;
+
+            var annees = await _fiche.ObtenirAnneesAsync(CancellationToken.None);
+            var aujourdHui = _maintenant();
+            Annees.Clear();
+            foreach (var a in annees)
+            {
+                Annees.Add(new AnneeOption(a.Id, a.Libelle, a.EstEnCoursLe(aujourdHui)));
+            }
+
+            // L'année en cours si elle existe, sinon la plus récente (la liste est triée de la plus récente à la plus ancienne).
+            AnneeSelectionnee = Annees.FirstOrDefault(a => a.EstEnCours) ?? Annees.FirstOrDefault();
+        }
+        catch (Exception)
+        {
+            _nomEtablissement = "—";
+            Annees.Clear();
+            AnneeSelectionnee = null;
+        }
+        finally
+        {
+            _initialisation = false;
+        }
+
+        MettreAJourEyebrow();
+    }
+
+    private void MettreAJourEyebrow() =>
+        EtablissementEtAnneeAffiche = AnneeSelectionnee is null ? _nomEtablissement : $"{_nomEtablissement} · Année {AnneeSelectionnee.Libelle}";
+
+    partial void OnAnneeSelectionneeChanged(AnneeOption? value)
+    {
+        if (_initialisation || _enseignant is null || ErreurIdentite is not null)
+        {
             return;
         }
 
-        var ct = CancellationToken.None;
-        await ChargerEtablissementAsync(ct);
-        var tacheEvaluations = ChargerEvaluationsAsync(ct);
-        await ChargerAffectationsClassesEtCreneauxAsync(ct);
-        EvaluationsEnBrouillonCount = await tacheEvaluations;
-        EstChargement = false;
+        MettreAJourEyebrow();
+        ChargementAnnee = ChargerPanneauxAsync();
     }
 
-    /// <summary>Établissement + année scolaire active pour l'eyebrow du
-    /// PageHeader — même sélection d'année "active" que
-    /// MatieresFicheViewModel.ObtenirAnneeActiveAsync/TableauDeBordViewModel
-    /// (bornes DateDebut/DateFin, repli sur la plus récente).</summary>
-    private async Task ChargerEtablissementAsync(CancellationToken ct)
+    private async Task ChargerPanneauxAsync()
     {
-        try
-        {
-            var tacheEtablissement = _serviceEtablissement.ObtenirEtablissementAsync(ct);
-            var tacheAnnees = _serviceAnneesScolaires.ObtenirAnneesScolairesAsync(ct);
-            await Task.WhenAll(tacheEtablissement, tacheAnnees);
-
-            var aujourdHui = DateTime.UtcNow.Date;
-            var anneeActive = tacheAnnees.Result.FirstOrDefault(a => a.DateDebut.Date <= aujourdHui && aujourdHui <= a.DateFin.Date)
-                ?? tacheAnnees.Result.OrderByDescending(a => a.DateDebut).FirstOrDefault();
-
-            EtablissementEtAnneeAffiche = anneeActive is null
-                ? tacheEtablissement.Result.Nom
-                : $"{tacheEtablissement.Result.Nom} · Année {anneeActive.Libelle}";
-
-            _delaiJustificationJours = tacheEtablissement.Result.DelaiJustificationAbsenceJours;
-            TexteDelaiJustification = $"Délai de justification : {_delaiJustificationJours} jours";
-        }
-        catch (Exception ex)
-        {
-            EtablissementEtAnneeAffiche = "—";
-            ErreurChargement ??= TraducteurErreurs.VersMessageHumain(ex);
-        }
+        _signaux = null;
+        await Task.WhenAll(Classes.ChargerAsync(), Planning.ChargerAsync(), Attention.ChargerAsync());
+        AppliquerChiffres();
     }
 
-    /// <summary>Compte les évaluations en brouillon de cet enseignant —
-    /// isolé de <see cref="ChargerAffectationsClassesEtCreneauxAsync"/> pour
-    /// qu'une panne réseau sur <see cref="IAffectationEnseignantRepository"/>
-    /// (seule dépendance encore HTTP de cet écran, recâblage 2026-09-28) ne
-    /// masque pas ce compteur.</summary>
-    private async Task<int> ChargerEvaluationsAsync(CancellationToken ct)
+    /// <summary>Les cartes de chiffres suivent l'état de leur panneau : la valeur quand il a des données, « 0 » quand il est vide, « — » quand sa lecture a échoué (jamais un faux zéro).</summary>
+    private void AppliquerChiffres()
     {
-        try
+        if (Classes.EstChargement)
         {
-            var evaluations = await _serviceEvaluations.ObtenirEvaluationsAsync(ct);
-            return evaluations.Count(e => e.EnseignantId == _enseignantId && e.Statut == StatutEvaluationApi.Brouillon);
+            ClassesValeur = ElevesValeur = "…";
+            ClassesDetail = ElevesDetail = string.Empty;
         }
-        catch (Exception ex)
+        else if (Classes.AErreur)
         {
-            ErreurChargement ??= TraducteurErreurs.VersMessageHumain(ex);
-            return 0;
+            ClassesValeur = ElevesValeur = "—";
+            ClassesDetail = ElevesDetail = "Indisponible";
         }
-    }
-
-    private async Task ChargerAffectationsClassesEtCreneauxAsync(CancellationToken ct)
-    {
-        try
+        else
         {
-            var tacheAffectations = _serviceAffectations.ObtenirAffectationsEnseignantsAsync(ct);
-            var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
-            var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
-            var tacheCreneaux = _serviceCreneaux.ObtenirCreneauxAsync(null, _enseignantId, ct);
-            var tachePresences = _servicePresences.ObtenirPresencesAsync(ct);
-            await Task.WhenAll(tacheAffectations, tacheClasses, tacheInscriptions, tacheCreneaux, tachePresences);
+            var classes = Classes.Donnees ?? [];
+            ClassesValeur = classes.Count.ToString();
+            ClassesDetail = PresentationFicheEnseignant.ClassesResume(classes);
+            ElevesValeur = classes.Sum(c => c.Effectif).ToString();
+            ElevesDetail = PresentationFicheEnseignant.ElevesSuivisDetail(classes);
+        }
 
-            var classesParId = tacheClasses.Result.ToDictionary(c => c.Id);
-            _classesParId = classesParId;
-            var mesAffectations = tacheAffectations.Result.Where(a => a.EnseignantId == _enseignantId).ToList();
+        if (Planning.EstChargement)
+        {
+            CoursValeur = "…";
+            CoursDetail = string.Empty;
+        }
+        else if (Planning.AErreur)
+        {
+            CoursValeur = "—";
+            CoursDetail = "Indisponible";
+        }
+        else if (AnneeSelectionnee is { EstEnCours: false })
+        {
+            CoursValeur = "—";
+            CoursDetail = "Hors année en cours";
+        }
+        else
+        {
+            CoursValeur = (Planning.Donnees?.Cours.Count ?? 0).ToString();
+            CoursDetail = Planning.Donnees?.Jour ?? string.Empty;
+        }
 
-            // Regroupement par ClasseId (pas par affectation) : un enseignant
-            // peut avoir plusieurs affectations pour la même classe (ex.
-            // professeur principal + 2e matière, ou changement de titulaire —
-            // voir ModifierClasseViewModel) sans quoi la classe serait
-            // dupliquée dans ClassesResumeAffiche et son effectif compté deux
-            // fois dans ElevesSuivisTotal.
-            MesClasses.Clear();
-            foreach (var groupe in mesAffectations.GroupBy(a => a.ClasseId))
-            {
-                if (!classesParId.TryGetValue(groupe.Key, out var classe)) continue;
-
-                var anneeScolaireId = groupe.First().AnneeScolaireId;
-                var effectif = tacheInscriptions.Result.Count(i =>
-                    i.ClasseId == groupe.Key && i.AnneeScolaireId == anneeScolaireId);
-                var estProfesseurPrincipal = groupe.Any(a => a.ProfesseurPrincipal);
-
-                MesClasses.Add(new ClasseEnseignantLigne(classe.Id, classe.Nom, classe.Salle, effectif, estProfesseurPrincipal));
-            }
-
-            OnPropertyChanged(nameof(ClassesResumeAffiche));
-            OnPropertyChanged(nameof(ElevesSuivisTotal));
-            OnPropertyChanged(nameof(ElevesSuivisDetailAffiche));
-
-            // "Absences à traiter" (audit équipe pluridisciplinaire,
-            // RAPPORT.md) : jusqu'ici Valeur="3"/Delta="3ème A · en attente
-            // de justification" figés en XAML, sans aucun rapport avec les
-            // présences réelles — même fenêtre de 5 jours que
-            // TableauDeBordViewModel/admin (ChargerPresencesAsync), filtrée
-            // sur les seules classes de CET enseignant.
-            var mesClasseIds = MesClasses.Select(c => c.ClasseId).ToHashSet();
-            var fenetreJustification = DateTime.UtcNow.Date.AddDays(-_delaiJustificationJours);
-            var absencesParClasse = tachePresences.Result
-                .Where(p => mesClasseIds.Contains(p.ClasseId) &&
-                            p.Date.Date >= fenetreJustification &&
-                            p.Statut != StatutPresenceApi.Present &&
-                            (p.JustificationStatut is null || p.JustificationStatut == StatutJustificationApi.EnAttente))
-                .GroupBy(p => p.ClasseId)
-                .ToDictionary(g => g.Key, g => g.Count());
-
-            var classesConcernees = string.Join(" · ", absencesParClasse.Keys.Select(id => classesParId.GetValueOrDefault(id)?.Nom ?? "—"));
-
-            NombreAbsencesATraiter = absencesParClasse.Values.Sum();
-            DetailAbsencesATraiter = NombreAbsencesATraiter == 0
+        if (Attention.EstChargement)
+        {
+            AbsencesValeur = "…";
+            AbsencesDetail = string.Empty;
+        }
+        else if (Attention.AErreur || _signaux is null)
+        {
+            AbsencesValeur = "—";
+            AbsencesDetail = "Indisponible";
+        }
+        else
+        {
+            AbsencesValeur = _signaux.NombreAbsencesEnAttente.ToString();
+            AbsencesDetail = _signaux.NombreAbsencesEnAttente == 0
                 ? "Aucune absence en attente de justification"
-                : $"{classesConcernees} · en attente de justification";
-            PhraseAttentionAbsences = NombreAbsencesATraiter == 0
-                ? "Aucune absence ni retard en attente de justification."
-                : $"{NombreAbsencesATraiter} absence(s) et retard(s) de {classesConcernees} en attente de justification";
-
-            var jourSemaine = DateTime.Now.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)DateTime.Now.DayOfWeek;
-            CreneauxAujourdhui.Clear();
-            foreach (var creneau in tacheCreneaux.Result.Where(c => c.JourSemaine == jourSemaine && c.EnseignantId == _enseignantId).OrderBy(c => c.HeureDebut))
-            {
-                if (!classesParId.TryGetValue(creneau.ClasseId, out var classe)) continue;
-                CreneauxAujourdhui.Add(new CreneauAujourdhuiLigne(
-                    $"{creneau.HeureDebut:hh\\hmm} – {creneau.HeureFin:hh\\hmm}", classe.Nom, creneau.Salle));
-            }
-            OnPropertyChanged(nameof(CoursAujourdhuiCount));
-        }
-        catch (Exception ex)
-        {
-            // MesClasses/CreneauxAujourdhui restent vides plutôt que de
-            // bloquer l'affichage du reste de l'écran — les évaluations
-            // (seule source hors-ligne de cet écran) sont chargées
-            // indépendamment ci-dessus et ne dépendent pas de la
-            // disponibilité du réseau.
-            DetailAbsencesATraiter = "—";
-            ErreurChargement ??= TraducteurErreurs.VersMessageHumain(ex);
+                : $"{string.Join(" · ", _signaux.AbsencesEnAttente.Select(a => a.Classe))} · en attente de justification";
         }
     }
+
+    // ====================================================================================================
+    // Navigation
+    // ====================================================================================================
 
     /// <inheritdoc />
     public event EventHandler<string>? NavigationDemandee;
 
-    /// <summary>Quicklink "Ma fiche enseignant".</summary>
+    [RelayCommand]
+    private void FermerMessage() => MessageEchec = null;
+
+    /// <summary>Quand l'écran n'a pas d'enseignant : retour à la liste.</summary>
+    [RelayCommand]
+    private void RetourListe() => NavigationDemandee?.Invoke(this, "enseignants");
+
+    /// <summary>« Retour à la fiche » (et accès rapide « Ma fiche enseignant ») : la fiche relit l'identité en base, la ligne transmise sert seulement à l'identifier.</summary>
     [RelayCommand]
     private void VoirFicheEnseignant()
     {
@@ -341,7 +376,7 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
         NavigationDemandee?.Invoke(this, "enseignants-fiche");
     }
 
-    /// <summary>Bouton "Semaine complète" du panneau emploi du temps.</summary>
+    /// <summary>Bouton « Semaine complète » du panneau emploi du temps.</summary>
     [RelayCommand]
     private void VoirSemaineComplete()
     {
@@ -350,38 +385,60 @@ public sealed partial class TableauDeBordEnseignantViewModel : ViewModelBase, ID
         NavigationDemandee?.Invoke(this, "enseignants-emploi-du-temps");
     }
 
-    /// <summary>Carte "Mes classes" (audit équipe pluridisciplinaire,
-    /// RAPPORT.md) : jusqu'ici purement visuelle, sans Command — construit
-    /// un ClasseCarte à partir des données DÉJÀ chargées de cet écran
-    /// (_classesParId, effectif de MesClasses) plutôt que de refaire les
-    /// appels Api que ClassesFicheViewModel refera lui-même pour ses propres
-    /// listes (Matières/Élèves). Titulaire volontairement laissé absent
-    /// (null) : le déduire fidèlement demanderait de charger aussi les
-    /// matières pour un simple libellé secondaire de la fiche — mieux une
-    /// absence honnête ("Aucun titulaire assigné") qu'une valeur à moitié
-    /// reconstruite.</summary>
+    /// <summary>Carte « Mes classes » : ouvre la fiche de la classe. La classe complète (cycle, effectif maximal, salle…) est relue au moment du clic ; un échec dit pourquoi, sans texte technique.</summary>
     [RelayCommand]
-    private void VoirClasse(Guid classeId)
+    private async Task VoirClasseAsync(Guid classeId)
     {
-        if (!_classesParId.TryGetValue(classeId, out var classe)) return;
-        var ligne = MesClasses.FirstOrDefault(c => c.ClasseId == classeId);
+        MessageEchec = null;
+        var ligne = Classes.Donnees?.FirstOrDefault(c => c.ClasseId == classeId);
         if (ligne is null) return;
+
+        ClasseApiDto? classe;
+        try
+        {
+            classe = (await _classes.ObtenirClassesAsync(CancellationToken.None)).FirstOrDefault(c => c.Id == classeId);
+        }
+        catch (Exception)
+        {
+            MessageEchec = $"La fiche de la classe {ligne.Nom} n'a pas pu s'ouvrir. Réessayez dans un instant.";
+            return;
+        }
+
+        if (classe is null)
+        {
+            MessageEchec = $"La classe {ligne.Nom} est introuvable sur ce poste. Elle a peut-être été supprimée : lancez une synchronisation.";
+            return;
+        }
 
         ContexteFicheClasse.Prochain = new ClasseCarte(
             classe.Id, classe.Nom, classe.Cycle, classe.TypeEnseignement, classe.Capacite, classe.Salle,
             classe.NiveauClasseId, classe.AnneeScolaireId,
             titulaireEnseignantId: null, titulaireNom: null, titulaireMatiereId: null, titulaireMatiere: null,
-            effectifActuel: ligne.EffectifEleves);
+            effectifActuel: ligne.Effectif);
         NavigationDemandee?.Invoke(this, "classes-fiche");
     }
 
-    /// <summary>"Traiter" (absences) et "Registre de présences" (accès
-    /// rapides) — même destination, une seule commande partagée.</summary>
+    /// <summary>« Traiter » (absences) et « Registre de présences » (accès rapide) — même destination, une seule commande partagée. Les écrans Présences et Notes n'acceptent pas encore de
+    /// filtre d'entrée : l'élément d'attention nomme donc les classes concernées.</summary>
     [RelayCommand]
     private void AllerVersPresences() => NavigationDemandee?.Invoke(this, "presences");
 
-    /// <summary>"Saisir" (évaluations en brouillon) et "Saisir mes notes"
-    /// (accès rapides) — même destination, une seule commande partagée.</summary>
+    /// <summary>« Saisir » (évaluations en brouillon) et « Saisir mes notes » (accès rapide).</summary>
     [RelayCommand]
     private void AllerVersNotes() => NavigationDemandee?.Invoke(this, "notes");
+
+    /// <summary>Un élément de « Attention requise » : ouvre l'écran voulu (« presences » ou « notes »).</summary>
+    [RelayCommand]
+    private void OuvrirAction(string? action)
+    {
+        switch (action)
+        {
+            case "presences":
+                AllerVersPresences();
+                break;
+            case "notes":
+                AllerVersNotes();
+                break;
+        }
+    }
 }

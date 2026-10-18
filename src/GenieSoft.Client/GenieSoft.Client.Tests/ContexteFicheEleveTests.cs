@@ -39,16 +39,19 @@ public class ContexteFicheEleveTests
         }
     }
 
+    // RAPPORT.md §106 : l'ancienne identité de démonstration (« Aminata Souleymane », matricule figé) a été retirée.
+    // Sans contexte, la fiche n'invente aucun élève : libellés neutres, aucun texte technique.
     [AvaloniaFact]
-    public void UneFicheConstruiteSansContexteGardeLaDemonstrationParDefaut()
+    public void UneFicheConstruiteSansContexteNInventeAucuneIdentite()
     {
         ContexteFicheEleve.Prochain = null;
 
         var fiche = new ElevesFicheViewModel();
 
-        Assert.Equal("Aminata Souleymane", fiche.NomAffiche);
-        Assert.Equal("NE-LSA-2026-0107", fiche.MatriculeAffiche);
-        Assert.True(fiche.ActifAffiche);
-        Assert.Equal("Actif", fiche.StatutAffiche);
+        Assert.Equal("Élève", fiche.NomAffiche);
+        Assert.Equal("?", fiche.InitialesAffichees);
+        Assert.Equal("—", fiche.MatriculeAffiche);
+        Assert.DoesNotContain("Aminata", fiche.NomAffiche);
+        Assert.DoesNotContain("NE-LSA", fiche.MatriculeAffiche);
     }
 }

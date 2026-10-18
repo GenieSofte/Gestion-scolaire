@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Eleves"
+             xmlns:views="using:GenieSoft.Client.Views.Eleves"
              xmlns:local="using:GenieSoft.Client.Converters"
              x:Class="GenieSoft.Client.Views.Eleves.ElevesListeView"
              x:DataType="vm:ElevesListeViewModel">
@@ -292,6 +293,26 @@
             </controls:Banner.Margin>
           </controls:Banner>
         </StackPanel>
+
+        <!-- Résultat d'Archiver / Réactiver (RAPPORT.md §106) : un message de succès et un message d'échec en français, jamais l'écran « Impossible de charger les élèves ». -->
+        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding AConfirmation}" ColumnSpacing="{DynamicResource Space2}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+          </Grid.Margin>
+          <controls:Banner Grid.Column="0" Classes="success" Icon="{DynamicResource IconCheckCircle}" Text="{Binding MessageConfirmation}" />
+          <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessagesCommand}" VerticalAlignment="Top">
+            <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+          </Button>
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding AUnEchec}" ColumnSpacing="{DynamicResource Space2}">
+          <Grid.Margin>
+            <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space4" />
+          </Grid.Margin>
+          <controls:Banner Grid.Column="0" Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageEchec}" />
+          <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="Fermer le message" Command="{Binding FermerMessagesCommand}" VerticalAlignment="Top">
+            <controls:Icon Data="{DynamicResource IconX}" Size="{DynamicResource IconSm}" />
+          </Button>
+        </Grid>
 
         <!-- Chargement : affiché pendant l'appel GET /api/eleves. -->
         <StackPanel IsVisible="{Binding EstChargement}" Orientation="Horizontal"
@@ -733,28 +754,69 @@
              n'est pas dans un Popup/NameScope séparé (contrairement au
              Flyout des lignes ou du bloc attention), donc un simple $parent
              suffit, pas besoin d'ElementName. -->
-        <StackPanel Spacing="{DynamicResource Space4}" DataContext="{Binding LigneConsultee}">
-          <Button Classes="ghost icon sm" HorizontalAlignment="Right"
-                  Command="{Binding $parent[UserControl].((vm:ElevesListeViewModel)DataContext).FermerConsultationCommand}">
-            <controls:Icon Data="{DynamicResource IconX}" />
-          </Button>
-          <Border Classes="avatar avatar-lg" HorizontalAlignment="Center"
-                  Classes.teinte-0="{Binding EstTeinte0}" Classes.teinte-1="{Binding EstTeinte1}"
-                  Classes.teinte-2="{Binding EstTeinte2}" Classes.teinte-3="{Binding EstTeinte3}">
-            <TextBlock Text="{Binding Initiales}" />
-          </Border>
-          <TextBlock Text="{Binding Nom}" Classes="text-card-title" HorizontalAlignment="Center" />
-          <TextBlock Text="{Binding Matricule}" Classes="small muted" HorizontalAlignment="Center" />
-          <controls:Badge HorizontalAlignment="Center" Classes.success="{Binding EstActif}" Classes.danger="{Binding EstInactif}" Content="{Binding StatutLibelle}" />
-          <Button Classes="primary" HorizontalAlignment="Stretch" Content="Ouvrir la fiche complète"
-                  Command="{Binding $parent[UserControl].((vm:ElevesListeViewModel)DataContext).OuvrirFicheCompleteCommand}" />
-          <Button Classes="ghost destructive" HorizontalAlignment="Stretch" IsVisible="{Binding EstActif}" Content="Archiver"
-                  Command="{Binding $parent[UserControl].((vm:ElevesListeViewModel)DataContext).ArchiverCommand}"
-                  CommandParameter="{Binding}" />
-          <Button Classes="ghost" HorizontalAlignment="Stretch" IsVisible="{Binding EstInactif}" Content="Réactiver"
-                  Command="{Binding $parent[UserControl].((vm:ElevesListeViewModel)DataContext).ReactiverCommand}"
-                  CommandParameter="{Binding}" />
-        </StackPanel>
+        <!-- RAPPORT.md §106 : le volet reprend le DataContext de la page (plus de changement de contexte) ; l'identité se lit par LigneConsultee.*, les faits clés par Apercu.Donnees.*.
+             Trois blocs SÉPARÉS par un trait et un grand écart (Space5) : identité, faits clés, actions. L'action destructive (Archiver) est isolée tout en bas, jamais collée au bouton principal. -->
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="{DynamicResource Space5}">
+            <Button Classes="ghost icon sm" HorizontalAlignment="Right" ToolTip.Tip="Fermer (Échap)" Command="{Binding FermerConsultationCommand}">
+              <controls:Icon Data="{DynamicResource IconX}" />
+            </Button>
+
+            <!-- Identité -->
+            <StackPanel Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+              <Border Classes="avatar avatar-lg" HorizontalAlignment="Center"
+                      Classes.teinte-0="{Binding LigneConsultee.EstTeinte0}" Classes.teinte-1="{Binding LigneConsultee.EstTeinte1}"
+                      Classes.teinte-2="{Binding LigneConsultee.EstTeinte2}" Classes.teinte-3="{Binding LigneConsultee.EstTeinte3}">
+                <TextBlock Text="{Binding LigneConsultee.Initiales}" />
+              </Border>
+              <TextBlock Text="{Binding LigneConsultee.Nom}" Classes="text-card-title" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding LigneConsultee.Matricule}" Classes="small muted" HorizontalAlignment="Center" />
+              <controls:Badge HorizontalAlignment="Center" Classes.success="{Binding LigneConsultee.EstActif}" Classes.danger="{Binding LigneConsultee.EstInactif}"
+                              Content="{Binding LigneConsultee.StatutLibelle}" />
+            </StackPanel>
+
+            <Border Height="1" Background="{DynamicResource LineBrush}" />
+
+            <!-- Faits clés : lus pour cet élève seulement (classe, âge, tuteur principal, situation financière). -->
+            <StackPanel Spacing="{DynamicResource Space3}">
+              <views:SectionEtatView DataContext="{Binding Apercu}" />
+              <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding Apercu.ADonnees}">
+                <StackPanel Spacing="0">
+                  <TextBlock Classes="xs" Text="Classe" />
+                  <TextBlock Classes="body" Text="{Binding Apercu.Donnees.Classe}" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Spacing="0">
+                  <TextBlock Classes="xs" Text="Âge" />
+                  <TextBlock Classes="body" Text="{Binding Apercu.Donnees.Age}" />
+                </StackPanel>
+                <StackPanel Spacing="0">
+                  <TextBlock Classes="xs" Text="Tuteur principal" />
+                  <TextBlock Classes="body" Text="{Binding Apercu.Donnees.Tuteur}" TextWrapping="Wrap" />
+                  <TextBlock Classes="small" Text="{Binding Apercu.Donnees.TuteurTelephone}" IsVisible="{Binding Apercu.Donnees.ATelephone}" />
+                </StackPanel>
+                <StackPanel Spacing="{DynamicResource Space1}" HorizontalAlignment="Left">
+                  <TextBlock Classes="xs" Text="Situation financière" />
+                  <controls:Badge Classes.success="{Binding Apercu.Donnees.FinancesAJour}" Classes.warn="{Binding Apercu.Donnees.FinancesEnRetard}"
+                                  Classes.danger="{Binding Apercu.Donnees.FinancesImpaye}" Classes.neutral="{Binding Apercu.Donnees.FinancesNeutres}"
+                                  Content="{Binding Apercu.Donnees.StatutFinancier}" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+
+            <Border Height="1" Background="{DynamicResource LineBrush}" />
+
+            <!-- Actions -->
+            <Button Classes="primary" HorizontalAlignment="Stretch" Content="Ouvrir la fiche complète" Command="{Binding OuvrirFicheCompleteCommand}" />
+
+            <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding PeutChangerStatut}">
+              <Border Height="1" Background="{DynamicResource LineBrush}" />
+              <Button Classes="ghost destructive" HorizontalAlignment="Stretch" Content="Archiver ce dossier" IsVisible="{Binding LigneConsultee.EstActif}"
+                      Command="{Binding ArchiverCommand}" CommandParameter="{Binding LigneConsultee}" />
+              <Button Classes="secondary" HorizontalAlignment="Stretch" Content="Réactiver ce dossier" IsVisible="{Binding LigneConsultee.EstInactif}"
+                      Command="{Binding ReactiverCommand}" CommandParameter="{Binding LigneConsultee}" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
       </Border>
   </Grid>
 </UserControl>

@@ -62,11 +62,7 @@ public partial class PaiementLigne : ObservableObject
         ? "Réglée"
         : EcheanceProchaine is { } date ? date.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("fr-FR")) : "—";
 
-    private bool EstEcheanceDepassee => Solde > 0 && EcheanceProchaine is { } date && date.Date < DateTime.Today;
-
-    public StatutPaiementCalcule Statut => Solde <= 0 || !EstEcheanceDepassee
-        ? StatutPaiementCalcule.AJour
-        : TotalPaye > 0 ? StatutPaiementCalcule.EnRetard : StatutPaiementCalcule.Impaye;
+    public StatutPaiementCalcule Statut => StatutFinancierEleve.Calculer(Solde, TotalPaye, EcheanceProchaine, DateTime.Today);
 
     public string StatutLibelle => Statut switch
     {

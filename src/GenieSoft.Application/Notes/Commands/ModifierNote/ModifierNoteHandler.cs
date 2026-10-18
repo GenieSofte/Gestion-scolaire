@@ -3,6 +3,7 @@ using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Interfaces;
+using GenieSoft.Domain.Regles;
 using MediatR;
 
 namespace GenieSoft.Application.Notes.Commands.ModifierNote;
@@ -40,6 +41,8 @@ public sealed class ModifierNoteHandler : IRequestHandler<ModifierNoteCommand, U
             throw new RessourceReferenceeIntrouvableException("évaluation");
         if (evaluation.Statut == StatutEvaluation.Validee)
             throw new DomainException("Impossible de modifier une note d'une évaluation déjà validée.");
+
+        ReglesNote.Valider(request.NouvelleValeur, request.Absent, evaluation.NoteMaximale).LeverSiInvalide();
 
         var maintenant = _horloge.Maintenant;
         var ancienneValeur = note.Valeur;

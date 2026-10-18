@@ -119,9 +119,9 @@ public class ElevesListeViewModelReactivationTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.EleveChangerStatut]);
             var repoEleves = new FakeEleveRepository();
-            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepository(), new FakeInscriptionRepository());
+            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepository(), new FakeInscriptionRepository(), new FauxServiceFicheEleve());
             var ligne = vm.Lignes.Single();
 
             await vm.ReactiverCommand.ExecuteAsync(ligne);
@@ -139,15 +139,20 @@ public class ElevesListeViewModelReactivationTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.EleveChangerStatut]);
             var repoEleves = new FakeEleveRepository();
-            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepositorySansActif(), new FakeInscriptionRepository());
+            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepositorySansActif(), new FakeInscriptionRepository(), new FauxServiceFicheEleve());
             var ligne = vm.Lignes.Single();
 
             await vm.ReactiverCommand.ExecuteAsync(ligne);
 
             Assert.False(repoEleves.ChangerStatutAppele);
-            Assert.NotNull(vm.ErreurChargement);
+            // RAPPORT.md §106 : l'échec a son propre message et ne remplace PLUS toute la liste par « Impossible de charger les élèves ».
+            Assert.Equal(
+                "Oumarou Sani n'a pas pu être réactivé : aucun statut actif n'est configuré. Ajoutez-en un dans Paramètres > Académique > Statuts des élèves.",
+                vm.MessageEchec);
+            Assert.Null(vm.ErreurChargement);
+            Assert.True(vm.EstPret);
             Assert.False(ligne.EstEnCoursDeReactivation);
         }
         finally { SessionUtilisateur.Fermer(); }
@@ -161,9 +166,9 @@ public class ElevesListeViewModelReactivationTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.EleveChangerStatut]);
             var repoEleves = new FakeEleveRepository();
-            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepositoryCodePersonnalise(), new FakeInscriptionRepository());
+            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepositoryCodePersonnalise(), new FakeInscriptionRepository(), new FauxServiceFicheEleve());
             var ligne = vm.Lignes.Single();
 
             await vm.ReactiverCommand.ExecuteAsync(ligne);
@@ -188,29 +193,28 @@ public class ElevesListeViewModelReactivationTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.EleveChangerStatut]);
             var repoEleves = new FakeEleveRepository
             {
                 Eleves = [new EleveApiDto(Guid.NewGuid(), "M-0003", "Fatima", "Souley", Guid.NewGuid(), true)],
             };
-            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepositoryCodePersonnalise(), new FakeInscriptionRepository());
+            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepositoryCodePersonnalise(), new FakeInscriptionRepository(), new FauxServiceFicheEleve());
             var ligne = vm.Lignes.Single();
 
-            // ArchiverAsync attend que la modale de confirmation se ferme
-            // (ServiceModal.ConfirmerAsync) : ne pas l'attendre tout de
-            // suite, sous peine de bloquer indéfiniment avant même que la
-            // modale n'ait pu s'ouvrir.
+            // ArchiverAsync attend que la modale (avec motif, RAPPORT.md §106) se ferme : ne pas l'attendre tout de suite, sous peine de bloquer
+            // indéfiniment avant même que la modale n'ait pu s'ouvrir. Un seul statut inactif (« Suspendu ») : le motif est présélectionné.
             var tache = vm.ArchiverCommand.ExecuteAsync(ligne);
-            var confirmation = Assert.IsType<GenieSoft.Client.ViewModels.Modals.ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
-            await confirmation.ConfirmerCommand.ExecuteAsync(null);
+            var modale = Assert.IsType<GenieSoft.Client.ViewModels.Modals.ArchiverEleveViewModel>(ServiceModal.Instance.ModalActif);
+            await modale.ConfirmerCommand.ExecuteAsync(null);
             await tache;
 
             Assert.True(repoEleves.ChangerStatutAppele);
             Assert.Equal(FakeStatutEleveRepositoryCodePersonnalise.IdSuspendu, repoEleves.DernierStatutDemande);
+            Assert.Equal("Le dossier de Fatima Souley a été archivé (motif : Suspendu). Il peut être réactivé à tout moment.", vm.MessageConfirmation);
         }
         finally
         {
-            if (ServiceModal.Instance.ModalActif is GenieSoft.Client.ViewModels.Modals.ConfirmationViewModel modalRestante)
+            if (ServiceModal.Instance.ModalActif is GenieSoft.Client.ViewModels.Modals.ArchiverEleveViewModel modalRestante)
                 modalRestante.AnnulerCommand.Execute(null);
             SessionUtilisateur.Fermer();
         }
@@ -222,20 +226,23 @@ public class ElevesListeViewModelReactivationTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.EleveChangerStatut]);
             var repoEleves = new FakeEleveRepository
             {
                 Eleves = [new EleveApiDto(Guid.NewGuid(), "M-0003", "Fatima", "Souley", Guid.NewGuid(), true)],
             };
-            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepositoryAucunInactif(), new FakeInscriptionRepository());
+            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepositoryAucunInactif(), new FakeInscriptionRepository(), new FauxServiceFicheEleve());
             var ligne = vm.Lignes.Single();
 
-            _ = vm.ArchiverCommand.ExecuteAsync(ligne); // la modale reste ouverte sur un échec : ne jamais attendre cette tâche ici.
-            var confirmation = Assert.IsType<GenieSoft.Client.ViewModels.Modals.ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
-            await confirmation.ConfirmerCommand.ExecuteAsync(null);
+            // Sans motif possible, la modale ne s'ouvre même pas : l'échec est annoncé directement, avec ce qu'il faut faire.
+            await vm.ArchiverCommand.ExecuteAsync(ligne);
 
+            Assert.Null(ServiceModal.Instance.ModalActif);
             Assert.False(repoEleves.ChangerStatutAppele);
-            Assert.Equal("Aucun statut inactif n'est configuré pour cet établissement — impossible d'archiver.", confirmation.MessageErreur);
+            Assert.Equal(
+                "Fatima Souley n'a pas pu être archivé : aucun statut inactif n'est configuré. Ajoutez-en un dans Paramètres > Académique > Statuts des élèves.",
+                vm.MessageEchec);
+            Assert.True(vm.EstPret);
         }
         finally
         {
@@ -270,9 +277,9 @@ public class ElevesListeViewModelReactivationTests
 
             var vue = new ElevesListeView();
 
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.EleveChangerStatut]);
             var repoEleves = new FakeEleveRepository();
-            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepository(), new FakeInscriptionRepository());
+            var vm = new ElevesListeViewModel(repoEleves, new FakeStatutEleveRepository(), new FakeInscriptionRepository(), new FauxServiceFicheEleve());
             Assert.Single(vm.ElevesArchivesRecemment);
 
             vue.DataContext = vm;

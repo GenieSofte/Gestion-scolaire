@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GenieSoft.Client.ViewModels.Eleves"
+             xmlns:controls="using:GenieSoft.Client.Controls"
+             x:Class="GenieSoft.Client.Views.Eleves.SectionEtatView"
+             x:DataType="vm:ISectionFiche">
+  <!-- État d'une section de la Fiche Élève (RAPPORT.md §106) : chargement, vide, erreur avec « Réessayer ». Le contenu de la section se place SOUS cette vue et n'est visible
+       que si la section a des données (ADonnees). Un échec ne montre JAMAIS de texte technique : seulement le message propre à la section. -->
+  <StackPanel IsVisible="{Binding !ADonnees}">
+    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" IsVisible="{Binding EstChargement}">
+      <controls:Spinner />
+      <TextBlock Classes="small" Text="Chargement…" VerticalAlignment="Center" />
+    </StackPanel>
+
+    <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding MessageVide}" IsVisible="{Binding EstVide}" />
+
+    <StackPanel Spacing="{DynamicResource Space3}" IsVisible="{Binding AErreur}">
+      <controls:Banner Classes="danger" Icon="{DynamicResource IconAlertCircle}" Text="{Binding MessageErreur}" />
+      <Button Classes="secondary sm" HorizontalAlignment="Left" Content="Réessayer" Command="{Binding ReessayerCommand}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

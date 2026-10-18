@@ -47,16 +47,4 @@ public static class CodesPermission
     // Tenus, par défaut, par le seul rôle Administrateur ; le service local ne les contrôlait pas, le serveur seul les aurait refusés.
     public const string JournalAuditConsulter = "journal_audit.consulter";
     public const string AppareilConsulter = "appareil.consulter";
-
-    // Masquage d'écrans sensibles par rôle (2026-10-17, sous-projet 1) : mêmes codes que les permissions "Consulter" déjà seedées côté serveur (PermissionConfiguration.cs), jamais
-    // vérifiées jusqu'ici côté client. Pilotent la visibilité du menu ET des ViewModels.
-    public const string EtablissementConsulter = "etablissement.consulter";
-    public const string UtilisateurConsulter = "utilisateur.consulter";
-    public const string AnneeScolaireConsulter = "annee_scolaire.consulter";
-    public const string PeriodeNotationConsulter = "periode_notation.consulter";
-    public const string TypeFraisConsulter = "type_frais.consulter";
-    public const string PeriodeFraisConsulter = "periode_frais.consulter";
-    public const string GrilleTarifaireConsulter = "grille_tarifaire.consulter";
-    public const string PaiementConsulter = "paiement.consulter";
-    public const string DepenseConsulter = "depense.consulter";
 }

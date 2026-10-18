@@ -34,7 +34,8 @@ public sealed class CreerEleveHandler : IRequestHandler<CreerEleveCommand, Guid>
             request.Sexe,
             request.LieuNaissance,
             request.EtablissementPrecedent,
-            request.PhotoNomFichier);
+            request.PhotoNomFichier,
+            request.Adresse);
 
         _eleves.Ajouter(eleve);
         await _uow.EnregistrerAsync(ct);

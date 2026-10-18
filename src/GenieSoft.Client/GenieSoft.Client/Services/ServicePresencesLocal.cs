@@ -49,6 +49,8 @@ public sealed class ServicePresencesLocal : IPresenceRepository
 
     public async Task JustifierAsync(Guid id, JustifierPresenceApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.PresenceJustifier, GardeDroits.MessageRefus("justifier une absence"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalPresenceRepository(contexte);
         var presence = await repository.ObtenirParIdAsync(id, ConfigurationClient.Actuelle.EtablissementId, ct)

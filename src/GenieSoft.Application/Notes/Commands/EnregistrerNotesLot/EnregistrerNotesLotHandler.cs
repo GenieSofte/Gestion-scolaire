@@ -2,6 +2,7 @@ using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Interfaces;
+using GenieSoft.Domain.Regles;
 using MediatR;
 
 namespace GenieSoft.Application.Notes.Commands.EnregistrerNotesLot;
@@ -39,11 +40,17 @@ public sealed class EnregistrerNotesLotHandler : IRequestHandler<EnregistrerNote
 
         var evaluationsValidees = evaluationsParId.Values.Where(e => e.Statut == StatutEvaluation.Validee).ToList();
         if (evaluationsValidees.Count > 0)
-            throw new ErreurValidationException(new[]
-            {
-                "Impossible d'enregistrer des notes pour une évaluation déjà validée (" +
-                string.Join(", ", evaluationsValidees.Select(e => e.Nom)) + ")."
-            });
+            throw new ErreurValidationException(evaluationsValidees.Select(e => ReglesNote.MessageEvaluationVerrouillee(e.Nom)).ToList());
+
+        // Mêmes règles que la saisie et que la voie locale (RAPPORT.md §109, lot 1D) : note entre 0 et le BARÈME de son évaluation, jamais « absent » avec une valeur.
+        var erreurs = request.Notes
+            .Select(n => ReglesNote.Valider(n.Valeur, n.Absent, evaluationsParId[n.EvaluationId].NoteMaximale).Erreur(ReglesNote.ChampValeur))
+            .Where(e => e is not null)
+            .Select(e => e!)
+            .Distinct()
+            .ToList();
+        if (erreurs.Count > 0)
+            throw new ErreurValidationException(erreurs);
 
         var idsEleves = request.Notes.Select(n => n.EleveId).Distinct().ToHashSet();
         var elevesExistants = (await _eleves.ObtenirTousAsync(request.EtablissementId, ct))
@@ -60,19 +67,31 @@ public sealed class EnregistrerNotesLotHandler : IRequestHandler<EnregistrerNote
 
         foreach (var item in request.Notes)
         {
-            if (notesExistantes.TryGetValue((item.EvaluationId, item.EleveId), out var note))
+            var existe = notesExistantes.TryGetValue((item.EvaluationId, item.EleveId), out var note);
+
+            // Rien n'est écrit, ni dans la note ni dans le journal, quand rien ne change : une cellule restée vide ne crée plus de ligne et une valeur inchangée n'est plus
+            // re-datée (donc plus re-poussée à la synchronisation) ni consignée comme « modification » (RAPPORT.md §109, C1).
+            var action = ReglesNote.ActionJournal(existe, note?.Valeur, note?.Absent ?? false, item.Valeur, item.Absent);
+            if (action is null)
+                continue;
+
+            if (existe)
             {
-                var ancienneValeur = note.Valeur;
+                var ancienneValeur = note!.Valeur;
                 note.Modifier(item.Valeur, item.Absent, request.EnregistrePar, maintenant);
 
                 _journalAuditNotes.Ajouter(new JournalAuditNotes(
-                    request.EtablissementId, note.Id, "modification", request.EnregistrePar, maintenant,
+                    request.EtablissementId, note.Id, action, request.EnregistrePar, maintenant,
                     ancienneValeur, item.Valeur, "Saisie en lot"));
             }
             else
             {
                 var nouvelleNote = new Note(request.EtablissementId, item.EvaluationId, item.EleveId, item.Valeur, item.Absent, request.EnregistrePar);
                 _notes.Ajouter(nouvelleNote);
+
+                _journalAuditNotes.Ajouter(new JournalAuditNotes(
+                    request.EtablissementId, nouvelleNote.Id, action, request.EnregistrePar, maintenant,
+                    null, item.Valeur, "Saisie en lot"));
             }
         }
 

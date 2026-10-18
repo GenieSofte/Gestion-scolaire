@@ -12,4 +12,5 @@ public sealed record CreerEleveCommand(
     string? Sexe,
     string? LieuNaissance = null,
     string? EtablissementPrecedent = null,
-    string? PhotoNomFichier = null) : IRequest<Guid>;
+    string? PhotoNomFichier = null,
+    string? Adresse = null) : IRequest<Guid>;

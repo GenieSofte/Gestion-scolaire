@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Enseignants;
+using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
@@ -65,6 +66,17 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
 
     [ObservableProperty]
     public partial bool EstChargementMatieres { get; set; } = true;
+
+    /// <summary>Vrai seulement si la liste des matières a bien été lue. Sinon (lecture en cours ou en échec), l'enregistrement n'envoie AUCUNE liste de matières : les matières actuelles de
+    /// l'enseignant restent inchangées. Avant, une liste vide était envoyée et effaçait toutes ses matières (RAPPORT.md §108, défaut découvert à l'audit).</summary>
+    private bool _matieresChargees;
+
+    /// <summary>Message quand la liste des matières n'a pas pu être lue (le reste du formulaire reste utilisable).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AUnMessageMatieres))]
+    public partial string? MessageMatieres { get; set; }
+
+    public bool AUnMessageMatieres => MessageMatieres is not null;
 
     [ObservableProperty]
     public partial string Prenom { get; set; }
@@ -200,14 +212,12 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
             MatieresDisponibles.Clear();
             foreach (var matiere in matieres)
                 MatieresDisponibles.Add(new MatiereOption(matiere.Id, matiere.Nom) { EstCoche = _enseignant.MatiereIds.Contains(matiere.Id) });
+            _matieresChargees = true;
         }
-        catch (AppelApiEchoueException)
+        catch (Exception)
         {
-            // Facultatif : voir le commentaire ci-dessus.
-        }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
-        {
-            // Facultatif : voir le commentaire ci-dessus.
+            // Facultatif : le reste du formulaire reste utilisable, mais l'utilisateur est prévenu et les matières actuelles ne sont pas touchées à l'enregistrement.
+            MessageMatieres = "La liste des matières n'a pas pu être chargée : les matières enseignées actuelles de cet enseignant resteront inchangées.";
         }
         finally
         {
@@ -239,7 +249,8 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
             _ => null,
         };
         var email = string.IsNullOrWhiteSpace(Email) ? null : Email.Trim();
-        var matiereIds = MatieresDisponibles.Where(m => m.EstCoche).Select(m => m.Id).ToList();
+        // null = « ne pas toucher aux matières » (liste pas encore lue ou lecture en échec) ; une liste vide, elle, retire toutes les matières.
+        List<Guid>? matiereIds = _matieresChargees ? MatieresDisponibles.Where(m => m.EstCoche).Select(m => m.Id).ToList() : null;
         var nomComplet = $"{Prenom} {Nom}";
 
         EstEnCours = true;
@@ -258,13 +269,15 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
 
             Fermer(true);
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception ex) when (ex is DomainException or AppelApiEchoueException)
         {
+            // Ces deux exceptions portent un message écrit pour l'utilisateur (droit refusé, enseignant introuvable, règle du domaine…).
             MessageErreur = $"Impossible de modifier {nomComplet} : {ex.Message}";
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception)
         {
-            MessageErreur = $"Impossible de modifier {nomComplet} : {TraducteurErreurs.VersMessageHumain(ex)}";
+            // Toute autre panne (base locale, réseau) : jamais son texte technique. Rien n'a été enregistré.
+            MessageErreur = $"La modification de {nomComplet} n'a pas abouti. Aucune modification n'a été enregistrée. Réessayez.";
         }
         finally
         {

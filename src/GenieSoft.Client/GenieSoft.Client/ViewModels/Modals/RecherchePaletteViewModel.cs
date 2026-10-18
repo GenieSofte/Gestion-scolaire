@@ -215,7 +215,7 @@ public sealed partial class RecherchePaletteViewModel : ModalViewModelBase<strin
     {
         ContexteFicheEleve.Prochain = new EleveLigne(
             dto.Id, dto.Prenom, dto.Nom, dto.NumeroMatricule, dto.Actif,
-            dto.DateNaissance ?? default, dto.Sexe, dto.LieuNaissance, dto.EtablissementPrecedent, dto.PhotoNomFichier);
+            dto.DateNaissance ?? default, dto.Sexe, dto.LieuNaissance, dto.EtablissementPrecedent, dto.PhotoNomFichier, dto.Adresse);
         Fermer("eleves-fiche");
     }
 

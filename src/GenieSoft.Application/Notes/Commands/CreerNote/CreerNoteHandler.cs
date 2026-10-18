@@ -3,6 +3,7 @@ using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Exceptions;
 using GenieSoft.Domain.Interfaces;
+using GenieSoft.Domain.Regles;
 using MediatR;
 
 namespace GenieSoft.Application.Notes.Commands.CreerNote;
@@ -29,6 +30,8 @@ public sealed class CreerNoteHandler : IRequestHandler<CreerNoteCommand, Guid>
             throw new RessourceReferenceeIntrouvableException("évaluation");
         if (evaluation.Statut == StatutEvaluation.Validee)
             throw new DomainException("Impossible d'ajouter une note à une évaluation déjà validée.");
+
+        ReglesNote.Valider(request.Valeur, request.Absent, evaluation.NoteMaximale).LeverSiInvalide();
 
         var eleve = await _eleves.ObtenirParIdAsync(request.EleveId, request.EtablissementId, ct);
         if (eleve is null)

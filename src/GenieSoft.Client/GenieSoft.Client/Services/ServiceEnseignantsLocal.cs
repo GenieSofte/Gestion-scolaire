@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
 using GenieSoft.Client.Data;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Exceptions;
 
@@ -50,11 +51,20 @@ public sealed class ServiceEnseignantsLocal : IEnseignantRepository
 
     public async Task ModifierEnseignantAsync(Guid enseignantId, ModifierEnseignantApiRequest requete, CancellationToken ct)
     {
+        // RAPPORT.md §108 : ce garde manquait — tout utilisateur connecté pouvait modifier un enseignant, seul le serveur refusait, à la synchronisation.
+        GardeDroits.Exiger(CodesPermission.EnseignantModifier, GardeDroits.MessageRefus("modifier un enseignant"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalEnseignantRepository(contexte);
         var repositoryMatieres = new LocalEnseignantMatiereRepository(contexte);
         var enseignant = await repository.ObtenirParIdAsync(enseignantId, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Enseignant introuvable.");
+
+        var existantes = requete.MatiereIds is null
+            ? []
+            : await repositoryMatieres.ObtenirParEnseignantAsync(enseignantId, ConfigurationClient.Actuelle.EtablissementId, ct);
+        var champsModifies = ChampsModifies(enseignant, requete, existantes);
+        var nomAvant = $"{enseignant.Prenom} {enseignant.Nom}";
 
         enseignant.Modifier(
             requete.Prenom, requete.Nom, requete.StatutEnseignantId, requete.Sexe,
@@ -62,7 +72,6 @@ public sealed class ServiceEnseignantsLocal : IEnseignantRepository
 
         if (requete.MatiereIds is { } nouveauxIds)
         {
-            var existantes = await repositoryMatieres.ObtenirParEnseignantAsync(enseignantId, ConfigurationClient.Actuelle.EtablissementId, ct);
             foreach (var existante in existantes.Where(e => !nouveauxIds.Contains(e.MatiereId)))
                 repositoryMatieres.Supprimer(existante);
 
@@ -71,18 +80,61 @@ public sealed class ServiceEnseignantsLocal : IEnseignantRepository
                 repositoryMatieres.Ajouter(new EnseignantMatiere(ConfigurationClient.Actuelle.EtablissementId, enseignantId, id));
         }
 
+        // Seuls les NOMS des champs modifiés sont consignés, jamais leurs valeurs (téléphone, email : données personnelles). L'enseignant est désigné par son nom d'AVANT la modification.
+        if (champsModifies.Count > 0)
+        {
+            JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(Enseignant), enseignantId,
+                $"Enseignant={nomAvant};Champs={string.Join(", ", champsModifies)}", module: ModulesAudit.Enseignant);
+        }
+
         await contexte.SaveChangesAsync(ct);
     }
 
     public async Task ChangerStatutActifEnseignantAsync(Guid enseignantId, bool actif, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.EnseignantDesactiver,
+            GardeDroits.MessageRefus(actif ? "réactiver un enseignant" : "archiver un enseignant"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalEnseignantRepository(contexte);
         var enseignant = await repository.ObtenirParIdAsync(enseignantId, ConfigurationClient.Actuelle.EtablissementId, ct)
             ?? throw new DomainException("Enseignant introuvable.");
 
+        if (enseignant.Actif == actif)
+        {
+            // Déjà dans l'état demandé (autre poste synchronisé entre-temps) : rien à écrire, rien à consigner.
+            return;
+        }
+
         if (actif) enseignant.Activer(DateTime.UtcNow);
         else enseignant.Desactiver(DateTime.UtcNow);
+
+        JournalAuditDecisions.Ajouter(contexte, actif ? ActionsAudit.Restauration : ActionsAudit.Archivage, nameof(Enseignant), enseignantId,
+            $"Enseignant={enseignant.Prenom} {enseignant.Nom};Statut={(actif ? "Actif" : "Archivé")}",
+            $"Statut={(actif ? "Archivé" : "Actif")}", ModulesAudit.Enseignant);
         await contexte.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Noms lisibles des champs que la requête va réellement changer (comparaison avant l'écriture).</summary>
+    private static List<string> ChampsModifies(Enseignant enseignant, ModifierEnseignantApiRequest requete, IReadOnlyList<EnseignantMatiere> matieresExistantes)
+    {
+        static string? Vide(string? texte) => string.IsNullOrWhiteSpace(texte) ? null : texte.Trim();
+
+        var champs = new List<string>();
+        if (enseignant.Prenom != requete.Prenom) champs.Add("Prénom");
+        if (enseignant.Nom != requete.Nom) champs.Add("Nom");
+        if (enseignant.StatutEnseignantId != requete.StatutEnseignantId) champs.Add("Statut");
+        if (Vide(enseignant.Sexe) != Vide(requete.Sexe)) champs.Add("Sexe");
+        if (Vide(enseignant.Telephone) != Vide(requete.Telephone)) champs.Add("Téléphone");
+        if (Vide(enseignant.Qualification) != Vide(requete.Qualification)) champs.Add("Qualification");
+        if (Vide(enseignant.Specialite) != Vide(requete.Specialite)) champs.Add("Spécialité");
+        if (Vide(enseignant.Email) != Vide(requete.Email)) champs.Add("Email");
+        if (requete.MatiereIds is { } nouvelles
+            && !nouvelles.Distinct().ToHashSet().SetEquals(matieresExistantes.Select(m => m.MatiereId)))
+        {
+            champs.Add("Matières enseignées");
+        }
+
+        return champs;
     }
 }

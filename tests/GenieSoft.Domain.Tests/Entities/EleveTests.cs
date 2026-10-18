@@ -192,7 +192,7 @@ public class EleveModifierTests
 
         eleve.Modifier(
             "Aminata", "Souleymane", new DateTime(2012, 4, 1, 0, 0, 0, DateTimeKind.Utc), "F",
-            "Niamey", "École primaire de Lamordé", "a1b2c3.jpg", maintenant);
+            "Niamey", "École primaire de Lamordé", "a1b2c3.jpg", "Quartier Boukoki, Niamey", maintenant);
 
         Assert.Equal("Aminata", eleve.Prenom);
         Assert.Equal("Souleymane", eleve.Nom);
@@ -200,6 +200,7 @@ public class EleveModifierTests
         Assert.Equal("Niamey", eleve.LieuNaissance);
         Assert.Equal("École primaire de Lamordé", eleve.EtablissementPrecedent);
         Assert.Equal("a1b2c3.jpg", eleve.PhotoNomFichier);
+        Assert.Equal("Quartier Boukoki, Niamey", eleve.Adresse);
         Assert.Equal(maintenant, eleve.DateModification);
     }
 
@@ -208,7 +209,7 @@ public class EleveModifierTests
     {
         var eleve = CreerEleve();
 
-        eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, null, null, null, DateTime.UtcNow);
+        eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, null, null, null, null, DateTime.UtcNow);
 
         Assert.Null(eleve.LieuNaissance);
         Assert.Null(eleve.EtablissementPrecedent);
@@ -219,8 +220,8 @@ public class EleveModifierTests
     public void Modifier_refuse_un_prenom_ou_nom_vide()
     {
         var eleve = CreerEleve();
-        Assert.Throws<DomainException>(() => eleve.Modifier("", "Souley", eleve.DateNaissance, null, null, null, null, DateTime.UtcNow));
-        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "", eleve.DateNaissance, null, null, null, null, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => eleve.Modifier("", "Souley", eleve.DateNaissance, null, null, null, null, null, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "", eleve.DateNaissance, null, null, null, null, null, DateTime.UtcNow));
     }
 
     [Fact]
@@ -228,35 +229,85 @@ public class EleveModifierTests
     {
         var eleve = CreerEleve();
         var tropLong = new string('A', 101);
-        Assert.Throws<DomainException>(() => eleve.Modifier(tropLong, "Souley", eleve.DateNaissance, null, null, null, null, DateTime.UtcNow));
-        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", tropLong, eleve.DateNaissance, null, null, null, null, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => eleve.Modifier(tropLong, "Souley", eleve.DateNaissance, null, null, null, null, null, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", tropLong, eleve.DateNaissance, null, null, null, null, null, DateTime.UtcNow));
     }
 
     [Fact]
     public void Modifier_refuse_un_sexe_de_plus_de_10_caracteres()
     {
         var eleve = CreerEleve();
-        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, new string('A', 11), null, null, null, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, new string('A', 11), null, null, null, null, DateTime.UtcNow));
     }
 
     [Fact]
     public void Modifier_refuse_un_lieu_de_naissance_de_plus_de_100_caracteres()
     {
         var eleve = CreerEleve();
-        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, new string('A', 101), null, null, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, new string('A', 101), null, null, null, DateTime.UtcNow));
     }
 
     [Fact]
     public void Modifier_refuse_un_etablissement_precedent_de_plus_de_150_caracteres()
     {
         var eleve = CreerEleve();
-        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, null, new string('A', 151), null, DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, null, new string('A', 151), null, null, DateTime.UtcNow));
     }
 
     [Fact]
     public void Modifier_refuse_un_nom_de_fichier_photo_de_plus_de_260_caracteres()
     {
         var eleve = CreerEleve();
-        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, null, null, new string('A', 261), DateTime.UtcNow));
+        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, null, null, new string('A', 261), null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Constructeur_conserve_l_adresse_et_la_laisse_vide_par_defaut()
+    {
+        var etablissementId = Guid.NewGuid();
+        var statutId = Guid.NewGuid();
+        var dateNaissance = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+
+        var sansAdresse = new Eleve(etablissementId, "MAT-001", "Fatima", "Souley", dateNaissance, statutId);
+        var avecAdresse = new Eleve(etablissementId, "MAT-002", "Fatima", "Souley", dateNaissance, statutId, adresse: "Quartier Boukoki, Niamey");
+
+        Assert.Null(sansAdresse.Adresse);
+        Assert.Equal("Quartier Boukoki, Niamey", avecAdresse.Adresse);
+    }
+
+    [Fact]
+    public void Constructeur_accepte_une_adresse_de_250_caracteres_et_refuse_251()
+    {
+        var etablissementId = Guid.NewGuid();
+        var statutId = Guid.NewGuid();
+        var dateNaissance = new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+
+        var limite = new Eleve(etablissementId, "MAT-001", "Fatima", "Souley", dateNaissance, statutId, adresse: new string('A', 250));
+
+        Assert.Equal(250, limite.Adresse!.Length);
+        Assert.Throws<DomainException>(() => new Eleve(etablissementId, "MAT-002", "Fatima", "Souley", dateNaissance, statutId, adresse: new string('A', 251)));
+    }
+
+    [Fact]
+    public void Modifier_remplace_puis_efface_l_adresse()
+    {
+        var eleve = CreerEleve();
+
+        eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, null, null, null, "Quartier Boukoki, Niamey", DateTime.UtcNow);
+        Assert.Equal("Quartier Boukoki, Niamey", eleve.Adresse);
+
+        eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, null, null, null, null, DateTime.UtcNow);
+        Assert.Null(eleve.Adresse);
+    }
+
+    [Fact]
+    public void Modifier_refuse_une_adresse_de_plus_de_250_caracteres_sans_rien_changer()
+    {
+        var eleve = CreerEleve();
+        eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, null, null, null, "Quartier Boukoki, Niamey", DateTime.UtcNow);
+
+        Assert.Throws<DomainException>(() => eleve.Modifier("Fatima", "Souley", eleve.DateNaissance, null, null, null, null, new string('A', 251), DateTime.UtcNow));
+
+        Assert.Equal("Quartier Boukoki, Niamey", eleve.Adresse);
     }
 }

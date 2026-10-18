@@ -108,4 +108,97 @@ public class EnregistrerNotesLotHandlerTests
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() =>
             handler.Handle(new EnregistrerNotesLotCommand(etablissementId, items, Guid.NewGuid()), CancellationToken.None));
     }
+
+    private static (EnregistrerNotesLotHandler Handler, Mock<INoteRepository> Notes, Mock<IJournalAuditNotesRepository> Journal, Mock<IUnitOfWork> Uow)
+        CreerHandler(Guid etablissementId, Evaluation evaluation, IReadOnlyList<Eleve> eleves, IReadOnlyList<Note> notesExistantes)
+    {
+        var evaluations = new Mock<IEvaluationRepository>();
+        evaluations.Setup(r => r.ObtenirToutesAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Evaluation> { evaluation });
+        var elevesRepo = new Mock<IEleveRepository>();
+        elevesRepo.Setup(r => r.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(eleves.ToList());
+        var notes = new Mock<INoteRepository>();
+        notes.Setup(r => r.ObtenirToutesAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(notesExistantes.ToList());
+        var journal = new Mock<IJournalAuditNotesRepository>();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(Maintenant);
+        var uow = new Mock<IUnitOfWork>();
+        return (new EnregistrerNotesLotHandler(notes.Object, evaluations.Object, elevesRepo.Object, journal.Object, horloge.Object, uow.Object), notes, journal, uow);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_une_note_superieure_au_bareme_de_l_evaluation()
+    {
+        var etablissementId = Guid.NewGuid();
+        var evaluation = CreerEvaluationBrouillon(etablissementId); // barème 20
+        var eleve = CreerEleve(etablissementId);
+        var (handler, notes, _, uow) = CreerHandler(etablissementId, evaluation, [eleve], []);
+
+        var ex = await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(
+            new EnregistrerNotesLotCommand(etablissementId, [new NoteLotItem(evaluation.Id, eleve.Id, 150m, false)], Guid.NewGuid()), CancellationToken.None));
+
+        Assert.Contains("La note doit être comprise entre 0 et 20.", ex.Erreurs);
+        notes.Verify(r => r.Ajouter(It.IsAny<Note>()), Times.Never);
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_un_eleve_absent_avec_une_valeur()
+    {
+        var etablissementId = Guid.NewGuid();
+        var evaluation = CreerEvaluationBrouillon(etablissementId);
+        var eleve = CreerEleve(etablissementId);
+        var (handler, _, _, uow) = CreerHandler(etablissementId, evaluation, [eleve], []);
+
+        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(
+            new EnregistrerNotesLotCommand(etablissementId, [new NoteLotItem(evaluation.Id, eleve.Id, 15m, true)], Guid.NewGuid()), CancellationToken.None));
+
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ne_cree_pas_de_ligne_pour_une_cellule_vide_et_ne_touche_pas_une_note_inchangee()
+    {
+        var etablissementId = Guid.NewGuid();
+        var evaluation = CreerEvaluationBrouillon(etablissementId);
+        var eleveVide = CreerEleve(etablissementId);
+        var eleveInchange = CreerEleve(etablissementId);
+        var noteInchangee = new Note(etablissementId, evaluation.Id, eleveInchange.Id, valeur: 12m, creePar: Guid.NewGuid());
+        var (handler, notes, journal, uow) = CreerHandler(etablissementId, evaluation, [eleveVide, eleveInchange], [noteInchangee]);
+
+        await handler.Handle(new EnregistrerNotesLotCommand(etablissementId,
+        [
+            new NoteLotItem(evaluation.Id, eleveVide.Id, null, false),      // cellule restée vide
+            new NoteLotItem(evaluation.Id, eleveInchange.Id, 12m, false),   // inchangée
+        ], Guid.NewGuid()), CancellationToken.None);
+
+        notes.Verify(r => r.Ajouter(It.IsAny<Note>()), Times.Never);
+        journal.Verify(j => j.Ajouter(It.IsAny<JournalAuditNotes>()), Times.Never);
+        Assert.Null(noteInchangee.DateModification);
+        uow.Verify(u => u.EnregistrerAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_consigne_la_creation_l_absence_et_le_retrait_avec_leur_action()
+    {
+        var etablissementId = Guid.NewGuid();
+        var evaluation = CreerEvaluationBrouillon(etablissementId);
+        var eleveNouveau = CreerEleve(etablissementId);
+        var eleveAbsent = CreerEleve(etablissementId);
+        var eleveRetire = CreerEleve(etablissementId);
+        var noteRetiree = new Note(etablissementId, evaluation.Id, eleveRetire.Id, valeur: 9m, creePar: Guid.NewGuid());
+        var (handler, notes, journal, _) = CreerHandler(etablissementId, evaluation, [eleveNouveau, eleveAbsent, eleveRetire], [noteRetiree]);
+
+        await handler.Handle(new EnregistrerNotesLotCommand(etablissementId,
+        [
+            new NoteLotItem(evaluation.Id, eleveNouveau.Id, 14m, false),
+            new NoteLotItem(evaluation.Id, eleveAbsent.Id, null, true),
+            new NoteLotItem(evaluation.Id, eleveRetire.Id, null, false),
+        ], Guid.NewGuid()), CancellationToken.None);
+
+        notes.Verify(r => r.Ajouter(It.IsAny<Note>()), Times.Exactly(2));
+        journal.Verify(j => j.Ajouter(It.Is<JournalAuditNotes>(e => e.Action == "creation" && e.NouvelleValeur == 14m)), Times.Once);
+        journal.Verify(j => j.Ajouter(It.Is<JournalAuditNotes>(e => e.Action == "absence")), Times.Once);
+        journal.Verify(j => j.Ajouter(It.Is<JournalAuditNotes>(e => e.Action == "retrait" && e.AncienneValeur == 9m && e.NouvelleValeur == null)), Times.Once);
+        Assert.Null(noteRetiree.Valeur);
+    }
 }

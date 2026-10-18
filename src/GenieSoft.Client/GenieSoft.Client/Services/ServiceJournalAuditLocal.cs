@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using GenieSoft.Client.Configuration;
@@ -136,16 +137,23 @@ public sealed class ServiceJournalAuditLocal : IJournalAuditRepository
             : utilisateurs.Where(u => TexteNormalise.Cle(u.NomComplet).Contains(cleTerme, StringComparison.Ordinal)).Select(u => u.Id).ToList();
 
         // « % » et « _ » sont des jokers du LIKE : un terme qui les contient doit être cherché littéralement.
-        var motif = "%" + terme.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+        var motif = MotifLike(terme);
+
+        // Les gestionnaires du serveur enregistrent du JSON dont les accents sont ÉCHAPPÉS (« Réunion » est stocké « Réunion ») : le même terme est donc cherché
+        // sous cette forme, sans quoi un mot que l'écran montre accentué ne serait pas retrouvé.
+        var termeJson = JsonEncodedText.Encode(terme).ToString();
+        var motifJson = termeJson == terme ? motif : MotifLike(termeJson);
 
         return requete.Where(j =>
             actions.Contains(j.Action)
             || (j.Module != null && modules.Contains(j.Module))
             || (j.TypeEntite != null && entites.Contains(j.TypeEntite))
             || auteurs.Contains(j.UtilisateurId)
-            || (j.NouvellesValeurs != null && EF.Functions.Like(j.NouvellesValeurs, motif, "\\"))
-            || (j.AnciennesValeurs != null && EF.Functions.Like(j.AnciennesValeurs, motif, "\\")));
+            || (j.NouvellesValeurs != null && (EF.Functions.Like(j.NouvellesValeurs, motif, "\\") || EF.Functions.Like(j.NouvellesValeurs, motifJson, "\\")))
+            || (j.AnciennesValeurs != null && (EF.Functions.Like(j.AnciennesValeurs, motif, "\\") || EF.Functions.Like(j.AnciennesValeurs, motifJson, "\\"))));
     }
+
+    private static string MotifLike(string terme) => "%" + terme.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
 
     private static JournalAuditEntreeApiDto Projeter(JournalAudit e, IReadOnlyDictionary<Guid, string> nomsParId) =>
         new(e.Id, e.Horodatage, nomsParId.GetValueOrDefault(e.UtilisateurId, AuteurInconnu), e.Action, e.Module, e.TypeEntite,

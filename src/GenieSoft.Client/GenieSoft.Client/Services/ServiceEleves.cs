@@ -15,12 +15,14 @@ namespace GenieSoft.Client.Services;
 public sealed record EleveApiDto(
     Guid Id, string NumeroMatricule, string Prenom, string Nom, Guid StatutEleveId, bool Actif,
     string? Sexe = null, DateTime? DateNaissance = null,
-    string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null);
+    string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null,
+    string? Adresse = null);
 
 /// <summary>Corps de la requête POST /api/eleves (voir backend/README.md, section Élèves).</summary>
 public sealed record CreerEleveApiRequest(
     string NumeroMatricule, string Prenom, string Nom, DateTime DateNaissance, Guid StatutEleveId, string? Sexe,
-    string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null);
+    string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null,
+    string? Adresse = null);
 
 /// <summary>Corps de la requête POST /api/eleves/{id}/changer-statut.</summary>
 public sealed record ChangerStatutEleveApiRequest(Guid NouveauStatutId);
@@ -28,10 +30,11 @@ public sealed record ChangerStatutEleveApiRequest(Guid NouveauStatutId);
 /// <summary>Corps de la requête PUT /api/eleves/{id}. LieuNaissance/
 /// EtablissementPrecedent/PhotoNomFichier ajoutés le 2026-10-02 (RAPPORT.md
 /// §39.16) : capturés une seule fois à la création jusqu'alors, jamais
-/// corrigeables depuis la modale "Modifier l'élève".</summary>
+/// corrigeables depuis la modale "Modifier l'élève". Adresse ajoutée le 2026-10-15 (RAPPORT.md §106).</summary>
 public sealed record ModifierEleveApiRequest(
     string Prenom, string Nom, DateTime DateNaissance, string? Sexe,
-    string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null);
+    string? LieuNaissance = null, string? EtablissementPrecedent = null, string? PhotoNomFichier = null,
+    string? Adresse = null);
 
 /// <summary>Appelle les endpoints de gestion des élèves de l'Api GénieSoft.</summary>
 public sealed class ServiceEleves : ServiceApiBase, IEleveRepository

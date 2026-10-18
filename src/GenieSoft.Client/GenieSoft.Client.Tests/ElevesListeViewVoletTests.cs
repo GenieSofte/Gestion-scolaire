@@ -26,11 +26,15 @@ public class ElevesListeViewVoletTests
 {
     private sealed class FakeEleveRepository : IEleveRepository
     {
+        // Identifiants STABLES d'un appel à l'autre : un rechargement rend les mêmes élèves (dans de nouvelles instances), comme la vraie base.
+        private static readonly Guid IdAwa = Guid.NewGuid();
+        private static readonly Guid IdBoubacar = Guid.NewGuid();
+
         public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<EleveApiDto>>(
             [
-                new EleveApiDto(Guid.NewGuid(), "M-0001", "Awa", "Kader", Guid.NewGuid(), true),
-                new EleveApiDto(Guid.NewGuid(), "M-0002", "Boubacar", "Diallo", Guid.NewGuid(), true),
+                new EleveApiDto(IdAwa, "M-0001", "Awa", "Kader", Guid.NewGuid(), true),
+                new EleveApiDto(IdBoubacar, "M-0002", "Boubacar", "Diallo", Guid.NewGuid(), true),
             ]);
 
         public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct)
@@ -85,8 +89,8 @@ public class ElevesListeViewVoletTests
             ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
             var vue = new ElevesListeView();
 
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository());
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.EleveChangerStatut]);
+            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository(), new FauxServiceFicheEleve());
             vue.DataContext = vm;
 
             var fenetre = new Window { Width = 1200, Height = 700, Content = vue };
@@ -113,8 +117,8 @@ public class ElevesListeViewVoletTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository());
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.EleveChangerStatut]);
+            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository(), new FauxServiceFicheEleve());
             vm.LigneConsultee = vm.Lignes[0];
 
             string? cleDemandee = null;
@@ -138,8 +142,8 @@ public class ElevesListeViewVoletTests
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository());
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.EleveChangerStatut]);
+            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository(), new FauxServiceFicheEleve());
             vm.LigneConsultee = vm.Lignes[0];
 
             vm.FermerConsultationCommand.Execute(null);
@@ -150,23 +154,18 @@ public class ElevesListeViewVoletTests
     }
 
     /// <summary>
-    /// Fix de revue (Important) : ReactiverAsync se termine par
-    /// "await ChargerElevesAsync();" qui vide Lignes et le repeuple avec de
-    /// TOUT NOUVEAUX EleveLigne — orphelinant LigneConsultee si on ne la
-    /// réinitialise pas explicitement. Reproduit le scénario du volet ouvert
-    /// sur une ligne, puis "Réactiver" déclenché DEPUIS ce volet : le
-    /// rechargement qui s'ensuit doit fermer le volet de façon déterministe
-    /// (LigneConsultee == null), plutôt que de compter sur un éventuel
-    /// reset implicite de ListBox.SelectedItem par Avalonia.
+    /// Fix de revue (Important) : ReactiverAsync se termine par un rechargement qui vide Lignes et le repeuple avec de TOUT NOUVEAUX EleveLigne — la ligne consultée ne doit jamais rester
+    /// ORPHELINE (une ancienne instance qui n'est plus dans la liste). RAPPORT.md §106 : au lieu de refermer le volet, il est rouvert sur la NOUVELLE ligne du même élève, avec le message de succès
+    /// à côté ; l'utilisateur ne perd plus l'élève qu'il consultait.
     /// </summary>
     [Fact]
-    public async Task RechargerLaListeApresReactiverReinitialiseLigneConsultee()
+    public async Task RechargerLaListeApresReactiverRouvreLeVoletSurLaNouvelleLigneDuMemeEleve()
     {
         SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepositoryAvecActif(), new FakeInscriptionRepository());
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", [CodesPermission.EleveChangerStatut]);
+            var vm = new ElevesListeViewModel(new FakeEleveRepository(), new FakeStatutEleveRepositoryAvecActif(), new FakeInscriptionRepository(), new FauxServiceFicheEleve());
             var ligne = vm.Lignes[0];
             vm.LigneConsultee = ligne;
 
@@ -175,7 +174,11 @@ public class ElevesListeViewVoletTests
             // est la MÊME instance que celle-ci.
             await vm.ReactiverCommand.ExecuteAsync(ligne);
 
-            Assert.Null(vm.LigneConsultee);
+            Assert.NotNull(vm.LigneConsultee);
+            Assert.Equal(ligne.Id, vm.LigneConsultee!.Id);
+            Assert.NotSame(ligne, vm.LigneConsultee); // la ligne rechargée, jamais l'ancienne instance orpheline
+            Assert.Contains(vm.LigneConsultee, vm.Lignes);
+            Assert.StartsWith("Le dossier de ", vm.MessageConfirmation);
         }
         finally { SessionUtilisateur.Fermer(); }
     }

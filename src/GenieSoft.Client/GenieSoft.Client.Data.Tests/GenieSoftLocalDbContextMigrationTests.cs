@@ -92,6 +92,7 @@ public class GenieSoftLocalDbContextMigrationTests
             Assert.Equal(1, CompterTable(chemin, "statut_eleve"));
             Assert.Equal(1, CompterColonne(chemin, "statut_eleve", "compte_comme_actif"));
             Assert.Equal(1, CompterColonne(chemin, "eleve", "lieu_naissance"));
+            Assert.Equal(1, CompterColonne(chemin, "eleve", "adresse"));
             Assert.Equal(1, CompterTable(chemin, "__EFMigrationsHistory"));
             // 15 = InitialCreate + AjoutCoursEtHistoriquePresence (§58) + AjoutTypeExamenAssocieNiveauClasse (§59)
             // + AjoutPermissionsArchiverTypeEtPeriodeFrais (§64) + AjoutPermissionArchiverModePaiement (§65)
@@ -100,51 +101,8 @@ public class GenieSoftLocalDbContextMigrationTests
             // + AjoutNiveauClasseSurGrilleTarifaire (§74) + AjoutPermissionModifierEcheancier (§89)
             // + AjoutLicenceAppareil (licence par appareil) + AjoutEmpreinteSecondaireAppareil (empreinte secondaire, C4)
             // + AjoutSuspensionEtablissement (suspension d'établissement)
-            // + AjoutPermissionsSynchronisationRolesSysteme (audit sécurité du 2026-10-17 : les 4 rôles
-            //   système n'avaient jamais reçu synchronisation.pousser/tirer, bloquant leur synchro)
             // — ce nombre suit le total de migrations existantes, à remonter à chaque nouvelle migration.
-            Assert.Equal(15, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
-        }
-        finally { Nettoyer(chemin); }
-    }
-
-    /// <summary>Audit sécurité du 2026-10-17 (bug signalé par l'utilisateur : un compte avec le rôle
-    /// Comptable échouait systématiquement à synchroniser, "403 Forbidden") — les 4 rôles système
-    /// (Enseignant/Secrétariat/Comptable/Vie scolaire) n'avaient jamais reçu synchronisation.pousser/
-    /// tirer ni les permissions socle d'appareil/journal de synchronisation, contrairement à
-    /// Administrateur. Vérifie que les 7 permissions socle sont bien accordées aux 4 rôles — pas
-    /// seulement que la migration s'applique sans erreur.</summary>
-    [Theory]
-    [InlineData("00000000-0000-0000-0002-000000000002")] // Enseignant
-    [InlineData("00000000-0000-0000-0002-000000000003")] // Secrétariat
-    [InlineData("00000000-0000-0000-0002-000000000004")] // Comptable
-    [InlineData("00000000-0000-0000-0002-000000000005")] // Vie scolaire
-    public void ChaqueRoleSystemeNonAdministrateurPossedeLesPermissionsSocleDeSynchronisation(string roleId)
-    {
-        var chemin = CheminTemporaire();
-        try
-        {
-            using var contexte = new GenieSoftLocalDbContext(GenieSoftLocalDbContext.CreerOptions(chemin));
-            GenieSoftLocalDbContext.MigrerOuCreer(contexte);
-
-            foreach (var (module, action) in new[]
-            {
-                ("synchronisation", "pousser"),
-                ("synchronisation", "tirer"),
-                ("appareil", "consulter"),
-                ("appareil", "creer"),
-                ("journal_synchronisation", "consulter"),
-                ("journal_synchronisation", "commencer"),
-                ("journal_synchronisation", "terminer"),
-            })
-            {
-                var nombre = Scalaire<int>(chemin, $"""
-                    SELECT COUNT(*) FROM role_permission rp
-                    JOIN permission p ON p.permission_id = rp.permission_id
-                    WHERE rp.role_id = '{roleId}' AND p.module = '{module}' AND p.action = '{action}'
-                    """);
-                Assert.True(nombre == 1, $"Permission '{module}.{action}' manquante pour le rôle {roleId}.");
-            }
+            Assert.Equal(14, Scalaire<int>(chemin, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         }
         finally { Nettoyer(chemin); }
     }

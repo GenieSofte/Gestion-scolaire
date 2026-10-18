@@ -43,6 +43,23 @@ public class CreerEleveHandlerTests
     }
 
     [Fact]
+    public async Task Handle_transmet_l_adresse_a_l_eleve_cree()
+    {
+        var etablissementId = Guid.NewGuid();
+        var statutEleveId = Guid.NewGuid();
+        var (handler, eleves, _) = CreerHandler(etablissementId, statutEleveId);
+        Eleve? cree = null;
+        eleves.Setup(r => r.Ajouter(It.IsAny<Eleve>())).Callback<Eleve>(e => cree = e);
+
+        await handler.Handle(
+            new CreerEleveCommand(etablissementId, "MAT-001", "Fatima", "Souley", new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc), statutEleveId, "F",
+                Adresse: "Quartier Boukoki, Niamey"),
+            CancellationToken.None);
+
+        Assert.Equal("Quartier Boukoki, Niamey", cree!.Adresse);
+    }
+
+    [Fact]
     public async Task Handle_leve_RessourceReferenceeIntrouvableException_si_le_statut_eleve_est_introuvable()
     {
         var etablissementId = Guid.NewGuid();

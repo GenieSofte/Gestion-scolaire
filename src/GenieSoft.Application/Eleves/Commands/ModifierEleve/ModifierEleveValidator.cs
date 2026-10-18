@@ -1,4 +1,5 @@
 using FluentValidation;
+using GenieSoft.Domain.Entities;
 
 namespace GenieSoft.Application.Eleves.Commands.ModifierEleve;
 
@@ -14,5 +15,6 @@ public sealed class ModifierEleveValidator : AbstractValidator<ModifierEleveComm
         RuleFor(x => x.LieuNaissance).MaximumLength(100);
         RuleFor(x => x.EtablissementPrecedent).MaximumLength(150);
         RuleFor(x => x.PhotoNomFichier).MaximumLength(260);
+        RuleFor(x => x.Adresse).MaximumLength(Eleve.LongueurAdresseMax);
     }
 }

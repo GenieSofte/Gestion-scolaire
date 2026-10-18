@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
+using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
@@ -20,8 +22,13 @@ namespace GenieSoft.Client.ViewModels.Modals;
 /// n'a aucune contrepartie côté Api (TypeEvaluationDto ne porte pas de
 /// coefficient par défaut) : reproduit ici comme simple convenance de
 /// préremplissage client, modifiable, exactement comme la maquette d'origine.
+///
+/// RAPPORT.md §110 (lot 1B, D1) : tous les champs sont désormais contrôlés par les MÊMES règles du Domaine que le serveur et la voie locale
+/// (<see cref="ReglesEvaluation"/> : nom, barème, coefficient, date comprise dans la période), chacun avec son message sous le champ ; une erreur du
+/// Domaine ou de l'Api s'affiche avec son message, une autre panne avec un message générique — jamais de texte technique. Le résultat est l'IDENTIFIANT de
+/// l'évaluation créée (null si annulé), pour que l'écran la sélectionne aussitôt.
 /// </summary>
-public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<bool>
+public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<Guid?>
 {
     private static readonly Dictionary<string, decimal> CoefficientsParDefaut = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -38,8 +45,15 @@ public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<boo
     private readonly Guid _matiereId;
     private readonly Guid _enseignantId;
     private readonly IEvaluationRepository _serviceEvaluations;
+    private readonly DateTime? _debutPeriode;
+    private readonly DateTime? _finPeriode;
 
     public IReadOnlyList<TypeEvaluationApiDto> TypesDisponibles { get; }
+
+    /// <summary>« Période : du 01/09/2026 au 15/12/2026 » (la date de l'évaluation doit y tenir), ou null si les bornes sont inconnues.</summary>
+    public string? RappelPeriode { get; }
+
+    public bool ARappelPeriode => RappelPeriode is not null;
 
     [ObservableProperty]
     public partial TypeEvaluationApiDto? TypeSelectionne { get; set; }
@@ -57,10 +71,16 @@ public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<boo
     public partial decimal? NoteMaximale { get; set; } = 20m;
 
     [ObservableProperty]
+    public partial string? NoteMaximaleErreur { get; set; }
+
+    [ObservableProperty]
     public partial decimal? Coefficient { get; set; } = 1m;
 
     [ObservableProperty]
-    public partial DateTimeOffset? DateEvaluation { get; set; } = DateTimeOffset.Now;
+    public partial string? CoefficientErreur { get; set; }
+
+    [ObservableProperty]
+    public partial DateTimeOffset? DateEvaluation { get; set; }
 
     [ObservableProperty]
     public partial string? DateErreur { get; set; }
@@ -79,7 +99,8 @@ public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<boo
 
     public NouvelleEvaluationViewModel(
         Guid periodeId, Guid classeId, Guid matiereId, Guid enseignantId,
-        IReadOnlyList<TypeEvaluationApiDto> typesDisponibles, IEvaluationRepository serviceEvaluations)
+        IReadOnlyList<TypeEvaluationApiDto> typesDisponibles, IEvaluationRepository serviceEvaluations,
+        DateTime? debutPeriode = null, DateTime? finPeriode = null)
     {
         _periodeId = periodeId;
         _classeId = classeId;
@@ -87,16 +108,39 @@ public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<boo
         _enseignantId = enseignantId;
         _serviceEvaluations = serviceEvaluations;
         TypesDisponibles = typesDisponibles;
+        _debutPeriode = debutPeriode;
+        _finPeriode = finPeriode;
+
+        if (debutPeriode is { } debut && finPeriode is { } fin)
+        {
+            RappelPeriode = $"Période : du {ReglesAnneeScolaire.Formater(debut)} au {ReglesAnneeScolaire.Formater(fin)}.";
+
+            // Aujourd'hui si la période est en cours, sinon le bord le plus proche : la date proposée est toujours valide.
+            var aujourdHui = DateTime.Today;
+            var proposee = aujourdHui < DatesCalendaires.Normaliser(debut) ? DatesCalendaires.Normaliser(debut)
+                : aujourdHui > DatesCalendaires.Normaliser(fin) ? DatesCalendaires.Normaliser(fin)
+                : aujourdHui;
+            DateEvaluation = new DateTimeOffset(proposee, TimeZoneInfo.Local.GetUtcOffset(proposee));
+        }
+        else
+        {
+            DateEvaluation = new DateTimeOffset(DateTime.Today, TimeZoneInfo.Local.GetUtcOffset(DateTime.Today));
+        }
     }
 
     [RelayCommand]
     private async Task CreerAsync()
     {
+        // Mêmes règles que le serveur et la voie locale : un seul texte pour chaque champ, où que l'évaluation soit créée.
+        var date = DateEvaluation?.Date;
+        var regles = ReglesEvaluation.Valider(Nom, NoteMaximale, Coefficient, date, _debutPeriode, _finPeriode);
         TypeErreur = TypeSelectionne is null ? "Sélectionnez un type d'évaluation." : null;
-        NomErreur = string.IsNullOrWhiteSpace(Nom) ? "Le nom de l'évaluation est obligatoire." : null;
-        DateErreur = DateEvaluation is null ? "La date est obligatoire." : null;
+        NomErreur = regles.Erreur(ReglesEvaluation.ChampNom);
+        NoteMaximaleErreur = regles.Erreur(ReglesEvaluation.ChampNoteMaximale);
+        CoefficientErreur = regles.Erreur(ReglesEvaluation.ChampCoefficient);
+        DateErreur = regles.Erreur(ReglesEvaluation.ChampDate);
 
-        if (TypeErreur is not null || NomErreur is not null || DateErreur is not null)
+        if (TypeErreur is not null || !regles.EstValide)
         {
             return;
         }
@@ -105,21 +149,22 @@ public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<boo
         MessageErreur = null;
         try
         {
-            await _serviceEvaluations.CreerEvaluationAsync(
+            var id = await _serviceEvaluations.CreerEvaluationAsync(
                 new CreerEvaluationApiRequest(
                     _periodeId, _classeId, _matiereId, _enseignantId, TypeSelectionne!.Id,
-                    Nom, DateEvaluation!.Value.DateTime, NoteMaximale, Coefficient),
+                    TexteNormalise.Nettoyer(Nom), date!.Value, NoteMaximale, Coefficient),
                 CancellationToken.None);
 
-            Fermer(true);
+            Fermer(id);
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception ex) when (ex is DomainException or AppelApiEchoueException)
         {
+            // Ces deux exceptions portent un message écrit pour l'utilisateur (droit refusé, date hors période…).
             MessageErreur = ex.Message;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        catch (Exception)
         {
-            MessageErreur = TraducteurErreurs.VersMessageHumain(ex);
+            MessageErreur = "L'évaluation n'a pas pu être créée. Aucune donnée n'a été modifiée. Réessayez.";
         }
         finally
         {
@@ -130,6 +175,6 @@ public sealed partial class NouvelleEvaluationViewModel : ModalViewModelBase<boo
     [RelayCommand]
     private void Annuler()
     {
-        if (!EstEnCours) Fermer(false);
+        if (!EstEnCours) Fermer(null);
     }
 }

@@ -14,6 +14,17 @@ namespace GenieSoft.Client.ViewModels.Notes;
 public sealed record ClasseBulletinLigne(
     Guid ClasseId, string Classe, int Effectif, int NombreBulletins, string MoyenneAffichee, string StatutLibelle)
 {
+    public const string LibelleNonGenere = "Non généré";
+    public const string LibelleGeneres = "Générés";
+    public const string LibellePartiellementPublies = "Partiellement publiés";
+    public const string LibellePublies = "Publiés";
+
     public bool AAuMoinsUnBulletin => NombreBulletins > 0;
     public string LibelleBouton => AAuMoinsUnBulletin ? "Régénérer" : "Générer";
+
+    // RAPPORT.md §110 (lot 1G) : le badge de statut prend une COULEUR selon l'état (il était toujours gris).
+    public bool EstNonGenere => StatutLibelle == LibelleNonGenere;
+    public bool EstGenere => StatutLibelle == LibelleGeneres;
+    public bool EstPartiellementPublie => StatutLibelle == LibellePartiellementPublies;
+    public bool EstPublie => StatutLibelle == LibellePublies;
 }

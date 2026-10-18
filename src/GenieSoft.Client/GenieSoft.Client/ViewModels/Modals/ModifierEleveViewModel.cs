@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Eleves;
+using GenieSoft.Domain.Entities;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
@@ -83,6 +84,13 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
     [ObservableProperty]
     public partial string? EtablissementPrecedentErreur { get; set; }
 
+    /// <summary>Adresse de résidence, texte libre facultatif borné à <see cref="Eleve.LongueurAdresseMax"/> caractères (RAPPORT.md §106).</summary>
+    [ObservableProperty]
+    public partial string Adresse { get; set; }
+
+    [ObservableProperty]
+    public partial string? AdresseErreur { get; set; }
+
     [ObservableProperty]
     public partial string? PhotoNomFichier { get; set; }
 
@@ -103,6 +111,7 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
     partial void OnDateNaissanceChanged(DateTimeOffset? value) => ValiderDateNaissance();
     partial void OnLieuNaissanceChanged(string value) => ValiderLieuNaissance();
     partial void OnEtablissementPrecedentChanged(string value) => ValiderEtablissementPrecedent();
+    partial void OnAdresseChanged(string value) => ValiderAdresse();
 
     private void ValiderPrenom() =>
         PrenomErreur = string.IsNullOrWhiteSpace(Prenom) ? "Le prénom est obligatoire."
@@ -141,6 +150,10 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
     private void ValiderEtablissementPrecedent() =>
         EtablissementPrecedentErreur = EtablissementPrecedent.Trim().Length > 150 ? "L'établissement précédent ne doit pas dépasser 150 caractères." : null;
 
+    private void ValiderAdresse() =>
+        AdresseErreur = Adresse.Trim().Length > Eleve.LongueurAdresseMax
+            ? $"L'adresse ne doit pas dépasser {Eleve.LongueurAdresseMax} caractères." : null;
+
     public ModifierEleveViewModel(EleveLigne eleve, IEleveRepository serviceEleves, IServicePhotoEleve servicePhoto)
     {
         _eleve = eleve;
@@ -153,6 +166,7 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
         SexeIndex = eleve.Sexe switch { "Féminin" => 0, "Masculin" => 1, _ => -1 };
         LieuNaissance = eleve.LieuNaissance ?? string.Empty;
         EtablissementPrecedent = eleve.EtablissementPrecedent ?? string.Empty;
+        Adresse = eleve.Adresse ?? string.Empty;
         PhotoNomFichier = eleve.PhotoNomFichier;
         PhotoCheminApercu = servicePhoto.ResoudreChemin(eleve.PhotoNomFichier);
     }
@@ -184,9 +198,10 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
         ValiderDateNaissance();
         ValiderLieuNaissance();
         ValiderEtablissementPrecedent();
+        ValiderAdresse();
 
         if (PrenomErreur is not null || NomErreur is not null || DateNaissanceErreur is not null
-            || LieuNaissanceErreur is not null || EtablissementPrecedentErreur is not null)
+            || LieuNaissanceErreur is not null || EtablissementPrecedentErreur is not null || AdresseErreur is not null)
         {
             return;
         }
@@ -209,7 +224,8 @@ public sealed partial class ModifierEleveViewModel : ModalViewModelBase<bool>
                     Prenom, Nom, DateNaissance!.Value.Date, sexe,
                     string.IsNullOrWhiteSpace(LieuNaissance) ? null : LieuNaissance,
                     string.IsNullOrWhiteSpace(EtablissementPrecedent) ? null : EtablissementPrecedent,
-                    PhotoNomFichier),
+                    PhotoNomFichier,
+                    string.IsNullOrWhiteSpace(Adresse) ? null : Adresse.Trim()),
                 CancellationToken.None);
 
             Fermer(true);
