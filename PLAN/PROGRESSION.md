@@ -35,9 +35,24 @@ Travail découpé en lots par domaine (patron mécanique mais volumineux — ~17
 
 **Non poussé vers `origin`** : décision explicite de l'utilisateur (2026-10-19) de rester en local pour l'instant — la branche `integration/fusion-2026-09-22` locale est en avance de ~49 commits sur `origin/integration/fusion-2026-09-22` (sous-projet 1 sécurité + le correctif de régression de fusion du 2026-10-19 + ce lot).
 
+### Lot 2 — Classes, Matières, Stages — ✅ Terminé (2026-10-19)
+
+**Plan** : `docs/superpowers/plans/2026-10-19-gardedroits-services-locaux-lot2-classes-matieres-stages.md`
+
+**Fait** :
+- `CodesPermission.cs` : ajout de `ClasseCreer`, `ClasseModifier`, `MatiereCreer`, `MatiereModifier`, `MatiereArchiver`, `StageCreer`, `StageModifier`, `StageArchiver`.
+- `GardeDroits.Exiger(...)` posé en première ligne des 8 méthodes mutantes de `ServiceClassesLocal`, `ServiceMatieresLocal`, `ServiceStagesLocal`.
+- 8 nouveaux tests « sans la permission → refus ».
+- **Hors périmètre, documenté explicitement** : `Classe` n'a pas de garde `Archiver` (aucune commande Archiver/Réactiver n'existe pour cette entité — Point 7.5 de l'audit, nécessite une commande Application/Api dédiée avant de pouvoir poser un garde client).
+
+**Tests** : suite complète `GenieSoft.Client.Tests` verte — 2071/2072 (1 ignoré, sans rapport).
+
+**Commits** : `48a765e` (constantes), `958edaf` (Classes), `5506087` (Matières), `c47ff8b` (Stages), `5d2dc2e` (plan).
+
+**Écarts** : aucun.
+
 ### Lots restants (Point 3.2) — ⏳ À faire, dans cet ordre
 
-- **Lot 2** — Classes, Matières, Stages (archivage/réactivation + droits manquants sur Classe, qui n'a aujourd'hui AUCUNE commande Archiver/Réactiver — voir Point 7.5 de l'audit, à traiter en même temps).
 - **Lot 3** — Emploi du temps (`ServiceCreneauxEdtLocal`) : nécessite d'abord de corriger un bug serveur séparé découvert pendant la recherche — la permission `creneau_edt.archiver` est référencée par `[RequierPermission(...)]` sur `CreneauxEdtController` mais n'a **aucune entrée seedée** dans `PermissionConfiguration.cs`/`RolePermissionConfiguration.cs` : elle n'est accordée à AUCUN rôle, pas même Administrateur. Il faut l'ajouter (migration EF Infrastructure + Client.Data, patron déjà suivi par `AjoutPermissionArchiverModePaiement`) **avant** de poser le garde client, sinon plus personne ne pourrait archiver un créneau.
 - **Lot 4** — Coefficients matière, Affectations enseignant, Documents générés, Inscriptions (constantes simples, 1-2 méthodes chacun).
 - **Lot 5** — Bulletins (`BulletinPublier`, manque encore), Sessions d'examen (`ServiceSessionsExamenLocal` : 4 constantes, 4 méthodes).
