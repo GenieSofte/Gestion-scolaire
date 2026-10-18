@@ -26,6 +26,8 @@ public sealed class ServiceModesPaiementLocal : IModePaiementRepository
 
     public async Task<Guid> CreerModePaiementAsync(CreerModePaiementApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.ModePaiementCreer, GardeDroits.MessageRefus("créer un mode de paiement"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalModePaiementRepository(contexte);
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
@@ -45,6 +47,8 @@ public sealed class ServiceModesPaiementLocal : IModePaiementRepository
 
     public async Task ArchiverModePaiementAsync(Guid id, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.ModePaiementArchiver, GardeDroits.MessageRefus("archiver un mode de paiement"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalModePaiementRepository(contexte);
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
