@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.ViewModels.JournalAudit;
@@ -209,13 +211,29 @@ public static class LibellesAudit
     /// identifiants (GUID) sans aucun sens pour un lecteur. Le JSON est donc décodé, et les identifiants techniques sont écartés (RAPPORT.md §104).</summary>
     private static List<(string Cle, string Valeur)> Analyser(string? valeurs)
     {
-        var resultat = new List<(string, string)>();
-        if (string.IsNullOrWhiteSpace(valeurs))
+        var texte = valeurs is null ? "" : EnleverCaracteresDeControle(valeurs).Trim();
+        if (texte.Length == 0)
         {
-            return resultat;
+            return [];
         }
 
-        foreach (var morceau in valeurs.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        var paires = new List<(string Cle, string Valeur)>();
+        var ressembleAuJson = texte[0] is '{' or '[';
+        if (!(ressembleAuJson && TenterJson(texte, paires)))
+        {
+            paires.Clear();
+            paires.AddRange(DepuisClesValeurs(ressembleAuJson ? EnleverStructureJson(texte) : texte));
+        }
+
+        return paires
+            .Select(p => (p.Cle, Valeur: Epurer(p.Valeur)))
+            .Where(p => !EstTechnique(p.Cle, p.Valeur))
+            .ToList();
+    }
+
+    private static IEnumerable<(string Cle, string Valeur)> DepuisClesValeurs(string texte)
+    {
+        foreach (var morceau in texte.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var egal = morceau.IndexOf('=');
             yield return egal <= 0 ? ("", morceau) : (morceau[..egal].Trim(), morceau[(egal + 1)..].Trim());

@@ -111,6 +111,11 @@ public class ServicesNotesLocalTests : IDisposable
 
     private static NoteLotItemApiRequest Item(Monde monde, Guid eleve, decimal? valeur, bool absent = false) => new(monde.EvaluationId, eleve, valeur, absent);
 
+    /// <summary>Sérialise comme JournalAuditDecisions.Ajouter (correctif du 2026-10-17) : les
+    /// valeurs attendues d'une trace d'audit s'écrivent comme le dictionnaire que le service produit,
+    /// jamais comme une chaîne JSON écrite à la main (fragile face à l'échappement Unicode par défaut).</summary>
+    private static string Json(IReadOnlyDictionary<string, object?> valeurs) => System.Text.Json.JsonSerializer.Serialize(valeurs);
+
     // ----- Saisie : droit -----
 
     [Fact]
@@ -274,7 +279,9 @@ public class ServicesNotesLocalTests : IDisposable
         Assert.Equal(ActionsAudit.Creation, trace.Action);
         Assert.Equal(ModulesAudit.Notes, trace.Module);
         Assert.Equal(nameof(Evaluation), trace.TypeEntite);
-        Assert.Equal("Evaluation=Devoir 2;Bareme=20;Coefficient=1", trace.NouvellesValeurs);
+        Assert.Equal(
+            Json(new Dictionary<string, object?> { ["Evaluation"] = "Devoir 2", ["Bareme"] = "20", ["Coefficient"] = "1" }),
+            trace.NouvellesValeurs);
     }
 
     [Fact]
@@ -330,10 +337,10 @@ public class ServicesNotesLocalTests : IDisposable
         var traces = await LireAuditAsync(monde.EtablissementId);
         Assert.Equal(2, traces.Count);
         Assert.Equal(ActionsAudit.Soumission, traces[0].Action);
-        Assert.Equal("Evaluation=Devoir 1;Statut=Soumise", traces[0].NouvellesValeurs);
-        Assert.Equal("Statut=Brouillon", traces[0].AnciennesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Evaluation"] = "Devoir 1", ["Statut"] = "Soumise" }), traces[0].NouvellesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Statut"] = "Brouillon" }), traces[0].AnciennesValeurs);
         Assert.Equal(ActionsAudit.Validation, traces[1].Action);
-        Assert.Equal("Evaluation=Devoir 1;Statut=Validée", traces[1].NouvellesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Evaluation"] = "Devoir 1", ["Statut"] = "Validée" }), traces[1].NouvellesValeurs);
     }
 
     [Fact]

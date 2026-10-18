@@ -79,8 +79,8 @@ public sealed class ServiceElevesLocal : IEleveRepository
             : !ancien.CompteCommeActif && nouveau.CompteCommeActif ? ActionsAudit.Restauration
             : ActionsAudit.Modification;
         JournalAuditDecisions.Ajouter(contexte, action, nameof(Eleve), eleveId,
-            $"Eleve={eleve.Prenom} {eleve.Nom};Matricule={eleve.NumeroMatricule};Statut={nouveau.Libelle}",
-            $"Statut={ancien.Libelle}", ModulesAudit.Eleve);
+            new Dictionary<string, object?> { ["Eleve"] = $"{eleve.Prenom} {eleve.Nom}", ["Matricule"] = eleve.NumeroMatricule, ["Statut"] = nouveau.Libelle },
+            new Dictionary<string, object?> { ["Statut"] = ancien.Libelle }, ModulesAudit.Eleve);
         await contexte.SaveChangesAsync(ct);
     }
 
@@ -104,7 +104,7 @@ public sealed class ServiceElevesLocal : IEleveRepository
         if (champsModifies.Count > 0)
         {
             JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(Eleve), eleveId,
-                $"Eleve={nomAvant};Matricule={eleve.NumeroMatricule};Champs={string.Join(", ", champsModifies)}",
+                new Dictionary<string, object?> { ["Eleve"] = nomAvant, ["Matricule"] = eleve.NumeroMatricule, ["Champs"] = string.Join(", ", champsModifies) },
                 module: ModulesAudit.Eleve);
         }
 

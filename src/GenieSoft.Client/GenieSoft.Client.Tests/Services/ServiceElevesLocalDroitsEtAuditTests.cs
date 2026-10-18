@@ -67,6 +67,11 @@ public class ServiceElevesLocalDroitsEtAuditTests : IDisposable
     private static ModifierEleveApiRequest Modification(string prenom = "Awa", string nom = "Kader", string? adresse = "Quartier Boukoki, Niamey", DateTime? naissance = null) =>
         new(prenom, nom, naissance ?? new DateTime(2012, 4, 9), "Féminin", "Niamey", null, null, adresse);
 
+    /// <summary>Sérialise comme JournalAuditDecisions.Ajouter (correctif du 2026-10-17) : les
+    /// valeurs attendues d'une trace d'audit s'écrivent comme le dictionnaire que le service produit,
+    /// jamais comme une chaîne JSON écrite à la main (fragile face à l'échappement Unicode par défaut).</summary>
+    private static string Json(IReadOnlyDictionary<string, object?> valeurs) => System.Text.Json.JsonSerializer.Serialize(valeurs);
+
     // ----- Changement de statut : droit -----
 
     [Fact]
@@ -94,9 +99,10 @@ public class ServiceElevesLocalDroitsEtAuditTests : IDisposable
         var entree = Assert.Single(await AuditAsync(poste.EtablissementId));
         Assert.Equal((ActionsAudit.Archivage, ModulesAudit.Eleve, nameof(Eleve), (Guid?)poste.EleveId, poste.UtilisateurId),
             (entree.Action, entree.Module, entree.TypeEntite, entree.EntiteId, entree.UtilisateurId));
-        Assert.Equal("Statut=Actif", entree.AnciennesValeurs);
-        Assert.StartsWith("Eleve=Awa Kader;Matricule=M", entree.NouvellesValeurs);
-        Assert.EndsWith("Statut=Transféré", entree.NouvellesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Statut"] = "Actif" }), entree.AnciennesValeurs);
+        Assert.Equal(
+            Json(new Dictionary<string, object?> { ["Eleve"] = "Awa Kader", ["Matricule"] = eleve.NumeroMatricule, ["Statut"] = "Transféré" }),
+            entree.NouvellesValeurs);
         // Aucun identifiant technique dans la trace : elle se lit telle quelle dans le Journal d'audit.
         Assert.DoesNotContain(poste.EleveId.ToString(), entree.NouvellesValeurs);
         Assert.EndsWith("Statut : Actif → Transféré", LibellesAudit.Detail(entree.AnciennesValeurs, entree.NouvellesValeurs));
@@ -165,7 +171,10 @@ public class ServiceElevesLocalDroitsEtAuditTests : IDisposable
 
         var entree = Assert.Single(await AuditAsync(poste.EtablissementId));
         Assert.Equal(ActionsAudit.Modification, entree.Action);
-        Assert.Contains("Champs=Nom, Date de naissance, Adresse", entree.NouvellesValeurs);
+        var matricule = (await LireAsync(poste.EleveId)).NumeroMatricule;
+        Assert.Equal(
+            Json(new Dictionary<string, object?> { ["Eleve"] = "Awa Kader", ["Matricule"] = matricule, ["Champs"] = "Nom, Date de naissance, Adresse" }),
+            entree.NouvellesValeurs);
         // Données personnelles d'un mineur : ni l'adresse, ni la date, ni le nouveau nom ne sont dans le journal.
         Assert.DoesNotContain("Koira", entree.NouvellesValeurs);
         Assert.DoesNotContain("2012", entree.NouvellesValeurs);

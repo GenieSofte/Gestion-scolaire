@@ -74,6 +74,11 @@ public class ServiceEnseignantsLocalDroitsEtAuditTests : IDisposable
         IReadOnlyList<Guid>? matieres = null) =>
         new(prenom, nom, poste.StatutId, "Féminin", telephone, "Licence", "Mathématiques", email, matieres);
 
+    /// <summary>Sérialise comme JournalAuditDecisions.Ajouter (correctif du 2026-10-17) : les
+    /// valeurs attendues d'une trace d'audit s'écrivent comme le dictionnaire que le service produit,
+    /// jamais comme une chaîne JSON écrite à la main (fragile face à l'échappement Unicode par défaut).</summary>
+    private static string Json(IReadOnlyDictionary<string, object?> valeurs) => System.Text.Json.JsonSerializer.Serialize(valeurs);
+
     // ----- Archiver / Réactiver : droit -----
 
     [Fact]
@@ -115,8 +120,8 @@ public class ServiceEnseignantsLocalDroitsEtAuditTests : IDisposable
         var entree = Assert.Single(await AuditAsync(poste.EtablissementId));
         Assert.Equal((ActionsAudit.Archivage, ModulesAudit.Enseignant, nameof(Enseignant), (Guid?)poste.EnseignantId, poste.UtilisateurId),
             (entree.Action, entree.Module, entree.TypeEntite, entree.EntiteId, entree.UtilisateurId));
-        Assert.Equal("Statut=Actif", entree.AnciennesValeurs);
-        Assert.Equal("Enseignant=Zeinabou Moussa;Statut=Archivé", entree.NouvellesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Statut"] = "Actif" }), entree.AnciennesValeurs);
+        Assert.Equal(Json(new Dictionary<string, object?> { ["Enseignant"] = "Zeinabou Moussa", ["Statut"] = "Archivé" }), entree.NouvellesValeurs);
         Assert.DoesNotContain(poste.EnseignantId.ToString(), entree.NouvellesValeurs);
         Assert.EndsWith("Statut : Actif → Archivé", LibellesAudit.Detail(entree.AnciennesValeurs, entree.NouvellesValeurs));
         Assert.Equal("Enseignants", LibellesAudit.Module(ModulesAudit.Enseignant));
@@ -184,7 +189,9 @@ public class ServiceEnseignantsLocalDroitsEtAuditTests : IDisposable
         var entree = Assert.Single(await AuditAsync(poste.EtablissementId));
         Assert.Equal((ActionsAudit.Modification, ModulesAudit.Enseignant), (entree.Action, entree.Module));
         // L'enseignant est désigné par son nom d'AVANT la modification ; seuls les noms des champs changés sont consignés.
-        Assert.Equal("Enseignant=Zeinabou Moussa;Champs=Prénom, Téléphone, Email", entree.NouvellesValeurs);
+        Assert.Equal(
+            Json(new Dictionary<string, object?> { ["Enseignant"] = "Zeinabou Moussa", ["Champs"] = "Prénom, Téléphone, Email" }),
+            entree.NouvellesValeurs);
         Assert.DoesNotContain("96 55 44 33", entree.NouvellesValeurs);
         Assert.DoesNotContain("Fatouma", entree.NouvellesValeurs);
     }
@@ -217,7 +224,9 @@ public class ServiceEnseignantsLocalDroitsEtAuditTests : IDisposable
         await Service.ModifierEnseignantAsync(poste.EnseignantId, Modification(poste, matieres: [poste.Maths, poste.Histoire]), Ct);
         Assert.True((await MatieresAsync(poste.EnseignantId)).SetEquals([poste.Maths, poste.Histoire]));
         var entree = Assert.Single(await AuditAsync(poste.EtablissementId));
-        Assert.Equal("Enseignant=Zeinabou Moussa;Champs=Matières enseignées", entree.NouvellesValeurs);
+        Assert.Equal(
+            Json(new Dictionary<string, object?> { ["Enseignant"] = "Zeinabou Moussa", ["Champs"] = "Matières enseignées" }),
+            entree.NouvellesValeurs);
 
         // Une liste vide retire toutes les matières (volontaire, contrairement à null).
         await Service.ModifierEnseignantAsync(poste.EnseignantId, Modification(poste, matieres: []), Ct);

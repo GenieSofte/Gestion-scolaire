@@ -50,7 +50,12 @@ public sealed class ServiceEvaluationsLocal : IEvaluationRepository
 
         repository.Ajouter(evaluation);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Creation, nameof(Evaluation), evaluation.Id,
-            $"Evaluation={nom};Bareme={ReglesNote.FormaterNombre(requete.NoteMaximale ?? ReglesNote.BaremeParDefaut)};Coefficient={ReglesNote.FormaterNombre(requete.Coefficient ?? 1m)}",
+            new Dictionary<string, object?>
+            {
+                ["Evaluation"] = nom,
+                ["Bareme"] = ReglesNote.FormaterNombre(requete.NoteMaximale ?? ReglesNote.BaremeParDefaut),
+                ["Coefficient"] = ReglesNote.FormaterNombre(requete.Coefficient ?? 1m),
+            },
             null, ModulesAudit.Notes);
         await contexte.SaveChangesAsync(ct);
 
@@ -73,8 +78,13 @@ public sealed class ServiceEvaluationsLocal : IEvaluationRepository
         var ancienNom = evaluation.Nom;
         evaluation.Modifier(TexteNormalise.Nettoyer(requete.Nom), requete.DateEvaluation, requete.NoteMaximale, requete.Coefficient, DateTime.UtcNow);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(Evaluation), evaluationId,
-            $"Evaluation={evaluation.Nom};Bareme={ReglesNote.FormaterNombre(requete.NoteMaximale ?? ReglesNote.BaremeParDefaut)};Coefficient={ReglesNote.FormaterNombre(requete.Coefficient ?? 1m)}",
-            $"Evaluation={ancienNom}", ModulesAudit.Notes);
+            new Dictionary<string, object?>
+            {
+                ["Evaluation"] = evaluation.Nom,
+                ["Bareme"] = ReglesNote.FormaterNombre(requete.NoteMaximale ?? ReglesNote.BaremeParDefaut),
+                ["Coefficient"] = ReglesNote.FormaterNombre(requete.Coefficient ?? 1m),
+            },
+            new Dictionary<string, object?> { ["Evaluation"] = ancienNom }, ModulesAudit.Notes);
         await contexte.SaveChangesAsync(ct);
     }
 
@@ -97,7 +107,8 @@ public sealed class ServiceEvaluationsLocal : IEvaluationRepository
 
         evaluation.Soumettre(soumisPar, DateTime.UtcNow);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Soumission, nameof(Evaluation), evaluationId,
-            $"Evaluation={evaluation.Nom};Statut=Soumise", "Statut=Brouillon", ModulesAudit.Notes);
+            new Dictionary<string, object?> { ["Evaluation"] = evaluation.Nom, ["Statut"] = "Soumise" },
+            new Dictionary<string, object?> { ["Statut"] = "Brouillon" }, ModulesAudit.Notes);
         await contexte.SaveChangesAsync(ct);
     }
 
@@ -120,7 +131,8 @@ public sealed class ServiceEvaluationsLocal : IEvaluationRepository
 
         evaluation.Valider(validePar, DateTime.UtcNow);
         JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Validation, nameof(Evaluation), evaluationId,
-            $"Evaluation={evaluation.Nom};Statut=Validée", "Statut=Soumise", ModulesAudit.Notes);
+            new Dictionary<string, object?> { ["Evaluation"] = evaluation.Nom, ["Statut"] = "Validée" },
+            new Dictionary<string, object?> { ["Statut"] = "Soumise" }, ModulesAudit.Notes);
         await contexte.SaveChangesAsync(ct);
     }
 }

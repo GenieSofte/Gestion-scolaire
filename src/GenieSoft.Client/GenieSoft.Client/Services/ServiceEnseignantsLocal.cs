@@ -84,7 +84,7 @@ public sealed class ServiceEnseignantsLocal : IEnseignantRepository
         if (champsModifies.Count > 0)
         {
             JournalAuditDecisions.Ajouter(contexte, ActionsAudit.Modification, nameof(Enseignant), enseignantId,
-                $"Enseignant={nomAvant};Champs={string.Join(", ", champsModifies)}", module: ModulesAudit.Enseignant);
+                new Dictionary<string, object?> { ["Enseignant"] = nomAvant, ["Champs"] = string.Join(", ", champsModifies) }, module: ModulesAudit.Enseignant);
         }
 
         await contexte.SaveChangesAsync(ct);
@@ -110,8 +110,8 @@ public sealed class ServiceEnseignantsLocal : IEnseignantRepository
         else enseignant.Desactiver(DateTime.UtcNow);
 
         JournalAuditDecisions.Ajouter(contexte, actif ? ActionsAudit.Restauration : ActionsAudit.Archivage, nameof(Enseignant), enseignantId,
-            $"Enseignant={enseignant.Prenom} {enseignant.Nom};Statut={(actif ? "Actif" : "Archivé")}",
-            $"Statut={(actif ? "Archivé" : "Actif")}", ModulesAudit.Enseignant);
+            new Dictionary<string, object?> { ["Enseignant"] = $"{enseignant.Prenom} {enseignant.Nom}", ["Statut"] = actif ? "Actif" : "Archivé" },
+            new Dictionary<string, object?> { ["Statut"] = actif ? "Archivé" : "Actif" }, ModulesAudit.Enseignant);
         await contexte.SaveChangesAsync(ct);
     }
 
