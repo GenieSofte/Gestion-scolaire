@@ -28,6 +28,8 @@ public sealed class ServiceDepensesLocal : IDepenseRepository
 
     public async Task<Guid> CreerDepenseAsync(CreerDepenseApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.DepenseCreer, GardeDroits.MessageRefus("créer une dépense"));
+
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
         var enregistrePar = SessionUtilisateur.UtilisateurId
             ?? throw new DomainException("Aucun utilisateur connecté — impossible d'enregistrer une dépense.");
@@ -57,6 +59,8 @@ public sealed class ServiceDepensesLocal : IDepenseRepository
 
     public async Task AnnulerDepenseAsync(Guid id, string motifAnnulation, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.DepenseAnnuler, GardeDroits.MessageRefus("annuler une dépense"));
+
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
