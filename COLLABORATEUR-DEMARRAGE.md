@@ -496,6 +496,27 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-19 00:07** (`d41a03b`, branche `integration/fusion-2026-09-22`) — **Correctif de régression**
+  (pas un nouveau chantier) : la fusion du 2026-10-18 (`21d32b2`, qui a réconcilié
+  `main` avec ton commit `3a3a703`) avait perdu du contenu des deux côtés sur les
+  fichiers en conflit. `CodesPermission.cs` : tes 19 constantes (Eleve/Enseignant/
+  Evaluation) ET les 9 "Consulter" de main (sous-projet 1) avaient disparu —
+  `ServiceElevesLocal.cs` référençait des constantes inexistantes, **la branche
+  ne compilait plus du tout**. `LibellesAudit.cs` : `Analyser()` mélangeait
+  `yield return`/`return` (invalide en C#) et avait perdu tout ton pipeline
+  d'épuration JSON (décodage Unicode, troncature, filtrage des GUID/drapeaux).
+  `ServiceElevesLocal/EnseignantsLocal/EvaluationsLocal.cs` : tes appels à
+  `JournalAuditDecisions.Ajouter` utilisaient encore l'ancienne signature à
+  chaîne brute (corrigée sur `main` le 2026-10-17 pour écrire du JSON, sinon
+  rejeté par la colonne `jsonb` de Postgres à la synchro) — convertis en
+  dictionnaires. Restauré tout ce qui existait des deux côtés, sans rien choisir
+  entre les deux. Tes propres tests qui vérifiaient l'ancien format texte sont
+  mis à jour pour vérifier le JSON réellement produit. 4 assertions de comptage
+  de migrations EF (figées à 14/15) remontées à 16 pour tes 2 migrations.
+  **Les 7 suites de tests du dépôt sont vertes (~3811 tests)** — rien d'autre
+  n'a été touché. Si tu retravailles ces 3 fichiers de service, pars de ce
+  commit, pas de ta branche d'avant la fusion.
+
 - **2026-10-18** (`3d833d1`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
   Sous-projet 1, tâche 10 (dernière du plan) : filet de sécurité bout en bout de
   la table de visibilité complète (7 lignes), tests uniquement, aucun code de
