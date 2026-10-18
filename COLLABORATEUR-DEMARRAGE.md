@@ -584,6 +584,16 @@ date/heure réelle du commit. Le plus récent en premier.
   sans rapport avec ce lot : `client.settings.json` absent du bin de test,
   touche aussi `BulletinViewModelTests`/`PremiereConnexion`/`UtilisateursFiche`.
 
+- **2026-10-18 01:39** (`23d1009`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
+  Correction demandée séparément du plan du sous-projet 1, trouvée en passant pendant sa revue
+  finale : `PostesViewModel`/`ServiceAppareilsLocal` décidaient d'afficher tous les postes de
+  l'établissement selon `AppareilConsulter` — devenue une permission "socle" accordée à tous les
+  rôles non-admin pour la synchro (sans rapport avec ce droit-là). Tout non-admin voyait déjà la
+  liste complète des postes, pas seulement le sien. Utilise `JournalAuditConsulter` à la place
+  (exclusif à l'Administrateur, même code que celui qui gate tout l'onglet Sécurité). Ne touche
+  pas le serveur (`AppareilsController`), hors périmètre de cette correction. Suite complète :
+  1622/1622 (1 ignoré).
+
 - **2026-10-18 01:11** (`ef66d8d`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
   Revue de la correction précédente (`a8a56ff`) : le test de défilement de la barre compacte de
   Sécurité n'avait reçu que `JournalAuditConsulter`, ce qui masquait 3 des 5 onglets et plaçait
