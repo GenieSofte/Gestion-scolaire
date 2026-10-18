@@ -89,4 +89,20 @@ public static class CodesPermission
     public const string EvaluationValider = "evaluation.valider";
     public const string SynthesePeriodeGenerer = "synthese_periode.generer";
     public const string BulletinGenerer = "bulletin.generer";
+
+    // Échéanciers (Finances) : même code que [RequierPermission("echeancier.modifier")] sur EcheanciersController.
+    // EcheancierCreer existe déjà plus haut.
+    public const string EcheancierModifier = "echeancier.modifier";
+
+    // Dépenses : mêmes codes que les [RequierPermission] de DepensesController.
+    public const string DepenseCreer = "depense.creer";
+    public const string DepenseAnnuler = "depense.annuler";
+
+    // Catégories de dépense : mêmes codes que les [RequierPermission] de CategoriesDepenseController.
+    public const string CategorieDepenseCreer = "categorie_depense.creer";
+    public const string CategorieDepenseArchiver = "categorie_depense.archiver";
+
+    // Modes de paiement : mêmes codes que les [RequierPermission] de ModesPaiementController.
+    public const string ModePaiementCreer = "mode_paiement.creer";
+    public const string ModePaiementArchiver = "mode_paiement.archiver";
 }
