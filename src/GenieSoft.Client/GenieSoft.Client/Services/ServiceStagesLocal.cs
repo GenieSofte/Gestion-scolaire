@@ -36,6 +36,8 @@ public sealed class ServiceStagesLocal : IStageRepository
 
     public async Task<Guid> CreerStageAsync(CreerStageApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.StageCreer, GardeDroits.MessageRefus("créer un stage"));
+
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
@@ -55,6 +57,8 @@ public sealed class ServiceStagesLocal : IStageRepository
 
     public async Task ModifierStageAsync(Guid stageId, ModifierStageApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.StageModifier, GardeDroits.MessageRefus("modifier un stage"));
+
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
@@ -74,6 +78,8 @@ public sealed class ServiceStagesLocal : IStageRepository
 
     public async Task ArchiverStageAsync(Guid stageId, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.StageArchiver, GardeDroits.MessageRefus("archiver un stage"));
+
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
