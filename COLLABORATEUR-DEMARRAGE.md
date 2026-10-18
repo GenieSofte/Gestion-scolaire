@@ -584,6 +584,29 @@ date/heure réelle du commit. Le plus récent en premier.
   sans rapport avec ce lot : `client.settings.json` absent du bin de test,
   touche aussi `BulletinViewModelTests`/`PremiereConnexion`/`UtilisateursFiche`.
 
+- **2026-10-18 01:02** (`a8a56ff`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
+  Revue finale du sous-projet 1 (branche entière) : faille critique trouvée et corrigée. Les
+  propriétés `OngletVisible*`/`AccesRefuseMessage` ajoutées aux tâches 6-9 n'étaient câblées dans
+  AUCUNE vue XAML — chaque tâche l'avait noté "hors périmètre", personne ne l'avait recomposé au
+  niveau du plan entier. En pratique : les 10 boutons de nav Paramètres restaient tous visibles
+  pour tous les rôles, et comme Académique/Frais chargent leurs propres données dans leur
+  constructeur (par design, tâche 8), un rôle non-admin pouvait cliquer sur ces deux onglets et
+  voir les vraies données — exactement la fuite que ce sous-projet devait fermer. Câblé les 10
+  `IsVisible` de `ParametresView.axaml`, ajouté un garde-fou dans `SelectionnerOnglet`, et affiché
+  `AccesRefuseMessage` dans `ParametresAcademiqueView.axaml`/`ParametresFraisView.axaml`. Trois
+  tests de vue existants (deux dans `ParametresSecuriteVuesTests.cs`, un dans
+  `ParametresFraisVuesTests.cs`) ouvraient une session volontairement dépourvue de la permission
+  requise pour atteindre l'onglet, dans le seul but de tester autre chose — permission accordée,
+  assertions inchangées. Suite complète : 1622/1622 (1 ignoré).
+
+- **2026-10-18 01:01** (`dc57a1d`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
+  Revue finale du sous-projet 1 : les deux Theory "filet de sécurité" de la tâche 10 utilisaient
+  des listes de permissions synthétiques qui omettaient `AppareilConsulter`/
+  `PeriodeNotationConsulter` — les deux codes dont le retrait a corrigé les tâches 7/8/9. Avec ces
+  listes-là, annuler l'une des deux corrections serait passé inaperçu. Ajoutées aux listes de
+  permissions de chaque rôle dans `AppShellVisibiliteEcransTests.cs` et
+  `ParametresViewModelTests.cs`.
+
 - **2026-10-17 21:24** (`a5051d2`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
   Sous-projet 1, tâche 3 : `FinancesViewModel.ChargerDonneesInitialesAsync`
   refuse de charger (aucun appel aux dépôts) si le rôle connecté n'a ni
