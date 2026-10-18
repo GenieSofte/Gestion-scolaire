@@ -85,32 +85,51 @@ public class AppShellVisibiliteEcransTests
         }
     }
 
-    // Copié tel quel de RolePermissionConfiguration.cs (PermissionsComptable) : seules les
-    // permissions "Consulter" pertinentes pour ce sous-projet sont nécessaires ici, le reste du
-    // bundle réel du rôle n'affecte pas ce test.
+    // Copié tel quel de RolePermissionConfiguration.cs (PermissionsComptable), PLUS
+    // AppareilConsulter : les 4 rôles non-admin l'ont tous via PermissionsSocleSynchronisation
+    // (socle de synchro, sans rapport avec ce sous-projet) — l'inclure ici rend ce test capable
+    // de détecter une régression qui réintroduirait AppareilConsulter dans une garde de ce
+    // sous-projet (c'est exactement le bug corrigé aux tâches 7/9, voir progress.md).
     private static readonly string[] PermissionsComptable =
     [
         CodesPermission.PaiementConsulter, CodesPermission.DepenseConsulter,
         CodesPermission.TypeFraisConsulter, CodesPermission.PeriodeFraisConsulter, CodesPermission.GrilleTarifaireConsulter,
+        CodesPermission.AppareilConsulter,
     ];
 
     private static readonly string[] PermissionsSecretariat =
     [
         CodesPermission.AnneeScolaireConsulter, CodesPermission.PeriodeNotationConsulter,
+        CodesPermission.AppareilConsulter,
+    ];
+
+    // PeriodeNotationConsulter est aussi accordé à Enseignant (sans rapport avec ce sous-projet) ;
+    // l'inclure ici détecte une régression qui réintroduirait ce code dans la garde Académique
+    // (bug corrigé à la tâche 8/9).
+    private static readonly string[] PermissionsEnseignant =
+    [
+        CodesPermission.PeriodeNotationConsulter, CodesPermission.AppareilConsulter,
+    ];
+
+    private static readonly string[] PermissionsVieScolaire =
+    [
+        CodesPermission.AppareilConsulter,
     ];
 
     [AvaloniaTheory]
-    [InlineData("Enseignant", new string[] { }, "apparence")]
-    [InlineData("Secretariat", null, "academique")]
-    [InlineData("Comptable", null, "frais")]
-    [InlineData("VieScolaire", new string[] { }, "apparence")]
-    public void La_table_de_visibilite_du_sous_projet_1_est_respectee(string role, string[]? permissionsExplicites, string ongletParametresAttendu)
+    [InlineData("Enseignant")]
+    [InlineData("Secretariat")]
+    [InlineData("Comptable")]
+    [InlineData("VieScolaire")]
+    public void La_table_de_visibilite_du_sous_projet_1_est_respectee(string role)
     {
         var permissions = role switch
         {
             "Secretariat" => PermissionsSecretariat,
             "Comptable" => PermissionsComptable,
-            _ => permissionsExplicites!,
+            "Enseignant" => PermissionsEnseignant,
+            "VieScolaire" => PermissionsVieScolaire,
+            _ => throw new ArgumentOutOfRangeException(nameof(role)),
         };
         SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), role, permissions);
         var (shell, fenetre) = CreerShell();

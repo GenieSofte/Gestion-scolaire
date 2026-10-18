@@ -499,20 +499,27 @@ public class ParametresViewModelTests
     // table de visibilité des Global Constraints. Complète AppShellVisibiliteEcransTests (qui
     // couvre les 2 items de sidebar Finances/Utilisateurs) pour les 5 lignes restantes de la
     // table : Général/Académique/Frais/Sécurité/Apparence.
+    // Chaque liste inclut AppareilConsulter (socle de synchro commun aux 4 rôles non-admin,
+    // sans rapport avec ce sous-projet) et, pour Enseignant, PeriodeNotationConsulter (accordé à
+    // Enseignant pour une raison métier sans rapport avec Académique) : sans ces deux ajouts, une
+    // régression qui réintroduirait l'un de ces codes dans une garde OngletVisible* (le bug
+    // corrigé aux tâches 7/8/9, voir progress.md) passerait ces tests inaperçue.
     [Theory]
-    [InlineData("Enseignant", new string[] { }, false, false, false, false, true)]
-    [InlineData("Secretariat", null, false, true, false, false, true)]
-    [InlineData("Comptable", null, false, false, true, false, true)]
-    [InlineData("VieScolaire", new string[] { }, false, false, false, false, true)]
+    [InlineData("Enseignant", false, false, false, false, true)]
+    [InlineData("Secretariat", false, true, false, false, true)]
+    [InlineData("Comptable", false, false, true, false, true)]
+    [InlineData("VieScolaire", false, false, false, false, true)]
     public void La_table_de_visibilite_des_onglets_Parametres_du_sous_projet_1_est_respectee(
-        string role, string[]? permissionsExplicites,
+        string role,
         bool general, bool academique, bool frais, bool securite, bool apparence)
     {
         var permissions = role switch
         {
-            "Secretariat" => new[] { CodesPermission.AnneeScolaireConsulter, CodesPermission.PeriodeNotationConsulter },
-            "Comptable" => new[] { CodesPermission.PaiementConsulter, CodesPermission.DepenseConsulter, CodesPermission.TypeFraisConsulter, CodesPermission.PeriodeFraisConsulter, CodesPermission.GrilleTarifaireConsulter },
-            _ => permissionsExplicites!,
+            "Secretariat" => new[] { CodesPermission.AnneeScolaireConsulter, CodesPermission.PeriodeNotationConsulter, CodesPermission.AppareilConsulter },
+            "Comptable" => new[] { CodesPermission.PaiementConsulter, CodesPermission.DepenseConsulter, CodesPermission.TypeFraisConsulter, CodesPermission.PeriodeFraisConsulter, CodesPermission.GrilleTarifaireConsulter, CodesPermission.AppareilConsulter },
+            "Enseignant" => new[] { CodesPermission.PeriodeNotationConsulter, CodesPermission.AppareilConsulter },
+            "VieScolaire" => new[] { CodesPermission.AppareilConsulter },
+            _ => throw new ArgumentOutOfRangeException(nameof(role)),
         };
         SessionUtilisateur.Ouvrir("jeton", Guid.NewGuid(), role, permissions);
         try
