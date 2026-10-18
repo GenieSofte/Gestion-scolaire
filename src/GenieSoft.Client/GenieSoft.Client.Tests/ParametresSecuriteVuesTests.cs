@@ -442,9 +442,11 @@ public class ParametresSecuriteVuesTests : IDisposable
     [AvaloniaFact]
     public async Task Le_groupe_de_navigation_ne_dit_plus_ce_poste_pour_un_compte_valable_sur_tous_les_postes()
     {
-        // JournalAuditConsulter : requis pour atteindre l'onglet Sécurité du tout (garde-fou
+        // Ce test vérifie le libellé du groupe de nav ("Postes de l'établissement" vs "Ce
+        // poste"), piloté par AppareilConsulter (PostesViewModel.AideTexte). JournalAuditConsulter
+        // est accordé en plus uniquement pour atteindre l'onglet Sécurité du tout (garde-fou
         // OngletVisibleSecurite, 2026-10-17, sous-projet 1 du masquage d'écrans sensibles) — sans
-        // rapport avec ce que ce test vérifie (AppareilConsulter, "valable sur tous les postes").
+        // rapport avec ce que ce test vérifie.
         SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Moussa Traoré", [CodesPermission.JournalAuditConsulter, CodesPermission.AppareilConsulter]);
         var vm = CreerParametres();
         vm.SelectionnerOngletCommand.Execute("securite");
@@ -470,10 +472,16 @@ public class ParametresSecuriteVuesTests : IDisposable
     [AvaloniaFact]
     public async Task Sur_ecran_etroit_l_onglet_actif_est_ramene_dans_la_barre_de_navigation_visible()
     {
-        // JournalAuditConsulter : requis pour atteindre l'onglet Sécurité (garde-fou
-        // OngletVisibleSecurite, 2026-10-17, sous-projet 1 du masquage d'écrans sensibles) — ce
-        // test porte sur le défilement de la barre compacte, sans rapport avec la permission.
-        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Moussa Traoré", [CodesPermission.JournalAuditConsulter]);
+        // Les 5 permissions "Consulter" des 5 onglets (2026-10-17, sous-projet 1 du masquage
+        // d'écrans sensibles) : ce test porte sur le défilement de la barre compacte vers l'onglet
+        // actif, donc sur SA POSITION PARMI LES 5 — lui donner seulement JournalAuditConsulter
+        // masquerait Identité/Académique/Frais et rendrait Sécurité trivialement visible (1ᵉʳ
+        // bouton de la barre), sans jamais exercer le défilement que ce test prétend vérifier.
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Moussa Traoré",
+        [
+            CodesPermission.EtablissementConsulter, CodesPermission.AnneeScolaireConsulter,
+            CodesPermission.GrilleTarifaireConsulter, CodesPermission.JournalAuditConsulter,
+        ]);
         var vm = CreerParametres();
         var vue = new ParametresView { DataContext = vm };
         var fenetre = Realiser(vue, 420, 1200);
