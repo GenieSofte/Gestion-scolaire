@@ -32,6 +32,8 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
     /// CreerEcheancierHandler, là aussi jusqu'ici absent de ce miroir hors-ligne.</summary>
     public async Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.EcheancierCreer, GardeDroits.MessageRefus("créer un échéancier"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
 
         var typeFrais = await new LocalTypeFraisRepository(contexte).ObtenirParIdAsync(requete.TypeFraisId, ct);
@@ -61,6 +63,8 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
     /// partiel (voir Echeancier.Modifier).</summary>
     public async Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.EcheancierModifier, GardeDroits.MessageRefus("modifier un échéancier"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalEcheancierRepository(contexte);
 
