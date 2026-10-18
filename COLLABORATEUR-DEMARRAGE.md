@@ -80,6 +80,20 @@ ciblent `net10.0` depuis le 2026-10-01 (RAPPORT.md §38) — plus de mélange
 ne peut pas se marcher dessus.** Je (Sidikou, avec Claude) travaille
 exclusivement sur les couches données/moteur de synchro, jamais sur l'UI.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-19, autorisée explicitement par Sidikou) :**
+Phase 2 de l'audit `PLAN/RECOMMANDATIONS.md` (Point 3.2 — généraliser `GardeDroits`
+aux services locaux qui n'appliquent aucune permission avant d'écrire en SQLite
+hors-ligne). Ça touche directement `src/GenieSoft.Client/GenieSoft.Client/Services/*.cs`
+(ta zone habituelle), lot par lot — voir `PLAN/PROGRESSION.md` pour l'avancement
+exact et la liste des lots restants. **Si tu dois retoucher un des fichiers listés
+ci-dessous, vérifie d'abord `PLAN/PROGRESSION.md`/`git log` pour savoir si ce service
+a déjà reçu son garde dans ce lot, et rebase plutôt que de repartir d'une copie plus
+ancienne.** Services déjà traités (lot 1, Finances) : `ServiceEcheanciersLocal`,
+`ServiceDepensesLocal`, `ServiceCategoriesDepenseLocal`, `ServiceModesPaiementLocal`.
+Services encore à traiter (lots 2 à 5, pas encore commencés) : Classes, Matières,
+Stages, CreneauxEdt, CoefficientsMatiere, AffectationsEnseignants, DocumentsGeneres,
+Inscriptions, Bulletins, SessionsExamen.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -495,6 +509,18 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`c654485`→`63b507d`, branche `integration/fusion-2026-09-22`) — **Phase 2 de l'audit
+  `PLAN/RECOMMANDATIONS.md` démarrée** (validée par l'utilisateur ce jour). Point 3.2, lot 1 (Finances) :
+  `GardeDroits.Exiger` posé sur les 8 méthodes mutantes de `ServiceEcheanciersLocal`,
+  `ServiceDepensesLocal`, `ServiceCategoriesDepenseLocal`, `ServiceModesPaiementLocal` (jusqu'ici
+  aucune de ces 4 écritures locales ne vérifiait de permission — seul le masquage UI, contournable
+  hors-ligne). 7 nouvelles constantes dans `CodesPermission.cs`, 8 nouveaux tests « sans la permission
+  → refus ». Plan détaillé dans `docs/superpowers/plans/2026-10-19-gardedroits-services-locaux-lot1-finances.md`,
+  état d'avancement de la Phase 2 dans `PLAN/PROGRESSION.md` (nouveau fichier, à lire en cas de reprise).
+  Suite complète `GenieSoft.Client.Tests` : 2063/2064 (1 ignoré, sans rapport), aucune régression.
+  **Si tu touches toi aussi Échéanciers/Dépenses/Catégories de dépense/Modes de paiement en local,
+  rebase sur ce commit** — sinon même risque de perte de contenu que la régression de fusion ci-dessous.
 
 - **2026-10-19 00:07** (`d41a03b`, branche `integration/fusion-2026-09-22`) — **Correctif de régression**
   (pas un nouveau chantier) : la fusion du 2026-10-18 (`21d32b2`, qui a réconcilié
