@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GenieSoft.Client.Controls"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Parametres"
              xmlns:views="using:GenieSoft.Client.Views.Parametres"
              x:Class="GenieSoft.Client.Views.Parametres.ParametresAcademiqueView"
@@ -43,6 +44,15 @@
   </UserControl.Styles>
 
   <StackPanel Spacing="{DynamicResource Space6}">
+
+    <!-- Garde-fou défense-en-profondeur (2026-10-17, sous-projet 1 du masquage d'écrans
+         sensibles) : les sous-ViewModels ci-dessous se chargent déjà eux-mêmes dans leur propre
+         constructeur (voir la "Note de portée" de la tâche 8 du plan) — cacher ce panneau est
+         donc la SEULE protection réelle contre un accès direct sans la permission requise. -->
+    <controls:Banner Classes="danger" IsVisible="{Binding AccesRefuseMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                     Icon="{DynamicResource IconLock}" Title="Accès refusé" Text="{Binding AccesRefuseMessage}" />
+
+    <StackPanel Spacing="{DynamicResource Space6}" IsVisible="{Binding AccesRefuseMessage, Converter={x:Static ObjectConverters.IsNull}}">
     <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
       <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
@@ -98,5 +108,6 @@
     <Panel IsVisible="{Binding SectionEstStatutsEnseignants}">
       <views:ReferentielStatutsView DataContext="{Binding StatutsEnseignants}" />
     </Panel>
+    </StackPanel>
   </StackPanel>
 </UserControl>

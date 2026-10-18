@@ -194,7 +194,7 @@
               </TextBlock.Margin>
             </TextBlock>
 
-            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstGeneral}"
+            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstGeneral}" IsVisible="{Binding OngletVisibleGeneral}"
                     Command="{Binding SelectionnerOngletCommand}" CommandParameter="general">
               <Button.Padding>
                 <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
@@ -204,7 +204,7 @@
                 <TextBlock Text="Identité" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstAcademique}"
+            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstAcademique}" IsVisible="{Binding OngletVisibleAcademique}"
                     Command="{Binding SelectionnerOngletCommand}" CommandParameter="academique">
               <Button.Padding>
                 <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
@@ -214,7 +214,7 @@
                 <TextBlock Text="Académique" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstFrais}"
+            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstFrais}" IsVisible="{Binding OngletVisibleFrais}"
                     Command="{Binding SelectionnerOngletCommand}" CommandParameter="frais">
               <Button.Padding>
                 <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
@@ -235,7 +235,7 @@
                 </TextBlock.Margin>
               </TextBlock>
             </Border>
-            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstSecurite}"
+            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstSecurite}" IsVisible="{Binding OngletVisibleSecurite}"
                     Command="{Binding SelectionnerOngletCommand}" CommandParameter="securite">
               <Button.Padding>
                 <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
@@ -245,7 +245,7 @@
                 <TextBlock Text="Compte et sécurité" FontWeight="{DynamicResource WeightMedium}" Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstApparence}"
+            <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstApparence}" IsVisible="{Binding OngletVisibleApparence}"
                     Command="{Binding SelectionnerOngletCommand}" CommandParameter="apparence">
               <Button.Padding>
                 <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourcesEnEpaisseurHorizontaleVerticale}" ConverterParameter="Space3,Space2" />
@@ -261,15 +261,15 @@
           <ScrollViewer x:Name="BarreOngletsCompacte" DockPanel.Dock="Top" Margin="0,0,0,16" IsVisible="{Binding EstCompact}"
                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space1}">
-              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstGeneral}" HorizontalAlignment="Left"
+              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstGeneral}" IsVisible="{Binding OngletVisibleGeneral}" HorizontalAlignment="Left"
                       Command="{Binding SelectionnerOngletCommand}" CommandParameter="general" Content="Identité" />
-              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstAcademique}" HorizontalAlignment="Left"
+              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstAcademique}" IsVisible="{Binding OngletVisibleAcademique}" HorizontalAlignment="Left"
                       Command="{Binding SelectionnerOngletCommand}" CommandParameter="academique" Content="Académique" />
-              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstFrais}" HorizontalAlignment="Left"
+              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstFrais}" IsVisible="{Binding OngletVisibleFrais}" HorizontalAlignment="Left"
                       Command="{Binding SelectionnerOngletCommand}" CommandParameter="frais" Content="Frais de scolarité" />
-              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstSecurite}" HorizontalAlignment="Left"
+              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstSecurite}" IsVisible="{Binding OngletVisibleSecurite}" HorizontalAlignment="Left"
                       Command="{Binding SelectionnerOngletCommand}" CommandParameter="securite" Content="Compte et sécurité" />
-              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstApparence}" HorizontalAlignment="Left"
+              <Button Classes="settings-nav-item" Classes.selected="{Binding OngletEstApparence}" IsVisible="{Binding OngletVisibleApparence}" HorizontalAlignment="Left"
                       Command="{Binding SelectionnerOngletCommand}" CommandParameter="apparence" Content="Apparence" />
             </StackPanel>
           </ScrollViewer>

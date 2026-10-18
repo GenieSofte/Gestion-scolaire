@@ -175,6 +175,15 @@ public partial class ParametresViewModel : ViewModelBase, IDemandeNavigation, IC
     [RelayCommand]
     private void SelectionnerOnglet(string cle)
     {
+        // Garde-fou défense-en-profondeur (2026-10-17, sous-projet 1 du masquage d'écrans
+        // sensibles) : un bouton caché ne devrait jamais être cliqué, mais cette vérification
+        // bloque aussi toute sélection programmatique (CommandParameter contourné, test, etc.)
+        // d'un onglet que le rôle connecté n'a pas le droit de consulter.
+        if (!OngletEstVisible(cle))
+        {
+            return;
+        }
+
         // Compte et sécurité (RAPPORT.md §102) : le formulaire de mot de passe est vidé en quittant l'onglet (un mot de passe ne reste pas en mémoire plus longtemps que nécessaire).
         if (OngletEstSecurite && cle != "securite")
         {

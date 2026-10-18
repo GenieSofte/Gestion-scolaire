@@ -390,7 +390,12 @@ public class ParametresFraisVuesTests : IDisposable
     {
         var (_, vm, vue, fenetre) = await CreerAsync(preparer: c =>
         {
-            SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Utilisateur", ["autre.module"]);
+            // GrilleTarifaireConsulter (sans GrilleTarifaireModifier) : consultation permise,
+            // modification refusée — c'est précisément ce que ce test vérifie. Sans
+            // GrilleTarifaireConsulter (ni TypeFraisConsulter/PeriodeFraisConsulter), l'onglet
+            // entier serait masqué par le garde-fou AccesRefuseMessage (2026-10-17, sous-projet 1
+            // du masquage d'écrans sensibles) avant même d'atteindre cette grille.
+            SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Utilisateur", [CodesPermission.GrilleTarifaireConsulter]);
             c.Grilles.Ajouter(c.Scolarite, c.Annuel, c.Sixieme, 45000m);
         });
         try

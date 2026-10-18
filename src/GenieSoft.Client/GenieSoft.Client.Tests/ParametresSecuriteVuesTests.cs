@@ -442,7 +442,10 @@ public class ParametresSecuriteVuesTests : IDisposable
     [AvaloniaFact]
     public async Task Le_groupe_de_navigation_ne_dit_plus_ce_poste_pour_un_compte_valable_sur_tous_les_postes()
     {
-        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Moussa Traoré", []);
+        // JournalAuditConsulter : requis pour atteindre l'onglet Sécurité du tout (garde-fou
+        // OngletVisibleSecurite, 2026-10-17, sous-projet 1 du masquage d'écrans sensibles) — sans
+        // rapport avec ce que ce test vérifie (AppareilConsulter, "valable sur tous les postes").
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Moussa Traoré", [CodesPermission.JournalAuditConsulter, CodesPermission.AppareilConsulter]);
         var vm = CreerParametres();
         vm.SelectionnerOngletCommand.Execute("securite");
         var vue = new ParametresView { DataContext = vm };
@@ -467,7 +470,10 @@ public class ParametresSecuriteVuesTests : IDisposable
     [AvaloniaFact]
     public async Task Sur_ecran_etroit_l_onglet_actif_est_ramene_dans_la_barre_de_navigation_visible()
     {
-        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Moussa Traoré", []);
+        // JournalAuditConsulter : requis pour atteindre l'onglet Sécurité (garde-fou
+        // OngletVisibleSecurite, 2026-10-17, sous-projet 1 du masquage d'écrans sensibles) — ce
+        // test porte sur le défilement de la barre compacte, sans rapport avec la permission.
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Moussa Traoré", [CodesPermission.JournalAuditConsulter]);
         var vm = CreerParametres();
         var vue = new ParametresView { DataContext = vm };
         var fenetre = Realiser(vue, 420, 1200);
