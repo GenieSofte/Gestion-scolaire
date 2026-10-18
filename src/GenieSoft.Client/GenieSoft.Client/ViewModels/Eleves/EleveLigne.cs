@@ -31,6 +31,9 @@ public partial class EleveLigne : ObservableObject
     public string? EtablissementPrecedent { get; }
     public string? PhotoNomFichier { get; }
 
+    /// <summary>Adresse de résidence (texte libre, facultative) — ajoutée le 2026-10-15 (RAPPORT.md §106).</summary>
+    public string? Adresse { get; }
+
     /// <summary>Initiales affichées dans l'avatar, calculées à partir du prénom et du nom.</summary>
     public string Initiales { get; }
 
@@ -61,7 +64,7 @@ public partial class EleveLigne : ObservableObject
 
     public EleveLigne(
         Guid id, string prenom, string nom, string matricule, bool actif, DateTime dateNaissance = default, string? sexe = null,
-        string? lieuNaissance = null, string? etablissementPrecedent = null, string? photoNomFichier = null)
+        string? lieuNaissance = null, string? etablissementPrecedent = null, string? photoNomFichier = null, string? adresse = null)
     {
         Id = id;
         Prenom = prenom;
@@ -76,6 +79,7 @@ public partial class EleveLigne : ObservableObject
         LieuNaissance = lieuNaissance;
         EtablissementPrecedent = etablissementPrecedent;
         PhotoNomFichier = photoNomFichier;
+        Adresse = adresse;
     }
 
     private static string CalculerInitiales(string prenom, string nom)

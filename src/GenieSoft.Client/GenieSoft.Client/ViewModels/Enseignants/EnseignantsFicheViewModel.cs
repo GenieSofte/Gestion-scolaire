@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,52 +8,46 @@ using CommunityToolkit.Mvvm.Input;
 using GenieSoft.Client.Composition;
 using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Eleves;
 using GenieSoft.Client.ViewModels.Modals;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Enseignants;
 
-/// <summary>Une classe assignée à l'enseignant consulté (carte "Classes et
-/// matière" d'EnseignantsFicheView), résolue depuis les affectations réelles.</summary>
-public sealed record ClasseAssigneeLigne(string Classe, string Matiere, bool ProfesseurPrincipal);
-
-/// <summary>Un document réel déposé pour l'enseignant consulté (carte
-/// "Documents"), résolu depuis GET /api/enseignants/{id}/documents.</summary>
-public sealed record DocumentEnseignantLigne(Guid Id, string Type, string Libelle, string NomFichier, string TailleAffichee);
-
 /// <summary>
-/// Alimente EnseignantsFicheView : la fiche détail d'un enseignant.
-/// L'identité affichée vient de ContexteFicheEnseignant.Prochain quand la
-/// navigation arrive d'EnseignantsListeViewModel (modale d'aperçu, "Ouvrir la
-/// fiche complète") ; à défaut, elle retombe sur une enseignante de
-/// démonstration — même patron qu'ElevesFicheViewModel/ClassesFicheViewModel.
+/// Alimente EnseignantsFicheView : la Fiche Enseignant (RAPPORT.md §107 audit, §108 implémentation).
 ///
-/// Retravaillée le 2026-09-20 (recommandation UX/UI validée), même chantier
-/// que ClassesFicheViewModel : "Classes et matière" (affectations réelles de
-/// l'enseignant, croisées avec Matieres/Classes) et "Documents" (réels,
-/// GET/POST /api/enseignants/{id}/documents) chargés de façon asynchrone au
-/// lieu d'être écrits en dur. "Modifier", "Emploi du temps" et
-/// "Désactiver/Réactiver" sont désormais câblés (mêmes commandes
-/// qu'EnseignantsListeViewModel, dupliquées ici : cette fiche est une
-/// destination de navigation à part entière). "Imprimer la fiche" est retiré
-/// : aucune capacité PDF/impression réelle n'existe dans ce projet (même
-/// raisonnement que le bouton retiré d'EmploiDuTempsView).
+/// Refonte du 2026-10-16 — ce qui était FICTIF est désormais lu en base, PAR ENSEIGNANT : la date de naissance « 14 juin 1989 », l'adresse « Quartier Kalley », l'historique « 2026–2027 / Recrutement »,
+/// les « Alertes » toujours vides et l'identité de repli « Zeinabou Moussa » ont disparu (l'enseignant n'a ni date de naissance ni adresse : ces champs reviendront avec leur vraie donnée, Phase 2).
+/// Les champs réels jamais montrés (code, sexe, email, statut, matières enseignées) sont affichés.
 ///
-/// Date de naissance/Adresse/Contact du panneau "Informations personnelles"
-/// et "Contact" restent démonstratifs : Enseignant ne porte aucun de ces
-/// champs côté backend.
+/// Principes (les mêmes que la Fiche Élève, §106) : chaque section se charge, se vide ou échoue INDÉPENDAMMENT (<see cref="SectionFiche{T}"/>) — jamais de « Aucune classe » pour une panne ;
+/// aucun message technique ; un message de succès ET d'échec pour chaque action ; l'identité est RELUE en base à l'ouverture et après chaque changement (la fiche restait figée sur l'ancienne
+/// identité après « Modifier », et une seconde modification pouvait écraser la première) ; la CONSULTATION est ouverte à tout utilisateur connecté, seules les ACTIONS sont gardées par leur
+/// permission ; en dessous d'une largeur, la mise en page se compacte (<see cref="EstCompact"/>, posé par le code-behind).
+///
+/// Les documents sont le seul service en ligne seulement : leur section dit clairement quand le serveur est injoignable (jamais « Aucun document »).
 /// </summary>
 public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeNavigation
 {
-    private readonly IAffectationEnseignantRepository _serviceAffectations;
-    private readonly IMatiereRepository _serviceMatieres;
-    private readonly IClasseRepository _serviceClasses;
-    private readonly IStatutEnseignantRepository _serviceStatutsEnseignants;
-    private readonly IDocumentEnseignantRepository _serviceDocuments;
-    private readonly IEnseignantRepository _serviceEnseignants;
-    private readonly EnseignantLigne? _enseignant;
+    /// <summary>Délai laissé au serveur pour lister les documents (un serveur qui ne répond pas ne doit pas bloquer la fiche).</summary>
+    private static readonly TimeSpan DelaiLectureDocuments = TimeSpan.FromSeconds(20);
 
-    private System.Collections.Generic.IReadOnlyList<StatutEnseignantApiDto> _statutsDisponibles = [];
+    /// <summary>Délai laissé au serveur pour recevoir un fichier (jusqu'à 10 Mo).</summary>
+    private static readonly TimeSpan DelaiEnvoiDocument = TimeSpan.FromSeconds(90);
+
+    private readonly IServiceFicheEnseignant _fiche;
+    private readonly IEnseignantRepository _enseignants;
+    private readonly IStatutEnseignantRepository _statuts;
+    private readonly IMatiereRepository _matieres;
+    private readonly IDocumentEnseignantRepository _documents;
+    private readonly ChangementStatutEnseignant _changementStatut;
+    private readonly Func<DateTime> _maintenant;
+
+    private EnseignantLigne? _enseignant;
+    private IdentiteEnseignant? _identite;
+
+    // ---------- Identité ----------
 
     [ObservableProperty]
     public partial string NomAffiche { get; set; }
@@ -66,225 +59,393 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
     [NotifyPropertyChangedFor(nameof(StatutAffiche))]
     public partial bool ActifAffiche { get; set; }
 
-    public string StatutAffiche => ActifAffiche ? "Actif" : "Inactif";
+    /// <summary>« Actif » ou « Archivé » : le même vocabulaire que la Fiche Élève (« Désactivé » et sa corbeille sont abandonnés).</summary>
+    public string StatutAffiche => ActifAffiche ? "Actif" : "Archivé";
 
     [ObservableProperty]
-    public partial string? TelephoneAffiche { get; set; }
+    public partial string CodeAffiche { get; set; }
+
+    /// <summary>Statut contractuel (« Permanent », « Vacataire »…), à ne pas confondre avec <see cref="StatutAffiche"/> (dossier actif ou archivé).</summary>
+    [ObservableProperty]
+    public partial string ContratAffiche { get; set; }
 
     [ObservableProperty]
-    public partial string? QualificationAffichee { get; set; }
+    public partial string SexeAffiche { get; set; }
 
     [ObservableProperty]
-    public partial string? SpecialiteAffichee { get; set; }
+    public partial string TelephoneAffiche { get; set; }
 
-    /// <summary>Fil d'Ariane (enseignants-fiche.html:78-82).</summary>
-    public IReadOnlyList<BreadcrumbItem> FilAriane { get; }
+    [ObservableProperty]
+    public partial string EmailAffiche { get; set; }
 
+    [ObservableProperty]
+    public partial string QualificationAffichee { get; set; }
+
+    [ObservableProperty]
+    public partial string SpecialiteAffichee { get; set; }
+
+    [ObservableProperty]
+    public partial string DossierCreeLe { get; set; }
+
+    /// <summary>« ENS-0042 · Mathématiques » sous le nom : le code et la spécialité quand ils existent.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AUnResumeEntete))]
+    public partial string ResumeEntete { get; set; }
+
+    public bool AUnResumeEntete => !string.IsNullOrWhiteSpace(ResumeEntete);
+
+    [ObservableProperty]
+    public partial bool TelephoneRenseigne { get; set; }
+
+    [ObservableProperty]
+    public partial bool EmailRenseigne { get; set; }
+
+    [ObservableProperty]
+    public partial bool CodeRenseigne { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BreadcrumbItem> FilAriane { get; set; }
+
+    // ---------- État global ----------
+
+    /// <summary>Vrai pendant la lecture initiale de l'identité et des sections locales.</summary>
     [ObservableProperty]
     public partial bool EstChargement { get; set; } = true;
 
-    public ObservableCollection<ClasseAssigneeLigne> ClassesAssignees { get; } = [];
+    /// <summary>Message quand la fiche elle-même ne peut pas s'afficher (aucun enseignant, dossier introuvable, session fermée, lecture impossible).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AErreurIdentite))]
+    [NotifyPropertyChangedFor(nameof(FicheAffichable))]
+    public partial string? ErreurIdentite { get; set; }
 
-    public ObservableCollection<DocumentEnseignantLigne> Documents { get; } = [];
+    public bool AErreurIdentite => ErreurIdentite is not null;
 
+    public bool FicheAffichable => ErreurIdentite is null;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstLarge))]
+    public partial bool EstCompact { get; set; }
+
+    public bool EstLarge => !EstCompact;
+
+    /// <summary>Confirmation de la dernière action réussie (« Le dossier de X a été mis à jour. »), effacée à l'action suivante.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AConfirmation))]
+    public partial string? MessageConfirmation { get; set; }
+
+    /// <summary>Échec de la dernière action, en français, sans détail technique.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AUnEchec))]
+    public partial string? MessageEchec { get; set; }
+
+    public bool AConfirmation => MessageConfirmation is not null;
+
+    public bool AUnEchec => MessageEchec is not null;
+
+    [ObservableProperty]
+    public partial int OngletIndex { get; set; }
+
+    /// <summary>Vrai pendant l'envoi d'un document au serveur.</summary>
     [ObservableProperty]
     public partial bool EstEnCoursDepot { get; set; }
 
-    [ObservableProperty]
-    public partial string? ErreurDocument { get; set; }
+    // ---------- Droits (les ACTIONS seulement : la consultation est ouverte à tous les rôles) ----------
+
+    public bool PeutModifier { get; } = GardeDroits.Autorise(CodesPermission.EnseignantModifier);
+    public bool PeutChangerStatut { get; } = GardeDroits.Autorise(CodesPermission.EnseignantDesactiver);
+    public bool PeutDeposerDocument { get; } = GardeDroits.Autorise(CodesPermission.DocumentEnseignantCreer);
+
+    /// <summary>Le CONTENU d'un document (diplôme, contrat de travail) est réservé aux rôles qui ont le droit de le consulter : un contrat peut mentionner un salaire.</summary>
+    public bool PeutTelechargerDocument { get; } = GardeDroits.Autorise(CodesPermission.DocumentEnseignantConsulter);
+
+    // ---------- Sections ----------
+
+    public SectionFiche<IReadOnlyList<string>> Matieres { get; }
+    public SectionFiche<ClassesAffichage> Classes { get; }
+    public SectionFiche<PlanningAffichage> Planning { get; }
+    public SectionFiche<IReadOnlyList<AlerteFiche>> Alertes { get; }
+    public SectionFiche<DocumentsAffichage> Documents { get; }
+
+    /// <summary>Lecture initiale (identité, puis sections) : les tests l'attendent ; l'écran la lance à la construction.</summary>
+    public Task ChargementInitial { get; }
 
     public EnseignantsFicheViewModel()
-        : this(ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IServiceFicheEnseignant>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IStatutEnseignantRepository>(),
-               new ServiceDocumentsEnseignant(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IEnseignantRepository>())
+               ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IDocumentEnseignantRepository>())
     {
     }
 
     public EnseignantsFicheViewModel(
-        IAffectationEnseignantRepository serviceAffectations,
-        IMatiereRepository serviceMatieres,
-        IClasseRepository serviceClasses,
-        IStatutEnseignantRepository serviceStatutsEnseignants,
-        IDocumentEnseignantRepository serviceDocuments,
-        IEnseignantRepository serviceEnseignants)
+        IServiceFicheEnseignant fiche, IEnseignantRepository enseignants, IStatutEnseignantRepository statuts,
+        IMatiereRepository matieres, IDocumentEnseignantRepository documents, Func<DateTime>? maintenant = null)
     {
-        _serviceAffectations = serviceAffectations;
-        _serviceMatieres = serviceMatieres;
-        _serviceClasses = serviceClasses;
-        _serviceStatutsEnseignants = serviceStatutsEnseignants;
-        _serviceDocuments = serviceDocuments;
-        _serviceEnseignants = serviceEnseignants;
+        _fiche = fiche;
+        _enseignants = enseignants;
+        _statuts = statuts;
+        _matieres = matieres;
+        _documents = documents;
+        _maintenant = maintenant ?? (() => DateTime.Now);
+        _changementStatut = new ChangementStatutEnseignant(enseignants, fiche, () => _maintenant().Date);
 
         _enseignant = ContexteFicheEnseignant.Prochain;
         ContexteFicheEnseignant.Prochain = null;
 
-        NomAffiche = _enseignant?.Nom ?? "Zeinabou Moussa";
-        InitialesAffichees = _enseignant?.Initiales ?? "ZM";
+        // Sans enseignant transmis, la fiche n'invente RIEN : libellés neutres, puis un message clair (ErreurIdentite).
+        NomAffiche = _enseignant?.Nom ?? "Enseignant";
+        InitialesAffichees = _enseignant?.Initiales ?? "?";
         ActifAffiche = _enseignant?.Actif ?? true;
-        TelephoneAffiche = _enseignant?.Telephone;
-        QualificationAffichee = _enseignant?.Qualification;
-        SpecialiteAffichee = _enseignant?.Specialite;
+        CodeAffiche = PresentationFicheEnseignant.Valeur(_enseignant?.CodeEnseignant);
+        ContratAffiche = PresentationFicheEnseignant.NonRenseigne;
+        SexeAffiche = PresentationFicheEnseignant.Valeur(_enseignant?.Sexe);
+        TelephoneAffiche = PresentationFicheEnseignant.Valeur(_enseignant?.Telephone);
+        EmailAffiche = PresentationFicheEnseignant.Valeur(_enseignant?.Email);
+        QualificationAffichee = PresentationFicheEnseignant.Valeur(_enseignant?.Qualification);
+        SpecialiteAffichee = PresentationFicheEnseignant.Valeur(_enseignant?.Specialite);
+        DossierCreeLe = string.Empty;
+        ResumeEntete = string.Empty;
+        TelephoneRenseigne = PresentationFicheEnseignant.EstRenseigne(_enseignant?.Telephone);
+        EmailRenseigne = PresentationFicheEnseignant.EstRenseigne(_enseignant?.Email);
+        CodeRenseigne = PresentationFicheEnseignant.EstRenseigne(_enseignant?.CodeEnseignant);
+        FilAriane = ConstruireFilAriane();
 
-        FilAriane =
-        [
-            new("Enseignants", false),
-            new(NomAffiche, true),
-        ];
+        Matieres = new(
+            async ct =>
+            {
+                var matieres = await _fiche.ObtenirMatieresEnseigneesAsync(IdEnseignant, ct);
+                return (IReadOnlyList<string>)matieres.Select(m => m.Nom).ToList();
+            },
+            () => "Aucune matière enseignée n'est déclarée pour cet enseignant. Utilisez « Modifier » pour en ajouter.",
+            () => $"Les matières de {NomAffiche} n'ont pas pu être chargées.",
+            l => l.Count == 0);
 
-        _ = ChargerAsync();
+        Classes = new(
+            async ct =>
+            {
+                var annees = await _fiche.ObtenirAnneesAsync(ct);
+                var affectations = await _fiche.ObtenirAffectationsAsync(IdEnseignant, null, ct);
+                return PresentationFicheEnseignant.Classes(affectations, annees, _maintenant());
+            },
+            () => "Aucune affectation enregistrée pour cet enseignant.",
+            () => $"Les classes de {NomAffiche} n'ont pas pu être chargées.",
+            c => !c.ALignes && !c.AUnHistorique);
+
+        Planning = new(
+            async ct =>
+            {
+                var annees = await _fiche.ObtenirAnneesAsync(ct);
+                var courante = PresentationFicheEnseignant.AnneeEnCours(annees, _maintenant());
+                // Sans année en cours, AUCUN créneau (jamais « toutes les années » : Guid.Empty n'en désigne aucune).
+                var creneaux = await _fiche.ObtenirCreneauxAsync(IdEnseignant, courante?.Id ?? Guid.Empty, ct);
+                return PresentationFicheEnseignant.Planning(creneaux, _maintenant());
+            },
+            () => "L'emploi du temps n'est pas disponible.",
+            () => $"L'emploi du temps de {NomAffiche} n'a pas pu être chargé.");
+
+        Documents = new(
+            async ct =>
+            {
+                using var delai = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                delai.CancelAfter(DelaiLectureDocuments);
+                var documents = await _documents.ObtenirDocumentsAsync(IdEnseignant, delai.Token);
+                return PresentationFicheEnseignant.Documents(documents);
+            },
+            () => "Aucun type de document n'est prévu pour cet enseignant.",
+            () => $"Les documents de {NomAffiche} sont conservés sur le serveur et ne peuvent pas être lus pour l'instant : vérifiez la connexion de ce poste, puis réessayez.",
+            d => d.Cartes.Count == 0);
+
+        Alertes = new(
+            async ct =>
+            {
+                var identite = _identite;
+                if (identite is null)
+                {
+                    return [];
+                }
+
+                var annees = await _fiche.ObtenirAnneesAsync(ct);
+                var courante = PresentationFicheEnseignant.AnneeEnCours(annees, _maintenant());
+                var signaux = await _fiche.ObtenirSignauxAsync(IdEnseignant, [courante?.Id ?? Guid.Empty], _maintenant(), ct);
+                return PresentationFicheEnseignant.Alertes(identite, Classes.Donnees, Documents.Donnees, signaux);
+            },
+            () => "Aucune alerte : tout est en ordre pour cet enseignant.",
+            () => $"Les alertes de {NomAffiche} n'ont pas pu être calculées.",
+            a => a.Count == 0);
+
+        ChargementInitial = ChargerAsync();
     }
+
+    private Guid IdEnseignant => _enseignant?.Id ?? Guid.Empty;
+
+    private IReadOnlyList<BreadcrumbItem> ConstruireFilAriane() => [new("Enseignants", false), new(NomAffiche, true)];
+
+    // ====================================================================================================
+    // Chargement
+    // ====================================================================================================
 
     private async Task ChargerAsync()
     {
         EstChargement = true;
-
-        if (_enseignant is null || !SessionUtilisateur.EstConnecte)
-        {
-            EstChargement = false;
-            return;
-        }
+        ErreurIdentite = null;
 
         try
         {
-            var ct = CancellationToken.None;
-            var tacheAffectations = _serviceAffectations.ObtenirAffectationsEnseignantsAsync(ct);
-            var tacheMatieres = _serviceMatieres.ObtenirMatieresAsync(ct);
-            var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
-            var tacheStatuts = _serviceStatutsEnseignants.ObtenirStatutsEnseignantsAsync(ct);
-            var tacheDocuments = _serviceDocuments.ObtenirDocumentsAsync(_enseignant.Id, ct);
-            await Task.WhenAll(tacheAffectations, tacheMatieres, tacheClasses, tacheStatuts, tacheDocuments);
-
-            _statutsDisponibles = tacheStatuts.Result;
-
-            var nomsMatieres = tacheMatieres.Result.ToDictionary(m => m.Id, m => m.Nom);
-            var nomsClasses = tacheClasses.Result.ToDictionary(c => c.Id, c => c.Nom);
-
-            ClassesAssignees.Clear();
-            foreach (var affectation in tacheAffectations.Result.Where(a => a.EnseignantId == _enseignant.Id))
+            if (_enseignant is null)
             {
-                ClassesAssignees.Add(new ClasseAssigneeLigne(
-                    nomsClasses.GetValueOrDefault(affectation.ClasseId, "—"),
-                    nomsMatieres.GetValueOrDefault(affectation.MatiereId, "—"),
-                    affectation.ProfesseurPrincipal));
+                ErreurIdentite = "Aucun enseignant n'est sélectionné. Ouvrez une fiche depuis la liste des enseignants.";
+                return;
             }
 
-            RepeuplerDocuments(tacheDocuments.Result);
-        }
-        catch (AppelApiEchoueException)
-        {
-            // Les listes détaillées restent vides plutôt que de bloquer
-            // l'affichage du reste de la fiche (identité déjà connue via
-            // ContexteFicheEnseignant) — même tolérance que ClassesFicheViewModel.
-        }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
-        {
-            // Les listes détaillées restent vides plutôt que de bloquer
-            // l'affichage du reste de la fiche (identité déjà connue via
-            // ContexteFicheEnseignant) — même tolérance que ClassesFicheViewModel.
+            if (!SessionUtilisateur.EstConnecte)
+            {
+                ErreurIdentite = "Votre session n'est plus ouverte. Reconnectez-vous pour consulter ce dossier.";
+                return;
+            }
+
+            if (!await RelireIdentiteAsync())
+            {
+                return;
+            }
+
+            // Sections locales : chacune attrape ses propres erreurs, aucune n'empêche les autres.
+            await Task.WhenAll(Matieres.ChargerAsync(), Classes.ChargerAsync(), Planning.ChargerAsync());
+            await Alertes.ChargerAsync();
         }
         finally
         {
             EstChargement = false;
         }
-    }
 
-    private void RepeuplerDocuments(IEnumerable<DocumentEnseignantApiDto> documents)
-    {
-        Documents.Clear();
-        foreach (var document in documents)
+        // Les documents viennent du serveur : la fiche est déjà utilisable pendant cette lecture, puis les alertes sont recalculées avec ce qu'on y a trouvé.
+        if (ErreurIdentite is null && _enseignant is not null)
         {
-            var libelle = document.Type switch
-            {
-                "diplome" => "Diplôme",
-                "contrat_travail" => "Contrat de travail",
-                _ => document.Type,
-            };
-            Documents.Add(new DocumentEnseignantLigne(document.Id, document.Type, libelle, document.NomFichier, FormaterTaille(document.TailleOctets)));
+            await Documents.ChargerAsync();
+            await Alertes.ChargerAsync();
         }
     }
 
-    private static string FormaterTaille(int octets) => octets switch
+    /// <summary>Relit l'identité en base et remplace <c>_enseignant</c> (défaut C1 du §107 : la fiche restait figée et une seconde modification écrasait la première). Faux (avec <see cref="ErreurIdentite"/>) si le dossier ne peut pas s'afficher.</summary>
+    private async Task<bool> RelireIdentiteAsync()
     {
-        < 1024 => $"{octets} o",
-        < 1024 * 1024 => $"{octets / 1024.0:0.#} Ko",
-        _ => $"{octets / (1024.0 * 1024.0):0.#} Mo",
-    };
-
-    /// <summary>Taille maximale d'un document enseignant — doit rester
-    /// identique à <c>[RequestSizeLimit]</c> sur
-    /// <c>DocumentsEnseignantController.Deposer</c> (10 Mo), vérifiée ici
-    /// pour afficher un message personnalisé avant l'envoi plutôt qu'un
-    /// 413 brut traduit en "L'Api a répondu avec une erreur (413)."
-    /// (ServiceApiBase.LireMessageErreurAsync n'a aucun message dédié pour
-    /// ce cas, le corps d'un 413 Kestrel n'étant pas du JSON).</summary>
-    private const int TailleDocumentMaxOctets = 10 * 1024 * 1024;
-
-    /// <summary>Dépose un document (diplôme ou contrat de travail) — appelé
-    /// depuis le code-behind de la vue une fois un fichier choisi via le
-    /// sélecteur de fichiers du système (Avalonia StorageProvider, hors
-    /// portée d'un ViewModel).</summary>
-    public async Task DeposerDocumentAsync(string type, string nomFichier, string typeContenu, byte[] contenu)
-    {
-        if (_enseignant is null) return;
-
-        if (contenu.Length > TailleDocumentMaxOctets)
-        {
-            ErreurDocument = $"Le fichier « {nomFichier} » ({FormaterTaille(contenu.Length)}) dépasse la taille maximale autorisée (10 Mo).";
-            return;
-        }
-
-        EstEnCoursDepot = true;
-        ErreurDocument = null;
+        IdentiteEnseignant? identite;
         try
         {
-            await _serviceDocuments.DeposerDocumentAsync(_enseignant.Id, type, nomFichier, typeContenu, contenu, CancellationToken.None);
-            var documents = await _serviceDocuments.ObtenirDocumentsAsync(_enseignant.Id, CancellationToken.None);
-            RepeuplerDocuments(documents);
+            identite = await _fiche.ObtenirIdentiteAsync(IdEnseignant, CancellationToken.None);
         }
-        catch (AppelApiEchoueException ex)
+        catch (Exception)
         {
-            ErreurDocument = ex.Message;
+            ErreurIdentite = $"Le dossier de {NomAffiche} n'a pas pu être lu. Réessayez dans un instant ; vos données restent en sécurité sur ce poste.";
+            return false;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+
+        if (identite is null)
         {
-            ErreurDocument = TraducteurErreurs.VersMessageHumain(ex);
+            ErreurIdentite = "Ce dossier est introuvable. Il a peut-être été supprimé, ou il n'est pas encore arrivé sur ce poste : lancez une synchronisation.";
+            return false;
         }
-        finally
-        {
-            EstEnCoursDepot = false;
-        }
+
+        _identite = identite;
+        _enseignant = new EnseignantLigne(
+            identite.Id, identite.Prenom, identite.Nom, identite.StatutEnseignantId, identite.Actif, identite.CodeEnseignant, identite.Sexe,
+            identite.Telephone, identite.Qualification, identite.Specialite, identite.Email, identite.MatiereIds);
+        AppliquerIdentite(identite);
+        return true;
     }
 
-    /// <summary>Télécharge le contenu binaire d'un document — appelé depuis
-    /// le code-behind de la vue, qui propose ensuite l'enregistrement via le
-    /// sélecteur de fichiers du système.</summary>
-    public async Task<(string NomFichier, string TypeContenu, byte[] Contenu)?> TelechargerDocumentAsync(DocumentEnseignantLigne document)
+    private void AppliquerIdentite(IdentiteEnseignant i)
     {
-        if (_enseignant is null) return null;
-
-        try
-        {
-            return await _serviceDocuments.TelechargerDocumentAsync(_enseignant.Id, document.Id, CancellationToken.None);
-        }
-        catch (AppelApiEchoueException ex)
-        {
-            ErreurDocument = ex.Message;
-            return null;
-        }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
-        {
-            ErreurDocument = TraducteurErreurs.VersMessageHumain(ex);
-            return null;
-        }
+        NomAffiche = $"{i.Prenom} {i.Nom}";
+        InitialesAffichees = PresentationFicheEnseignant.Initiales(i.Prenom, i.Nom);
+        ActifAffiche = i.Actif;
+        CodeAffiche = PresentationFicheEnseignant.Valeur(i.CodeEnseignant);
+        ContratAffiche = PresentationFicheEnseignant.Valeur(i.StatutLibelle);
+        SexeAffiche = PresentationFicheEnseignant.Valeur(i.Sexe);
+        TelephoneAffiche = PresentationFicheEnseignant.Valeur(i.Telephone);
+        EmailAffiche = PresentationFicheEnseignant.Valeur(i.Email);
+        QualificationAffichee = PresentationFicheEnseignant.Valeur(i.Qualification);
+        SpecialiteAffichee = PresentationFicheEnseignant.Valeur(i.Specialite);
+        DossierCreeLe = PresentationFicheEnseignant.DossierCreeLe(i.DateCreation);
+        TelephoneRenseigne = PresentationFicheEnseignant.EstRenseigne(i.Telephone);
+        EmailRenseigne = PresentationFicheEnseignant.EstRenseigne(i.Email);
+        CodeRenseigne = PresentationFicheEnseignant.EstRenseigne(i.CodeEnseignant);
+        ResumeEntete = string.Join(" · ", new[] { i.CodeEnseignant, i.Specialite }.Where(PresentationFicheEnseignant.EstRenseigne).Select(t => t!.Trim()));
+        FilAriane = ConstruireFilAriane();
     }
+
+    // ====================================================================================================
+    // Navigation et petites actions
+    // ====================================================================================================
 
     /// <inheritdoc />
     public event EventHandler<string>? NavigationDemandee;
 
-    /// <summary>"Emploi du temps" (menu "…" et carte latérale).</summary>
+    /// <summary>Le code-behind y copie le texte dans le presse-papiers (la plateforme n'a rien à faire dans le ViewModel), puis rappelle <see cref="SignalerResultatCopie"/>.</summary>
+    public event EventHandler<string>? CopieDemandee;
+
+    [RelayCommand]
+    private void Retour() => NavigationDemandee?.Invoke(this, "enseignants");
+
+    /// <summary>Clic sur « Enseignants » du fil d'Ariane (jusqu'ici aucun abonnement : le lien était mort).</summary>
+    public void SurMaillonFilAriane(BreadcrumbItem maillon)
+    {
+        if (!maillon.EstCourant)
+        {
+            NavigationDemandee?.Invoke(this, "enseignants");
+        }
+    }
+
+    [RelayCommand]
+    private void AllerAOnglet(int? index)
+    {
+        if (index is { } i)
+        {
+            OngletIndex = i;
+        }
+    }
+
+    [RelayCommand]
+    private void FermerMessages()
+    {
+        MessageConfirmation = null;
+        MessageEchec = null;
+    }
+
+    [RelayCommand]
+    private void Copier(string? texte)
+    {
+        if (!string.IsNullOrWhiteSpace(texte) && texte != PresentationFicheEnseignant.NonRenseigne)
+        {
+            CopieDemandee?.Invoke(this, texte!);
+        }
+    }
+
+    public void SignalerResultatCopie(bool reussi, string texte)
+    {
+        if (reussi)
+        {
+            Confirmer("Copié dans le presse-papiers.");
+        }
+        else
+        {
+            Echouer($"La copie n'a pas abouti. Sélectionnez le texte à la main : {texte}.");
+        }
+    }
+
+    private void Confirmer(string message)
+    {
+        MessageEchec = null;
+        MessageConfirmation = message;
+    }
+
+    private void Echouer(string message)
+    {
+        MessageConfirmation = null;
+        MessageEchec = message;
+    }
+
+    /// <summary>"Emploi du temps" (menu « … » et carte).</summary>
     [RelayCommand]
     private void VoirEmploiDuTemps()
     {
@@ -293,8 +454,7 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
         NavigationDemandee?.Invoke(this, "enseignants-emploi-du-temps");
     }
 
-    /// <summary>"Voir son tableau de bord" (carte latérale) : navigue vers le
-    /// tableau de bord de cet enseignant.</summary>
+    /// <summary>"Tableau de bord" : navigue vers le tableau de bord de cet enseignant (l'identité transmise est celle RELUE en base).</summary>
     [RelayCommand]
     private void VoirTableauDeBord()
     {
@@ -303,62 +463,185 @@ public sealed partial class EnseignantsFicheViewModel : ViewModelBase, IDemandeN
         NavigationDemandee?.Invoke(this, "enseignants-tableau-de-bord");
     }
 
-    /// <summary>"Modifier" (bouton d'en-tête) : même modale
-    /// qu'EnseignantsListeViewModel.ModifierEnseignantCommand. Depuis cette
-    /// revue, les champs affichés sont réappliqués après un enregistrement
-    /// réussi (même patron que BasculerActifAsync) — avant ça, la fiche
-    /// restait figée sur l'identité d'origine malgré une modification
-    /// réussie.</summary>
+    // ====================================================================================================
+    // Modifier et statut
+    // ====================================================================================================
+
     [RelayCommand]
     private async Task ModifierAsync()
     {
         if (_enseignant is null) return;
-        var vm = new ModifierEnseignantViewModel(
-            _enseignant, _statutsDisponibles, _serviceEnseignants,
-            ConteneurApplication.Fournisseur.GetRequiredService<IMatiereRepository>());
-        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
-
-        if (enregistre == true)
+        if (!PeutModifier)
         {
-            NomAffiche = $"{vm.Prenom} {vm.Nom}";
-            InitialesAffichees = CalculerInitiales(vm.Prenom, vm.Nom);
-            TelephoneAffiche = string.IsNullOrWhiteSpace(vm.Telephone) ? null : vm.Telephone.Trim();
-            QualificationAffichee = string.IsNullOrWhiteSpace(vm.Qualification) ? null : vm.Qualification.Trim();
-            SpecialiteAffichee = string.IsNullOrWhiteSpace(vm.Specialite) ? null : vm.Specialite.Trim();
+            Echouer(GardeDroits.MessageRefus("modifier un enseignant"));
+            return;
         }
+
+        IReadOnlyList<StatutEnseignantApiDto> statuts;
+        try
+        {
+            statuts = await _statuts.ObtenirStatutsEnseignantsAsync(CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            Echouer($"Le formulaire de modification de {NomAffiche} n'a pas pu s'ouvrir : la liste des statuts n'a pas pu être lue. Réessayez.");
+            return;
+        }
+
+        var vm = new ModifierEnseignantViewModel(_enseignant, statuts, _enseignants, _matieres);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre != true)
+        {
+            return;
+        }
+
+        // Relecture en base : l'identité affichée, le fil d'Ariane, les matières et les passerelles (tableau de bord, emploi du temps) suivent la modification.
+        await ApresChangementAsync($"Le dossier de {vm.Prenom} {vm.Nom} a été mis à jour.");
     }
 
-    /// <summary>Même calcul que EnseignantLigne.CalculerInitiales (privé sur
-    /// cette classe-là) — dupliqué ici plutôt qu'exposé publiquement pour ne
-    /// pas élargir la surface d'EnseignantLigne pour un seul appelant.</summary>
-    private static string CalculerInitiales(string prenom, string nom)
-    {
-        var premiere = prenom.Length > 0 ? char.ToUpperInvariant(prenom[0]) : '?';
-        var seconde = nom.Length > 0 ? char.ToUpperInvariant(nom[0]) : '?';
-        return $"{premiere}{seconde}";
-    }
-
-    /// <summary>"Désactiver l'enseignant" / "Réactiver" (menu "…") : même
-    /// commande qu'EnseignantsListeViewModel.BasculerActifCommand.</summary>
+    /// <summary>« Archiver » / « Réactiver » : un seul vocabulaire, une seule implémentation partagée avec la liste (<see cref="ChangementStatutEnseignant"/>).</summary>
     [RelayCommand]
     private async Task BasculerActifAsync()
     {
         if (_enseignant is null) return;
-        var nouvelActif = !ActifAffiche;
-        var titre = nouvelActif ? "Réactiver cet enseignant ?" : "Désactiver cet enseignant ?";
-        var message = nouvelActif
-            ? $"{NomAffiche} redeviendra actif et apparaîtra de nouveau parmi les enseignants actifs."
-            : $"{NomAffiche} sera marqué comme inactif. Il restera consultable et pourra être réactivé plus tard.";
 
-        var confirme = await ServiceModal.Instance.ConfirmerAsync(
-            titre, message,
-            ct => _serviceEnseignants.ChangerStatutActifEnseignantAsync(_enseignant.Id, nouvelActif, ct),
-            texteConfirmer: nouvelActif ? "Réactiver" : "Désactiver",
-            destructif: !nouvelActif);
-
-        if (confirme)
+        var resultat = ActifAffiche ? await _changementStatut.ArchiverAsync(_enseignant) : await _changementStatut.ReactiverAsync(_enseignant);
+        switch (resultat.Issue)
         {
-            ActifAffiche = nouvelActif;
+            case IssueChangementStatut.Reussi:
+                await ApresChangementAsync(resultat.Message!);
+                break;
+            case IssueChangementStatut.Echec:
+                Echouer(resultat.Message!);
+                break;
+        }
+    }
+
+    private async Task ApresChangementAsync(string messageSucces)
+    {
+        Confirmer(messageSucces);
+        if (await RelireIdentiteAsync())
+        {
+            await Task.WhenAll(Matieres.ChargerAsync(), Classes.ChargerAsync(), Planning.ChargerAsync());
+            await Alertes.ChargerAsync();
+        }
+    }
+
+    // ====================================================================================================
+    // Documents
+    // ====================================================================================================
+
+    /// <summary>Appelé par le code-behind AVANT d'ouvrir le sélecteur de fichiers : vérifie le droit et, pour un remplacement, demande confirmation (l'ancien document est détruit).
+    /// Faux : rien à faire (refus ou annulation) ; l'éventuel message d'échec est déjà posé.</summary>
+    public async Task<bool> PreparerDepotAsync(DocumentCarte carte)
+    {
+        if (_enseignant is null) return false;
+        if (!PeutDeposerDocument)
+        {
+            Echouer(GardeDroits.MessageRefus("déposer un document pour un enseignant"));
+            return false;
+        }
+
+        if (!carte.Fourni)
+        {
+            return true;
+        }
+
+        return await ServiceModal.Instance.ConfirmerAsync(
+            $"Remplacer le document « {carte.Libelle} » ?",
+            $"Le fichier actuel « {carte.NomFichier} » sera remplacé par le nouveau et ne pourra pas être récupéré.",
+            _ => Task.CompletedTask,
+            texteConfirmer: "Remplacer",
+            destructif: true);
+    }
+
+    /// <summary>Contrôle fait par le code-behind AVANT de lire le fichier (extension, taille). Pose le message d'échec et rend faux si le fichier est refusé.</summary>
+    public bool AutoriserLectureFichier(string nomFichier, long tailleOctets)
+    {
+        var refus = ValidationDocumentEnseignant.ValiderAvantLecture(nomFichier, tailleOctets);
+        if (refus is null)
+        {
+            return true;
+        }
+
+        Echouer(refus);
+        return false;
+    }
+
+    /// <summary>Message quand le fichier choisi n'a pas pu être lu sur le disque (fichier déplacé, verrouillé, droit refusé).</summary>
+    public void SignalerFichierIllisible(string nomFichier) =>
+        Echouer($"Le fichier « {ValidationDocumentEnseignant.NettoyerNom(nomFichier)} » n'a pas pu être lu. Vérifiez qu'il existe toujours et qu'il n'est pas ouvert dans un autre programme, puis réessayez.");
+
+    /// <summary>Dépose un document (diplôme ou contrat) : contrôle la SIGNATURE du fichier, l'envoie au serveur, relit les documents et annonce le résultat.</summary>
+    public async Task DeposerDocumentAsync(DocumentCarte carte, string nomFichier, byte[] contenu)
+    {
+        if (_enseignant is null) return;
+        if (!PeutDeposerDocument)
+        {
+            Echouer(GardeDroits.MessageRefus("déposer un document pour un enseignant"));
+            return;
+        }
+
+        var controle = ValidationDocumentEnseignant.Valider(nomFichier, contenu);
+        if (!controle.EstValide)
+        {
+            Echouer(controle.Message!);
+            return;
+        }
+
+        EstEnCoursDepot = true;
+        try
+        {
+            using var delai = new CancellationTokenSource(DelaiEnvoiDocument);
+            await _documents.DeposerDocumentAsync(_enseignant.Id, carte.Code, controle.NomFichier!, controle.TypeContenu!, contenu, delai.Token);
+        }
+        catch (Exception ex)
+        {
+            Echouer(ValidationDocumentEnseignant.MessageEchec(ex, ActionDocument.Deposer));
+            return;
+        }
+        finally
+        {
+            EstEnCoursDepot = false;
+        }
+
+        Confirmer($"Le document « {carte.Libelle} » de {NomAffiche} a été enregistré.");
+        await Documents.ChargerAsync();
+        await Alertes.ChargerAsync();
+    }
+
+    /// <summary>Télécharge le contenu d'un document pour que le code-behind le fasse enregistrer par l'utilisateur. Null : refus ou échec, le message est déjà posé.</summary>
+    public async Task<(string NomFichier, string TypeContenu, byte[] Contenu)?> TelechargerDocumentAsync(DocumentCarte carte)
+    {
+        if (_enseignant is null || carte.DocumentId is not { } documentId) return null;
+        if (!PeutTelechargerDocument)
+        {
+            Echouer(GardeDroits.MessageRefus("consulter les documents d'un enseignant"));
+            return null;
+        }
+
+        try
+        {
+            using var delai = new CancellationTokenSource(DelaiEnvoiDocument);
+            return await _documents.TelechargerDocumentAsync(_enseignant.Id, documentId, delai.Token);
+        }
+        catch (Exception ex)
+        {
+            Echouer(ValidationDocumentEnseignant.MessageEchec(ex, ActionDocument.Telecharger));
+            return null;
+        }
+    }
+
+    /// <summary>Rappelé par le code-behind une fois le fichier téléchargé écrit (ou non) à l'emplacement choisi.</summary>
+    public void SignalerResultatEnregistrement(bool reussi, string nomFichier)
+    {
+        if (reussi)
+        {
+            Confirmer($"Le document « {nomFichier} » a été enregistré sur ce poste.");
+        }
+        else
+        {
+            Echouer("Le fichier n'a pas pu être écrit à cet emplacement. Choisissez un autre dossier, puis réessayez.");
         }
     }
 }

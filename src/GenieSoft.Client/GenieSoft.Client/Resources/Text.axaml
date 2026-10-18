@@ -20,7 +20,9 @@
     <Setter Property="FontWeight" Value="{DynamicResource WeightSemibold}" />
   </Style>
 
-  <Style Selector="TextBlock.card-title">
+  <!-- text-card-title : alias de card-title. Cinq vues (volets de consultation des élèves, classes, enseignants, matières, stages) utilisaient cette classe sans qu'elle soit définie :
+       le nom s'affichait en texte courant, comme un simple libellé (RAPPORT.md §105 A3). -->
+  <Style Selector="TextBlock.card-title, TextBlock.text-card-title">
     <Setter Property="FontSize" Value="{DynamicResource TextMd}" />
     <Setter Property="LineHeight" Value="{DynamicResource LeadingMd}" />
     <Setter Property="FontWeight" Value="{DynamicResource WeightSemibold}" />

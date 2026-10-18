@@ -23,7 +23,7 @@ public sealed class ServiceDocumentsEnseignant : ServiceApiBase, IDocumentEnseig
         using var reponse = await Http.SendAsync(requete, ct);
 
         if (!reponse.IsSuccessStatusCode)
-            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct), (int)reponse.StatusCode);
 
         return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<DocumentEnseignantApiDto>>(cancellationToken: ct) ?? [];
     }
@@ -45,7 +45,7 @@ public sealed class ServiceDocumentsEnseignant : ServiceApiBase, IDocumentEnseig
         using var reponse = await Http.SendAsync(requete, ct);
 
         if (!reponse.IsSuccessStatusCode)
-            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct), (int)reponse.StatusCode);
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
     }
@@ -58,7 +58,7 @@ public sealed class ServiceDocumentsEnseignant : ServiceApiBase, IDocumentEnseig
         using var reponse = await Http.SendAsync(requete, ct);
 
         if (!reponse.IsSuccessStatusCode)
-            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct), (int)reponse.StatusCode);
 
         var contenu = await reponse.Content.ReadAsByteArrayAsync(ct);
         var nomFichier = reponse.Content.Headers.ContentDisposition?.FileNameStar

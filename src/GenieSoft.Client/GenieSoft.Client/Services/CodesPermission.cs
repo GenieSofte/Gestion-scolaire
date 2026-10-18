@@ -47,4 +47,34 @@ public static class CodesPermission
     // Tenus, par défaut, par le seul rôle Administrateur ; le service local ne les contrôlait pas, le serveur seul les aurait refusés.
     public const string JournalAuditConsulter = "journal_audit.consulter";
     public const string AppareilConsulter = "appareil.consulter";
+
+    // Fiche Élève (RAPPORT.md §106) : mêmes codes que les [RequierPermission] d'ElevesController, TuteursController, ElevesTuteursController,
+    // PaiementsController, EcheanciersController et PresencesController. La CONSULTATION de la fiche (identité, notes, présences, finances,
+    // documents) reste ouverte à tout utilisateur connecté, quel que soit son rôle (décision de l'utilisateur, 2026-10-15) : seules les ACTIONS sont gardées.
+    public const string EleveModifier = "eleve.modifier";
+    public const string EleveChangerStatut = "eleve.changer_statut";
+    public const string TuteurCreer = "tuteur.creer";
+    public const string EleveTuteurCreer = "eleve_tuteur.creer";
+    public const string PaiementCreer = "paiement.creer";
+    public const string EcheancierCreer = "echeancier.creer";
+    public const string PresenceJustifier = "presence.justifier";
+
+    // Fiche Enseignant (RAPPORT.md §108) : mêmes codes que les [RequierPermission] d'EnseignantsController et de DocumentsEnseignantController. La consultation de la fiche reste ouverte à
+    // tout utilisateur connecté ; seules les ACTIONS sont gardées, ainsi que le TÉLÉCHARGEMENT du contenu d'un document (un contrat de travail peut mentionner un salaire).
+    public const string EnseignantModifier = "enseignant.modifier";
+    public const string EnseignantDesactiver = "enseignant.desactiver";
+    public const string DocumentEnseignantConsulter = "document_enseignant.consulter";
+    public const string DocumentEnseignantCreer = "document_enseignant.creer";
+
+    // Notes & bulletins (RAPPORT.md §110) : mêmes codes que les [RequierPermission] de NotesController, EvaluationsController, SynthesesPeriodeController et BulletinsController. Le rôle Enseignant
+    // détient la saisie, la création, la modification et la SOUMISSION d'une évaluation mais pas sa VALIDATION ni la génération des bulletins (réservées à la direction) : « Verrouiller » ne
+    // doit donc jamais demander à un enseignant une étape qu'il n'a pas le droit de faire. La consultation de l'écran reste ouverte à tout utilisateur connecté ; seules les ACTIONS sont gardées.
+    public const string NoteCreer = "note.creer";
+    public const string NoteModifier = "note.modifier";
+    public const string EvaluationCreer = "evaluation.creer";
+    public const string EvaluationModifier = "evaluation.modifier";
+    public const string EvaluationSoumettre = "evaluation.soumettre";
+    public const string EvaluationValider = "evaluation.valider";
+    public const string SynthesePeriodeGenerer = "synthese_periode.generer";
+    public const string BulletinGenerer = "bulletin.generer";
 }

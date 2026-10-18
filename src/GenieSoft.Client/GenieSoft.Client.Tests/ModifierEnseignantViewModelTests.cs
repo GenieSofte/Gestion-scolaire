@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Enseignants;
 using GenieSoft.Client.ViewModels.Modals;
+using GenieSoft.Domain.Exceptions;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
@@ -181,6 +182,79 @@ public class ModifierEnseignantViewModelTests
         await vm.EnregistrerCommand.ExecuteAsync(null);
 
         Assert.Equal("Impossible de modifier Fatima Souley : Erreur serveur.", vm.MessageErreur);
+    }
+
+    // ----- RAPPORT.md §108 : erreurs locales et matières protégées -----
+
+    [Fact]
+    public async Task Une_erreur_du_domaine_est_reprise_telle_quelle_car_ecrite_pour_l_utilisateur()
+    {
+        var enseignants = new FakeEnseignantRepository { EchecModification = new DomainException("Enseignant introuvable.") };
+        var vm = await CreerEtAttendreChargementAsync(enseignants: enseignants);
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Impossible de modifier Fatima Souley : Enseignant introuvable.", vm.MessageErreur);
+        Assert.False(vm.EstEnCours);
+    }
+
+    /// <summary>Avant, seules les erreurs d'API et de réseau étaient attrapées : une erreur de la base locale (SQLite) remontait à l'application au lieu d'un message.</summary>
+    [Fact]
+    public async Task Une_erreur_technique_locale_donne_un_message_sans_detail_technique_et_ne_plante_pas()
+    {
+        var enseignants = new FakeEnseignantRepository { EchecModification = new InvalidOperationException("SQLite Error 5: 'database is locked'") };
+        var vm = await CreerEtAttendreChargementAsync(enseignants: enseignants);
+        bool? resultat = null;
+        vm.Rattacher(r => resultat = r);
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal("La modification de Fatima Souley n'a pas abouti. Aucune modification n'a été enregistrée. Réessayez.", vm.MessageErreur);
+        Assert.DoesNotContain("SQLite", vm.MessageErreur);
+        Assert.Null(resultat);
+        Assert.False(vm.EstEnCours);
+    }
+
+    private sealed class MatiereRepositoryEnPanne : IMatiereRepository
+    {
+        public Task<IReadOnlyList<MatiereApiDto>> ObtenirMatieresAsync(CancellationToken ct) => throw new InvalidOperationException("Panne simulée de la base locale");
+        public Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    /// <summary>Défaut découvert à l'audit du §107 : si la liste des matières n'avait pas pu être lue (ou pas encore), l'enregistrement envoyait une liste VIDE et effaçait TOUTES les matières
+    /// de l'enseignant. Désormais, sans liste lue, aucune liste n'est envoyée (null = ne pas toucher) et l'utilisateur est prévenu.</summary>
+    [Fact]
+    public async Task Si_la_liste_des_matieres_est_illisible_l_enregistrement_ne_touche_pas_aux_matieres_et_previent()
+    {
+        var enseignants = new FakeEnseignantRepository();
+        var vm = new ModifierEnseignantViewModel(CreerEnseignantLigne(), [StatutPermanent], enseignants, new MatiereRepositoryEnPanne());
+        for (var i = 0; i < 50 && vm.EstChargementMatieres; i++) await Task.Delay(10);
+
+        Assert.True(vm.AUnMessageMatieres);
+        Assert.Equal("La liste des matières n'a pas pu être chargée : les matières enseignées actuelles de cet enseignant resteront inchangées.", vm.MessageMatieres);
+        Assert.DoesNotContain("Panne simulée", vm.MessageMatieres);
+
+        vm.Telephone = "91111111";
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        var (_, requete) = Assert.Single(enseignants.Modifications);
+        Assert.Null(requete.MatiereIds);
+        Assert.Equal("91111111", requete.Telephone);
+    }
+
+    [Fact]
+    public async Task Une_liste_de_matieres_lue_et_decochee_retire_bien_toutes_les_matieres_volontairement()
+    {
+        var enseignants = new FakeEnseignantRepository();
+        var vm = await CreerEtAttendreChargementAsync(enseignants: enseignants);
+        foreach (var matiere in vm.MatieresDisponibles) matiere.EstCoche = false;
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal([], Assert.Single(enseignants.Modifications).Requete.MatiereIds);
+        Assert.False(vm.AUnMessageMatieres);
     }
 
     [Fact]

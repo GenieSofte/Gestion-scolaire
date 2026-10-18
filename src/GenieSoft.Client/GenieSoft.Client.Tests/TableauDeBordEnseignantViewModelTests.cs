@@ -1,641 +1,462 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
+using System.Linq;
 using System.Threading.Tasks;
-using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels;
 using GenieSoft.Client.ViewModels.Enseignants;
 using Xunit;
+using static GenieSoft.Client.Tests.FicheEnseignantFabrique;
 
 namespace GenieSoft.Client.Tests;
 
+/// <summary>Tableau de bord d'un enseignant (RAPPORT.md §107 audit, §108 implémentation) : la vue d'un enseignant PAR l'administration, lue PAR enseignant et PAR année, avec des panneaux qui se
+/// chargent, se vident ou échouent indépendamment, des chiffres qui ne mentent pas (« — » quand la lecture a échoué, jamais un faux zéro) et une horloge unique.</summary>
 [Collection("État applicatif statique séquentiel")]
 public class TableauDeBordEnseignantViewModelTests
 {
-    private static readonly Guid EnseignantId = Guid.NewGuid();
-    private static readonly Guid AnneeScolaireId = Guid.NewGuid();
-    private static readonly Guid ClasseAId = Guid.NewGuid();
-    private static readonly Guid ClasseBId = Guid.NewGuid();
-    private static readonly Guid MatiereId = Guid.NewGuid();
+    private static ClasseApiDto Classe(Guid id, string nom) =>
+        new(id, nom, Guid.NewGuid(), null, AnneeEnCours.Id, 40, CycleApi.College, TypeEnseignementApi.General, "12");
 
-    private sealed class FausseAffectations(IReadOnlyList<AffectationEnseignantApiDto> valeurs) : IAffectationEnseignantRepository
+    /// <summary>Session ouverte, enseignant transmis, lecture initiale terminée.</summary>
+    private static async Task<(TableauDeBordEnseignantViewModel Vm, FauxServiceFicheEnseignant Service, IdentiteEnseignant Identite)> CreerAsync(
+        Action<FauxServiceFicheEnseignant>? preparer = null, FausseClasseRepositoryFiche? classes = null, DateTime? maintenant = null)
     {
-        public Task<IReadOnlyList<AffectationEnseignantApiDto>> ObtenirAffectationsEnseignantsAsync(CancellationToken ct) => Task.FromResult(valeurs);
-        public Task<Guid> CreerAffectationEnseignantAsync(CreerAffectationEnseignantApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
+        SessionUtilisateur.Fermer();
+        SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+        var identite = Identite();
+        var service = new FauxServiceFicheEnseignant { Identite = identite, Annees = [AnneeEnCours, AnneePrecedente] };
+        preparer?.Invoke(service);
+        ContexteTableauDeBordEnseignant.Prochain = Ligne(identite);
+        var vm = new TableauDeBordEnseignantViewModel(service, classes ?? new FausseClasseRepositoryFiche(), () => maintenant ?? Maintenant);
+        await vm.ChargementInitial;
+        return (vm, service, identite);
     }
 
-    /// <summary>Simule une panne réseau réelle (pas juste un code Http
-    /// d'échec) sur ObtenirAffectationsEnseignantsAsync — utilisée pour
-    /// prouver que EvaluationsEnBrouillonCount (seule source hors-ligne de cet
-    /// écran) reste calculé indépendamment (I2).</summary>
-    private sealed class AffectationsEnPanneReseau : IAffectationEnseignantRepository
-    {
-        public Task<IReadOnlyList<AffectationEnseignantApiDto>> ObtenirAffectationsEnseignantsAsync(CancellationToken ct) =>
-            throw new System.Net.Http.HttpRequestException("Panne réseau simulée");
-        public Task<Guid> CreerAffectationEnseignantAsync(CreerAffectationEnseignantApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-    }
-
-    private sealed class FaussesClasses(IReadOnlyList<ClasseApiDto> valeurs) : IClasseRepository
-    {
-        public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct) => Task.FromResult(valeurs);
-        public Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-        public Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-    }
-
-    private sealed class FaussesInscriptions(IReadOnlyList<InscriptionApiDto> valeurs) : IInscriptionRepository
-    {
-        public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct) => Task.FromResult(valeurs);
-        public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-    }
-
-    private sealed class FauxCreneaux(IReadOnlyList<CreneauEdtApiDto> valeurs) : ICreneauEdtRepository
-    {
-        public Task<IReadOnlyList<CreneauEdtApiDto>> ObtenirCreneauxAsync(Guid? classeId, Guid? enseignantId, CancellationToken ct) => Task.FromResult(valeurs);
-        public Task<Guid> CreerCreneauAsync(CreerCreneauApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-        public Task ModifierCreneauAsync(Guid creneauId, ModifierCreneauApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-        public Task ArchiverCreneauAsync(Guid creneauId, CancellationToken ct) => throw new NotImplementedException();
-    }
-
-    private sealed class FaussesEvaluations(IReadOnlyList<EvaluationApiDto> valeurs) : IEvaluationRepository
-    {
-        public Task<IReadOnlyList<EvaluationApiDto>> ObtenirEvaluationsAsync(CancellationToken ct) => Task.FromResult(valeurs);
-        public Task<Guid> CreerEvaluationAsync(CreerEvaluationApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-        public Task ModifierEvaluationAsync(Guid evaluationId, ModifierEvaluationApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-        public Task SoumettreEvaluationAsync(Guid evaluationId, CancellationToken ct) => throw new NotImplementedException();
-        public Task ValiderEvaluationAsync(Guid evaluationId, CancellationToken ct) => throw new NotImplementedException();
-    }
-
-    private sealed class FaussesPresences(IReadOnlyList<PresenceApiDto> valeurs) : IPresenceRepository
-    {
-        public Task<IReadOnlyList<PresenceApiDto>> ObtenirPresencesAsync(CancellationToken ct) => Task.FromResult(valeurs);
-        public Task<Guid> CreerPresenceAsync(CreerPresenceApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-        public Task ModifierPresenceAsync(Guid id, ModifierPresenceApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-        public Task JustifierAsync(Guid id, JustifierPresenceApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-        public Task<IReadOnlyList<HistoriquePresenceApiDto>> ObtenirHistoriqueAsync(Guid presenceId, CancellationToken ct) => throw new NotImplementedException();
-    }
-
-    private sealed class FauxEtablissement : IEtablissementRepository
-    {
-        public bool LeveUneErreur { get; set; }
-        public EtablissementApiDto Etablissement { get; set; } = new(
-            Guid.NewGuid(), "École Test", SecteurApi.Prive, null, null, null, null,
-            null, null, null, null, 10m, 5, 60, false, false);
-
-        public Task<EtablissementApiDto> ObtenirEtablissementAsync(CancellationToken ct)
-            => LeveUneErreur ? throw new AppelApiEchoueException("Serveur indisponible.") : Task.FromResult(Etablissement);
-        public Task ModifierIdentiteAsync(ModifierIdentiteEtablissementApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-        public Task ModifierParametresAcademiquesAsync(ModifierParametresAcademiquesEtablissementApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-    }
-
-    private sealed class FaussesAnneesScolaires : IAnneeScolaireRepository
-    {
-        public List<AnneeScolaireApiDto> Annees { get; set; } = [new(AnneeScolaireId, "2026-2027", DateTime.UtcNow.AddMonths(-3), DateTime.UtcNow.AddMonths(9))];
-        public Task<IReadOnlyList<AnneeScolaireApiDto>> ObtenirAnneesScolairesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AnneeScolaireApiDto>>(Annees);
-        public Task<Guid> CreerAnneeScolaireAsync(CreerAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-        public Task ModifierAnneeScolaireAsync(Guid anneeScolaireId, ModifierAnneeScolaireApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
-        public Task ArchiverAnneeScolaireAsync(Guid anneeScolaireId, CancellationToken ct) => throw new NotImplementedException();
-    }
-
-    private static TableauDeBordEnseignantViewModel CreerViewModel(
-        IReadOnlyList<AffectationEnseignantApiDto> affectations, IReadOnlyList<ClasseApiDto> classes,
-        IReadOnlyList<InscriptionApiDto> inscriptions, IReadOnlyList<CreneauEdtApiDto>? creneaux = null,
-        IReadOnlyList<EvaluationApiDto>? evaluations = null, IReadOnlyList<PresenceApiDto>? presences = null,
-        IEtablissementRepository? etablissement = null)
-    {
-        ContexteTableauDeBordEnseignant.Prochain = new EnseignantLigne(EnseignantId, "Zeinabou", "Moussa", Guid.NewGuid(), true);
-        return new TableauDeBordEnseignantViewModel(
-            new FausseAffectations(affectations), new FaussesClasses(classes), new FaussesInscriptions(inscriptions),
-            new FauxCreneaux(creneaux ?? []), new FaussesEvaluations(evaluations ?? []), new FaussesPresences(presences ?? []),
-            etablissement ?? new FauxEtablissement(), new FaussesAnneesScolaires());
-    }
-
-    private static async Task AttendreChargementAsync(TableauDeBordEnseignantViewModel vm)
-    {
-        for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
-    }
+    // ----- Identité de l'écran -----
 
     [Fact]
-    public async Task ConsommeLeContexteEtChargeSesClassesEtSonEffectif()
+    public async Task Le_titre_dit_de_qui_il_s_agit_et_l_ecran_est_une_vue_d_administration_pas_un_salut()
     {
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var affectations = new[]
-            {
-                new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, MatiereId, AnneeScolaireId, null, null, true),
-                new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseBId, MatiereId, AnneeScolaireId, null, null, false),
-                new AffectationEnseignantApiDto(Guid.NewGuid(), Guid.NewGuid(), ClasseAId, MatiereId, AnneeScolaireId, null, null, false),
-                // Affectation orpheline (classe n'existe pas dans classes) — doit être filtrée
-                new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, Guid.NewGuid(), MatiereId, AnneeScolaireId, null, null, false),
-            };
-            var classes = new[]
-            {
-                new ClasseApiDto(ClasseAId, "3ème A", Guid.NewGuid(), null, AnneeScolaireId, 40, CycleApi.College, TypeEnseignementApi.General, "Salle 7"),
-                new ClasseApiDto(ClasseBId, "2nde A", Guid.NewGuid(), null, AnneeScolaireId, 35, CycleApi.Lycee, TypeEnseignementApi.General, "Salle 9"),
-            };
-            var inscriptions = new List<InscriptionApiDto>();
-            for (var i = 0; i < 40; i++) inscriptions.Add(new InscriptionApiDto(Guid.NewGuid(), Guid.NewGuid(), AnneeScolaireId, ClasseAId, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive));
-            for (var i = 0; i < 35; i++) inscriptions.Add(new InscriptionApiDto(Guid.NewGuid(), Guid.NewGuid(), AnneeScolaireId, ClasseBId, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive));
+            var (vm, _, _) = await CreerAsync();
 
-            var vm = CreerViewModel(affectations, classes, inscriptions);
-            await AttendreChargementAsync(vm);
-
+            Assert.Equal("Tableau de bord · Zeinabou Moussa", vm.Titre);
+            Assert.True(vm.TableauAffichable);
             Assert.Null(ContexteTableauDeBordEnseignant.Prochain);
-            Assert.Equal("Zeinabou Moussa", vm.NomAffiche);
-            Assert.Equal(2, vm.MesClasses.Count);
-            Assert.Contains(vm.MesClasses, c => c.Nom == "3ème A" && c.Salle == "Salle 7" && c.EffectifEleves == 40 && c.ProfesseurPrincipal);
-            Assert.Contains(vm.MesClasses, c => c.Nom == "2nde A" && c.EffectifEleves == 35 && !c.ProfesseurPrincipal);
-            Assert.Equal(75, vm.ElevesSuivisTotal);
-            // TDD coverage for formatting logic
-            Assert.Equal("3ème A · 2nde A", vm.ClassesResumeAffiche);
-            Assert.Equal("40 en 3ème A · 35 en 2nde A", vm.ElevesSuivisDetailAffiche);
+            Assert.Equal("Complexe Scolaire Le Sahel · Année 2026-2027", vm.EtablissementEtAnneeAffiche);
         }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-            ContexteTableauDeBordEnseignant.Prochain = null;
-        }
+        finally { Nettoyer(); }
     }
 
     [Fact]
-    public async Task RetombeSurUnLibelleNeutreSiAucunContexte()
-    {
-        // Pas de SessionUtilisateur.Ouvrir ici : le court-circuit `||` sur
-        // _enseignantId == Guid.Empty dans ChargerAsync empêche EstConnecte
-        // d'être évalué — une session ouverte n'est jamais nécessaire pour ce cas.
-        ContexteTableauDeBordEnseignant.Prochain = null;
-
-        var vm = new TableauDeBordEnseignantViewModel(
-            new FausseAffectations([]), new FaussesClasses([]), new FaussesInscriptions([]),
-            new FauxCreneaux([]), new FaussesEvaluations([]), new FaussesPresences([]),
-            new FauxEtablissement(), new FaussesAnneesScolaires());
-        await AttendreChargementAsync(vm);
-
-        // Audit équipe pluridisciplinaire (RAPPORT.md) : repli neutre
-        // ("Enseignant"), jamais une identité fictive précise ("Zeinabou
-        // Moussa") affichée pour un enseignant qui n'est pas réellement
-        // celui consulté.
-        Assert.Equal("Enseignant", vm.NomAffiche);
-        Assert.Empty(vm.MesClasses);
-        Assert.Equal(0, vm.ElevesSuivisTotal);
-        // TDD coverage for formatting logic with empty collection
-        Assert.Equal("—", vm.ClassesResumeAffiche);
-        Assert.Equal("—", vm.ElevesSuivisDetailAffiche);
-    }
-
-    [Fact]
-    public async Task VoirFicheEnseignantPoseLeContexteFicheEtDemandeLaNavigation()
+    public async Task Sans_enseignant_transmis_l_ecran_n_invente_aucune_identite_et_propose_le_retour()
     {
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var ligneOrigine = new EnseignantLigne(EnseignantId, "Zeinabou", "Moussa", Guid.NewGuid(), true,
-                telephone: "90000000", qualification: "Licence", specialite: "Mathématiques");
-            ContexteTableauDeBordEnseignant.Prochain = ligneOrigine;
-            var vm = new TableauDeBordEnseignantViewModel(
-                new FausseAffectations([]), new FaussesClasses([]), new FaussesInscriptions([]),
-                new FauxCreneaux([]), new FaussesEvaluations([]), new FaussesPresences([]),
-                new FauxEtablissement(), new FaussesAnneesScolaires());
-            await AttendreChargementAsync(vm);
-            string? ecranDemande = null;
-            vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
-
-            vm.VoirFicheEnseignantCommand.Execute(null);
-
-            // Même référence transmise, jamais reconstruite (C2) : preuve
-            // qu'aucun champ (Sexe/Telephone/Qualification/Specialite/
-            // StatutEnseignantId/Actif) n'est perdu au retour vers la Fiche.
-            Assert.Same(ligneOrigine, ContexteFicheEnseignant.Prochain);
-            Assert.Equal("enseignants-fiche", ecranDemande);
-        }
-        finally
-        {
             SessionUtilisateur.Fermer();
-            ContexteFicheEnseignant.Prochain = null;
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
             ContexteTableauDeBordEnseignant.Prochain = null;
+
+            var vm = new TableauDeBordEnseignantViewModel(new FauxServiceFicheEnseignant(), new FausseClasseRepositoryFiche(), () => Maintenant);
+            await vm.ChargementInitial;
+
+            Assert.Equal("Tableau de bord · Enseignant", vm.Titre);
+            Assert.False(vm.TableauAffichable);
+            Assert.Equal("Aucun enseignant n'est sélectionné. Ouvrez le tableau de bord depuis la fiche d'un enseignant.", vm.ErreurIdentite);
+            Assert.False(vm.EstChargement);
+
+            string? demande = null;
+            vm.NavigationDemandee += (_, cle) => demande = cle;
+            vm.RetourListeCommand.Execute(null);
+            Assert.Equal("enseignants", demande);
         }
+        finally { Nettoyer(); }
     }
 
     [Fact]
-    public async Task VoirSemaineCompletePoseLeContexteEdtEtDemandeLaNavigation()
+    public async Task Une_session_fermee_donne_un_message_clair_et_ne_lit_rien()
     {
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = CreerViewModel([], [], []);
-            await AttendreChargementAsync(vm);
-            string? ecranDemande = null;
-            vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
-
-            vm.VoirSemaineCompleteCommand.Execute(null);
-
-            Assert.NotNull(ContexteEmploiDuTempsEnseignant.Prochain);
-            Assert.Equal(EnseignantId, ContexteEmploiDuTempsEnseignant.Prochain!.Value.EnseignantId);
-            Assert.Equal("enseignants-emploi-du-temps", ecranDemande);
-        }
-        finally
-        {
+            var identite = Identite();
+            ContexteTableauDeBordEnseignant.Prochain = Ligne(identite);
             SessionUtilisateur.Fermer();
-            ContexteEmploiDuTempsEnseignant.Prochain = null;
-            ContexteTableauDeBordEnseignant.Prochain = null;
+            var service = new FauxServiceFicheEnseignant { Identite = identite };
+
+            var vm = new TableauDeBordEnseignantViewModel(service, new FausseClasseRepositoryFiche(), () => Maintenant);
+            await vm.ChargementInitial;
+
+            Assert.Equal("Votre session n'est plus ouverte. Reconnectez-vous pour consulter ce tableau de bord.", vm.ErreurIdentite);
+            Assert.Empty(service.Appels);
         }
+        finally { Nettoyer(); }
+    }
+
+    // ----- Année -----
+
+    [Fact]
+    public async Task L_annee_en_cours_est_choisie_par_defaut_et_ses_donnees_seules_sont_lues()
+    {
+        try
+        {
+            var (vm, service, _) = await CreerAsync();
+
+            Assert.Equal(AnneeEnCours.Id, vm.AnneeSelectionnee!.Id);
+            Assert.True(vm.AnneeSelectionnee.EstEnCours);
+            Assert.Equal(["2026-2027 (en cours)", "2025-2026"], vm.Annees.Select(a => a.ToString()));
+            Assert.Equal(AnneeEnCours.Id, service.DerniereAnneeAffectations);
+            Assert.Equal(AnneeEnCours.Id, service.DerniereAnneeCreneaux);
+            Assert.Equal([AnneeEnCours.Id], service.DernieresAnneesSignaux!.ToArray());
+        }
+        finally { Nettoyer(); }
     }
 
     [Fact]
-    public async Task ChargeLesCreneauxDAujourdhuiTriesParHeure()
+    public async Task Sans_annee_en_cours_la_plus_recente_est_choisie()
     {
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var jourSemaine = System.DateTime.Now.DayOfWeek == System.DayOfWeek.Sunday ? 7 : (int)System.DateTime.Now.DayOfWeek;
-            var affectations = new[] { new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, MatiereId, AnneeScolaireId, null, null, true) };
-            var classes = new[] { new ClasseApiDto(ClasseAId, "3ème A", Guid.NewGuid(), null, AnneeScolaireId, 40, CycleApi.College, TypeEnseignementApi.General, "Salle 7") };
-            var jourSemaineDifferent = jourSemaine == 7 ? 1 : jourSemaine + 1;
-            var creneaux = new[]
+            var (vm, _, _) = await CreerAsync(s => s.Annees = [AnneePrecedente]);
+
+            Assert.Equal(AnneePrecedente.Id, vm.AnneeSelectionnee!.Id);
+            Assert.False(vm.AnneeSelectionnee.EstEnCours);
+        }
+        finally { Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Sans_aucune_annee_les_panneaux_le_disent_et_ne_lisent_jamais_toutes_les_annees()
+    {
+        try
+        {
+            var (vm, service, _) = await CreerAsync(s => s.Annees = []);
+
+            Assert.False(vm.AUneAnnee);
+            Assert.Equal(Guid.Empty, service.DerniereAnneeAffectations);
+            Assert.True(vm.Classes.EstVide);
+            Assert.Equal("Aucune année scolaire n'est configurée pour cet établissement.", vm.Classes.MessageVide);
+            Assert.Equal("Complexe Scolaire Le Sahel", vm.EtablissementEtAnneeAffiche);
+        }
+        finally { Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Changer_d_annee_relit_les_panneaux_pour_cette_annee_et_met_a_jour_l_en_tete()
+    {
+        try
+        {
+            var (vm, service, _) = await CreerAsync(s => s.Affectations =
+            [
+                Affectation("3ème A", "Mathématiques", AnneeEnCours, effectif: 30),
+                Affectation("4ème A", "Mathématiques", AnneePrecedente, effectif: 25),
+            ]);
+            Assert.Equal("3ème A", vm.Classes.Donnees!.Single().Nom);
+
+            vm.AnneeSelectionnee = vm.Annees.Single(a => a.Libelle == "2025-2026");
+            await vm.ChargementAnnee;
+
+            Assert.Equal(AnneePrecedente.Id, service.DerniereAnneeAffectations);
+            Assert.Equal("4ème A", vm.Classes.Donnees!.Single().Nom);
+            Assert.Equal("25", vm.ElevesValeur);
+            Assert.Equal("Complexe Scolaire Le Sahel · Année 2025-2026", vm.EtablissementEtAnneeAffiche);
+        }
+        finally { Nettoyer(); }
+    }
+
+    // ----- Chiffres clés -----
+
+    [Fact]
+    public async Task Les_chiffres_comptent_les_classes_et_les_eleves_de_l_annee_sans_double_compte()
+    {
+        try
+        {
+            var classeId = Guid.NewGuid();
+            var (vm, _, _) = await CreerAsync(s => s.Affectations =
+            [
+                Affectation("3ème A", "Mathématiques", AnneeEnCours, effectif: 32, classeId: classeId),
+                Affectation("3ème A", "Physique", AnneeEnCours, effectif: 32, classeId: classeId),
+                Affectation("4ème B", "Mathématiques", AnneeEnCours, effectif: 1),
+            ]);
+
+            Assert.Equal("2", vm.ClassesValeur);
+            Assert.Equal("3ème A · 4ème B", vm.ClassesDetail);
+            Assert.Equal("33", vm.ElevesValeur);
+            Assert.Equal("32 en 3ème A · 1 en 4ème B", vm.ElevesDetail);
+        }
+        finally { Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Sans_classe_les_chiffres_sont_zero_et_le_panneau_dit_pourquoi()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerAsync();
+
+            Assert.Equal("0", vm.ClassesValeur);
+            Assert.True(vm.Classes.EstVide);
+            Assert.Equal("Aucune classe n'est affectée à Zeinabou Moussa pour l'année 2026-2027.", vm.Classes.MessageVide);
+        }
+        finally { Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Une_lecture_en_echec_donne_un_tiret_jamais_un_faux_zero_et_n_efface_pas_les_autres_panneaux()
+    {
+        try
+        {
+            var (vm, service, _) = await CreerAsync(s =>
             {
-                new CreneauEdtApiDto(Guid.NewGuid(), ClasseAId, MatiereId, EnseignantId, AnneeScolaireId, jourSemaine, new System.TimeSpan(10, 0, 0), new System.TimeSpan(11, 0, 0), "Salle 9"),
-                new CreneauEdtApiDto(Guid.NewGuid(), ClasseAId, MatiereId, EnseignantId, AnneeScolaireId, jourSemaine, new System.TimeSpan(8, 30, 0), new System.TimeSpan(9, 30, 0), "Salle 7"),
-                new CreneauEdtApiDto(Guid.NewGuid(), ClasseAId, MatiereId, Guid.NewGuid(), AnneeScolaireId, jourSemaine, new System.TimeSpan(9, 0, 0), new System.TimeSpan(10, 0, 0), "Salle 3"),
-                // Créneau du même enseignant mais jour différent — doit être filtré
-                new CreneauEdtApiDto(Guid.NewGuid(), ClasseAId, MatiereId, EnseignantId, AnneeScolaireId, jourSemaineDifferent, new System.TimeSpan(14, 0, 0), new System.TimeSpan(15, 0, 0), "Salle 8"),
-                // Créneau d'aujourd'hui, même enseignant, classe orpheline — doit être filtré
-                new CreneauEdtApiDto(Guid.NewGuid(), Guid.NewGuid(), MatiereId, EnseignantId, AnneeScolaireId, jourSemaine, new System.TimeSpan(13, 0, 0), new System.TimeSpan(14, 0, 0), "Salle 10"),
-            };
+                s.Affectations = [Affectation("3ème A", "Mathématiques", AnneeEnCours)];
+                s.Pannes.Add("Affectations");
+            });
 
-            var vm = CreerViewModel(affectations, classes, [], creneaux);
-            await AttendreChargementAsync(vm);
+            Assert.True(vm.Classes.AErreur);
+            Assert.Equal("Les classes de Zeinabou Moussa n'ont pas pu être chargées.", vm.Classes.MessageErreur);
+            Assert.DoesNotContain("Panne simulée", vm.Classes.MessageErreur);
+            Assert.Equal("—", vm.ClassesValeur);
+            Assert.Equal("—", vm.ElevesValeur);
+            Assert.Equal("Indisponible", vm.ClassesDetail);
+            // Les autres panneaux et leurs chiffres restent exacts.
+            Assert.True(vm.Planning.ADonnees);
+            Assert.Equal("0", vm.CoursValeur);
+            Assert.Equal("0", vm.AbsencesValeur);
 
-            Assert.Equal(2, vm.CoursAujourdhuiCount);
-            Assert.Equal(2, vm.CreneauxAujourdhui.Count);
-            Assert.Equal("08h30 – 09h30", vm.CreneauxAujourdhui[0].HeureAffichee);
-            Assert.Equal("3ème A", vm.CreneauxAujourdhui[0].Classe);
-            Assert.Equal("Salle 7", vm.CreneauxAujourdhui[0].Salle);
-            Assert.Equal("10h00 – 11h00", vm.CreneauxAujourdhui[1].HeureAffichee);
+            // « Réessayer » relit le panneau ET remet le chiffre à jour.
+            service.Pannes.Clear();
+            await vm.Classes.ReessayerCommand.ExecuteAsync(null);
+            Assert.Equal("1", vm.ClassesValeur);
         }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-            ContexteTableauDeBordEnseignant.Prochain = null;
-        }
+        finally { Nettoyer(); }
     }
 
     [Fact]
-    public async Task CompteLesEvaluationsEnBrouillonDeCetEnseignant()
+    public async Task Les_cours_du_jour_viennent_de_l_horloge_injectee_et_marquent_en_cours_et_prochain()
     {
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var evaluations = new[]
+            var (vm, _, _) = await CreerAsync(s => s.Creneaux =
+            [
+                Creneau("3ème A", "Mathématiques", 2, "10:00", "11:00"),
+                Creneau("4ème B", "Mathématiques", 2, "14:00", "15:00"),
+                Creneau("3ème A", "Mathématiques", 5, "08:00", "09:00"),
+            ]);
+
+            Assert.Equal("2", vm.CoursValeur);
+            Assert.Equal("Aujourd'hui · mardi", vm.CoursDetail);
+            Assert.True(vm.Planning.Donnees!.Cours[0].EstEnCours);
+            Assert.True(vm.Planning.Donnees.Cours[1].EstProchain);
+            Assert.Equal("3 créneaux par semaine", vm.Planning.Donnees.Semaine);
+        }
+        finally { Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Une_autre_annee_ne_presente_pas_ses_creneaux_comme_ceux_d_aujourd_hui()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerAsync(s => s.Creneaux = [Creneau("3ème A", "Mathématiques", 2, "10:00", "11:00")]);
+
+            vm.AnneeSelectionnee = vm.Annees.Single(a => a.Libelle == "2025-2026");
+            await vm.ChargementAnnee;
+
+            Assert.False(vm.Planning.Donnees!.ADesCours);
+            Assert.Equal("—", vm.CoursValeur);
+            Assert.Equal("Hors année en cours", vm.CoursDetail);
+            Assert.Equal("Le détail du jour n'est affiché que pour l'année en cours.", vm.Planning.Donnees.Resume);
+        }
+        finally { Nettoyer(); }
+    }
+
+    // ----- Attention requise -----
+
+    [Fact]
+    public async Task L_attention_n_affiche_que_ce_qui_existe_et_les_absences_nomment_leurs_classes()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerAsync(s =>
             {
-                new EvaluationApiDto(Guid.NewGuid(), Guid.NewGuid(), ClasseAId, MatiereId, EnseignantId, Guid.NewGuid(), "Devoir 1", DateTime.Today, 20, 1, StatutEvaluationApi.Brouillon),
-                new EvaluationApiDto(Guid.NewGuid(), Guid.NewGuid(), ClasseAId, MatiereId, EnseignantId, Guid.NewGuid(), "Devoir 2", DateTime.Today, 20, 1, StatutEvaluationApi.Validee),
-                new EvaluationApiDto(Guid.NewGuid(), Guid.NewGuid(), ClasseAId, MatiereId, Guid.NewGuid(), Guid.NewGuid(), "Devoir 3", DateTime.Today, 20, 1, StatutEvaluationApi.Brouillon),
-            };
+                s.Signaux = new SignauxEnseignant(0, 0, 2, [new AbsenceClasse(Guid.NewGuid(), "3ème A", 3)]);
+                s.Etablissement = new ContexteEtablissementEnseignant("Complexe Scolaire Le Sahel", 7);
+            });
 
-            var vm = CreerViewModel([], [], [], [], evaluations);
-            await AttendreChargementAsync(vm);
-
-            Assert.Equal(1, vm.EvaluationsEnBrouillonCount);
+            Assert.Equal(2, vm.Attention.Donnees!.Count);
+            Assert.Equal("3", vm.AbsencesValeur);
+            Assert.Equal("3ème A · en attente de justification", vm.AbsencesDetail);
+            var absences = vm.Attention.Donnees[0];
+            Assert.Equal("3 absences ou retards en attente de justification", absences.Titre);
+            Assert.Equal("3ème A (3) · délai de justification : 7 jours", absences.Detail);
+            Assert.Equal("2 évaluations encore en brouillon", vm.Attention.Donnees[1].Titre);
         }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-            ContexteTableauDeBordEnseignant.Prochain = null;
-        }
+        finally { Nettoyer(); }
     }
 
     [Fact]
-    public async Task RegroupeLesAffectationsDupliqueesPourLaMemeClasse()
+    public async Task Quand_tout_est_a_jour_le_panneau_le_dit_au_lieu_d_afficher_zero_evaluation()
     {
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var affectations = new[]
+            var (vm, _, _) = await CreerAsync();
+
+            Assert.True(vm.Attention.EstVide);
+            Assert.Equal("Tout est à jour : aucune absence à justifier ni évaluation en brouillon.", vm.Attention.MessageVide);
+            Assert.Equal("0", vm.AbsencesValeur);
+            Assert.Equal("Aucune absence en attente de justification", vm.AbsencesDetail);
+        }
+        finally { Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Une_panne_des_signaux_met_l_attention_en_erreur_avec_un_tiret_sur_la_carte()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerAsync(s => s.Pannes.Add("Signaux"));
+
+            Assert.True(vm.Attention.AErreur);
+            Assert.Equal("Les points d'attention de Zeinabou Moussa n'ont pas pu être calculés.", vm.Attention.MessageErreur);
+            Assert.Equal("—", vm.AbsencesValeur);
+        }
+        finally { Nettoyer(); }
+    }
+
+    // ----- Établissement -----
+
+    [Fact]
+    public async Task Une_panne_de_lecture_de_l_etablissement_n_empeche_pas_le_reste_de_l_ecran()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerAsync(s =>
             {
-                // Deux affectations pour LA MÊME classe (ex. professeur
-                // principal + 2e matière) — la fausse ProfesseurPrincipal en
-                // premier prouve que le résultat vient bien d'un OU logique
-                // sur le groupe, pas juste du premier élément rencontré.
-                new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, MatiereId, AnneeScolaireId, null, null, false),
-                new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, Guid.NewGuid(), AnneeScolaireId, null, null, true),
-            };
-            var classes = new[]
-            {
-                new ClasseApiDto(ClasseAId, "3ème A", Guid.NewGuid(), null, AnneeScolaireId, 40, CycleApi.College, TypeEnseignementApi.General, "Salle 7"),
-            };
-            var inscriptions = new List<InscriptionApiDto>();
-            for (var i = 0; i < 40; i++) inscriptions.Add(new InscriptionApiDto(Guid.NewGuid(), Guid.NewGuid(), AnneeScolaireId, ClasseAId, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive));
-
-            var vm = CreerViewModel(affectations, classes, inscriptions);
-            await AttendreChargementAsync(vm);
-
-            var classe = Assert.Single(vm.MesClasses);
-            Assert.Equal(40, vm.ElevesSuivisTotal);
-            Assert.True(classe.ProfesseurPrincipal);
-        }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-            ContexteTableauDeBordEnseignant.Prochain = null;
-        }
-    }
-
-    [Fact]
-    public async Task NeCompteQueLesInscriptionsDeLAnneeScolaireDeLAffectation()
-    {
-        try
-        {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var autreAnneeScolaireId = Guid.NewGuid();
-            var affectations = new[]
-            {
-                new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, MatiereId, AnneeScolaireId, null, null, true),
-            };
-            var classes = new[]
-            {
-                new ClasseApiDto(ClasseAId, "3ème A", Guid.NewGuid(), null, AnneeScolaireId, 40, CycleApi.College, TypeEnseignementApi.General, "Salle 7"),
-            };
-            var inscriptions = new List<InscriptionApiDto>();
-            for (var i = 0; i < 40; i++) inscriptions.Add(new InscriptionApiDto(Guid.NewGuid(), Guid.NewGuid(), AnneeScolaireId, ClasseAId, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive));
-            // Même classe, mais une AUTRE année scolaire : ne doit PAS être
-            // compté dans l'effectif de l'affectation courante (mutation-style
-            // : retirer le filtre AnneeScolaireId ferait passer ce test à 65).
-            for (var i = 0; i < 25; i++) inscriptions.Add(new InscriptionApiDto(Guid.NewGuid(), Guid.NewGuid(), autreAnneeScolaireId, ClasseAId, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive));
-
-            var vm = CreerViewModel(affectations, classes, inscriptions);
-            await AttendreChargementAsync(vm);
-
-            var classe = Assert.Single(vm.MesClasses);
-            Assert.Equal(40, classe.EffectifEleves);
-        }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-            ContexteTableauDeBordEnseignant.Prochain = null;
-        }
-    }
-
-    [Fact]
-    public async Task ChargeLesEvaluationsIndependammentDUnePanneReseauSurLesAutresSources()
-    {
-        try
-        {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            ContexteTableauDeBordEnseignant.Prochain = new EnseignantLigne(EnseignantId, "Zeinabou", "Moussa", Guid.NewGuid(), true);
-            var evaluations = new[]
-            {
-                new EvaluationApiDto(Guid.NewGuid(), Guid.NewGuid(), ClasseAId, MatiereId, EnseignantId, Guid.NewGuid(), "Devoir 1", DateTime.Today, 20, 1, StatutEvaluationApi.Brouillon),
-            };
-
-            // ObtenirAffectationsEnseignantsAsync lève une HttpRequestException
-            // (panne réseau réelle, pas juste un code d'échec Api) : les 3
-            // sources HTTP (Affectations/Classes/Créneaux/Inscriptions) sont
-            // donc indisponibles, mais les évaluations (source hors-ligne)
-            // doivent rester correctement calculées.
-            var vm = new TableauDeBordEnseignantViewModel(
-                new AffectationsEnPanneReseau(), new FaussesClasses([]), new FaussesInscriptions([]),
-                new FauxCreneaux([]), new FaussesEvaluations(evaluations), new FaussesPresences([]),
-                new FauxEtablissement(), new FaussesAnneesScolaires());
-            await AttendreChargementAsync(vm);
-
-            Assert.Equal(1, vm.EvaluationsEnBrouillonCount);
-            Assert.Empty(vm.MesClasses);
-        }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-            ContexteTableauDeBordEnseignant.Prochain = null;
-        }
-    }
-
-    [Theory]
-    [InlineData(0, "0 élèves")]
-    [InlineData(1, "1 élève")]
-    [InlineData(2, "2 élèves")]
-    [InlineData(40, "40 élèves")]
-    public void EffectifAfficheAccordeLePluriel(int effectif, string attendu)
-    {
-        var classe = new ClasseEnseignantLigne(Guid.NewGuid(), "3ème A", "Salle 7", effectif, false);
-        Assert.Equal(attendu, classe.EffectifAffiche);
-    }
-
-    [Fact]
-    public void SalleAfficheeEstVideSiSalleEstNulleOuVide()
-    {
-        Assert.Equal("", new ClasseEnseignantLigne(Guid.NewGuid(), "3ème A", null, 10, false).SalleAffichee);
-        Assert.Equal("", new ClasseEnseignantLigne(Guid.NewGuid(), "3ème A", "", 10, false).SalleAffichee);
-    }
-
-    [Fact]
-    public void SalleAfficheeAjouteLeSeparateurSiSalleEstRenseignee()
-    {
-        var classe = new ClasseEnseignantLigne(Guid.NewGuid(), "3ème A", "Salle 7", 10, false);
-        Assert.Equal(" · Salle 7", classe.SalleAffichee);
-    }
-
-    [AvaloniaFact]
-    public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
-    {
-        var vm = new TableauDeBordEnseignantViewModel();
-
-        Assert.NotNull(vm);
-    }
-
-    /// <summary>Audit équipe pluridisciplinaire (RAPPORT.md) : l'eyebrow du
-    /// PageHeader était un littéral XAML figé.</summary>
-    [Fact]
-    public async Task EtablissementEtAnnee_reflete_letablissement_et_lannee_active_reels()
-    {
-        try
-        {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = CreerViewModel([], [], []);
-            await AttendreChargementAsync(vm);
-
-            Assert.Equal("École Test · Année 2026-2027", vm.EtablissementEtAnneeAffiche);
-        }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-            ContexteTableauDeBordEnseignant.Prochain = null;
-        }
-    }
-
-    [Fact]
-    public void JourAujourdhuiAffiche_commence_par_Aujourdhui()
-    {
-        ContexteTableauDeBordEnseignant.Prochain = new EnseignantLigne(EnseignantId, "Zeinabou", "Moussa", Guid.NewGuid(), true);
-        try
-        {
-            var vm = new TableauDeBordEnseignantViewModel(
-                new FausseAffectations([]), new FaussesClasses([]), new FaussesInscriptions([]),
-                new FauxCreneaux([]), new FaussesEvaluations([]), new FaussesPresences([]),
-                new FauxEtablissement(), new FaussesAnneesScolaires());
-
-            // Jusqu'ici un littéral XAML ("Aujourd'hui · lundi") affiché quel
-            // que soit le jour réel — on vérifie seulement le préfixe ici
-            // (le jour exact dépend de la date du run), le calcul du bon nom
-            // de jour appartient à DateTime.ToString, pas à ce ViewModel.
-            Assert.StartsWith("Aujourd'hui · ", vm.JourAujourdhuiAffiche);
-        }
-        finally
-        {
-            ContexteTableauDeBordEnseignant.Prochain = null;
-        }
-    }
-
-    /// <summary>Audit équipe pluridisciplinaire (RAPPORT.md) : la carte
-    /// "Absences à traiter" affichait "3"/"3ème A · en attente de
-    /// justification" quelle que soit la réalité — désormais calculée depuis
-    /// les présences réelles, filtrées sur les classes de CET enseignant
-    /// uniquement.</summary>
-    [Fact]
-    public async Task AbsencesATraiter_ne_compte_que_les_classes_de_cet_enseignant()
-    {
-        try
-        {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var affectations = new[] { new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, MatiereId, AnneeScolaireId, null, null, true) };
-            var classes = new[] { new ClasseApiDto(ClasseAId, "3ème A", Guid.NewGuid(), null, AnneeScolaireId, 40, CycleApi.College, TypeEnseignementApi.General, "Salle 7") };
-            var inscriptions = new[] { new InscriptionApiDto(Guid.NewGuid(), Guid.NewGuid(), AnneeScolaireId, ClasseAId, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive) };
-            var autreClasseId = Guid.NewGuid();
-            var presences = new[]
-            {
-                new PresenceApiDto(Guid.NewGuid(), Guid.NewGuid(), ClasseAId, DateTime.UtcNow.Date, StatutPresenceApi.Absent, null, StatutJustificationApi.EnAttente, null),
-                // Classe d'un AUTRE enseignant — ne doit jamais compter ici.
-                new PresenceApiDto(Guid.NewGuid(), Guid.NewGuid(), autreClasseId, DateTime.UtcNow.Date, StatutPresenceApi.Absent, null, StatutJustificationApi.EnAttente, null),
-                // Déjà justifiée — ne doit pas compter.
-                new PresenceApiDto(Guid.NewGuid(), Guid.NewGuid(), ClasseAId, DateTime.UtcNow.Date, StatutPresenceApi.Absent, null, StatutJustificationApi.Justifiee, null),
-            };
-
-            var vm = CreerViewModel(affectations, classes, inscriptions, presences: presences);
-            await AttendreChargementAsync(vm);
-
-            Assert.Equal(1, vm.NombreAbsencesATraiter);
-            Assert.Contains("3ème A", vm.PhraseAttentionAbsences);
-        }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-            ContexteTableauDeBordEnseignant.Prochain = null;
-        }
-    }
-
-    [Fact]
-    public async Task VoirClasse_pose_un_ClasseCarte_fidele_et_demande_la_navigation()
-    {
-        try
-        {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var affectations = new[] { new AffectationEnseignantApiDto(Guid.NewGuid(), EnseignantId, ClasseAId, MatiereId, AnneeScolaireId, null, null, true) };
-            var classes = new[] { new ClasseApiDto(ClasseAId, "3ème A", Guid.NewGuid(), null, AnneeScolaireId, 40, CycleApi.College, TypeEnseignementApi.General, "Salle 7") };
-            var inscriptions = new[] { new InscriptionApiDto(Guid.NewGuid(), Guid.NewGuid(), AnneeScolaireId, ClasseAId, TypeInscriptionApi.Nouvelle, StatutInscriptionApi.Definitive) };
-
-            var vm = CreerViewModel(affectations, classes, inscriptions);
-            await AttendreChargementAsync(vm);
-            string? ecranDemande = null;
-            vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
-
-            vm.VoirClasseCommand.Execute(ClasseAId);
-
-            Assert.Equal("classes-fiche", ecranDemande);
-            Assert.NotNull(ContexteFicheClasse.Prochain);
-            Assert.Equal(ClasseAId, ContexteFicheClasse.Prochain!.Id);
-            Assert.Equal("3ème A", ContexteFicheClasse.Prochain!.Nom);
-            Assert.Equal(1, ContexteFicheClasse.Prochain!.EffectifActuel);
-        }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-            ContexteTableauDeBordEnseignant.Prochain = null;
-            ContexteFicheClasse.Prochain = null;
-        }
-    }
-
-    [Fact]
-    public async Task VoirClasse_ignore_un_identifiant_inconnu()
-    {
-        try
-        {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = CreerViewModel([], [], []);
-            await AttendreChargementAsync(vm);
-            string? ecranDemande = null;
-            vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
-
-            vm.VoirClasseCommand.Execute(Guid.NewGuid());
-
-            Assert.Null(ecranDemande);
-            Assert.Null(ContexteFicheClasse.Prochain);
-        }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-            ContexteTableauDeBordEnseignant.Prochain = null;
-        }
-    }
-
-    [Fact]
-    public async Task AllerVersPresences_demande_la_navigation()
-    {
-        try
-        {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = CreerViewModel([], [], []);
-            await AttendreChargementAsync(vm);
-            string? ecranDemande = null;
-            vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
-
-            vm.AllerVersPresencesCommand.Execute(null);
-
-            Assert.Equal("presences", ecranDemande);
-        }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-            ContexteTableauDeBordEnseignant.Prochain = null;
-        }
-    }
-
-    [Fact]
-    public async Task AllerVersNotes_demande_la_navigation()
-    {
-        try
-        {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = CreerViewModel([], [], []);
-            await AttendreChargementAsync(vm);
-            string? ecranDemande = null;
-            vm.NavigationDemandee += (_, ecran) => ecranDemande = ecran;
-
-            vm.AllerVersNotesCommand.Execute(null);
-
-            Assert.Equal("notes", ecranDemande);
-        }
-        finally
-        {
-            SessionUtilisateur.Fermer();
-            ContexteTableauDeBordEnseignant.Prochain = null;
-        }
-    }
-
-    [Fact]
-    public async Task Une_erreur_de_chargement_affiche_un_message_humain_plutot_que_rien()
-    {
-        try
-        {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var vm = CreerViewModel([], [], [], etablissement: new FauxEtablissement { LeveUneErreur = true });
-            await AttendreChargementAsync(vm);
+                s.Pannes.Add("Etablissement");
+                s.Affectations = [Affectation("3ème A", "Mathématiques", AnneeEnCours)];
+            });
 
             Assert.Equal("—", vm.EtablissementEtAnneeAffiche);
-            Assert.Equal("Serveur indisponible.", vm.ErreurChargement);
+            Assert.False(vm.AUneAnnee);
+            Assert.True(vm.TableauAffichable);
+            Assert.False(vm.EstChargement);
         }
-        finally
+        finally { Nettoyer(); }
+    }
+
+    // ----- Navigation -----
+
+    [Fact]
+    public async Task Retour_a_la_fiche_et_semaine_complete_posent_leur_contexte_et_demandent_la_navigation()
+    {
+        try
         {
-            SessionUtilisateur.Fermer();
-            ContexteTableauDeBordEnseignant.Prochain = null;
+            var (vm, _, identite) = await CreerAsync();
+            var demandes = new List<string>();
+            vm.NavigationDemandee += (_, cle) => demandes.Add(cle);
+
+            vm.VoirFicheEnseignantCommand.Execute(null);
+            Assert.Equal(identite.Id, ContexteFicheEnseignant.Prochain!.Id);
+
+            vm.VoirSemaineCompleteCommand.Execute(null);
+            Assert.Equal((identite.Id, "Zeinabou Moussa"), ContexteEmploiDuTempsEnseignant.Prochain);
+
+            Assert.Equal(["enseignants-fiche", "enseignants-emploi-du-temps"], demandes);
         }
+        finally { ContexteEmploiDuTempsEnseignant.Prochain = null; Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Les_actions_de_l_attention_et_les_acces_rapides_ouvrent_presences_et_notes()
+    {
+        try
+        {
+            var (vm, _, _) = await CreerAsync();
+            var demandes = new List<string>();
+            vm.NavigationDemandee += (_, cle) => demandes.Add(cle);
+
+            vm.AllerVersPresencesCommand.Execute(null);
+            vm.AllerVersNotesCommand.Execute(null);
+            vm.OuvrirActionCommand.Execute("presences");
+            vm.OuvrirActionCommand.Execute("notes");
+            vm.OuvrirActionCommand.Execute("inconnue");
+            vm.OuvrirActionCommand.Execute(null);
+
+            Assert.Equal(["presences", "notes", "presences", "notes"], demandes);
+        }
+        finally { Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Ouvrir_une_classe_relit_la_classe_complete_et_transmet_son_effectif_reel()
+    {
+        try
+        {
+            var classeId = Guid.NewGuid();
+            var (vm, _, _) = await CreerAsync(
+                s => s.Affectations = [Affectation("3ème A", "Mathématiques", AnneeEnCours, effectif: 32, classeId: classeId)],
+                classes: new FausseClasseRepositoryFiche(Classe(classeId, "3ème A")));
+            string? demande = null;
+            vm.NavigationDemandee += (_, cle) => demande = cle;
+
+            await vm.VoirClasseCommand.ExecuteAsync(classeId);
+
+            Assert.Equal("classes-fiche", demande);
+            var carte = ContexteFicheClasse.Prochain;
+            Assert.NotNull(carte);
+            Assert.Equal(classeId, carte!.Id);
+            Assert.Equal("3ème A", carte.Nom);
+            Assert.Equal(32, carte.EffectifActuel);
+            Assert.Equal(40, carte.Capacite);
+            Assert.Null(vm.MessageEchec);
+        }
+        finally { ContexteFicheClasse.Prochain = null; Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Ouvrir_une_classe_inconnue_ne_fait_rien_et_une_panne_ou_une_classe_disparue_ont_leur_message()
+    {
+        try
+        {
+            var classeId = Guid.NewGuid();
+            var classes = new FausseClasseRepositoryFiche();
+            var (vm, _, _) = await CreerAsync(
+                s => s.Affectations = [Affectation("3ème A", "Mathématiques", AnneeEnCours, classeId: classeId)], classes: classes);
+            var demandes = new List<string>();
+            vm.NavigationDemandee += (_, cle) => demandes.Add(cle);
+
+            // Identifiant qui n'est pas dans le panneau : rien.
+            await vm.VoirClasseCommand.ExecuteAsync(Guid.NewGuid());
+            Assert.Empty(demandes);
+            Assert.Null(vm.MessageEchec);
+
+            // Classe du panneau mais absente de la base du poste (supprimée entre-temps).
+            await vm.VoirClasseCommand.ExecuteAsync(classeId);
+            Assert.Equal("La classe 3ème A est introuvable sur ce poste. Elle a peut-être été supprimée : lancez une synchronisation.", vm.MessageEchec);
+
+            // Lecture des classes en panne : message sans détail technique.
+            classes.EnPanne = true;
+            await vm.VoirClasseCommand.ExecuteAsync(classeId);
+            Assert.Equal("La fiche de la classe 3ème A n'a pas pu s'ouvrir. Réessayez dans un instant.", vm.MessageEchec);
+            Assert.DoesNotContain("Panne simulée", vm.MessageEchec);
+            Assert.Empty(demandes);
+
+            vm.FermerMessageCommand.Execute(null);
+            Assert.False(vm.AUnEchec);
+        }
+        finally { Nettoyer(); }
+    }
+
+    [Fact]
+    public void Le_constructeur_sans_parametre_se_resout_via_le_conteneur_sans_exception()
+    {
+        try
+        {
+            ContexteTableauDeBordEnseignant.Prochain = null;
+            var vm = new TableauDeBordEnseignantViewModel();
+            Assert.NotNull(vm);
+        }
+        finally { Nettoyer(); }
     }
 }

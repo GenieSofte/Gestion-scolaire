@@ -1,4 +1,6 @@
 using GenieSoft.Domain.Common;
+using GenieSoft.Domain.Exceptions;
+using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Domain.Entities;
 
@@ -19,6 +21,7 @@ public sealed class Note : EntiteEtablissement
     {
         if (valeur.HasValue)
             Garde.Montant(valeur.Value, 5, 2, "La valeur");
+        ExigerEtatCoherent(valeur, absent);
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;
@@ -34,10 +37,18 @@ public sealed class Note : EntiteEtablissement
     {
         if (nouvelleValeur.HasValue)
             Garde.Montant(nouvelleValeur.Value, 5, 2, "La valeur");
+        ExigerEtatCoherent(nouvelleValeur, absent);
 
         Valeur = nouvelleValeur;
         Absent = absent;
         ModifiePar = modifiePar;
         MarquerModifie(maintenant);
+    }
+
+    /// <summary>Un élève absent n'a pas de note (RAPPORT.md §109, B6) : les deux états sont exclusifs, quelle que soit la voie d'écriture.</summary>
+    private static void ExigerEtatCoherent(decimal? valeur, bool absent)
+    {
+        if (absent && valeur.HasValue)
+            throw new DomainException(ReglesNote.Valider(valeur, absent, null).Erreur(ReglesNote.ChampValeur)!);
     }
 }

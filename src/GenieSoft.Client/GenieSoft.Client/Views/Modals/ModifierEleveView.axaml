@@ -79,7 +79,7 @@
           </StackPanel>
         </StackPanel>
 
-        <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+        <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"
@@ -119,6 +119,11 @@
 
           <controls:Field Grid.Column="1" Grid.Row="2" Label="Établissement précédent" Error="{Binding EtablissementPrecedentErreur}">
             <TextBox Text="{Binding EtablissementPrecedent}" MaxLength="150" PlaceholderText="Facultatif" />
+          </controls:Field>
+
+          <!-- Adresse : texte libre facultatif (RAPPORT.md §106), sur toute la largeur. -->
+          <controls:Field Grid.Column="0" Grid.Row="3" Grid.ColumnSpan="2" Label="Adresse" Error="{Binding AdresseErreur}">
+            <TextBox Text="{Binding Adresse}" MaxLength="250" PlaceholderText="Facultatif — quartier, ville" />
           </controls:Field>
         </Grid>
       </StackPanel>

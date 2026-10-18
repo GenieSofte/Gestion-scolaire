@@ -5,6 +5,9 @@ namespace GenieSoft.Domain.Entities;
 
 public sealed class Eleve : EntiteEtablissement
 {
+    /// <summary>Longueur maximale de l'adresse (Domaine, validateurs, configuration de colonne et écrans s'alignent dessus).</summary>
+    public const int LongueurAdresseMax = 250;
+
     public string NumeroMatricule { get; private set; } = null!;
     public string Prenom { get; private set; } = null!;
     public string Nom { get; private set; } = null!;
@@ -24,6 +27,10 @@ public sealed class Eleve : EntiteEtablissement
     /// n'existe pas.</summary>
     public string? PhotoNomFichier { get; private set; }
 
+    /// <summary>Adresse de résidence de l'élève, en texte libre (quartier, ville). Facultative ; ajoutée le 2026-10-15
+    /// (RAPPORT.md §105-§106) : l'écran affichait jusque-là une adresse écrite en dur, la même pour tous les élèves.</summary>
+    public string? Adresse { get; private set; }
+
     private Eleve()
     {
     }
@@ -38,7 +45,8 @@ public sealed class Eleve : EntiteEtablissement
         string? sexe = null,
         string? lieuNaissance = null,
         string? etablissementPrecedent = null,
-        string? photoNomFichier = null)
+        string? photoNomFichier = null,
+        string? adresse = null)
     {
         if (string.IsNullOrWhiteSpace(numeroMatricule))
             throw new DomainException("Le numéro matricule de l'élève est obligatoire.");
@@ -59,6 +67,7 @@ public sealed class Eleve : EntiteEtablissement
         Garde.Longueur(lieuNaissance, 100, "Le lieu de naissance de l'élève");
         Garde.Longueur(etablissementPrecedent, 150, "L'établissement précédent de l'élève");
         Garde.Longueur(photoNomFichier, 260, "Le nom du fichier photo de l'élève");
+        Garde.Longueur(adresse, LongueurAdresseMax, "L'adresse de l'élève");
 
         Id = Guid.NewGuid();
         EtablissementId = etablissementId;
@@ -71,6 +80,7 @@ public sealed class Eleve : EntiteEtablissement
         LieuNaissance = lieuNaissance;
         EtablissementPrecedent = etablissementPrecedent;
         PhotoNomFichier = photoNomFichier;
+        Adresse = adresse;
         Actif = true;
         DateCreation = DateTime.UtcNow;
     }
@@ -91,14 +101,15 @@ public sealed class Eleve : EntiteEtablissement
         string? sexe = null,
         string? lieuNaissance = null,
         string? etablissementPrecedent = null,
-        string? photoNomFichier = null)
-        : this(etablissementId, numeroMatricule, prenom, nom, dateNaissance, statutEleveId, sexe, lieuNaissance, etablissementPrecedent, photoNomFichier)
+        string? photoNomFichier = null,
+        string? adresse = null)
+        : this(etablissementId, numeroMatricule, prenom, nom, dateNaissance, statutEleveId, sexe, lieuNaissance, etablissementPrecedent, photoNomFichier, adresse)
     {
         Id = id;
     }
 
     /// <summary>Modifie l'identité de l'élève (Prénom/Nom/Date de
-    /// naissance/Sexe/Lieu de naissance/Établissement précédent/Photo).
+    /// naissance/Sexe/Lieu de naissance/Établissement précédent/Photo/Adresse).
     /// Matricule et statut ne changent PAS ici — le matricule est immuable
     /// après création, et le statut a sa propre action dédiée, voir
     /// <see cref="ChangerStatut"/> (même distinction que
@@ -111,7 +122,7 @@ public sealed class Eleve : EntiteEtablissement
     /// profondeur).</summary>
     public void Modifier(
         string prenom, string nom, DateTime dateNaissance, string? sexe,
-        string? lieuNaissance, string? etablissementPrecedent, string? photoNomFichier,
+        string? lieuNaissance, string? etablissementPrecedent, string? photoNomFichier, string? adresse,
         DateTime maintenant)
     {
         if (string.IsNullOrWhiteSpace(prenom))
@@ -127,6 +138,7 @@ public sealed class Eleve : EntiteEtablissement
         Garde.Longueur(lieuNaissance, 100, "Le lieu de naissance de l'élève");
         Garde.Longueur(etablissementPrecedent, 150, "L'établissement précédent de l'élève");
         Garde.Longueur(photoNomFichier, 260, "Le nom du fichier photo de l'élève");
+        Garde.Longueur(adresse, LongueurAdresseMax, "L'adresse de l'élève");
 
         Prenom = prenom;
         Nom = nom;
@@ -135,6 +147,7 @@ public sealed class Eleve : EntiteEtablissement
         LieuNaissance = lieuNaissance;
         EtablissementPrecedent = etablissementPrecedent;
         PhotoNomFichier = photoNomFichier;
+        Adresse = adresse;
         MarquerModifie(maintenant);
     }
 

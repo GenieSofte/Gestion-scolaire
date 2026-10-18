@@ -20,4 +20,8 @@ public static class ActionsAudit
     public const string ActivationCycle = "activation_cycle";
     public const string ActivationTypeEnseignement = "activation_type_enseignement";
     public const string DefinitionNumeroAgrement = "definition_numero_agrement";
+
+    /// <summary>Circuit d'une évaluation (RAPPORT.md §110) : l'enseignant la soumet, la direction la valide (ses notes sont alors figées).</summary>
+    public const string Soumission = "soumission";
+    public const string Validation = "validation";
 }

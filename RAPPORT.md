@@ -8740,3 +8740,714 @@ Aucun essai dans l'application réelle ; rendus sans affichage avec des données
 - **Phase 2 (avec Sidikou)** : validateurs serveur alignés sur `ReglesMotDePasse` ; endpoint de journal paginé avec valeurs ; audit des connexions/échecs/verrouillages ; renommage d'un poste ; index sur l'horodatage si la mesure le justifie. Hypothèses **H1 à H6 du §102.7 toujours à valider** (règle de mot de passe, journal réservé à l'Administrateur — vérifier le rôle du directeur pilote —, etc.).
 - Écran « Mot de passe oublié » : maquette sans service (voir 103.2).
 - Commité et poussé à la demande de l'utilisateur le 2026-10-15, dans le même commit que le travail des Frais (§101), après fusion de `origin/integration/fusion-2026-09-22` (10 commits de Sidikou dont des changements d'`AppShell`).
+
+## 104. Correctif — le détail du Journal d'audit montrait du JSON brut, des échappements « é » et des identifiants (2026-10-15)
+
+**Retour de l'utilisateur** : « le journal d'audit affiche des caractères bizarres de la base de données aux utilisateurs dans le détail ». Statut : **corrigé et testé, non commité** (en attente de la demande de l'utilisateur).
+
+### 104.1 Cause (lue dans le code, pas dans la base)
+Le journal contient **deux formats** de valeurs, et le §103 n'en lisait qu'un :
+- **`Clé=Valeur;Clé=Valeur`** : écrit par les services locaux du poste (Frais, Académique, Comptes…). Lu correctement depuis le §103.
+- **JSON** : écrit par les gestionnaires du **serveur** — `CreerPaiementHandler` (`{"Montant":…,"EleveId":"<guid>","EcheancierId":"<guid>"}`), `CreerDepenseHandler` (`Montant`, `CategorieDepenseId`, `Fournisseur`), `AnnulerRecuHandler` / `AnnulerDepenseHandler` (`{"MotifAnnulation":"…"}`), `CreerUtilisateurHandler` (`NomUtilisateur`, `NomComplet`), `ReinitialiserMotDePasseHandler` (`{"reinitialisation":true}`) et `PousserChangementsHandler` (`{"Montant":…,"EleveId":"<guid>"}` pour les paiements poussés par un poste). Ces entrées reviennent dans le journal de chaque poste par la synchronisation.
+
+`LibellesAudit.Analyser` coupait sur « ; » et « = » : un JSON sans « = » devenait une seule « Valeur » **affichée telle quelle**, donc avec accolades, guillemets, GUID de 36 caractères et accents écrits `é` / apostrophes `'` (l'encodeur par défaut de `System.Text.Json` échappe tout ce qui n'est pas ASCII). C'est exactement ce que l'utilisateur appelle « caractères bizarres ».
+
+**Limite de mon diagnostic** : la base locale de ce poste est chiffrée (sauvegardes `~/geniesoft-sauvegarde-*/geniesoft-local.db` illisibles sans la clé) ; je n'ai donc **pas lu les lignes réelles** du journal. La cause est établie par les écrivains serveur ci-dessus et reproduite par les tests, avec les mêmes `JsonSerializer.Serialize` et objets anonymes que ces gestionnaires.
+
+### 104.2 Ce qui a été fait
+`ViewModels/JournalAudit/LibellesAudit.cs` (analyse du détail) :
+- **JSON décodé** (`JsonDocument`) : objet → une paire par propriété ; objet imbriqué aplati ; tableau de valeurs simples → « a, b » ; `null` omis ; booléens → Oui/Non ; nombres sans décimales inutiles (`45000.00` → `45000`) puis montant FCFA ; accents et apostrophes **décodés**.
+- **Identifiants masqués** : toute valeur qui est un GUID (clé quelconque) et le drapeau interne `reinitialisation` (l'action « Mot de passe réinitialisé » et l'entité « Compte utilisateur » le disent déjà) ne sont plus affichés. Un paiement s'affiche « Montant : 45 000 FCFA » au lieu de trois lignes de JSON et de GUID.
+- **Libellés de clés ajoutés** : `MotifAnnulation` → « Motif d'annulation », `NomUtilisateur` → « Compte », `NomComplet` → « Nom », `Fournisseur`, `NumeroAgrement` → « Numéro d'agrément ».
+- **Valeurs énumérées lisibles**, uniquement pour les clés `Cycle` et `Examen` (jamais pour un nom saisi par l'utilisateur) : `College` → « Collège », `Lycee` → « Lycée », `Prescolaire` → « Préscolaire », `aucun` → « Aucun », `Baccalaureat` → « Baccalauréat », `BacPro` → « Bac Pro », `Bepc` → « BEPC »… ; seuil `10.5` → « 10,5 ».
+- **Dates ISO** (`2026-09-01`, `…T00:00:00Z`) → `01/09/2026` ; avec une heure → heure du poste (`dd/MM/yyyy HH:mm`). Les dates déjà formatées par les services locaux ne changent pas.
+- **Nettoyage de toute valeur** : séquences `\uXXXX` restées littérales décodées, caractère de remplacement U+FFFD, espaces de largeur nulle et caractères de contrôle retirés, espaces multiples réduits, longueur bornée à 160 caractères (« … »).
+- **JSON mal formé** (jamais produit par le serveur) : accolades, crochets et guillemets retirés plutôt que montrés ; ne lève jamais.
+
+`Services/ServiceJournalAuditLocal.cs` (recherche) : l'utilisateur lit « Réunion » mais la base contient `Réunion` ; une recherche « Réunion » ne trouvait donc rien. Le terme est maintenant cherché **aussi sous sa forme JSON échappée** (`JsonEncodedText.Encode`), avec les mêmes protections des jokers `%` et `_`.
+
+### 104.3 Vérifications
+- **Nouveaux tests** : `Services/DetailAuditJsonTests.cs` (32 cas : paiement, synchronisation avec/sans montant, motif accentué, création de compte, drapeau interne, dépense, décimales, ancien → nouveau en JSON, imbrication/tableau/booléen/nul, six JSON incomplets ou vides, échappement résiduel, caractères invisibles, troncature, énumérations, nom utilisateur jamais traduit, GUID en `Clé=Valeur`, dates ISO) + 1 test de service (`La_recherche_retrouve_un_mot_accentue_stocke_echappe_dans_le_json_du_serveur`). Chaque test de lisibilité vérifie en plus l'absence de `{ } [ ] "`, de `\uXXXX` et de GUID.
+- **Les tests échouent sur l'ancien code** : 31 des 33 nouveaux cas (32 + le test de service) échouent avec l'analyseur du §103 (les 2 qui passent ne dépendent pas du JSON) ; ils réussissent avec le correctif.
+- **Suites** : 238/238 pour les tests de présentation, services de sécurité, journal, tableau de bord et Paramètres Sécurité. La suite Client complète n'a **pas** été relancée après ce correctif (elle fait ~10 minutes) ; le correctif ne touche que `LibellesAudit` et la recherche du journal.
+
+### 104.4 Ce qui reste (rien d'implémenté)
+- **Noms au lieu d'identifiants — Statut : en attente de validation, rien implémenté.** Un paiement ne dit plus « EleveId : <guid> » mais ne dit pas non plus **quel élève** : il faudrait que l'écrivain (serveur ou poste) consigne le nom lisible, comme le §100 le fait pour les tarifs (`Type=Scolarité;Niveau=6ème`). À décider avec Sidikou (format d'audit commun côté serveur).
+- **Format unique côté serveur — Statut : en attente de validation, rien implémenté.** Harmoniser les gestionnaires du serveur sur `Clé=Valeur` (ou documenter le JSON comme format officiel) supprimerait la double lecture ; je n'ai pas touché au code du serveur.
+- **Vérification à la main** dans l'application réelle avec un journal contenant des entrées issues du serveur : non faite.
+
+---
+
+## 105. Audit équipe pluridisciplinaire — Fiche Élève (volet de consultation, en-tête, Vue d'ensemble, Notes, Présences, Finances, Documents) et bouton Archiver / Réactiver : état réel, verdict sur la proposition, recommandation (2026-10-15)
+
+**Demande** : audit exhaustif (étape 1) puis recommandation (étape 2) pour la Fiche Élève : rendre dynamique et fonctionnel tout ce qui doit l'être sur **tous les onglets** (Vue d'ensemble, Notes, Présences, Finances, Documents), boutons, textes et champs, moderniser l'UI/UX, **aérer** les textes et le bouton Archiver / Réactiver, messages d'erreur et de succès personnalisés pour chaque option, aucun message technique, écrans de toutes tailles, hors ligne et sécurité. (Le texte de mission dit « onglet Identité » par recopie : il n'existe pas d'onglet de ce nom. L'identité, ce sont la carte « Informations personnelles » et le **volet de consultation** de la liste, qui est l'endroit où se trouvent les boutons **Archiver** et **Réactiver** avec des textes serrés : c'est lui qui a été retenu pour la question d'espacement.)
+
+**Statut : RECOMMANDATION VALIDÉE par l'utilisateur le 2026-10-16 (« oui je valide ça »), avec deux ajustements : l'adresse seulement (le régime est abandonné définitivement) et une consultation ouverte à tous les rôles. Phase 1 IMPLÉMENTÉE (voir §106) ; Phase 2 hors adresse et Phase 3 : EN ATTENTE, rien implémenté.** (L'audit lui-même n'avait modifié aucun fichier : un test de rendu temporaire avait été créé puis supprimé.)
+
+### 105.1 Méthode (vérifiée, pas supposée)
+Code lu : `ElevesFicheView.axaml` (1001 lignes) et `ElevesFicheViewModel` (584 lignes), `ElevesListeView.axaml` (volet, lignes 700-760) et `ElevesListeViewModel` (Archiver/Réactiver), `EleveLigne`, `NoteLigne`, `VersementLigne`, `ContexteFicheEleve`, `ConfirmationView`/`ConfirmationViewModel`/`ServiceModal`, `ModifierEleveViewModel`, `CalculsPortail`, `BulletinViewModel`, `PresencesViewModel` (formule de présence), `ServiceElevesLocal`, entités `Eleve`, `DocumentEleve`, `TypeDocument`, `HistoriqueStatutEleve`, `AlerteAbsence`, DTO de notes/présences/bulletins/échéanciers/inscriptions, `CodesPermission` et `GardeDroits`, `[RequierPermission]` des contrôleurs, §39.16 du rapport (audit précédent de cet écran). **Les trois surfaces ont été réalisées sans affichage** avec des données de démonstration : fiche (cinq onglets) à 1366, 900 et 420 px, volet à 1366 et 420 px. Rien n'a été essayé dans l'application réelle.
+
+### 105.2 Ce qui fonctionne (à conserver)
+Retour à la liste ; « Modifier » (modale validée, §39.16) ; liste réelle des tuteurs et « Ajouter » (crée un tuteur et le lie) ; « Situation financière » et onglet Finances alimentés par les échéanciers et paiements réels de l'élève (30/09) ; « Voir le reçu » réel ; liste des documents réelle ; menu « … » : carte scolaire, certificat, emploi du temps de la classe, aperçus des portails élève et parent ; changement de statut avec confirmation et erreur affichée dans la modale (message personnalisé) ; Échap ferme le volet.
+
+### 105.3 Audit : ce qui n'est pas dynamique, pas fonctionnel ou pas fiable
+
+**Le constat le plus grave : des données inventées sont affichées comme celles de l'élève.** Pour **tous** les élèves, sans aucune indication « démonstration » : les neuf notes avec leurs appréciations, la moyenne 13,60/20, le rang 6e/40, « Encouragements » (Notes) ; « 98 % de présence », « Assidue », « 39 jours sur 40 », le retard justifié du 28 août pour « consultation médicale » (Présences) ; quatre années de scolarité avec des moyennes (14,2 et 13,6), le nom d'un établissement (Historique) ; « Quartier Boukoki, Niamey » et « Externe » (Informations personnelles) ; « Aucune alerte active » (Alertes). Sur un dossier d'enfant réel, c'est faux et potentiellement nuisible (un parent ou un enseignant lit une moyenne ou une absence qui n'existe pas).
+
+**A. Volet de consultation (liste des élèves, clic sur une ligne) — là où sont Archiver et Réactiver**
+- A1. **Ne montre que l'identité** : avatar, nom, matricule, badge. Ni classe, ni âge, ni tuteur et son téléphone, ni situation financière, ni date du dernier changement de statut. Le volet ne sert à rien de plus que la ligne du tableau.
+- A2. **Espacement uniforme** (un seul `Spacing` pour tous les éléments) : l'avatar, le nom, le matricule, le badge puis les deux boutons sont à égale distance ; rien n'est regroupé. **Le bouton destructif « Archiver » est collé sous « Ouvrir la fiche complète »** (risque de clic par erreur). À la capture, le bouton « Réactiver » (variante `ghost`) ressemble à un simple texte, sans relief de bouton.
+- A3. **Le nom n'est pas stylé** : la classe `text-card-title` n'est définie nulle part (seule `card-title` existe) ; elle est utilisée dans cinq vues (volet des élèves, des classes, des enseignants, des matières, des stages). Le nom s'affiche en petit texte courant, comme le montre la capture.
+- A4. **Largeur fixe de 360 px** : sur un écran étroit, le volet couvre l'essentiel de la page.
+- A5. **Archiver** demande une confirmation mais **ne demande aucun motif** (transfert, abandon, exclusion, fin de scolarité…) ; **Réactiver** n'en demande aucune.
+- A6. **Aucun message de succès** après Archiver ou Réactiver : le tableau se recharge en silence.
+- A7. **Un échec de Réactiver masque toute la liste** : l'erreur est écrite dans `ErreurChargement`, dont dépend `EstPret` (la condition d'affichage du tableau) : la liste entière est remplacée par l'écran « Impossible de charger les élèves » pour un problème qui ne concerne qu'une ligne.
+- A8. Le rechargement de la liste est fait **à l'intérieur** de l'action confirmée : s'il échoue alors que le statut a bien changé, la modale affiche « L'action a échoué » (faux).
+- A9. **Aucun contrôle de droit** : les deux boutons sont visibles et actifs pour tout utilisateur connecté, et `ServiceElevesLocal.ChangerStatutAsync` ne vérifie pas `eleve.changer_statut` (le serveur ne refuserait qu'à la synchronisation, même défaut que celui corrigé aux §93 et §103).
+
+**B. En-tête de la fiche**
+- B1. **Le fil d'Ariane « Élèves » est mort** : aucun abonnement à `MaillonClique` (signalé au §39.16, jamais corrigé). Seule la flèche de retour fonctionne.
+- B2. **Avatar = initiales seulement** : la photo (`PhotoNomFichier`, modifiable dans la modale) n'est jamais affichée.
+- B3. Le **badge n'a que deux états** (Actif / Inactif) alors que les statuts sont configurables (Transféré, Abandonné, Suspendu…) : on ne voit jamais le vrai statut ni depuis quand.
+- B4. Ni âge, ni année scolaire ; la ligne « matricule · classe » n'a aucun espace avec le nom (`Spacing="0"`).
+- B5. **Archiver / Réactiver sont cachés dans le menu « … »** et nommés **« Désactiver l'élève » / « Réactiver l'élève »** alors que la liste dit « Archiver » : deux vocabulaires pour une même action. **« Réactiver » est rouge avec l'icône corbeille**, comme une suppression.
+- B6. **Aucun message de succès** après le changement de statut, ni après « Modifier » ni après « Ajouter » un tuteur.
+- B7. **La fiche reste figée sur l'ancienne identité après « Modifier »** : `_eleve` (immuable) n'est jamais remplacé. Les champs de l'en-tête sont mis à jour, mais **une seconde ouverture de « Modifier » est préremplie avec les anciennes valeurs** (enregistrer en ne changeant qu'un champ **écrase** la modification précédente), et la carte scolaire, le certificat et les portails utilisent encore l'ancien nom. Le lieu de naissance et l'établissement précédent modifiés ne sont pas non plus relus. *(Constaté à la lecture du code ; non rejoué dans l'application.)*
+- B8. **Aucun contrôle de droit** sur « Modifier », « Désactiver / Réactiver », « Ajouter » un tuteur.
+- B9. **Petit écran (420 px, capture)** : le bouton « Modifier » **chevauche le nom**, le bouton « … » est masqué, le nom et le matricule sont tronqués (« NE-LSA-2… »).
+
+**C. Vue d'ensemble**
+- C1. **Adresse et Régime : valeurs écrites dans le fichier XAML**, identiques pour tous. L'entité `Eleve` n'a **aucun** de ces deux champs : ils ne peuvent pas être rendus dynamiques sans modèle de données.
+- C2. **Lieu de naissance et établissement précédent** existent (saisis, modifiables) mais **ne sont affichés nulle part**. Ni âge, ni date d'inscription, ni matricule copiable.
+- C3. **Tuteurs** : liste réelle, mais **seulement « Ajouter »** (crée toujours un nouveau tuteur : un frère ou une sœur du même parent crée un doublon). Pas de lier un tuteur existant, pas de modification, pas de retrait, pas de « contact d'urgence » modifiable, pas d'appel ni de copie du numéro ; le drapeau « payeur » (`EstPayeur`) n'est pas affiché. Les contrats `ITuteurRepository` / `IEleveTuteurRepository` n'ont que lecture et création.
+- C4. **Historique de scolarité : quatre lignes en dur** (années, classes, moyennes, nom d'établissement). La donnée réelle existe : inscriptions (année, classe, type, statut) et bulletins.
+- C5. **Situation financière** : réelle, mais **sans action** (pas d'« Enregistrer un paiement », pas de lien vers l'onglet Finances) ; la définition « À jour / En retard / Impayé » est **dupliquée** de `PaiementLigne` (commentaire « à garder synchronisé ») ; libellé « FCFA / an » alors qu'aucun rattachement à une année n'existe (voir F2).
+- C6. **Documents** : liste en lecture seule (voir G).
+- C7. **Alertes : un état vide codé en dur**, toujours « Aucune alerte active », même si l'élève a un versement en retard, des absences à justifier ou une `AlerteAbsence` active. `CalculsPortail.CompterAbsencesEnAttente` calcule déjà une partie de cela pour les portails.
+- C8. **Petit écran** : les colonnes 2/3 – 1/3 ne se réorganisent pas ; à 420 px les cartes de droite sont coupées (« Situation fi… », « Document… »), « Informations personnelles » et « Tuteurs et co… » rognés.
+
+**D. Notes — onglet entièrement fictif**
+- D1. Titre « Trimestre 1 » en dur ; **neuf matières, coefficients, notes et appréciations en dur** ; « Moyenne générale 13,60 / 20 », « Rang 6e / 40 », badge « Encouragements » en dur.
+- D2. **« Voir le bulletin complet » n'a aucune commande** (bouton inerte, le commentaire du code le dit).
+- D3. Aucun sélecteur de période, aucun état vide, aucun chargement.
+- D4. Les données réelles existent : `BulletinApiDto` (par matière : moyenne de l'élève, moyenne de la classe, rang, appréciation ; synthèse : moyenne générale, rang, effectif, décision), périodes de notation, notes saisies, `BulletinView` déjà réelle (`ContexteBulletin`), calcul de la mention déjà écrit dans `BulletinViewModel`.
+- D5. À vérifier (hors fiche) : `CalculsPortail.ConstruireNotes` affiche la valeur brute d'une note sans la ramener sur 20 quand `NoteMaximale` n'est pas 20.
+
+**E. Présences — onglet entièrement fictif**
+- E1. « Assiduité — Trimestre 1 », « 98 % », badge « Assidue », barre 98/2, « 39 jours sur 40 depuis la rentrée · aucune absence non justifiée », deux lignes d'historique : **tout est en dur**.
+- E2. Aucun sélecteur de période, aucune action **« Justifier »** (`JustifierAsync` existe), aucun état vide.
+- E3. Les données réelles existent : `PresenceApiDto` (date, statut Présent / Absent / Retard, motif, statut de justification), motifs d'absence, `AlerteAbsence`.
+
+**F. Finances**
+- F1. En-tête et lignes réels, mais le tableau montre **« Versement 1 sur 3 »** pour trois échéanciers qui sont en réalité **trois frais différents** (scolarité, cantine, transport…) : le **nom du frais n'est jamais affiché**, ni la période, ni le solde de la ligne.
+- F2. **Titre « Année scolaire 2026-2027 » en dur** : un échéancier n'est rattaché à aucune année scolaire (`EcheancierApiDto` n'a ni `AnneeScolaireId`, ni date d'année), donc ce titre ne peut pas être rendu exact sans changer le modèle.
+- F3. Un paiement partiel n'est pas visible ; seul le **dernier** paiement d'un échéancier donne son reçu ; pas d'historique des paiements de l'élève.
+- F4. **Aucune action** : pas d'« Enregistrer un paiement » ni d'« Assigner un frais » alors que les deux modales existent (`EnregistrerPaiementViewModel`, `AssignerFraisViewModel`).
+- F5. **Aucun contrôle de droit** : tout utilisateur voit la situation financière de tout élève (`echeancier.consulter`, `paiement.consulter` existent côté serveur).
+- F6. **Petit écran (420 px, capture)** : colonnes tronquées (« Versement 1 su… », « 50 000 F… », « Réglé le 12 septem… »), « 150 000 » collé au badge.
+
+**G. Documents**
+- G1. **L'onglet est vide en pratique** : le client ne contient **aucun code qui crée un `DocumentEleve`** (`IDocumentEleveRepository` n'a que la lecture ; seul un handler serveur sait créer). « Aucun document enregistré » s'affiche donc pour tout élève, sauf données créées par un autre moyen et rapatriées par la synchronisation (aucun écran du client n'en crée).
+- G2. L'onglet n'affiche que les documents **déjà enregistrés**, pas ceux qui **manquent** : `TypeDocument.Obligatoire` existe, la liste des pièces à fournir n'est jamais présentée.
+- G3. Pas d'action « Marquer comme fourni » (aucune méthode de modification n'existe, ni dans le Domaine, ni côté serveur), pas de pièce jointe. La carte « Documents » de la Vue d'ensemble est la même liste.
+
+**H. Transversal**
+- H1. **`EstChargement` n'est lié à aucun élément de la fiche** : pas de chargement visible ; « Aucun tuteur / document / échéancier » s'affiche **pendant** le chargement.
+- H2. **Les échecs de lecture sont avalés en silence** (deux `catch` vides) : une panne ressemble à une absence de données (« Aucun tuteur enregistré »). Tout autre type d'exception, non intercepté dans `_ = ChargerAsync()` (lancé sans attente), est perdu.
+- H3. **Chaque ouverture de fiche lit huit tables entières de l'établissement** (inscriptions, classes, tuteurs, liens, documents, types, échéanciers, paiements) puis filtre en mémoire. Acceptable avec quelques dizaines d'élèves ; l'ajout des notes, présences et bulletins aggraverait nettement le coût.
+- H4. **Aucune permission contrôlée** sur la fiche, le volet ni le service local d'écriture des élèves (`eleve.modifier`, `eleve.changer_statut`, `tuteur.creer`, `eleve_tuteur.creer`, et en lecture `note.consulter`, `presence.consulter`, `echeancier.consulter`, `paiement.consulter`). Aucun de ces codes n'est dans `CodesPermission` côté client.
+- H5. **Aucune trace d'audit** pour Archiver, Réactiver, Modifier un élève ou Ajouter un tuteur : seul `HistoriqueStatutEleve` est écrit (codes ancien / nouveau, auteur, date, **sans motif**), et aucun écran ne le lit.
+- H6. **Aucun message de succès** nulle part sur la fiche ; les échecs passent par la modale ou sont silencieux ; aucun message propre à chaque option.
+- H7. **Responsive** : aucune adaptation (le patron `EstCompact` posé sur `SizeChanged` existe déjà pour Paramètres et le Journal d'audit, jamais utilisé ici).
+- H8. **Vocabulaire** : « Archiver » (liste, volet), « Désactiver » (fiche), « Inactif » (badge), « Élèves archivés récemment » (liste).
+- H9. **Tests** : 13 tests couvrent la fiche (identité, portails, changement de statut, modification) ; **aucun** pour les onglets Notes, Présences, ni pour la mise en page.
+
+### 105.4 Verdict sur votre proposition
+- **Direction : approuvée**, avec trois corrections de cadrage.
+  1. **« Dynamique » ne veut pas dire « modifiable partout ».** La fiche est un tableau de consultation ; les changements passent par des actions gardées (modales validées). On rend dynamique ce qui est **lu** dans les données réelles, et on rend **fonctionnelles** les actions qui existent.
+  2. **La priorité n'est pas l'ergonomie, c'est l'exactitude** : retirer les données inventées (Notes, Présences, Historique, Alertes, Adresse, Régime) passe avant tout le reste.
+  3. **Quatre éléments ne peuvent pas devenir dynamiques sans nouvelles données** (Adresse, Régime, année de l'échéancier, pièces jointes). Ils sont donc **retirés maintenant** (jamais de valeur inventée) et seulement réintroduits en Phase 2 si la direction les confirme.
+- **« Aérer » : approuvé, mais par la structure, pas seulement par des marges** : regrouper (identité / faits clés / actions), isoler l'action sensible dans un bloc à part.
+
+### 105.5 Recommandation
+
+**Principes** : exactitude d'abord ; chaque section se charge, se vide et échoue **indépendamment** (une panne des notes ne vide pas les finances) ; un seul vocabulaire ; droits contrôlés sur le poste ; une trace pour chaque changement ; aucune fonction qui ne fait rien.
+
+**1. Socle commun (lot 1A)**
+- Une **façade de lecture locale** `IServiceFicheEleve` (client seul, aucune migration) qui lit **par élève** (`WHERE EleveId = …`) au lieu des huit tables entières, et un **état de section** (Chargement / Vide / Erreur avec « Réessayer » / Données) affiché de la même façon partout. Chargement **paresseux** : un onglet ne lit ses données qu'à sa première ouverture.
+- **Le bug de la fiche figée (B7)** : après « Modifier » ou changement de statut, relire l'élève et reconstruire `EleveLigne` ; le fil d'Ariane, la carte scolaire et le certificat suivent.
+- **Message de succès** : bannière en haut de la fiche (patron `MessageConfirmation` + `Banner success` déjà employé sur les fiches des classes et des matières), qui disparaît à la prochaine action.
+- **Fil d'Ariane cliquable**. **Droits** : ajouter les codes élève à `CodesPermission` ; contrôler dans les services locaux (message uniforme `GardeDroits.MessageRefus`) ; masquer plutôt que laisser échouer : l'onglet Finances sans `echeancier.consulter` + `paiement.consulter`, Notes sans `note.consulter`, Présences sans `presence.consulter`.
+- **Responsive** par le patron `EstCompact` : en dessous d'un seuil, colonnes empilées, en-tête sur deux lignes (identité puis actions), onglets défilants, tableaux remplacés par une carte par ligne.
+
+**2. Statut du dossier et Archiver / Réactiver (lot 1B — votre point d'espacement)**
+- **Carte « Statut du dossier »** (colonne de droite, Vue d'ensemble) : le **vrai nom du statut** (« Actif », « Transféré »…), depuis quand, par qui (lu dans `HistoriqueStatutEleve`, déjà écrit), les deux dernières modifications, puis **le bouton, séparé par un trait et un grand espace** : « Archiver » (variante destructive) ou « Réactiver » (variante secondaire, **plus de rouge ni de corbeille**).
+- **Même action, même mot partout** : « Archiver » / « Réactiver » dans le volet, la liste et la fiche.
+- **Archiver demande un motif** : la liste des statuts configurés qui ne comptent pas comme actifs (Transféré, Abandon, Exclusion, Fin de scolarité…), **sans nouvelle donnée** (le motif est le statut lui-même). La modale affiche ce que l'on peut établir : classe actuelle, **solde restant dû** (« l'archivage n'annule pas ces 45 000 FCFA »). Réactiver : confirmation simple, sans motif.
+- **Volet de consultation** : trois blocs séparés. *Identité* (avatar, nom en titre réel, matricule · classe, badge au vrai statut) ; *faits clés* (âge, tuteur principal avec téléphone copiable, situation financière) ; *actions* (« Ouvrir la fiche complète », puis, **après un trait et un espace de deux niveaux**, Archiver / Réactiver en bas). Largeur bornée à l'écran ; classe `text-card-title` corrigée (alias de `card-title`).
+- **Erreur de Réactiver** affichée **près du bouton**, jamais en remplaçant la liste ; rechargement **hors** de l'action confirmée.
+- **Droit** `eleve.changer_statut` contrôlé sur le poste ; **audit** (module « élève », actions « archivage » / « réactivation », avec le motif) écrit dans la même transaction (patron `JournalAuditDecisions`).
+
+**3. Vue d'ensemble (lot 1C)**
+- **Informations personnelles réelles** : date de naissance et âge, sexe, lieu de naissance, établissement précédent (« Non renseigné » discret avec « Compléter » qui ouvre Modifier), classe et année, date d'inscription, matricule avec bouton « Copier ». **Adresse et Régime retirés** (voir Phase 2).
+- **Tuteurs** : « Lier un tuteur existant » (recherche par nom ou téléphone, via les contrats existants : aucun changement serveur) en plus de « Ajouter un nouveau » ; « Copier le numéro » ; badges « Payeur » et « Contact d'urgence » ; état vide avec explication.
+- **Historique de scolarité réel** : une ligne par inscription (année, classe, type), tirée des inscriptions ; la décision de fin de période si un bulletin la porte. Plus de moyennes inventées ni de nom d'établissement.
+- **Situation financière** : boutons « Enregistrer un paiement » (modale existante, droit `paiement.creer`) et « Voir le détail » (ouvre l'onglet Finances) ; la règle « À jour / En retard / Impayé » **extraite dans un calculateur unique** partagé avec `PaiementLigne`.
+- **Documents** : résumé « 3 sur 5 pièces fournies » et lien vers l'onglet.
+- **Alertes calculées**, chacune avec son lien : versement en retard (jours, montant), absences ou retards à justifier, alerte d'absence active, pièce obligatoire manquante, aucun tuteur ou aucun contact d'urgence, aucune inscription pour l'année en cours. État vide positif seulement s'il n'y a vraiment rien.
+
+**4. Notes et Présences (lot 1D)**
+- **Notes** : sélecteur de période (période en cours par défaut) ; tableau issu du **bulletin** de la période (matière, coefficient, moyenne de l'élève, moyenne de la classe, rang, appréciation) ; à défaut de bulletin généré, les notes saisies avec la mention « Bulletin non encore généré » ; synthèse (moyenne générale, rang / effectif, **mention calculée par la fonction déjà écrite**, décision) ; « Voir le bulletin complet » **actif seulement si un bulletin existe**. États vide et erreur propres.
+- **Présences** : même sélecteur ; compteurs réels (présences, absences dont non justifiées, retards) ; **taux d'assiduité avec la même définition que l'écran Présences** (un retard n'est pas une présence) ; **le badge ne repose sur aucun seuil inventé** : « Alerte d'absence active » si une `AlerteAbsence` l'est, « Absences à justifier » s'il en reste, sinon « Aucune alerte » ; historique des absences et retards (date, statut, motif, justification) ; **« Justifier »** (droit `presence.justifier`, `JustifierAsync` existant).
+
+**5. Finances et Documents (lot 1E)**
+- **Finances** : une ligne par échéancier avec **le nom du frais**, la période, le montant net, le payé, le **solde**, l'échéance et un statut (Réglé / Partiel / En retard / À venir) ; **historique des paiements** de l'élève avec reçu par paiement ; actions « Enregistrer un paiement » et « Assigner un frais » (modales existantes) selon les droits ; **le titre ne dit plus « Année 2026-2027 »** (voir F2).
+- **Documents** : **liste de contrôle** de tous les types de document de l'établissement, les obligatoires en tête, chacun « Fourni » ou « Manquant » (calculé : l'absence d'enregistrement = manquant), avec compteur. **Lecture seule en Phase 1** : marquer une pièce comme fournie demande une capacité qui n'existe nulle part (voir Phase 2).
+
+**6. Catalogue des messages (aucun message technique)** — le nom de l'élève remplace « {Nom} » ; les formulations évitent d'accorder au genre.
+| Action | Succès | Échec |
+|---|---|---|
+| Archiver | « Le dossier de {Nom} a été archivé (motif : {Motif}). Il peut être réactivé à tout moment. » | « {Nom} n'a pas pu être archivé : aucun statut inactif n'est configuré. Ajoutez-en un dans Paramètres > Académique. » · droit : « Vous n'avez pas le droit d'archiver un élève. Demandez à un administrateur de le faire. » · autre : « L'archivage n'a pas abouti. Aucune modification n'a été enregistrée. Réessayez. » |
+| Réactiver | « Le dossier de {Nom} est de nouveau actif. » | « {Nom} n'a pas pu être réactivé : aucun statut actif n'est configuré… » · droit · autre : « La réactivation n'a pas abouti. Réessayez. » |
+| Modifier | « Le dossier de {Nom} a été mis à jour. » | message de validation de la modale existante (conservé) |
+| Ajouter / lier un tuteur | « {Tuteur} est maintenant tuteur de {Nom}. » | « Ce tuteur n'a pas pu être ajouté : {raison lisible}. » · « Ce tuteur est déjà lié à {Nom}. » |
+| Copier un numéro / matricule | « Numéro copié. » | « La copie n'a pas pu être faite. Sélectionnez le numéro à la main. » |
+| Enregistrer un paiement / Assigner un frais | messages des modales existantes | idem |
+| Justifier une absence | « L'absence du {date} a été justifiée. » | « Cette absence n'a pas pu être justifiée. Réessayez. » |
+| Charger une section | — | « Les notes de {Nom} n'ont pas pu être chargées. [Réessayer] » (idem présences, finances, documents, tuteurs) |
+| Voir le bulletin / le reçu | — | « Ce bulletin n'est pas encore disponible. » / « Ce reçu est introuvable. » |
+
+**7. Sécurité et hors ligne** : lecture et écriture **uniquement en local** (SQLite chiffrée) ; aucun appel réseau ; droits contrôlés sur le poste ET par le serveur à la synchronisation ; onglets non autorisés **absents**, pas grisés ; traces d'audit sans donnée sensible (jamais de téléphone ni de note dans le journal) ; la photo n'existe que sur le poste qui l'a prise (le fichier n'est pas synchronisé : un autre poste affiche les initiales, comportement à annoncer dans l'aide, pas à masquer) ; **jamais de « Imprimer » ni de suppression d'élève** (aucune capacité PDF ; l'archivage est la seule sortie, conformément à la conservation des dossiers).
+
+### 105.6 Phasage proposé
+- **Phase 1 — client seul, sans migration ni changement d'API**, cinq lots livrables et testés séparément, dans cet ordre : **1A** socle (façade par élève, états de section, bug de la fiche figée, bannière, fil d'Ariane, droits, responsive, retrait des données inventées) ; **1B** statut du dossier, Archiver / Réactiver, volet, audit ; **1C** Vue d'ensemble ; **1D** Notes et Présences ; **1E** Finances et Documents (lecture). Tests : façade, états, droits, audit, calculs (assiduité, alertes, statut financier), ViewModels, vues à trois largeurs.
+- **Phase 2 — serveur et modèle (avec Sidikou)** : champs **Adresse** et **Régime** sur `Eleve` (Domaine, Application, Api, synchro, migrations client et serveur) ; **création et modification d'un `DocumentEleve`** (marquer fourni / non fourni) avec chemin d'écriture client ; **modification et retrait d'un lien tuteur**, drapeau « contact d'urgence » modifiable ; **`AnneeScolaireId` sur l'échéancier** (pour filtrer et titrer par année) ; **note libre de motif** sur `HistoriqueStatutEleve` ; audit des actions élève côté serveur. Changement de contrat : coordination des versions client / serveur (cf. §98).
+- **Phase 3** : synchronisation des **fichiers** (photos et pièces jointes), prérequis des scans de documents.
+- **Non recommandé** : modification en ligne de tous les champs ; « Imprimer le relevé » (aucune capacité d'impression) ; suppression définitive d'un élève ; seuils d'assiduité inventés (à fixer par la direction, dans Paramètres, s'ils sont souhaités).
+
+### 105.7 Hypothèses à valider (aucune ne bloque le lot 1A)
+- H1. **Assiduité** : un retard n'est pas une présence (même définition que l'écran Présences).
+- H2. **Qui voit quoi** : Finances réservé à `echeancier.consulter` + `paiement.consulter`, Notes à `note.consulter`, Présences à `presence.consulter`. **Les rôles qui portent ces codes par défaut n'ont pas été relus** (graines dans les migrations) : si le secrétariat ne les a pas, il perdrait l'accès. À vérifier avant le lot 1A.
+- H3. **Archiver = choisir un statut inactif existant** (Transféré, Abandon…), sans note libre avant la Phase 2.
+- H4. **Adresse et Régime** (Externe / Demi-pensionnaire / Interne) : voulus comme vrais champs, ou retirés définitivement ?
+- H5. **« Archiver / Réactiver »** comme vocabulaire unique (à la place de « Désactiver »).
+- H6. **Photo propre au poste** acceptable jusqu'à la Phase 3.
+- H7. **Pas de motif libre ni de suppression** : l'archivage est la seule sortie d'un dossier.
+
+### 105.8 Risques
+- Les droits sur les élèves n'existent pas encore côté client : un code mal aligné sur le serveur bloquerait l'archivage pour un rôle légitime.
+- La façade par élève duplique des jointures qui existent dans les portails et le bulletin : à extraire en calculateurs partagés (mention, statut financier, assiduité) plutôt qu'à recopier, sinon deux chiffres différents pour la même notion.
+- Les contrats partagés avec les services HTTP : la façade évite de modifier les dix interfaces de dépôt, au prix d'un second chemin de lecture, local seulement (le chemin HTTP n'est plus actif).
+- La relecture de l'élève après « Modifier » touche `EleveLigne`, utilisée par la liste et les portails : leurs tests existants doivent rester verts.
+- Le bouton Archiver ne doit pas rester dans deux endroits aux comportements différents (volet, fiche) : un seul code d'action partagé.
+
+### 105.9 Limites de cet audit
+Aucun essai dans l'application réelle ; rendus sans affichage avec des données de démonstration (défilement et souris non couverts) ; les captures à 900 px ont été produites mais non examinées en détail ; le défaut B7 (fiche figée après « Modifier ») est établi par lecture du code, **non rejoué** ; A7 (liste masquée après un échec de Réactiver) est établi par le code (`EstPret`), non rejoué ; les rôles porteurs des permissions élève n'ont pas été relus ; la synchronisation entre postes des actions décrites n'a pas été rejouée ; aucune mesure de temps sur une grande base. **Le test de rendu temporaire a été supprimé ; aucun fichier de code n'a été modifié.**
+
+---
+
+## 106. Implémentation du §105 — Phase 1 : Fiche Élève réelle et dynamique, statut du dossier avec Archiver / Réactiver, volet de consultation, adresse de l'élève (2026-10-16)
+
+**Demande** : « oui je valide ça », avec deux ajustements de l'utilisateur : **« ajoute seulement adresse, pas avec régime »** et **« tous les rôles créés par l'administrateur ont accès à voir ça »**.
+
+**Décisions appliquées** : (1) **Adresse** devient un vrai champ de l'élève ; le **Régime est abandonné définitivement** (plus aucune trace dans l'écran). (2) **La consultation de la fiche est ouverte à tout utilisateur connecté, quel que soit son rôle** : aucun onglet n'est masqué, aucune lecture n'est gardée. (3) Seules les **ACTIONS** exigent leur permission (l'administrateur peut attribuer ces permissions à n'importe quel rôle) : un bouton dont l'utilisateur n'a pas le droit est **masqué** ; s'il est déclenché malgré tout, un message dit pourquoi.
+
+**Statut : PHASE 1 IMPLÉMENTÉE et vérifiée par tests (voir 106.6). Phase 2 (hors adresse) et Phase 3 du §105 : EN ATTENTE DE VALIDATION, rien implémenté. Rien n'est commité ni poussé.**
+
+### 106.1 Adresse de l'élève (Domaine → serveur → poste)
+- **Domaine** : `Eleve.Adresse` (facultative, 250 caractères au plus, constante `Eleve.LongueurAdresseMax`), acceptée par les deux constructeurs et par `Eleve.Modifier` (paramètre **obligatoire**, placé avant la date : un appelant qui l'oublierait ne compile plus, au lieu d'effacer l'adresse en silence).
+- **Application / API** : `CreerEleveCommand`, `ModifierEleveCommand`, validateurs (`MaximumLength(250)`), handlers, `ElevesController` et ses deux corps de requête. `EleveDto` (GET `/api/eleves`) **n'est pas étendu** : l'adresse voyage par la synchronisation générique, qui copie les champs **par réflexion sur le nom de la propriété** (`FusionChampsHelper`) — aucun câblage par entité.
+- **Persistance** : colonne `adresse` (`EleveConfiguration`), **deux migrations** `AjoutAdresseEleve` (serveur PostgreSQL et poste SQLite : la configuration est partagée, leçon du §90), générées par `dotnet ef`, une seule colonne chacune. `GenieSoftLocalDbContextMigrationTests` : 14 → **15** migrations attendues (4 endroits) et colonne `adresse` vérifiée.
+- **Poste** : `EleveApiDto`, `CreerEleveApiRequest`, `ModifierEleveApiRequest`, `ServiceElevesLocal`, `EleveLigne` ; champ « Adresse » dans **Nouvel élève** et dans **Modifier l'élève** (validation en direct, nettoyage des espaces, vide = effacée).
+- **Ordre de déploiement** : appliquer la migration **serveur avant** de laisser les postes pousser une adresse (un serveur au code récent mais au schéma ancien refuserait l'écriture). Un ancien poste qui ne connaît pas le champ l'ignore à la réception.
+- **Non fait** : l'export CSV et le modèle d'import CSV des élèves n'ont pas de colonne Adresse.
+
+### 106.2 Lot 1A — Socle de la fiche
+- **Lecture PAR ÉLÈVE** : `IServiceFicheEleve` / `ServiceFicheEleveLocal` (enregistré dans le conteneur) lit, **filtré en base par établissement et par élève**, l'identité, la scolarité, les tuteurs, les pièces, les finances, les périodes, les notes, les présences, le statut et les signaux d'alerte. Fini les huit tables entières relues à chaque ouverture. Les entrées supprimées logiquement sont ignorées. Lecture seule, aucune permission exigée.
+- **États de section** (`SectionFiche<T>`, `SectionEtatView`) : chargement, vide, données, **erreur avec « Réessayer »**. **Une panne d'une section ne vide plus les autres** ; le message d'échec est propre à la section (« Les notes de Awa Kader n'ont pas pu être chargées. ») et **n'affiche jamais le texte de l'exception** ; un résultat de lecture périmé n'écrase pas une lecture plus récente.
+- **Identité relue en base** à l'ouverture et après chaque changement : corrige le défaut B7 (fiche figée après « Modifier », seconde modification écrasant la première, carte scolaire au vieux nom) **et** le cas de l'écran Présences, qui transmettait un élève sans date de naissance ni sexe. Sans élève transmis, la fiche **le dit** au lieu d'inventer « Aminata Souleymane ».
+- **Messages** : bannière de succès (verte) et d'échec (rouge) en haut de la fiche et de la liste, fermables, effacés à l'action suivante.
+- **Fil d'Ariane cliquable** ; **responsive** : en dessous de 760 px l'en-tête passe sur deux lignes, les colonnes s'empilent, les onglets passent à la ligne, les lignes de détail deviennent des cartes.
+- **Chargement paresseux** des onglets Notes et Présences (première ouverture seulement ; un changement de période relit).
+
+### 106.3 Lot 1B — Statut du dossier, Archiver / Réactiver, volet
+- **Carte « Statut du dossier »** : le **vrai statut** (« Actif », « Transféré »…), depuis quand, par qui (lu dans `HistoriqueStatutEleve`, noms lisibles), puis le bouton **séparé par un trait** : « Archiver ce dossier » (destructif) ou « Réactiver ce dossier » (plus de rouge ni de corbeille). Un seul vocabulaire partout : **Archiver / Réactiver**.
+- **Modale d'archivage** (`ArchiverEleveViewModel`) : **motif obligatoire** = un statut inactif du référentiel (aucune donnée nouvelle) ; présélectionné s'il n'y en a qu'un ; constats établis en base (**classe actuelle, solde restant dû** : « l'archivage n'annule pas cette somme ») ; erreur dans la modale. Sans statut inactif configuré, la modale ne s'ouvre pas et le message dit où en ajouter un.
+- **Une seule implémentation** (`ChangementStatutEleve`) pour la fiche et le volet : avant, deux copies et deux vocabulaires.
+- **Droits sur le poste** : `ServiceElevesLocal.ChangerStatutAsync` exige `eleve.changer_statut`, `ModifierEleveAsync` exige `eleve.modifier` (avant : seul le serveur refusait, à la synchronisation).
+- **Audit lisible** dans la même transaction : module « eleve », actions archivage / restauration / modification, **noms** (« Eleve=Awa Kader;Matricule=…;Statut=Transféré », ancien « Statut=Actif »), jamais d'identifiants ; pour une modification, **seulement les NOMS des champs changés, jamais leurs valeurs** (adresse et date de naissance d'un mineur), l'élève étant désigné par son nom d'**avant**. Une modification qui ne change rien n'écrit rien.
+- **Volet de consultation** : trois blocs séparés par un trait (identité, faits clés lus pour la seule ligne — classe, âge, tuteur principal et téléphone, situation financière —, actions), « Archiver » **isolé tout en bas** ; chaque fait est lu indépendamment ; le volet **reste ouvert** sur l'élève après un archivage ou une réactivation ; **l'échec de Réactiver ne remplace plus toute la liste** (il avait son propre canal `ErreurChargement`, qui masquait le tableau) ; le rechargement a lieu **après** la modale.
+- **Nom du volet stylé** : la classe `text-card-title` (cinq vues) n'était définie nulle part ; alias de `card-title` ajouté.
+
+### 106.4 Lots 1C, 1D, 1E — Vue d'ensemble et onglets
+- **Informations personnelles** : uniquement des champs réels (date de naissance et **âge**, sexe, lieu de naissance, établissement précédent, classe, matricule copiable, **adresse**). Adresse et régime codés en dur : supprimés.
+- **Tuteurs** : liste réelle avec badges (lien, **Payeur**, Contact d'urgence), « Copier ce numéro », **« Lier » un tuteur déjà enregistré** (nouvelle modale, recherche sans casse ni accents ou par téléphone ; un tuteur ne se lie **qu'une fois** au même élève, refus au niveau du service), « Ajouter » conservé.
+- **Parcours de scolarité réel** : inscriptions de cet établissement (année, classe, type) **et** scolarités antérieures de la table `HistoriqueScolaire` (établissement, moyenne, rang, décision) ; plus de quatre années inventées ni de nom d'établissement en dur.
+- **Alertes calculées**, chacune avec son lien : paiement en retard (frais, montant, date, jours ; au plus trois puis un résumé), absences ou retards à justifier, alertes d'absence actives, pièces obligatoires manquantes (nommées), aucun tuteur / aucun contact d'urgence, aucune inscription pour l'année en cours. Une section **non lue ne produit aucune alerte** (on ne devine pas).
+- **Situation financière** : actions « Voir le détail » et « Enregistrer un paiement » (modale existante, élève verrouillé).
+- **Notes** : sélecteur de période (celle en cours par défaut) ; **bulletin** de la période (version la plus récente : matière, coefficient, moyenne, moyenne de la classe, rang, appréciation ; synthèse : moyenne générale, rang / effectif, **mention par la même fonction que le bulletin** (`MentionsBulletin`, extraite), décision, remarque) ; sans bulletin, les **notes saisies** avec la mention « le bulletin n'a pas encore été généré » ; « Bulletin complet » **actif seulement si un bulletin existe**. Les neuf notes et la moyenne 13,60 en dur ont disparu.
+- **Présences** : sélecteur de période ; taux d'assiduité avec **la définition de l'écran Présences** (un retard n'est pas une présence) ; **le badge ne repose sur aucun seuil inventé** (« Alerte d'absence » / « À justifier » / « Aucune alerte » / « Aucune donnée ») ; liste des absences et retards avec motif et justification ; **« Justifier »** (confirmation, droit `presence.justifier`).
+- **Finances** : **une ligne par frais avec son NOM**, sa période, son montant net, le payé, le solde, l'échéance et un statut (Réglé / Partiel / En retard / À venir) ; **historique des paiements** avec reçu (un reçu annulé ne propose pas « Voir le reçu ») ; « Assigner un frais » et « Enregistrer un paiement ». Le titre « Année 2026-2027 » en dur a disparu (un échéancier n'a pas d'année).
+- **Documents** : **liste de contrôle** de tous les types de l'établissement, obligatoires en tête, « Fourni » / « Manquant » / « Non fourni », compteur ; **lecture seule** (la note de bas de carte le dit).
+- **Statut financier : une seule définition** (`StatutFinancierEleve`), maintenant utilisée par le tableau Finances **et** la fiche (l'ancien commentaire demandait de « garder synchronisé » deux copies).
+
+### 106.5 Défauts trouvés et corrigés pendant le chantier
+- **La classe restait « — »** quand le parcours était vide (la section « vide » n'alimentait pas `ClasseAffichee`) : trouvé par un test, corrigé.
+- **Mode compact inopérant** : à 420 px la colonne latérale restait à droite et le texte s'écrasait caractère par caractère (« Paie / me / nt »). Cause : `Grid.Column` posé en **valeur locale**, qui l'emporte sur le style « compact ». Trouvé **par le rendu sans affichage** ; corrigé en plaçant les colonnes par style. Le même défaut aurait laissé les actions de l'en-tête à droite.
+- **`PeriodeNotation.EnCours` n'est jamais positionné** (déjà documenté au §96) : « période en cours » est **calculée d'après les dates** (`EstEnCoursLe`).
+- **Deux années qui se chevauchent** faisaient croire qu'un élève n'était pas inscrit : l'inscription est cherchée dans **toute** année dont les dates contiennent aujourd'hui.
+- **Audit d'une modification** : le nouveau nom fuyait dans « Eleve=… » ; l'élève est désigné par son nom d'**avant**.
+- **`IconCheckCircle` n'était défini nulle part** alors que quatre bannières de succès (Matières, Documents, Amorçage) le référençaient : elles s'affichaient **sans icône**. Défini (ainsi que `IconCopy`).
+- **Tests existants cassés par la refonte (6 dans la liste)** : volontairement mis à jour (droit dans la session, modale d'archivage avec motif, échec de réactivation qui ne remplace plus la liste, volet qui reste ouvert, identifiants stables dans le faux dépôt). Les trois anciens fichiers de test de la fiche (10 dépôts à construire) ont été réécrits sur un socle de faux partagé.
+- **Incidents de méthode** : un `git rm --cached` a un instant mis en scène la suppression de trois fichiers de test (annulé par `git reset`, rien commité) ; des tests de modale restés ouverts faisaient pendre la suite (faux élève « archivé » dont le statut lu restait « actif ») : la fabrique de test rend maintenant le statut cohérent avec l'identité ; les tests de migration (~17 min seuls) ont duré **1 h 48** en parallèle de mes compilations ; le dossier temporaire de session a été vidé en cours de route (copies des anciens tests et captures perdues, sans conséquence).
+
+### 106.6 Vérifications
+- **Domaine** 874/874 (+4 : adresse). **Application** 470/470 (+7 : validateurs, handlers). **Migrations du poste** (`GenieSoftLocalDbContextMigrationTests`, `MigrationsLocalesTests`) **32/32** après l'ajout de la migration d'adresse.
+- **Client** : nouveaux tests — `ElevesFicheViewModelTests` (29), `ElevesFicheViewModelStatutEtModificationTests` (14, dont la **régression du défaut B7**), `PresentationFicheEleveTests` (règles pures : âge, statut financier, statut de chaque frais, alertes, notes, assiduité, parcours, pièces, statut), `SectionFicheTests` (11), `LierTuteurEleveViewModelTests` (10), `ServiceFicheEleveLocalTests` (**base SQLite réelle**, 15 : isolation entre élèves, parcours, tuteurs liables, pièces, finances, périodes, bulletin / notes saisies, présences, statut, signaux), `ServiceElevesLocalDroitsEtAuditTests` (**base réelle**, 15 : droits, audit sans valeurs, adresse, doublon de tuteur), `ElevesListeViewModelApercuVoletTests` (7), tests d'adresse dans les modales Nouveau / Modifier. **Suite Client complète : 1 777 réussis sur 1 778 (1 ignoré) après correction ; 1 échec préexistant sans rapport (`GalerieTokensTests.LaGalerieMontreChaqueDimensionDeDimensionsAxaml`, déjà documenté au §70, fichiers non touchés ici).** La première passe complète affichait 2 échecs : le test préexistant ci-dessus et `ContexteFicheEleveTests.UneFicheConstruiteSansContexteGardeLaDemonstrationParDefaut`, qui exigeait encore l'ancienne identité de démonstration (« Aminata Souleymane », matricule figé) que le §106 a **volontairement retirée** : sans contexte, la fiche n'invente plus aucun élève (libellés neutres « Élève » / « — »). Le test a été réécrit pour verrouiller ce nouveau comportement (`UneFicheConstruiteSansContexteNInventeAucuneIdentite`) et repasse, avec `ElevesFicheViewModelPortailsTests` (4/4).
+- **Rendu sans affichage** de la fiche (cinq onglets) et du volet à **1366 et 420 px**, lu image par image : une colonne propre à 420 px, aucun texte coupé ; test temporaire supprimé.
+
+### 106.7 Ce qui reste (rien d'implémenté)
+- **Phase 2 du §105, hors adresse — Statut : en attente de validation, rien implémenté** : marquer une pièce « fournie » depuis le poste (aucune création ni modification de `DocumentEleve` n'existe côté client **ni** côté Domaine) ; modifier / retirer un lien tuteur et basculer « contact d'urgence » ; `AnneeScolaireId` sur l'échéancier ; note libre de motif sur `HistoriqueStatutEleve` ; audit serveur des actions élève. **Phase 3** : synchronisation des fichiers (photos, pièces jointes). **Régime : abandonné.**
+- **Adresse** : colonne dans l'export / l'import CSV ; dans `GET /api/eleves` (inutile tant que le poste lit en local).
+- **Non vérifié** : tests d'API serveur (PostgreSQL dans Docker, indisponible ici) ; migration serveur **non appliquée sur une vraie base PostgreSQL** ; application **jamais lancée** ; base réelle **jamais lue** (chiffrée) ; capture à 900 px non examinée ; synchronisation de l'adresse entre deux postes non rejouée de bout en bout.
+- **À savoir** : les boutons de la liste (« Réactiver » du bloc « archivés récemment », menu de ligne) restent visibles à tous et répondent par un message de refus ; le volet et la fiche, eux, masquent l'action. Des rôles existants peuvent ne pas porter `tuteur.creer`, `echeancier.creer`… : l'administrateur doit les leur attribuer, sinon ces boutons restent masqués.
+
+---
+## 107. Audit équipe pluridisciplinaire — Fiche Enseignant (Vue d'ensemble, Documents), Archiver / Réactiver et Tableau de bord enseignant : état réel, verdict sur la proposition, recommandation (2026-10-16)
+
+**Demande** : audit exhaustif (étape 1) puis recommandation (étape 2) pour la Fiche Enseignant (onglets Vue d'ensemble et Documents, en-tête, bouton Archiver / Réactiver) et pour le Tableau de bord enseignant : tout dynamique et fonctionnel, textes et boutons aérés, contenu qui occupe toute la largeur disponible, messages de succès et d'échec propres à chaque option, jamais de message technique, hors ligne, sécurité, validation, tous écrans.
+
+**Statut : RECOMMANDATION VALIDÉE par l'utilisateur le 2026-10-16 (« oui je valide fait ça »). Phase 1 IMPLÉMENTÉE (§108). Les Phases 2 et 3 (§107.6) restent en attente de validation, rien implémenté.**
+
+### 107.1 Méthode (vérifiée, pas supposée)
+Code lu en entier : `EnseignantsFicheView.axaml` (407 lignes) et son code-behind, `EnseignantsFicheViewModel` (364), `ModifierEnseignantViewModel` (280), `EnseignantLigne`, `EnseignantApercuView`, `TableauDeBordEnseignantView.axaml` (372) et `TableauDeBordEnseignantViewModel` (387), `ServiceEnseignantsLocal`, `ServiceAffectationsEnseignantsLocal`, `ServiceStatutsEnseignantsLocal`, `ServiceDocumentsEnseignant` (HTTP), `EnregistrementServices`, l'entité `Enseignant`, `DocumentEnseignant`, `AffectationEnseignant`, `CreneauEdt`, `DocumentsEnseignantController` et son validateur, `TraducteurErreurs`, `ConfirmationViewModel`, les droits semés (`PermissionConfiguration`, `RolePermissionConfiguration`). **Limites** : audit par lecture du code ; l'application n'a pas été lancée et la base réelle n'a pas été lue. Chaque défaut ci-dessous est établi par le code, pas reproduit à l'écran.
+
+Précision de vocabulaire : l'écran n'a pas d'onglet « Identité ». Il a deux onglets, **Vue d'ensemble** et **Documents**, et l'identité est l'en-tête plus la carte « Informations personnelles ». Le bouton « Archiver » de la demande est aujourd'hui **« Désactiver l'enseignant »**, caché dans le menu « … ».
+
+### 107.2 Ce qui fonctionne (à conserver)
+La fiche est enveloppée dans le même shell que les autres écrans ; l'en-tête et le fil d'Ariane sont épinglés hors du défilement ; « Classes et matière » vient des affectations réelles ; « Modifier » ouvre la modale validée (§42) avec validation vivante ; la bascule actif / inactif demande une confirmation et reste réversible ; le dépôt et le téléchargement de documents sont câblés contre le serveur (testés avec des doublures, pas contre un vrai serveur) ; les listes déroulantes d'affectation (classes, emploi du temps, stages) excluent déjà les enseignants inactifs ; les services de données du tableau de bord sont tous locaux (SQLite).
+
+### 107.3 Audit : ce qui n'est pas dynamique, pas fonctionnel ou pas fiable
+
+**Le constat le plus grave : des données inventées sont affichées comme celles de l'enseignant.**
+
+**A. En-tête et menu d'actions**
+- A1. **Bouton « Retour à la liste » inerte** (aucune commande) et **fil d'Ariane non cliquable**.
+- A2. **« Archiver » n'existe pas comme bouton** : c'est « Désactiver l'enseignant » dans le menu « … », avec une **icône corbeille** (qui suggère une suppression alors que l'action est réversible). Le vocabulaire diffère de la Fiche Élève (« Archiver »). Le bouton danger suit directement le séparateur, sans zone propre.
+- A3. **Aucune conséquence annoncée** : la confirmation dit seulement « sera marqué comme inactif ». Elle ne dit pas que l'enseignant est titulaire de N classes, a N créneaux dans l'emploi du temps, N évaluations en brouillon. Aucun motif. Aucun message de succès après l'action.
+- A4. **Aucun contrôle de droit** : le bouton « Modifier » et la bascule sont visibles pour tout le monde et le service local n'a ni `GardeDroits` ni journal d'audit (`ServiceEnseignantsLocal` : création, modification et changement de statut sans l'un ni l'autre). Les droits existent pourtant (`enseignant.modifier`, `enseignant.desactiver`).
+- A5. **Identité de repli inventée** : sans contexte, la fiche affiche « Zeinabou Moussa » / « ZM », actif. Le tableau de bord, lui, a déjà un repli neutre.
+- A6. Téléphone, Qualification vides : cellule blanche, sans « Non renseigné ».
+
+**B. Vue d'ensemble**
+- B1. **« Date de naissance : 14 juin 1989 · Niamey » et « Adresse : Quartier Kalley, Niamey »** sont des littéraux XAML, **identiques pour tous les enseignants**. `Enseignant` ne porte ni date de naissance ni adresse.
+- B2. **Historique : « 2026–2027 / Année scolaire en cours » et « Recrutement »** sont des littéraux. Rien ne vient des affectations ni d'une date d'embauche.
+- B3. **Carte « Alertes » : toujours « Aucune alerte active »**, quoi qu'il arrive. C'est une fausse réassurance.
+- B4. **Champs réels jamais affichés** : Code enseignant, Sexe (le commentaire en tête du XAML affirme le contraire), Email, Statut (type de contrat), **Matières enseignées**. Ils sont saisis dans « Modifier » mais invisibles dans la fiche.
+- B5. **Carte « Emploi du temps »** : un texte fixe et un bouton, aucun créneau réel (cours du jour, prochain cours).
+- B6. **Aucune charge** : les heures par semaine des affectations existent, jamais additionnées.
+- B7. **« Classes et matière » mélange les années** : toutes les affectations de tous les enseignants sont chargées puis filtrées en mémoire, sans filtre d'année. Une classe réaffectée d'une année à l'autre apparaît plusieurs fois, sans année. Le badge dit « Titulaire » alors que le tableau de bord dit « Professeur(e) principal(e) ».
+- B8. **Aucun état de chargement** (`EstChargement` n'est lié dans aucune des deux vues) : pendant la lecture, « Aucune classe assignée pour le moment » et « Aucun document déposé » s'affichent comme si c'était vrai.
+- B9. **Les échecs sont avalés** : les deux `catch` du chargement sont vides. Une panne de lecture affiche donc « Aucune classe assignée » : **une information fausse à la place d'une erreur**, sans « Réessayer ».
+
+**C. Fonctionnement et fiabilité**
+- C1. **Fiche figée après « Modifier » (défaut de même famille que le B7 du §106)** : `_enseignant` est un champ `readonly` jamais rafraîchi. Après un premier enregistrement, la fiche ne met à jour que 5 champs (nom, initiales, téléphone, qualification, spécialité) ; Email, Sexe, Statut et Matières restent anciens. Pire : **rouvrir « Modifier » préremplit avec les anciennes valeurs, et l'enregistrer réécrit par-dessus la première modification** (mise à jour perdue). « Voir le tableau de bord » et « Ma fiche enseignant » transmettent aussi la ligne périmée.
+- C2. **« Modifier » n'attrape pas les erreurs locales** : `ModifierEnseignantViewModel` ne capture que les erreurs d'API et de réseau. Depuis le recâblage sur SQLite, une `DomainException` (« Enseignant introuvable », règle du domaine) ou une erreur de base n'est pas interceptée et remonte à l'application au lieu d'un message. La bascule actif / inactif, elle, passe par la confirmation, qui capture tout.
+- C3. **Aucun message de succès nulle part** : modification, archivage, dépôt, téléchargement.
+- C4. **Toute la fiche relit tout l'établissement** : toutes les affectations, matières, classes, statuts, puis filtre en mémoire. Le tableau de bord relit **toutes** les présences, évaluations, inscriptions et créneaux de l'établissement avant de filtrer. Même défaut que la Fiche Élève avant le §106 : lent à grande échelle, et sans filtre d'année.
+
+**D. Onglet Documents**
+- D1. **Les documents sont le seul service de cette fiche resté en ligne seulement** : `ServiceDocumentsEnseignant` est un client HTTP, **construit à la main** (`new`) et **absent de `EnregistrementServices`**. Pas de table SQLite, pas de synchronisation : **violation de l'exigence hors ligne**. Hors connexion, la fiche ne dit pas pourquoi elle est vide.
+- D2. **Message hors ligne trompeur** : une `HttpRequestException` est traduite en « Une erreur inattendue est survenue. Vos données locales restent en sécurité », sans dire que le serveur est injoignable. Les erreurs d'API sont affichées telles que le serveur les renvoie (un 413 donne « L'Api a répondu avec une erreur (413) », cité dans le code).
+- D3. **Crash possible** : les gestionnaires de clic du code-behind sont `async void` sans `try/catch`. Fichier verrouillé ou supprimé, disque plein, droit refusé à l'enregistrement : exception non gérée.
+- D4. **Contrôle de taille après lecture complète** : le fichier entier est copié en mémoire avant de vérifier les 10 Mo. Un fichier de plusieurs Go est lu d'abord.
+- D5. **Aucune validation du type de fichier** : le sélecteur n'est pas filtré, n'importe quelle extension est acceptée, le type MIME est deviné **par l'extension** côté client, et **le serveur le croit** (seuls la longueur et la non-vacuité sont vérifiées ; `type` est une chaîne libre de 50 caractères). Un exécutable renommé ou déposé tel quel est stocké en base et re-servi avec le type annoncé.
+- D6. **Remplacement silencieux** : un second dépôt du même type écrase le premier sans avertir ; l'ancien est détruit. Pas d'historique.
+- D7. **Aucune suppression**, aucune date de dépôt affichée (la date existe dans le DTO), pas d'aperçu. Deux types codés en dur dans deux boutons, sans état « fourni / manquant » par type.
+- D8. Aucun contrôle de droit dans l'interface pour déposer ou télécharger (le serveur, lui, applique `document_enseignant.creer` et `.consulter`).
+
+**E. Responsive et occupation de l'espace**
+- E1. **Largeur plafonnée à 1280 px et centrée** (`ContentMax`) : sur un écran 1920 px, 320 px de vide de chaque côté. C'est exactement l'espace perdu signalé.
+- E2. **Mise en page fixe** : colonnes `2*,1*` en dur, aucune adaptation sous 900 px ; l'en-tête (retour, avatar, nom, deux boutons) ne se replie pas.
+
+**F. Tableau de bord enseignant**
+- F1. **« Bonjour, {nom de l'enseignant} » adressé à l'administrateur** : l'écran n'est atteignable que depuis la fiche (décision actée au §16 : la connexion enseignant en libre-service est un autre chantier). Le message se trompe de destinataire.
+- F2. **Aucun état de chargement ni état vide** : cartes à « 0 » ou « … » pendant la lecture ; « Mes classes » et « Emploi du temps » sans classe ni cours restent des cadres vides. Sans contexte, « … » reste affiché indéfiniment (établissement, absences, délai).
+- F3. **Mélange de toutes les années** : classes, créneaux, évaluations en brouillon sont pris toutes années confondues (aucun filtre d'année, alors que `AffectationEnseignant` et `CreneauEdt` portent `AnneeScolaireId`). Les effectifs sont comptés pour l'année de la première affectation du groupe.
+- F4. **Horloge incohérente** : `DateTime.Now` pour le jour et les créneaux, `DateTime.UtcNow` pour la fenêtre des absences. Les tests ne peuvent pas figer le temps.
+- F5. **« Attention requise » affiche toujours deux lignes**, y compris « 0 évaluation(s) encore en brouillon » avec un bouton « Saisir » qui ne sert à rien. Pas d'état « tout est à jour ».
+- F6. **Boutons « Traiter » et « Saisir » sans contexte** : ils ouvrent Présences ou Notes en général, pas la classe ni l'enseignant concernés.
+- F7. **Pied de carte figé** « Créneaux libres non affichés. » même quand il n'y a aucun cours.
+- F8. **Pas de repère du moment** : aucun « en cours » ni « prochain cours », alors que les horaires sont connus.
+- F9. **Grille fixe** : quatre cartes statistiques `*,*,*,*`, puis deux rangées `3*,2*` : sur écran étroit, texte coupé ou illisible. Même plafond de 1280 px que E1.
+- F10. **Message d'erreur partiel** : une panne sur l'établissement ou les évaluations donne un bandeau, mais jamais « Réessayer » ; une panne sur les classes vide l'écran sans l'expliquer.
+
+### 107.4 Verdict sur la proposition initiale
+La proposition (tout dynamique, aéré, pleine largeur, messages par option) est **juste, avec trois précisions** :
+1. **« Dynamique » ne doit pas vouloir dire « plein de champs »** : un champ sans source de données doit être soit alimenté par une vraie donnée, soit retiré. Les trois champs inventés (date de naissance, adresse, recrutement) sont retirés tout de suite ; leur vraie version demande une migration, donc votre validation (Phase 2).
+2. **Le Tableau de bord est la vue d'un enseignant par l'administration**, pas encore l'espace de l'enseignant. L'en-tête doit le dire, avec un retour à la fiche.
+3. **Les documents sont le vrai écart avec l'exigence hors ligne.** Une vraie solution (table locale et synchronisation des fichiers) est un chantier à part (même Phase 3 que les pièces des élèves, §105). En attendant, la fiche doit **dire clairement** qu'un dépôt demande une connexion, et le serveur doit refuser ce qui n'est pas un document.
+
+### 107.5 Recommandation
+**Architecture** (même schéma que le §106, pour réutiliser ce qui existe et qui est testé) : `IServiceFicheEnseignant` (lectures par enseignant, **filtrées en base**, année comprise) ; `SectionFiche<T>` (états chargement / vide / erreur avec « Réessayer ») ; une présentation pure et testable ; un changement de statut partagé par la fiche et la liste ; **rechargement par identifiant** de la fiche (supprime C1) ; horloge injectable.
+
+**Fiche, en-tête** : « Retour » et fil d'Ariane réels ; le bouton **Archiver / Réactiver est un vrai bouton visible** (plus dans « … »), séparé de « Modifier » par un vide net, style secondaire danger (jamais une corbeille) ; « … » ne garde que la navigation (Tableau de bord, Emploi du temps). Même vocabulaire que la Fiche Élève.
+
+**Archiver / Réactiver** : une modale « Archiver {nom} » qui annonce, depuis la base, les conséquences réelles : titulaire de N classes (année en cours), N créneaux d'emploi du temps, N évaluations en brouillon, N absences en attente. **Ce n'est pas bloquant** (réversible), mais jamais caché. Elle précise que l'enseignant ne sera plus proposé dans les nouvelles affectations, emplois du temps et stages, et que ses notes et classes passées restent. `GardeDroits` (`enseignant.desactiver`) et audit (module `enseignant`) côté service ; bouton masqué sans droit, message de refus si déclenché quand même.
+
+**Vue d'ensemble** : carte « Identité et contact » réelle (code, sexe, statut, téléphone et email copiables, qualification, spécialité, « Non renseigné » plus « Renseigner » si droit) ; **Matières enseignées** ; **Classes de l'année en cours** (classe, matière, titulaire, heures par semaine, effectif) avec « Années précédentes » repliées ; **charge horaire** réelle ; **emploi du temps réel** (cours du jour, prochain cours) ; **alertes calculées** (téléphone ou email manquants, aucun cours affecté alors qu'actif, documents manquants quand ils sont lisibles, évaluations en brouillon, absences en attente), « Aucune alerte » seulement quand le calcul a réussi ; **historique réel** (dossier créé le, années avec leurs classes). Une carte « Statut du dossier » avec le bouton isolé en bas, comme la Fiche Élève.
+
+**Documents** : un service injecté ; **une carte par type** (Diplôme, Contrat de travail) avec état « Fourni le {date} / Manquant » ; filtre du sélecteur (PDF, JPG, PNG), taille vérifiée **avant** lecture, vérification de la signature du fichier ; remplacement **confirmé** ; indicateur de progression ; état hors ligne explicite (« Les documents sont conservés sur le serveur : connectez ce poste pour en ajouter ou les consulter »), jamais le message générique ; tous les `async void` protégés. Consultation de la liste ouverte à tous les rôles ; **téléchargement du contenu réservé à `document_enseignant.consulter`** (le contrat peut contenir un salaire) ; dépôt réservé à `document_enseignant.creer`. C'est un affinement de la règle « tous les rôles voient » du §106, à confirmer ou écarter.
+
+**Tableau de bord** : titre « Tableau de bord · {nom} » avec une pastille « Vue administration » et « Retour à la fiche » ; sélecteur d'année (année en cours par défaut) qui corrige F3 ; compteurs calculés en base ; **états chargement, vide et erreur par panneau** avec « Réessayer » ; « Attention requise » n'affiche que ce qui existe, sinon « Tout est à jour » ; **« en cours » et « prochain cours »** ; « Traiter » et « Saisir » transmettent la classe concernée ; grille adaptative.
+
+**Pleine largeur et responsive** (même méthode que le §106, vérifiée au rendu) : plafond de 1280 px supprimé, marges 32 px puis 16 px ; ≥ 1100 px deux colonnes ; 760 à 1100 px colonne latérale plus étroite et actions qui se replient ; < 760 px une seule colonne, actions en ligne pleine largeur, onglets qui passent à la ligne ; tableau de bord : 4 cartes, puis 2 × 2, puis 1 ; panneaux empilés sous 900 px. Rendu sans affichage à 1366, 900 et 420 px, lu image par image.
+
+**Messages (jamais techniques)**
+| Option | Succès | Échec |
+|---|---|---|
+| Modifier | « Le dossier de {nom} a été mis à jour. » | « Le dossier de {nom} n'a pas pu être enregistré. Vérifiez les champs signalés, puis réessayez. » |
+| Archiver | « {nom} est archivé(e). Le dossier reste consultable. » | « {nom} n'a pas pu être archivé(e). Réessayez dans un instant ; vos données restent en sécurité sur ce poste. » |
+| Réactiver | « {nom} est de nouveau actif(ve). » | « {nom} n'a pas pu être réactivé(e). Réessayez dans un instant. » |
+| Droit manquant | — | « Vous n'avez pas le droit d'archiver un enseignant. Demandez-le à un administrateur. » |
+| Déposer un document | « Le {diplôme / contrat} de {nom} a été enregistré. » | Fichier trop lourd : « … dépasse 10 Mo. » ; format : « Seuls les fichiers PDF, JPG ou PNG sont acceptés. » ; hors ligne : « Ce poste n'est pas connecté au serveur : le document n'a pas été envoyé. » |
+| Télécharger | « Le document a été enregistré dans {dossier}. » | « Le document n'a pas pu être téléchargé. » / « Le fichier n'a pas pu être écrit à cet emplacement. » |
+| Chargement d'une section | — | « Les classes de {nom} n'ont pas pu être chargées. » + « Réessayer » |
+
+### 107.6 Phasage proposé
+- **Phase 1, client seul, sans migration ni changement d'API** — cinq lots testés séparément : **2A** socle (service par enseignant, états de section, rechargement par identifiant, retrait des données inventées, bannière succès / échec, retour et fil d'Ariane, droits, pleine largeur et responsive) ; **2B** Archiver / Réactiver et « Modifier » robuste (erreurs locales, droits, audit) ; **2C** Vue d'ensemble ; **2D** Documents (service injecté, état hors ligne, validations côté client, messages, plus de plantage) ; **2E** Tableau de bord. Tests : service sur **base SQLite réelle**, ViewModels, présentation pure, rendus à trois largeurs.
+- **Phase 2, avec migrations (serveur et poste) — votre validation nécessaire** : `Adresse`, `DateNaissance`, `DateEmbauche` sur `Enseignant` (formulaires Nouveau et Modifier, API, synchronisation) pour remplacer les littéraux retirés ; durcissement serveur des documents (types autorisés, signature du fichier, nom nettoyé, `nosniff`, audit serveur, suppression avec une permission dédiée `document_enseignant.supprimer`) ; note de motif d'archivage ; frise des archivages lue dans le journal.
+- **Phase 3** : documents hors ligne (table locale et synchronisation des fichiers, avec les pièces des élèves) ; lien compte utilisateur ↔ enseignant pour l'espace de l'enseignant (chantier Sidikou, §16).
+
+### 107.7 Ce que l'équipe a tranché sans vous demander
+Pas de `Régime` ni de lieu de naissance pour l'enseignant (aucun usage métier) ; `Adresse`, date de naissance, date d'embauche seulement, en Phase 2 ; archivage **non bloquant** mais avec constats ; pas de nouvel onglet (les deux onglets demandés suffisent, la Vue d'ensemble s'enrichit) ; vocabulaire « Archiver / Réactiver » partout, « Désactiver » abandonné ; plafond de largeur supprimé comme pour la Fiche Élève.
+
+### 107.8 Ce qui n'a pas été vérifié
+Rien n'a été exécuté : l'audit repose sur le code. L'application n'a pas été lancée, la base réelle n'a pas été lue, et le comportement du serveur sur les fichiers (D5) est établi par lecture du validateur, pas par un test d'API (les tests d'API demandent Docker).
+
+---
+## 108. Implémentation du §107 — Phase 1 : Fiche Enseignant réelle et dynamique, Archiver / Réactiver, Documents encadrés, Tableau de bord enseignant (2026-10-16)
+
+**Demande** : « oui je valide fait ça » (réponse à la recommandation du §107). Périmètre implémenté : la **Phase 1** (client seul, sans migration ni changement d'API), lots 2A à 2E. L'adresse, la date de naissance et la date d'embauche (Phase 2) n'ont **pas** été ajoutées : la réponse validait la Phase 1 sans demander leur ajout immédiat, elles restent en attente (voir 108.7).
+
+### 108.1 Ce qui a été fait
+
+**Socle (lot 2A)**
+- Nouveau `IServiceFicheEnseignant` / `ServiceFicheEnseignantLocal` : lectures **par enseignant, par année, filtrées en base** (identité relue avec statut et matières, matières enseignées, années, affectations avec **effectif de l'année de chaque affectation**, créneaux, signaux d'attention, établissement). Plus aucune lecture de « toute la table puis filtre en mémoire ». Modèles dans `ModelesFicheEnseignant.cs`. Enregistré dans `EnregistrementServices` ainsi que `IDocumentEnseignantRepository` (qui était construit à la main par le ViewModel).
+- `EnseignantsFicheViewModel` **réécrit** : sections `SectionFiche<T>` (chargement / vide / erreur avec « Réessayer », réutilisées du §106) pour Matières, Classes, Emploi du temps, Alertes et Documents ; identité **relue en base** à l'ouverture et après chaque action (supprime le défaut C1 : la fiche figée et la seconde modification qui écrasait la première) ; plus aucune valeur inventée (la date de naissance « 14 juin 1989 », l'adresse « Quartier Kalley », l'historique « 2026–2027 / Recrutement », les alertes toujours vides et l'identité de repli « Zeinabou Moussa » ont disparu) ; sans enseignant transmis, un message clair et un bouton de retour ; « Retour » et fil d'Ariane cliquables ; copie du code, du téléphone et de l'email.
+- `PresentationFicheEnseignant` (règles pures : formats, classes et charge horaire, historique, emploi du temps du jour avec « en cours » / « prochain » / « terminé », cartes de documents, alertes, constats d'archivage, tableau de bord) et `ValidationDocumentEnseignant` (contrôles de fichier et messages d'échec).
+- **Droits** : codes ajoutés à `CodesPermission` (`enseignant.modifier`, `enseignant.desactiver`, `document_enseignant.consulter`, `document_enseignant.creer`). La consultation reste ouverte à tout utilisateur connecté ; les actions sont gardées. Le **contenu** d'un document n'est téléchargeable qu'avec `document_enseignant.consulter` (un contrat peut mentionner un salaire) ; la liste et l'état des documents restent visibles par tous.
+- `ServiceEnseignantsLocal` : `GardeDroits` sur la modification et le changement de statut (avant, seul le serveur refusait, à la synchronisation) et **journal d'audit** (module `enseignant`) : archivage, restauration, modification (**noms des champs changés seulement**, jamais les valeurs ; l'enseignant est désigné par son nom d'avant la modification). Redemander l'état déjà en place n'écrit rien. Libellés ajoutés à `LibellesAudit`.
+
+**Archiver / Réactiver (lot 2B)**
+- **Un vrai bouton visible** dans l'en-tête (« Archiver » / « Réactiver »), séparé de « Modifier » par un trait et un espace, au lieu de « Désactiver l'enseignant » avec une corbeille dans le menu « … » (qui ne garde plus que Tableau de bord et Emploi du temps). Même vocabulaire que la Fiche Élève. Masqué sans le droit ; message de refus si déclenché quand même.
+- Modale `ArchiverEnseignantViewModel` / `ArchiverEnseignantView` : annonce, depuis la base, ce que l'archivage laisse à réaffecter (titulaire de N classes, N créneaux d'emploi du temps, N évaluations en brouillon, N absences en attente), **sans jamais bloquer** (réversible). Un échec reste dans la modale avec un message sans détail technique.
+- `ChangementStatutEnseignant` : **une seule implémentation** partagée par la fiche et la liste des enseignants. Dans la liste : bannière de succès et bannière d'échec propres (un archivage raté ne remplace plus toute la liste par « Impossible de charger les enseignants »), entrées « Modifier » et « Archiver » masquées sans droit.
+- `ModifierEnseignantViewModel` : une `DomainException` ou une erreur de la base locale n'étaient pas interceptées (elles remontaient à l'application) ; désormais message écrit pour l'utilisateur ou message générique sans détail technique. **Défaut supplémentaire corrigé** : si la liste des matières n'avait pas pu être lue (ou pas encore, pendant le chargement), l'enregistrement envoyait une liste vide et **effaçait toutes les matières de l'enseignant** ; sans liste lue, rien n'est envoyé (les matières restent inchangées) et l'utilisateur est prévenu.
+
+**Vue d'ensemble (lot 2C)** : identité et contact réels (code, statut contractuel, sexe, téléphone et email copiables, qualification, spécialité, « Non renseigné » quand vide) ; matières enseignées ; classes de l'année en cours (classe, matière, titulaire, salle, effectif de l'année, heures par semaine) et **charge horaire** ; emploi du temps du jour réel ; alertes calculées ; historique réel (années avec leurs classes, création du dossier) ; carte « Statut du dossier ».
+
+**Documents (lot 2D)** : une carte par type (Diplôme, Contrat de travail, plus tout type inconnu déjà déposé) avec « Fourni le … / Manquant » ; formats **PDF, JPG, PNG** (filtre du sélecteur) ; **extension et taille contrôlées avant de lire le fichier**, lecture bornée à 10 Mo, **signature du fichier vérifiée** (un exécutable renommé en PDF est refusé) et type de contenu envoyé **déduit de la signature**, nom nettoyé (dossier, caractères de contrôle, 255 caractères) ; remplacement **confirmé** (l'ancien document est détruit) ; indicateur d'envoi ; **état hors ligne explicite** (« Ce poste n'est pas connecté au serveur… », « Les documents de X sont conservés sur le serveur et ne peuvent pas être lus pour l'instant ») et jamais « Aucun document » pour une panne ; chaque code du serveur (401, 403, 404, 413, 5xx) a son message ; les gestionnaires `async void` du code-behind sont tous protégés (plus de plantage possible sur disque plein, fichier verrouillé ou droit refusé). `ServiceDocumentsEnseignant` transmet désormais le code HTTP dans ses erreurs.
+
+**Tableau de bord (lot 2E)** : réécrit. Titre « **Tableau de bord · {nom}** » avec la pastille « Vue administration » et « Retour à la fiche » (le « Bonjour, {nom} » s'adressait à la mauvaise personne) ; **sélecteur d'année** (année en cours par défaut, sinon la plus récente) qui corrige le mélange des années ; panneaux Emploi du temps, Mes classes et Attention requise qui se chargent, se vident ou échouent indépendamment avec « Réessayer » ; **cartes de chiffres qui suivent l'état de leur panneau** (valeur, « 0 », ou « — » si la lecture a échoué, jamais un faux zéro, et remises à jour après « Réessayer ») ; « Attention requise » n'affiche que ce qui existe (plus de « 0 évaluation(s) ») avec « Tout est à jour » sinon ; repère « en cours » / « prochain » ; pour une année autre que l'année en cours, les créneaux ne sont jamais présentés comme ceux d'aujourd'hui ; horloge unique et injectable ; ouverture d'une classe qui relit la classe complète et dit pourquoi elle ne peut pas s'ouvrir.
+
+**Pleine largeur et responsive** : plafond de 1280 px et centrage supprimés sur la fiche et le tableau. Fiche : deux colonnes, **une colonne sous 760 px**, actions sous l'identité, onglets qui passent à la ligne, boutons des documents sous le texte. Tableau : cartes de chiffres 4, **2 sous 1000 px**, 1 sous 520 px, panneaux empilés sous 760 px. Sections vides ou en erreur : `SectionEtatView` (partagée avec la Fiche Élève) ne prend plus de place quand la section a des données.
+
+**Messages** (tous en français, jamais techniques)
+| Option | Succès | Échec |
+|---|---|---|
+| Modifier | « Le dossier de {nom} a été mis à jour. » | « Impossible de modifier {nom} : {raison écrite pour l'utilisateur} » ou « La modification de {nom} n'a pas abouti. Aucune modification n'a été enregistrée. Réessayez. » ; liste des statuts illisible : « Le formulaire de modification de {nom} n'a pas pu s'ouvrir… » |
+| Archiver | « Le dossier de {nom} a été archivé. Il reste consultable et peut être réactivé à tout moment. » | « L'archivage de {nom} n'a pas abouti. Aucune modification n'a été enregistrée. Réessayez. » (dans la modale) |
+| Réactiver | « Le dossier de {nom} est de nouveau actif. » | « La réactivation de {nom} n'a pas abouti… » |
+| Droit manquant | — | « Vous n'avez pas le droit d'archiver / de réactiver / de modifier un enseignant. Demandez à un administrateur de le faire. » |
+| Déposer un document | « Le document « Diplôme » de {nom} a été enregistré. » | format : « Seuls les fichiers PDF, JPG ou PNG sont acceptés. » ; taille : « Le fichier « x » (12 Mo) dépasse la taille maximale autorisée (10 Mo). » ; contenu : « Le contenu de « x » ne correspond pas à un fichier PDF, JPG ou PNG valide… » ; hors ligne : « Ce poste n'est pas connecté au serveur : le document n'a pas été envoyé. Réessayez quand la connexion sera rétablie. » |
+| Télécharger | « Le document « x » a été enregistré sur ce poste. » | « Ce document n'existe plus sur le serveur. » / « Le fichier n'a pas pu être écrit à cet emplacement… » / hors ligne |
+| Copier | « Copié dans le presse-papiers. » | « La copie n'a pas abouti. Sélectionnez le texte à la main : … » |
+| Section | — | « Les classes de {nom} n'ont pas pu être chargées. » + « Réessayer » (idem matières, emploi du temps, alertes, documents) |
+
+### 108.2 Défauts trouvés en cours de route
+1. **Matières effacées à l'enregistrement** si leur liste n'était pas lue (voir 108.1) — corrigé, testé.
+2. **Cartes de chiffres du tableau figées sur « — » après « Réessayer »** : trouvé en écrivant le test ; les cartes écoutent maintenant l'état de leur panneau.
+3. **En-tête du tableau recouvert à 420 px** : le slot « Actions » du `PageHeader` se place à côté du titre et le recouvrait ; l'année et « Retour à la fiche » sont maintenant sous le titre.
+4. **Documents écrasés à 420 px** (« Diplôm », « Fourr ») : boutons déplacés sous le texte en mode compact.
+5. **Cours coupés en plein mot dans la colonne latérale à 900 px** (« Mathém atiques ») : disposition sur deux lignes.
+6. **Détail des cartes de chiffres coupé à 900 px** : deux cartes par ligne sous 1000 px.
+7. Deux échecs de mes propres tests à la première passe : des jeux de données qui donnaient un identifiant de classe différent à deux affectations censées viser la même classe (défaut du jeu de test, pas du code).
+
+### 108.3 Vérifications
+- **Rendus sans affichage** (fiche, onglets Vue d'ensemble et Documents, et tableau) à **1366, 900 et 420 px**, lus image par image ; les défauts 3 à 6 ci-dessus en viennent ; test temporaire supprimé.
+- **Tests** : neuf nouveaux fichiers de tests (145 méthodes `[Fact]`/`[Theory]` : règles de présentation, validation des fichiers, ViewModel de la fiche, statut et modification, documents, tableau de bord, liste, deux fichiers de services sur SQLite réelle), quatre cas ajoutés à `ModifierEnseignantViewModelTests` (erreur de domaine, erreur technique, matières illisibles, liste vidée) et `EnregistrementServicesTests` mis à jour (37 paires) ; suite Client complète : **1 917 réussis sur 1 919, 1 ignoré, 1 échec** (durée 14 min 48 s). L'unique échec est `GalerieTokensTests.LaGalerieMontreChaqueDimensionDeDimensionsAxaml` (la liste des dimensions de la galerie attend `StatCardW` à la position 43 et y trouve `SwitchH` : défaut **préexistant**, documenté au §70, sans rapport avec la fiche enseignant). Le test ignoré est `UtilitairesTests.ReduitLesTransitionsSiLeSystemeLeDemande`, ignoré depuis le tout premier commit (voir §14). Les tests de service tournent sur une **base SQLite réelle** (lecture par enseignant, isolation entre enseignants, entre établissements et entre années, effectif par année, fenêtre des absences selon le délai de l'établissement, droits, audit sans valeurs, matières).
+- Anciens tests remplacés : `EnseignantsFicheViewModelTests`, `…BasculerActifTests`, `…ModifierTests`, `…DeposerDocumentTests` et `TableauDeBordEnseignantViewModelTests` (ils décrivaient l'ancien comportement : repli « Zeinabou Moussa », données figées, dix constructeurs à huit services) ; leurs cas utiles sont repris dans les nouveaux fichiers.
+
+### 108.4 Ce qui n'a PAS été vérifié
+L'application n'a pas été lancée et la base réelle n'a pas été lue. Les gestionnaires du code-behind qui ouvrent le sélecteur de fichiers et le presse-papiers (`SurClicDeposer`, `SurClicTelecharger`, `SurCopieDemandee`) **ne sont pas exercés par les tests** (ils dépendent de la plateforme) : seule leur logique (ViewModel, validation) l'est. Le comportement du serveur face aux fichiers (type libre, aucune vérification de signature) n'a pas été modifié ni testé (les tests d'API demandent Docker).
+
+### 108.5 Limites connues, par rapport à la recommandation du §107.5
+- **« Traiter » et « Saisir » n'ouvrent pas la classe ni l'enseignant concernés** : les écrans Présences et Notes n'ont aucun mécanisme de filtre d'entrée. L'élément d'attention nomme à la place les classes concernées. **Statut : en attente de validation, rien implémenté** (Phase 2 : un contexte d'entrée sur ces deux écrans).
+- Le bouton Archiver / Réactiver est dans l'en-tête ; la carte « Statut du dossier » est informative (pas de second bouton, pour ne pas dupliquer l'action).
+- **Documents toujours en ligne seulement** (Phase 3) ; durcissement du serveur (types autorisés, signature, `nosniff`, audit serveur, suppression) : Phase 2.
+
+### 108.6 Ce qui reste (rien d'implémenté)
+- **Phase 2 du §107.6 — Statut : en attente de validation, rien implémenté** : `Adresse`, `DateNaissance` et `DateEmbauche` sur `Enseignant` (migrations serveur et poste, formulaires, API, synchronisation) ; durcissement serveur des documents ; permission de suppression de document ; note de motif d'archivage ; frise des archivages lue dans le journal ; contexte d'entrée de Présences et de Notes.
+- **Phase 3** : documents hors ligne (table locale et synchronisation des fichiers, avec les pièces des élèves) ; lien compte utilisateur ↔ enseignant pour un vrai espace de l'enseignant (chantier de Sidikou, §16).
+
+---
+
+## 109. Audit équipe pluridisciplinaire — Notes & bulletins › Saisie des notes : état réel, verdict sur la proposition, recommandation (2026-10-16)
+
+**Demande** : audit exhaustif (étape 1) puis recommandation (étape 2) pour l'écran « Notes & bulletins », onglet « Saisie des notes » : saisie désordonnée (boutons, textes et champs mélangés), textes trop serrés, boutons mal placés ; proposition initiale : réorganiser la saisie, gérer un historique, pouvoir supprimer ou annuler une note (ou « le cadenas »), **modale de confirmation à l'enregistrement**, notes fondées sur **classe, cours et période (période issue de Paramètres)**. Contraintes : SQLite hors ligne + synchronisation, sécurité, validation de tous les champs, message de succès et d'échec propre à chaque option, jamais de message technique, tous écrans.
+
+**Statut : RECOMMANDATION VALIDÉE par l'utilisateur le 2026-10-16 (« je valide fait ça apres tu commite et push »). Phase 1 IMPLÉMENTÉE (§110). Les Phases 2 et 3 (§109.6) restent en attente de validation, rien implémenté.**
+
+### 109.1 Méthode (vérifiée, pas supposée)
+Code lu en entier : `NotesView.axaml` (421 lignes), `NotesViewModel` (600), `NoteCelluleLigne`, `NoteEleveLigne`, `EvaluationColonneLigne`, `NouvelleEvaluationViewModel`, `ClasseBulletinsApercuViewModel`, `ConfirmationViewModel` (gestion d'erreur), `ServiceNotesLocal`, `ServiceEvaluationsLocal`, `ServiceBulletinsLocal`, `ServiceSynthesesPeriode`, entités `Note`, `Evaluation`, `PeriodeNotation`, `JournalAuditNotes`, `ReglesPeriodeNotation`, les handlers serveur (`EnregistrerNotesLot`, `ModifierNote`, `CreerNote`, `CreerEvaluation`, `ValiderEvaluation`, `GenererSynthesesPeriode`), les contrôleurs `Notes` et `Evaluations`, `NoteConfiguration`, `EntitesSynchronisables`, le branchement des services. Les quatre tests existants de `NotesViewModelTests` ont été lus.
+
+**Rendu sans affichage de l'écran ACTUEL** (douze élèves, quatre évaluations de démonstration en mémoire, test temporaire supprimé) à **1366, 900 et 420 px**, onglets Saisie et Bulletins, lu image par image : les constats marqués « [rendu] » ci-dessous sont **vus**, les autres sont déduits du code.
+
+L'application n'a pas été lancée et la vraie base n'a pas été lue.
+
+Précision de vocabulaire : la demande parle de « l'onglet Identité » et de « réorganiser l'interface Paramètres, en commençant par Compte et sécurité ». Ces deux phrases viennent d'une demande précédente (Identité : §93-§95 ; Compte et sécurité : §102-§103) ; l'équipe les a lues comme « l'onglet Saisie des notes de Notes & bulletins ». Si vous visiez autre chose, dites-le.
+
+### 109.2 Ce qui fonctionne (à conserver)
+Classe → matières filtrées par les affectations réelles ; l'enseignant est résolu depuis l'affectation ; une colonne par évaluation réelle ; moyenne pondérée par coefficient recalculée en direct, **identique à la formule du serveur** (testée : 14,00) ; cellules d'une évaluation validée désactivées ; enregistrement en lot ; tout est local sur SQLite (notes, évaluations, périodes, bulletins en lecture) sauf la génération des bulletins, volontairement serveur ; la période vient bien de Paramètres ; le journal `JournalAuditNotes` existe et se synchronise ; l'unicité (évaluation, élève) est garantie en base.
+
+### 109.3 Audit : ce qui n'est pas dynamique, pas fonctionnel ou pas fiable
+
+**A. Contexte Classe / Matière / Période**
+- A1. **Période : toutes les périodes de toutes les années** sont proposées, sans présélection de la période en cours (le DTO porte `EnCours` et `Cloturee`, l'écran ne les lit jamais) et sans filtrage sur l'année de la classe : on peut noter une classe 2026-2027 dans une période 2025-2026.
+- A2. **La clôture de période n'existe pas** : `Cloturee` n'est positionné par aucun code (aucune méthode de clôture dans `PeriodeNotation`). Aucune période n'est donc jamais verrouillée.
+- A3. Classes : toutes celles du dépôt, sans filtre d'année scolaire. Aucune mémoire du dernier contexte.
+- A4. **Changer Classe, Matière ou Période reconstruit la grille sans prévenir : les saisies non enregistrées sont perdues en silence.** Aucune détection de modification, ni à la navigation hors de l'écran.
+- A5. Chargements concurrents non annulés (`_ = ChargerGrilleAsync()`) : changer de classe en déclenche deux (la matière est remise à vide) ; aucune garde contre un résultat périmé (les fiches Élève et Enseignant en ont une, `SectionFiche`).
+- A6. [rendu] **Sélecteurs sur trois colonnes fixes, sans mode compact** : à 420 px, « Mathématiques » devient « Mathém », « Trimestre 1 » devient « Trimest ».
+
+**B. Tableau de saisie (la plainte principale)**
+- B1. [rendu] **Les notes saisies sont illisibles dans leur propre cellule** : chaque cellule est un champ numérique de 90 px dont les deux flèches ▲▼ prennent l'essentiel de la largeur ; il reste un ou deux caractères pour la valeur (« 14,5 » s'affiche « 1 »). À 1366 comme à 900 px.
+- B2. [rendu] **Quatre contrôles par cellule** (champ, flèche haut, flèche bas, case « Absent ») empilés sur environ 109 px de haut : une ligne d'élève occupe presque une demi-page de 1500 px (huit élèves visibles) ; une classe de 40 impose plus de 4 000 px de défilement. C'est exactement « boutons, textes et champs mélangés ».
+- B3. [rendu] **En-tête de colonne** : nom, coefficient et cadenas collés ; ni date, ni barème (/20, /10), ni type, ni statut. « Moyenne /20 » est coupé en « Moyenne /2 ». Les cadenas sont minuscules et alignés de façon irrégulière d'une colonne à l'autre.
+- B4. **Le cadenas a deux sens** : bouton d'action (« Verrouiller », cadenas gris) et état (cadenas vert « verrouillée ») sont le même pictogramme de cadenas fermé, à peine distinguable à l'écran. Il ne représente pas une suppression : il fige l'évaluation, définitivement (voir D6). D'où la confusion de la demande.
+- B5. **Aucune validation visible** : la valeur est bornée par l'interface (maximum = barème) sans message. Côté serveur, le validateur ne contrôle que `≥ 0` et la colonne `decimal(5,2)` (≤ 999,99) : **150 sur 20 est accepté** par le serveur, et par la voie locale (qui ne contrôle rien).
+- B6. **État contradictoire « Absent » + valeur** : cocher « Absent » efface la valeur, mais saisir ensuite une valeur ne décoche pas « Absent » ; `Absent = vrai` avec `Valeur = 15` s'enregistre, et la moyenne affichée traite alors l'élève comme 0 alors que la cellule montre 15.
+- B7. **Aucune explication des effets** : « Absent » compte 0 (règle que vous avez déjà validée), une cellule vide est exclue de la moyenne. Rien ne le dit. « Retirer une note » = vider la cellule : possible mais introuvable, et non tracé hors ligne.
+- B8. **La moyenne affichée n'est pas celle du bulletin** : elle inclut **toutes** les évaluations (brouillons compris), alors que le serveur ne retient que les évaluations validées ; le commentaire du code affirme le contraire. Affichage à une décimale, serveur à deux.
+- B9. **Résumé du bas** : « Moyenne affichée », « Note la plus haute », « Note la plus basse » sont la moyenne, le maximum et le minimum des **moyennes d'élèves**, pas des notes ; « / 20 » est écrit en dur ; trois libellés sur une ligne sans retour à la ligne.
+- B10. [rendu] **Largeur** : à 900 px la colonne « Moyenne » est **hors écran** (coupée en « Mo ») ; à 420 px les cellules sont **presque entièrement hors écran** (seul le bord de la première colonne apparaît), seuls les noms sont lisibles, sans indice qu'il faut défiler vers la droite. Colonne « Élève » et en-tête **non figés** : le défilement horizontal fait disparaître les noms, le défilement vertical l'en-tête.
+- B11. Aucune recherche d'élève, aucune progression (« 18/28 saisies »), aucun état vide (une classe sans évaluation montre « Élève » et « Moyenne » et rien d'autre, sans inviter à créer la première évaluation).
+- B12. Actions dispersées : « Ajouter une évaluation » (petit bouton fantôme en haut à droite de la carte), « Verrouiller » (dans l'en-tête de colonne), « Enregistrer les notes » (tout en bas) ; aucune zone d'action unique.
+- B13. Pas de séparation visuelle entre une évaluation verrouillée et une évaluation encore ouverte hormis un grisé ; l'évaluation « Soumise » s'affiche comme modifiable (voir D4).
+- B14. Saisie décimale : incrément 0,5 et format « 0.# » (13,25 s'afficherait 13,3) ; saisie avec la virgule française non vérifiée à l'exécution.
+
+**C. Enregistrement**
+- C1. **Envoie TOUTES les cellules** des évaluations non verrouillées, même vides (le test existant attend 4 cellules pour 2 élèves × 2 évaluations). Effets : une ligne `Note` vide est créée par élève et par évaluation ; `DateModification` est mise à jour sur toutes les notes (donc **tout est re-poussé à la synchronisation**) ; et le serveur écrit une entrée de journal « modification » **pour chaque note existante, même inchangée** (ancienne = nouvelle valeur). Le journal d'audit est noyé.
+- C2. **Le message de statut n'est jamais effacé** : « Notes enregistrées avec succès. » reste affiché après de nouvelles modifications — faux sentiment de sécurité. Texte simple, sans style succès/échec, sans nombre de notes, sans heure.
+- C3. **Échec en voie locale = silence** : les `catch` ne couvrent que `AppelApiEchoueException`, `HttpRequestException` et `TaskCanceledException`. Sur SQLite, les échecs réels (`DomainException` : valeur hors bornes, « Aucun utilisateur connecté » ; erreur de base ; erreur de fichier) ne sont pas attrapés ; `AsyncRelayCommand` les avale (le §81 le documente) et le statut reste figé sur « Enregistrement… », **sans aucun message d'erreur**. Même défaut pour le chargement des référentiels (lancé depuis le constructeur) et de la grille : écran vide, aucun message.
+- C4. Aucune confirmation, aucun récapitulatif, aucune annulation possible.
+- C5. **Aucun contrôle de droit** : ni `GardeDroits` dans `NotesViewModel`, `ServiceNotesLocal`, `ServiceEvaluationsLocal`, `ServiceBulletinsLocal`, ni constante `note.*`, `evaluation.*` ou `bulletin.*` dans `CodesPermission` (seulement `type_evaluation.*`). Le serveur exige `note.creer`, `evaluation.creer`, `evaluation.soumettre`, `evaluation.valider` par HTTP, mais la voie locale — la voie normale — n'exige rien : tout utilisateur connecté peut saisir, créer, verrouiller, générer.
+- C6. **La voie locale n'applique aucune règle métier de la voie serveur** : ni « évaluation validée = notes figées » (refusé par les handlers serveur ; côté local, seul le grisé des cellules protège), ni existence de l'élève ou de l'évaluation, ni barème.
+- C7. À la synchronisation, le handler de poussée fusionne champ par champ et journalise les conflits, mais ne relit aucun statut d'évaluation (constat de lecture, non testé) : une note modifiée hors ligne sur un poste après la validation de l'évaluation sur un autre poste peut être fusionnée.
+
+**D. Évaluations**
+- D1. « Ajouter une évaluation » : seuls type, nom et date sont contrôlés ; barème et coefficient (vide, nul, négatif) passent l'interface et sont refusés plus tard par le Domaine ; la date n'est pas comparée aux dates de la période ; nom de plus de 150 caractères non signalé ; **coefficient par défaut en dur** (dictionnaire de six codes) au lieu du type d'évaluation ; en voie locale, une `DomainException` laisse la modale sans message.
+- D2. **Aucune modification, suppression ou annulation** : `ModifierEvaluationAsync` existe, aucune interface ne l'appelle ; le Domaine n'a ni statut « Annulée » ni suppression. Une évaluation créée par erreur reste pour toujours, et son coefficient fausse la moyenne si elle contient des notes.
+- D3. **« Verrouiller » = Soumettre + Valider d'un coup par la même personne** : le circuit à deux acteurs que le Domaine prévoit (`SoumisPar` / `ValidePar`, permissions `evaluation.soumettre` ≠ `evaluation.valider`) est court-circuité.
+- D4. **Défaut bloquant** : si `Valider` échoue après `Soumettre` (utilisateur qui a `evaluation.soumettre` sans `evaluation.valider` en ligne ; coupure entre les deux appels), l'évaluation reste « Soumise » ; l'écran ne connaît que « Validée = verrouillée », la colonne reste modifiable, et un nouveau clic sur « Verrouiller » rappelle `Soumettre`, refusé (« Seule une évaluation en brouillon peut être soumise »). **L'évaluation est alors bloquée sans issue**, sauf intervention directe en base.
+- D5. Message d'échec du verrouillage générique (« L'action a échoué : … ») ; modale sans récapitulatif (nombre de notes, absents, manquantes).
+- D6. **Aucune voie de correction après validation** : le serveur refuse toute modification de note d'une évaluation validée, aucun « rouvrir » n'existe. Une erreur découverte après le verrouillage est irréparable sans intervention technique, alors que la modale dit seulement « ne pourra plus être modifiée ».
+
+**E. Historique**
+- E1. `JournalAuditNotes` n'est écrit **que par le serveur**, et seulement à la modification d'une note existante (ni création, ni mise à vide) ; **la voie locale n'écrit rien** : les notes saisies hors ligne, qui sont l'usage normal, n'ont jamais d'historique. Le motif est facultatif et jamais demandé ; le lot écrit toujours « Saisie en lot ».
+- E2. **Aucun écran** pour consulter l'historique d'une note ou d'une évaluation.
+- E3. Les événements d'évaluation (créée, soumise, validée, par qui, quand) ne sont pas dans le Journal d'audit du §103 : il ne reste que `SoumisPar` / `ValidePar`, sans date propre. Pas de `ModulesAudit` pour les notes.
+
+**F. Hors ligne, synchronisation, volumes**
+- F1. Saisie, création et verrouillage sont locaux. **La génération des bulletins est serveur** (choix documenté : calcul inter-élèves) mais l'écran ne le dit pas avant le clic ; hors ligne l'échec arrive après coup.
+- F2. **La génération part des données du serveur** : si le poste porte des notes pas encore synchronisées, le bulletin les ignore **sans prévenir**.
+- F3. À chaque changement de sélection, l'écran charge **toutes** les évaluations et **toutes** les notes de l'établissement et filtre en mémoire ; au démarrage, tous les élèves et toutes les inscriptions. Non mesuré, mais le coût croît avec l'école.
+
+**G. Onglet Bulletins (même écran)**
+- G1. [rendu] **La largeur de la page change d'un onglet à l'autre** : environ 920 px sur Saisie, environ 450 px sur Bulletins (contenu centré à sa largeur naturelle) ; titre et onglets sautent de place. Contraire à « occuper tout l'espace ».
+- G2. La période se choisit dans l'autre onglet : l'onglet Bulletins n'a aucun sélecteur ; la dépendance est invisible.
+- G3. « Générer » / « Régénérer » sans confirmation ni contrôle préalable : évaluations non verrouillées ignorées sans avertir ; classe sans évaluation validée → bulletins vides ; la régénération écrase sans prévenir.
+- G4. [rendu] Colonnes mal alignées (l'en-tête « Statut » se trouve au-dessus du bouton « Générer » et non du badge, « Moyenne de classe » n'est pas au-dessus de sa valeur, la colonne d'actions n'a pas d'en-tête) ; badge de statut toujours neutre (aucune couleur selon l'état) ; « Classes entièrement publiées » compte toutes les classes de toutes les années au dénominateur ; icône collée au libellé ; variable morte `classesAvecBulletins`. Pas de « Publier tout ».
+
+**H. Messages et erreurs**
+- H1. Aucun message de succès sur l'ajout d'une évaluation, le verrouillage, la génération (la liste se rafraîchit, c'est tout).
+- H2. Messages d'échec : trois types d'exception seulement ; tout le reste est muet (C3) ou générique (D5).
+- H3. Quatre tests couvrent l'écran (filtrage des matières, moyenne, lot, génération). **Aucun** ne couvre une erreur locale, « absent + valeur », l'enregistrement de cellules vides, l'état vide, la perte de saisie.
+
+### 109.4 Verdict sur la proposition initiale
+1. **Réorganiser la saisie : oui, et plus profondément qu'un réarrangement.** Le défaut n'est pas l'ordre des éléments : le tableau « une colonne par évaluation » force quatre contrôles par cellule dans 110 px (B1, B2, B10). Il faut **saisir une évaluation à la fois**, et garder la grille multi-évaluations comme vue de lecture.
+2. **Historique : oui, indispensable**, mais la brique existe (`JournalAuditNotes`, synchronisée) : il faut l'écrire aussi sur la voie locale et l'exposer, sans nouvelle table.
+3. **Supprimer ou annuler une note : le besoin réel est « ne pas compter cette note ».** Une suppression physique détruit la trace et se synchronise mal. Remplacé par : **« Non noté »** (cellule vidée, exclue de la moyenne, tracée, avec motif si l'évaluation est verrouillée) et, au niveau évaluation, **« Annuler l'évaluation »** (Phase 2). **Le cadenas ne représente pas la suppression** : il reste le symbole du verrouillage, rendu non ambigu (B4).
+4. **Modale de confirmation à l'enregistrement : retenue en partie.** Une modale à chaque enregistrement apprend à cliquer sans lire et n'évite aucune erreur. Retenu : (a) récapitulatif modal au **verrouillage** ; (b) modale « Avant → Après » **uniquement si l'enregistrement modifie des notes déjà enregistrées** ; (c) modale à la **sortie avec modifications non enregistrées** ; (d) pour une première saisie, pas de modale mais un **message de résultat précis** (nombre de notes, heure).
+5. **Notes fondées sur classe, cours (matière) et période, période issue de Paramètres : oui, c'est déjà le modèle de données** (`Evaluation` porte les trois). Ce qui manque : présélection de la période en cours, filtre par année de la classe, respect de la clôture (A1, A2).
+
+### 109.5 Recommandation
+
+**5.1 Maquette (largeur ≥ 1000 px)**
+```
+Notes & bulletins                                   Trimestre 1 · 2026-2027 · En cours
+[ Saisie des notes ]  [ Bulletins ]
++-- Contexte -------------------------------------------------------------------+
+| Classe [6ème A v]   Matière [Mathématiques v]   Période [Trimestre 1 v]       |
+| Halima Issoufou · 28 élèves                                                   |
++-------------------------------------------------------------------------------+
+Évaluations  [Devoir 1 · /20 · coef 1 · Verrouillée] [Interro 2 · /10 · Brouillon] [Composition · coef 2 · Brouillon]  [+ Ajouter]
++-- Interro 2 · 14/10/2026 · sur 10 · coef 1 · Brouillon ---------- [ ... ] ------+
+| 24/28 saisies · 2 absents · 2 manquantes            [ Rechercher un élève ]   |
+| Élève                       Note /10     Statut                               |
+| (AD) Abdou Diallo  NE-0412  [ 7,5 ]      Noté                                 |
+| (AH) Aïssa Hamidou          [  —  ]      Non noté                       Retirer|
+| (BK) Boubacar Kané          [  —  ]      Absent (compte 0)                    |
++-------------------------------------------------------------------------------+
+Moyenne de la classe 12,4 · Meilleure moyenne 17,5 · Plus faible 4,0 · Réussite 61 % (>= 10)
+-------------------------------------------------------------------------------------
+3 modifications non enregistrées                       [ Enregistrer ]  [ Verrouiller… ]
+```
+Le menu « … » de la carte contient : Modifier l'évaluation, Historique ; Phase 2 : Annuler l'évaluation, Importer / Exporter, Imprimer la feuille de notes.
+
+**5.2 Barre de contexte.** Trois sélecteurs avec **présélection** : période en cours (`EstEnCoursLe`), année de la classe ; la liste des périodes se limite à l'année de la classe choisie ; une période clôturée est signalée (« Clôturée » : lecture seule, Phase 2). Dernier contexte conservé pendant la session. En dessous de 760 px les trois sélecteurs s'empilent.
+
+**5.3 Choix de l'évaluation.** Puces horizontales (défilantes) : nom, barème, coefficient, **état en mots** (« Brouillon », « À valider », « Verrouillée ») et icône distincte pour chaque état. Une évaluation sélectionnée à la fois. Création : la modale actuelle, corrigée (contrôle de tous les champs, date comprise dans la période, coefficient par défaut venant du type).
+
+**5.4 Saisie d'une évaluation.** Une ligne par élève : identité, **un seul champ de note large**, statut en clair. Pas de flèches ▲▼ (la note se tape) ; Entrée passe à l'élève suivant, Tab/Maj+Tab aussi. **Validation à la frappe** (« La note doit être comprise entre 0 et 10 »), contour en erreur, bouton Enregistrer désactivé tant qu'une cellule est invalide. Statut par petit menu de la ligne : **Noté**, **Absent** (compte 0, dit explicitement), **Non noté** (exclu de la moyenne). « Absent » et valeur deviennent **exclusifs dans les deux sens** (B6). Compteurs de progression, recherche d'élève, en-tête et progression épinglés. Ligne d'environ 44 px (au lieu de 109) : une classe de 40 tient en deux écrans.
+
+**5.5 Vue d'ensemble de la matière (lecture seule).** Le tableau multi-évaluations actuel devient une vue de lecture : première colonne figée, en-tête épinglé, **moyenne provisoire** (toutes les évaluations) distinguée de la **moyenne officielle** (évaluations verrouillées seulement, celle du bulletin) ; le nombre d'évaluations retenues est affiché. Résumé réécrit : moyenne de la classe, meilleure et plus faible **moyenne**, taux de réussite.
+
+**5.6 Barre d'actions unique et épinglée (bas de l'écran).** À gauche l'état (« 3 modifications non enregistrées » / « Enregistré à 10:42 »), à droite « Enregistrer » (primaire) et « Verrouiller… » (secondaire), **séparés**. Le statut n'est effacé qu'au prochain enregistrement réussi et se périme à la première nouvelle modification (C2).
+
+**5.7 Enregistrement fiable.** N'envoie **que les cellules modifiées** (comparaison avec l'état chargé) ; une seule transaction (tout ou rien) ; le journal n'écrit une ligne que si la valeur ou le statut change réellement ; ne crée plus de lignes vides. Garde contre le changement de contexte et la sortie avec modifications (modale « Enregistrer / Abandonner / Rester ») ; annulation des chargements périmés.
+
+**5.8 Workflow d'évaluation et verrouillage.** États visibles : **Brouillon**, **À valider** (Soumise), **Verrouillée** (Validée). « Verrouiller » reste le raccourci « soumettre + valider » **pour la personne qui détient les deux droits**, mais devient **repris à l'endroit où il s'est arrêté** (si l'évaluation est déjà soumise, il ne rappelle que « valider » : fin du blocage D4). Une personne qui n'a que `evaluation.soumettre` voit « Soumettre pour validation » ; celle qui a `evaluation.valider` voit « Valider » sur les évaluations « À valider ». **Récapitulatif obligatoire** avant verrouillage : nombre de notes, absents (comptés 0), manquantes (non comptées), moyenne de la classe, et la phrase « Après verrouillage, ces notes comptent dans les moyennes officielles ; une correction demandera une autorisation et un motif. » L'évaluation « À valider » reste modifiable en Phase 1 (il n'existe pas encore de « rouvrir » ; la figer sans issue serait pire).
+
+**5.9 Historique.** La voie locale écrit `JournalAuditNotes` (création, modification, mise à « Non noté », absence) dans la même transaction que la note ; il se synchronise comme aujourd'hui. Panneau « Historique » sur une note ou une évaluation : qui, quand, ancienne → nouvelle valeur, motif. Les événements d'évaluation (créée, soumise, validée) vont au Journal d'audit du §103 (`ModulesAudit.Notes`, libellés dans `LibellesAudit`). **Motif obligatoire** (5 caractères au moins) pour toute modification d'une note déjà enregistrée dans une évaluation verrouillée (Phase 2).
+
+**5.10 Règles partagées et sécurité.** Une classe de règles du Domaine (`ReglesNote`, même approche que `ReglesPeriodeNotation` du §96) appliquée **par le serveur et par la voie locale** : valeur entre 0 et le barème, pas d'« absent » avec valeur, évaluation modifiable. Le validateur serveur ajoute `≤ barème` (le handler charge déjà les évaluations). Constantes `CodesPermission` pour `note.*`, `evaluation.*`, `bulletin.*` (noms à reprendre des contrôleurs) et `GardeDroits` sur chaque action avec message de refus propre ; audit des actions.
+
+**5.11 Hors ligne et synchronisation.** Bandeau explicite : en hors-ligne, « La génération des bulletins demande une connexion ; vos notes sont enregistrées sur ce poste » et bouton désactivé **avec sa raison**. Avant la génération, contrôle : « 7 notes de ce poste ne sont pas encore synchronisées : le bulletin les ignorerait. Synchronisez d'abord » (nombre lu dans l'Outbox). Phase 3 : le serveur refuse, à la poussée, une note d'évaluation déjà validée (le conflit va au journal des conflits).
+
+**5.12 Messages (un succès et un échec propres à chaque option ; aucun texte technique)**
+
+| Option | Succès | Échec / refus |
+|---|---|---|
+| Charger le contexte | — | « Les classes, matières et périodes n'ont pas pu être chargées. [Réessayer] » |
+| Charger une évaluation | — | « Les notes de 6ème A · Mathématiques n'ont pas pu être chargées. Vos autres données ne sont pas touchées. [Réessayer] » |
+| Ajouter une évaluation | « L'évaluation « Interro 2 » a été ajoutée à 6ème A · Mathématiques. » | « L'évaluation n'a pas pu être créée. Aucune donnée n'a été modifiée. Réessayez. » ; champs : « Le coefficient doit être supérieur à 0. », « La date doit être comprise entre le 01/09 et le 15/12. » |
+| Saisir une note | — (marque la cellule modifiée) | Sous la cellule : « La note doit être comprise entre 0 et 10. » |
+| Enregistrer | « 27 notes enregistrées (3 nouvelles, 2 modifiées) à 10:42. » | « L'enregistrement n'a pas abouti. Vos saisies sont conservées à l'écran ; aucune note n'a été modifiée. Réessayez. » ; verrouillée : « L'évaluation « Devoir 1 » est verrouillée : ses notes ne peuvent plus être modifiées. » ; droit : « Vous n'avez pas le droit de saisir des notes. Demandez à un administrateur de le faire. » |
+| Passer à « Non noté » | « La note d'Aïssa Hamidou est retirée ; elle ne compte plus dans la moyenne. » | « La note n'a pas pu être retirée. Réessayez. » |
+| Verrouiller | « « Devoir 1 » est verrouillée. Ses notes comptent désormais dans les moyennes. » | « Le verrouillage de « Devoir 1 » n'a pas abouti. L'évaluation reste modifiable. Réessayez. » |
+| Soumettre / Valider | « « Composition » est soumise à validation. » | « La soumission n'a pas abouti. Réessayez. » ; droit : « Vous n'avez pas le droit de valider une évaluation. » |
+| Historique | — | « L'historique n'a pas pu être chargé. [Réessayer] » |
+| Quitter avec modifications | — | « 12 modifications ne sont pas enregistrées. [Enregistrer] [Abandonner] [Rester] » |
+| Générer les bulletins | « Les bulletins de 6ème A sont générés (28). » | hors ligne : voir 5.11 ; « La génération des bulletins de 6ème A n'a pas abouti. Réessayez. » |
+
+**5.13 Responsive.** ≥ 1000 px : maquette 5.1. 760-1000 px : puces défilantes, résumé sur deux lignes. < 760 px : sélecteurs empilés, **liste de saisie en cartes** (nom au-dessus, champ de note large, statut), barre d'actions épinglée en bas, recherche repliée. Plus de défilement horizontal pour saisir.
+
+**5.14 Onglet Bulletins.** Largeur identique à l'onglet Saisie ; rappel de la période (non modifiable ici, lien « Changer »). Génération avec confirmation de **régénération** (« écrase les bulletins existants de 6ème A »), contrôles préalables (évaluations non verrouillées : « 2 évaluations ne sont pas verrouillées : elles ne compteront pas »), badges colorés par état, dénominateurs limités à l'année.
+
+### 109.6 Phasage proposé
+- **Phase 1 — client + règles de Domaine partagées, sans migration.**
+  - **1A Contexte fiable** : présélection de la période en cours, périodes de l'année de la classe, garde de modifications, annulation des chargements périmés (A1, A3-A5).
+  - **1B Saisie par évaluation** : puces, champ de note large, statuts Noté / Absent / Non noté, validation à la frappe, progression, recherche, état vide, mode cartes (B1-B3, B6, B7, B10-B14, D1).
+  - **1C Enregistrement fiable** : cellules modifiées seulement, transaction unique, messages précis, erreurs locales attrapées (C1-C4, H1, H2).
+  - **1D Règles et droits** : `ReglesNote`, validateur `≤ barème`, `CodesPermission`, `GardeDroits`, audit (B5, C5, C6).
+  - **1E Verrouillage robuste** : états visibles, reprise après échec, récapitulatif, messages ; moyenne provisoire / officielle ; résumé réécrit (B4, B8, B9, D3-D5).
+  - **1F Historique** : journal écrit en voie locale, panneau Historique, audit des événements d'évaluation (E1-E4).
+  - **1G Bulletins** : largeur identique, contrôles préalables, hors ligne, confirmation de régénération, badges (F1, F2, G1-G4).
+- **Phase 2 — Domaine, possible migration.** « Annuler l'évaluation » (nouveau statut ; à vérifier : l'énumération est enregistrée sans contrainte, donc sans doute aucune migration de schéma, mais la configuration partagée impose de le contrôler des deux côtés) ; « Rouvrir » (Soumise → Brouillon) et **correction après validation avec permission et motif** (D6) ; interface de modification d'évaluation ; **clôture de période** (A2 : la colonne existe déjà) ; import/export de la feuille de notes et impression ; coefficient par défaut lu depuis le type d'évaluation.
+- **Phase 3 — synchronisation et périmètre enseignant.** Refus, à la poussée, d'une note d'évaluation validée (avec Sidikou, C7) ; lien compte utilisateur ↔ enseignant pour **restreindre un enseignant à ses affectations** (aujourd'hui tout utilisateur voit toutes les classes) ; chargements ciblés au lieu de « tout charger » (F3) ; publication de bulletins en lot.
+
+### 109.7 Ce que l'équipe a tranché sans vous demander
+- **« Absent » compte 0** : règle que vous avez déjà validée, conservée ; seul changement : elle est dite à l'écran. Une cellule vide reste exclue de la moyenne et s'appelle « Non noté ».
+- **Pas de suppression physique** de note ni d'évaluation en Phase 1 (trace et synchronisation) ; « Non noté » et, plus tard, « Annuler l'évaluation ».
+- **Pas d'enregistrement automatique** : un seul modèle mental, « Enregistrer » explicite, avec garde à la sortie. (Un double mécanisme, auto + explicite, créerait de la confusion.)
+- **Confirmation** : au verrouillage, à la modification de notes déjà enregistrées, à la sortie avec modifications ; pas à chaque enregistrement.
+- **« Verrouiller » garde le raccourci** soumettre + valider pour qui détient les deux droits ; le circuit à deux acteurs est exposé pour les autres.
+- **Vocabulaire** : « Verrouillée » (état), « Verrouiller » (action), « À valider », « Non noté », « moyenne provisoire » / « moyenne officielle ».
+- Une évaluation « À valider » reste modifiable tant que « Rouvrir » n'existe pas.
+
+### 109.8 Ce qui n'a pas été vérifié
+Application non lancée, base réelle non lue. Les rendus utilisent des données de démonstration en mémoire (12 élèves, 4 évaluations). Non vérifiés à l'exécution : navigation au clavier dans les champs actuels, saisie avec la virgule française, effet exact du format « 0.# », comportement réel d'une évaluation « Soumise » dans l'écran (déduit du code), message produit par `ConfirmationViewModel` pour une `DomainException` locale (le code attrape `Exception` et affiche « L'action a échoué : … » via `TraducteurErreurs`, texte exact non testé), atomicité de la génération des bulletins côté serveur, comportement de la synchronisation face à un doublon (évaluation, élève) créé hors ligne sur deux postes (l'index unique le refuse, le traitement du conflit n'a pas été lu), poids réel du chargement complet sur une grosse école. La constatation C7 est une lecture du handler de poussée, non testée.
+
+---
+
+## 110. Implémentation du §109 — Phase 1 : Notes & bulletins réorganisés, saisie par évaluation, enregistrement fiable, droits, verrouillage robuste, historique (2026-10-16)
+
+**Demande** : « je valide fait ça apres tu commite et push » (réponse à la recommandation du §109). Périmètre implémenté : la **Phase 1** (lots 1A à 1G), **sans migration** (aucune table ni colonne ajoutée). Rien de la Phase 2 ni de la Phase 3 n'a été fait.
+
+### 110.1 Ce qui a été fait
+
+**1A — Contexte fiable**
+- La **période en cours** est présélectionnée ; les périodes proposées sont celles de **l'année de la classe** (celles de l'année en cours tant qu'aucune classe n'est choisie) ; choisir une classe d'une autre année remplace les périodes. Les classes de l'année en cours viennent d'abord, les autres portent leur année (« 5ème B · 2025-2026 »). Une seule matière affectée est présélectionnée.
+- Le **dernier contexte** (classe, matière, période, évaluation) est rappelé à la navigation suivante, **pour le même utilisateur seulement** (`ContexteSaisieNotes`, en mémoire : il ne survit pas à un redémarrage).
+- **Plus aucune saisie perdue en silence** : tant que des notes ne sont pas enregistrées, les trois sélecteurs sont verrouillés (avec la raison affichée) ; changer d'évaluation ou ajouter une évaluation ouvre la modale « Enregistrer / Abandonner / Rester » ; quitter l'écran passe par la garde générale `IChangementsNonEnregistres` (que l'écran implémente désormais).
+- **Chargements périmés ignorés** (compteur de génération) ; référentiels et notes illisibles : message propre et « Réessayer », jamais de texte technique.
+
+**1B — Saisie par évaluation** (`NotesView.axaml` réécrit, `NotesViewModel` réécrit)
+- Puces d'évaluation (nom, barème, coefficient, **état en mots** : Brouillon / À valider / Verrouillée). Une ligne par élève : **champ de note large** (la valeur reste lisible), barème écrit à côté, statut en clair (**Noté**, **Absent · compte 0**, **Non noté**), menu « … » (marquer absent, remettre à « non noté », historique de la note).
+- **Validation à la frappe** par la règle du Domaine (message sous la ligne, contour rouge, Enregistrer désactivé) ; virgule française acceptée ; « Absent » et valeur **exclusifs dans les deux sens**.
+- Progression (« 24/28 saisies · 2 absents · 2 manquantes »), recherche d'élève (sans accents ni casse, par nom ou matricule), résumé de l'évaluation (moyenne, meilleure et plus faible **note**, réussite), état vide invitant à créer la première évaluation, **Entrée** passe à l'élève suivant.
+- **Vue d'ensemble de la matière** (lecture seule) : première colonne figée, une colonne par évaluation, **moyenne provisoire** (toutes les évaluations) et **moyenne officielle** (verrouillées seulement, celle du bulletin).
+- Modale « Ajouter une évaluation » : tous les champs contrôlés (nom, barème, coefficient, **date comprise dans la période**), chacun avec son message ; l'évaluation créée est aussitôt sélectionnée.
+- Mise en page : pleine largeur, **barre d'actions épinglée** (état à gauche, « Enregistrer » et « Verrouiller » séparés à droite), mode compact sous 760 px (sélecteurs empilés, lignes en cartes, barre sur deux lignes, cartes de chiffres sur une colonne).
+
+**1C — Enregistrement fiable**
+- N'envoie que les **cellules modifiées**, en **une transaction** (tout ou rien). Une cellule vide ne crée plus de ligne ; une valeur inchangée n'est plus re-datée (donc plus re-poussée à la synchronisation) ni consignée.
+- Message de résultat précis (« 2 notes enregistrées (1 nouvelle, 1 modifiée) à 10:42. »), effacé à la modification suivante ; **modale « Avant → Après » uniquement si des notes déjà enregistrées changent** (dix lignes puis « et N autres »).
+- Toute panne a son message (erreur du Domaine ou de l'Api : son texte écrit pour l'utilisateur ; sinon « L'enregistrement n'a pas abouti. Vos saisies sont conservées à l'écran ; aucune note n'a été modifiée. Réessayez. »). Les erreurs **locales** (base, règles du Domaine) ne sont plus avalées en silence.
+
+**1D — Règles partagées, droits, audit**
+- Domaine : `ReglesNote` (valeur entre 0 et le **barème**, deux décimales, jamais absent + valeur, évaluation verrouillée, action du journal) et `ReglesEvaluation` (nom, barème, coefficient, date dans la période). **Une seule règle** pour l'écran, la voie locale et les handlers serveur. `Note` refuse aussi l'état « absent avec une valeur » (constructeur et `Modifier`).
+- Serveur : `EnregistrerNotesLotHandler` (barème, exclusivité, rien écrit ni journalisé si rien ne change, création journalisée), `CreerNoteHandler`, `ModifierNoteHandler`, `CreerEvaluationHandler` (date dans la période, barème et coefficient bornés).
+- Poste : `CodesPermission` (`note.creer/modifier`, `evaluation.creer/modifier/soumettre/valider`, `synthese_periode.generer`, `bulletin.generer`) et `GardeDroits` dans `ServiceNotesLocal` et `ServiceEvaluationsLocal` ; la voie locale applique désormais « évaluation validée = notes figées », le barème et l'existence de l'évaluation et de l'élève. **La consultation reste ouverte à tout utilisateur connecté ; seules les actions sont gardées.**
+
+**1E — Verrouillage robuste**
+- Le bouton s'adapte aux droits : **Verrouiller…** (soumettre + valider, pour qui détient les deux droits), **Soumettre pour validation…** (le rôle Enseignant livré a `evaluation.soumettre` mais pas `evaluation.valider`), **Valider…** (évaluation « À valider »). Modale avec **récapitulatif** (notes, absents comptés 0, manquantes non comptées, moyenne) et avertissements.
+- **Fin du blocage D4** : `Soumettre` et `Valider` sont **idempotents** sur le poste ; une reprise après un échec à mi-chemin repart où elle s'est arrêtée ; l'écran relit l'état et propose « Valider… » au lieu de rester bloqué.
+- Messages de succès et d'échec propres à chaque action (verrouillée / soumise / validée ; « n'a pas abouti. L'évaluation reste modifiable. Réessayez. »).
+
+**1F — Historique**
+- `ServiceNotesLocal` écrit le **journal des notes dans la même transaction** que la note (première saisie, modification, absence, retrait) — y compris hors ligne, où il n'était jamais écrit. Le serveur écrit aussi la création et ne journalise plus les notes inchangées.
+- Nouveau `IHistoriqueNotesRepository` / `ServiceHistoriqueNotesLocal` et modale « Historique » (de l'évaluation ou d'une note : qui par son nom, quand, ancienne → nouvelle valeur ; jamais un code technique ni un identifiant ; 200 lignes au plus, dit quand c'est tronqué).
+- Création, soumission et validation d'une évaluation sont consignées dans le **Journal d'audit** (§103) : `ModulesAudit.Notes`, actions `soumission` / `validation`, libellés dans `LibellesAudit`.
+
+**1G — Bulletins**
+- Même largeur que la saisie (la largeur ne saute plus d'un onglet à l'autre) ; la **période se choisit aussi dans cet onglet** ; tableau aux colonnes alignées (groupes de tailles partagés) et cartes sous 760 px ; badges **colorés** par état ; totaux limités à l'année de la période.
+- **Contrôles avant de générer** : droit, hors ligne (dit **avant** le clic, bouton désactivé), au moins une évaluation verrouillée (sinon rien à calculer), avertissements (évaluations non verrouillées ; **modifications du poste pas encore synchronisées**, lues dans l'Outbox) et **confirmation de régénération**. Messages d'échec selon la cause (connexion, message de l'Api, générique).
+
+### 110.2 Défauts trouvés en cours de route
+1. **Plantage à l'ouverture de l'écran** : un nom de `SharedSizeGroup` avec un tiret (`bulletins-effectif`) est refusé à l'exécution. Trouvé par le **rendu sans affichage**, pas par la compilation ; corrigé (`bulletinsEffectif`).
+2. **Pannes de base avalées** : un `catch (InvalidOperationException)` prévu pour « une modale est déjà ouverte » englobait aussi l'appel au service ; or les erreurs SQLite sont souvent des `InvalidOperationException`. L'historique et l'aperçu des bulletins échouaient **sans aucun message**. Trouvé par un test ; le `catch` est restreint à l'ouverture de la modale.
+3. Puces d'évaluation **rognées** (le thème de bouton impose une hauteur fixe : seul le nom était visible) ; vide inutile dans la carte de contexte ; champ de recherche centré au lieu d'être aligné ; cartes de chiffres tronquées à 420 px. Trouvés au rendu, corrigés.
+4. Un test existant du serveur (`CreerEvaluationHandlerTests`) créait une période relative à l'heure courante et une évaluation datée **hors** de cette période : la nouvelle règle l'a révélé ; le test a été corrigé (période fixe) et complété.
+5. La date proposée par défaut ne doit pas porter d'heure (une évaluation « à 15 h » basculait au lendemain par la normalisation de fuseau) : la règle compare des jours, et la modale propose toujours une date valide.
+
+### 110.3 Vérifications
+<<RESULTATS_110>>
+
+### 110.4 Ce qui n'a PAS été vérifié
+L'application n'a pas été lancée et la base réelle n'a pas été lue. Les rendus (1366, 900, 420 px) sont **statiques** et utilisent des données de démonstration : ils ne prouvent pas le comportement à l'usage. **Non exercés** : la touche Entrée qui passe à l'élève suivant (code-behind, dépend du focus de la plateforme), l'ouverture réelle des menus « … » (commandes dans une fenêtre flottante), le verrouillage des sélecteurs avec un vrai `ComboBox` (la désactivation est testée sur le ViewModel, pas sur le contrôle), le défilement horizontal de la vue d'ensemble, la saisie avec le clavier d'un poste réel. Le comportement du serveur face à la **règle de date dans la période** n'a pas été éprouvé par un client réel (les tests d'API demandent Docker). L'atomicité de la génération des bulletins côté serveur reste non vérifiée. Le chargement « de toutes les notes de l'établissement » à chaque changement de contexte (F3) est **inchangé** (Phase 3).
+
+### 110.5 Écarts par rapport à la recommandation du §109.5 (assumés)
+- **Changement de classe, de matière ou de période** : au lieu d'une modale (qui aurait obligé à annuler le choix du `ComboBox` après coup, source connue de désynchronisation avec la liaison de données), les sélecteurs sont **désactivés** tant que des notes ne sont pas enregistrées, avec la raison affichée et « Enregistrer » / « Abandonner » dans la barre. La modale « Enregistrer / Abandonner / Rester » sert pour les puces d'évaluation et l'ajout d'évaluation ; quitter l'écran passe par la garde générale.
+- Le menu « … » de l'évaluation ne contient que **« Historique de l'évaluation »** : « Modifier l'évaluation » reste en **Phase 2**, comme l'annonçait le §109.6 (la maquette du §109.5.1 l'y montrait à titre indicatif).
+- La modale de verrouillage **ne promet plus** « une correction demandera une autorisation et un motif » : cette voie de correction n'existe pas encore (Phase 2). Elle dit seulement que les notes ne sont plus modifiables.
+- Le **motif obligatoire** d'une modification après verrouillage n'est pas implémenté (Phase 2, avec « Rouvrir » et la correction).
+- Une évaluation « À valider » reste **modifiable** (comme annoncé au §109.7), faute de « Rouvrir ».
+- Règle serveur nouvelle : `CreerEvaluation` refuse une date hors de la période. Un client de l'Api qui créait des évaluations rétroactives hors période recevra désormais un refus avec les bornes dans le message.
+
+### 110.6 Ce qui reste (rien d'implémenté)
+**Statut : en attente de validation, rien implémenté.**
+- **Phase 2** : « Annuler l'évaluation » (nouveau statut), « Rouvrir » (Soumise → Brouillon) et **correction après validation** avec permission et motif ; interface de **modification** d'une évaluation ; **clôture de période** (la colonne existe, aucun code ne la positionne ni ne la respecte) ; import / export et impression de la feuille de notes ; coefficient par défaut lu depuis le type d'évaluation ; motif obligatoire.
+- **Phase 3** : refus, **à la poussée**, d'une note d'évaluation déjà validée (avec Sidikou, C7 du §109) ; lien compte utilisateur ↔ enseignant pour **restreindre un enseignant à ses affectations** (aujourd'hui tout utilisateur voit toutes les classes) ; chargements ciblés au lieu de « tout charger » ; publication de bulletins en lot ; mémoire du dernier contexte au-delà de la session.
+
+### 110.7 Fichiers
+- **Domaine** : `Regles/ReglesNote.cs` et `Regles/ReglesEvaluation.cs` (nouveaux) ; `Entities/Note.cs` ; `Common/ModulesAudit.cs`, `Common/ActionsAudit.cs`.
+- **Application** : handlers `EnregistrerNotesLot`, `CreerNote`, `ModifierNote`, `CreerEvaluation`.
+- **Poste** : `Services/ServiceNotesLocal`, `ServiceEvaluationsLocal`, `IHistoriqueNotesRepository` et `ServiceHistoriqueNotesLocal` (nouveaux), `CodesPermission`, `EnregistrementServices` ; `ViewModels/JournalAudit/LibellesAudit`.
+- **ViewModels** : `Notes/NotesViewModel` (réécrit), `Notes/CalculsNotes`, `EvaluationPuce`, `NoteSaisieLigne`, `VueEnsembleNotes` (nouveaux), `ClasseBulletinLigne` ; modales `ModificationsNonEnregistrees`, `ConfirmerModificationsNotes`, `VerrouillerEvaluation`, `HistoriqueNotes` (nouvelles) et `NouvelleEvaluation` (validation, résultat = identifiant). Supprimés : `NoteEleveLigne`, `NoteCelluleLigne`, `EvaluationColonneLigne`.
+- **Vues** : `Views/Notes/NotesView.axaml` (+ code-behind : mode compact, Entrée, état de synchronisation) et les quatre vues de modales.
+- **Tests** : voir 110.3.
+
+---

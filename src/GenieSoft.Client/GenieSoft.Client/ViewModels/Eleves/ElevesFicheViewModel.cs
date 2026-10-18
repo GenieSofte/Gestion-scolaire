@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,69 +14,44 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Eleves;
 
-/// <summary>Un tuteur réel de l'élève consulté (carte "Tuteurs et
-/// contacts"), résolu en croisant GET /api/eleves-tuteurs et GET
-/// /api/tuteurs.</summary>
-public sealed record TuteurEleveLigne(
-    string Nom, string Initiales, string? LienParente, bool ContactUrgence, string TelephonePrincipal, string? TelephoneSecondaire);
-
-/// <summary>Un document réel de l'élève consulté (cartes "Documents"),
-/// résolu en croisant GET /api/documents-eleve et GET /api/types-document.
-/// Pas de bouton "Télécharger" associé : DocumentsEleveController ne porte
-/// que des métadonnées (Fourni oui/non + un chemin texte), aucun contenu
-/// binaire réel à servir — contrairement aux documents enseignant.</summary>
-public sealed record DocumentEleveLigne(Guid Id, string Type, bool Fourni)
+/// <summary>Scolarité mise en forme : classe actuelle, année, date d'inscription et parcours.</summary>
+public sealed record ScolariteAffichage(string Classe, string Annee, string DateInscription, IReadOnlyList<ParcoursLigne> Parcours)
 {
-    public string FourniLibelle => Fourni ? "Fourni" : "Non fourni";
+    public bool AUneClasse => Classe != "—";
 }
 
 /// <summary>
-/// Alimente ElevesFicheView : la fiche détail d'un élève (eleves-fiche.html,
-/// 482 lignes). L'identité affichée vient de ContexteFicheEleve.Prochain
-/// quand la navigation arrive d'ElevesListeViewModel ; à défaut, elle
-/// retombe sur une élève de démonstration.
+/// Alimente ElevesFicheView : la Fiche Élève (RAPPORT.md §105 audit, §106 implémentation).
 ///
-/// Retravaillée le 2026-09-21 (refonte Élèves validée), même chantier que
-/// EnseignantsFicheViewModel/ClassesFicheViewModel : "Tuteurs et contacts"
-/// (relations réelles élève-tuteur) et "Documents" (réels, métadonnées
-/// seulement) chargés de façon asynchrone au lieu d'être écrits en dur.
-/// "Modifier" (modale, PAS l'écran "Nouvel élève" en plein écran — demandé
-/// explicitement ainsi), "Générer la carte scolaire/le certificat", "Voir
-/// l'emploi du temps" (résolu via la classe de l'inscription active de
-/// l'élève) et "Désactiver/Réactiver" sont désormais câblés. "Imprimer le
-/// relevé" et les "Aperçu — portail parent/élève" sont retirés : aucune
-/// capacité PDF/impression réelle n'existe dans ce projet (même
-/// raisonnement que le bouton retiré de BulletinView/RecuView), et aucun
-/// portail self-service parent/élève n'existe côté Avalonia (chantier
-/// séparé, hors périmètre).
+/// Refonte du 2026-10-15 — ce qui était FICTIF est désormais lu en base, PAR ÉLÈVE : notes et moyenne (bulletin de la période), assiduité et absences, historique de scolarité, alertes, pièces
+/// à fournir. Les valeurs écrites en dur (neuf notes identiques pour tous, « 98 % de présence », adresse « Quartier Boukoki », régime « Externe », quatre années de scolarité inventées, « Aucune
+/// alerte » permanent) ont disparu. L'adresse est un vrai champ de l'élève ; le régime est abandonné (décision de l'utilisateur).
 ///
-/// Adresse/Régime du panneau "Informations personnelles" et "Historique de
-/// scolarité" restent démonstratifs : Eleve ne porte aucun de ces champs
-/// côté backend. "Situation financière" câblée sur les échéanciers réels
-/// depuis le 2026-09-30 (voir AppliquerSituationFinanciere) — corrige un
-/// bug signalé par l'utilisateur (mêmes chiffres pour tous les élèves).
-/// L'onglet Finances (échéancier + "Voir le reçu") câblé le même jour, même
-/// raison (voir ConstruireVersements) — le lien "Voir le reçu" restait
-/// affiché même sans aucun paiement réel. L'onglet Notes reste hors
-/// périmètre de ce chantier.
+/// Principes : chaque section se charge, se vide ou échoue INDÉPENDAMMENT (<see cref="SectionFiche{T}"/>) — jamais de « Aucun tuteur » pour une panne ; aucun message technique (seuls des messages
+/// écrits pour l'utilisateur) ; un message de succès pour chaque action ; l'identité est RELUE en base à l'ouverture et après chaque changement (la fiche restait figée sur l'ancienne identité
+/// après « Modifier », et une seconde modification pouvait écraser la première) ; la CONSULTATION est ouverte à tout utilisateur connecté, seules les ACTIONS sont gardées par leur permission
+/// (décision de l'utilisateur, 2026-10-15) ; en dessous d'une largeur, la mise en page se compacte (<see cref="EstCompact"/>, posé par le code-behind).
 /// </summary>
 public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNavigation
 {
-    private readonly IEleveRepository _serviceEleves;
-    private readonly IStatutEleveRepository _serviceStatutsEleves;
-    private readonly IInscriptionRepository _serviceInscriptions;
-    private readonly IClasseRepository _serviceClasses;
-    private readonly ITuteurRepository _serviceTuteurs;
-    private readonly IEleveTuteurRepository _serviceElevesTuteurs;
-    private readonly IDocumentEleveRepository _serviceDocuments;
-    private readonly ITypeDocumentRepository _serviceTypesDocument;
-    private readonly IEcheancierRepository _serviceEcheanciers;
-    private readonly IPaiementRepository _servicePaiements;
-    private readonly EleveLigne? _eleve;
+    private readonly IServiceFicheEleve _fiche;
+    private readonly IEleveRepository _eleves;
+    private readonly IServicePhotoEleve _photos;
+    private readonly ITuteurRepository _tuteursRepository;
+    private readonly IEleveTuteurRepository _liensTuteurs;
+    private readonly IPresenceRepository _presencesRepository;
+    private readonly ChangementStatutEleve _changementStatut;
+    private readonly Func<DateTime> _aujourdHui;
 
-    /// <summary>Classe résolue via l'inscription la plus récente de l'élève
-    /// — alimente <see cref="ClasseAffichee"/> et <see cref="VoirEmploiDuTempsCommand"/>.</summary>
+    private EleveLigne? _eleve;
     private Guid? _classeId;
+
+    // Données brutes gardées pour calculer les alertes sans relire la base. Remises à null AVANT chaque relecture : une lecture en échec ne laisse jamais d'anciennes données alimenter une alerte.
+    private FinancesEleve? _financesBrutes;
+    private IReadOnlyList<DocumentFiche>? _documentsBruts;
+    private IReadOnlyList<TuteurFiche>? _tuteursBruts;
+
+    // ---------- Identité ----------
 
     [ObservableProperty]
     public partial string NomAffiche { get; set; }
@@ -85,13 +59,15 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     [ObservableProperty]
     public partial string InitialesAffichees { get; set; }
 
-    public string MatriculeAffiche { get; }
+    [ObservableProperty]
+    public partial string MatriculeAffiche { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatutAffiche))]
     public partial bool ActifAffiche { get; set; }
 
-    public string StatutAffiche => ActifAffiche ? "Actif" : "Inactif";
+    /// <summary>Le VRAI statut du dossier (« Actif », « Transféré »…) dès qu'il est lu ; « Actif » / « Inactif » avant.</summary>
+    public string StatutAffiche => Statut.Donnees?.Libelle ?? (ActifAffiche ? "Actif" : "Inactif");
 
     [ObservableProperty]
     public partial string DateNaissanceAffichee { get; set; }
@@ -99,190 +75,274 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
     [ObservableProperty]
     public partial string SexeAffiche { get; set; }
 
-    /// <summary>Fil d'Ariane (eleves-fiche.html:78-82).</summary>
-    public IReadOnlyList<BreadcrumbItem> FilAriane { get; }
+    [ObservableProperty]
+    public partial string LieuNaissanceAffiche { get; set; }
 
     [ObservableProperty]
-    public partial bool EstChargement { get; set; } = true;
+    public partial string EtablissementPrecedentAffiche { get; set; }
 
-    /// <summary>Nom de la classe de l'inscription la plus récente de
-    /// l'élève, résolu au chargement — "—" tant qu'aucune inscription n'est
-    /// trouvée (élève jamais inscrit, ou chargement en cours).</summary>
+    [ObservableProperty]
+    public partial string AdresseAffichee { get; set; }
+
+    [ObservableProperty]
+    public partial string? PhotoChemin { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BreadcrumbItem> FilAriane { get; set; }
+
+    /// <summary>Nom de la classe de l'inscription la plus récente, « — » tant qu'aucune n'est trouvée.</summary>
     [ObservableProperty]
     public partial string ClasseAffichee { get; set; } = "—";
 
-    public ObservableCollection<TuteurEleveLigne> Tuteurs { get; } = [];
+    // ---------- État global ----------
 
-    public ObservableCollection<DocumentEleveLigne> Documents { get; } = [];
+    /// <summary>Vrai pendant la lecture initiale de l'identité et des sections de la vue d'ensemble.</summary>
+    [ObservableProperty]
+    public partial bool EstChargement { get; set; } = true;
 
-    // ---------- Situation financière (carte "fiche-side") ----------
-    //
-    // Corrige un vrai bug signalé par l'utilisateur (2026-09-30) : cette
-    // carte restait 100% démonstrative (mêmes chiffres pour tous les
-    // élèves), alors que GET /api/echeanciers (déjà utilisé par
-    // FinancesViewModel) porte les vraies données par élève. Statut
-    // calculé EN DIRECT avec les MÊMES seuils que PaiementLigne.Statut
-    // (ViewModels/Finances/PaiementLigne.cs) — à garder synchronisé si
-    // cette définition change là-bas : À jour tant que rien n'est dû ou
-    // que l'échéance n'est pas dépassée, En retard si un paiement partiel
-    // existe malgré une échéance dépassée, Impayé sinon.
+    /// <summary>Message quand la fiche elle-même ne peut pas s'afficher (aucun élève, dossier introuvable, session fermée, lecture impossible).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AErreurIdentite))]
+    [NotifyPropertyChangedFor(nameof(FicheAffichable))]
+    public partial string? ErreurIdentite { get; set; }
+
+    public bool AErreurIdentite => ErreurIdentite is not null;
+
+    public bool FicheAffichable => ErreurIdentite is null;
 
     [ObservableProperty]
-    public partial bool AucuneSituationFinanciere { get; set; } = true;
+    [NotifyPropertyChangedFor(nameof(EstLarge))]
+    public partial bool EstCompact { get; set; }
+
+    public bool EstLarge => !EstCompact;
+
+    /// <summary>Confirmation de la dernière action réussie (« Le dossier de X a été mis à jour. »), effacée à l'action suivante.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AConfirmation))]
+    public partial string? MessageConfirmation { get; set; }
+
+    /// <summary>Échec de la dernière action, en français, sans détail technique.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AUnEchec))]
+    public partial string? MessageEchec { get; set; }
+
+    public bool AConfirmation => MessageConfirmation is not null;
+
+    public bool AUnEchec => MessageEchec is not null;
 
     [ObservableProperty]
-    public partial string MontantDuAnnuelAffiche { get; set; } = "0";
+    public partial int OngletIndex { get; set; }
 
-    /// <summary>Montant réglé, formaté — alimente le grand chiffre de
-    /// l'en-tête de l'onglet Finances (ElevesFicheView.axaml), qui montre
-    /// le "payé" en avant plutôt que le "dû" comme la carte de la vue
-    /// d'ensemble.</summary>
-    [ObservableProperty]
-    public partial string MontantPayeAnnuelAffiche { get; set; } = "0";
+    // ---------- Droits (les ACTIONS seulement : la consultation est ouverte à tous les rôles) ----------
 
-    [ObservableProperty]
-    public partial double PourcentagePaye { get; set; }
+    public bool PeutModifier { get; } = GardeDroits.Autorise(CodesPermission.EleveModifier);
+    public bool PeutChangerStatut { get; } = GardeDroits.Autorise(CodesPermission.EleveChangerStatut);
+    public bool PeutAjouterTuteur { get; } = GardeDroits.Autorise(CodesPermission.TuteurCreer) && GardeDroits.Autorise(CodesPermission.EleveTuteurCreer);
+    public bool PeutLierTuteur { get; } = GardeDroits.Autorise(CodesPermission.EleveTuteurCreer);
+    public bool PeutEnregistrerPaiement { get; } = GardeDroits.Autorise(CodesPermission.PaiementCreer);
+    public bool PeutAssignerFrais { get; } = GardeDroits.Autorise(CodesPermission.EcheancierCreer);
+    public bool PeutJustifier { get; } = GardeDroits.Autorise(CodesPermission.PresenceJustifier);
 
-    [ObservableProperty]
-    public partial string TexteResumePaiement { get; set; } = string.Empty;
+    // ---------- Sections ----------
 
-    [ObservableProperty]
-    public partial string StatutFinancierLibelle { get; set; } = "À jour";
+    public SectionFiche<IReadOnlyList<TuteurEleveLigne>> Tuteurs { get; }
+    public SectionFiche<ScolariteAffichage> Scolarite { get; }
+    public SectionFiche<FinancesAffichage> Finances { get; }
+    public SectionFiche<PiecesAffichage> Documents { get; }
+    public SectionFiche<StatutAffichage> Statut { get; }
+    public SectionFiche<IReadOnlyList<AlerteFiche>> Alertes { get; }
+    public SectionFiche<NotesAffichage> Notes { get; }
+    public SectionFiche<PresencesAffichage> Presences { get; }
 
-    [ObservableProperty]
-    public partial bool EstFinancesAJour { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool EstFinancesEnRetard { get; set; }
-
-    [ObservableProperty]
-    public partial bool EstFinancesImpaye { get; set; }
-
-    [ObservableProperty]
-    public partial string MontantProchaineEcheanceAffiche { get; set; } = string.Empty;
+    /// <summary>Périodes proposées dans les onglets Notes et Présences (année de l'inscription la plus récente).</summary>
+    public ObservableCollection<PeriodeOption> Periodes { get; } = [];
 
     [ObservableProperty]
-    public partial string TexteProchaineEcheanceSuffixe { get; set; } = string.Empty;
+    public partial PeriodeOption? PeriodeSelectionnee { get; set; }
+
+    /// <summary>Lecture initiale (identité, puis sections de la vue d'ensemble) : les tests l'attendent ; l'écran la lance à la construction.</summary>
+    public Task ChargementInitial { get; }
+
+    /// <summary>Dernier chargement déclenché par un changement d'onglet ou de période (observable par les tests).</summary>
+    public Task ChargementOnglet { get; private set; } = Task.CompletedTask;
 
     public ElevesFicheViewModel()
-        : this(ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
+        : this(ConteneurApplication.Fournisseur.GetRequiredService<IServiceFicheEleve>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEleveRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IStatutEleveRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IClasseRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<ITuteurRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IEleveTuteurRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<IDocumentEleveRepository>(), ConteneurApplication.Fournisseur.GetRequiredService<ITypeDocumentRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IEcheancierRepository>(),
-               ConteneurApplication.Fournisseur.GetRequiredService<IPaiementRepository>())
+               ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<ITuteurRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IEleveTuteurRepository>(),
+               ConteneurApplication.Fournisseur.GetRequiredService<IPresenceRepository>())
     {
     }
 
     public ElevesFicheViewModel(
-        IEleveRepository serviceEleves,
-        IStatutEleveRepository serviceStatutsEleves,
-        IInscriptionRepository serviceInscriptions,
-        IClasseRepository serviceClasses,
-        ITuteurRepository serviceTuteurs,
-        IEleveTuteurRepository serviceElevesTuteurs,
-        IDocumentEleveRepository serviceDocuments,
-        ITypeDocumentRepository serviceTypesDocument,
-        IEcheancierRepository serviceEcheanciers,
-        IPaiementRepository servicePaiements)
+        IServiceFicheEleve fiche, IEleveRepository eleves, IStatutEleveRepository statuts, IServicePhotoEleve photos,
+        ITuteurRepository tuteurs, IEleveTuteurRepository liensTuteurs, IPresenceRepository presences, Func<DateTime>? aujourdHui = null)
     {
-        _serviceEleves = serviceEleves;
-        _serviceStatutsEleves = serviceStatutsEleves;
-        _serviceInscriptions = serviceInscriptions;
-        _serviceClasses = serviceClasses;
-        _serviceTuteurs = serviceTuteurs;
-        _serviceElevesTuteurs = serviceElevesTuteurs;
-        _serviceDocuments = serviceDocuments;
-        _serviceTypesDocument = serviceTypesDocument;
-        _serviceEcheanciers = serviceEcheanciers;
-        _servicePaiements = servicePaiements;
+        _fiche = fiche;
+        _eleves = eleves;
+        _photos = photos;
+        _tuteursRepository = tuteurs;
+        _liensTuteurs = liensTuteurs;
+        _presencesRepository = presences;
+        _changementStatut = new ChangementStatutEleve(eleves, statuts, fiche);
+        _aujourdHui = aujourdHui ?? (() => DateTime.Today);
 
         _eleve = ContexteFicheEleve.Prochain;
         ContexteFicheEleve.Prochain = null;
 
-        NomAffiche = _eleve?.Nom ?? "Aminata Souleymane";
-        InitialesAffichees = _eleve?.Initiales ?? "AS";
-        MatriculeAffiche = _eleve?.Matricule ?? "NE-LSA-2026-0107";
+        NomAffiche = _eleve?.Nom ?? "Élève";
+        InitialesAffichees = _eleve?.Initiales ?? "?";
+        MatriculeAffiche = _eleve?.Matricule ?? "—";
         ActifAffiche = _eleve?.Actif ?? true;
-        DateNaissanceAffichee = _eleve is { DateNaissance.Ticks: > 0 } ? _eleve.DateNaissance.ToString("dd/MM/yyyy") : "—";
-        SexeAffiche = string.IsNullOrWhiteSpace(_eleve?.Sexe) ? "—" : _eleve.Sexe;
+        DateNaissanceAffichee = "—";
+        SexeAffiche = "—";
+        LieuNaissanceAffiche = "—";
+        EtablissementPrecedentAffiche = "—";
+        AdresseAffichee = "—";
+        FilAriane = ConstruireFilAriane();
 
-        FilAriane =
-        [
-            new("Élèves", false),
-            new(NomAffiche, true),
-        ];
+        Tuteurs = new(
+            async ct =>
+            {
+                _tuteursBruts = null;
+                var brut = await _fiche.ObtenirTuteursAsync(IdEleve, ct);
+                _tuteursBruts = brut;
+                return brut.Select(PresentationFicheEleve.Tuteur).ToList();
+            },
+            () => "Aucun tuteur enregistré pour cet élève.",
+            () => $"Les tuteurs de {NomAffiche} n'ont pas pu être chargés.",
+            l => l.Count == 0);
 
-        _ = ChargerAsync();
+        Scolarite = new(
+            async ct =>
+            {
+                var s = await _fiche.ObtenirScolariteAsync(IdEleve, ct);
+                _classeId = s.ClasseId;
+                return new ScolariteAffichage(
+                    s.ClasseNom ?? "—", s.AnneeLibelle ?? "—", s.DateInscription is { } d ? PresentationFicheEleve.DateLongue(d) : "—",
+                    PresentationFicheEleve.Parcours(s.Parcours));
+            },
+            () => "Aucune inscription ni scolarité antérieure enregistrée pour cet élève.",
+            () => $"Le parcours de {NomAffiche} n'a pas pu être chargé.",
+            s => s.Parcours.Count == 0);
+
+        Finances = new(
+            async ct =>
+            {
+                _financesBrutes = null;
+                var brutes = await _fiche.ObtenirFinancesAsync(IdEleve, ct);
+                _financesBrutes = brutes;
+                return PresentationFicheEleve.Finances(brutes, _aujourdHui());
+            },
+            () => "Aucun frais n'est assigné à cet élève.",
+            () => $"La situation financière de {NomAffiche} n'a pas pu être chargée.",
+            f => f.Lignes.Count == 0 && f.Paiements.Count == 0);
+
+        Documents = new(
+            async ct =>
+            {
+                _documentsBruts = null;
+                var brutes = await _fiche.ObtenirDocumentsAsync(IdEleve, ct);
+                _documentsBruts = brutes;
+                return PresentationFicheEleve.Pieces(brutes);
+            },
+            () => "Aucun type de document n'est configuré pour l'établissement.",
+            () => $"Les pièces du dossier de {NomAffiche} n'ont pas pu être chargées.",
+            d => d.Pieces.Count == 0);
+
+        Statut = new(
+            async ct =>
+            {
+                var statut = await _fiche.ObtenirStatutAsync(IdEleve, ct);
+                ActifAffiche = statut.EstActif;
+                var affichage = PresentationFicheEleve.Statut(statut);
+                OnPropertyChanged(nameof(StatutAffiche));
+                return affichage;
+            },
+            () => "Le statut du dossier n'est pas disponible.",
+            () => $"Le statut du dossier de {NomAffiche} n'a pas pu être chargé.");
+
+        Alertes = new(
+            async ct =>
+            {
+                var signaux = await _fiche.ObtenirSignauxAsync(IdEleve, ct);
+                return PresentationFicheEleve.Alertes(_financesBrutes, _documentsBruts, _tuteursBruts, signaux, ActifAffiche, _aujourdHui());
+            },
+            () => "Aucune alerte : tout est en ordre pour cet élève.",
+            () => $"Les alertes de {NomAffiche} n'ont pas pu être calculées.",
+            a => a.Count == 0);
+
+        Notes = new(
+            async ct =>
+            {
+                if (PeriodeSelectionnee is not { } periode)
+                {
+                    return PresentationFicheEleve.Notes(new NotesEleve(null, []));
+                }
+
+                return PresentationFicheEleve.Notes(await _fiche.ObtenirNotesAsync(IdEleve, periode.Id, ct));
+            },
+            () => Periodes.Count == 0
+                ? "Aucune période de notation n'est configurée pour l'année de cet élève."
+                : $"Aucune note enregistrée pour {PeriodeSelectionnee?.Nom ?? "cette période"}.",
+            () => $"Les notes de {NomAffiche} n'ont pas pu être chargées.",
+            n => !n.ABulletin && n.NotesSaisies.Count == 0);
+
+        Presences = new(
+            async ct =>
+            {
+                var periode = PeriodeSelectionnee is { } p ? new PeriodeFiche(p.Id, p.Nom, p.Debut, p.Fin, p.EnCours) : null;
+                return PresentationFicheEleve.Presences(await _fiche.ObtenirPresencesAsync(IdEleve, periode, ct));
+            },
+            () => PeriodeSelectionnee is { } p ? $"Aucune présence enregistrée pour {p.Nom}." : "Aucune présence enregistrée pour cet élève.",
+            () => $"Les présences de {NomAffiche} n'ont pas pu être chargées.",
+            p => !p.AUnTaux && !p.ADesEvenements);
+
+        ChargementInitial = ChargerAsync();
     }
+
+    private Guid IdEleve => _eleve?.Id ?? Guid.Empty;
+
+    private IReadOnlyList<BreadcrumbItem> ConstruireFilAriane() => [new("Élèves", false), new(NomAffiche, true)];
+
+    // ====================================================================================================
+    // Chargement
+    // ====================================================================================================
 
     private async Task ChargerAsync()
     {
         EstChargement = true;
-
-        if (_eleve is null || !SessionUtilisateur.EstConnecte)
-        {
-            EstChargement = false;
-            return;
-        }
+        ErreurIdentite = null;
 
         try
         {
-            var ct = CancellationToken.None;
-            var tacheInscriptions = _serviceInscriptions.ObtenirInscriptionsAsync(ct);
-            var tacheClasses = _serviceClasses.ObtenirClassesAsync(ct);
-            var tacheTuteursLiens = _serviceElevesTuteurs.ObtenirElevesTuteursAsync(ct);
-            var tacheTuteurs = _serviceTuteurs.ObtenirTuteursAsync(ct);
-            var tacheDocuments = _serviceDocuments.ObtenirDocumentsEleveAsync(ct);
-            var tacheTypesDocument = _serviceTypesDocument.ObtenirTypesDocumentAsync(ct);
-            var tacheEcheanciers = _serviceEcheanciers.ObtenirEcheanciersAsync(ct);
-            var tachePaiements = _servicePaiements.ObtenirPaiementsAsync(ct);
-            await Task.WhenAll(tacheInscriptions, tacheClasses, tacheTuteursLiens, tacheTuteurs, tacheDocuments, tacheTypesDocument, tacheEcheanciers, tachePaiements);
-
-            var echeanciersEleve = tacheEcheanciers.Result.Where(e => e.EleveId == _eleve.Id).ToList();
-            AppliquerSituationFinanciere(echeanciersEleve);
-            ConstruireVersements(echeanciersEleve, tachePaiements.Result.Where(p => p.EleveId == _eleve.Id).ToList());
-
-            // Classe résolue via la DERNIÈRE inscription trouvée pour cet
-            // élève (l'Api ne distingue pas explicitement une inscription
-            // "active" — même limite assumée qu'ElevesListeViewModel pour
-            // son filtre par classe).
-            var inscription = tacheInscriptions.Result.LastOrDefault(i => i.EleveId == _eleve.Id);
-            if (inscription is not null)
+            if (_eleve is null)
             {
-                _classeId = inscription.ClasseId;
-                ClasseAffichee = tacheClasses.Result.FirstOrDefault(c => c.Id == inscription.ClasseId)?.Nom ?? "—";
+                ErreurIdentite = "Aucun élève n'est sélectionné. Ouvrez une fiche depuis la liste des élèves.";
+                return;
             }
 
-            var tuteursParId = tacheTuteurs.Result.ToDictionary(t => t.Id);
-            Tuteurs.Clear();
-            foreach (var lien in tacheTuteursLiens.Result.Where(l => l.EleveId == _eleve.Id))
+            if (!SessionUtilisateur.EstConnecte)
             {
-                if (!tuteursParId.TryGetValue(lien.TuteurId, out var tuteur)) continue;
-                Tuteurs.Add(new TuteurEleveLigne(
-                    $"{tuteur.Prenom} {tuteur.Nom}", CalculerInitiales(tuteur.Prenom, tuteur.Nom),
-                    tuteur.LienParente, lien.ContactUrgence, tuteur.TelephonePrincipal, tuteur.TelephoneSecondaire));
+                ErreurIdentite = "Votre session n'est plus ouverte. Reconnectez-vous pour consulter ce dossier.";
+                return;
             }
 
-            var nomsTypesDocument = tacheTypesDocument.Result.ToDictionary(t => t.Id, t => t.Nom);
-            Documents.Clear();
-            foreach (var document in tacheDocuments.Result.Where(d => d.EleveId == _eleve.Id))
+            if (!await RelireIdentiteAsync())
             {
-                Documents.Add(new DocumentEleveLigne(document.Id, nomsTypesDocument.GetValueOrDefault(document.TypeDocumentId, "—"), document.Fourni));
+                return;
             }
-        }
-        catch (AppelApiEchoueException)
-        {
-            // Les listes détaillées restent vides plutôt que de bloquer
-            // l'affichage du reste de la fiche (identité déjà connue via
-            // ContexteFicheEleve) — même tolérance qu'EnseignantsFicheViewModel.
-        }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
-        {
-            // Les listes détaillées restent vides plutôt que de bloquer
-            // l'affichage du reste de la fiche (identité déjà connue via
-            // ContexteFicheEleve) — même tolérance qu'EnseignantsFicheViewModel.
+
+            await ChargerPeriodesAsync();
+
+            // Chaque section attrape ses propres erreurs : aucune n'empêche les autres.
+            await Task.WhenAll(Tuteurs.ChargerAsync(), Scolarite.ChargerAsync(), Finances.ChargerAsync(), Documents.ChargerAsync(), Statut.ChargerAsync());
+            AppliquerClasse();
+            await Alertes.ChargerAsync();
+            await ChargerOngletCourantAsync();
         }
         finally
         {
@@ -290,98 +350,172 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         }
     }
 
-    private static string CalculerInitiales(string prenom, string nom)
+    /// <summary>Relit l'identité en base et remplace <c>_eleve</c> (défaut B7 du §105 : la fiche restait figée). Faux (avec <see cref="ErreurIdentite"/>) si le dossier ne peut pas s'afficher.</summary>
+    private async Task<bool> RelireIdentiteAsync()
     {
-        var premiere = prenom.Length > 0 ? char.ToUpperInvariant(prenom[0]) : '?';
-        var seconde = nom.Length > 0 ? char.ToUpperInvariant(nom[0]) : '?';
-        return $"{premiere}{seconde}";
+        EleveApiDto? dto;
+        try
+        {
+            dto = await _fiche.ObtenirEleveAsync(IdEleve, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            ErreurIdentite = $"Le dossier de {NomAffiche} n'a pas pu être lu. Réessayez dans un instant ; vos données restent en sécurité sur ce poste.";
+            return false;
+        }
+
+        if (dto is null)
+        {
+            ErreurIdentite = "Ce dossier est introuvable. Il a peut-être été supprimé, ou il n'est pas encore arrivé sur ce poste : lancez une synchronisation.";
+            return false;
+        }
+
+        _eleve = new EleveLigne(
+            dto.Id, dto.Prenom, dto.Nom, dto.NumeroMatricule, dto.Actif, dto.DateNaissance ?? default, dto.Sexe,
+            dto.LieuNaissance, dto.EtablissementPrecedent, dto.PhotoNomFichier, dto.Adresse);
+        AppliquerIdentite(_eleve);
+        return true;
     }
 
-    /// <summary>Remplit les propriétés de la carte "Situation financière" à
-    /// partir des échéanciers réels de CET élève (déjà filtrés par
-    /// EleveId par l'appelant). Voir le commentaire de tête de la section
-    /// "Situation financière" pour la définition du statut.</summary>
-    private void AppliquerSituationFinanciere(IReadOnlyList<EcheancierApiDto> echeanciersEleve)
+    private void AppliquerIdentite(EleveLigne e)
     {
-        AucuneSituationFinanciere = echeanciersEleve.Count == 0;
-        if (AucuneSituationFinanciere) return;
+        NomAffiche = e.Nom;
+        InitialesAffichees = e.Initiales;
+        MatriculeAffiche = e.Matricule;
+        ActifAffiche = e.Actif;
+        DateNaissanceAffichee = PresentationFicheEleve.DateNaissanceAvecAge(e.DateNaissance, _aujourdHui());
+        SexeAffiche = string.IsNullOrWhiteSpace(e.Sexe) ? "—" : e.Sexe!;
+        LieuNaissanceAffiche = string.IsNullOrWhiteSpace(e.LieuNaissance) ? "—" : e.LieuNaissance!;
+        EtablissementPrecedentAffiche = string.IsNullOrWhiteSpace(e.EtablissementPrecedent) ? "—" : e.EtablissementPrecedent!;
+        AdresseAffichee = string.IsNullOrWhiteSpace(e.Adresse) ? "—" : e.Adresse!;
+        PhotoChemin = _photos.ResoudreChemin(e.PhotoNomFichier);
+        FilAriane = ConstruireFilAriane();
+    }
 
-        var totalDu = echeanciersEleve.Sum(e => e.MontantTotal - e.MontantReduction);
-        var totalPaye = echeanciersEleve.Sum(e => e.MontantPaye);
-        var solde = Math.Max(0m, totalDu - totalPaye);
-        var nombreSoldes = echeanciersEleve.Count(e => e.Solde <= 0);
-        var echeanceProchaine = echeanciersEleve
-            .Where(e => e.Solde > 0 && e.Echeance.HasValue)
-            .OrderBy(e => e.Echeance)
-            .FirstOrDefault();
-
-        MontantDuAnnuelAffiche = FormaterFcfa(totalDu);
-        MontantPayeAnnuelAffiche = FormaterFcfa(totalPaye);
-        PourcentagePaye = totalDu > 0 ? (double)Math.Clamp(totalPaye / totalDu * 100m, 0m, 100m) : 0d;
-        TexteResumePaiement =
-            $"{FormaterFcfa(totalPaye)} FCFA réglés sur {FormaterFcfa(totalDu)} FCFA · " +
-            $"{nombreSoldes} versement{(nombreSoldes > 1 ? "s" : string.Empty)} sur {echeanciersEleve.Count}";
-
-        var echeanceDepassee = solde > 0 && echeanceProchaine?.Echeance is { } date && date.Date < DateTime.Today;
-        StatutFinancierLibelle = (solde <= 0 || !echeanceDepassee) ? "À jour" : totalPaye > 0 ? "En retard" : "Impayé";
-        EstFinancesAJour = StatutFinancierLibelle == "À jour";
-        EstFinancesEnRetard = StatutFinancierLibelle == "En retard";
-        EstFinancesImpaye = StatutFinancierLibelle == "Impayé";
-
-        if (echeanceProchaine is not null)
+    private async Task ChargerPeriodesAsync()
+    {
+        try
         {
-            MontantProchaineEcheanceAffiche = $"{FormaterFcfa(echeanceProchaine.Solde)} FCFA";
-            TexteProchaineEcheanceSuffixe = echeanceProchaine.Echeance is { } d
-                ? $" — {d.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fr-FR"))}"
-                : string.Empty;
+            var periodes = await _fiche.ObtenirPeriodesAsync(IdEleve, CancellationToken.None);
+            Periodes.Clear();
+            foreach (var p in periodes)
+            {
+                Periodes.Add(new PeriodeOption(p.Id, p.Nom, p.Debut, p.Fin, p.EnCours));
+            }
+
+            var aujourdHui = _aujourdHui().Date;
+            PeriodeSelectionnee = Periodes.FirstOrDefault(p => p.EnCours)
+                ?? Periodes.LastOrDefault(p => p.Debut.Date <= aujourdHui)
+                ?? Periodes.LastOrDefault();
         }
-        else
+        catch (Exception)
         {
-            MontantProchaineEcheanceAffiche = string.Empty;
-            TexteProchaineEcheanceSuffixe = "Aucune échéance en attente.";
+            // Sans périodes, Présences affiche toutes les dates et Notes dit qu'aucune période n'est configurée : la fiche reste utilisable.
+            Periodes.Clear();
+            PeriodeSelectionnee = null;
         }
     }
 
-    /// <summary>Espace normal (U+0020) comme séparateur de milliers, même
-    /// convention que PaiementLigne.FormaterFcfa (ViewModels/Finances).</summary>
-    private static string FormaterFcfa(decimal montant) => montant.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ");
+    partial void OnOngletIndexChanged(int value) => ChargementOnglet = ChargerOngletCourantAsync();
+
+    partial void OnPeriodeSelectionneeChanged(PeriodeOption? value)
+    {
+        Notes.Invalider();
+        Presences.Invalider();
+        ChargementOnglet = ChargerOngletCourantAsync();
+    }
+
+    /// <summary>Notes et Présences ne se lisent qu'à la première ouverture de leur onglet (et après un changement de période).</summary>
+    private async Task ChargerOngletCourantAsync()
+    {
+        if (_eleve is null || ErreurIdentite is not null)
+        {
+            return;
+        }
+
+        switch (OngletIndex)
+        {
+            case OngletsFiche.Notes:
+                await Notes.AssurerChargementAsync();
+                VoirBulletinCommand.NotifyCanExecuteChanged();
+                break;
+            case OngletsFiche.Presences:
+                await Presences.AssurerChargementAsync();
+                break;
+        }
+    }
+
+    // ====================================================================================================
+    // Navigation et petites actions
+    // ====================================================================================================
 
     /// <inheritdoc />
     public event EventHandler<string>? NavigationDemandee;
 
-    /// <summary>Bouton retour (eleves-fiche.html:85) : cible réellement la
-    /// liste des élèves.</summary>
+    /// <summary>Le code-behind y copie le texte dans le presse-papiers (la plateforme n'a rien à faire dans le ViewModel), puis rappelle <see cref="SignalerResultatCopie"/>.</summary>
+    public event EventHandler<string>? CopieDemandee;
+
     [RelayCommand]
     private void Retour() => NavigationDemandee?.Invoke(this, "eleves");
 
-    /// <summary>"Modifier" (bouton d'en-tête) : ouvre la modale "Modifier un
-    /// élève" (voir ModifierEleveViewModel) — PAS une réutilisation
-    /// d'ElevesNouveauView en plein écran, contrairement au prototype.
-    /// Depuis cette revue, les champs affichés sont réappliqués après un
-    /// enregistrement réussi (même patron que BasculerActifAsync) — avant
-    /// ça, la fiche restait figée sur l'identité d'origine malgré une
-    /// modification réussie (limite assumée par la revue du 2026-10-02,
-    /// RAPPORT.md §39.16, qui portait uniquement sur la rigueur de la
-    /// modale elle-même).</summary>
-    [RelayCommand]
-    private async Task ModifierAsync()
+    /// <summary>Clic sur « Élèves » du fil d'Ariane (jusqu'ici aucun abonnement : le lien était mort).</summary>
+    public void SurMaillonFilAriane(BreadcrumbItem maillon)
     {
-        if (_eleve is null) return;
-        var vm = new ModifierEleveViewModel(_eleve, _serviceEleves, ConteneurApplication.Fournisseur.GetRequiredService<IServicePhotoEleve>());
-        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
-
-        if (enregistre == true)
+        if (!maillon.EstCourant)
         {
-            NomAffiche = $"{vm.Prenom} {vm.Nom}";
-            InitialesAffichees = CalculerInitiales(vm.Prenom, vm.Nom);
-            DateNaissanceAffichee = vm.DateNaissance is { } date ? date.Date.ToString("dd/MM/yyyy") : "—";
-            var sexe = vm.SexeIndex switch { 0 => "Féminin", 1 => "Masculin", _ => null };
-            SexeAffiche = string.IsNullOrWhiteSpace(sexe) ? "—" : sexe;
+            NavigationDemandee?.Invoke(this, "eleves");
         }
     }
 
-    /// <summary>"Générer la carte scolaire" (menu "…") : navigue vers la
-    /// carte scolaire réelle de cet élève (voir CarteScolaireViewModel).</summary>
+    [RelayCommand]
+    private void AllerAOnglet(int? index)
+    {
+        if (index is { } i)
+        {
+            OngletIndex = i;
+        }
+    }
+
+    [RelayCommand]
+    private void FermerMessages()
+    {
+        MessageConfirmation = null;
+        MessageEchec = null;
+    }
+
+    [RelayCommand]
+    private void CopierNumero(string? texte)
+    {
+        if (!string.IsNullOrWhiteSpace(texte))
+        {
+            CopieDemandee?.Invoke(this, texte!);
+        }
+    }
+
+    public void SignalerResultatCopie(bool reussi, string numero)
+    {
+        if (reussi)
+        {
+            Confirmer("Numéro copié dans le presse-papiers.");
+        }
+        else
+        {
+            Echouer($"Le numéro n'a pas pu être copié. Sélectionnez-le à la main : {numero}.");
+        }
+    }
+
+    private void Confirmer(string message)
+    {
+        MessageEchec = null;
+        MessageConfirmation = message;
+    }
+
+    private void Echouer(string message)
+    {
+        MessageConfirmation = null;
+        MessageEchec = message;
+    }
+
     [RelayCommand]
     private void VoirCarteScolaire()
     {
@@ -390,8 +524,6 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         NavigationDemandee?.Invoke(this, "eleves-carte-scolaire");
     }
 
-    /// <summary>"Générer le certificat de scolarité" (menu "…") : navigue
-    /// vers le certificat réel de cet élève (voir CertificatViewModel).</summary>
     [RelayCommand]
     private void VoirCertificat()
     {
@@ -400,12 +532,7 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         NavigationDemandee?.Invoke(this, "eleves-certificat");
     }
 
-    /// <summary>"Voir l'emploi du temps" (menu "…") : absent du prototype
-    /// (aucun onglet ni bouton dédié dans eleves-fiche.html) mais demandé
-    /// explicitement — réutilise l'écran "Emploi du temps (classe)" déjà
-    /// réel, filtré sur la classe de l'inscription la plus récente de
-    /// l'élève (voir <see cref="_classeId"/>), un élève n'ayant pas d'emploi
-    /// du temps qui lui soit propre : le sien EST celui de sa classe.</summary>
+    /// <summary>L'emploi du temps d'un élève EST celui de sa classe (classe de l'inscription la plus récente).</summary>
     [RelayCommand(CanExecute = nameof(PeutVoirEmploiDuTemps))]
     private void VoirEmploiDuTemps()
     {
@@ -416,11 +543,6 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
 
     private bool PeutVoirEmploiDuTemps() => _classeId is not null;
 
-    partial void OnClasseAfficheeChanged(string value) => VoirEmploiDuTempsCommand.NotifyCanExecuteChanged();
-
-    /// <summary>"Voir le portail élève" (menu "…") : aperçu ADMIN réel du
-    /// portail élève de cet élève — pas un self-service élève (hors
-    /// périmètre, voir le commentaire de tête de PortailEleveViewModel).</summary>
     [RelayCommand]
     private void VoirPortailEleve()
     {
@@ -429,8 +551,6 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         NavigationDemandee?.Invoke(this, "eleves-portail-eleve");
     }
 
-    /// <summary>"Voir le portail parent" (menu "…") : aperçu ADMIN réel du
-    /// portail parent de cet élève.</summary>
     [RelayCommand]
     private void VoirPortailParent()
     {
@@ -439,146 +559,209 @@ public sealed partial class ElevesFicheViewModel : ViewModelBase, IDemandeNaviga
         NavigationDemandee?.Invoke(this, "eleves-portail-parent");
     }
 
-    /// <summary>"Ajouter" (carte "Tuteurs et contacts") : ouvre la modale
-    /// "Ajouter un tuteur" (voir AjouterTuteurViewModel), qui crée
-    /// réellement un tuteur (POST /api/tuteurs) et l'associe à cet élève
-    /// (POST /api/eleves-tuteurs), puis recharge la liste si enregistrée.</summary>
     [RelayCommand]
-    private async Task AjouterTuteurAsync()
+    private void VoirRecu(Guid? recuId)
     {
-        if (_eleve is null) return;
-        var vm = new AjouterTuteurViewModel(_eleve.Id, _serviceTuteurs, _serviceElevesTuteurs);
-        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
-        if (enregistre == true)
-        {
-            await ChargerAsync();
-        }
+        if (recuId is not { } id) return;
+        ContexteRecu.Prochain = id;
+        NavigationDemandee?.Invoke(this, "recu");
     }
 
-    /// <summary>"Désactiver l'élève" / "Réactiver" (menu "…", rebaptisé
-    /// depuis "Désinscrire l'élève" du prototype pour refléter la vraie
-    /// action derrière : même changement de statut qu'ElevesListeViewModel.
-    /// ArchiverAsync/ReactiverAsync, dupliqué ici — cette fiche est une
-    /// destination de navigation à part entière, même patron
-    /// qu'EnseignantsFicheViewModel.BasculerActifAsync.</summary>
+    [RelayCommand(CanExecute = nameof(PeutVoirBulletin))]
+    private void VoirBulletin()
+    {
+        if (Notes.Donnees?.BulletinId is not { } bulletinId || _eleve is null) return;
+        ContexteBulletin.Prochain = (bulletinId, _eleve.Id);
+        NavigationDemandee?.Invoke(this, "bulletin");
+    }
+
+    private bool PeutVoirBulletin() => Notes.Donnees?.BulletinId is not null;
+
+    // ====================================================================================================
+    // Modifier, statut, tuteurs
+    // ====================================================================================================
+
+    [RelayCommand]
+    private async Task ModifierAsync()
+    {
+        if (_eleve is null) return;
+        if (!PeutModifier)
+        {
+            Echouer(GardeDroits.MessageRefus("modifier un élève"));
+            return;
+        }
+
+        var vm = new ModifierEleveViewModel(_eleve, _eleves, _photos);
+        var enregistre = await ServiceModal.Instance.OuvrirAsync(vm);
+        if (enregistre != true)
+        {
+            return;
+        }
+
+        // Relecture en base : l'identité affichée, le fil d'Ariane, la carte scolaire et les portails suivent la modification.
+        await ApresChangementAsync($"Le dossier de {vm.Prenom} {vm.Nom} a été mis à jour.");
+    }
+
+    /// <summary>« Archiver » / « Réactiver » : un seul vocabulaire, une seule implémentation partagée avec le volet de la liste (<see cref="ChangementStatutEleve"/>).</summary>
     [RelayCommand]
     private async Task BasculerActifAsync()
     {
         if (_eleve is null) return;
-        var nouvelActif = !ActifAffiche;
-        var titre = nouvelActif ? "Réactiver cet élève ?" : "Désactiver cet élève ?";
-        var message = nouvelActif
-            ? $"{NomAffiche} redeviendra actif et apparaîtra de nouveau parmi les élèves actifs."
-            : $"{NomAffiche} sera marqué comme inactif. Il restera consultable et pourra être réactivé plus tard.";
+
+        var resultat = ActifAffiche ? await _changementStatut.ArchiverAsync(_eleve) : await _changementStatut.ReactiverAsync(_eleve);
+        switch (resultat.Issue)
+        {
+            case IssueChangementStatut.Reussi:
+                await ApresChangementAsync(resultat.Message!);
+                break;
+            case IssueChangementStatut.Echec:
+                Echouer(resultat.Message!);
+                break;
+        }
+    }
+
+    /// <summary>La classe se lit même quand le parcours est vide (état « vide » de la section) : seule une lecture en ÉCHEC la laisse à « — ».</summary>
+    private void AppliquerClasse()
+    {
+        ClasseAffichee = Scolarite.Donnees?.Classe ?? "—";
+        VoirEmploiDuTempsCommand.NotifyCanExecuteChanged();
+    }
+
+    private async Task ApresChangementAsync(string messageSucces)
+    {
+        Confirmer(messageSucces);
+        if (await RelireIdentiteAsync())
+        {
+            await Task.WhenAll(Statut.ChargerAsync(), Scolarite.ChargerAsync());
+            AppliquerClasse();
+            await Alertes.ChargerAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task AjouterTuteurAsync()
+    {
+        if (_eleve is null) return;
+        if (!PeutAjouterTuteur)
+        {
+            Echouer(GardeDroits.MessageRefus("ajouter un tuteur"));
+            return;
+        }
+
+        var vm = new AjouterTuteurViewModel(_eleve.Id, _tuteursRepository, _liensTuteurs);
+        if (await ServiceModal.Instance.OuvrirAsync(vm) == true)
+        {
+            await RechargerTuteursEtAlertesAsync($"Le tuteur a été ajouté au dossier de {NomAffiche}.");
+        }
+    }
+
+    /// <summary>« Lier un tuteur existant » : un frère ou une sœur partage le tuteur déjà enregistré au lieu de créer un doublon.</summary>
+    [RelayCommand]
+    private async Task LierTuteurAsync()
+    {
+        if (_eleve is null) return;
+        if (!PeutLierTuteur)
+        {
+            Echouer(GardeDroits.MessageRefus("lier un tuteur à un élève"));
+            return;
+        }
+
+        var vm = new LierTuteurEleveViewModel(_eleve.Id, NomAffiche, _fiche, _liensTuteurs);
+        if (await ServiceModal.Instance.OuvrirAsync(vm) == true)
+        {
+            await RechargerTuteursEtAlertesAsync($"{vm.TuteurLie} est maintenant tuteur de {NomAffiche}.");
+        }
+    }
+
+    private async Task RechargerTuteursEtAlertesAsync(string message)
+    {
+        Confirmer(message);
+        await Tuteurs.ChargerAsync();
+        await Alertes.ChargerAsync();
+    }
+
+    // ====================================================================================================
+    // Finances : modales existantes, élève verrouillé
+    // ====================================================================================================
+
+    [RelayCommand]
+    private async Task EnregistrerPaiementAsync()
+    {
+        if (_eleve is null) return;
+        if (!PeutEnregistrerPaiement)
+        {
+            Echouer(GardeDroits.MessageRefus("enregistrer un paiement"));
+            return;
+        }
+
+        try
+        {
+            var modale = await ModalesFinancesEleve.CreerPaiementAsync(_eleve.Id, _fiche);
+            if (await ServiceModal.Instance.OuvrirAsync(modale) == true)
+            {
+                Confirmer($"Le paiement a été enregistré dans le dossier de {NomAffiche}.");
+                await Finances.ChargerAsync();
+                await Alertes.ChargerAsync();
+            }
+        }
+        catch (Exception)
+        {
+            Echouer($"L'enregistrement d'un paiement n'a pas pu être préparé pour {NomAffiche}. Réessayez.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task AssignerFraisAsync()
+    {
+        if (_eleve is null) return;
+        if (!PeutAssignerFrais)
+        {
+            Echouer(GardeDroits.MessageRefus("assigner un frais"));
+            return;
+        }
+
+        try
+        {
+            var modale = await ModalesFinancesEleve.CreerAssignationAsync(_eleve.Id, _fiche);
+            if (await ServiceModal.Instance.OuvrirAsync(modale) == true)
+            {
+                Confirmer($"Le frais a été assigné à {NomAffiche}.");
+                await Finances.ChargerAsync();
+                await Alertes.ChargerAsync();
+            }
+        }
+        catch (Exception)
+        {
+            Echouer($"L'assignation d'un frais n'a pas pu être préparée pour {NomAffiche}. Réessayez.");
+        }
+    }
+
+    // ====================================================================================================
+    // Présences
+    // ====================================================================================================
+
+    [RelayCommand]
+    private async Task JustifierAbsenceAsync(EvenementPresenceLigne? evenement)
+    {
+        if (evenement is null || !evenement.PeutEtreJustifie) return;
+        if (!PeutJustifier)
+        {
+            Echouer(GardeDroits.MessageRefus("justifier une absence"));
+            return;
+        }
 
         var confirme = await ServiceModal.Instance.ConfirmerAsync(
-            titre, message,
-            async ct =>
-            {
-                // Corrigé le 2026-10-02 (même bug qu'ElevesListeViewModel.
-                // ArchiverAsync/ReactiverAsync) : "INACTIF"/"ACTIF" ne sont
-                // que des codes PRÉFÉRÉS, pas les seuls valides — tout statut
-                // dont CompteCommeActif correspond fait l'affaire.
-                var statuts = await _serviceStatutsEleves.ObtenirStatutsElevesAsync(ct);
-                var code = nouvelActif ? "ACTIF" : "INACTIF";
-                var statut = statuts.FirstOrDefault(s => s.Code == code)
-                    ?? statuts.FirstOrDefault(s => s.CompteCommeActif == nouvelActif);
-                if (statut is null)
-                {
-                    throw new AppelApiEchoueException(
-                        $"Aucun statut {(nouvelActif ? "actif" : "inactif")} n'est configuré pour cet établissement.");
-                }
-
-                await _serviceEleves.ChangerStatutAsync(_eleve.Id, statut.Id, ct);
-            },
-            texteConfirmer: nouvelActif ? "Réactiver" : "Désactiver",
-            destructif: !nouvelActif);
-
-        if (confirme)
+            $"Justifier {(evenement.EstAbsence ? "cette absence" : "ce retard")} ?",
+            $"{(evenement.EstAbsence ? "L'absence" : "Le retard")} du {evenement.Date} de {NomAffiche} sera marqué comme justifié.",
+            ct => _presencesRepository.JustifierAsync(evenement.Id, new JustifierPresenceApiRequest(StatutJustificationApi.Justifiee), ct),
+            texteConfirmer: "Justifier");
+        if (!confirme)
         {
-            ActifAffiche = nouvelActif;
+            return;
         }
-    }
 
-    /// <summary>Les 9 lignes de démonstration du relevé de notes
-    /// (eleves-fiche.html:232-240), dans le même ordre. Aucune donnée
-    /// inventée — hors périmètre du chantier "Documents/Tuteurs/Actions"
-    /// (onglet Notes).</summary>
-    public IReadOnlyList<NoteLigne> Notes { get; } =
-    [
-        new("Mathématiques", "4", "14", "Bon trimestre"),
-        new("Français", "4", "13", "Ensemble satisfaisant"),
-        new("Sciences (SVT)", "2", "15", "Très bon niveau"),
-        new("Physique-Chimie", "3", "12", "Peut mieux faire"),
-        new("Histoire-Géographie", "2", "11", "Manque de régularité"),
-        new("Informatique", "1", "16", "Excellent travail"),
-        new("Anglais", "2", "14", "Bonne participation"),
-        new("Éducation physique et sportive", "1", "15", "Très bon esprit"),
-        new("Éducation islamique", "1", "17", "Excellents résultats"),
-    ];
-
-    /// <summary>L'échéancier de l'onglet Finances (eleves-fiche.html:
-    /// 292-306), une ligne par échéancier réel de l'élève — corrige un bug
-    /// signalé par l'utilisateur (2026-09-30) : "Voir le reçu" restait
-    /// affiché même sans aucun paiement réel, les 3 lignes étant une pure
-    /// démonstration codée en dur. Voir ConstruireVersements.</summary>
-    public ObservableCollection<VersementLigne> Versements { get; } = [];
-
-    /// <summary>Reconstruit <see cref="Versements"/> à partir des
-    /// échéanciers et paiements réels de CET élève (déjà filtrés par
-    /// EleveId par l'appelant), triés par échéance croissante (nulls en
-    /// dernier). Un échéancier soldé (Solde &lt;= 0) affiche la date du
-    /// DERNIER paiement qui lui est associé ("Réglé le ...") et, si ce
-    /// paiement porte un reçu, le lien "Voir le reçu" (RecuId non nul) —
-    /// même source que PaiementLigne.DernierRecuId/FinancesViewModel.
-    /// VoirRecuCommand. Un échéancier non soldé (partiellement payé ou pas
-    /// du tout) affiche le badge "À venir" avec son échéance.</summary>
-    private void ConstruireVersements(IReadOnlyList<EcheancierApiDto> echeanciersEleve, IReadOnlyList<PaiementApiDto> paiementsEleve)
-    {
-        Versements.Clear();
-
-        var echeanciersTries = echeanciersEleve
-            .OrderBy(e => e.Echeance.HasValue ? 0 : 1)
-            .ThenBy(e => e.Echeance)
-            .ToList();
-
-        for (var i = 0; i < echeanciersTries.Count; i++)
-        {
-            var echeancier = echeanciersTries[i];
-            var libelle = $"Versement {i + 1} sur {echeanciersTries.Count}";
-            var montant = echeancier.MontantReduction > 0
-                ? $"{FormaterFcfa(echeancier.MontantTotal - echeancier.MontantReduction)} FCFA (réduction de {FormaterFcfa(echeancier.MontantReduction)} FCFA appliquée)"
-                : $"{FormaterFcfa(echeancier.MontantTotal)} FCFA";
-
-            if (echeancier.Solde <= 0)
-            {
-                var dernierPaiement = paiementsEleve
-                    .Where(p => p.EcheancierId == echeancier.Id)
-                    .OrderByDescending(p => p.DatePaiement)
-                    .FirstOrDefault();
-                var texteStatut = dernierPaiement is not null
-                    ? $"Réglé le {dernierPaiement.DatePaiement.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fr-FR"))}"
-                    : "Réglé";
-                Versements.Add(new VersementLigne(libelle, montant, texteStatut, AVenir: false, Echeance: null, dernierPaiement?.RecuId));
-            }
-            else
-            {
-                var texteEcheance = echeancier.Echeance is { } date
-                    ? $"échéance {date.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fr-FR"))}"
-                    : "échéance non définie";
-                Versements.Add(new VersementLigne(libelle, montant, string.Empty, AVenir: true, texteEcheance, RecuId: null));
-            }
-        }
-    }
-
-    /// <summary>"Voir le reçu" d'une ligne de l'onglet Finances : navigue
-    /// vers le document Reçu du paiement associé — même patron que
-    /// FinancesViewModel.VoirRecuCommand.</summary>
-    [RelayCommand]
-    private void VoirRecu(VersementLigne ligne)
-    {
-        if (ligne.RecuId is not { } recuId) return;
-        ContexteRecu.Prochain = recuId;
-        NavigationDemandee?.Invoke(this, "recu");
+        Confirmer($"{(evenement.EstAbsence ? "L'absence" : "Le retard")} du {evenement.Date} a été justifié.");
+        await Presences.ChargerAsync();
+        await Alertes.ChargerAsync();
     }
 }

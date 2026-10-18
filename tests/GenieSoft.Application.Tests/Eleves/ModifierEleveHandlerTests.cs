@@ -28,10 +28,11 @@ public class ModifierEleveHandlerTests
         await handler.Handle(
             new ModifierEleveCommand(
                 etablissementId, eleve.Id, "Fatima", "Souleymane", new DateTime(2012, 3, 15, 0, 0, 0, DateTimeKind.Utc), "F",
-                "Niamey", "École primaire de Lamordé", "a1b2c3.jpg"),
+                "Niamey", "École primaire de Lamordé", "a1b2c3.jpg", "Quartier Boukoki, Niamey"),
             CancellationToken.None);
 
         Assert.Equal("Souleymane", eleve.Nom);
+        Assert.Equal("Quartier Boukoki, Niamey", eleve.Adresse);
         Assert.Equal("Niamey", eleve.LieuNaissance);
         Assert.Equal("École primaire de Lamordé", eleve.EtablissementPrecedent);
         Assert.Equal("a1b2c3.jpg", eleve.PhotoNomFichier);

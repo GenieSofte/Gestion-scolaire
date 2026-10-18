@@ -88,6 +88,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     private readonly IEleveRepository _serviceEleves;
     private readonly IStatutEleveRepository _serviceStatutsEleves;
     private readonly IInscriptionRepository _serviceInscriptions;
+    private readonly IServiceFicheEleve _serviceFiche;
 
     /// <summary>Classe sur laquelle filtrer, consommée une seule fois au
     /// constructeur depuis <see cref="ContexteFiltreClasseEleves"/> (même
@@ -392,6 +393,81 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     [NotifyCanExecuteChangedFor(nameof(OuvrirFicheCompleteCommand))]
     public partial EleveLigne? LigneConsultee { get; set; }
 
+    /// <summary>Faits clés du volet (classe, âge, tuteur principal, situation financière), lus pour la seule ligne consultée (RAPPORT.md §106). Avant, le volet ne montrait que ce que la ligne du tableau
+    /// montrait déjà : nom, matricule, statut.</summary>
+    public SectionFiche<ApercuVolet> Apercu { get; }
+
+    /// <summary>Dernier chargement du volet (observable par les tests).</summary>
+    public Task ChargementApercu { get; private set; } = Task.CompletedTask;
+
+    partial void OnLigneConsulteeChanged(EleveLigne? value)
+    {
+        if (value is not null)
+        {
+            ChargementApercu = Apercu.ChargerAsync();
+        }
+    }
+
+    private async Task<ApercuVolet> ChargerApercuAsync(CancellationToken ct)
+    {
+        var ligne = LigneConsultee ?? throw new InvalidOperationException("Aucun élève consulté.");
+        var aujourdHui = DateTime.Today;
+
+        // Chaque fait est lu indépendamment : l'absence de l'un (tuteur, finances) ne cache pas les autres.
+        var scolarite = await Tenter(() => _serviceFiche.ObtenirScolariteAsync(ligne.Id, ct));
+        var tuteurs = await Tenter(() => _serviceFiche.ObtenirTuteursAsync(ligne.Id, ct));
+        var finances = await Tenter(() => _serviceFiche.ObtenirFinancesAsync(ligne.Id, ct));
+        if (scolarite is null && tuteurs is null && finances is null)
+        {
+            throw new InvalidOperationException("Aucune information lue.");
+        }
+
+        var tuteur = tuteurs?.FirstOrDefault();
+        var situation = finances is null ? null : PresentationFicheEleve.Finances(finances, aujourdHui);
+        return new ApercuVolet(
+            scolarite is null ? "—" : scolarite.ClasseNom ?? "Aucune inscription",
+            PresentationFicheEleve.Age(ligne.DateNaissance, aujourdHui) is { } age ? $"{age} an{(age > 1 ? "s" : string.Empty)}" : "—",
+            tuteurs is null ? "—" : tuteur is null ? "Aucun tuteur enregistré" : $"{tuteur.Prenom} {tuteur.Nom}",
+            tuteur?.TelephonePrincipal,
+            situation is null ? "—" : finances!.Echeanciers.Count == 0 ? "Aucun frais" : situation.StatutLibelle,
+            situation is { EstAJour: true } && finances!.Echeanciers.Count > 0,
+            situation is { EstEnRetard: true },
+            situation is { EstImpaye: true });
+    }
+
+    private static async Task<T?> Tenter<T>(Func<Task<T>> lecture) where T : class
+    {
+        try
+        {
+            return await lecture();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Confirmation de la dernière action réussie (« Le dossier de X a été archivé… »).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AConfirmation))]
+    public partial string? MessageConfirmation { get; set; }
+
+    /// <summary>Échec de la dernière action sur un élève, en français. Distinct de <see cref="ErreurChargement"/> : un échec d'action ne remplace plus toute la liste.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AUnEchec))]
+    public partial string? MessageEchec { get; set; }
+
+    public bool AConfirmation => MessageConfirmation is not null;
+
+    public bool AUnEchec => MessageEchec is not null;
+
+    /// <summary>Archiver / Réactiver ne sont proposés qu'à qui détient <c>eleve.changer_statut</c> (la consultation, elle, reste ouverte à tous).</summary>
+    public bool PeutChangerStatut { get; } = GardeDroits.Autorise(CodesPermission.EleveChangerStatut);
+
+    private ChangementStatutEleve? _changementStatut;
+
+    private ChangementStatutEleve ChangementStatut => _changementStatut ??= new ChangementStatutEleve(_serviceEleves, _serviceStatutsEleves, _serviceFiche);
+
     /// <summary>Referme le volet de consultation (bouton "X" du volet).</summary>
     [RelayCommand]
     private void FermerConsultation() => LigneConsultee = null;
@@ -590,11 +666,18 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     {
     }
 
-    public ElevesListeViewModel(IEleveRepository serviceEleves, IStatutEleveRepository serviceStatutsEleves, IInscriptionRepository serviceInscriptions)
+    public ElevesListeViewModel(
+        IEleveRepository serviceEleves, IStatutEleveRepository serviceStatutsEleves, IInscriptionRepository serviceInscriptions, IServiceFicheEleve? serviceFiche = null)
     {
         _serviceEleves = serviceEleves;
         _serviceStatutsEleves = serviceStatutsEleves;
         _serviceInscriptions = serviceInscriptions;
+        _serviceFiche = serviceFiche ?? ConteneurApplication.Fournisseur.GetRequiredService<IServiceFicheEleve>();
+
+        Apercu = new SectionFiche<ApercuVolet>(
+            async ct => await ChargerApercuAsync(ct),
+            () => string.Empty,
+            () => "Les informations de cet élève n'ont pas pu être chargées.");
 
         if (ContexteFiltreClasseEleves.Prochain is { } filtre)
         {
@@ -609,7 +692,8 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
         _ = ChargerElevesAsync();
     }
 
-    private async Task ChargerElevesAsync()
+    /// <param name="eleveAConserver">Après un archivage ou une réactivation, le volet de cet élève est rouvert une fois la liste relue (sinon il se refermait).</param>
+    private async Task ChargerElevesAsync(Guid? eleveAConserver = null)
     {
         EstChargement = true;
         ErreurChargement = null;
@@ -654,7 +738,7 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
             {
                 var ligne = new EleveLigne(
                     eleve.Id, eleve.Prenom, eleve.Nom, eleve.NumeroMatricule, eleve.Actif, eleve.DateNaissance ?? default, eleve.Sexe,
-                    eleve.LieuNaissance, eleve.EtablissementPrecedent, eleve.PhotoNomFichier);
+                    eleve.LieuNaissance, eleve.EtablissementPrecedent, eleve.PhotoNomFichier, eleve.Adresse);
                 ligne.PropertyChanged += (_, e) =>
                 {
                     if (e.PropertyName == nameof(EleveLigne.EstSelectionne)) RecalculerSelection();
@@ -676,6 +760,10 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
             MettreAJourTextesCompteur();
             OnPropertyChanged(nameof(ToutSelectionne));
             AppliquerFiltre();
+            if (eleveAConserver is { } id)
+            {
+                LigneConsultee = Lignes.FirstOrDefault(l => l.Id == id);
+            }
         }
     }
 
@@ -747,55 +835,16 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     [RelayCommand]
     private void NaviguerVersNouvelleInscription() => NavigationDemandee?.Invoke(this, "eleves-inscription");
 
-    /// <summary>Archive un élève : demande confirmation (docs/superpowers/specs/
-    /// 2026-09-18-modal-host-avalonia-design.md), puis appelle réellement
-    /// POST /api/eleves/{id}/changer-statut vers un statut qui compte comme
-    /// inactif.
-    ///
-    /// Corrigé le 2026-10-02 (bug réel signalé : "archiver ne fonctionne
-    /// pas") — ce code cherchait EXCLUSIVEMENT un statut dont le Code est
-    /// l'exacte chaîne "INACTIF". Le Domaine avait déjà généralisé ce
-    /// mécanisme (voir <see cref="StatutEleveApiDto.CompteCommeActif"/>,
-    /// Eleve.cs) : n'importe quel statut personnalisé ("Transféré",
-    /// "Abandonné", "Suspendu"…) peut désactiver un élève — mais ce client
-    /// n'avait jamais été mis à jour pour le suivre, et il n'existe par
-    /// ailleurs AUCUNE donnée de référence ni écran qui crée un statut de
-    /// code "INACTIF" par défaut (aucun seed, aucune UI de gestion des
-    /// statuts d'élève n'existe encore). Résultat : sur tout établissement
-    /// dont le statut inactif porte un autre code, l'action échouait
-    /// systématiquement. Cherche maintenant "INACTIF" par préférence (code
-    /// explicite, intention la plus claire), sinon n'importe quel statut
-    /// avec CompteCommeActif=false.</summary>
+    /// <summary>Archive un élève (RAPPORT.md §106) : modale avec MOTIF obligatoire et constats (classe, solde restant dû), droit <c>eleve.changer_statut</c>, entrée d'audit, puis message de
+    /// succès. Même implémentation que la Fiche Élève (<see cref="ChangementStatutEleve"/>). Le rechargement de la liste se fait APRÈS la modale : un échec de relecture ne se fait plus passer
+    /// pour un échec d'archivage.</summary>
     [RelayCommand]
     private async Task ArchiverAsync(EleveLigne ligne)
     {
-        await ServiceModal.Instance.ConfirmerAsync(
-            "Archiver cet élève ?",
-            // Reformulé (revue finale, Fix 6) : la formulation précédente
-            // ("… peut être annulée plus tard depuis sa fiche") promettait un
-            // chemin d'UI concret qui n'existe pas encore — ElevesFicheViewModel
-            // n'a aujourd'hui AUCUNE commande câblée, donc aucun moyen réel
-            // de réactiver un élève depuis cet écran. Le message ci-dessous
-            // ne promet plus qu'un état ("restera consultable") et une
-            // possibilité future ("pourra être réactivé plus tard"), sans
-            // pointer vers un écran précis.
-            $"{ligne.Nom} ({ligne.Matricule}) sera marqué comme inactif. Il restera consultable et pourra être réactivé plus tard.",
-            async ct =>
-            {
-                var statuts = await _serviceStatutsEleves.ObtenirStatutsElevesAsync(ct);
-                var statutInactif = statuts.FirstOrDefault(s => s.Code == "INACTIF")
-                    ?? statuts.FirstOrDefault(s => !s.CompteCommeActif);
-                if (statutInactif is null)
-                {
-                    throw new AppelApiEchoueException(
-                        "Aucun statut inactif n'est configuré pour cet établissement — impossible d'archiver.");
-                }
-
-                await _serviceEleves.ChangerStatutAsync(ligne.Id, statutInactif.Id, ct);
-                await ChargerElevesAsync();
-            },
-            texteConfirmer: "Archiver",
-            destructif: true);
+        MessageConfirmation = null;
+        MessageEchec = null;
+        var resultat = await ChangementStatut.ArchiverAsync(ligne);
+        await AppliquerResultatAsync(resultat, ligne.Id);
     }
 
     /// <summary>Ouvre/ferme le bloc "Élèves archivés récemment" (aucun état
@@ -803,40 +852,43 @@ public partial class ElevesListeViewModel : ViewModelBase, IDemandeNavigation
     [RelayCommand]
     private void BasculerBlocAttention() => BlocAttentionDeplie = !BlocAttentionDeplie;
 
-    /// <summary>Réactive un élève : appelle réellement POST
-    /// /api/eleves/{id}/changer-statut vers le statut de code "ACTIF" — SANS
-    /// confirmation (contrairement à <see cref="ArchiverAsync"/>) : réactiver
-    /// n'est pas destructif (contraintes globales du plan SDD), donc pas de
-    /// ServiceModal.ConfirmerAsync ici.</summary>
+    /// <summary>Réactive un élève : sans confirmation (n'est pas destructif), mais avec un message de succès et un message d'échec PROPRE — l'échec ne passe plus par
+    /// <see cref="ErreurChargement"/>, dont dépend l'affichage du tableau (une réactivation ratée remplaçait toute la liste par « Impossible de charger les élèves »).</summary>
     [RelayCommand]
     private async Task ReactiverAsync(EleveLigne ligne)
     {
+        MessageConfirmation = null;
+        MessageEchec = null;
         ligne.EstEnCoursDeReactivation = true;
         try
         {
-            var statuts = await _serviceStatutsEleves.ObtenirStatutsElevesAsync(CancellationToken.None);
-            var statutActif = statuts.FirstOrDefault(s => s.Code == "ACTIF")
-                ?? statuts.FirstOrDefault(s => s.CompteCommeActif);
-            if (statutActif is null)
-            {
-                ErreurChargement = "Aucun statut actif n'est configuré pour cet établissement — impossible de réactiver.";
-                return;
-            }
-
-            await _serviceEleves.ChangerStatutAsync(ligne.Id, statutActif.Id, CancellationToken.None);
-            await ChargerElevesAsync();
-        }
-        catch (AppelApiEchoueException ex)
-        {
-            ErreurChargement = ex.Message;
-        }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
-        {
-            ErreurChargement = TraducteurErreurs.VersMessageHumain(ex);
+            var resultat = await ChangementStatut.ReactiverAsync(ligne);
+            await AppliquerResultatAsync(resultat, ligne.Id);
         }
         finally
         {
             ligne.EstEnCoursDeReactivation = false;
         }
+    }
+
+    private async Task AppliquerResultatAsync(ResultatChangementStatut resultat, Guid eleveId)
+    {
+        switch (resultat.Issue)
+        {
+            case IssueChangementStatut.Reussi:
+                MessageConfirmation = resultat.Message;
+                await ChargerElevesAsync(eleveId);
+                break;
+            case IssueChangementStatut.Echec:
+                MessageEchec = resultat.Message;
+                break;
+        }
+    }
+
+    [RelayCommand]
+    private void FermerMessages()
+    {
+        MessageConfirmation = null;
+        MessageEchec = null;
     }
 }

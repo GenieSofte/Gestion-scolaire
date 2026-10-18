@@ -48,7 +48,8 @@ public class ModifierEleveViewModelTests
     private static EleveLigne CreerEleveLigne() =>
         new(Guid.NewGuid(), "Fatima", "Souley", "MAT-001", actif: true,
             dateNaissance: new DateTime(2012, 3, 15), sexe: "Féminin",
-            lieuNaissance: "Niamey", etablissementPrecedent: "École X", photoNomFichier: "ancienne-photo.jpg");
+            lieuNaissance: "Niamey", etablissementPrecedent: "École X", photoNomFichier: "ancienne-photo.jpg",
+            adresse: "Quartier Boukoki, Niamey");
 
     [Fact]
     public void Constructeur_prerempli_tous_les_champs_depuis_leleve()
@@ -60,6 +61,7 @@ public class ModifierEleveViewModelTests
         Assert.Equal(0, vm.SexeIndex);
         Assert.Equal("Niamey", vm.LieuNaissance);
         Assert.Equal("École X", vm.EtablissementPrecedent);
+        Assert.Equal("Quartier Boukoki, Niamey", vm.Adresse);
         Assert.Equal("ancienne-photo.jpg", vm.PhotoNomFichier);
         Assert.Equal("/photos/ancienne-photo.jpg", vm.PhotoCheminApercu);
     }
@@ -126,6 +128,46 @@ public class ModifierEleveViewModelTests
         vm.EtablissementPrecedent = new string('A', 151);
 
         Assert.Equal("L'établissement précédent ne doit pas dépasser 150 caractères.", vm.EtablissementPrecedentErreur);
+    }
+
+    /// <summary>RAPPORT.md §106 : l'adresse est facultative, bornée à 250 caractères, signalée en direct.</summary>
+    [Fact]
+    public void Adresse_trop_longue_est_signalee_en_direct_puis_se_dissipe()
+    {
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), new FakeEleveRepository(), new FakeServicePhotoEleve());
+
+        vm.Adresse = new string('A', 251);
+        Assert.Equal("L'adresse ne doit pas dépasser 250 caractères.", vm.AdresseErreur);
+
+        vm.Adresse = new string('A', 250);
+        Assert.Null(vm.AdresseErreur);
+    }
+
+    [Fact]
+    public async Task Adresse_trop_longue_bloque_l_enregistrement()
+    {
+        var eleves = new FakeEleveRepository();
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), eleves, new FakeServicePhotoEleve());
+
+        vm.Adresse = new string('A', 251);
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Empty(eleves.Modifications);
+    }
+
+    [Fact]
+    public async Task Adresse_est_envoyee_nettoyee_et_un_champ_vide_l_efface()
+    {
+        var eleves = new FakeEleveRepository();
+        var vm = new ModifierEleveViewModel(CreerEleveLigne(), eleves, new FakeServicePhotoEleve());
+
+        vm.Adresse = "  Quartier Koira Kano  ";
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+        vm.Adresse = "   ";
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Quartier Koira Kano", eleves.Modifications[0].Requete.Adresse);
+        Assert.Null(eleves.Modifications[1].Requete.Adresse);
     }
 
     /// <summary>RAPPORT.md §39.16 : Lieu de naissance/Établissement

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using GenieSoft.Domain.Regles;
 
 namespace GenieSoft.Client.ViewModels.JournalAudit;
@@ -29,6 +31,8 @@ public static class LibellesAudit
             ["activation_cycle"] = ("Cycle activé", VarianteBadgeAudit.Info),
             ["activation_type_enseignement"] = ("Type d'enseignement activé", VarianteBadgeAudit.Info),
             ["definition_numero_agrement"] = ("Numéro d'agrément défini", VarianteBadgeAudit.Info),
+            ["soumission"] = ("Soumission", VarianteBadgeAudit.Info),
+            ["validation"] = ("Validation", VarianteBadgeAudit.Success),
         };
 
     private static readonly IReadOnlyDictionary<string, string> Modules =
@@ -41,6 +45,9 @@ public static class LibellesAudit
             ["etablissement"] = "Établissement",
             ["academique"] = "Académique",
             ["frais"] = "Frais de scolarité",
+            ["eleve"] = "Élèves",
+            ["enseignant"] = "Enseignants",
+            ["notes"] = "Notes",
         };
 
     private static readonly IReadOnlyDictionary<string, string> Entites =
@@ -64,6 +71,9 @@ public static class LibellesAudit
             ["Paiement"] = "Paiement",
             ["Recu"] = "Reçu",
             ["Depense"] = "Dépense",
+            ["Eleve"] = "Élève",
+            ["Enseignant"] = "Enseignant",
+            ["Evaluation"] = "Évaluation",
         };
 
     private static readonly IReadOnlyDictionary<string, string> Cles =
@@ -84,12 +94,57 @@ public static class LibellesAudit
             ["Utilisateur"] = "Compte",
             ["Role"] = "Rôle",
             ["TarifsRetires"] = "Tarifs retirés",
+            ["MotifAnnulation"] = "Motif d'annulation",
+            ["NomUtilisateur"] = "Compte",
+            ["NomComplet"] = "Nom",
+            ["Fournisseur"] = "Fournisseur",
+            ["NumeroAgrement"] = "Numéro d'agrément",
             ["CompteCommeActif"] = "Compte comme actif",
             ["Seuil"] = "Seuil de passage",
             ["DelaiJustificationJours"] = "Délai de justification (jours)",
             ["CapaciteMaxClasse"] = "Capacité maximale par classe",
             ["BlocageBulletinSiImpaye"] = "Bulletin bloqué si impayé",
+            ["Eleve"] = "Élève",
+            ["Enseignant"] = "Enseignant",
+            ["Matricule"] = "Matricule",
+            ["Statut"] = "Statut",
+            ["Motif"] = "Motif",
+            ["Champs"] = "Champs modifiés",
+            ["Evaluation"] = "Évaluation",
+            ["Bareme"] = "Barème",
+            ["Coefficient"] = "Coefficient",
         };
+
+    private static readonly IReadOnlyDictionary<string, string> Cycles =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Prescolaire"] = "Préscolaire",
+            ["Primaire"] = "Primaire",
+            ["College"] = "Collège",
+            ["Lycee"] = "Lycée",
+        };
+
+    private static readonly IReadOnlyDictionary<string, string> Examens =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["aucun"] = "Aucun",
+            ["Bepc"] = "BEPC",
+            ["Baccalaureat"] = "Baccalauréat",
+            ["Cap"] = "CAP",
+            ["Bep"] = "BEP",
+            ["BacPro"] = "Bac Pro",
+            ["Bts"] = "BTS",
+        };
+
+    /// <summary>Clés qui n'ont de sens que pour le programme : l'action (« Mot de passe réinitialisé ») et l'entité (« Compte utilisateur ») disent déjà tout.</summary>
+    private static readonly HashSet<string> DrapeauxInternes = new(StringComparer.OrdinalIgnoreCase) { "reinitialisation" };
+
+    private const int ProfondeurJsonMax = 6;
+    private const int LongueurValeurMax = 160;
+
+    private static readonly Regex SequenceUnicode = new(@"\\u([0-9a-fA-F]{4})", RegexOptions.Compiled);
+
+    private static readonly Regex FormeIso = new(@"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$", RegexOptions.Compiled);
 
     /// <summary>Libellé et couleur du badge d'une action. Un code inconnu reste lisible et neutre.</summary>
     public static (string Libelle, VarianteBadgeAudit Variante) Action(string? code) =>
@@ -150,21 +205,144 @@ public static class LibellesAudit
         return string.Join(" · ", contexte.Concat(changements));
     }
 
+    /// <summary>Les paires (clé, valeur) lisibles d'une chaîne d'audit. Le journal contient DEUX formats : « Clé=Valeur;Clé=Valeur » (services locaux du poste) et du JSON
+    /// (gestionnaires du serveur : paiements, dépenses, annulations, création de compte, synchronisation), dont les accents sont écrits « é » et qui porte des
+    /// identifiants (GUID) sans aucun sens pour un lecteur. Le JSON est donc décodé, et les identifiants techniques sont écartés (RAPPORT.md §104).</summary>
     private static List<(string Cle, string Valeur)> Analyser(string? valeurs)
     {
-        var resultat = new List<(string, string)>();
-        if (string.IsNullOrWhiteSpace(valeurs))
+        var texte = valeurs is null ? "" : EnleverCaracteresDeControle(valeurs).Trim();
+        if (texte.Length == 0)
         {
-            return resultat;
+            return [];
         }
 
-        foreach (var morceau in valeurs.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        var paires = new List<(string Cle, string Valeur)>();
+        var ressembleAuJson = texte[0] is '{' or '[';
+        if (!(ressembleAuJson && TenterJson(texte, paires)))
+        {
+            paires.Clear();
+            paires.AddRange(DepuisClesValeurs(ressembleAuJson ? EnleverStructureJson(texte) : texte));
+        }
+
+        return paires
+            .Select(p => (p.Cle, Valeur: Epurer(p.Valeur)))
+            .Where(p => !EstTechnique(p.Cle, p.Valeur))
+            .ToList();
+    }
+
+    private static IEnumerable<(string Cle, string Valeur)> DepuisClesValeurs(string texte)
+    {
+        foreach (var morceau in texte.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var egal = morceau.IndexOf('=');
-            resultat.Add(egal <= 0 ? ("", morceau) : (morceau[..egal].Trim(), morceau[(egal + 1)..].Trim()));
+            yield return egal <= 0 ? ("", morceau) : (morceau[..egal].Trim(), morceau[(egal + 1)..].Trim());
+        }
+    }
+
+    private static bool TenterJson(string texte, List<(string Cle, string Valeur)> paires)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(texte, new JsonDocumentOptions { MaxDepth = ProfondeurJsonMax });
+            Aplatir(document.RootElement, "", paires);
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Aplatit un élément JSON en paires : l'objet donne une paire par propriété, un tableau de valeurs simples une seule paire (« a, b »). La valeur est DÉCODÉE
+    /// (« Réunion » → « Réunion »). Un null ne dit rien : il est omis.</summary>
+    private static void Aplatir(JsonElement element, string nom, List<(string Cle, string Valeur)> paires)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (var propriete in element.EnumerateObject())
+                {
+                    Aplatir(propriete.Value, propriete.Name, paires);
+                }
+
+                break;
+            case JsonValueKind.Array:
+                var elements = element.EnumerateArray().ToList();
+                if (elements.All(e => e.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False))
+                {
+                    paires.Add((nom, string.Join(", ", elements.Select(TexteSimple))));
+                }
+                else
+                {
+                    elements.ForEach(e => Aplatir(e, nom, paires));
+                }
+
+                break;
+            case JsonValueKind.Null or JsonValueKind.Undefined:
+                break;
+            default:
+                paires.Add((nom, TexteSimple(element)));
+                break;
+        }
+    }
+
+    private static string TexteSimple(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.String => element.GetString() ?? "",
+        JsonValueKind.True => "True",
+        JsonValueKind.False => "False",
+        JsonValueKind.Number when element.TryGetDecimal(out var nombre) => nombre.ToString("0.##########", CultureInfo.InvariantCulture),
+        _ => element.GetRawText(),
+    };
+
+    /// <summary>Un JSON mal formé (jamais produit par le serveur, mais une base peut contenir n'importe quoi) : on retire l'accolade et les guillemets plutôt que de les montrer.</summary>
+    private static string EnleverStructureJson(string texte) =>
+        texte.Replace("\":", "=", StringComparison.Ordinal).Replace(',', ';').Replace("{", "").Replace("}", "").Replace("[", "").Replace("]", "").Replace("\"", "");
+
+    /// <summary>Ce qu'un lecteur ne doit jamais voir : un identifiant (GUID) et les drapeaux internes que l'action et l'entité disent déjà.</summary>
+    private static bool EstTechnique(string cle, string valeur) =>
+        Guid.TryParse(valeur, out _) || DrapeauxInternes.Contains(cle);
+
+    private static string EnleverCaracteresDeControle(string texte) =>
+        string.Create(texte.Length, texte, static (cible, source) =>
+        {
+            for (var i = 0; i < source.Length; i++)
+            {
+                cible[i] = char.IsControl(source[i]) ? ' ' : source[i];
+            }
+        });
+
+    /// <summary>Rend une valeur affichable : séquences « \uXXXX » restées littérales décodées, caractère de remplacement (U+FFFD) et espaces invisibles retirés, espaces multiples
+    /// réduits, longueur bornée.</summary>
+    private static string Epurer(string valeur)
+    {
+        var decode = SequenceUnicode.Replace(valeur, m => ((char)Convert.ToInt32(m.Groups[1].Value, 16)).ToString());
+        var sortie = new StringBuilder(decode.Length);
+        var espacePrecedent = false;
+        foreach (var c in decode)
+        {
+            if (c is '�' or '​' or '‌' or '‍' or '﻿')
+            {
+                continue;
+            }
+
+            if (char.IsWhiteSpace(c))
+            {
+                if (!espacePrecedent && sortie.Length > 0)
+                {
+                    sortie.Append(' ');
+                }
+
+                espacePrecedent = true;
+                continue;
+            }
+
+            sortie.Append(c);
+            espacePrecedent = false;
         }
 
-        return resultat;
+        var propre = sortie.ToString().TrimEnd();
+        return propre.Length <= LongueurValeurMax ? propre : propre[..(LongueurValeurMax - 1)].TrimEnd() + "…";
     }
 
     private static string Cle(string cle) => cle.Length == 0 ? "Valeur" : Cles.TryGetValue(cle, out var libelle) ? libelle : Humaniser(cle);
@@ -174,6 +352,32 @@ public static class LibellesAudit
         if (cle == "Montant" && decimal.TryParse(valeur, NumberStyles.Number, CultureInfo.InvariantCulture, out var montant))
         {
             return MontantsFcfa.Formater(montant);
+        }
+
+        if (cle == "Seuil" && decimal.TryParse(valeur, NumberStyles.Number, CultureInfo.InvariantCulture, out _))
+        {
+            return valeur.Replace('.', ',');
+        }
+
+        if (cle == "Cycle" && Cycles.TryGetValue(valeur, out var cycle))
+        {
+            return cycle;
+        }
+
+        if (cle == "Examen" && Examens.TryGetValue(valeur, out var examen))
+        {
+            return examen;
+        }
+
+        if (FormeIso.IsMatch(valeur) && DateTime.TryParse(valeur, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date))
+        {
+            // Une date sans heure (minuit) se lit telle quelle ; sinon l'instant UTC du serveur est ramené à l'heure du poste.
+            if (date.TimeOfDay == TimeSpan.Zero)
+            {
+                return date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+            }
+
+            return (date.Kind == DateTimeKind.Utc ? date.ToLocalTime() : date).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
         }
 
         return valeur switch

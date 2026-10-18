@@ -121,6 +121,7 @@
             <controls:Spinner />
             <TextBlock Classes="small" Text="Chargement des matières…" VerticalAlignment="Center" />
           </StackPanel>
+          <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding MessageMatieres}" IsVisible="{Binding AUnMessageMatieres}" />
           <ItemsControl IsVisible="{Binding !EstChargementMatieres}" ItemsSource="{Binding MatieresDisponibles}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>

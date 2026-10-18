@@ -32,8 +32,13 @@ public static class EnregistrementServices
         services.AddSingleton<IDocumentGenereRepository, ServiceDocumentsGeneresLocal>();
         services.AddSingleton<IEcheancierRepository, ServiceEcheanciersLocal>();
         services.AddSingleton<IEleveRepository, ServiceElevesLocal>();
+        services.AddSingleton<IServiceFicheEleve, ServiceFicheEleveLocal>();
         services.AddSingleton<IEleveTuteurRepository, ServiceElevesTuteursLocal>();
         services.AddSingleton<IEnseignantRepository, ServiceEnseignantsLocal>();
+        services.AddSingleton<IServiceFicheEnseignant, ServiceFicheEnseignantLocal>();
+        // Documents d'enseignant : SEUL service resté en ligne (HTTP) — pas de table locale ni de synchronisation des fichiers (Phase 3 du RAPPORT.md §107). Enregistré ici plutôt que
+        // construit à la main par le ViewModel, pour pouvoir être remplacé dans les tests et plus tard par une version hors ligne.
+        services.AddSingleton<IDocumentEnseignantRepository, ServiceDocumentsEnseignant>();
         services.AddSingleton<IEtablissementRepository, ServiceEtablissementLocal>();
         services.AddSingleton<IEtablissementCycleActifRepository, ServiceEtablissementsCyclesActifsLocal>();
         services.AddSingleton<IEtablissementTypeEnseignementRepository, ServiceEtablissementTypesEnseignementLocal>();
@@ -52,6 +57,7 @@ public static class EnregistrementServices
         services.AddSingleton<IModePaiementRepository, ServiceModesPaiementLocal>();
         services.AddSingleton<INiveauClasseRepository, ServiceNiveauxClassesLocal>();
         services.AddSingleton<INoteRepository, ServiceNotesLocal>();
+        services.AddSingleton<IHistoriqueNotesRepository, ServiceHistoriqueNotesLocal>();
         services.AddSingleton<IPaiementRepository, ServicePaiementsLocal>();
         services.AddSingleton<IPeriodeFraisRepository, ServicePeriodesFraisLocal>();
         services.AddSingleton<IPeriodeNotationRepository, ServicePeriodesNotationLocal>();

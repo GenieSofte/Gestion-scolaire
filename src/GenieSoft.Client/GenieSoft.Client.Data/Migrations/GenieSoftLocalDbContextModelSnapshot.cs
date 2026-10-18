@@ -1419,6 +1419,11 @@ namespace GenieSoft.Client.Data.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("actif");
 
+                    b.Property<string>("Adresse")
+                        .HasMaxLength(250)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("adresse");
+
                     b.Property<DateTime>("DateCreation")
                         .HasColumnType("TEXT")
                         .HasColumnName("date_creation");

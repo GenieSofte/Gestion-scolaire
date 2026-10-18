@@ -27,7 +27,15 @@
         </TextBlock.Margin>
       </TextBlock>
       <TextBlock Classes="xs muted" TextWrapping="Wrap"
-                 Text="Une colonne par évaluation notée. La moyenne se recalcule automatiquement selon le coefficient de chaque évaluation.">
+                 Text="L'évaluation rejoint la liste des évaluations de la classe. Sa note maximale (le barème) borne les notes saisies ; son coefficient pèse dans la moyenne.">
+        <TextBlock.Margin>
+          <Binding RelativeSource="{RelativeSource Self}"
+                   Converter="{StaticResource RessourceEnMargeBasse}"
+                   ConverterParameter="Space2" />
+        </TextBlock.Margin>
+      </TextBlock>
+      <TextBlock Classes="xs" TextWrapping="Wrap" Text="{Binding RappelPeriode}" IsVisible="{Binding ARappelPeriode}"
+                 Foreground="{DynamicResource InkMutedBrush}">
         <TextBlock.Margin>
           <Binding RelativeSource="{RelativeSource Self}"
                    Converter="{StaticResource RessourceEnMargeBasse}"
@@ -63,12 +71,12 @@
           <TextBox Text="{Binding Nom}" PlaceholderText="ex. Devoir 3" />
         </controls:Field>
 
-        <controls:Field Grid.Column="0" Grid.Row="1" Label="Coefficient" IsRequired="True">
-          <NumericUpDown Value="{Binding Coefficient}" Minimum="0.5" Increment="0.5" FormatString="0.##" HorizontalAlignment="Stretch" />
+        <controls:Field Grid.Column="0" Grid.Row="1" Label="Coefficient" Error="{Binding CoefficientErreur}" IsRequired="True">
+          <NumericUpDown Value="{Binding Coefficient}" Minimum="0" Increment="0.5" FormatString="0.##" HorizontalAlignment="Stretch" />
         </controls:Field>
 
-        <controls:Field Grid.Column="1" Grid.Row="1" Label="Note maximale" IsRequired="True">
-          <NumericUpDown Value="{Binding NoteMaximale}" Minimum="1" Increment="1" FormatString="0.##" HorizontalAlignment="Stretch" />
+        <controls:Field Grid.Column="1" Grid.Row="1" Label="Note maximale (barème)" Error="{Binding NoteMaximaleErreur}" IsRequired="True">
+          <NumericUpDown Value="{Binding NoteMaximale}" Minimum="0" Increment="1" FormatString="0.##" HorizontalAlignment="Stretch" />
         </controls:Field>
 
         <controls:Field Grid.Column="0" Grid.Row="2" Label="Date de l'évaluation" Error="{Binding DateErreur}" IsRequired="True">
@@ -92,7 +100,7 @@
                 Classes="secondary"
                 Command="{Binding AnnulerCommand}"
                 IsCancel="True" />
-        <Button Content="Ajouter la colonne"
+        <Button Content="Ajouter l'évaluation"
                 Classes="primary"
                 Classes.loading="{Binding EstEnCours}"
                 Command="{Binding CreerCommand}"

@@ -1,6 +1,7 @@
 using GenieSoft.Application.Common.Exceptions;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
+using GenieSoft.Domain.Regles;
 using MediatR;
 
 namespace GenieSoft.Application.Evaluations.Commands.CreerEvaluation;
@@ -54,6 +55,10 @@ public sealed class CreerEvaluationHandler : IRequestHandler<CreerEvaluationComm
         var typeEvaluation = await _typesEvaluation.ObtenirParIdAsync(request.TypeEvaluationId, ct);
         if (typeEvaluation is null || (!typeEvaluation.Systeme && typeEvaluation.EtablissementId != request.EtablissementId))
             throw new RessourceReferenceeIntrouvableException("type d'évaluation");
+
+        // Mêmes règles que la modale « Ajouter une évaluation » et que la voie locale (RAPPORT.md §109, D1) : date comprise dans la période, barème et coefficient bornés.
+        // Un barème ou un coefficient absent garde sa valeur par défaut (20 et 1), comme avant : seul un nombre fourni est borné.
+        ReglesEvaluation.Valider(request.Nom, request.NoteMaximale ?? ReglesNote.BaremeParDefaut, request.Coefficient ?? 1m, request.DateEvaluation, periode.DateDebut, periode.DateFin).LeverSiInvalide();
 
         var evaluation = new Evaluation(
             request.EtablissementId,

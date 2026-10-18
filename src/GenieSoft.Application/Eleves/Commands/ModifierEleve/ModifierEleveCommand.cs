@@ -11,4 +11,5 @@ public sealed record ModifierEleveCommand(
     string? Sexe,
     string? LieuNaissance = null,
     string? EtablissementPrecedent = null,
-    string? PhotoNomFichier = null) : IRequest<Unit>;
+    string? PhotoNomFichier = null,
+    string? Adresse = null) : IRequest<Unit>;

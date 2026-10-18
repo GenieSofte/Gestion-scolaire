@@ -221,14 +221,7 @@ public sealed partial class BulletinViewModel : ViewModelBase, IDemandeNavigatio
     /// côté serveur (Application, non référencé par le Client) — voir son
     /// commentaire : aucune règle officielle n'existe, seuils standard
     /// francophones posés comme défaut d'équipe.</summary>
-    private static string CalculerMention(decimal moyenne) => moyenne switch
-    {
-        >= 16m => "Félicitations",
-        >= 14m => "Encouragements",
-        >= 12m => "Satisfaisant",
-        >= 10m => "Passable",
-        _ => "Insuffisant",
-    };
+    private static string CalculerMention(decimal moyenne) => MentionsBulletin.Calculer(moyenne);
 
     /// <inheritdoc />
     public event EventHandler<string>? NavigationDemandee;

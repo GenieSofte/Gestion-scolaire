@@ -23,7 +23,7 @@ public class CreerEvaluationHandlerTests
         var periodes = new Mock<IPeriodeNotationRepository>();
         periodes.Setup(r => r.ObtenirParIdAsync(periodeId, etablissementId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(periodeTrouvee
-                ? new PeriodeNotation(etablissementId, Guid.NewGuid(), "1er trimestre", DateTime.UtcNow, DateTime.UtcNow.AddMonths(3))
+                ? new PeriodeNotation(etablissementId, Guid.NewGuid(), "1er trimestre", new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 15, 0, 0, 0, DateTimeKind.Utc))
                 : null);
 
         var classes = new Mock<IClasseRepository>();
@@ -65,6 +65,34 @@ public class CreerEvaluationHandlerTests
 
         Assert.NotEqual(Guid.Empty, id);
         evaluations.Verify(r => r.Ajouter(It.IsAny<Evaluation>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_une_date_hors_de_la_periode_avec_les_bornes_dans_le_message()
+    {
+        var (etablissementId, periodeId, classeId, matiereId, enseignantId, typeEvaluationId) = NouveauxIdentifiants();
+        var (handler, evaluations) = CreerHandler(etablissementId, periodeId, classeId, matiereId, enseignantId, typeEvaluationId);
+
+        var ex = await Assert.ThrowsAsync<GenieSoft.Domain.Exceptions.DomainException>(() => handler.Handle(
+            new CreerEvaluationCommand(etablissementId, periodeId, classeId, matiereId, enseignantId, typeEvaluationId,
+                "Devoir n°1", new DateTime(2027, 2, 1, 0, 0, 0, DateTimeKind.Utc), 20, 1),
+            CancellationToken.None));
+
+        Assert.Equal("La date doit être comprise entre le 01/09/2026 et le 15/12/2026.", ex.Message);
+        evaluations.Verify(r => r.Ajouter(It.IsAny<Evaluation>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_refuse_un_bareme_ou_un_coefficient_hors_bornes()
+    {
+        var (etablissementId, periodeId, classeId, matiereId, enseignantId, typeEvaluationId) = NouveauxIdentifiants();
+        var (handler, _) = CreerHandler(etablissementId, periodeId, classeId, matiereId, enseignantId, typeEvaluationId);
+        var date = new DateTime(2026, 9, 10, 0, 0, 0, DateTimeKind.Utc);
+
+        await Assert.ThrowsAsync<GenieSoft.Domain.Exceptions.DomainException>(() => handler.Handle(
+            new CreerEvaluationCommand(etablissementId, periodeId, classeId, matiereId, enseignantId, typeEvaluationId, "Devoir", date, 0, 1), CancellationToken.None));
+        await Assert.ThrowsAsync<GenieSoft.Domain.Exceptions.DomainException>(() => handler.Handle(
+            new CreerEvaluationCommand(etablissementId, periodeId, classeId, matiereId, enseignantId, typeEvaluationId, "Devoir", date, 20, -1), CancellationToken.None));
     }
 
     [Fact]

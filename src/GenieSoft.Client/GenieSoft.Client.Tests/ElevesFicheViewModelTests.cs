@@ -1,317 +1,631 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
+using GenieSoft.Client.Controls;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Eleves;
+using GenieSoft.Domain.Enums;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
 
-/// <summary>
-/// Filet de sécurité minimal avant le recâblage sur le conteneur DI
-/// (2026-09-28) : aucune couverture n'existait jusqu'ici pour
-/// ElevesFicheViewModel. Ne couvre pas le comportement de l'écran (hors
-/// périmètre de ce lot), seulement que le constructeur DI-testable et le
-/// constructeur parameterless (résolu via ConteneurApplication) se
-/// construisent sans exception.
-///
-/// Étendu le 2026-09-30 (bug signalé par l'utilisateur : "Situation
-/// financière" identique pour tous les élèves) avec une couverture réelle
-/// d'AppliquerSituationFinanciere — d'où [Collection], ces nouveaux tests
-/// touchent SessionUtilisateur/ContexteFicheEleve (état statique partagé),
-/// même précaution que ElevesListeViewVoletTests.
-/// </summary>
+/// <summary>Fiche Élève (RAPPORT.md §106) : identité relue en base, sections INDÉPENDANTES (chargement, vide, erreur sans détail technique), chargement paresseux de Notes et Présences,
+/// alertes calculées, navigation, droits d'ACTION seulement (la consultation reste ouverte à tous les rôles).</summary>
 [Collection("État applicatif statique séquentiel")]
 public class ElevesFicheViewModelTests
 {
-    private sealed class FakeEleveRepository : IEleveRepository
-    {
-        public Task<IReadOnlyList<EleveApiDto>> ObtenirElevesAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<EleveApiDto>>([]);
-        public Task<Guid> CreerEleveAsync(CreerEleveApiRequest requete, CancellationToken ct)
-            => throw new NotSupportedException("Non utilisé par ce test.");
-        public Task ChangerStatutAsync(Guid eleveId, Guid nouveauStatutId, CancellationToken ct)
-            => throw new NotSupportedException("Non utilisé par ce test.");
-        public Task ModifierEleveAsync(Guid eleveId, ModifierEleveApiRequest requete, CancellationToken ct)
-            => throw new NotSupportedException("Non utilisé par ce test.");
-    }
+    private static readonly DateTime Aujourdhui = FicheEleveFabrique.Aujourdhui;
 
-    private sealed class FakeStatutEleveRepository : IStatutEleveRepository
-    {
-        public Task<IReadOnlyList<StatutEleveApiDto>> ObtenirStatutsElevesAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<StatutEleveApiDto>>([]);
-
-        public Task<Guid> CreerStatutEleveAsync(CreerStatutEleveApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
-    }
-
-    private sealed class FakeInscriptionRepository : IInscriptionRepository
-    {
-        public Task<IReadOnlyList<InscriptionApiDto>> ObtenirInscriptionsAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<InscriptionApiDto>>([]);
-        public Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct)
-            => throw new NotSupportedException("Non utilisé par ce test.");
-    }
-
-    private sealed class FakeClasseRepository : IClasseRepository
-    {
-        public Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<ClasseApiDto>>([]);
-        public Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct)
-            => throw new NotSupportedException("Non utilisé par ce test.");
-        public Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct)
-            => throw new NotSupportedException("Non utilisé par ce test.");
-    }
-
-    private sealed class FakeTuteurRepository : ITuteurRepository
-    {
-        public Task<IReadOnlyList<TuteurApiDto>> ObtenirTuteursAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<TuteurApiDto>>([]);
-        public Task<Guid> CreerTuteurAsync(CreerTuteurApiRequest requete, CancellationToken ct)
-            => throw new NotSupportedException("Non utilisé par ce test.");
-    }
-
-    private sealed class FakeEleveTuteurRepository : IEleveTuteurRepository
-    {
-        public Task<IReadOnlyList<EleveTuteurApiDto>> ObtenirElevesTuteursAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<EleveTuteurApiDto>>([]);
-        public Task<Guid> CreerEleveTuteurAsync(CreerEleveTuteurApiRequest requete, CancellationToken ct)
-            => throw new NotSupportedException("Non utilisé par ce test.");
-    }
-
-    private sealed class FakeDocumentEleveRepository : IDocumentEleveRepository
-    {
-        public Task<IReadOnlyList<DocumentEleveApiDto>> ObtenirDocumentsEleveAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<DocumentEleveApiDto>>([]);
-    }
-
-    private sealed class FakeTypeDocumentRepository : ITypeDocumentRepository
-    {
-        public Task<IReadOnlyList<TypeDocumentApiDto>> ObtenirTypesDocumentAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<TypeDocumentApiDto>>([]);
-    }
-
-    private sealed class FakeEcheancierRepository : IEcheancierRepository
-    {
-        public IReadOnlyList<EcheancierApiDto> Echeanciers { get; set; } = [];
-
-        public Task<IReadOnlyList<EcheancierApiDto>> ObtenirEcheanciersAsync(CancellationToken ct)
-            => Task.FromResult(Echeanciers);
-
-        public Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct)
-            => throw new NotSupportedException("Non utilisé par ce test.");
-
-        public Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct)
-            => throw new NotSupportedException("Non utilisé par ce test.");
-    }
-
-    private sealed class FakePaiementRepository : IPaiementRepository
-    {
-        public IReadOnlyList<PaiementApiDto> Paiements { get; set; } = [];
-
-        public Task<IReadOnlyList<PaiementApiDto>> ObtenirPaiementsAsync(CancellationToken ct)
-            => Task.FromResult(Paiements);
-
-        public Task<Guid> CreerPaiementAsync(CreerPaiementApiRequest requete, CancellationToken ct)
-            => throw new NotSupportedException("Non utilisé par ce test.");
-    }
+    // ----- Identité -----
 
     [Fact]
-    public void ConstructeurDiTestable_se_construit_sans_exception()
+    public async Task L_identite_affichee_vient_de_la_base_adresse_lieu_et_age_compris()
     {
-        var vm = new ElevesFicheViewModel(
-            new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository(),
-            new FakeClasseRepository(), new FakeTuteurRepository(), new FakeEleveTuteurRepository(),
-            new FakeDocumentEleveRepository(), new FakeTypeDocumentRepository(), new FakeEcheancierRepository(),
-            new FakePaiementRepository());
-
-        Assert.NotNull(vm);
-    }
-
-    private static ElevesFicheViewModel CreerViewModel(
-        EleveLigne eleve, IReadOnlyList<EcheancierApiDto> echeanciers, IReadOnlyList<PaiementApiDto> paiements)
-    {
-        ContexteFicheEleve.Prochain = eleve;
-        return new ElevesFicheViewModel(
-            new FakeEleveRepository(), new FakeStatutEleveRepository(), new FakeInscriptionRepository(),
-            new FakeClasseRepository(), new FakeTuteurRepository(), new FakeEleveTuteurRepository(),
-            new FakeDocumentEleveRepository(), new FakeTypeDocumentRepository(),
-            new FakeEcheancierRepository { Echeanciers = echeanciers },
-            new FakePaiementRepository { Paiements = paiements });
-    }
-
-    private static async Task AttendreChargementAsync(ElevesFicheViewModel vm)
-    {
-        for (var i = 0; i < 50 && vm.EstChargement; i++) await Task.Delay(10);
-    }
-
-    [Fact]
-    public async Task AucunEcheancier_affiche_letat_vide()
-    {
-        SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var eleve = new EleveLigne(Guid.NewGuid(), "Awa", "Kader", "M-0001", true);
-            var vm = CreerViewModel(eleve, [], []);
-            await AttendreChargementAsync(vm);
+            var (vm, _, _, dto) = await FicheEleveFabrique.CreerAsync();
 
-            Assert.True(vm.AucuneSituationFinanciere);
-            Assert.Empty(vm.Versements);
+            Assert.Equal("Awa Kader", vm.NomAffiche);
+            Assert.Equal("AK", vm.InitialesAffichees);
+            Assert.Equal("NE-0042", vm.MatriculeAffiche);
+            Assert.Equal("09/04/2012 (14 ans)", vm.DateNaissanceAffichee);
+            Assert.Equal("Féminin", vm.SexeAffiche);
+            Assert.Equal("Niamey", vm.LieuNaissanceAffiche);
+            Assert.Equal("École Bonkaney 2", vm.EtablissementPrecedentAffiche);
+            Assert.Equal("Quartier Boukoki, Niamey", vm.AdresseAffichee);
+            Assert.Equal("/photos/awa.jpg", vm.PhotoChemin);
+            Assert.True(vm.FicheAffichable);
+            Assert.False(vm.EstChargement);
+            Assert.Equal(dto.NumeroMatricule, vm.MatriculeAffiche);
         }
-        finally
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Une_adresse_absente_s_affiche_comme_un_tiret_jamais_comme_une_adresse_inventee()
+    {
+        try
         {
-            ContexteFicheEleve.Prochain = null;
             SessionUtilisateur.Fermer();
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var dto = FicheEleveFabrique.Eleve(adresse: null);
+            ContexteFicheEleve.Prochain = FicheEleveFabrique.Ligne(dto);
+            var vm = new ElevesFicheViewModel(
+                new FauxServiceFicheEleve { Eleve = dto }, new FauxEleveRepositoryFiche(), new FauxStatutEleveRepositoryFiche(), new FausseServicePhotoFiche(),
+                new FauxTuteurRepositoryFiche(), new FauxEleveTuteurRepositoryFiche(), new FauxPresenceRepositoryFiche(), () => Aujourdhui);
+            await vm.ChargementInitial;
+
+            Assert.Equal("—", vm.AdresseAffichee);
+            Assert.DoesNotContain("Boukoki", vm.AdresseAffichee);
         }
+        finally { FicheEleveFabrique.Nettoyer(); }
     }
 
-    /// <summary>Corrige le bug signalé par l'utilisateur (2026-09-30) :
-    /// "Situation financière" restait identique pour tous les élèves.
-    /// Vérifie que les montants/le statut viennent bien des échéanciers
-    /// réels de CET élève (GET /api/echeanciers filtré par EleveId), avec
-    /// les mêmes seuils de statut que PaiementLigne.Statut : échéance
-    /// future + paiement partiel -> "À jour".</summary>
     [Fact]
-    public async Task EcheanciersReels_alimentent_la_situation_financiere()
+    public async Task Le_dossier_est_relu_en_base_meme_quand_la_navigation_n_a_transmis_qu_une_identite_partielle()
     {
-        SessionUtilisateur.Fermer();
+        // L'écran Présences transmettait un élève sans date de naissance ni sexe : la fiche affichait des vides et « Modifier » partait de valeurs vides.
         try
         {
+            SessionUtilisateur.Fermer();
             SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var eleve = new EleveLigne(Guid.NewGuid(), "Awa", "Kader", "M-0001", true);
-            var echeanceFuture = DateTime.Today.AddMonths(2);
-            var echeanciers = new List<EcheancierApiDto>
+            var dto = FicheEleveFabrique.Eleve();
+            ContexteFicheEleve.Prochain = new EleveLigne(dto.Id, dto.Prenom, dto.Nom, dto.NumeroMatricule, dto.Actif);
+            var vm = new ElevesFicheViewModel(
+                new FauxServiceFicheEleve { Eleve = dto }, new FauxEleveRepositoryFiche(), new FauxStatutEleveRepositoryFiche(), new FausseServicePhotoFiche(),
+                new FauxTuteurRepositoryFiche(), new FauxEleveTuteurRepositoryFiche(), new FauxPresenceRepositoryFiche(), () => Aujourdhui);
+            await vm.ChargementInitial;
+
+            Assert.Equal("09/04/2012 (14 ans)", vm.DateNaissanceAffichee);
+            Assert.Equal("Féminin", vm.SexeAffiche);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Sans_eleve_transmis_la_fiche_le_dit_au_lieu_d_inventer_un_eleve_de_demonstration()
+    {
+        try
+        {
+            SessionUtilisateur.Fermer();
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            ContexteFicheEleve.Prochain = null;
+            var vm = new ElevesFicheViewModel(
+                new FauxServiceFicheEleve(), new FauxEleveRepositoryFiche(), new FauxStatutEleveRepositoryFiche(), new FausseServicePhotoFiche(),
+                new FauxTuteurRepositoryFiche(), new FauxEleveTuteurRepositoryFiche(), new FauxPresenceRepositoryFiche(), () => Aujourdhui);
+            await vm.ChargementInitial;
+
+            Assert.Equal("Aucun élève n'est sélectionné. Ouvrez une fiche depuis la liste des élèves.", vm.ErreurIdentite);
+            Assert.False(vm.FicheAffichable);
+            Assert.DoesNotContain("Aminata", vm.NomAffiche);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Session_fermee_la_fiche_ne_lit_rien_et_demande_de_se_reconnecter()
+    {
+        try
+        {
+            SessionUtilisateur.Fermer();
+            var dto = FicheEleveFabrique.Eleve();
+            var service = new FauxServiceFicheEleve { Eleve = dto };
+            ContexteFicheEleve.Prochain = FicheEleveFabrique.Ligne(dto);
+            var vm = new ElevesFicheViewModel(
+                service, new FauxEleveRepositoryFiche(), new FauxStatutEleveRepositoryFiche(), new FausseServicePhotoFiche(),
+                new FauxTuteurRepositoryFiche(), new FauxEleveTuteurRepositoryFiche(), new FauxPresenceRepositoryFiche(), () => Aujourdhui);
+            await vm.ChargementInitial;
+
+            Assert.Equal("Votre session n'est plus ouverte. Reconnectez-vous pour consulter ce dossier.", vm.ErreurIdentite);
+            Assert.Empty(service.Appels);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Un_dossier_introuvable_est_signale_clairement()
+    {
+        try
+        {
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync(s => s.Eleve = null);
+
+            Assert.Contains("introuvable", vm.ErreurIdentite);
+            Assert.Contains("synchronisation", vm.ErreurIdentite);
+            Assert.False(vm.FicheAffichable);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Une_panne_de_lecture_de_l_identite_n_affiche_aucun_detail_technique()
+    {
+        try
+        {
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync(s => s.Pannes.Add("Eleve"));
+
+            Assert.NotNull(vm.ErreurIdentite);
+            Assert.DoesNotContain("Panne simulée", vm.ErreurIdentite);
+            Assert.DoesNotContain("InvalidOperation", vm.ErreurIdentite);
+            Assert.Contains("Awa Kader", vm.ErreurIdentite);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    // ----- Sections indépendantes -----
+
+    [Fact]
+    public async Task Les_sections_de_la_vue_d_ensemble_se_chargent_depuis_la_base_par_eleve()
+    {
+        try
+        {
+            var (vm, service, _, _) = await FicheEleveFabrique.CreerAsync(s =>
             {
-                new(Guid.NewGuid(), eleve.Id, Guid.NewGuid(), Guid.NewGuid(), 120_000m, DateTime.Today.AddMonths(-1), 120_000m, 0m, StatutEcheancierApi.Solde),
-                new(Guid.NewGuid(), eleve.Id, Guid.NewGuid(), Guid.NewGuid(), 60_000m, echeanceFuture, 0m, 60_000m, StatutEcheancierApi.Actif),
-            };
-            var vm = CreerViewModel(eleve, echeanciers, []);
-            await AttendreChargementAsync(vm);
+                s.Tuteurs = [FicheEleveFabrique.Tuteur()];
+                s.Scolarite = new ScolariteEleve(Guid.NewGuid(), "3ème A", "2026-2027", new DateTime(2026, 9, 1), []);
+                s.Finances = new FinancesEleve([FicheEleveFabrique.Echeancier("Scolarité", 150000m, 100000m, Aujourdhui.AddDays(10))], []);
+                s.Documents = [new DocumentFiche(Guid.NewGuid(), "Acte de naissance", true, true)];
+            });
 
-            Assert.False(vm.AucuneSituationFinanciere);
-            Assert.Equal("180 000", vm.MontantDuAnnuelAffiche);
-            Assert.Equal("120 000", vm.MontantPayeAnnuelAffiche);
-            Assert.Equal("120 000 FCFA réglés sur 180 000 FCFA · 1 versement sur 2", vm.TexteResumePaiement);
-            Assert.Equal("À jour", vm.StatutFinancierLibelle);
-            Assert.True(vm.EstFinancesAJour);
-            Assert.Equal("60 000 FCFA", vm.MontantProchaineEcheanceAffiche);
-            Assert.Equal($" — {echeanceFuture.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))}", vm.TexteProchaineEcheanceSuffixe);
+            Assert.True(vm.Tuteurs.ADonnees);
+            Assert.Equal("Fatima Souleymane", vm.Tuteurs.Donnees![0].Nom);
+            Assert.Equal("3ème A", vm.ClasseAffichee);
+            Assert.True(vm.Finances.ADonnees);
+            Assert.Equal("100 000", vm.Finances.Donnees!.MontantPaye);
+            Assert.Equal("1 sur 1 pièce fournie", vm.Documents.Donnees!.Resume);
+            Assert.True(vm.Statut.ADonnees);
+            Assert.Equal(1, service.Appels["Tuteurs"]);
         }
-        finally
-        {
-            ContexteFicheEleve.Prochain = null;
-            SessionUtilisateur.Fermer();
-        }
+        finally { FicheEleveFabrique.Nettoyer(); }
     }
 
-    /// <summary>Preuve directe du bug rapporté : deux élèves différents,
-    /// consultés l'un après l'autre, doivent afficher des situations
-    /// financières DIFFÉRENTES (avant ce correctif, la carte était
-    /// 100% démonstrative, donc identique quel que soit l'élève).</summary>
     [Fact]
-    public async Task DeuxElevesDifferents_ont_des_situations_financieres_differentes()
+    public async Task Une_panne_sur_une_section_ne_vide_pas_les_autres_et_ne_montre_aucun_detail_technique()
     {
-        SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync(s =>
+            {
+                s.Tuteurs = [FicheEleveFabrique.Tuteur()];
+                s.Finances = new FinancesEleve([FicheEleveFabrique.Echeancier("Scolarité", 150000m, 0m, Aujourdhui.AddDays(10))], []);
+                s.Pannes.Add("Tuteurs");
+                s.Pannes.Add("Documents");
+            });
 
-            var eleve1 = new EleveLigne(Guid.NewGuid(), "Awa", "Kader", "M-0001", true);
-            var vm1 = CreerViewModel(eleve1,
-            [
-                new(Guid.NewGuid(), eleve1.Id, Guid.NewGuid(), Guid.NewGuid(), 100_000m, null, 100_000m, 0m, StatutEcheancierApi.Solde),
-            ], []);
-            await AttendreChargementAsync(vm1);
-
-            var eleve2 = new EleveLigne(Guid.NewGuid(), "Boubacar", "Diallo", "M-0002", true);
-            var vm2 = CreerViewModel(eleve2,
-            [
-                new(Guid.NewGuid(), eleve2.Id, Guid.NewGuid(), Guid.NewGuid(), 200_000m, DateTime.Today.AddDays(30), 0m, 200_000m, StatutEcheancierApi.Actif),
-            ], []);
-            await AttendreChargementAsync(vm2);
-
-            Assert.Equal("100 000", vm1.MontantDuAnnuelAffiche);
-            Assert.Equal("200 000", vm2.MontantDuAnnuelAffiche);
-            Assert.NotEqual(vm1.MontantDuAnnuelAffiche, vm2.MontantDuAnnuelAffiche);
-            Assert.NotEqual(vm1.TexteResumePaiement, vm2.TexteResumePaiement);
+            Assert.True(vm.Tuteurs.AErreur);
+            Assert.Equal("Les tuteurs de Awa Kader n'ont pas pu être chargés.", vm.Tuteurs.MessageErreur);
+            Assert.True(vm.Documents.AErreur);
+            Assert.DoesNotContain("Panne simulée", vm.Documents.MessageErreur);
+            // Les autres sections, elles, sont intactes.
+            Assert.True(vm.Finances.ADonnees);
+            Assert.True(vm.Statut.ADonnees);
+            Assert.True(vm.FicheAffichable);
         }
-        finally
-        {
-            ContexteFicheEleve.Prochain = null;
-            SessionUtilisateur.Fermer();
-        }
+        finally { FicheEleveFabrique.Nettoyer(); }
     }
 
-    /// <summary>Corrige le bug signalé par l'utilisateur (2026-09-30) :
-    /// l'onglet Finances ("Voir le reçu") restait 100% démonstratif — le
-    /// lien s'affichait même sans aucun paiement réel et ne naviguait
-    /// jamais nulle part. Vérifie la construction des lignes (échéancier
-    /// soldé -> "Réglé le ..." + reçu, échéancier non soldé -> "À venir" +
-    /// échéance) ET que VoirRecuCommand navigue réellement, même patron que
-    /// FinancesViewModel.VoirRecuCommand.</summary>
     [Fact]
-    public async Task EcheanciersEtPaiementsReels_alimentent_lecheancier_et_le_recu_navigue()
+    public async Task Une_panne_de_lecture_ne_se_fait_pas_passer_pour_une_absence_de_donnees()
     {
-        SessionUtilisateur.Fermer();
         try
         {
-            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
-            var eleve = new EleveLigne(Guid.NewGuid(), "Awa", "Kader", "M-0001", true);
-            var echeancierSoldeId = Guid.NewGuid();
+            var (vmPanne, _, _, _) = await FicheEleveFabrique.CreerAsync(s => s.Pannes.Add("Tuteurs"));
+            var (vmVide, _, _, _) = await FicheEleveFabrique.CreerAsync();
+
+            Assert.False(vmPanne.Tuteurs.EstVide);
+            Assert.True(vmPanne.Tuteurs.AErreur);
+            Assert.True(vmVide.Tuteurs.EstVide);
+            Assert.Equal("Aucun tuteur enregistré pour cet élève.", vmVide.Tuteurs.MessageVide);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Reessayer_relit_la_section_en_echec()
+    {
+        try
+        {
+            var (vm, service, _, _) = await FicheEleveFabrique.CreerAsync(s => s.Pannes.Add("Finances"));
+            Assert.True(vm.Finances.AErreur);
+
+            service.Pannes.Remove("Finances");
+            service.Finances = new FinancesEleve([FicheEleveFabrique.Echeancier("Cantine", 20000m, 0m, null)], []);
+            await vm.Finances.ReessayerCommand.ExecuteAsync(null);
+
+            Assert.True(vm.Finances.ADonnees);
+            Assert.Equal("Cantine", vm.Finances.Donnees!.Lignes[0].Frais);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    // ----- Notes et Présences : chargement paresseux, période -----
+
+    [Fact]
+    public async Task Notes_et_presences_ne_sont_lues_qu_a_la_premiere_ouverture_de_leur_onglet()
+    {
+        try
+        {
+            var periode = FicheEleveFabrique.Periode("Trimestre 1", new DateTime(2026, 9, 1), new DateTime(2026, 12, 20), enCours: true);
+            var (vm, service, _, _) = await FicheEleveFabrique.CreerAsync(s => s.Periodes = [periode]);
+
+            Assert.False(service.Appels.ContainsKey("Notes"));
+            Assert.False(service.Appels.ContainsKey("Presences"));
+
+            vm.OngletIndex = OngletsFiche.Notes;
+            await vm.ChargementOnglet;
+            Assert.Equal(1, service.Appels["Notes"]);
+            Assert.Equal(periode.Id, service.DernierePeriodeNotes);
+
+            vm.OngletIndex = OngletsFiche.Presences;
+            await vm.ChargementOnglet;
+            vm.OngletIndex = OngletsFiche.Notes;
+            await vm.ChargementOnglet;
+
+            Assert.Equal(1, service.Appels["Notes"]);
+            Assert.Equal(1, service.Appels["Presences"]);
+            Assert.Equal(periode.Id, service.DernierePeriodePresences!.Id);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Changer_de_periode_relit_les_notes_de_cette_periode()
+    {
+        try
+        {
+            var t1 = FicheEleveFabrique.Periode("Trimestre 1", new DateTime(2026, 9, 1), new DateTime(2026, 12, 20), enCours: true);
+            var t2 = FicheEleveFabrique.Periode("Trimestre 2", new DateTime(2027, 1, 5), new DateTime(2027, 3, 30));
+            var (vm, service, _, _) = await FicheEleveFabrique.CreerAsync(s => s.Periodes = [t1, t2]);
+
+            Assert.Equal("Trimestre 1 (en cours)", vm.PeriodeSelectionnee!.ToString());
+            vm.OngletIndex = OngletsFiche.Notes;
+            await vm.ChargementOnglet;
+
+            vm.PeriodeSelectionnee = vm.Periodes.Single(p => p.Id == t2.Id);
+            await vm.ChargementOnglet;
+
+            Assert.Equal(2, service.Appels["Notes"]);
+            Assert.Equal(t2.Id, service.DernierePeriodeNotes);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Sans_periode_configuree_les_notes_le_disent_au_lieu_de_montrer_des_notes_inventees()
+    {
+        try
+        {
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync();
+            vm.OngletIndex = OngletsFiche.Notes;
+            await vm.ChargementOnglet;
+
+            Assert.True(vm.Notes.EstVide);
+            Assert.Equal("Aucune période de notation n'est configurée pour l'année de cet élève.", vm.Notes.MessageVide);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Une_panne_des_notes_est_propre_a_l_onglet_Notes()
+    {
+        try
+        {
+            var periode = FicheEleveFabrique.Periode("Trimestre 1", new DateTime(2026, 9, 1), new DateTime(2026, 12, 20), enCours: true);
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync(s =>
+            {
+                s.Periodes = [periode];
+                s.Pannes.Add("Notes");
+            });
+            vm.OngletIndex = OngletsFiche.Notes;
+            await vm.ChargementOnglet;
+
+            Assert.True(vm.Notes.AErreur);
+            Assert.Equal("Les notes de Awa Kader n'ont pas pu être chargées.", vm.Notes.MessageErreur);
+            Assert.True(vm.Finances.ADonnees || vm.Finances.EstVide);
+            Assert.False(vm.Finances.AErreur);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Le_bulletin_complet_n_est_possible_que_si_un_bulletin_existe_et_navigue_vers_lui()
+    {
+        try
+        {
+            var bulletinId = Guid.NewGuid();
+            var periode = FicheEleveFabrique.Periode("Trimestre 1", new DateTime(2026, 9, 1), new DateTime(2026, 12, 20), enCours: true);
+            var (vm, service, _, dto) = await FicheEleveFabrique.CreerAsync(s => s.Periodes = [periode]);
+            vm.OngletIndex = OngletsFiche.Notes;
+            await vm.ChargementOnglet;
+            Assert.False(vm.VoirBulletinCommand.CanExecute(null));
+
+            service.Notes = new NotesEleve(new BulletinFiche(bulletinId, StatutBulletin.Genere, [], 13.6m, 12m, 6, 40, null, null), []);
+            await vm.Notes.ChargerAsync();
+            vm.VoirBulletinCommand.NotifyCanExecuteChanged();
+            string? route = null;
+            vm.NavigationDemandee += (_, r) => route = r;
+
+            Assert.True(vm.VoirBulletinCommand.CanExecute(null));
+            vm.VoirBulletinCommand.Execute(null);
+
+            Assert.Equal("bulletin", route);
+            Assert.Equal((bulletinId, dto.Id), ContexteBulletin.Prochain);
+            ContexteBulletin.Prochain = null;
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    // ----- Alertes -----
+
+    [Fact]
+    public async Task Les_alertes_sont_calculees_a_partir_des_donnees_reelles_avec_leur_lien()
+    {
+        try
+        {
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync(s =>
+            {
+                s.Finances = new FinancesEleve([FicheEleveFabrique.Echeancier("Scolarité", 150000m, 0m, Aujourdhui.AddDays(-12))], []);
+                s.Documents = [new DocumentFiche(Guid.NewGuid(), "Acte de naissance", true, false)];
+                s.Signaux = new SignauxEleve(2, [], false);
+            });
+
+            var titres = vm.Alertes.Donnees!.Select(a => a.Titre).ToList();
+            Assert.Contains("Paiement en retard : Scolarité", titres);
+            Assert.Contains("2 absences ou retards à justifier", titres);
+            Assert.Contains("1 pièce obligatoire manquante", titres);
+            Assert.Contains("Aucun tuteur enregistré", titres);
+            Assert.Equal(OngletsFiche.Finances, vm.Alertes.Donnees!.First(a => a.Titre.StartsWith("Paiement")).OngletCible);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Sans_aucun_motif_d_alerte_l_etat_est_vide_et_le_dit()
+    {
+        try
+        {
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync(s => s.Tuteurs = [FicheEleveFabrique.Tuteur()]);
+
+            Assert.True(vm.Alertes.EstVide);
+            Assert.Equal("Aucune alerte : tout est en ordre pour cet élève.", vm.Alertes.MessageVide);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Une_lecture_en_echec_ne_produit_aucune_alerte_inventee()
+    {
+        try
+        {
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync(s => s.Pannes.Add("Finances"));
+
+            Assert.DoesNotContain(vm.Alertes.Donnees ?? [], a => a.Titre.StartsWith("Paiement"));
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    // ----- Navigation et petites actions -----
+
+    [Fact]
+    public async Task Le_fil_d_ariane_est_cliquable_et_suit_le_nom_de_l_eleve()
+    {
+        try
+        {
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync();
+            string? route = null;
+            vm.NavigationDemandee += (_, r) => route = r;
+
+            Assert.Equal(["Élèves", "Awa Kader"], vm.FilAriane.Select(m => m.Texte).ToArray());
+
+            vm.SurMaillonFilAriane(vm.FilAriane[1]);
+            Assert.Null(route);
+            vm.SurMaillonFilAriane(vm.FilAriane[0]);
+            Assert.Equal("eleves", route);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Voir_le_recu_pose_le_contexte_et_navigue()
+    {
+        try
+        {
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync();
+            string? route = null;
+            vm.NavigationDemandee += (_, r) => route = r;
             var recuId = Guid.NewGuid();
-            var datePaiement = DateTime.Today.AddMonths(-1);
-            var echeanceAVenir = DateTime.Today.AddMonths(1);
-            var echeanciers = new List<EcheancierApiDto>
-            {
-                new(echeancierSoldeId, eleve.Id, Guid.NewGuid(), Guid.NewGuid(), 60_000m, DateTime.Today.AddMonths(-2), 60_000m, 0m, StatutEcheancierApi.Solde),
-                new(Guid.NewGuid(), eleve.Id, Guid.NewGuid(), Guid.NewGuid(), 120_000m, echeanceAVenir, 0m, 120_000m, StatutEcheancierApi.Actif),
-            };
-            var paiements = new List<PaiementApiDto>
-            {
-                new(Guid.NewGuid(), eleve.Id, echeancierSoldeId, 60_000m, datePaiement, Guid.NewGuid(), null, recuId, null),
-            };
-            var vm = CreerViewModel(eleve, echeanciers, paiements);
-            await AttendreChargementAsync(vm);
 
-            Assert.Equal(2, vm.Versements.Count);
-
-            var ligneSoldee = vm.Versements[0];
-            Assert.Equal("Versement 1 sur 2", ligneSoldee.Versement);
-            Assert.Equal("60 000 FCFA", ligneSoldee.Montant);
-            Assert.Equal($"Réglé le {datePaiement.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))}", ligneSoldee.StatutTexte);
-            Assert.False(ligneSoldee.AVenir);
-            Assert.True(ligneSoldee.AvecRecu);
-            Assert.Equal(recuId, ligneSoldee.RecuId);
-
-            var ligneAVenir = vm.Versements[1];
-            Assert.Equal("Versement 2 sur 2", ligneAVenir.Versement);
-            Assert.True(ligneAVenir.AVenir);
-            Assert.False(ligneAVenir.AvecRecu);
-            Assert.Equal($"échéance {echeanceAVenir.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))}", ligneAVenir.Echeance);
-
-            string? cleDemandee = null;
-            vm.NavigationDemandee += (_, cle) => cleDemandee = cle;
-
-            vm.VoirRecuCommand.Execute(ligneSoldee);
-
+            vm.VoirRecuCommand.Execute(recuId);
+            Assert.Equal("recu", route);
             Assert.Equal(recuId, ContexteRecu.Prochain);
-            Assert.Equal("recu", cleDemandee);
-        }
-        finally
-        {
+
+            route = null;
+            vm.VoirRecuCommand.Execute(null);
+            Assert.Null(route);
             ContexteRecu.Prochain = null;
-            ContexteFicheEleve.Prochain = null;
-            SessionUtilisateur.Fermer();
         }
+        finally { FicheEleveFabrique.Nettoyer(); }
     }
+
+    [Fact]
+    public async Task L_emploi_du_temps_n_est_proposee_que_si_l_eleve_a_une_classe()
+    {
+        try
+        {
+            var (sans, _, _, _) = await FicheEleveFabrique.CreerAsync();
+            Assert.False(sans.VoirEmploiDuTempsCommand.CanExecute(null));
+
+            var classeId = Guid.NewGuid();
+            var (avec, _, _, _) = await FicheEleveFabrique.CreerAsync(s => s.Scolarite = new ScolariteEleve(classeId, "3ème A", "2026-2027", null, []));
+            Assert.True(avec.VoirEmploiDuTempsCommand.CanExecute(null));
+            string? route = null;
+            avec.NavigationDemandee += (_, r) => route = r;
+            avec.VoirEmploiDuTempsCommand.Execute(null);
+
+            Assert.Equal("classes-emploi-du-temps", route);
+            Assert.Equal((classeId, "3ème A"), ContexteEmploiDuTempsClasse.Prochain);
+            ContexteEmploiDuTempsClasse.Prochain = null;
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Copier_un_numero_demande_la_copie_puis_annonce_le_resultat()
+    {
+        try
+        {
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync();
+            string? copie = null;
+            vm.CopieDemandee += (_, texte) => copie = texte;
+
+            vm.CopierNumeroCommand.Execute("+227 90 12 34 56");
+            Assert.Equal("+227 90 12 34 56", copie);
+
+            vm.SignalerResultatCopie(true, "+227 90 12 34 56");
+            Assert.Equal("Numéro copié dans le presse-papiers.", vm.MessageConfirmation);
+            Assert.Null(vm.MessageEchec);
+
+            vm.SignalerResultatCopie(false, "+227 90 12 34 56");
+            Assert.Null(vm.MessageConfirmation);
+            Assert.Equal("Le numéro n'a pas pu être copié. Sélectionnez-le à la main : +227 90 12 34 56.", vm.MessageEchec);
+
+            vm.FermerMessagesCommand.Execute(null);
+            Assert.False(vm.AUnEchec);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Les_liens_d_alerte_ouvrent_l_onglet_cible()
+    {
+        try
+        {
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync();
+
+            vm.AllerAOngletCommand.Execute(OngletsFiche.Documents);
+            Assert.Equal(OngletsFiche.Documents, vm.OngletIndex);
+            vm.AllerAOngletCommand.Execute(null);
+            Assert.Equal(OngletsFiche.Documents, vm.OngletIndex);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Le_mode_compact_est_l_inverse_du_mode_large()
+    {
+        try
+        {
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync();
+            Assert.True(vm.EstLarge);
+
+            vm.EstCompact = true;
+            Assert.False(vm.EstLarge);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    // ----- Droits : consultation ouverte, actions gardées -----
+
+    [Fact]
+    public async Task Sans_aucune_permission_la_consultation_reste_complete_mais_les_actions_sont_masquees()
+    {
+        try
+        {
+            var periode = FicheEleveFabrique.Periode("Trimestre 1", new DateTime(2026, 9, 1), new DateTime(2026, 12, 20), enCours: true);
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync(
+                s =>
+                {
+                    s.Periodes = [periode];
+                    s.Finances = new FinancesEleve([FicheEleveFabrique.Echeancier("Scolarité", 150000m, 50000m, Aujourdhui.AddDays(5))], []);
+                },
+                permissions: []);
+            vm.OngletIndex = OngletsFiche.Notes;
+            await vm.ChargementOnglet;
+            vm.OngletIndex = OngletsFiche.Presences;
+            await vm.ChargementOnglet;
+
+            // Décision de l'utilisateur : tous les rôles voient identité, notes, présences, finances et documents.
+            Assert.True(vm.FicheAffichable);
+            Assert.True(vm.Finances.ADonnees);
+            Assert.False(vm.Notes.AErreur);
+            Assert.False(vm.Presences.AErreur);
+            // Les ACTIONS, elles, exigent leur permission.
+            Assert.False(vm.PeutModifier);
+            Assert.False(vm.PeutChangerStatut);
+            Assert.False(vm.PeutAjouterTuteur);
+            Assert.False(vm.PeutLierTuteur);
+            Assert.False(vm.PeutEnregistrerPaiement);
+            Assert.False(vm.PeutAssignerFrais);
+            Assert.False(vm.PeutJustifier);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Chaque_action_est_proposee_a_qui_detient_sa_permission()
+    {
+        try
+        {
+            var (vm, _, _, _) = await FicheEleveFabrique.CreerAsync(permissions:
+            [
+                CodesPermission.EleveModifier, CodesPermission.EleveChangerStatut, CodesPermission.PaiementCreer, CodesPermission.PresenceJustifier,
+            ]);
+
+            Assert.True(vm.PeutModifier);
+            Assert.True(vm.PeutChangerStatut);
+            Assert.True(vm.PeutEnregistrerPaiement);
+            Assert.True(vm.PeutJustifier);
+            Assert.False(vm.PeutAssignerFrais);
+            Assert.False(vm.PeutAjouterTuteur);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    [Fact]
+    public async Task Une_action_sans_permission_donne_un_message_clair_au_lieu_de_s_executer()
+    {
+        try
+        {
+            var (vm, _, eleves, _) = await FicheEleveFabrique.CreerAsync(permissions: []);
+
+            await vm.ModifierCommand.ExecuteAsync(null);
+            Assert.Equal("Vous n'avez pas le droit de modifier un élève. Demandez à un administrateur de le faire.", vm.MessageEchec);
+
+            await vm.EnregistrerPaiementCommand.ExecuteAsync(null);
+            Assert.Equal("Vous n'avez pas le droit d'enregistrer un paiement. Demandez à un administrateur de le faire.", vm.MessageEchec);
+
+            await vm.AssignerFraisCommand.ExecuteAsync(null);
+            Assert.Equal("Vous n'avez pas le droit d'assigner un frais. Demandez à un administrateur de le faire.", vm.MessageEchec);
+
+            await vm.AjouterTuteurCommand.ExecuteAsync(null);
+            Assert.Equal("Vous n'avez pas le droit d'ajouter un tuteur. Demandez à un administrateur de le faire.", vm.MessageEchec);
+
+            await vm.LierTuteurCommand.ExecuteAsync(null);
+            Assert.Equal("Vous n'avez pas le droit de lier un tuteur à un élève. Demandez à un administrateur de le faire.", vm.MessageEchec);
+
+            Assert.Empty(eleves.Modifications);
+            Assert.Null(ServiceModal.Instance.ModalActif);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
+    }
+
+    // ----- Construction par le conteneur -----
 
     [AvaloniaFact]
-    public void ConstructeurParameterless_resout_via_le_conteneur_sans_exception()
+    public void Le_constructeur_sans_parametre_se_resout_par_le_conteneur_et_exige_une_session()
     {
-        var vm = new ElevesFicheViewModel();
+        try
+        {
+            SessionUtilisateur.Fermer();
+            ContexteFicheEleve.Prochain = null;
 
-        Assert.NotNull(vm);
+            var vm = new ElevesFicheViewModel();
+
+            Assert.NotNull(vm.Tuteurs);
+            Assert.NotNull(vm.Notes);
+            Assert.False(vm.FicheAffichable);
+        }
+        finally { FicheEleveFabrique.Nettoyer(); }
     }
 }

@@ -24,6 +24,8 @@ public sealed class ServiceTuteursLocal : ITuteurRepository
 
     public async Task<Guid> CreerTuteurAsync(CreerTuteurApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.TuteurCreer, GardeDroits.MessageRefus("ajouter un tuteur"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalTuteurRepository(contexte);
         var tuteur = new Tuteur(
