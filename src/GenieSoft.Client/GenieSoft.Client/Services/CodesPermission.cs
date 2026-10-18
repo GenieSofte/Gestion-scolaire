@@ -105,4 +105,20 @@ public static class CodesPermission
     // Modes de paiement : mêmes codes que les [RequierPermission] de ModesPaiementController.
     public const string ModePaiementCreer = "mode_paiement.creer";
     public const string ModePaiementArchiver = "mode_paiement.archiver";
+
+    // Classes : mêmes codes que les [RequierPermission] de ClassesController. Pas d'archiver :
+    // aucune commande Archiver/Réactiver n'existe pour Classe à ce jour (Point 7.5 de l'audit,
+    // hors périmètre de ce lot — nécessite d'abord une commande Application/Api dédiée).
+    public const string ClasseCreer = "classe.creer";
+    public const string ClasseModifier = "classe.modifier";
+
+    // Matières : mêmes codes que les [RequierPermission] de MatieresController.
+    public const string MatiereCreer = "matiere.creer";
+    public const string MatiereModifier = "matiere.modifier";
+    public const string MatiereArchiver = "matiere.archiver";
+
+    // Stages : mêmes codes que les [RequierPermission] de StagesController.
+    public const string StageCreer = "stage.creer";
+    public const string StageModifier = "stage.modifier";
+    public const string StageArchiver = "stage.archiver";
 }
