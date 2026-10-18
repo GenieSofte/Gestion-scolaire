@@ -24,6 +24,8 @@ public sealed class ServiceMatieresLocal : IMatiereRepository
 
     public async Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.MatiereCreer, GardeDroits.MessageRefus("créer une matière"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalMatiereRepository(contexte);
         var matiere = new Matiere(ConfigurationClient.Actuelle.EtablissementId, requete.Nom, requete.Code);
@@ -36,6 +38,8 @@ public sealed class ServiceMatieresLocal : IMatiereRepository
 
     public async Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.MatiereModifier, GardeDroits.MessageRefus("modifier une matière"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalMatiereRepository(contexte);
         var matiere = await repository.ObtenirParIdAsync(matiereId, ConfigurationClient.Actuelle.EtablissementId, ct)
@@ -47,6 +51,8 @@ public sealed class ServiceMatieresLocal : IMatiereRepository
 
     public async Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.MatiereArchiver, GardeDroits.MessageRefus("archiver une matière"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalMatiereRepository(contexte);
         var matiere = await repository.ObtenirParIdAsync(matiereId, ConfigurationClient.Actuelle.EtablissementId, ct)
