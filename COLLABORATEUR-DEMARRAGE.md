@@ -584,6 +584,13 @@ date/heure réelle du commit. Le plus récent en premier.
   sans rapport avec ce lot : `client.settings.json` absent du bin de test,
   touche aussi `BulletinViewModelTests`/`PremiereConnexion`/`UtilisateursFiche`.
 
+- **2026-10-18 01:11** (`ef66d8d`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
+  Revue de la correction précédente (`a8a56ff`) : le test de défilement de la barre compacte de
+  Sécurité n'avait reçu que `JournalAuditConsulter`, ce qui masquait 3 des 5 onglets et plaçait
+  Sécurité en 1er bouton visible — le test passait sans jamais exercer le défilement qu'il
+  prétend vérifier. Lui accorde les 5 permissions "Consulter" pour que Sécurité reste réellement
+  le 4e bouton d'une barre à 5 boutons visibles. Suite complète : 1622/1622 (1 ignoré).
+
 - **2026-10-18 01:02** (`a8a56ff`, branche `worktree-masquage-ecrans-non-admin-sous-projet-1`) —
   Revue finale du sous-projet 1 (branche entière) : faille critique trouvée et corrigée. Les
   propriétés `OngletVisible*`/`AccesRefuseMessage` ajoutées aux tâches 6-9 n'étaient câblées dans
