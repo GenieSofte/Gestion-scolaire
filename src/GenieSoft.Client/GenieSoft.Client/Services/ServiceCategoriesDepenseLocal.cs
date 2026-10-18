@@ -25,6 +25,8 @@ public sealed class ServiceCategoriesDepenseLocal : ICategorieDepenseRepository
 
     public async Task<Guid> CreerCategorieDepenseAsync(CreerCategorieDepenseApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.CategorieDepenseCreer, GardeDroits.MessageRefus("créer une catégorie de dépense"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalCategorieDepenseRepository(contexte);
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
@@ -44,6 +46,8 @@ public sealed class ServiceCategoriesDepenseLocal : ICategorieDepenseRepository
 
     public async Task ArchiverCategorieDepenseAsync(Guid id, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.CategorieDepenseArchiver, GardeDroits.MessageRefus("archiver une catégorie de dépense"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalCategorieDepenseRepository(contexte);
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
