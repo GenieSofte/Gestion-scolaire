@@ -16,7 +16,8 @@ public class CreerEvaluationHandlerTests
     private static (CreerEvaluationHandler handler, Mock<IEvaluationRepository> evaluations) CreerHandler(
         Guid etablissementId, Guid periodeId, Guid classeId, Guid matiereId, Guid enseignantId, Guid typeEvaluationId,
         bool periodeTrouvee = true, bool classeTrouvee = true, bool matiereTrouvee = true, bool enseignantTrouve = true,
-        bool typeEvaluationTrouve = true, bool typeEvaluationSysteme = true, Guid? typeEvaluationAutreEtablissement = null)
+        bool typeEvaluationTrouve = true, bool typeEvaluationSysteme = true, Guid? typeEvaluationAutreEtablissement = null,
+        bool matiereArchivee = false)
     {
         var evaluations = new Mock<IEvaluationRepository>();
 
@@ -33,8 +34,10 @@ public class CreerEvaluationHandlerTests
                 : null);
 
         var matieres = new Mock<IMatiereRepository>();
+        Matiere? matiere = matiereTrouvee ? new Matiere(etablissementId, "Mathématiques") : null;
+        if (matiere is not null && matiereArchivee) matiere.MarquerSupprime(null, DateTime.UtcNow);
         matieres.Setup(r => r.ObtenirParIdAsync(matiereId, etablissementId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(matiereTrouvee ? new Matiere(etablissementId, "Mathématiques") : null);
+            .ReturnsAsync(matiere);
 
         var enseignants = new Mock<IEnseignantRepository>();
         enseignants.Setup(r => r.ObtenirParIdAsync(enseignantId, etablissementId, It.IsAny<CancellationToken>()))
@@ -130,6 +133,21 @@ public class CreerEvaluationHandlerTests
         var (handler, evaluations) = CreerHandler(etablissementId, periodeId, classeId, matiereId, enseignantId, typeEvaluationId, matiereTrouvee: false);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
+            new CreerEvaluationCommand(etablissementId, periodeId, classeId, matiereId, enseignantId, typeEvaluationId,
+                "Devoir n°1", new DateTime(2026, 9, 10, 0, 0, 0, DateTimeKind.Utc), null, null),
+            CancellationToken.None));
+
+        evaluations.Verify(r => r.Ajouter(It.IsAny<Evaluation>()), Times.Never);
+    }
+
+    /// <summary>Point 10.1 de l'audit (2026-10-19).</summary>
+    [Fact]
+    public async Task Handle_refuse_une_matiere_archivee()
+    {
+        var (etablissementId, periodeId, classeId, matiereId, enseignantId, typeEvaluationId) = NouveauxIdentifiants();
+        var (handler, evaluations) = CreerHandler(etablissementId, periodeId, classeId, matiereId, enseignantId, typeEvaluationId, matiereArchivee: true);
+
+        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(
             new CreerEvaluationCommand(etablissementId, periodeId, classeId, matiereId, enseignantId, typeEvaluationId,
                 "Devoir n°1", new DateTime(2026, 9, 10, 0, 0, 0, DateTimeKind.Utc), null, null),
             CancellationToken.None));

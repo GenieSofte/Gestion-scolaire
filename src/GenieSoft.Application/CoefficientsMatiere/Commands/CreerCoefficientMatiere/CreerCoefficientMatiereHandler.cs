@@ -32,6 +32,8 @@ public sealed class CreerCoefficientMatiereHandler : IRequestHandler<CreerCoeffi
         var matiere = await _matieres.ObtenirParIdAsync(request.MatiereId, request.EtablissementId, ct);
         if (matiere is null)
             throw new RessourceReferenceeIntrouvableException("matière");
+        if (matiere.EstSupprime)
+            throw new ErreurValidationException([$"« {matiere.Nom} » a été archivée et ne peut plus recevoir de coefficient."]);
 
         var niveauClasse = await _niveauxClasses.ObtenirParIdAsync(request.NiveauClasseId, request.EtablissementId, ct);
         if (niveauClasse is null)

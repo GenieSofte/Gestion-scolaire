@@ -15,13 +15,16 @@ public class CreerCoefficientMatiereHandlerTests
 
     private static (CreerCoefficientMatiereHandler handler, Mock<ICoefficientMatiereRepository> coefficients) CreerHandler(
         Guid etablissementId, Guid matiereId, Guid niveauClasseId, Guid anneeScolaireId,
-        bool matiereTrouvee = true, bool niveauClasseTrouve = true, bool anneeScolaireTrouvee = true)
+        bool matiereTrouvee = true, bool niveauClasseTrouve = true, bool anneeScolaireTrouvee = true,
+        bool matiereArchivee = false)
     {
         var coefficients = new Mock<ICoefficientMatiereRepository>();
 
         var matieres = new Mock<IMatiereRepository>();
+        Matiere? matiere = matiereTrouvee ? new Matiere(etablissementId, "Mathématiques") : null;
+        if (matiere is not null && matiereArchivee) matiere.MarquerSupprime(null, DateTime.UtcNow);
         matieres.Setup(r => r.ObtenirParIdAsync(matiereId, etablissementId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(matiereTrouvee ? new Matiere(etablissementId, "Mathématiques") : null);
+            .ReturnsAsync(matiere);
 
         var niveauxClasses = new Mock<INiveauClasseRepository>();
         niveauxClasses.Setup(r => r.ObtenirParIdAsync(niveauClasseId, etablissementId, It.IsAny<CancellationToken>()))
@@ -60,6 +63,20 @@ public class CreerCoefficientMatiereHandlerTests
         var (handler, coefficients) = CreerHandler(etablissementId, matiereId, niveauClasseId, anneeScolaireId, matiereTrouvee: false);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
+            new CreerCoefficientMatiereCommand(etablissementId, matiereId, niveauClasseId, anneeScolaireId, 3),
+            CancellationToken.None));
+
+        coefficients.Verify(r => r.Ajouter(It.IsAny<CoefficientMatiere>()), Times.Never);
+    }
+
+    /// <summary>Point 10.1 de l'audit (2026-10-19).</summary>
+    [Fact]
+    public async Task Handle_refuse_une_matiere_archivee()
+    {
+        var (etablissementId, matiereId, niveauClasseId, anneeScolaireId) = NouveauxIdentifiants();
+        var (handler, coefficients) = CreerHandler(etablissementId, matiereId, niveauClasseId, anneeScolaireId, matiereArchivee: true);
+
+        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(
             new CreerCoefficientMatiereCommand(etablissementId, matiereId, niveauClasseId, anneeScolaireId, 3),
             CancellationToken.None));
 

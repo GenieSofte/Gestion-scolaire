@@ -48,6 +48,8 @@ public sealed class CreerPresenceHandler : IRequestHandler<CreerPresenceCommand,
             var matiere = await _matieres.ObtenirParIdAsync(request.MatiereId.Value, request.EtablissementId, ct);
             if (matiere is null)
                 throw new RessourceReferenceeIntrouvableException("matière");
+            if (matiere.EstSupprime)
+                throw new ErreurValidationException([$"« {matiere.Nom} » a été archivée et ne peut plus être associée à une présence."]);
         }
 
         var presence = new Presence(

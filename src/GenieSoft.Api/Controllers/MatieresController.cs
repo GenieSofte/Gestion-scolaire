@@ -3,6 +3,7 @@ using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Matieres.Commands.ArchiverMatiere;
 using GenieSoft.Application.Matieres.Commands.CreerMatiere;
 using GenieSoft.Application.Matieres.Commands.ModifierMatiere;
+using GenieSoft.Application.Matieres.Commands.ReactiverMatiere;
 using GenieSoft.Application.Matieres.Queries.ObtenirMatieres;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -69,6 +70,20 @@ public sealed class MatieresController : ControllerBase
     public async Task<IActionResult> Archiver(Guid id, CancellationToken ct)
     {
         var commande = new ArchiverMatiereCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
+
+    /// <summary>Annule l'archivage d'une matière. Même permission que l'archivage
+    /// ("matiere.archiver" — aucun rôle ne détient de permission "matiere.reactiver"
+    /// séparée, même convention que Classe/NiveauClasse).</summary>
+    /// <param name="id">Identifiant de la matière à réactiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPost("{id:guid}/reactiver")]
+    [RequierPermission("matiere.archiver")]
+    public async Task<IActionResult> Reactiver(Guid id, CancellationToken ct)
+    {
+        var commande = new ReactiverMatiereCommand(_utilisateurCourant.EtablissementId!.Value, id);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }

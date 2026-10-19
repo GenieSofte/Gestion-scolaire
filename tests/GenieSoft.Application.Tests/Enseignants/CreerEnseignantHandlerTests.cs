@@ -122,4 +122,32 @@ public class CreerEnseignantHandlerTests
 
         repo.Verify(r => r.Ajouter(It.IsAny<Enseignant>()), Times.Never);
     }
+
+    /// <summary>Point 10.1 de l'audit (2026-10-19) : depuis qu'EfMatiereRepository ne filtre
+    /// plus "!EstSupprime", ObtenirToutesAsync renvoie désormais aussi les matières
+    /// archivées — idsConnus doit continuer à les exclure explicitement, sinon une
+    /// matière archivée redeviendrait assignable à un nouvel enseignant.</summary>
+    [Fact]
+    public async Task Handle_leve_RessourceReferenceeIntrouvableException_si_une_matiere_est_archivee()
+    {
+        var etablissementId = Guid.NewGuid();
+        var statutId = Guid.NewGuid();
+        var matiereArchivee = new Matiere(etablissementId, "Latin");
+        matiereArchivee.MarquerSupprime(null, DateTime.UtcNow);
+        var repo = new Mock<IEnseignantRepository>();
+        var statutsEnseignants = new Mock<IStatutEnseignantRepository>();
+        statutsEnseignants.Setup(r => r.ObtenirParIdAsync(statutId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StatutEnseignant("TITULAIRE", "Titulaire", systeme: true, etablissementId: null));
+        var matieres = new Mock<IMatiereRepository>();
+        matieres.Setup(m => m.ObtenirToutesAsync(etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([matiereArchivee]);
+        var handler = CreerHandler(repo, statutsEnseignants, matieres);
+
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
+            new CreerEnseignantCommand(etablissementId, "Amadou", "Ibrahim", statutId, null, null, null, null, null, null,
+                [matiereArchivee.Id]),
+            CancellationToken.None));
+
+        repo.Verify(r => r.Ajouter(It.IsAny<Enseignant>()), Times.Never);
+    }
 }

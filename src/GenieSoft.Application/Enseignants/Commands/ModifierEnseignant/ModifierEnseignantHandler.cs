@@ -51,7 +51,7 @@ public sealed class ModifierEnseignantHandler : IRequestHandler<ModifierEnseigna
             if (nouveauxIds.Count > 0)
             {
                 var matieresEtablissement = await _matieres.ObtenirToutesAsync(request.EtablissementId, ct);
-                var idsConnus = matieresEtablissement.Select(m => m.Id).ToHashSet();
+                var idsConnus = matieresEtablissement.Where(m => !m.EstSupprime).Select(m => m.Id).ToHashSet();
                 if (nouveauxIds.Any(id => !idsConnus.Contains(id)))
                     throw new RessourceReferenceeIntrouvableException("matière");
             }

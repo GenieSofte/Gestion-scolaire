@@ -47,6 +47,8 @@ public sealed class CreerEvaluationHandler : IRequestHandler<CreerEvaluationComm
         var matiere = await _matieres.ObtenirParIdAsync(request.MatiereId, request.EtablissementId, ct);
         if (matiere is null)
             throw new RessourceReferenceeIntrouvableException("matière");
+        if (matiere.EstSupprime)
+            throw new ErreurValidationException([$"« {matiere.Nom} » a été archivée et ne peut plus recevoir de nouvelle évaluation."]);
 
         var enseignant = await _enseignants.ObtenirParIdAsync(request.EnseignantId, request.EtablissementId, ct);
         if (enseignant is null)

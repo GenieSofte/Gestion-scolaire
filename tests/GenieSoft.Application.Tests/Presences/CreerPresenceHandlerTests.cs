@@ -112,4 +112,19 @@ public class CreerPresenceHandlerTests
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
     }
+
+    /// <summary>Point 10.1 de l'audit (2026-10-19).</summary>
+    [Fact]
+    public async Task Handle_refuse_une_matiere_archivee()
+    {
+        var etablissementId = Guid.NewGuid();
+        var matiere = new Matiere(etablissementId, "Mathématiques");
+        matiere.MarquerSupprime(null, DateTime.UtcNow);
+        var handler = CreerHandler(etablissementId, out var presences, out _, out _, out _, out _, matiereRetournee: matiere);
+        var commande = new CreerPresenceCommand(etablissementId, Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, StatutPresence.Present, null, null, matiere.Id);
+
+        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(commande, CancellationToken.None));
+
+        presences.Verify(p => p.Ajouter(It.IsAny<Presence>()), Times.Never);
+    }
 }

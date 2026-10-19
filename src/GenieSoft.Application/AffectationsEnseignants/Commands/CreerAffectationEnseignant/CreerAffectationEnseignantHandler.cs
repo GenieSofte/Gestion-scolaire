@@ -43,6 +43,8 @@ public sealed class CreerAffectationEnseignantHandler : IRequestHandler<CreerAff
         var matiere = await _matieres.ObtenirParIdAsync(request.MatiereId, request.EtablissementId, ct);
         if (matiere is null)
             throw new RessourceReferenceeIntrouvableException("matière");
+        if (matiere.EstSupprime)
+            throw new ErreurValidationException([$"« {matiere.Nom} » a été archivée et ne peut plus être affectée à une classe."]);
 
         var anneeScolaire = await _anneesScolaires.ObtenirParIdAsync(request.AnneeScolaireId, request.EtablissementId, ct);
         if (anneeScolaire is null)

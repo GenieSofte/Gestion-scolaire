@@ -17,7 +17,7 @@ public class CreerCreneauHandlerTests
     private static (CreerCreneauHandler handler, Mock<ICreneauEdtRepository> creneaux, Mock<IUnitOfWork> uow, Mock<IJournalAuditRepository> journalAudit) CreerHandler(
         Guid etablissementId, Guid classeId, Guid matiereId, Guid enseignantId, Guid anneeScolaireId,
         bool classeTrouvee = true, bool matiereTrouvee = true, bool enseignantTrouve = true, bool anneeScolaireTrouvee = true,
-        IReadOnlyList<CreneauEdt>? creneauxExistants = null)
+        IReadOnlyList<CreneauEdt>? creneauxExistants = null, bool matiereArchivee = false)
     {
         var creneaux = new Mock<ICreneauEdtRepository>();
         creneaux.Setup(r => r.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>()))
@@ -28,8 +28,10 @@ public class CreerCreneauHandlerTests
             .ReturnsAsync(classeTrouvee ? new Classe(etablissementId, "6ème A", Guid.NewGuid(), anneeScolaireId, Cycle.College, TypeEnseignement.General) : null);
 
         var matieres = new Mock<IMatiereRepository>();
+        Matiere? matiere = matiereTrouvee ? new Matiere(etablissementId, "Mathématiques") : null;
+        if (matiere is not null && matiereArchivee) matiere.MarquerSupprime(null, DateTime.UtcNow);
         matieres.Setup(r => r.ObtenirParIdAsync(matiereId, etablissementId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(matiereTrouvee ? new Matiere(etablissementId, "Mathématiques") : null);
+            .ReturnsAsync(matiere);
 
         var enseignants = new Mock<IEnseignantRepository>();
         enseignants.Setup(r => r.ObtenirParIdAsync(enseignantId, etablissementId, It.IsAny<CancellationToken>()))
@@ -117,6 +119,20 @@ public class CreerCreneauHandlerTests
         var (handler, creneaux, _, _) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, matiereTrouvee: false);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
+            new CreerCreneauCommand(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null),
+            CancellationToken.None));
+
+        creneaux.Verify(r => r.Ajouter(It.IsAny<CreneauEdt>()), Times.Never);
+    }
+
+    /// <summary>Point 10.1 de l'audit (2026-10-19).</summary>
+    [Fact]
+    public async Task Handle_refuse_une_matiere_archivee()
+    {
+        var (etablissementId, classeId, matiereId, enseignantId, anneeScolaireId) = NouveauxIdentifiants();
+        var (handler, creneaux, _, _) = CreerHandler(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, matiereArchivee: true);
+
+        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(
             new CreerCreneauCommand(etablissementId, classeId, matiereId, enseignantId, anneeScolaireId, 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null),
             CancellationToken.None));
 

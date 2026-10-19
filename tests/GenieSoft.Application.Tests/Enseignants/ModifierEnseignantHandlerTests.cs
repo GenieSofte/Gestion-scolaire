@@ -105,6 +105,30 @@ public class ModifierEnseignantHandlerTests
         enseignantsMatieres.Verify(em => em.Ajouter(It.Is<EnseignantMatiere>(x => x.MatiereId == matiereConservee.Id)), Times.Never);
     }
 
+    /// <summary>Point 10.1 de l'audit (2026-10-19) : même raisonnement que
+    /// CreerEnseignantHandlerTests — idsConnus doit exclure explicitement les matières
+    /// archivées depuis qu'EfMatiereRepository ne les filtre plus.</summary>
+    [Fact]
+    public async Task Handle_leve_RessourceReferenceeIntrouvableException_si_une_matiere_est_archivee()
+    {
+        var etablissementId = Guid.NewGuid();
+        var statutId = Guid.NewGuid();
+        var enseignant = CreerEnseignant(etablissementId, statutId);
+        var matiereArchivee = new Matiere(etablissementId, "Latin");
+        matiereArchivee.MarquerSupprime(null, DateTime.UtcNow);
+
+        var (_, _, matieres, enseignantsMatieres, _, handler) = CreerHandler(etablissementId, enseignant, statutId);
+        matieres.Setup(m => m.ObtenirToutesAsync(etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([matiereArchivee]);
+
+        await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
+            new ModifierEnseignantCommand(etablissementId, enseignant.Id, "Amadou", "Ibrahim", statutId, null, null, null, null, null,
+                [matiereArchivee.Id]),
+            CancellationToken.None));
+
+        enseignantsMatieres.Verify(em => em.Ajouter(It.IsAny<EnseignantMatiere>()), Times.Never);
+    }
+
     [Fact]
     public async Task Handle_avec_une_liste_vide_retire_toutes_les_matieres()
     {

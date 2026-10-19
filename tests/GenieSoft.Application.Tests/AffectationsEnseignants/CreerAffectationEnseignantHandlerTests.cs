@@ -15,7 +15,8 @@ public class CreerAffectationEnseignantHandlerTests
 
     private static (CreerAffectationEnseignantHandler handler, Mock<IAffectationEnseignantRepository> affectations, Mock<IUnitOfWork> uow) CreerHandler(
         Guid etablissementId, Guid enseignantId, Guid classeId, Guid matiereId, Guid anneeScolaireId,
-        bool enseignantTrouve = true, bool classeTrouvee = true, bool matiereTrouvee = true, bool anneeScolaireTrouvee = true)
+        bool enseignantTrouve = true, bool classeTrouvee = true, bool matiereTrouvee = true, bool anneeScolaireTrouvee = true,
+        bool matiereArchivee = false)
     {
         var affectations = new Mock<IAffectationEnseignantRepository>();
 
@@ -30,8 +31,10 @@ public class CreerAffectationEnseignantHandlerTests
                 : null);
 
         var matieres = new Mock<IMatiereRepository>();
+        Matiere? matiere = matiereTrouvee ? new Matiere(etablissementId, "Mathématiques") : null;
+        if (matiere is not null && matiereArchivee) matiere.MarquerSupprime(null, DateTime.UtcNow);
         matieres.Setup(r => r.ObtenirParIdAsync(matiereId, etablissementId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(matiereTrouvee ? new Matiere(etablissementId, "Mathématiques") : null);
+            .ReturnsAsync(matiere);
 
         var anneesScolaires = new Mock<IAnneeScolaireRepository>();
         anneesScolaires.Setup(r => r.ObtenirParIdAsync(anneeScolaireId, etablissementId, It.IsAny<CancellationToken>()))
@@ -96,6 +99,22 @@ public class CreerAffectationEnseignantHandlerTests
         var (handler, affectations, _) = CreerHandler(etablissementId, enseignantId, classeId, matiereId, anneeScolaireId, matiereTrouvee: false);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
+            new CreerAffectationEnseignantCommand(etablissementId, enseignantId, classeId, matiereId, anneeScolaireId, null, null, false),
+            CancellationToken.None));
+
+        affectations.Verify(r => r.Ajouter(It.IsAny<AffectationEnseignant>()), Times.Never);
+    }
+
+    /// <summary>Point 10.1 de l'audit (2026-10-19) : depuis qu'EfMatiereRepository ne filtre
+    /// plus "!EstSupprime", une matière archivée reste trouvable — ce handler doit la
+    /// rejeter explicitement lui-même, plutôt que de créer une affectation invalide.</summary>
+    [Fact]
+    public async Task Handle_refuse_une_matiere_archivee()
+    {
+        var (etablissementId, enseignantId, classeId, matiereId, anneeScolaireId) = NouveauxIdentifiants();
+        var (handler, affectations, _) = CreerHandler(etablissementId, enseignantId, classeId, matiereId, anneeScolaireId, matiereArchivee: true);
+
+        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(
             new CreerAffectationEnseignantCommand(etablissementId, enseignantId, classeId, matiereId, anneeScolaireId, null, null, false),
             CancellationToken.None));
 

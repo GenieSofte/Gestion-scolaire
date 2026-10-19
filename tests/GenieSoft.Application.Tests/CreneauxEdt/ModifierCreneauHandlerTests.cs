@@ -14,7 +14,7 @@ public class ModifierCreneauHandlerTests
         Guid etablissementId, Guid matiereId, Guid enseignantId,
         bool matiereTrouvee = true, bool enseignantTrouve = true,
         IReadOnlyList<CreneauEdt>? autresCreneaux = null,
-        Guid? anneeScolaireId = null)
+        Guid? anneeScolaireId = null, bool matiereArchivee = false)
     {
         var creneau = new CreneauEdt(etablissementId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), anneeScolaireId ?? Guid.NewGuid(),
             1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), "Salle 1");
@@ -25,8 +25,10 @@ public class ModifierCreneauHandlerTests
         creneaux.Setup(r => r.ObtenirTousAsync(etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(tousLesCreneaux);
 
         var matieres = new Mock<IMatiereRepository>();
+        Matiere? matiere = matiereTrouvee ? new Matiere(etablissementId, "Physique-Chimie") : null;
+        if (matiere is not null && matiereArchivee) matiere.MarquerSupprime(null, DateTime.UtcNow);
         matieres.Setup(r => r.ObtenirParIdAsync(matiereId, etablissementId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(matiereTrouvee ? new Matiere(etablissementId, "Physique-Chimie") : null);
+            .ReturnsAsync(matiere);
 
         var enseignants = new Mock<IEnseignantRepository>();
         enseignants.Setup(r => r.ObtenirParIdAsync(enseignantId, etablissementId, It.IsAny<CancellationToken>()))
@@ -124,6 +126,20 @@ public class ModifierCreneauHandlerTests
         var (handler, _, _, creneau, _) = CreerHandler(etablissementId, matiereId, enseignantId, matiereTrouvee: false);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(
+            new ModifierCreneauCommand(etablissementId, creneau.Id, matiereId, enseignantId, 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null),
+            CancellationToken.None));
+    }
+
+    /// <summary>Point 10.1 de l'audit (2026-10-19).</summary>
+    [Fact]
+    public async Task Handle_refuse_une_matiere_archivee()
+    {
+        var etablissementId = Guid.NewGuid();
+        var matiereId = Guid.NewGuid();
+        var enseignantId = Guid.NewGuid();
+        var (handler, _, _, creneau, _) = CreerHandler(etablissementId, matiereId, enseignantId, matiereArchivee: true);
+
+        await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(
             new ModifierCreneauCommand(etablissementId, creneau.Id, matiereId, enseignantId, 1, TimeSpan.FromHours(8), TimeSpan.FromHours(9), null),
             CancellationToken.None));
     }
