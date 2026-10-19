@@ -109,6 +109,17 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
 
+    /// <summary>Point 7.5 de l'audit (2026-10-19, mécanisme transverse Archiver/
+    /// Réactiver) — le bouton "Archiver la classe" du menu "…" était jusqu'ici
+    /// entièrement inerte (aucune Command).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstActive))]
+    [NotifyPropertyChangedFor(nameof(EstArchivee))]
+    public partial bool EstSupprime { get; set; }
+
+    public bool EstActive => !EstSupprime;
+    public bool EstArchivee => EstSupprime;
+
     public ClassesFicheViewModel()
         : this(ConteneurApplication.Fournisseur.GetRequiredService<IAffectationEnseignantRepository>(),
                ConteneurApplication.Fournisseur.GetRequiredService<IInscriptionRepository>(),
@@ -151,6 +162,7 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
         TitulaireAffiche = _classe?.ATitulaire == true
             ? $"{_classe.TitulaireNom} · {_classe.TitulaireMatiere}"
             : "Aucun titulaire assigné";
+        EstSupprime = _classe?.EstSupprime ?? false;
 
         FilAriane =
         [
@@ -302,6 +314,45 @@ public sealed partial class ClassesFicheViewModel : ViewModelBase, IDemandeNavig
             }
 
             MessageConfirmation = $"{NomAffiche} a été modifiée avec succès.";
+        }
+    }
+
+    /// <summary>"Archiver la classe" (menu "…", Point 7.5 de l'audit) — même
+    /// patron que ClassesListeViewModel.ArchiverClasseAsync.</summary>
+    [RelayCommand]
+    private async Task ArchiverAsync()
+    {
+        if (_classe is null) return;
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver cette classe ?",
+            $"{NomAffiche} sera archivée et ne sera plus visible dans la liste des classes actives.",
+            ct => _serviceClasses.ArchiverClasseAsync(_classe.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            EstSupprime = true;
+            MessageConfirmation = $"{NomAffiche} a été archivée.";
+        }
+    }
+
+    /// <summary>"Réactiver" (menu "…", visible seulement sur une classe
+    /// archivée) : même permission que l'archivage.</summary>
+    [RelayCommand]
+    private async Task ReactiverAsync()
+    {
+        if (_classe is null) return;
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Réactiver cette classe ?",
+            $"{NomAffiche} redeviendra visible dans la liste des classes actives.",
+            ct => _serviceClasses.ReactiverClasseAsync(_classe.Id, ct),
+            texteConfirmer: "Réactiver");
+
+        if (confirme)
+        {
+            EstSupprime = false;
+            MessageConfirmation = $"{NomAffiche} est de nouveau active.";
         }
     }
 }

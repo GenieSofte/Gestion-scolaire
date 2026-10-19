@@ -64,7 +64,15 @@
           <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space2}">
             <CheckBox Grid.Column="0" IsChecked="{Binding EstSelectionne}" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Classes="card-title" Text="{Binding Nom}" VerticalAlignment="Center" />
-            <controls:Badge Grid.Column="2" Classes="neutral" Content="{Binding Salle}" IsVisible="{Binding ASalle}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space2}" VerticalAlignment="Center">
+              <!-- Statut Actif/Archivée (Point 7.5 de l'audit, 2026-10-19) — même
+                   patron Classes.success/Classes.danger qu'EleveLigne.EstActif/
+                   EstInactif. Visible seulement si archivée : une classe active
+                   n'a pas besoin d'un badge en plus de la salle. -->
+              <controls:Badge Classes.success="{Binding EstActive}" Classes.danger="{Binding EstArchivee}"
+                               Content="{Binding StatutLibelle}" IsVisible="{Binding EstArchivee}" />
+              <controls:Badge Classes="neutral" Content="{Binding Salle}" IsVisible="{Binding ASalle}" />
+            </StackPanel>
 
             <!-- Bouton "more" (classes.html:101-107, dropdown "cls-N").
                  "Voir la fiche" retiré (2026-09-20) : cliquer la carte ouvre
@@ -107,6 +115,29 @@
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconAttendance}" />
                         <TextBlock Text="Emploi du temps" />
+                      </StackPanel>
+                    </Button>
+                    <!-- Archiver/Réactiver (Point 7.5 de l'audit, 2026-10-19) :
+                         Classe n'avait jusqu'ici aucune commande d'archivage —
+                         même patron qu'ElevesListeView.ArchiverCommand (visible
+                         seulement sur une carte active, respectivement
+                         archivée). -->
+                    <Button Classes="dropdown-item"
+                            Command="{Binding ((vm:ClassesListeViewModel)DataContext).ArchiverClasseCommand, ElementName=CartesPrimaire}"
+                            CommandParameter="{Binding}"
+                            IsVisible="{Binding EstActive}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconTrash}" />
+                        <TextBlock Text="Archiver la classe" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="dropdown-item"
+                            Command="{Binding ((vm:ClassesListeViewModel)DataContext).ReactiverClasseCommand, ElementName=CartesPrimaire}"
+                            CommandParameter="{Binding}"
+                            IsVisible="{Binding EstArchivee}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconCheck}" />
+                        <TextBlock Text="Réactiver" />
                       </StackPanel>
                     </Button>
                   </StackPanel>
@@ -232,7 +263,7 @@
              TermeRecherche était liée sans jamais filtrer aucune carte.
              Bouton de tri ajouté à côté : alphabétique par nom, au sein de
              chaque cycle. -->
-        <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
+        <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space3}">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"
@@ -256,9 +287,24 @@
               </controls:Icon.Margin>
             </controls:Icon>
           </Grid>
+
+          <!-- Segmented control de statut (Point 7.5 de l'audit, 2026-10-19) :
+               Classe n'avait jusqu'ici aucune notion d'archivage côté client
+               — même patron qu'EnseignantsListeView/ElevesListeView, voir
+               Resources/Controls/Segmented.axaml ("segment") et
+               Converters/EnumEgalConverter.cs. -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="1" VerticalAlignment="Center">
+            <RadioButton GroupName="FiltreStatutClasse" Classes="segment" Content="Toutes"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutClasse.Tous}}" />
+            <RadioButton GroupName="FiltreStatutClasse" Classes="segment" Content="Actives"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutClasse.Actives}}" />
+            <RadioButton GroupName="FiltreStatutClasse" Classes="segment" Content="Archivées"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutClasse.Archivees}}" />
+          </StackPanel>
+
           <!-- Tri réel (2026-10-04) — le chevron change de sens avec
                TriDescendant, même patron qu'EnseignantsListeView/ElevesListeView. -->
-          <Button Grid.Column="1" Classes="secondary sm" Command="{Binding TrierParNomCommand}"
+          <Button Grid.Column="2" Classes="secondary sm" Command="{Binding TrierParNomCommand}"
                   ToolTip.Tip="Trier par nom">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
               <TextBlock Text="Nom" />
@@ -427,10 +473,11 @@
            de la carte consultée, et permet d'ouvrir la fiche complète
            (ClassesFicheView, via ContexteFicheClasse + la route
            "classes-fiche" enregistrée dans MainViewModel), avec le même
-           titulaire/effectif que la carte (2026-09-20). Pas de statut
-           Actif/Inactif ici, à la différence d'Élèves/Enseignants : une
-           classe n'a pas de notion d'archivage. Échap referme (même
-           commande que le voile et le bouton "X"). -->
+           titulaire/effectif que la carte (2026-09-20). Statut Actif/Archivée
+           et boutons Archiver/Réactiver ajoutés le 2026-10-19 (Point 7.5 de
+           l'audit, mécanisme transverse Archiver/Réactiver — jusqu'ici
+           Classe n'avait aucune notion d'archivage côté client). Échap
+           referme (même commande que le voile et le bouton "X"). -->
       <Border Width="{DynamicResource FicheVoletW}"
               HorizontalAlignment="Right"
               IsVisible="{Binding CarteConsultee, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -455,6 +502,7 @@
           </Border>
           <TextBlock Text="{Binding Nom}" Classes="text-card-title" HorizontalAlignment="Center" />
           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}" HorizontalAlignment="Center">
+            <controls:Badge Classes.success="{Binding EstActive}" Classes.danger="{Binding EstArchivee}" Content="{Binding StatutLibelle}" />
             <controls:Badge Classes="neutral" Content="{Binding TypeEnseignementLibelle}" />
             <controls:Badge Classes="neutral" Content="{Binding Salle}" IsVisible="{Binding ASalle}" />
           </StackPanel>
@@ -498,6 +546,17 @@
 
           <Button Classes="primary" HorizontalAlignment="Stretch" Content="Ouvrir la fiche complète"
                   Command="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).OuvrirFicheCompleteCommand}" />
+
+          <!-- Archiver/Réactiver (Point 7.5 de l'audit, 2026-10-19) — même
+               patron que le bouton "Archiver ce dossier"/"Réactiver ce
+               dossier" d'ElevesListeView. DataContext ambiant = CarteConsultee
+               (le Binding="{Binding}" ci-dessous vise donc directement la
+               ClasseCarte, pas besoin d'ElementName ici : ce Button n'est pas
+               dans un Popup de Flyout). -->
+          <Button Classes="ghost destructive" HorizontalAlignment="Stretch" Content="Archiver la classe" IsVisible="{Binding EstActive}"
+                  Command="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).ArchiverClasseCommand}" CommandParameter="{Binding}" />
+          <Button Classes="secondary" HorizontalAlignment="Stretch" Content="Réactiver" IsVisible="{Binding EstArchivee}"
+                  Command="{Binding $parent[UserControl].((vm:ClassesListeViewModel)DataContext).ReactiverClasseCommand}" CommandParameter="{Binding}" />
         </StackPanel>
       </Border>
       </Grid>

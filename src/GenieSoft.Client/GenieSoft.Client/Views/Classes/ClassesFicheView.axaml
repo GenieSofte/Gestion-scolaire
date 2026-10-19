@@ -71,6 +71,9 @@
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
               <TextBlock Classes="page-title" Text="{Binding NomAffiche}" VerticalAlignment="Center" />
               <controls:Badge Classes="neutral" Content="{Binding TypeAffiche}" VerticalAlignment="Center" />
+              <!-- Statut Actif/Archivée (Point 7.5 de l'audit, 2026-10-19). -->
+              <controls:Badge Classes.success="{Binding EstActive}" Classes.danger="{Binding EstArchivee}"
+                               IsVisible="{Binding EstArchivee}" Content="Archivée" VerticalAlignment="Center" />
             </StackPanel>
             <!-- Mode=OneWay explicite sur les 3 Run liés (2026-09-30) :
                  meme classe de plantage que TableauDeBordView.axaml
@@ -93,8 +96,9 @@
                DataTemplate d'item, contrairement à celui de chaque carte
                dans ClassesListeView — {Binding} direct suffit, même patron
                qu'ElevesListeView pour son Flyout d'en-tête (Importer/
-               Inscrire un élève). "Imprimer la liste"/"Archiver la classe"
-               restent inertes, hors périmètre. -->
+               Inscrire un élève). "Imprimer la liste" reste inerte, hors
+               périmètre. "Archiver la classe" câblé le 2026-10-19 (Point 7.5
+               de l'audit) — voir ClassesFicheViewModel.ArchiverCommand. -->
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{DynamicResource Space2}">
             <Button Classes="secondary" Command="{Binding ModifierCommand}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
@@ -127,10 +131,16 @@
                       </StackPanel>
                     </Button>
                     <Border Classes="dropdown-sep" />
-                    <Button Classes="dropdown-item danger">
+                    <Button Classes="dropdown-item danger" Command="{Binding ArchiverCommand}" IsVisible="{Binding EstActive}">
                       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                         <controls:Icon Data="{DynamicResource IconTrash}" />
                         <TextBlock Text="Archiver la classe" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="dropdown-item" Command="{Binding ReactiverCommand}" IsVisible="{Binding EstArchivee}">
+                      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                        <controls:Icon Data="{DynamicResource IconCheck}" />
+                        <TextBlock Text="Réactiver" />
                       </StackPanel>
                     </Button>
                   </StackPanel>

@@ -15,6 +15,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Classes;
 
+/// <summary>Les 3 positions du filtre de statut (Point 7.5 de l'audit, mécanisme transverse
+/// Archiver/Réactiver) — même idiome que FiltreStatutEleve.</summary>
+public enum FiltreStatutClasse { Tous, Actives, Archivees }
+
 /// <summary>
 /// Alimente ClassesListeView avec les classes réelles de l'établissement du
 /// poste (GET /api/classes via <see cref="ServiceClasses"/>), groupées par
@@ -84,6 +88,13 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
 
     partial void OnTermeRechercheChanged(string value) => AppliquerFiltre();
 
+    /// <summary>Position du segmented control de statut (Tous/Actives/Archivées), même idiome
+    /// qu'ElevesListeViewModel.FiltreStatut.</summary>
+    [ObservableProperty]
+    public partial FiltreStatutClasse FiltreStatut { get; set; } = FiltreStatutClasse.Tous;
+
+    partial void OnFiltreStatutChanged(FiltreStatutClasse value) => AppliquerFiltre();
+
     /// <summary>Sens du tri alphabétique par nom, appliqué au sein de chaque
     /// cycle — même idiome qu'EnseignantsListeViewModel.TriDescendant.</summary>
     [ObservableProperty]
@@ -103,7 +114,12 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
     /// perd jamais, contrairement à une reconstruction depuis l'Api.</summary>
     private void AppliquerFiltre()
     {
-        IEnumerable<ClasseCarte> visibles = _toutesLesClasses;
+        IEnumerable<ClasseCarte> visibles = FiltreStatut switch
+        {
+            FiltreStatutClasse.Actives => _toutesLesClasses.Where(c => c.EstActive),
+            FiltreStatutClasse.Archivees => _toutesLesClasses.Where(c => c.EstArchivee),
+            _ => _toutesLesClasses,
+        };
 
         if (!string.IsNullOrWhiteSpace(TermeRecherche))
         {
@@ -215,6 +231,46 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
             var nom = carte.Nom;
             await ChargerClassesAsync();
             MessageConfirmation = $"{nom} a été modifiée avec succès.";
+        }
+    }
+
+    /// <summary>"Archiver la classe" (menu "…" de la carte, Point 7.5 de l'audit) : jusqu'ici
+    /// inerte — aucune commande Archiver/Réactiver n'existait pour Classe (voir le commentaire
+    /// de tête d'ArchiverClasseHandler). Même patron que MatieresListeViewModel.ArchiverAsync.</summary>
+    [RelayCommand]
+    private async Task ArchiverClasseAsync(ClasseCarte carte)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Archiver cette classe ?",
+            $"{carte.Nom} sera archivée et ne sera plus visible dans la liste des classes actives.",
+            ct => _serviceClasses.ArchiverClasseAsync(carte.Id, ct),
+            texteConfirmer: "Archiver",
+            destructif: true);
+
+        if (confirme)
+        {
+            var nom = carte.Nom;
+            await ChargerClassesAsync();
+            MessageConfirmation = $"La classe {nom} a été archivée.";
+        }
+    }
+
+    /// <summary>"Réactiver" (menu "…" de la carte, visible seulement sur une classe archivée) :
+    /// même permission que l'archivage (CodesPermission.ClasseArchiver).</summary>
+    [RelayCommand]
+    private async Task ReactiverClasseAsync(ClasseCarte carte)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Réactiver cette classe ?",
+            $"{carte.Nom} redeviendra visible dans la liste des classes actives.",
+            ct => _serviceClasses.ReactiverClasseAsync(carte.Id, ct),
+            texteConfirmer: "Réactiver");
+
+        if (confirme)
+        {
+            var nom = carte.Nom;
+            await ChargerClassesAsync();
+            MessageConfirmation = $"La classe {nom} est de nouveau active.";
         }
     }
 
@@ -348,7 +404,8 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
                 var effectif = effectifsParClasse.GetValueOrDefault(classe.Id, 0);
 
                 var carte = new ClasseCarte(classe.Id, classe.Nom, classe.Cycle, classe.TypeEnseignement, classe.Capacite, classe.Salle,
-                    classe.NiveauClasseId, classe.AnneeScolaireId, titulaireEnseignantId, titulaireNom, titulaireMatiereId, titulaireMatiere, effectif);
+                    classe.NiveauClasseId, classe.AnneeScolaireId, titulaireEnseignantId, titulaireNom, titulaireMatiereId, titulaireMatiere, effectif,
+                    classe.EstSupprime);
                 carte.PropertyChanged += (_, e) =>
                 {
                     if (e.PropertyName == nameof(ClasseCarte.EstSelectionne)) RecalculerSelection();
