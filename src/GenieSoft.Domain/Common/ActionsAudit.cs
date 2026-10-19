@@ -29,4 +29,10 @@ public static class ActionsAudit
     public const string Transmission = "transmission";
     public const string Convocation = "convocation";
     public const string EnregistrementResultat = "enregistrement_resultat";
+
+    /// <summary>Candidats ajoutés à une session d'examen après sa création, tant qu'elle
+    /// n'est pas encore transmise (PLAN/RECOMMANDATIONS.md, Points 12.2 et 12.3) — que ce soit
+    /// via l'ajout manuel d'une classe ou la détection automatique de nouvelles inscriptions
+    /// (distingués dans NouvellesValeurs, pas par une constante séparée).</summary>
+    public const string AjoutCandidats = "ajout_candidats";
 }

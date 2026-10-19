@@ -36,6 +36,7 @@ public static class LibellesAudit
             ["transmission"] = ("Transmission", VarianteBadgeAudit.Info),
             ["convocation"] = ("Convocation", VarianteBadgeAudit.Info),
             ["enregistrement_resultat"] = ("Résultat enregistré", VarianteBadgeAudit.Success),
+            ["ajout_candidats"] = ("Candidats ajoutés", VarianteBadgeAudit.Info),
         };
 
     private static readonly IReadOnlyDictionary<string, string> Modules =

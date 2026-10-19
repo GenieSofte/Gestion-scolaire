@@ -79,8 +79,10 @@ public sealed class PousserChangementsHandler
         ["inscription"] = ["inscription.creer"],
         ["sessionexamen"] = ["session_examen.creer"],
         // CandidatExamen n'a pas de permission de création propre : les lignes sont créées en
-        // effet de bord de CreerSessionExamenAsync, gardée par session_examen.creer (voir
-        // ServiceSessionsExamenLocal.CreerSessionExamenAsync — aucun autre chemin n'en crée).
+        // effet de bord de CreerSessionExamenAsync, AjouterClasseAsync ou
+        // AjouterCandidatsDetectesAsync (Points 12.2/12.3 de l'audit, 2026-10-19) — les trois
+        // gardées par la même permission session_examen.creer (même famille d'opération :
+        // constituer/étendre la liste de candidats).
         ["candidatexamen"] = ["session_examen.creer"],
     };
 
@@ -99,9 +101,11 @@ public sealed class PousserChangementsHandler
         ["modepaiement"] = ["mode_paiement.archiver"],
         ["creneauedt"] = ["creneau_edt.modifier", "creneau_edt.archiver"],
         ["bulletin"] = ["bulletin.publier"],
-        // ExporterListeCandidatsAsync (transmettre) ET MarquerCandidatsConvoquesAsync (convoquer)
-        // sont deux transitions distinctes sur SessionExamen, mais la même valeur TypeOperation
-        // ="Modification" dans ce protocole ne permet pas de les distinguer ici.
+        // ExporterListeCandidatsAsync (transmettre), AnnulerTransmissionAsync, MarquerCandidatsConvoquesAsync
+        // (convoquer) et AnnulerConvocationAsync (Point 12.1 de l'audit, 2026-10-19 : chaque action
+        // réutilise la permission de l'action qu'elle annule) sont des transitions distinctes sur
+        // SessionExamen, mais la même valeur TypeOperation="Modification" dans ce protocole ne permet
+        // pas de les distinguer ici.
         ["sessionexamen"] = ["session_examen.transmettre", "session_examen.convoquer"],
         ["candidatexamen"] = ["candidat_examen.enregistrer_resultat"],
         // Point 7.3 de l'audit (2026-10-19) : ServiceAffectationsEnseignantsLocal.

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
 using GenieSoft.Client.ViewModels.Examens;
+using GenieSoft.Client.ViewModels.Modals;
 using Xunit;
 
 namespace GenieSoft.Client.Tests;
@@ -82,6 +83,16 @@ public class ExamensViewModelTests
         public Dictionary<Guid, List<CandidatExamenApiDto>> CandidatsParSession { get; } = [];
         public Exception? EchecProchainAppel { get; set; }
 
+        /// <summary>Point 12.3 : candidats que le "serveur" simulé considère comme
+        /// détectés pour une session — vide par défaut (comportement de la plupart
+        /// des tests existants, qui n'exercent pas ce point), rempli explicitement
+        /// par les tests dédiés à la détection.</summary>
+        public Dictionary<Guid, List<CandidatExamenApiDto>> CandidatsDetectesParSession { get; } = [];
+
+        /// <summary>Point 12.2 : candidats que le "serveur" simulé ajoute pour une
+        /// classe donnée lors d'AjouterClasseAsync — vide par défaut.</summary>
+        public Dictionary<Guid, List<CandidatExamenApiDto>> CandidatsAAjouterParClasse { get; } = [];
+
         public Task<IReadOnlyList<SessionExamenApiDto>> ObtenirSessionsExamenAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<SessionExamenApiDto>>([.. Sessions]);
 
         public Task<IReadOnlyList<CandidatExamenApiDto>> ObtenirCandidatsAsync(Guid sessionId, CancellationToken ct) => Task.FromResult<IReadOnlyList<CandidatExamenApiDto>>([.. CandidatsParSession[sessionId]]);
@@ -125,6 +136,52 @@ public class ExamensViewModelTests
         {
             var index = Sessions.FindIndex(s => s.Id == sessionId);
             Sessions[index] = Sessions[index] with { Etape = etape };
+        }
+
+        public Task AnnulerTransmissionAsync(Guid sessionId, CancellationToken ct)
+        {
+            if (EchecProchainAppel is { } echec) { EchecProchainAppel = null; throw echec; }
+            RemplacerEtape(sessionId, EtapeSessionExamenApi.ListeConstituee);
+            return Task.CompletedTask;
+        }
+
+        public Task AnnulerConvocationAsync(Guid sessionId, CancellationToken ct)
+        {
+            if (EchecProchainAppel is { } echec) { EchecProchainAppel = null; throw echec; }
+            RemplacerEtape(sessionId, EtapeSessionExamenApi.Transmise);
+            return Task.CompletedTask;
+        }
+
+        public Task<int> AjouterClasseAsync(Guid sessionId, Guid classeId, CancellationToken ct)
+        {
+            if (EchecProchainAppel is { } echec) { EchecProchainAppel = null; throw echec; }
+
+            var nouveaux = CandidatsAAjouterParClasse.TryGetValue(classeId, out var liste) ? liste : [];
+            if (nouveaux.Count == 0)
+                throw new GenieSoft.Domain.Exceptions.DomainException("Aucun nouvel élève actif trouvé dans cette classe.");
+
+            CandidatsParSession[sessionId].AddRange(nouveaux);
+            return Task.FromResult(nouveaux.Count);
+        }
+
+        public Task<IReadOnlyList<NouveauCandidatDetecteApiDto>> ObtenirCandidatsDetectesAsync(Guid sessionId, CancellationToken ct)
+        {
+            var candidats = CandidatsDetectesParSession.TryGetValue(sessionId, out var liste) ? liste : [];
+            return Task.FromResult<IReadOnlyList<NouveauCandidatDetecteApiDto>>(
+                candidats.Select(c => new NouveauCandidatDetecteApiDto(c.EleveId, c.ClasseId)).ToList());
+        }
+
+        public Task<int> AjouterCandidatsDetectesAsync(Guid sessionId, CancellationToken ct)
+        {
+            if (EchecProchainAppel is { } echec) { EchecProchainAppel = null; throw echec; }
+
+            var detectes = CandidatsDetectesParSession.TryGetValue(sessionId, out var liste) ? liste : [];
+            if (detectes.Count == 0)
+                throw new GenieSoft.Domain.Exceptions.DomainException("Aucun nouveau candidat détecté.");
+
+            CandidatsParSession[sessionId].AddRange(detectes);
+            CandidatsDetectesParSession[sessionId] = [];
+            return Task.FromResult(detectes.Count);
         }
     }
 
@@ -512,6 +569,168 @@ public class ExamensViewModelTests
 
             Assert.Null(ex);
             Assert.Equal("Impossible d'enregistrer ce résultat : Candidat introuvable.", Bepc(vm).Erreur);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    /// <summary>Point 12.1 de l'audit (retour en arrière).</summary>
+    [Fact]
+    public async Task AnnulerTransmissionAsync_fait_revenir_la_session_a_liste_constituee()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeSessionExamenRepository();
+            var sessionId = Guid.NewGuid();
+            service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.Transmise));
+            service.CandidatsParSession[sessionId] = [new(Guid.NewGuid(), IdEleve1, IdClasse3A, ResultatExamenApi.EnAttente)];
+
+            var vm = CreerViewModel(service);
+            await AttendreChargementAsync(vm);
+            Assert.True(Bepc(vm).PeutAnnulerTransmission);
+
+            var tache = Bepc(vm).AnnulerTransmissionCommand.ExecuteAsync(null);
+            var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
+            await modal.ConfirmerCommand.ExecuteAsync(null);
+            await tache;
+
+            Assert.Equal(EtapeSessionExamenApi.ListeConstituee, Bepc(vm).Session!.Etape);
+            Assert.True(Bepc(vm).PeutExporter);
+            Assert.False(Bepc(vm).PeutAnnulerTransmission);
+            Assert.Equal("Transmission annulée.", Bepc(vm).MessageConfirmation);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    /// <summary>Point 12.1 de l'audit (retour en arrière).</summary>
+    [Fact]
+    public async Task AnnulerConvocationAsync_fait_revenir_la_session_a_transmise()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeSessionExamenRepository();
+            var sessionId = Guid.NewGuid();
+            service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.Convoques));
+            service.CandidatsParSession[sessionId] = [new(Guid.NewGuid(), IdEleve1, IdClasse3A, ResultatExamenApi.EnAttente)];
+
+            var vm = CreerViewModel(service);
+            await AttendreChargementAsync(vm);
+            Assert.True(Bepc(vm).PeutAnnulerConvocation);
+
+            var tache = Bepc(vm).AnnulerConvocationCommand.ExecuteAsync(null);
+            var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
+            await modal.ConfirmerCommand.ExecuteAsync(null);
+            await tache;
+
+            Assert.Equal(EtapeSessionExamenApi.Transmise, Bepc(vm).Session!.Etape);
+            Assert.True(Bepc(vm).PeutConvoquer);
+            Assert.False(Bepc(vm).PeutAnnulerConvocation);
+            Assert.Equal("Convocation annulée.", Bepc(vm).MessageConfirmation);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    /// <summary>Point 12.2 de l'audit (ajout de classe après création).</summary>
+    [Fact]
+    public async Task AjouterClasseAsync_ajoute_les_candidats_et_affiche_un_message()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeSessionExamenRepository();
+            var sessionId = Guid.NewGuid();
+            service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
+            service.CandidatsParSession[sessionId] = [];
+            var autreClasseId = Guid.NewGuid();
+            service.CandidatsAAjouterParClasse[autreClasseId] = [new(Guid.NewGuid(), IdEleve2, autreClasseId, ResultatExamenApi.EnAttente)];
+
+            var vm = CreerViewModel(service);
+            await AttendreChargementAsync(vm);
+            Bepc(vm).ClasseAAjouter = new ClasseApiDto(autreClasseId, "3ème B", Guid.NewGuid(), null, IdAnnee, 38, CycleApi.College, TypeEnseignementApi.General, null);
+
+            await Bepc(vm).AjouterClasseCommand.ExecuteAsync(null);
+
+            Assert.Equal("1 candidat(s) ajouté(s) depuis « 3ème B ».", Bepc(vm).MessageConfirmation);
+            Assert.Single(Bepc(vm).Candidats);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    /// <summary>Point 12.2 de l'audit — une DomainException (ex. aucun élève
+    /// actif dans la classe) doit être catchée et affichée, jamais remonter.</summary>
+    [Fact]
+    public async Task AjouterClasseAsync_catche_une_DomainException_avec_un_message_personnalise()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeSessionExamenRepository();
+            var sessionId = Guid.NewGuid();
+            service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
+            service.CandidatsParSession[sessionId] = [];
+            var classeVideId = Guid.NewGuid();
+
+            var vm = CreerViewModel(service);
+            await AttendreChargementAsync(vm);
+            Bepc(vm).ClasseAAjouter = new ClasseApiDto(classeVideId, "3ème C", Guid.NewGuid(), null, IdAnnee, 38, CycleApi.College, TypeEnseignementApi.General, null);
+
+            await Bepc(vm).AjouterClasseCommand.ExecuteAsync(null);
+
+            Assert.Equal("Impossible d'ajouter cette classe : Aucun nouvel élève actif trouvé dans cette classe.", Bepc(vm).Erreur);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    /// <summary>Point 12.3 de l'audit (détection automatique des inscriptions).</summary>
+    [Fact]
+    public async Task ChargerAsync_expose_le_nombre_de_candidats_detectes()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeSessionExamenRepository();
+            var sessionId = Guid.NewGuid();
+            service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
+            service.CandidatsParSession[sessionId] = [new(Guid.NewGuid(), IdEleve1, IdClasse3A, ResultatExamenApi.EnAttente)];
+            service.CandidatsDetectesParSession[sessionId] = [new(Guid.NewGuid(), IdEleve2, IdClasse3A, ResultatExamenApi.EnAttente)];
+
+            var vm = CreerViewModel(service);
+            await AttendreChargementAsync(vm);
+
+            Assert.Equal(1, Bepc(vm).NombreCandidatsDetectes);
+            Assert.True(Bepc(vm).PeutAjouterCandidatsDetectes);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    /// <summary>Point 12.3 de l'audit (détection automatique des inscriptions).</summary>
+    [Fact]
+    public async Task AjouterCandidatsDetectesAsync_ajoute_les_candidats_et_affiche_un_message()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            SessionUtilisateur.Ouvrir("jeton-test", Guid.NewGuid(), "Test", []);
+            var service = new FakeSessionExamenRepository();
+            var sessionId = Guid.NewGuid();
+            service.Sessions.Add(new SessionExamenApiDto(sessionId, TypeExamenApi.Bepc, IdAnnee, EtapeSessionExamenApi.ListeConstituee));
+            service.CandidatsParSession[sessionId] = [new(Guid.NewGuid(), IdEleve1, IdClasse3A, ResultatExamenApi.EnAttente)];
+            service.CandidatsDetectesParSession[sessionId] = [new(Guid.NewGuid(), IdEleve2, IdClasse3A, ResultatExamenApi.EnAttente)];
+
+            var vm = CreerViewModel(service);
+            await AttendreChargementAsync(vm);
+
+            await Bepc(vm).AjouterCandidatsDetectesCommand.ExecuteAsync(null);
+
+            Assert.Equal("1 nouveau(x) candidat(s) ajouté(s).", Bepc(vm).MessageConfirmation);
+            Assert.Equal(2, Bepc(vm).Candidats.Count);
+            Assert.Equal(0, Bepc(vm).NombreCandidatsDetectes);
         }
         finally { SessionUtilisateur.Fermer(); }
     }

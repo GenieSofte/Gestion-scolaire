@@ -83,4 +83,58 @@ public class SessionExamenTests
 
         Assert.Equal(EtapeSessionExamen.ResultatsRecus, session.Etape);
     }
+
+    [Fact]
+    public void AnnulerTransmission_fait_revenir_de_transmise_a_liste_constituee()
+    {
+        var session = new SessionExamen(Guid.NewGuid(), TypeExamen.Bepc, Guid.NewGuid());
+        session.Exporter(DateTime.UtcNow);
+        var maintenant = DateTime.UtcNow;
+
+        session.AnnulerTransmission(maintenant);
+
+        Assert.Equal(EtapeSessionExamen.ListeConstituee, session.Etape);
+        Assert.Equal(maintenant, session.DateModification);
+    }
+
+    [Fact]
+    public void AnnulerTransmission_refuse_si_pas_encore_transmise()
+    {
+        var session = new SessionExamen(Guid.NewGuid(), TypeExamen.Bepc, Guid.NewGuid());
+
+        Assert.Throws<DomainException>(() => session.AnnulerTransmission(DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void AnnulerTransmission_refuse_si_deja_convoquee()
+    {
+        var session = new SessionExamen(Guid.NewGuid(), TypeExamen.Bepc, Guid.NewGuid());
+        session.Exporter(DateTime.UtcNow);
+        session.MarquerConvoques(DateTime.UtcNow);
+
+        Assert.Throws<DomainException>(() => session.AnnulerTransmission(DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void AnnulerConvocation_fait_revenir_de_convoques_a_transmise()
+    {
+        var session = new SessionExamen(Guid.NewGuid(), TypeExamen.Bepc, Guid.NewGuid());
+        session.Exporter(DateTime.UtcNow);
+        session.MarquerConvoques(DateTime.UtcNow);
+        var maintenant = DateTime.UtcNow;
+
+        session.AnnulerConvocation(maintenant);
+
+        Assert.Equal(EtapeSessionExamen.Transmise, session.Etape);
+        Assert.Equal(maintenant, session.DateModification);
+    }
+
+    [Fact]
+    public void AnnulerConvocation_refuse_si_pas_encore_convoquee()
+    {
+        var session = new SessionExamen(Guid.NewGuid(), TypeExamen.Bepc, Guid.NewGuid());
+        session.Exporter(DateTime.UtcNow);
+
+        Assert.Throws<DomainException>(() => session.AnnulerConvocation(DateTime.UtcNow));
+    }
 }

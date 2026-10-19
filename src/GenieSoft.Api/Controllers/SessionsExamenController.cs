@@ -1,9 +1,14 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
+using GenieSoft.Application.SessionsExamen.Commands.AjouterCandidatsDetectes;
+using GenieSoft.Application.SessionsExamen.Commands.AjouterClasseSessionExamen;
+using GenieSoft.Application.SessionsExamen.Commands.AnnulerConvocationSessionExamen;
+using GenieSoft.Application.SessionsExamen.Commands.AnnulerTransmissionSessionExamen;
 using GenieSoft.Application.SessionsExamen.Commands.CreerSessionExamen;
 using GenieSoft.Application.SessionsExamen.Commands.EnregistrerResultatCandidat;
 using GenieSoft.Application.SessionsExamen.Commands.ExporterListeCandidats;
 using GenieSoft.Application.SessionsExamen.Commands.MarquerCandidatsConvoques;
+using GenieSoft.Application.SessionsExamen.Queries.DetecterNouveauxCandidats;
 using GenieSoft.Application.SessionsExamen.Queries.ObtenirCandidatsSession;
 using GenieSoft.Application.SessionsExamen.Queries.ObtenirSessionsExamen;
 using GenieSoft.Domain.Enums;
@@ -99,6 +104,72 @@ public sealed class SessionsExamenController : ControllerBase
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
+
+    /// <summary>Annule la transmission d'une liste de candidats, la ramenant à l'étape précédente
+    /// (Point 12.1 de l'audit, retour en arrière). Requiert la même permission que la
+    /// transmission elle-même.</summary>
+    /// <param name="id">Identifiant de la session d'examen.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPost("{id:guid}/annuler-transmission")]
+    [RequierPermission("session_examen.transmettre")]
+    public async Task<IActionResult> AnnulerTransmission(Guid id, CancellationToken ct)
+    {
+        await _mediateur.Send(new AnnulerTransmissionSessionExamenCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId), ct);
+        return NoContent();
+    }
+
+    /// <summary>Annule la convocation des candidats, la ramenant à l'étape précédente
+    /// (Point 12.1 de l'audit, retour en arrière). Requiert la même permission que la
+    /// convocation elle-même.</summary>
+    /// <param name="id">Identifiant de la session d'examen.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPost("{id:guid}/annuler-convocation")]
+    [RequierPermission("session_examen.convoquer")]
+    public async Task<IActionResult> AnnulerConvocation(Guid id, CancellationToken ct)
+    {
+        await _mediateur.Send(new AnnulerConvocationSessionExamenCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId), ct);
+        return NoContent();
+    }
+
+    /// <summary>Ajoute une classe à une session d'examen déjà créée, tant qu'elle n'a pas encore
+    /// été transmise (Point 12.2 de l'audit). Requiert la même permission que la création.</summary>
+    /// <param name="id">Identifiant de la session d'examen.</param>
+    /// <param name="requete">La classe à ajouter.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPost("{id:guid}/classes")]
+    [RequierPermission("session_examen.creer")]
+    public async Task<ActionResult<int>> AjouterClasse(Guid id, AjouterClasseSessionExamenRequeteApi requete, CancellationToken ct)
+    {
+        var nombreAjoutes = await _mediateur.Send(
+            new AjouterClasseSessionExamenCommand(_utilisateurCourant.EtablissementId!.Value, id, requete.ClasseId, _utilisateurCourant.UtilisateurId), ct);
+        return Ok(nombreAjoutes);
+    }
+
+    /// <summary>Détecte les élèves inscrits après coup dans une classe déjà représentée dans la
+    /// session, pas encore candidats (Point 12.3 de l'audit). Renvoie toujours une liste vide
+    /// une fois la session transmise. Requiert la permission de consultation.</summary>
+    /// <param name="id">Identifiant de la session d'examen.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpGet("{id:guid}/candidats-detectes")]
+    [RequierPermission("session_examen.consulter")]
+    public async Task<ActionResult<IReadOnlyList<NouveauCandidatDetecteDto>>> ObtenirCandidatsDetectes(Guid id, CancellationToken ct)
+    {
+        var resultat = await _mediateur.Send(new DetecterNouveauxCandidatsQuery(_utilisateurCourant.EtablissementId!.Value, id), ct);
+        return Ok(resultat);
+    }
+
+    /// <summary>Ajoute les candidats détectés par <see cref="ObtenirCandidatsDetectes"/> — re-détecte
+    /// au moment de l'appel plutôt que de faire confiance à un instantané potentiellement périmé
+    /// (Point 12.3 de l'audit). Requiert la même permission que la création.</summary>
+    /// <param name="id">Identifiant de la session d'examen.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPost("{id:guid}/candidats-detectes/appliquer")]
+    [RequierPermission("session_examen.creer")]
+    public async Task<ActionResult<int>> AjouterCandidatsDetectes(Guid id, CancellationToken ct)
+    {
+        var nombreAjoutes = await _mediateur.Send(new AjouterCandidatsDetectesCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId), ct);
+        return Ok(nombreAjoutes);
+    }
 }
 
 /// <summary>Corps de la requête pour créer une session d'examen.</summary>
@@ -110,3 +181,7 @@ public sealed record CreerSessionExamenRequeteApi(TypeExamen Type, Guid AnneeSco
 /// <summary>Corps de la requête pour enregistrer le résultat d'un candidat.</summary>
 /// <param name="Resultat">Le résultat du candidat (Admis, Ajourné).</param>
 public sealed record EnregistrerResultatCandidatRequeteApi(ResultatExamen Resultat);
+
+/// <summary>Corps de la requête pour ajouter une classe à une session d'examen existante.</summary>
+/// <param name="ClasseId">La classe dont les élèves actifs deviennent candidats.</param>
+public sealed record AjouterClasseSessionExamenRequeteApi(Guid ClasseId);

@@ -63,4 +63,48 @@ public class ServiceSessionsExamenLocalDroitsTests : IDisposable
 
         Assert.Equal("Vous n'avez pas le droit d'enregistrer le résultat d'un candidat. Demandez à un administrateur de le faire.", ex.Message);
     }
+
+    [Fact]
+    public async Task AnnulerTransmissionAsync_sans_la_permission_est_refuse()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Test", []);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => Service.AnnulerTransmissionAsync(Guid.NewGuid(), Ct));
+
+        Assert.Equal("Vous n'avez pas le droit d'annuler la transmission d'une liste de candidats. Demandez à un administrateur de le faire.", ex.Message);
+    }
+
+    [Fact]
+    public async Task AnnulerConvocationAsync_sans_la_permission_est_refuse()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Test", []);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => Service.AnnulerConvocationAsync(Guid.NewGuid(), Ct));
+
+        Assert.Equal("Vous n'avez pas le droit d'annuler la convocation des candidats. Demandez à un administrateur de le faire.", ex.Message);
+    }
+
+    [Fact]
+    public async Task AjouterClasseAsync_sans_la_permission_est_refuse()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Test", []);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => Service.AjouterClasseAsync(Guid.NewGuid(), Guid.NewGuid(), Ct));
+
+        Assert.Equal("Vous n'avez pas le droit d'ajouter une classe à une session d'examen. Demandez à un administrateur de le faire.", ex.Message);
+    }
+
+    [Fact]
+    public async Task AjouterCandidatsDetectesAsync_sans_la_permission_est_refuse()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Test", []);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => Service.AjouterCandidatsDetectesAsync(Guid.NewGuid(), Ct));
+
+        Assert.Equal("Vous n'avez pas le droit d'ajouter des candidats détectés automatiquement. Demandez à un administrateur de le faire.", ex.Message);
+    }
 }

@@ -98,6 +98,12 @@ public sealed record CreerSessionExamenApiRequest(TypeExamenApi Type, Guid Annee
 /// <summary>Corps de la requête POST /api/sessions-examen/{id}/candidats/{candidatId}/resultat.</summary>
 public sealed record EnregistrerResultatCandidatApiRequest(ResultatExamenApi Resultat);
 
+/// <summary>Corps de la requête POST /api/sessions-examen/{id}/classes (Point 12.2 de l'audit).</summary>
+public sealed record AjouterClasseSessionExamenApiRequest(Guid ClasseId);
+
+/// <summary>Un candidat détecté mais pas encore ajouté (Point 12.3 de l'audit).</summary>
+public sealed record NouveauCandidatDetecteApiDto(Guid EleveId, Guid ClasseId);
+
 /// <summary>Appelle les endpoints des sessions d'examens de l'Api GénieSoft.</summary>
 public sealed class ServiceSessionsExamen : ServiceApiBase, ISessionExamenRepository
 {
@@ -161,5 +167,57 @@ public sealed class ServiceSessionsExamen : ServiceApiBase, ISessionExamenReposi
 
         if (!reponse.IsSuccessStatusCode)
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    public async Task AnnulerTransmissionAsync(Guid sessionId, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, $"api/sessions-examen/{sessionId}/annuler-transmission");
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    public async Task AnnulerConvocationAsync(Guid sessionId, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, $"api/sessions-examen/{sessionId}/annuler-convocation");
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    public async Task<int> AjouterClasseAsync(Guid sessionId, Guid classeId, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, $"api/sessions-examen/{sessionId}/classes");
+        httpRequete.Content = JsonContent.Create(new AjouterClasseSessionExamenApiRequest(classeId));
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<int>(cancellationToken: ct);
+    }
+
+    public async Task<IReadOnlyList<NouveauCandidatDetecteApiDto>> ObtenirCandidatsDetectesAsync(Guid sessionId, CancellationToken ct)
+    {
+        using var requete = CreerRequeteAuthentifiee(HttpMethod.Get, $"api/sessions-examen/{sessionId}/candidats-detectes");
+        using var reponse = await Http.SendAsync(requete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<NouveauCandidatDetecteApiDto>>(cancellationToken: ct) ?? [];
+    }
+
+    public async Task<int> AjouterCandidatsDetectesAsync(Guid sessionId, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, $"api/sessions-examen/{sessionId}/candidats-detectes/appliquer");
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<int>(cancellationToken: ct);
     }
 }

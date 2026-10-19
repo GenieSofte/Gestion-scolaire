@@ -57,6 +57,34 @@ public sealed class SessionExamen : EntiteEtablissement
         MarquerModifie(maintenant);
     }
 
+    /// <summary>Point 12.1 de l'audit (2026-10-19, retour en arrière) — annule
+    /// <see cref="Exporter"/>, symétrique strict (même garde inversée). Ne
+    /// touche jamais aux candidats : AUCUNE donnée de résultat n'existe
+    /// encore à ce stade (ResultatExamen reste EnAttente jusqu'à la
+    /// convocation), donc rien à préserver explicitement ici.</summary>
+    public void AnnulerTransmission(DateTime maintenant)
+    {
+        if (Etape != EtapeSessionExamen.Transmise)
+            throw new DomainException("Seule une liste déjà transmise (et pas encore convoquée) peut voir sa transmission annulée.");
+
+        Etape = EtapeSessionExamen.ListeConstituee;
+        MarquerModifie(maintenant);
+    }
+
+    /// <summary>Point 12.1 de l'audit (2026-10-19, retour en arrière) — annule
+    /// <see cref="MarquerConvoques"/>, symétrique strict. Ne touche jamais aux
+    /// candidats : si des résultats ont déjà été saisis pour certains
+    /// (CandidatExamen.Resultat), ce retour en arrière les laisse tels quels
+    /// — seule l'étape de la session change, jamais une entité CandidatExamen.</summary>
+    public void AnnulerConvocation(DateTime maintenant)
+    {
+        if (Etape != EtapeSessionExamen.Convoques)
+            throw new DomainException("Seule une liste déjà convoquée peut voir sa convocation annulée.");
+
+        Etape = EtapeSessionExamen.Transmise;
+        MarquerModifie(maintenant);
+    }
+
     /// <summary>Positionnée par EnregistrerResultatCandidatHandler, jamais
     /// directement par un contrôleur : dépend de l'état de TOUS les candidats
     /// de la session (une autre entité), pas seulement de SessionExamen.</summary>

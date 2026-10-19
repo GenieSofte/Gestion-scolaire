@@ -261,6 +261,52 @@
               <Button Classes="secondary sm" Content="Marquer les candidats convoqués"
                       IsEnabled="{Binding PeutConvoquer}"
                       Command="{Binding ConvoquerCommand}" />
+              <!-- Point 12.1 de l'audit (retour en arrière, 2026-10-19) : chaque bouton
+                   "Annuler" n'apparaît qu'à l'étape que son action directe vient de
+                   produire — jamais affiché avec le bouton qui fait avancer depuis la
+                   même étape. -->
+              <Button Classes="ghost sm" Content="Annuler la transmission"
+                      IsEnabled="{Binding PeutAnnulerTransmission}"
+                      Command="{Binding AnnulerTransmissionCommand}" />
+              <Button Classes="ghost sm" Content="Annuler la convocation"
+                      IsEnabled="{Binding PeutAnnulerConvocation}"
+                      Command="{Binding AnnulerConvocationCommand}" />
+            </StackPanel>
+
+            <!-- Point 12.2 de l'audit (ajout de classe après création, 2026-10-19) :
+                 uniquement tant que la liste n'est pas encore transmise. -->
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}"
+                        IsVisible="{Binding PeutAjouterClasse}">
+              <StackPanel.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
+              </StackPanel.Margin>
+              <ComboBox Width="220" PlaceholderText="Ajouter une classe…"
+                        ItemsSource="{Binding ClassesDisponiblesPourAjout}" SelectedItem="{Binding ClasseAAjouter}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Nom}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <Button Classes="secondary sm" Content="Ajouter"
+                      IsEnabled="{Binding ClasseAAjouter, Converter={x:Static convBase:ObjectConverters.IsNotNull}}"
+                      Command="{Binding AjouterClasseCommand}" />
+            </StackPanel>
+
+            <!-- Point 12.3 de l'audit (détection automatique des inscriptions, 2026-10-19) :
+                 toujours vide une fois la session transmise (voir DetecterNouveauxCandidatsHandler),
+                 donc pas besoin de conditionner cette bannière sur l'étape ici. Banner n'a pas de
+                 Content (TemplatedControl simple, voir Controls/Banner.cs) : le bouton d'action est
+                 un frère, pas un enfant. -->
+            <StackPanel Spacing="{DynamicResource Space2}" IsVisible="{Binding PeutAjouterCandidatsDetectes}">
+              <StackPanel.Margin>
+                <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeHaute}" ConverterParameter="Space3" />
+              </StackPanel.Margin>
+              <controls:Banner Classes="info"
+                                Icon="{DynamicResource IconInfo}"
+                                Text="{Binding NombreCandidatsDetectes, StringFormat='{}{0} nouvelle(s) inscription(s) détectée(s), pas encore candidat(e)(s).'}" />
+              <Button Classes="secondary sm" Content="Ajouter ces candidats" HorizontalAlignment="Left"
+                      Command="{Binding AjouterCandidatsDetectesCommand}" />
             </StackPanel>
           </StackPanel>
         </Border>

@@ -35,6 +35,11 @@ public class NouvelleSessionExamenViewModelTests
         public Task ExporterListeCandidatsAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
         public Task MarquerCandidatsConvoquesAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
         public Task EnregistrerResultatCandidatAsync(Guid sessionId, Guid candidatId, ResultatExamenApi resultat, CancellationToken ct) => throw new NotSupportedException();
+        public Task AnnulerTransmissionAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
+        public Task AnnulerConvocationAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> AjouterClasseAsync(Guid sessionId, Guid classeId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<NouveauCandidatDetecteApiDto>> ObtenirCandidatsDetectesAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> AjouterCandidatsDetectesAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private static NouvelleSessionExamenViewModel CreerViewModel(FakeSessionExamenRepository service) =>

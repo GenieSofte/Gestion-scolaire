@@ -120,6 +120,34 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
     public bool PeutConvoquer => Session is { Etape: EtapeSessionExamenApi.Transmise } && !EstEnCoursAction;
     public bool PeutEnregistrerResultat => Session is { Etape: EtapeSessionExamenApi.Convoques } && !EstEnCoursAction;
 
+    /// <summary>Point 12.1 de l'audit (retour en arrière) — annule <see cref="ConvoquerAsync"/>/
+    /// <see cref="ConfirmerExportAsync"/> respectivement, chacune gagnant son bouton inverse
+    /// exactement à l'étape où l'action directe redevient impossible (les deux boutons d'une
+    /// même étape — avancer/annuler — ne sont donc jamais visibles en même temps).</summary>
+    public bool PeutAnnulerTransmission => Session is { Etape: EtapeSessionExamenApi.Transmise } && !EstEnCoursAction;
+    public bool PeutAnnulerConvocation => Session is { Etape: EtapeSessionExamenApi.Convoques } && !EstEnCoursAction;
+
+    /// <summary>Point 12.2 de l'audit (ajout de classe après création) — classes du niveau
+    /// associé à cet examen mais pas encore représentées dans cette session, proposables tant
+    /// qu'elle n'est pas encore transmise.</summary>
+    public bool PeutAjouterClasse => Session is { Etape: EtapeSessionExamenApi.ListeConstituee } && !EstEnCoursAction;
+
+    public IReadOnlyList<ClasseApiDto> ClassesDisponiblesPourAjout => PeutAjouterClasse
+        ? ClassesEligibles.Where(c => !_candidatsTous.Any(candidat => candidat.ClasseId == c.Id)).ToList()
+        : [];
+
+    [ObservableProperty]
+    public partial ClasseApiDto? ClasseAAjouter { get; set; }
+
+    /// <summary>Point 12.3 de l'audit (détection automatique des inscriptions) — nombre
+    /// d'élèves inscrits après coup dans une classe déjà représentée dans cette session, pas
+    /// encore candidats. Rechargé par <see cref="ChargerAsync"/>, toujours 0 une fois transmise
+    /// (le serveur applique lui-même cette règle, voir DetecterNouveauxCandidatsHandler).</summary>
+    [ObservableProperty]
+    public partial int NombreCandidatsDetectes { get; set; }
+
+    public bool PeutAjouterCandidatsDetectes => NombreCandidatsDetectes > 0 && !EstEnCoursAction;
+
     public SessionExamenPanneauViewModel(
         TypeExamenApi type, string titreType, ISessionExamenRepository service,
         Func<IReadOnlyDictionary<Guid, EleveApiDto>> elevesParId, Func<IReadOnlyDictionary<Guid, ClasseApiDto>> classesParId)
@@ -136,6 +164,10 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
         OnPropertyChanged(nameof(PeutExporter));
         OnPropertyChanged(nameof(PeutConvoquer));
         OnPropertyChanged(nameof(PeutEnregistrerResultat));
+        OnPropertyChanged(nameof(PeutAnnulerTransmission));
+        OnPropertyChanged(nameof(PeutAnnulerConvocation));
+        OnPropertyChanged(nameof(PeutAjouterClasse));
+        OnPropertyChanged(nameof(PeutAjouterCandidatsDetectes));
     }
 
     partial void OnTexteRechercheChanged(string? value) { PageActuelle = 1; RafraichirAffichage(); }
@@ -224,6 +256,15 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
             OnPropertyChanged(nameof(PeutExporter));
             OnPropertyChanged(nameof(PeutConvoquer));
             OnPropertyChanged(nameof(PeutEnregistrerResultat));
+            OnPropertyChanged(nameof(PeutAnnulerTransmission));
+            OnPropertyChanged(nameof(PeutAnnulerConvocation));
+            OnPropertyChanged(nameof(PeutAjouterClasse));
+            OnPropertyChanged(nameof(ClassesDisponiblesPourAjout));
+            ClasseAAjouter = null;
+
+            var candidatsDetectes = await _service.ObtenirCandidatsDetectesAsync(Session.Id, ct);
+            NombreCandidatsDetectes = candidatsDetectes.Count;
+            OnPropertyChanged(nameof(PeutAjouterCandidatsDetectes));
         }
         catch (AppelApiEchoueException ex)
         {
@@ -443,6 +484,132 @@ public partial class SessionExamenPanneauViewModel : ObservableObject
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
             Erreur = $"Impossible d'enregistrer ce résultat : {TraducteurErreurs.VersMessageHumain(ex)}";
+        }
+        finally
+        {
+            EstEnCoursAction = false;
+        }
+    }
+
+    /// <summary>Point 12.1 de l'audit (retour en arrière) — même patron de confirmation
+    /// (destructif) que <see cref="ConvoquerAsync"/> : la modale générique catche déjà tout
+    /// ce qu'elle reçoit, aucun catch supplémentaire n'est nécessaire ici.</summary>
+    [RelayCommand]
+    private async Task AnnulerTransmissionAsync()
+    {
+        if (Session is null) return;
+
+        EstEnCoursAction = true;
+        try
+        {
+            var confirme = await ServiceModal.Instance.ConfirmerAsync(
+                "Annuler la transmission ?",
+                $"« {Titre} » redeviendra une liste de candidats à constituer — vous pourrez de nouveau ajouter des classes.",
+                ct => _service.AnnulerTransmissionAsync(Session.Id, ct),
+                texteConfirmer: "Annuler la transmission", destructif: true);
+
+            if (confirme)
+            {
+                MessageConfirmation = "Transmission annulée.";
+                await RechargerAsync();
+            }
+        }
+        finally
+        {
+            EstEnCoursAction = false;
+        }
+    }
+
+    /// <summary>Point 12.1 de l'audit (retour en arrière) — même patron que
+    /// <see cref="AnnulerTransmissionAsync"/>.</summary>
+    [RelayCommand]
+    private async Task AnnulerConvocationAsync()
+    {
+        if (Session is null) return;
+
+        EstEnCoursAction = true;
+        try
+        {
+            var confirme = await ServiceModal.Instance.ConfirmerAsync(
+                "Annuler la convocation ?",
+                $"« {Titre} » redeviendra une liste transmise mais pas encore convoquée.",
+                ct => _service.AnnulerConvocationAsync(Session.Id, ct),
+                texteConfirmer: "Annuler la convocation", destructif: true);
+
+            if (confirme)
+            {
+                MessageConfirmation = "Convocation annulée.";
+                await RechargerAsync();
+            }
+        }
+        finally
+        {
+            EstEnCoursAction = false;
+        }
+    }
+
+    /// <summary>Point 12.2 de l'audit (ajout de classe après création) — même patron
+    /// try/catch que <see cref="ConfirmerExportAsync"/> (une addition n'est pas destructive,
+    /// pas de modale de confirmation).</summary>
+    [RelayCommand]
+    private async Task AjouterClasseAsync()
+    {
+        if (Session is null || ClasseAAjouter is not { } classe) return;
+
+        EstEnCoursAction = true;
+        Erreur = null;
+        MessageConfirmation = null;
+        try
+        {
+            var nombreAjoutes = await _service.AjouterClasseAsync(Session.Id, classe.Id, CancellationToken.None);
+            MessageConfirmation = $"{nombreAjoutes} candidat(s) ajouté(s) depuis « {classe.Nom} ».";
+            await RechargerAsync();
+        }
+        catch (DomainException ex)
+        {
+            Erreur = $"Impossible d'ajouter cette classe : {ex.Message}";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            Erreur = $"Impossible d'ajouter cette classe : {ex.Message}";
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            Erreur = $"Impossible d'ajouter cette classe : {TraducteurErreurs.VersMessageHumain(ex)}";
+        }
+        finally
+        {
+            EstEnCoursAction = false;
+        }
+    }
+
+    /// <summary>Point 12.3 de l'audit (détection automatique des inscriptions) — même patron
+    /// try/catch que <see cref="AjouterClasseAsync"/>.</summary>
+    [RelayCommand]
+    private async Task AjouterCandidatsDetectesAsync()
+    {
+        if (Session is null) return;
+
+        EstEnCoursAction = true;
+        Erreur = null;
+        MessageConfirmation = null;
+        try
+        {
+            var nombreAjoutes = await _service.AjouterCandidatsDetectesAsync(Session.Id, CancellationToken.None);
+            MessageConfirmation = $"{nombreAjoutes} nouveau(x) candidat(s) ajouté(s).";
+            await RechargerAsync();
+        }
+        catch (DomainException ex)
+        {
+            Erreur = $"Impossible d'ajouter les candidats détectés : {ex.Message}";
+        }
+        catch (AppelApiEchoueException ex)
+        {
+            Erreur = $"Impossible d'ajouter les candidats détectés : {ex.Message}";
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            Erreur = $"Impossible d'ajouter les candidats détectés : {TraducteurErreurs.VersMessageHumain(ex)}";
         }
         finally
         {
