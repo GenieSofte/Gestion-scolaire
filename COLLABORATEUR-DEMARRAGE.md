@@ -182,6 +182,16 @@ détection automatique des inscriptions). Touche
 commande réutilise la permission de l'action qu'elle prolonge/annule),
 donc aucune migration.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-19, même autorisation) :** Point 13.1
+(Finance : assignation de frais multi-périodes, paiement groupé). Touche
+`ViewModels/Modals/AssignerFraisViewModel.cs` et
+`Views/Modals/AssignerFraisView.axaml`. **Terminé le 2026-10-19**
+(commit `c2b2f3c`) — aucune nouvelle permission seedée, donc aucune
+migration. La refonte UI de "Enregistrer un paiement" (sélection multiple
+d'échéanciers) n'a volontairement pas été faite cette session (voir
+PLAN/PROGRESSION.md) — seule la capacité backend/service est livrée ;
+aucun fichier UI de cette modale n'a été touché.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -597,6 +607,15 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`c2b2f3c`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
+  Point 13.1 ci-dessus) — Point 13.1 (Finance) : assignation multi-périodes livrée bout en
+  bout (`AssignerFraisViewModel`/View — liste à cocher `PeriodesChoix`, chaque période avec
+  sa propre échéance, un seul montant partagé) ; paiement groupé livré côté backend/service
+  seulement (`CreerPaiementsCommand`, `POST /api/paiements/lot`, `CreerPaiementsAsync`), la
+  refonte UI de "Enregistrer un paiement" restant à faire. Aucune nouvelle permission/
+  migration : réutilise `echeancier.creer`/`paiement.creer`. Suites `Application` (557/557),
+  `Api` (88/88), `Client.Tests` (2143/2144, 1 ignoré sans rapport) vertes.
 
 - **2026-10-19** (`d1a7c5f`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
   Points 12.1/12.2/12.3 ci-dessus) — Points 12.1/12.2/12.3 (Examens, le 12.4 — historique —

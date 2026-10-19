@@ -285,9 +285,23 @@ L'hôte de modale (`MainView.axaml`) n'imposait aucune contrainte de hauteur —
 
 **Écarts par rapport à l'audit** : aucun.
 
-## Autres points de l'audit (Points 2, 4, 5.1, 7.1/7.2/7.4, 8.1/8.3-8.5, 9.2, 13-14)
+## Point 13.1 — Finance : assignation multi-périodes et paiement groupé — ✅ Correctif principal terminé (2026-10-19)
 
-⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, 7.3 correctif minimal traité ; reste 7.1 partiel, 7.2, 7.3 correctif de fond, 7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 (traité) → Point 5 (5.3 et 5.2 traités ; reste 5.1 bloqué sur Q5) → Point 9 (9.1 traité ; 9.2 confirmation d'un choix de conception déjà correct, aucun correctif requis) → Point 6 (traité) → Point 12 (traité intégralement, 12.1-12.4) → Point 13 → Point 2 → Point 14.
+**Assignation multi-périodes** : entièrement livrée, bout en bout (Application/Api/Client/UI). `AssignerFraisViewModel`/`AssignerFraisView.axaml` remplacent le sélecteur de période unique par une liste à cocher (`PeriodesChoix`), chaque période gardant sa propre échéance éditable, un seul montant partagé pour toutes les périodes cochées (conforme à la maquette de l'audit). Nouvelle `CreerEcheanciersCommand` (Application, transactionnelle — tout ou rien) + `POST /api/echeanciers/lot` (Api) + `CreerEcheanciersAsync` (Client, HTTP et local).
+
+**Paiement groupé** : capacité backend/service entièrement livrée et testée (`CreerPaiementsCommand`, `POST /api/paiements/lot`, `CreerPaiementsAsync` côté Client HTTP et local — recalcule la synthèse financière de l'élève une seule fois pour tout le lot, pas une fois par ligne). **La refonte de l'UI `EnregistrerPaiementViewModel`/View (sélection multiple d'échéanciers à cocher) n'a volontairement PAS été faite cette session** — cette modale porte déjà un sous-flux « Modifier l'échéancier » entièrement construit autour d'une sélection UNIQUE (`EcheancierSelectionne`), déjà testé ; le redessiner en liste à cocher sans pouvoir vérifier visuellement le résultat (aucun outil de rendu GUI dans ce sandbox) risquait de casser ce sous-flux sans moyen de le constater avant un retour utilisateur réel. La capacité reste exposée et prête pour cette refonte UI dans une session ultérieure.
+
+**Permissions/migrations** : aucune nouvelle — les deux commandes groupées réutilisent la permission de la création simple correspondante (`echeancier.creer`/`paiement.creer`, même raisonnement que les Points 12.2/12.3 : même opération, juste groupée).
+
+**Tests** : Application (+12 : `CreerEcheanciersHandlerTests`, `CreerPaiementsHandlerTests`, dont le refus "tout ou rien" sur une ligne invalide parmi plusieurs valides), Client (+3 comportementaux sur `AssignerFraisViewModelTests` pour le multi-sélection, +1 de permission sur `ServiceEcheanciersLocalDroitsTests`, 7 tests existants adaptés au nouvel appel groupé). `GenieSoft.Application.Tests` 557/557, `GenieSoft.Api.Tests` 88/88, `GenieSoft.Client.Tests` 2143/2144 (1 ignoré, pré-existant) — aucune régression.
+
+**Commit** : `c2b2f3c`.
+
+**Reste à faire (Point 13)** : refonte UI de "Enregistrer un paiement" (voir ci-dessus) ; Point 13.2 (traçabilité/historique/rappels — 3 nouveaux rapports : élèves jamais assignés, compteur d'assignations par élève, roster par assignation).
+
+## Autres points de l'audit (Points 2, 4, 5.1, 7.1/7.2/7.4, 8.1/8.3-8.5, 9.2, 13.2, 14)
+
+⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, 7.3 correctif minimal traité ; reste 7.1 partiel, 7.2, 7.3 correctif de fond, 7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 (traité) → Point 5 (5.3 et 5.2 traités ; reste 5.1 bloqué sur Q5) → Point 9 (9.1 traité ; 9.2 confirmation d'un choix de conception déjà correct, aucun correctif requis) → Point 6 (traité) → Point 12 (traité intégralement, 12.1-12.4) → Point 13 (13.1 assignation multi-périodes traitée, paiement groupé backend traité/UI différée ; reste 13.2) → Point 2 → Point 14.
 
 ## Blocages en attente de réponse utilisateur
 
