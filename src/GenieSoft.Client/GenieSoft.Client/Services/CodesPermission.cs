@@ -128,4 +128,12 @@ public static class CodesPermission
     public const string CreneauEdtCreer = "creneau_edt.creer";
     public const string CreneauEdtModifier = "creneau_edt.modifier";
     public const string CreneauEdtArchiver = "creneau_edt.archiver";
+
+    // Coefficients matière, affectations enseignant, documents générés, inscriptions : mêmes codes
+    // que les [RequierPermission] des contrôleurs correspondants.
+    public const string CoefficientMatiereCreer = "coefficient_matiere.creer";
+    public const string AffectationEnseignantCreer = "affectation_enseignant.creer";
+    public const string DocumentGenereCreer = "document_genere.creer";
+    public const string DocumentGenereSupprimer = "document_genere.supprimer";
+    public const string InscriptionCreer = "inscription.creer";
 }
