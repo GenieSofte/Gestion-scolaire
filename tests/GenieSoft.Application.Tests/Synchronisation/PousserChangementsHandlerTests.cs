@@ -1269,6 +1269,40 @@ public class PousserChangementsHandlerTests
     }
 
     [Fact]
+    public async Task TraiterChangementAsync_modification_classe_avec_seulement_classe_archiver_est_acceptee()
+    {
+        // Point 7.5 de l'audit (2026-10-19) : Classe a gagné Archiver/Réactiver après ce lot — les
+        // deux actions se poussent comme une simple Modification (EstSupprime), tout comme un
+        // changement de nom — "classe.archiver" seul doit donc aussi suffire, pas seulement
+        // "classe.modifier".
+        var enregistrementId = Guid.NewGuid();
+        var classe = new GenieSoft.Domain.Entities.Classe(
+            Guid.NewGuid(), "6ème A", Guid.NewGuid(), Guid.NewGuid(),
+            GenieSoft.Domain.Enums.Cycle.College, GenieSoft.Domain.Enums.TypeEnseignement.General);
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("classe", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(classe);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "classe", enregistrementId, "Modification",
+            new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(classe.EtablissementId, Guid.NewGuid(), [changement], Permissions: ["classe.archiver"]);
+
+        var resultats = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Fusionne", resultats[0].Statut);
+    }
+
+    [Fact]
     public async Task TraiterChangementAsync_une_table_hors_du_perimetre_du_correctif_n_est_jamais_refusee()
     {
         // Confirme la portée délibérément conservatrice (voir le commentaire sur

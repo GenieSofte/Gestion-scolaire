@@ -86,7 +86,11 @@ public sealed class PousserChangementsHandler
 
     private static readonly IReadOnlyDictionary<string, string[]> PermissionsModificationParTable = new Dictionary<string, string[]>
     {
-        ["classe"] = ["classe.modifier"],
+        // Point 7.5 de l'audit (2026-10-19) : Classe a gagné Archiver/Réactiver après le lot 6 — les
+        // deux actions partagent la même permission "classe.archiver" (pas de "classe.reactiver"
+        // séparée) et se poussent toutes deux comme TypeOperation="Modification", au même titre
+        // qu'une simple modification de nom/capacité.
+        ["classe"] = ["classe.modifier", "classe.archiver"],
         ["matiere"] = ["matiere.modifier", "matiere.archiver"],
         ["stage"] = ["stage.modifier", "stage.archiver"],
         ["echeancier"] = ["echeancier.modifier"],
