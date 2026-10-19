@@ -130,6 +130,14 @@ matière). Touche largement ta zone habituelle : `src/GenieSoft.Client/GenieSoft
 `bac271c`). Si tu avais une branche ouverte sur l'un de ces fichiers précis,
 dis-le-moi et on compare avant de pousser quoi que ce soit.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-19, même autorisation) :** Point 7.3
+(correctif minimal du bug « changer l'enseignant/la matière d'une classe
+n'est pas pris en compte »). Touche `src/GenieSoft.Client/GenieSoft.Client/Services/{IAffectationEnseignantRepository,ServiceAffectationsEnseignants,ServiceAffectationsEnseignantsLocal}.cs`,
+`ViewModels/Classes/{ClasseCarte,ClassesListeViewModel}.cs`,
+`ViewModels/Modals/ModifierClasseViewModel.cs`. **Terminé le 2026-10-19**
+(commits `953ebdc`, `5a1575a`) — le correctif de fond (sélection multiple de
+matières, Point 7.2) n'est PAS traité, reste un chantier séparé plus large.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -545,6 +553,20 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`5a1575a`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
+  Point 7.3 ci-dessus) — Point 7.3, Client : `ModifierClasseViewModel.EnregistrerAsync`
+  archive désormais l'ancienne affectation titulaire AVANT de créer la nouvelle, quand la
+  sélection change — `ClasseCarte` gagne `TitulaireAffectationId` pour le savoir. Test de
+  non-régression reproduisant exactement la cause racine du bug. Suite `Client.Tests` verte
+  (2106/2107, 1 ignoré sans rapport).
+
+- **2026-10-19** (`953ebdc`, branche `integration/fusion-2026-09-22`) — Point 7.3,
+  Application/Api : correctif minimal du bug « changer l'enseignant/la matière d'une classe
+  n'est pas pris en compte » — nouvelle commande `ArchiverAffectationEnseignant` + endpoint,
+  `ObtenirAffectationsEnseignantsHandler` filtre désormais les affectations archivées. Le
+  correctif de fond (sélection multiple, Point 7.2) reste un chantier séparé. Suites
+  `Application` (513/513) et `Api` (88/88) vertes.
 
 - **2026-10-19** (`bac271c`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
   Point 10.1 ci-dessus — zone ViewModels/Matieres + Services) — Point 10.1, Client : `ReactiverCommand`

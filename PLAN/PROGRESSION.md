@@ -175,9 +175,24 @@ L'archivage de Matière fonctionnait déjà de bout en bout (Application/Api/Cli
 
 **Écarts par rapport à l'audit** : le texte de l'audit comparait ce chantier à « NiveauClasse (Point 7.5) et Stages (9.1) » comme si ces entités avaient déjà une réactivation fonctionnelle — en réalité ni l'une ni l'autre n'a jamais eu de `Reactiver*` à aucun niveau (même filtre `!EstSupprime` bloquant sur `EfNiveauClasseRepository`/`EfStageRepository`, jamais résolu). Point 9.1 (Stages) devra donc répliquer le même correctif de filtre + audit des consommateurs, pas seulement ajouter une commande.
 
-## Autres points de l'audit (Points 2, 4-6, 7.1-7.4, 8-9, 11-14)
+## Point 7.3 — Modifier une classe : bug « enseignant/matière non pris en compte » — ✅ Correctif minimal terminé (2026-10-19)
 
-⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, reste 7.1-7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 → Point 5 → Point 9 (le filtre `!EstSupprime` d'`EfStageRepository` bloquera la réactivation, voir écart ci-dessus) → Point 6 → Point 12 (reste 12.1-12.3, hors l'historique déjà traité) → Point 13 → Point 2 → Point 14.
+L'audit proposait deux correctifs, dans l'ordre : (1) un correctif minimal du bug (désactiver explicitement l'ancienne affectation), (2) un correctif de fond (multi-sélection « Matières enseignées », aligné sur le Point 7.2). **Seul (1) est traité ici** — (2) reste à faire, voir ci-dessous.
+
+**Fait** : nouvelles `ArchiverAffectationEnseignantCommand`/`Handler`/`Validator` (Application), endpoint `DELETE /api/affectations-enseignants/{id}` (même permission que la création). `ObtenirAffectationsEnseignantsHandler`/`ServiceAffectationsEnseignantsLocal` filtrent désormais `!EstSupprime` (aucun consommateur n'a besoin de voir une affectation retirée, à la différence de Matière au Point 10.1). `ClasseCarte` gagne `TitulaireAffectationId` ; `ModifierClasseViewModel.EnregistrerAsync` archive l'ancienne affectation avant de créer la nouvelle quand la sélection change.
+
+**Tests** : nouveau test de non-régression reproduisant exactement la cause racine documentée par l'audit. `GenieSoft.Application.Tests` 513/513, `GenieSoft.Api.Tests` 88/88, `GenieSoft.Client.Tests` 2106/2107 (1 ignoré, pré-existant) — aucune régression.
+
+**Commits** : `953ebdc` (Application/Api), `5a1575a` (Client).
+
+**Reste à faire (hors périmètre de ce correctif)** :
+- **Correctif de fond du Point 7.3** + **Point 7.2** (sélection multiple de matières à la création/modification d'une classe) : non traités, chantier UI plus large (nouvelles commandes Modifier/Retirer sur `AffectationEnseignant`, refonte du formulaire).
+- **Données déjà en doublon** : si deux affectations `ProfesseurPrincipal=true` non archivées existaient déjà pour une même classe avant ce correctif, elles ne sont pas nettoyées automatiquement (l'audit ne demandait pas de migration de données pour cette revue).
+- **Point 7.1** (reste : cartes Présence/Emploi du temps/Alertes de la fiche classe, dépendent des Points 11/8), **Point 7.4** (bouton "Dupliquer" inerte).
+
+## Autres points de l'audit (Points 2, 4-6, 7.1/7.2/7.4, 8-9, 11-14)
+
+⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, 7.3 correctif minimal traité ; reste 7.1 partiel, 7.2, 7.3 correctif de fond, 7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 → Point 5 → Point 9 (le filtre `!EstSupprime` d'`EfStageRepository` bloquera la réactivation, voir écart Point 10.1) → Point 6 → Point 12 (reste 12.1-12.3, hors l'historique déjà traité) → Point 13 → Point 2 → Point 14.
 
 ## Blocages en attente de réponse utilisateur
 
