@@ -70,6 +70,7 @@ public class MatieresFicheViewModelArchivageTests
         public Task<IReadOnlyList<AffectationEnseignantApiDto>> ObtenirAffectationsEnseignantsAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<AffectationEnseignantApiDto>>([]);
         public Task<Guid> CreerAffectationEnseignantAsync(CreerAffectationEnseignantApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverAffectationEnseignantAsync(Guid affectationEnseignantId, CancellationToken ct) => Task.CompletedTask;
     }
 
     private sealed class FakeClasseRepository : IClasseRepository

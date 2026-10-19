@@ -26,6 +26,7 @@ public class ClassesFicheViewModelTests
             => Task.FromResult<IReadOnlyList<AffectationEnseignantApiDto>>([]);
         public Task<Guid> CreerAffectationEnseignantAsync(CreerAffectationEnseignantApiRequest requete, CancellationToken ct)
             => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ArchiverAffectationEnseignantAsync(Guid affectationEnseignantId, CancellationToken ct) => Task.CompletedTask;
     }
 
     private sealed class FakeInscriptionRepository : IInscriptionRepository

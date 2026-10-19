@@ -57,6 +57,7 @@ public class ClassesListeViewModelArchivageTests
 
         public Task<Guid> CreerAffectationEnseignantAsync(CreerAffectationEnseignantApiRequest requete, CancellationToken ct)
             => throw new NotSupportedException();
+        public Task ArchiverAffectationEnseignantAsync(Guid affectationEnseignantId, CancellationToken ct) => Task.CompletedTask;
     }
 
     private sealed class FakeInscriptionRepository : IInscriptionRepository

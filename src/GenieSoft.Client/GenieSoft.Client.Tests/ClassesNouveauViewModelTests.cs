@@ -95,6 +95,7 @@ public class ClassesNouveauViewModelTests
             Creations.Add(requete);
             return Task.FromResult(Guid.NewGuid());
         }
+        public Task ArchiverAffectationEnseignantAsync(Guid affectationEnseignantId, CancellationToken ct) => Task.CompletedTask;
     }
 
     private static ClassesNouveauViewModel CreerViewModel(

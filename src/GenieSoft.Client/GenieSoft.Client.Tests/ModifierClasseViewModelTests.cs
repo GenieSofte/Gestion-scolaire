@@ -42,6 +42,7 @@ public class ModifierClasseViewModelTests
     private sealed class FakeAffectationRepository : IAffectationEnseignantRepository
     {
         public List<CreerAffectationEnseignantApiRequest> Creations { get; } = [];
+        public List<Guid> Archivages { get; } = [];
 
         public Task<IReadOnlyList<AffectationEnseignantApiDto>> ObtenirAffectationsEnseignantsAsync(CancellationToken ct) => throw new NotSupportedException();
 
@@ -49,6 +50,12 @@ public class ModifierClasseViewModelTests
         {
             Creations.Add(requete);
             return Task.FromResult(Guid.NewGuid());
+        }
+
+        public Task ArchiverAffectationEnseignantAsync(Guid affectationEnseignantId, CancellationToken ct)
+        {
+            Archivages.Add(affectationEnseignantId);
+            return Task.CompletedTask;
         }
     }
 
@@ -175,6 +182,36 @@ public class ModifierClasseViewModelTests
         Assert.Equal(IdEnseignant, requete.EnseignantId);
         Assert.Equal(IdMatiere, requete.MatiereId);
         Assert.True(requete.ProfesseurPrincipal);
+        // Pas de titulaire préexistant (CreerCarte() n'en a pas) : rien à archiver.
+        Assert.Empty(affectations.Archivages);
+    }
+
+    /// <summary>Correctif du Point 7.3 de l'audit (2026-10-19, bug « changer l'enseignant/
+    /// la matière d'une classe n'est pas pris en compte ») : reproduit exactement la cause
+    /// racine documentée — avant ce correctif, changer de titulaire créait une nouvelle
+    /// affectation SANS jamais désactiver l'ancienne, laissant deux affectations
+    /// ProfesseurPrincipal=true vraies pour la même classe (rechargement non déterministe).
+    /// Vérifie que l'ancienne affectation (TitulaireAffectationId) est désormais archivée
+    /// AVANT la création de la nouvelle.</summary>
+    [Fact]
+    public async Task EnregistrerArchiveLAncienneAffectationAvantDeCreerLaNouvelle()
+    {
+        var idAncienneAffectation = Guid.NewGuid();
+        var idAutreEnseignant = Guid.NewGuid();
+        var carte = new ClasseCarte(
+            IdClasse, "4ème C", CycleApi.College, TypeEnseignementApi.General, 30, "Salle 4",
+            IdNiveau, IdAnnee, idAutreEnseignant, "Ancien Titulaire", IdMatiere, "Mathématiques", 25,
+            estSupprime: false, titulaireAffectationId: idAncienneAffectation);
+        var affectations = new FakeAffectationRepository();
+        var vm = CreerViewModel(affectations: affectations, carte: carte);
+        vm.ProfPrincipalSelectionne = vm.EnseignantsDisponibles[0];
+        vm.MatiereSelectionnee = vm.MatieresDisponibles[0];
+
+        await vm.EnregistrerCommand.ExecuteAsync(null);
+
+        Assert.Equal(idAncienneAffectation, Assert.Single(affectations.Archivages));
+        var requete = Assert.Single(affectations.Creations);
+        Assert.Equal(IdEnseignant, requete.EnseignantId);
     }
 
     [Fact]

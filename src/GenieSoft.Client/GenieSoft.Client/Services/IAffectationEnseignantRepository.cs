@@ -17,4 +17,9 @@ public interface IAffectationEnseignantRepository
 {
     Task<IReadOnlyList<AffectationEnseignantApiDto>> ObtenirAffectationsEnseignantsAsync(CancellationToken ct);
     Task<Guid> CreerAffectationEnseignantAsync(CreerAffectationEnseignantApiRequest requete, CancellationToken ct);
+
+    /// <summary>Archive (supprime logiquement) une affectation — ajoutée le 2026-10-19
+    /// (Point 7.3 de l'audit) : jusqu'ici, changer de titulaire créait une nouvelle
+    /// affectation sans jamais désactiver l'ancienne.</summary>
+    Task ArchiverAffectationEnseignantAsync(Guid affectationEnseignantId, CancellationToken ct);
 }

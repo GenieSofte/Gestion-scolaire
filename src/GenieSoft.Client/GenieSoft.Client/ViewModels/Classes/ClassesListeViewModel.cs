@@ -393,19 +393,21 @@ public partial class ClassesListeViewModel : ViewModelBase, IDemandeNavigation
                 string? titulaireNom = null;
                 Guid? titulaireMatiereId = null;
                 string? titulaireMatiere = null;
+                Guid? titulaireAffectationId = null;
                 if (titulairesParClasse.TryGetValue(classe.Id, out var affectation))
                 {
                     titulaireEnseignantId = affectation.EnseignantId;
                     nomsEnseignants.TryGetValue(affectation.EnseignantId, out titulaireNom);
                     titulaireMatiereId = affectation.MatiereId;
                     nomsMatieres.TryGetValue(affectation.MatiereId, out titulaireMatiere);
+                    titulaireAffectationId = affectation.Id;
                 }
 
                 var effectif = effectifsParClasse.GetValueOrDefault(classe.Id, 0);
 
                 var carte = new ClasseCarte(classe.Id, classe.Nom, classe.Cycle, classe.TypeEnseignement, classe.Capacite, classe.Salle,
                     classe.NiveauClasseId, classe.AnneeScolaireId, titulaireEnseignantId, titulaireNom, titulaireMatiereId, titulaireMatiere, effectif,
-                    classe.EstSupprime);
+                    classe.EstSupprime, titulaireAffectationId);
                 carte.PropertyChanged += (_, e) =>
                 {
                     if (e.PropertyName == nameof(ClasseCarte.EstSelectionne)) RecalculerSelection();

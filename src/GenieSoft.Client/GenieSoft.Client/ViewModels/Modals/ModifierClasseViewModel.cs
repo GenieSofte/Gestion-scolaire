@@ -22,12 +22,14 @@ namespace GenieSoft.Client.ViewModels.Modals;
 ///
 /// N'assigne un nouveau titulaire QUE si la sélection diffère de l'actuelle
 /// (ClasseCarte.TitulaireEnseignantId/TitulaireMatiereId) : resoumettre la
-/// même affectation créerait un doublon, puisqu'aucun endpoint de
-/// modification/suppression d'affectation n'existe. Limite connue : changer
-/// de titulaire crée une nouvelle affectation sans désactiver l'ancienne (pas
-/// de commande pour ça côté Api) — au prochain chargement,
-/// ClassesListeViewModel retient arbitrairement la première affectation
-/// ProfesseurPrincipal=true trouvée pour la classe.
+/// même affectation créerait un doublon. Correctif du Point 7.3 de l'audit
+/// (2026-10-19, bug « changer l'enseignant/la matière d'une classe n'est pas
+/// pris en compte ») : changer de titulaire archive désormais explicitement
+/// l'ANCIENNE affectation (ClasseCarte.TitulaireAffectationId, via
+/// ArchiverAffectationEnseignantAsync) avant de créer la nouvelle — avant ce
+/// correctif, l'ancienne n'était jamais désactivée et ClassesListeViewModel
+/// retenait arbitrairement l'une ou l'autre des deux affectations
+/// ProfesseurPrincipal=true désormais vraies pour la même classe.
 ///
 /// Niveau de classe, année scolaire, type d'enseignement et filière ne sont
 /// PAS éditables ici : attributs structurels, pas descriptifs — même
@@ -197,6 +199,15 @@ public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
             if (ProfPrincipalSelectionne is not null && MatiereSelectionnee is not null
                 && (ProfPrincipalSelectionne.Id != _classe.TitulaireEnseignantId || MatiereSelectionnee.Id != _classe.TitulaireMatiereId))
             {
+                // Archiver l'ANCIENNE affectation avant d'en créer une nouvelle (Point 7.3 de
+                // l'audit, 2026-10-19) : sans ce correctif, deux affectations ProfesseurPrincipal=true
+                // coexistaient pour la même classe, et le rechargement de la liste retenait
+                // arbitrairement l'une ou l'autre (voir le commentaire de tête, désormais corrigé).
+                if (_classe.TitulaireAffectationId is { } ancienneAffectationId)
+                {
+                    await _serviceAffectations.ArchiverAffectationEnseignantAsync(ancienneAffectationId, CancellationToken.None);
+                }
+
                 await _serviceAffectations.CreerAffectationEnseignantAsync(
                     new CreerAffectationEnseignantApiRequest(
                         ProfPrincipalSelectionne.Id, _classe.Id, MatiereSelectionnee.Id, _classe.AnneeScolaireId,

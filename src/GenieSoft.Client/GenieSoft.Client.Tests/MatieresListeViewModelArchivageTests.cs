@@ -71,6 +71,7 @@ public class MatieresListeViewModelArchivageTests
         public Task<IReadOnlyList<AffectationEnseignantApiDto>> ObtenirAffectationsEnseignantsAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<AffectationEnseignantApiDto>>([]);
         public Task<Guid> CreerAffectationEnseignantAsync(CreerAffectationEnseignantApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
+        public Task ArchiverAffectationEnseignantAsync(Guid affectationEnseignantId, CancellationToken ct) => Task.CompletedTask;
     }
 
     private static (MatieresListeViewModel Vm, FakeMatiereRepository Repo) CreerViewModelConnecte()

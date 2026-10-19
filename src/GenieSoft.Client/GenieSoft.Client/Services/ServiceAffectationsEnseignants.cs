@@ -51,4 +51,17 @@ public sealed class ServiceAffectationsEnseignants : ServiceApiBase, IAffectatio
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
     }
+
+    /// <summary>Archive (supprime logiquement) une affectation d'enseignant.</summary>
+    /// <param name="affectationEnseignantId">Identifiant de l'affectation à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task ArchiverAffectationEnseignantAsync(Guid affectationEnseignantId, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Delete, $"api/affectations-enseignants/{affectationEnseignantId}");
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
 }

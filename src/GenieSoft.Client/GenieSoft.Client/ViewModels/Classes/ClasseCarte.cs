@@ -50,6 +50,15 @@ public sealed partial class ClasseCarte : ObservableObject
     public string? TitulaireNom { get; }
     public Guid? TitulaireMatiereId { get; }
     public string? TitulaireMatiere { get; }
+
+    /// <summary>Id de l'AffectationEnseignant (ProfesseurPrincipal=true) qui porte le titulaire
+    /// actuel — ajouté le 2026-10-19 (Point 7.3 de l'audit, bug « changer l'enseignant/la
+    /// matière d'une classe n'est pas pris en compte ») : ModifierClasseViewModel en a besoin
+    /// pour archiver explicitement l'ANCIENNE affectation avant de créer la nouvelle, au lieu
+    /// de laisser deux affectations ProfesseurPrincipal=true vraies coexister pour la même
+    /// classe (cause racine exacte du bug).</summary>
+    public Guid? TitulaireAffectationId { get; }
+
     public int EffectifActuel { get; }
 
     /// <summary>Point 7.5 de l'audit (2026-10-19, mécanisme transverse Archiver/Réactiver) —
@@ -69,7 +78,7 @@ public sealed partial class ClasseCarte : ObservableObject
     public ClasseCarte(
         Guid id, string nom, CycleApi cycle, TypeEnseignementApi typeEnseignement, int? capacite, string? salle,
         Guid niveauClasseId, Guid anneeScolaireId, Guid? titulaireEnseignantId, string? titulaireNom, Guid? titulaireMatiereId,
-        string? titulaireMatiere, int effectifActuel, bool estSupprime = false)
+        string? titulaireMatiere, int effectifActuel, bool estSupprime = false, Guid? titulaireAffectationId = null)
     {
         Id = id;
         Nom = nom;
@@ -83,6 +92,7 @@ public sealed partial class ClasseCarte : ObservableObject
         TitulaireNom = titulaireNom;
         TitulaireMatiereId = titulaireMatiereId;
         TitulaireMatiere = titulaireMatiere;
+        TitulaireAffectationId = titulaireAffectationId;
         EffectifActuel = effectifActuel;
         EstSupprime = estSupprime;
     }
