@@ -75,9 +75,20 @@ Travail découpé en lots par domaine (patron mécanique mais volumineux — ~17
 
 **Écarts** : aucun.
 
-### Lots restants (Point 3.2)
+### Lot 5 — Bulletins, Sessions d'examen — ✅ Terminé (2026-10-19)
 
-- **Lot 5** — Bulletins (`BulletinPublier`, manque encore), Sessions d'examen (`ServiceSessionsExamenLocal` : 4 constantes, 4 méthodes).
+**Fait** : `BulletinPublier` (constante manquante — `GenererBulletinsAsync` reste délibérément HTTP, documenté dans le code, hors périmètre). `SessionExamenCreer/Transmettre/Convoquer`, `CandidatExamenEnregistrerResultat` : 4 constantes, `GardeDroits.Exiger` sur les 4 méthodes mutantes de `ServiceSessionsExamenLocal`. 5 nouveaux tests.
+
+**Tests** : `GenieSoft.Client.Tests` 2084/2085 (1 ignoré) — aucune régression.
+
+**Commits** : `ae16612` (constantes), `7b2f673` (Bulletins), `57cfb2d` (SessionsExamen).
+
+**Écarts** : aucun.
+
+**Point 3.2 — tous les services locaux listés par l'audit sont désormais traités (lots 1 à 5).** Reste le lot 6 (revalidation serveur, voir ci-dessous) pour fermer complètement la faille.
+
+### Lot restant (Point 3.2)
+
 - **Lot 6** — Revalidation serveur au push générique (`PousserChangementsHandler`) : injecter `ICurrentUserService`, construire la table de correspondance `(NomTable, TypeOperation) → code permission`, décider du mécanisme de refus (nouvelle exception → 403, ou `DomainException` existante → 400). C'est ce lot qui ferme réellement la faille pour un client qui contournerait le garde côté poste (modifié/recompilé) — les lots 1-5 protègent l'UI officielle mais pas un appel direct à `POST /api/sync/push`.
 
 ---

@@ -88,12 +88,13 @@ hors-ligne). Ça touche directement `src/GenieSoft.Client/GenieSoft.Client/Servi
 exact et la liste des lots restants. **Si tu dois retoucher un des fichiers listés
 ci-dessous, vérifie d'abord `PLAN/PROGRESSION.md`/`git log` pour savoir si ce service
 a déjà reçu son garde dans ce lot, et rebase plutôt que de repartir d'une copie plus
-ancienne.** Services déjà traités (lots 1 à 4) : `ServiceEcheanciersLocal`,
-`ServiceDepensesLocal`, `ServiceCategoriesDepenseLocal`, `ServiceModesPaiementLocal`,
-`ServiceClassesLocal`, `ServiceMatieresLocal`, `ServiceStagesLocal`, `ServiceCreneauxEdtLocal`,
-`ServiceCoefficientsMatiereLocal`, `ServiceAffectationsEnseignantsLocal`,
-`ServiceDocumentsGeneresLocal`, `ServiceInscriptionsLocal`.
-Services encore à traiter (lot 5, pas encore commencé) : Bulletins, SessionsExamen. **Si tu dois toucher les permissions système** (`PermissionConfiguration.cs`/
+ancienne.** **Tous les services locaux listés par l'audit sont traités** (lots 1 à 5, terminés le
+2026-10-19) : `ServiceEcheanciersLocal`, `ServiceDepensesLocal`, `ServiceCategoriesDepenseLocal`,
+`ServiceModesPaiementLocal`, `ServiceClassesLocal`, `ServiceMatieresLocal`, `ServiceStagesLocal`,
+`ServiceCreneauxEdtLocal`, `ServiceCoefficientsMatiereLocal`, `ServiceAffectationsEnseignantsLocal`,
+`ServiceDocumentsGeneresLocal`, `ServiceInscriptionsLocal`, `ServiceBulletinsLocal`,
+`ServiceSessionsExamenLocal`. Reste le lot 6 (revalidation serveur au push générique,
+`PousserChangementsHandler` — zone Application, pas Services/*.cs). **Si tu dois toucher les permissions système** (`PermissionConfiguration.cs`/
 `RolePermissionConfiguration.cs`, mes fichiers habituels mais partagés par construction) : n'insère jamais
 un `Guid` au milieu du tableau `permissionIds` d'un rôle, toujours à la fin (voir le commit `3811eda`
 et son commentaire — sinon tu régénères les Guids de toutes les lignes suivantes).
@@ -513,6 +514,11 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`ae16612`→`57cfb2d`, branche `integration/fusion-2026-09-22`) — Point 3.2,
+  lot 5 (Bulletins, SessionsExamen) — **dernier lot côté Services/*.cs**, tous traités. Suite
+  verte (2084/2085, 1 ignoré sans rapport). Reste le lot 6, zone Application
+  (`PousserChangementsHandler`), pas Services.
 
 - **2026-10-19** (`5d9f6b3`→`1e62b85`, branche `integration/fusion-2026-09-22`) — Point 3.2,
   lot 4 (CoefficientsMatiere, AffectationsEnseignants, DocumentsGeneres, Inscriptions) : même
