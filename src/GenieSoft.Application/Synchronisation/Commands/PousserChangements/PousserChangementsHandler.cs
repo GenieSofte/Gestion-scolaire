@@ -51,6 +51,83 @@ public sealed class PousserChangementsHandler
         },
     };
 
+    /// <summary>Point 3.2 de l'audit (lots 1-5, 2026-10-19) : le contrôle "synchronisation.pousser" sur
+    /// SyncController est générique — un compte qui le détient (tout rôle non-admin, socle accordé le
+    /// 2026-10-17) pouvait pousser n'importe quel changement sur CES tables sans jamais détenir la
+    /// permission métier précise que l'endpoint REST dédié exigerait (ex. POST /api/classes exige
+    /// "classe.modifier", mais rien ici ne le revérifiait). Ne couvre QUE les tables dont le chemin
+    /// client *Local légitime est connu avec certitude (celles où GardeDroits.Exiger a été posé côté
+    /// Client) — une table absente de ce tableau n'est PAS revalidée (comportement inchangé), pour ne
+    /// jamais bloquer à tort un chemin existant non encore audité. "Modification" ici regroupe TOUTE
+    /// transition qui n'est pas une Création (Modifier ET Archiver partagent la même valeur
+    /// TypeOperation="Modification" dans ce protocole, qui ne distingue pas les actions fines) : la
+    /// liste associée est un ensemble OR — n'importe laquelle de ces permissions suffit, jamais toutes
+    /// à la fois.</summary>
+    private static readonly IReadOnlyDictionary<string, string[]> PermissionsCreationParTable = new Dictionary<string, string[]>
+    {
+        ["classe"] = ["classe.creer"],
+        ["matiere"] = ["matiere.creer"],
+        ["stage"] = ["stage.creer"],
+        ["echeancier"] = ["echeancier.creer"],
+        ["depense"] = ["depense.creer"],
+        ["categoriedepense"] = ["categorie_depense.creer"],
+        ["modepaiement"] = ["mode_paiement.creer"],
+        ["creneauedt"] = ["creneau_edt.creer"],
+        ["coefficientmatiere"] = ["coefficient_matiere.creer"],
+        ["affectationenseignant"] = ["affectation_enseignant.creer"],
+        ["documentgenere"] = ["document_genere.creer"],
+        ["inscription"] = ["inscription.creer"],
+        ["sessionexamen"] = ["session_examen.creer"],
+        // CandidatExamen n'a pas de permission de création propre : les lignes sont créées en
+        // effet de bord de CreerSessionExamenAsync, gardée par session_examen.creer (voir
+        // ServiceSessionsExamenLocal.CreerSessionExamenAsync — aucun autre chemin n'en crée).
+        ["candidatexamen"] = ["session_examen.creer"],
+    };
+
+    private static readonly IReadOnlyDictionary<string, string[]> PermissionsModificationParTable = new Dictionary<string, string[]>
+    {
+        ["classe"] = ["classe.modifier"],
+        ["matiere"] = ["matiere.modifier", "matiere.archiver"],
+        ["stage"] = ["stage.modifier", "stage.archiver"],
+        ["echeancier"] = ["echeancier.modifier"],
+        ["depense"] = ["depense.annuler"],
+        ["categoriedepense"] = ["categorie_depense.archiver"],
+        ["modepaiement"] = ["mode_paiement.archiver"],
+        ["creneauedt"] = ["creneau_edt.modifier", "creneau_edt.archiver"],
+        ["bulletin"] = ["bulletin.publier"],
+        // ExporterListeCandidatsAsync (transmettre) ET MarquerCandidatsConvoquesAsync (convoquer)
+        // sont deux transitions distinctes sur SessionExamen, mais la même valeur TypeOperation
+        // ="Modification" dans ce protocole ne permet pas de les distinguer ici.
+        ["sessionexamen"] = ["session_examen.transmettre", "session_examen.convoquer"],
+        ["candidatexamen"] = ["candidat_examen.enregistrer_resultat"],
+        // coefficientmatiere, affectationenseignant, documentgenere, inscription : volontairement
+        // absentes — aucun Service*Local ne modifie ces lignes après création (confirmé lots 1-5),
+        // donc aucune permission ne pourrait jamais satisfaire une Modification poussée sur ces
+        // tables. Les y ajouter bloquerait un chemin légitime qui n'existe pas plutôt que d'en
+        // fermer un réel — les laisser hors de ce tableau revient au comportement actuel (non
+        // revalidé), ce qui est sans risque puisqu'aucun client ne poussera jamais ce cas.
+    };
+
+    /// <summary>Lève si aucune des permissions associées à (table, opération) n'est détenue par
+    /// l'appelant. Ne lève jamais pour une table absente des deux tableaux ci-dessus : c'est le point
+    /// exprès où ce correctif s'arrête (voir leur commentaire).</summary>
+    private static void ExigerPermissionDeSynchronisation(
+        IReadOnlyList<string>? permissionsAppelant, string nomTable, string typeOperation)
+    {
+        var parTable = typeOperation == "Creation" ? PermissionsCreationParTable : PermissionsModificationParTable;
+        if (!parTable.TryGetValue(nomTable, out var permissionsAcceptees))
+        {
+            return;
+        }
+
+        var permissions = permissionsAppelant ?? [];
+        if (!permissionsAcceptees.Any(permissions.Contains))
+        {
+            throw new DomainException(
+                $"Vous n'avez pas la permission nécessaire pour synchroniser cette modification ({nomTable}). Demandez à un administrateur de le faire.");
+        }
+    }
+
     private static (IReadOnlyDictionary<string, JsonElement> Champs, IReadOnlyDictionary<string, DateTime> Horodatages)
         EcarterChampsServeurAuthoritatifs(
             string nomTable,
@@ -211,6 +288,8 @@ public sealed class PousserChangementsHandler
             throw new DomainException(
                 "La gestion des utilisateurs et des rôles est gérée exclusivement par le serveur via les endpoints dédiés — aucune modification n'est acceptée depuis un client via la synchronisation générique.");
         }
+
+        ExigerPermissionDeSynchronisation(request.Permissions, changement.NomTable, changement.TypeOperation);
 
         if (await _changementsServeur.ExisteAvecIdChangementClientAsync(request.EtablissementId, changement.IdChangementClient, ct))
         {

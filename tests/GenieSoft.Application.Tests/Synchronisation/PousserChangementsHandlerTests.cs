@@ -1151,4 +1151,152 @@ public class PousserChangementsHandlerTests
 
         Assert.Empty(c.Uow.Object.EntitesSynchroniseesEnCours);
     }
+
+    // ---- Revalidation de permission par table/action (Point 3.2 de l'audit, lots 1-5, 2026-10-19) ----
+
+    [Fact]
+    public async Task TraiterChangementAsync_creation_classe_sans_la_permission_classe_creer_est_refusee()
+    {
+        // Avant correctif : un compte avec seulement "synchronisation.pousser" (donc tout rôle
+        // non-admin) pouvait créer une classe via ce chemin générique sans jamais détenir
+        // "classe.creer", alors que POST /api/classes le lui refuserait.
+        var enregistrementId = Guid.NewGuid();
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "classe", enregistrementId, "Creation",
+            new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [changement], Permissions: ["synchronisation.pousser"]);
+
+        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(commande, CancellationToken.None));
+
+        registre.Verify(r => r.ObtenirParIdAsync("classe", It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        changementsServeur.Verify(c => c.Ajouter(It.IsAny<GenieSoft.Domain.Entities.ChangementServeur>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task TraiterChangementAsync_creation_classe_avec_la_permission_classe_creer_est_acceptee()
+    {
+        var enregistrementId = Guid.NewGuid();
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("classe", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((EntiteBase?)null);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "classe", enregistrementId, "Creation",
+            new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(Guid.NewGuid(), Guid.NewGuid(), [changement], Permissions: ["classe.creer"]);
+
+        var resultats = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Applique", resultats[0].Statut);
+        registre.Verify(r => r.Ajouter(It.IsAny<EntiteBase>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task TraiterChangementAsync_modification_matiere_sans_modifier_ni_archiver_est_refusee()
+    {
+        var enregistrementId = Guid.NewGuid();
+        var matiere = new GenieSoft.Domain.Entities.Matiere(Guid.NewGuid(), "Mathématiques");
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("matiere", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(matiere);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "matiere", enregistrementId, "Modification",
+            new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(matiere.EtablissementId, Guid.NewGuid(), [changement], Permissions: ["matiere.creer"]);
+
+        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(commande, CancellationToken.None));
+
+        changementsServeur.Verify(c => c.Ajouter(It.IsAny<GenieSoft.Domain.Entities.ChangementServeur>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task TraiterChangementAsync_modification_matiere_avec_seulement_archiver_est_acceptee()
+    {
+        // "Modifier" et "Archiver" sont deux permissions distinctes côté client, mais la même
+        // valeur TypeOperation="Modification" ici ne les distingue pas — n'importe laquelle des
+        // deux doit suffire.
+        var enregistrementId = Guid.NewGuid();
+        var matiere = new GenieSoft.Domain.Entities.Matiere(Guid.NewGuid(), "Mathématiques");
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("matiere", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(matiere);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "matiere", enregistrementId, "Modification",
+            new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(matiere.EtablissementId, Guid.NewGuid(), [changement], Permissions: ["matiere.archiver"]);
+
+        var resultats = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Fusionne", resultats[0].Statut);
+    }
+
+    [Fact]
+    public async Task TraiterChangementAsync_une_table_hors_du_perimetre_du_correctif_n_est_jamais_refusee()
+    {
+        // Confirme la portée délibérément conservatrice (voir le commentaire sur
+        // PermissionsModificationParTable) : "eleve" n'a jamais fait partie des lots 1-5,
+        // donc aucune permission n'y est revalidée ici — même avec une liste vide.
+        var enregistrementId = Guid.NewGuid();
+        var eleve = new GenieSoft.Domain.Entities.Eleve(
+            Guid.NewGuid(), "NE-LSA-2026-0010", "Sans", "Permission", new DateTime(2012, 1, 1), Guid.NewGuid());
+
+        var registre = new Mock<IRegistreEntitesSynchronisables>();
+        var changementsServeur = new Mock<IChangementServeurRepository>();
+        var journauxConflit = new Mock<IJournalConflitRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var uow = CreerMockUow();
+        var horloge = new Mock<IDateTimeProvider>();
+        horloge.Setup(h => h.Maintenant).Returns(DateTime.UtcNow);
+        registre.Setup(r => r.ObtenirParIdAsync("eleve", enregistrementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(eleve);
+
+        var changement = new ChangementEntrantDto(
+            Guid.NewGuid(), "eleve", enregistrementId, "Modification",
+            new Dictionary<string, JsonElement>(), new Dictionary<string, DateTime>());
+
+        var handler = new PousserChangementsHandler(registre.Object, changementsServeur.Object, journauxConflit.Object, journalAudit.Object, uow.Object, horloge.Object);
+        var commande = new PousserChangementsCommand(eleve.EtablissementId, Guid.NewGuid(), [changement], Permissions: []);
+
+        var resultats = await handler.Handle(commande, CancellationToken.None);
+
+        Assert.Equal("Fusionne", resultats[0].Statut);
+    }
 }

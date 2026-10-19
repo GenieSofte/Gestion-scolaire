@@ -30,7 +30,9 @@ public sealed class SyncController : ControllerBase
     [RequierPermission("synchronisation.pousser")]
     public async Task<ActionResult<PousserChangementsReponseDto>> Pousser(PousserChangementsRequeteDto requete, CancellationToken ct)
     {
-        var commande = new PousserChangementsCommand(_utilisateurCourant.EtablissementId!.Value, requete.AppareilId, requete.Changements, requete.VersionProtocole, _utilisateurCourant.UtilisateurId);
+        var commande = new PousserChangementsCommand(
+            _utilisateurCourant.EtablissementId!.Value, requete.AppareilId, requete.Changements, requete.VersionProtocole,
+            _utilisateurCourant.UtilisateurId, _utilisateurCourant.Permissions);
         var resultats = await _mediateur.Send(commande, ct);
         return Ok(new PousserChangementsReponseDto(resultats));
     }
