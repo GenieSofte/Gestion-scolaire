@@ -192,6 +192,16 @@ d'échéanciers) n'a volontairement pas été faite cette session (voir
 PLAN/PROGRESSION.md) — seule la capacité backend/service est livrée ;
 aucun fichier UI de cette modale n'a été touché.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-19, même autorisation) :** Point 13.2
+(Finance : traçabilité des assignations). Touche
+`ViewModels/Finances/FinancesViewModel.cs` et
+`Views/Finances/FinancesView.axaml` (nouvel onglet "Assignations").
+**Terminé le 2026-10-19** (commit `bd2d43d`) — aucune nouvelle permission
+seedée, donc aucune migration. Périmètre simplifié par rapport à l'audit
+(voir PLAN/PROGRESSION.md) : le sous-rapport "roster par assignation" n'est
+pas un mode d'affichage dédié, et l'indicateur "oublis probables" reste hors
+périmètre.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -607,6 +617,18 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`bd2d43d`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
+  Point 13.2 ci-dessus) — Point 13.2 (Finance) : traçabilité des assignations. Nouvelle
+  `ObtenirAssignationsParEleveQuery`/`Handler` (Application) + `GET /api/echeanciers/
+  assignations-par-eleve` (Api) + `ObtenirAssignationsParEleveAsync` (Client) : une ligne par
+  élève ACTIF avec son nombre d'échéanciers, 0 compris — corrige une impasse réelle du tableau
+  "Paiements" existant (un élève jamais assigné n'y apparaissait dans aucune ligne). Nouvel
+  onglet "Assignations" dans `FinancesView`/`FinancesViewModel` (recherche, case "Jamais
+  assigné uniquement", pagination 20/page). Périmètre simplifié par rapport à l'audit (voir
+  PLAN/PROGRESSION.md). Aucune nouvelle permission/migration : réutilise `echeancier.
+  consulter`. Suites `Application` (559/559), `Api` (88/88), `Client.Tests` (2146/2147,
+  1 ignoré sans rapport) vertes.
 
 - **2026-10-19** (`c2b2f3c`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
   Point 13.1 ci-dessus) — Point 13.1 (Finance) : assignation multi-périodes livrée bout en
