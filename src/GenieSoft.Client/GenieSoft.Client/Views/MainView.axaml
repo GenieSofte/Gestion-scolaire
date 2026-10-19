@@ -43,10 +43,34 @@
          changement de ModalActif puis descendre dans l'arbre visuel du
          ContentControl une fois son contenu réalisé) pour un gain marginal
          sur une boîte de dialogue à 2 boutons ; voir le rapport final. -->
+    <!-- Point 6 de l'audit (2026-10-19) : ScrollViewer posé ICI, à l'hôte,
+         plutôt que dans chaque modale — "ModifierEnseignantView" (et
+         "ModifierEleveView"/"ModifierClasseView"/"CreneauEdtView") n'avait
+         ni MaxHeight ni ScrollViewer propre et pouvait pousser ses boutons
+         hors écran sur une fenêtre peu haute ("StageView" était la seule
+         exception, avec son propre ScrollViewer interne). Toutes les
+         modales héritent maintenant d'un défilement borné à la fenêtre,
+         sans aucune correction individuelle. Stretch sur les deux axes :
+         le ScrollViewer occupe tout le scrim, pour que son viewport soit
+         la fenêtre entière (pas la taille de son contenu). Content*Alignment
+         ="Center" : centre la modale comme avant quand elle tient à l'écran
+         — sans effet sur l'étendue de défilement une fois le contenu plus
+         grand que le viewport (l'étendue suit alors la taille réelle du
+         contenu, jamais l'alignement). HorizontalScrollBarVisibility=
+         "Disabled" : borne aussi la largeur au viewport (les modales posent
+         déjà une largeur fixe raisonnable via ModalW/ModalWLg, toujours
+         inférieure à une fenêtre réelle — seule la hauteur posait
+         problème en pratique) plutôt que d'ajouter un défilement
+         horizontal, inutile ici et jamais demandé par l'audit. -->
     <Border Background="{DynamicResource OverlayScrimBrush}"
             Focusable="True"
             IsVisible="{Binding ModalActif, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <ContentControl Content="{Binding ModalActif}" />
+      <ScrollViewer HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                    HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                    Padding="32">
+        <ContentControl Content="{Binding ModalActif}" />
+      </ScrollViewer>
     </Border>
   </Grid>
 </UserControl>
