@@ -165,6 +165,14 @@ Touche `ViewModels/Stages/{StageLigne,StagesListeViewModel}.cs` et
 (commit `3792843`) — Stage n'a pas de fiche dédiée (contrairement à
 Matière), seul l'écran Liste était à modifier côté UI.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-19, même autorisation) :** Point 6
+(modales trop grandes — hauteur bornée à la fenêtre, défilement interne).
+Touche `Views/MainView.axaml` (hôte du ModalHost, fichier partagé à fort
+trafic — un seul changement ciblé : enveloppe le `ContentControl` de
+`ModalActif` dans un `ScrollViewer`, rien d'autre dans ce fichier n'a
+changé). **Terminé le 2026-10-19** (commit `3069720`) — aucune modale
+individuelle touchée, le correctif est entièrement à l'hôte.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -580,6 +588,15 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`3069720`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
+  Point 6 ci-dessus) — Point 6 : correctif posé à l'hôte du ModalHost (`MainView.axaml`)
+  plutôt que modale par modale — un `ScrollViewer` enveloppe désormais le `ContentControl`
+  de `ModalActif`, bornant sa hauteur à la fenêtre au lieu de celle de son contenu. Corrige
+  "ModifierEnseignantView"/"ModifierEleveView"/"ModifierClasseView"/"CreneauEdtView" qui
+  n'avaient ni `MaxHeight` ni `ScrollViewer` propre et pouvaient pousser leurs boutons hors
+  écran. Aucune modale individuelle modifiée. Suite `Client.Tests` verte (2130/2131, 1
+  ignoré sans rapport).
 
 - **2026-10-19** (`3792843`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
   Point 9.1 ci-dessus) — Point 9.1 : même diagnostic et même correctif que Point 10.1
