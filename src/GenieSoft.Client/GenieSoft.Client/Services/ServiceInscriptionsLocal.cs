@@ -27,6 +27,8 @@ public sealed class ServiceInscriptionsLocal : IInscriptionRepository
 
     public async Task<Guid> CreerInscriptionAsync(CreerInscriptionApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.InscriptionCreer, GardeDroits.MessageRefus("créer une inscription"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalInscriptionRepository(contexte);
 
