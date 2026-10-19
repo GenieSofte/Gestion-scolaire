@@ -103,7 +103,7 @@ public class ParametresFraisVuesTests : IDisposable
         try
         {
             var onglets = vue.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("sous-onglet")).ToList();
-            Assert.Equal(["Tarifs", "Types de frais", "Périodes"], onglets.Select(b => Contenu((TextBlock)b.Content!)));
+            Assert.Equal(["Tarifs", "Types de frais", "Rythmes de paiement"], onglets.Select(b => Contenu((TextBlock)b.Content!)));
 
             Assert.Contains("Tarifs par niveau", Textes(vue));
             Assert.DoesNotContain("Ajouter un type de frais", Textes(vue));

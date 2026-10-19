@@ -155,7 +155,7 @@ public class ParametresAcademiqueVuesTests : IDisposable
             Assert.Contains("2024-2025", textes);
             Assert.Contains("01/09/2024 – 30/06/2025", textes);
             Assert.Contains("En cours", textes);
-            Assert.Contains("Périodes de notation de Année courante", textes);
+            Assert.Contains("Périodes pédagogiques de Année courante", textes);
             Assert.Contains("Cette année n'a pas encore de période de notation.", textes);
 
             Assert.True(BoutonParCommande(vue, vm.Annees.AjouterAnneeScolaireCommand).IsVisible);

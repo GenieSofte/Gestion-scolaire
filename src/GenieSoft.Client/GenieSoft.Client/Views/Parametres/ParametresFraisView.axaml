@@ -60,10 +60,15 @@
                   AutomationProperties.Name="Section Types de frais">
             <TextBlock Text="Types de frais" />
           </Button>
+          <!-- "Rythmes de paiement", pas "Périodes" (Point 1 de l'audit, 2026-10-19) :
+               lève l'ambiguïté avec les "Périodes pédagogiques" de Paramètres > Académique
+               (AnneesScolairesView.TitrePeriodes), un concept sans rapport (facturation vs
+               pédagogie) qui ne partage que le mot. CommandParameter inchangé ("periodes") :
+               c'est une clé technique, pas un libellé affiché. -->
           <Button Classes="sous-onglet" Classes.selected="{Binding SectionEstPeriodes}"
                   Command="{Binding SelectionnerSectionCommand}" CommandParameter="periodes"
-                  AutomationProperties.Name="Section Périodes">
-            <TextBlock Text="Périodes" />
+                  AutomationProperties.Name="Section Rythmes de paiement">
+            <TextBlock Text="Rythmes de paiement" />
           </Button>
         </StackPanel>
       </ScrollViewer>

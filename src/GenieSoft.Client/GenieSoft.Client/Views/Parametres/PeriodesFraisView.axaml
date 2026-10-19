@@ -75,10 +75,14 @@
   </UserControl.Resources>
 
   <StackPanel Spacing="{DynamicResource Space4}">
+    <!-- "Rythmes de paiement", pas "Périodes" (Point 1 de l'audit, 2026-10-19) : lève
+         l'ambiguïté avec les "Périodes pédagogiques" de Paramètres > Académique — ici une
+         simple étiquette de catalogue (Code + Libellé), sans dates ni année scolaire ; la
+         date limite réelle se fixe à l'assignation (sur l'échéancier de l'élève), jamais ici. -->
     <StackPanel Spacing="{DynamicResource Space2}">
-      <TextBlock Classes="card-title" Text="Périodes" />
+      <TextBlock Classes="card-title" Text="Rythmes de paiement" />
       <TextBlock Classes="small" TextWrapping="Wrap"
-                 Text="Les périodes sur lesquelles vous facturez : annuel, trimestres, semestres, mois… Chaque période reçoit ensuite un tarif pour chaque type de frais et chaque niveau, dans la section Tarifs." />
+                 Text="Les catégories de frais (inscription, tranches, mensualités…). La date limite se fixe à l'assignation, pas ici. Chaque rythme reçoit ensuite un tarif pour chaque type de frais et chaque niveau, dans la section Tarifs." />
     </StackPanel>
 
     <views:BandeauResultatView />

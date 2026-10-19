@@ -108,9 +108,15 @@ public sealed partial class AnneesScolairesViewModel : SectionParametresViewMode
 
     public bool AucunePeriode => AnneeSelectionnee is not null && Periodes.Count == 0;
 
+    /// <summary>"Périodes pédagogiques", pas "Périodes de notation" (Point 1 de l'audit,
+    /// 2026-10-19) : le mot "période" seul est partagé avec Paramètres &gt; Frais de
+    /// scolarité (PeriodeFrais, une simple étiquette de catalogue sans dates) — deux concepts
+    /// sans rapport (pédagogie vs facturation), la collision de vocabulaire laissait croire
+    /// qu'ils étaient liés. Même renommage d'affichage côté Frais (PeriodesFraisView :
+    /// "Rythmes de paiement"), aucun changement de modèle de données.</summary>
     public string TitrePeriodes => AnneeSelectionnee is null
-        ? "Périodes de notation"
-        : $"Périodes de notation de {AnneeSelectionnee.Libelle}";
+        ? "Périodes pédagogiques"
+        : $"Périodes pédagogiques de {AnneeSelectionnee.Libelle}";
 
     partial void OnAnneeSelectionneeChanged(LigneAnnee? value)
     {

@@ -76,7 +76,7 @@ public class AnneesScolairesViewModelTests : IDisposable
         c.Vm.SelectionnerAnneeCommand.Execute(c.Vm.Annees.First(a => a.Libelle == "2026-2027"));
 
         Assert.Equal(["Trimestre 1", "Trimestre 2"], c.Vm.Periodes.Select(p => p.Nom));
-        Assert.Equal("Périodes de notation de 2026-2027", c.Vm.TitrePeriodes);
+        Assert.Equal("Périodes pédagogiques de 2026-2027", c.Vm.TitrePeriodes);
         Assert.False(c.Vm.AucunePeriode);
     }
 
