@@ -380,6 +380,143 @@ public class ImporterElevesViewModelTests
     }
 
     [Fact]
+    public async Task UnFichierSepareParDesVirgulesEstImporteCorrectement()
+    {
+        // 2026-10-19, constat réel : les fichiers exportés depuis Excel ne
+        // sont pas tous en ';' — un ',' doit être détecté et utilisé.
+        var eleves = new FakeEleveRepository();
+        var vm = CreerVm(eleves);
+        var contenu = Encoding.UTF8.GetBytes(
+            "Prenom,Nom,Matricule,DateNaissance,Sexe,LieuNaissance,EtablissementPrecedent,Classe\n" +
+            "Fatima,Souley,MAT-01,2012-03-15,Féminin,Niamey,École X\n");
+
+        await vm.ImporterAsync(contenu);
+
+        Assert.Equal(1, vm.NombreReussis);
+        Assert.Equal("Fatima", eleves.Creations[0].Prenom);
+        Assert.Equal("Souley", eleves.Creations[0].Nom);
+        Assert.Equal("Niamey", eleves.Creations[0].LieuNaissance);
+    }
+
+    [Fact]
+    public async Task UnFichierSepareParDesTabulationsEstImporteCorrectement()
+    {
+        var eleves = new FakeEleveRepository();
+        var vm = CreerVm(eleves);
+        var contenu = Encoding.UTF8.GetBytes(
+            "Prenom\tNom\tMatricule\tDateNaissance\tSexe\tLieuNaissance\tEtablissementPrecedent\tClasse\n" +
+            "Fatima\tSouley\tMAT-01\t2012-03-15\tFéminin\tNiamey\tÉcole X\n");
+
+        await vm.ImporterAsync(contenu);
+
+        Assert.Equal(1, vm.NombreReussis);
+        Assert.Equal("Souley", eleves.Creations[0].Nom);
+    }
+
+    [Fact]
+    public async Task UnFichierSansEnTeteImporteQuandMemeSaPremiereLigneDeDonnees()
+    {
+        // 2026-10-19, constat réel : un Skip(1) systématique perdait
+        // silencieusement la 1re élève d'un fichier sans en-tête.
+        var eleves = new FakeEleveRepository();
+        var vm = CreerVm(eleves);
+
+        await vm.ImporterAsync(Encoding.UTF8.GetBytes(
+            "Fatima;Souley;MAT-01;2012-03-15;Féminin;;\n" +
+            "Ali;Boureima;MAT-02;2010-01-01;Masculin;;\n"));
+
+        Assert.Equal(2, vm.NombreReussis);
+        Assert.Equal(0, vm.NombreEchecs);
+        Assert.Equal("Fatima", eleves.Creations[0].Prenom);
+        Assert.Equal("Ali", eleves.Creations[1].Prenom);
+    }
+
+    [Theory]
+    [InlineData("15/03/2012")]
+    [InlineData("15-03-2012")]
+    [InlineData("2012-03-15")]
+    public async Task UneDateDeNaissanceJourPremierDansPlusieursFormatsEstAcceptee(string dateTexte)
+    {
+        var eleves = new FakeEleveRepository();
+        var vm = CreerVm(eleves);
+
+        await vm.ImporterAsync(Csv($"Fatima;Souley;MAT-01;{dateTexte};;;"));
+
+        Assert.Equal(1, vm.NombreReussis);
+        Assert.Equal(new DateTime(2012, 3, 15), eleves.Creations[0].DateNaissance);
+    }
+
+    [Fact]
+    public async Task UneDateAuFormatMoisPremierEstAcceptEeSeulementSiJourPremierEstImpossible()
+    {
+        // "03/25/2012" : 25 n'est pas un mois valide donc JJ/MM échoue —
+        // repli sur MM/JJ/AAAA (25 mars 2012), jamais l'inverse en cas
+        // d'ambiguïté réelle.
+        var eleves = new FakeEleveRepository();
+        var vm = CreerVm(eleves);
+
+        await vm.ImporterAsync(Csv("Fatima;Souley;MAT-01;03/25/2012;;;"));
+
+        Assert.Equal(1, vm.NombreReussis);
+        Assert.Equal(new DateTime(2012, 3, 25), eleves.Creations[0].DateNaissance);
+    }
+
+    [Theory]
+    [InlineData("M", "Masculin")]
+    [InlineData("H", "Masculin")]
+    [InlineData("homme", "Masculin")]
+    [InlineData("Garçon", "Masculin")]
+    [InlineData("masculin", "Masculin")]
+    [InlineData("F", "Féminin")]
+    [InlineData("femme", "Féminin")]
+    [InlineData("Fille", "Féminin")]
+    [InlineData("féminin", "Féminin")]
+    public async Task LeSexeEstNormaliseDepuisPlusieursAbreviations(string valeurFichier, string attendu)
+    {
+        var eleves = new FakeEleveRepository();
+        var vm = CreerVm(eleves);
+
+        await vm.ImporterAsync(Csv($"Fatima;Souley;MAT-01;2012-03-15;{valeurFichier};;"));
+
+        Assert.Equal(1, vm.NombreReussis);
+        Assert.Equal(attendu, eleves.Creations[0].Sexe);
+    }
+
+    [Fact]
+    public async Task UnFichierEncodeEnWindows1252EstDecodeSansCorrompreLesAccents()
+    {
+        // 2026-10-19, constat réel : des fichiers exportés en CSV "ANSI"
+        // depuis Excel ne sont pas en UTF-8 — un GetString forcé en UTF-8
+        // ne lève pas d'exception mais corrompt silencieusement les
+        // caractères accentués (ici 'é' = 0xE9 en Windows-1252/Latin-1).
+        var eleves = new FakeEleveRepository();
+        var vm = CreerVm(eleves);
+        var ligne = $"{EnTete}\nFatima;Souléy;MAT-01;2012-03-15;Féminin;Niamey;École X\n";
+        var octetsAnsi = ligne.Select(c => (byte)c).ToArray();
+
+        await vm.ImporterAsync(octetsAnsi);
+
+        Assert.Equal(1, vm.NombreReussis);
+        Assert.Equal("Souléy", eleves.Creations[0].Nom);
+        Assert.Equal("Féminin", eleves.Creations[0].Sexe);
+        Assert.Equal("École X", eleves.Creations[0].EtablissementPrecedent);
+    }
+
+    [Fact]
+    public async Task UnFichierAvecUnBomUtf8EstDecodeSansLaisserLeBomDansLePremierChamp()
+    {
+        var eleves = new FakeEleveRepository();
+        var vm = CreerVm(eleves);
+        var bom = new byte[] { 0xEF, 0xBB, 0xBF };
+        var contenu = bom.Concat(Csv("Fatima;Souley;MAT-01;2012-03-15;;;")).ToArray();
+
+        await vm.ImporterAsync(contenu);
+
+        Assert.Equal(1, vm.NombreReussis);
+        Assert.Equal("Fatima", eleves.Creations[0].Prenom);
+    }
+
+    [Fact]
     public async Task TerminerFermeAvecVraiSeulementSiAuMoinsUneLigneAReussi()
     {
         var eleves = new FakeEleveRepository();

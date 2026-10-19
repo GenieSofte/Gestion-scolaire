@@ -37,8 +37,14 @@ public sealed record ResultatLigneImportEleve(int NumeroLigne, string NomAffiche
 ///   "import échoué", toujours "ligne N (Prénom Nom) : raison".
 /// - Durci (fichier plafonné à 2 Mo / 2000 lignes) pour ne pas noyer la
 ///   base locale ni la synchronisation en arrière-plan avec un fichier
-///   disproportionné ; encodage forcé en UTF-8 ; chaque champ reborné avant
-///   envoi, jamais une confiance aveugle dans le CSV fourni.
+///   disproportionné ; chaque champ reborné avant envoi, jamais une
+///   confiance aveugle dans le CSV fourni.
+/// - Tolérant sur la forme du fichier reçu (2026-10-19, constat réel :
+///   "énormément d'erreurs partout" sur des fichiers Excel exportés en
+///   ANSI, avec virgule, ou sans en-tête) — voir <see cref="DecoderContenu"/>
+///   (BOM UTF-8/UTF-16 ou repli Windows-1252), <see cref="DetecterSeparateur"/>
+///   (';'/','/tabulation) et <see cref="PremiereLigneEstEnTete"/> (en-tête
+///   ignorée seulement si elle en est vraiment une).
 /// - Matricule reste obligatoire par ligne (jamais auto-généré nulle part
 ///   dans ce projet, voir Eleve.cs) ; le statut n'est volontairement PAS
 ///   une colonne du fichier (les codes de statut varient par
@@ -127,9 +133,10 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
     }
 
     /// <summary>Appelé par le code-behind après que l'utilisateur a choisi
-    /// un fichier. En-tête (1re ligne non vide) toujours ignorée, quel que
-    /// soit son contenu exact — valider son libellé mot pour mot aurait
-    /// surtout été une source d'échecs frustrants pour un gain nul.</summary>
+    /// un fichier. En-tête ignorée seulement si la 1re ligne non vide en
+    /// est vraiment une (voir <see cref="PremiereLigneEstEnTete"/>) — valider
+    /// son libellé mot pour mot aurait surtout été une source d'échecs
+    /// frustrants pour un gain nul.</summary>
     public async Task ImporterAsync(byte[] contenu)
     {
         MessageErreurFichier = null;
@@ -150,15 +157,23 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
             return;
         }
 
-        var texte = Encoding.UTF8.GetString(contenu);
+        var texte = DecoderContenu(contenu);
         var lignes = texte.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 0).ToList();
-        if (lignes.Count <= 1)
+        if (lignes.Count == 0)
         {
             MessageErreurFichier = "Ce fichier ne contient aucune ligne de données (seulement l'en-tête, ou rien).";
             return;
         }
 
-        var lignesDonnees = lignes.Skip(1).ToList();
+        var separateur = DetecterSeparateur(lignes[0]);
+        var aUneLigneDEntete = PremiereLigneEstEnTete(AnalyserLigneCsv(lignes[0], separateur));
+        var lignesDonnees = aUneLigneDEntete ? lignes.Skip(1).ToList() : lignes;
+        if (lignesDonnees.Count == 0)
+        {
+            MessageErreurFichier = "Ce fichier ne contient aucune ligne de données (seulement l'en-tête, ou rien).";
+            return;
+        }
+
         if (lignesDonnees.Count > NombreMaxLignes)
         {
             MessageErreurFichier = $"Ce fichier contient plus de {NombreMaxLignes} lignes — scindez-le en plusieurs imports.";
@@ -199,10 +214,11 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
             var annees = await _serviceAnnees.ObtenirAnneesScolairesAsync(CancellationToken.None);
             var dateFinParAnnee = annees.ToDictionary(a => a.Id, a => a.DateFin);
 
+            var decalageNumero = aUneLigneDEntete ? 2 : 1; // +1 pour l'en-tête (si présente), +1 pour une indexation à 1
             for (var i = 0; i < lignesDonnees.Count; i++)
             {
-                var numeroLigne = i + 2; // +1 pour l'en-tête, +1 pour une indexation à 1
-                await TraiterLigneAsync(numeroLigne, AnalyserLigneCsv(lignesDonnees[i]), statutActifId.Value, classes, dateFinParAnnee);
+                var numeroLigne = i + decalageNumero;
+                await TraiterLigneAsync(numeroLigne, AnalyserLigneCsv(lignesDonnees[i], separateur), statutActifId.Value, classes, dateFinParAnnee);
             }
         }
         finally
@@ -247,9 +263,9 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
         var dateNaissance = default(DateTime);
         if (erreur is null)
         {
-            if (!DateTime.TryParse(dateTexte, CultureInfo.InvariantCulture, DateTimeStyles.None, out dateNaissance))
+            if (!EssayerAnalyserDate(dateTexte, out dateNaissance))
             {
-                erreur = "la date de naissance est invalide (format attendu : AAAA-MM-JJ)";
+                erreur = "la date de naissance est invalide (formats acceptés : AAAA-MM-JJ, JJ/MM/AAAA, JJ-MM-AAAA, MM/JJ/AAAA)";
             }
             else
             {
@@ -266,9 +282,7 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
             return;
         }
 
-        var sexe = sexeTexte.Equals("Féminin", StringComparison.OrdinalIgnoreCase) ? "Féminin"
-            : sexeTexte.Equals("Masculin", StringComparison.OrdinalIgnoreCase) ? "Masculin"
-            : null;
+        var sexe = NormaliserSexe(sexeTexte);
 
         try
         {
@@ -350,12 +364,128 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
         }
     }
 
+    /// <summary>Détecte le séparateur de colonnes réellement utilisé par le
+    /// fichier (2026-10-19, constat réel : des fichiers exportés depuis
+    /// Excel en "CSV (séparateur : point-virgule)" côtoient des exports en
+    /// virgule ou en tabulation — un ';' codé en dur cassait l'alignement
+    /// des colonnes dès la 1re ligne pour tous les autres). Compte les
+    /// occurrences de chaque candidat dans l'en-tête et retient le plus
+    /// fréquent ; ';' gagne les égalités (comportement historique préservé
+    /// pour un fichier à une seule colonne).</summary>
+    private static char DetecterSeparateur(string ligneEntete)
+    {
+        var candidats = new[] { ';', ',', '\t' };
+        var meilleur = candidats[0];
+        var meilleurCompte = -1;
+        foreach (var c in candidats)
+        {
+            var compte = ligneEntete.Count(ch => ch == c);
+            if (compte > meilleurCompte) { meilleur = c; meilleurCompte = compte; }
+        }
+        return meilleur;
+    }
+
+    /// <summary>Une "en-tête" n'est ignorée que si elle en est vraiment une —
+    /// reconnue ici par l'échec du parsing de sa colonne Date de naissance
+    /// (une vraie ligne de données a toujours une date valide à cette
+    /// position). Corrige le constat réel d'un fichier "sans en-tête" dont
+    /// la 1re ligne de données, une vraie élève, était silencieusement
+    /// perdue par un Skip(1) systématique.</summary>
+    private static bool PremiereLigneEstEnTete(string[] champsPremiereLigne)
+    {
+        var dateTexte = champsPremiereLigne.Length > 3 ? champsPremiereLigne[3].Trim() : string.Empty;
+        return !EssayerAnalyserDate(dateTexte, out _);
+    }
+
+    private static readonly string[] FormatsDateJourMoisAnnee = ["yyyy-MM-dd", "dd/MM/yyyy", "dd-MM-yyyy"];
+    private static readonly string[] FormatsDateMoisJourAnnee = ["MM/dd/yyyy"];
+
+    /// <summary>Accepte AAAA-MM-JJ (ISO), JJ/MM/AAAA, JJ-MM-AAAA, et en
+    /// dernier repli MM/JJ/AAAA (fichiers produits par un export anglophone)
+    /// — le repli n'intervient que si aucun des formats jour-premier
+    /// ci-dessus n'est valide (ex. "03/25/2012" : 25 n'est pas un mois
+    /// valide, donc nécessairement MM/JJ/AAAA), jamais en cas d'ambiguïté
+    /// réelle (où jour-premier reste prioritaire, convention locale).</summary>
+    private static bool EssayerAnalyserDate(string texte, out DateTime date)
+    {
+        texte = texte.Trim();
+        return DateTime.TryParseExact(texte, FormatsDateJourMoisAnnee, CultureInfo.InvariantCulture, DateTimeStyles.None, out date)
+            || DateTime.TryParseExact(texte, FormatsDateMoisJourAnnee, CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+    }
+
+    /// <summary>Accepte les abréviations courantes en plus de Masculin/Féminin
+    /// (2026-10-19, constat réel : des fichiers venant d'autres logiciels
+    /// utilisent M/F, H/F, Homme/Femme ou Garçon/Fille) — toute autre valeur
+    /// (y compris vide) reste "non renseigné", jamais un échec de ligne : le
+    /// sexe n'est pas une colonne obligatoire.</summary>
+    private static string? NormaliserSexe(string texte)
+    {
+        texte = texte.Trim();
+        if (texte.Length == 0) return null;
+
+        string[] masculins = ["M", "H", "Homme", "Garçon", "Masculin"];
+        string[] feminins = ["F", "Femme", "Fille", "Féminin"];
+
+        if (masculins.Any(v => texte.Equals(v, StringComparison.OrdinalIgnoreCase))) return "Masculin";
+        if (feminins.Any(v => texte.Equals(v, StringComparison.OrdinalIgnoreCase))) return "Féminin";
+        return null;
+    }
+
+    /// <summary>Décode le fichier reçu selon son BOM (UTF-8, UTF-16
+    /// LE/BE) s'il en a un ; sinon tente l'UTF-8 strict puis, en cas
+    /// d'octets invalides, se replie sur Windows-1252 (2026-10-19, constat
+    /// réel : des fichiers exportés depuis Excel en "CSV" simple sont en
+    /// ANSI/Windows-1252, pas en UTF-8 — un GetString forcé en UTF-8 ne
+    /// lève pas d'exception mais corrompt silencieusement tous les
+    /// caractères accentués).</summary>
+    private static string DecoderContenu(byte[] contenu)
+    {
+        if (contenu.Length >= 3 && contenu[0] == 0xEF && contenu[1] == 0xBB && contenu[2] == 0xBF)
+            return Encoding.UTF8.GetString(contenu, 3, contenu.Length - 3);
+        if (contenu.Length >= 2 && contenu[0] == 0xFF && contenu[1] == 0xFE)
+            return Encoding.Unicode.GetString(contenu, 2, contenu.Length - 2);
+        if (contenu.Length >= 2 && contenu[0] == 0xFE && contenu[1] == 0xFF)
+            return Encoding.BigEndianUnicode.GetString(contenu, 2, contenu.Length - 2);
+
+        try
+        {
+            return new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(contenu);
+        }
+        catch (DecoderFallbackException)
+        {
+            return DecoderWindows1252(contenu);
+        }
+    }
+
+    /// <summary>Décodeur Windows-1252 manuel (évite une dépendance à
+    /// System.Text.Encoding.CodePages pour ce seul repli) : chaque octet
+    /// vaut directement son point de code Unicode, sauf la plage 0x80-0x9F
+    /// (ponctuation typographique française courante : «, œ, €…) qui suit
+    /// une table fixe propre à Windows-1252.</summary>
+    private static string DecoderWindows1252(byte[] octets)
+    {
+        var plage80A9F = new[]
+        {
+            '€', '\u0081', '‚', 'ƒ', '„', '…', '†', '‡',
+            'ˆ', '‰', 'Š', '‹', 'Œ', '\u008D', 'Ž', '\u008F',
+            '\u0090', '‘', '’', '“', '”', '•', '–', '—',
+            '˜', '™', 'š', '›', 'œ', '\u009D', 'ž', 'Ÿ',
+        };
+        var caracteres = new char[octets.Length];
+        for (var i = 0; i < octets.Length; i++)
+        {
+            var b = octets[i];
+            caracteres[i] = b is >= 0x80 and <= 0x9F ? plage80A9F[b - 0x80] : (char)b;
+        }
+        return new string(caracteres);
+    }
+
     /// <summary>Découpe une ligne CSV en champs, en respectant les guillemets
     /// (nécessaire pour relire un fichier produit par "Exporter" : voir
     /// ElevesListeViewModel.ChamperCsv, qui échappe ';'/'"'/retour à la
-    /// ligne — un simple Split(';') romprait l'alignement des colonnes dès
-    /// qu'un nom contiendrait l'un de ces caractères).</summary>
-    private static string[] AnalyserLigneCsv(string ligne)
+    /// ligne — un simple Split(séparateur) romprait l'alignement des
+    /// colonnes dès qu'un nom contiendrait le séparateur lui-même).</summary>
+    private static string[] AnalyserLigneCsv(string ligne, char separateur)
     {
         var champs = new List<string>();
         var courant = new StringBuilder();
@@ -373,7 +503,7 @@ public partial class ImporterElevesViewModel : ModalViewModelBase<bool>
                 else courant.Append(c);
             }
             else if (c == '"') dansGuillemets = true;
-            else if (c == ';') { champs.Add(courant.ToString()); courant.Clear(); }
+            else if (c == separateur) { champs.Add(courant.ToString()); courant.Clear(); }
             else courant.Append(c);
         }
         champs.Add(courant.ToString());
