@@ -27,6 +27,8 @@ public sealed class ServiceDocumentsGeneresLocal : IDocumentGenereRepository
 
     public async Task<Guid> CreerDocumentGenereAsync(CreerDocumentGenereApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.DocumentGenereCreer, GardeDroits.MessageRefus("créer un document généré"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalDocumentGenereRepository(contexte);
         var document = new DocumentGenere(
@@ -40,6 +42,8 @@ public sealed class ServiceDocumentsGeneresLocal : IDocumentGenereRepository
 
     public async Task SupprimerDocumentGenereAsync(Guid id, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.DocumentGenereSupprimer, GardeDroits.MessageRefus("supprimer un document généré"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalDocumentGenereRepository(contexte);
         var document = await repository.ObtenirParIdAsync(id, ConfigurationClient.Actuelle.EtablissementId, ct);
