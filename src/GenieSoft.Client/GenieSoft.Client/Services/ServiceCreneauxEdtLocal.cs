@@ -28,6 +28,8 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
 
     public async Task<Guid> CreerCreneauAsync(CreerCreneauApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.CreneauEdtCreer, GardeDroits.MessageRefus("créer un créneau"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalCreneauEdtRepository(contexte);
         var creneau = new CreneauEdt(
@@ -41,6 +43,8 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
 
     public async Task ModifierCreneauAsync(Guid creneauId, ModifierCreneauApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.CreneauEdtModifier, GardeDroits.MessageRefus("modifier un créneau"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalCreneauEdtRepository(contexte);
         var creneau = await repository.ObtenirParIdAsync(creneauId, ConfigurationClient.Actuelle.EtablissementId, ct)
@@ -52,6 +56,8 @@ public sealed class ServiceCreneauxEdtLocal : ICreneauEdtRepository
 
     public async Task ArchiverCreneauAsync(Guid creneauId, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.CreneauEdtArchiver, GardeDroits.MessageRefus("archiver un créneau"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalCreneauEdtRepository(contexte);
         var creneau = await repository.ObtenirParIdAsync(creneauId, ConfigurationClient.Actuelle.EtablissementId, ct)

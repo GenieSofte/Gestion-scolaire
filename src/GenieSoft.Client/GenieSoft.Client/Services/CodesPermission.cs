@@ -121,4 +121,11 @@ public static class CodesPermission
     public const string StageCreer = "stage.creer";
     public const string StageModifier = "stage.modifier";
     public const string StageArchiver = "stage.archiver";
+
+    // Emploi du temps : mêmes codes que les [RequierPermission] de CreneauxEdtController.
+    // CreneauEdtArchiver n'était jusqu'au 2026-10-19 accordée à AUCUN rôle (permission jamais
+    // seedée malgré le contrôleur qui l'exige — voir migration AjoutPermissionArchiverCreneauEdt).
+    public const string CreneauEdtCreer = "creneau_edt.creer";
+    public const string CreneauEdtModifier = "creneau_edt.modifier";
+    public const string CreneauEdtArchiver = "creneau_edt.archiver";
 }
