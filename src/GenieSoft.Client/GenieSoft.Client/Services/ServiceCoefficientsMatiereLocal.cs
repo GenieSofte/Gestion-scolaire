@@ -25,6 +25,8 @@ public sealed class ServiceCoefficientsMatiereLocal : ICoefficientMatiereReposit
 
     public async Task<Guid> CreerCoefficientAsync(CreerCoefficientMatiereApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.CoefficientMatiereCreer, GardeDroits.MessageRefus("créer un coefficient de matière"));
+
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
