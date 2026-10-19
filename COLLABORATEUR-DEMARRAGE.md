@@ -144,6 +144,12 @@ matières, Point 7.2) n'est PAS traité, reste un chantier séparé plus large.
 **Terminé le 2026-10-19** (commit `dae8a57`) — Client uniquement, aucun
 changement Application/Api.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-19, même autorisation) :** Point 5.3
+(retrait du bandeau « élèves archivés récemment », demandé explicitement par
+l'utilisateur). Touche `ViewModels/Eleves/{EleveLigne,ElevesListeViewModel}.cs`
+et `Views/Eleves/ElevesListeView.axaml`. **Terminé le 2026-10-19**
+(commit `6dc7180`) — suppression de code uniquement, aucune migration.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -559,6 +565,12 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`6dc7180`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
+  Point 5.3 ci-dessus) — Point 5.3 : retrait du bandeau "N élève(s) archivé(s) récemment"
+  (demandé explicitement par l'utilisateur, pas seulement l'audit) — la réactivation reste
+  accessible via le filtre Inactifs. `EleveLigne.EstEnCoursDeReactivation` retirée avec,
+  devenue orpheline. Suite `Client.Tests` verte (2106/2107, 1 ignoré sans rapport).
 
 - **2026-10-19** (`dae8a57`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
   Point 11.2 ci-dessus) — Point 11.2 : le Registre des absences ne proposait "Marquer comme

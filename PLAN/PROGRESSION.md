@@ -202,9 +202,21 @@ L'audit proposait deux correctifs, dans l'ordre : (1) un correctif minimal du bu
 
 **Écarts** : aucun.
 
-## Autres points de l'audit (Points 2, 4-6, 7.1/7.2/7.4, 8-9, 12-14)
+## Point 5.3 — Retirer le bandeau « élèves archivés récemment » — ✅ Terminé (2026-10-19)
 
-⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, 7.3 correctif minimal traité ; reste 7.1 partiel, 7.2, 7.3 correctif de fond, 7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 (traité) → Point 5 → Point 9 (le filtre `!EstSupprime` d'`EfStageRepository` bloquera la réactivation, voir écart Point 10.1) → Point 6 → Point 12 (reste 12.1-12.3, hors l'historique déjà traité) → Point 13 → Point 2 → Point 14.
+Retiré comme demandé explicitement par l'utilisateur (pas seulement une suggestion de l'audit). La réactivation reste accessible via le filtre *Inactifs*, déjà fonctionnel.
+
+**Fait** : `ElevesArchivesRecemment`/`BlocAttentionDeplie`/`BasculerBlocAttention` (ViewModel) + le bloc XAML correspondant retirés. `EleveLigne.EstEnCoursDeReactivation` retirée avec : orpheline une fois ce bandeau disparu (sa seule raison d'être, documentée dans son propre commentaire cité par l'audit — `EleveLigne.cs:61` — était de piloter son spinner). 2 tests devenus sans objet supprimés, 2 assertions orphelines retirées des tests de réactivation existants.
+
+**Tests** : `GenieSoft.Client.Tests` 2106/2107 (1 ignoré, pré-existant) — aucune régression.
+
+**Commit** : `6dc7180`.
+
+**Reste à faire (Point 5)** : 5.1 (archivage/réactivation d'un élève) bloqué sur Q5 — mais sa recommandation (a) (« semer un statut inactif par défaut à la création de l'établissement ») est indépendante de la réponse et pourrait être traitée séparément si besoin. 5.2 (import CSV « énormément d'erreurs partout ») — bug non bloqué, priorité élevée signalée par l'audit, complexité moyenne — pas encore traité.
+
+## Autres points de l'audit (Points 2, 4, 5.1/5.2, 6, 7.1/7.2/7.4, 8-9, 12-14)
+
+⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, 7.3 correctif minimal traité ; reste 7.1 partiel, 7.2, 7.3 correctif de fond, 7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 (traité) → Point 5 (5.3 traité ; reste 5.1 bloqué sur Q5, 5.2 non bloqué) → Point 9 (le filtre `!EstSupprime` d'`EfStageRepository` bloquera la réactivation, voir écart Point 10.1) → Point 6 → Point 12 (reste 12.1-12.3, hors l'historique déjà traité) → Point 13 → Point 2 → Point 14.
 
 ## Blocages en attente de réponse utilisateur
 
