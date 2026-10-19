@@ -66,6 +66,8 @@ public sealed class ServiceBulletinsLocal : IBulletinRepository
 
     public async Task PublierBulletinAsync(Guid bulletinId, string? commentaireDirection, string? decision, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.BulletinPublier, GardeDroits.MessageRefus("publier un bulletin"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
