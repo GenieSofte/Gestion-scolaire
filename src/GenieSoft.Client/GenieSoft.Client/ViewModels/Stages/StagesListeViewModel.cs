@@ -25,6 +25,13 @@ public enum FiltreStatutStage
     EnCours,
     TerminesSansNote,
     Evalues,
+
+    /// <summary>Point 9.1 de l'audit (2026-10-19, mécanisme transverse Archiver/Réactiver) —
+    /// tous les autres segments excluent désormais les stages archivés (ils étaient déjà
+    /// exclus avant ce point, mais par un filtre au niveau du repository ; ce filtre a été
+    /// retiré pour que "Réactiver" puisse retrouver un stage archivé par Id, donc l'exclusion
+    /// doit maintenant être refaite ici).</summary>
+    Archives,
 }
 
 /// <summary>
@@ -276,7 +283,7 @@ public sealed partial class StagesListeViewModel : ViewModelBase
                     nomsEnseignants.GetValueOrDefault(s.EnseignantTuteurId, "—"),
                     s.NomEntreprise, s.AdresseEntreprise, s.ThemeStage,
                     s.NomMaitreStage, s.TelephoneMaitreStage, s.EmailMaitreStage,
-                    s.DateDebut, s.DateFin, s.NoteFinale, s.NoteSur, s.Appreciation))
+                    s.DateDebut, s.DateFin, s.NoteFinale, s.NoteSur, s.Appreciation, s.EstSupprime))
                 .ToList();
 
             foreach (var ligne in _toutesLesLignes)
@@ -315,11 +322,12 @@ public sealed partial class StagesListeViewModel : ViewModelBase
     {
         var visibles = FiltreStatut switch
         {
-            FiltreStatutStage.AVenir => _toutesLesLignes.Where(l => l.Statut == StatutStage.AVenir),
-            FiltreStatutStage.EnCours => _toutesLesLignes.Where(l => l.Statut == StatutStage.EnCours),
-            FiltreStatutStage.TerminesSansNote => _toutesLesLignes.Where(l => l.Statut == StatutStage.TermineSansNote),
-            FiltreStatutStage.Evalues => _toutesLesLignes.Where(l => l.Statut == StatutStage.Evalue),
-            _ => _toutesLesLignes,
+            FiltreStatutStage.AVenir => _toutesLesLignes.Where(l => l.EstActive && l.Statut == StatutStage.AVenir),
+            FiltreStatutStage.EnCours => _toutesLesLignes.Where(l => l.EstActive && l.Statut == StatutStage.EnCours),
+            FiltreStatutStage.TerminesSansNote => _toutesLesLignes.Where(l => l.EstActive && l.Statut == StatutStage.TermineSansNote),
+            FiltreStatutStage.Evalues => _toutesLesLignes.Where(l => l.EstActive && l.Statut == StatutStage.Evalue),
+            FiltreStatutStage.Archives => _toutesLesLignes.Where(l => l.EstArchive),
+            _ => _toutesLesLignes.Where(l => l.EstActive),
         };
 
         if (!string.IsNullOrWhiteSpace(TermeRecherche))
@@ -400,6 +408,25 @@ public sealed partial class StagesListeViewModel : ViewModelBase
             var nomEleve = ligne.EleveNom;
             await ChargerAsync();
             MessageConfirmation = $"Le stage de {nomEleve} a été archivé.";
+        }
+    }
+
+    /// <summary>"Réactiver" (volet de consultation, visible seulement sur un stage
+    /// archivé) : même permission que l'archivage (Point 9.1 de l'audit).</summary>
+    [RelayCommand]
+    private async Task ReactiverAsync(StageLigne ligne)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Réactiver ce stage ?",
+            $"Le stage de {ligne.EleveNom} chez {ligne.NomEntreprise} redeviendra visible dans la liste.",
+            ct => _serviceStages.ReactiverStageAsync(ligne.Id, ct),
+            texteConfirmer: "Réactiver");
+
+        if (confirme)
+        {
+            var nomEleve = ligne.EleveNom;
+            await ChargerAsync();
+            MessageConfirmation = $"Le stage de {nomEleve} est de nouveau actif.";
         }
     }
 }

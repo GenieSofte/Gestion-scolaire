@@ -35,6 +35,7 @@ public class StageViewModelTests
         }
 
         public Task ArchiverStageAsync(Guid stageId, CancellationToken ct) => throw new NotSupportedException();
+        public Task ReactiverStageAsync(Guid stageId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeEleves : IEleveRepository

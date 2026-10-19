@@ -16,4 +16,5 @@ public sealed record StageDto(
     DateTime DateFin,
     decimal? NoteFinale,
     decimal NoteSur,
-    string? Appreciation);
+    string? Appreciation,
+    bool EstSupprime = false);

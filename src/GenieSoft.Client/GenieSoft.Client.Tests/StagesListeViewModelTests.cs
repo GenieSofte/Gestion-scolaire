@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using GenieSoft.Client.Services;
+using GenieSoft.Client.ViewModels.Modals;
 using GenieSoft.Client.ViewModels.Stages;
 using Xunit;
 
@@ -16,11 +17,29 @@ public class StagesListeViewModelTests
     private sealed class FakeStages : IStageRepository
     {
         public List<StageApiDto> Items = [];
+        public List<Guid> StagesArchives { get; } = [];
+        public List<Guid> StagesReactives { get; } = [];
+
         public Task<IReadOnlyList<StageApiDto>> ObtenirStagesAsync(Guid? eleveId, Guid? classeId, Guid? anneeScolaireId, CancellationToken ct)
             => Task.FromResult<IReadOnlyList<StageApiDto>>(Items);
         public Task<Guid> CreerStageAsync(CreerStageApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierStageAsync(Guid stageId, ModifierStageApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
-        public Task ArchiverStageAsync(Guid stageId, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task ArchiverStageAsync(Guid stageId, CancellationToken ct)
+        {
+            StagesArchives.Add(stageId);
+            var index = Items.FindIndex(s => s.Id == stageId);
+            if (index >= 0) Items[index] = Items[index] with { EstSupprime = true };
+            return Task.CompletedTask;
+        }
+
+        public Task ReactiverStageAsync(Guid stageId, CancellationToken ct)
+        {
+            StagesReactives.Add(stageId);
+            var index = Items.FindIndex(s => s.Id == stageId);
+            if (index >= 0) Items[index] = Items[index] with { EstSupprime = false };
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FakeEleves : IEleveRepository
@@ -345,6 +364,91 @@ public class StagesListeViewModelTests
             Assert.StartsWith("stages-", nomFichier);
             Assert.Contains("Awa Kader", texte);
             Assert.DoesNotContain("Boubacar Garba", texte);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    /// <summary>Point 9.1 de l'audit (2026-10-19, mécanisme transverse Archiver/Réactiver) —
+    /// jusqu'ici l'archivage d'un stage était une suppression logique définitive en
+    /// pratique : le socle EntiteBase.Restaurer existait déjà mais n'était câblé à aucun
+    /// niveau. Même patron que MatieresListeViewModelArchivageTests (Point 10.1).</summary>
+    [Fact]
+    public void LeFiltreTousNeMontrePasLesStagesArchives()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (stages, eleves, classes, enseignants) = JeuDeDonnees();
+            var idArchive = stages.Items[0].Id;
+            stages.Items[0] = stages.Items[0] with { EstSupprime = true };
+            var vm = CreerViewModelConnecte(stages, eleves, classes, enseignants);
+
+            Assert.Equal(2, vm.LignesAffichees.Count);
+            Assert.DoesNotContain(vm.LignesAffichees, l => l.Id == idArchive);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public void LeFiltreArchivesNeMontreQueLesStagesArchives()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (stages, eleves, classes, enseignants) = JeuDeDonnees();
+            var idArchive = stages.Items[0].Id;
+            stages.Items[0] = stages.Items[0] with { EstSupprime = true };
+            var vm = CreerViewModelConnecte(stages, eleves, classes, enseignants);
+
+            vm.FiltreStatut = FiltreStatutStage.Archives;
+
+            Assert.Single(vm.LignesAffichees);
+            Assert.Equal(idArchive, vm.LignesAffichees[0].Id);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task ArchiverAsyncAppelleLeRepositoryPuisRechargeEtAfficheUnMessage()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (stages, eleves, classes, enseignants) = JeuDeDonnees();
+            var vm = CreerViewModelConnecte(stages, eleves, classes, enseignants);
+            var ligne = vm.LignesAffichees.First(l => l.EleveNom == "Awa Kader");
+
+            var tache = vm.ArchiverCommand.ExecuteAsync(ligne);
+            var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
+            await modal.ConfirmerCommand.ExecuteAsync(null);
+            await tache;
+
+            Assert.Equal(ligne.Id, Assert.Single(stages.StagesArchives));
+            Assert.Equal("Le stage de Awa Kader a été archivé.", vm.MessageConfirmation);
+        }
+        finally { SessionUtilisateur.Fermer(); }
+    }
+
+    [Fact]
+    public async Task ReactiverAsyncAppelleLeRepositoryPuisRechargeEtAfficheUnMessage()
+    {
+        SessionUtilisateur.Fermer();
+        try
+        {
+            var (stages, eleves, classes, enseignants) = JeuDeDonnees();
+            var idArchive = stages.Items[0].Id;
+            stages.Items[0] = stages.Items[0] with { EstSupprime = true };
+            var vm = CreerViewModelConnecte(stages, eleves, classes, enseignants);
+            vm.FiltreStatut = FiltreStatutStage.Archives;
+            var ligne = vm.LignesAffichees.First();
+
+            var tache = vm.ReactiverCommand.ExecuteAsync(ligne);
+            var modal = Assert.IsType<ConfirmationViewModel>(ServiceModal.Instance.ModalActif);
+            await modal.ConfirmerCommand.ExecuteAsync(null);
+            await tache;
+
+            Assert.Equal(idArchive, Assert.Single(stages.StagesReactives));
+            Assert.Equal("Le stage de Awa Kader est de nouveau actif.", vm.MessageConfirmation);
         }
         finally { SessionUtilisateur.Fermer(); }
     }

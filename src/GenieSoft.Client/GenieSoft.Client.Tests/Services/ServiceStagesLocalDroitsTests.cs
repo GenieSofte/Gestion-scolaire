@@ -57,4 +57,15 @@ public class ServiceStagesLocalDroitsTests : IDisposable
 
         Assert.Equal("Vous n'avez pas le droit d'archiver un stage. Demandez à un administrateur de le faire.", ex.Message);
     }
+
+    [Fact]
+    public async Task ReactiverStageAsync_sans_la_permission_est_refuse()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Test", []);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => Service.ReactiverStageAsync(Guid.NewGuid(), Ct));
+
+        Assert.Equal("Vous n'avez pas le droit de réactiver un stage. Demandez à un administrateur de le faire.", ex.Message);
+    }
 }

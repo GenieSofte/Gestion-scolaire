@@ -11,11 +11,12 @@ public sealed class LocalStageRepository : IStageRepository
 
     public LocalStageRepository(GenieSoftLocalDbContext contexte) => _contexte = contexte;
 
+    // Ne filtre plus "!EstSupprime" (Point 9.1 de l'audit, 2026-10-19) — voir EfStageRepository.
     public Task<Stage?> ObtenirParIdAsync(Guid id, Guid etablissementId, CancellationToken ct) =>
-        _contexte.Stages.SingleOrDefaultAsync(s => s.Id == id && s.EtablissementId == etablissementId && !s.EstSupprime, ct);
+        _contexte.Stages.SingleOrDefaultAsync(s => s.Id == id && s.EtablissementId == etablissementId, ct);
 
     public async Task<IReadOnlyList<Stage>> ObtenirTousAsync(Guid etablissementId, CancellationToken ct) =>
-        await _contexte.Stages.Where(s => s.EtablissementId == etablissementId && !s.EstSupprime).ToListAsync(ct);
+        await _contexte.Stages.Where(s => s.EtablissementId == etablissementId).ToListAsync(ct);
 
     public void Ajouter(Stage stage) => _contexte.Stages.Add(stage);
 }

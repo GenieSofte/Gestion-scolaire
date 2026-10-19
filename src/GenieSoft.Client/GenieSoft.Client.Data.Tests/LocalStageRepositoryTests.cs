@@ -58,8 +58,14 @@ public class LocalStageRepositoryTests
         }
     }
 
+    /// <summary>Point 9.1 de l'audit (2026-10-19, mécanisme transverse Archiver/Réactiver) —
+    /// jusqu'ici un stage archivé disparaissait purement et simplement (comportement inverse
+    /// de celui-ci), ce qui rendait toute réactivation structurellement impossible : le
+    /// handler censé réactiver un stage ne pouvait plus le retrouver. Même convention que
+    /// CategorieDepense/ModePaiement/Matiere (Point 10.1) : le repository ne filtre plus
+    /// "!EstSupprime", chaque consommateur qui en a besoin vérifie lui-même.</summary>
     [Fact]
-    public async Task Un_stage_archive_n_est_retourne_ni_par_ObtenirParIdAsync_ni_par_ObtenirTousAsync()
+    public async Task Un_stage_archive_reste_retourne_par_ObtenirParIdAsync_et_ObtenirTousAsync()
     {
         var (contexte, chemin) = await CreerContexteAsync();
         try
@@ -85,8 +91,9 @@ public class LocalStageRepositoryTests
             var parId = await repository.ObtenirParIdAsync(stage.Id, etablissementId, TestContext.Current.CancellationToken);
             var liste = await repository.ObtenirTousAsync(etablissementId, TestContext.Current.CancellationToken);
 
-            Assert.Null(parId);
-            Assert.Empty(liste);
+            Assert.NotNull(parId);
+            Assert.True(parId.EstSupprime);
+            Assert.Equal(stage.Id, Assert.Single(liste).Id);
         }
         finally
         {

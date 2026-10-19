@@ -31,7 +31,7 @@ public sealed class ServiceStagesLocal : IStageRepository
         return resultats.Select(s => new StageApiDto(
             s.Id, s.EleveId, s.ClasseId, s.AnneeScolaireId, s.NomEntreprise, s.AdresseEntreprise,
             s.ThemeStage, s.EnseignantTuteurId, s.NomMaitreStage, s.TelephoneMaitreStage, s.EmailMaitreStage,
-            s.DateDebut, s.DateFin, s.NoteFinale, s.NoteSur, s.Appreciation)).ToList();
+            s.DateDebut, s.DateFin, s.NoteFinale, s.NoteSur, s.Appreciation, s.EstSupprime)).ToList();
     }
 
     public async Task<Guid> CreerStageAsync(CreerStageApiRequest requete, CancellationToken ct)
@@ -90,6 +90,24 @@ public sealed class ServiceStagesLocal : IStageRepository
         var maintenant = DateTime.UtcNow;
         stage.MarquerSupprime(SessionUtilisateur.UtilisateurId, maintenant);
 
+        await contexte.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Annule l'archivage d'un stage (Point 9.1 de l'audit, mécanisme transverse
+    /// Archiver/Réactiver) — même permission que l'archivage (CodesPermission.StageArchiver) :
+    /// aucun rôle ne détient de permission "reactiver" séparée.</summary>
+    public async Task ReactiverStageAsync(Guid stageId, CancellationToken ct)
+    {
+        GardeDroits.Exiger(CodesPermission.StageArchiver, GardeDroits.MessageRefus("réactiver un stage"));
+
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalStageRepository(contexte);
+        var stage = await repository.ObtenirParIdAsync(stageId, etablissementId, ct)
+            ?? throw new DomainException("Stage introuvable.");
+
+        stage.Restaurer(DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);
     }
 }

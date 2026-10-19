@@ -51,6 +51,14 @@ public sealed partial class StageLigne : ObservableObject
     public decimal NoteSur { get; }
     public string? Appreciation { get; }
 
+    /// <summary>Point 9.1 de l'audit (2026-10-19, mécanisme transverse Archiver/Réactiver) —
+    /// jusqu'ici un stage archivé disparaissait purement et simplement (EfStageRepository
+    /// filtrait "!EstSupprime"), sans aucun moyen de le retrouver pour le réactiver.</summary>
+    public bool EstSupprime { get; }
+
+    public bool EstActive => !EstSupprime;
+    public bool EstArchive => EstSupprime;
+
     /// <summary>Case à cocher de la ligne (2026-10-05, barre de sélection
     /// groupée/Exporter) — même idiome que ClasseCarte.EstSelectionne/
     /// EleveLigne.EstSelectionne.</summary>
@@ -62,7 +70,8 @@ public sealed partial class StageLigne : ObservableObject
         string eleveNom, string classeNom, string tuteurPedagogiqueNom,
         string nomEntreprise, string? adresseEntreprise, string themeStage,
         string nomMaitreStage, string? telephoneMaitreStage, string? emailMaitreStage,
-        DateTime dateDebut, DateTime dateFin, decimal? noteFinale, decimal noteSur, string? appreciation)
+        DateTime dateDebut, DateTime dateFin, decimal? noteFinale, decimal noteSur, string? appreciation,
+        bool estSupprime = false)
     {
         Id = id;
         EleveId = eleveId;
@@ -83,6 +92,7 @@ public sealed partial class StageLigne : ObservableObject
         NoteFinale = noteFinale;
         NoteSur = noteSur;
         Appreciation = appreciation;
+        EstSupprime = estSupprime;
     }
 
     public StatutStage Statut =>

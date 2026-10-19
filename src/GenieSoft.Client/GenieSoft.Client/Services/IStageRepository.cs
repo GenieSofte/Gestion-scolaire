@@ -15,4 +15,5 @@ public interface IStageRepository
     Task<Guid> CreerStageAsync(CreerStageApiRequest requete, CancellationToken ct);
     Task ModifierStageAsync(Guid stageId, ModifierStageApiRequest requete, CancellationToken ct);
     Task ArchiverStageAsync(Guid stageId, CancellationToken ct);
+    Task ReactiverStageAsync(Guid stageId, CancellationToken ct);
 }

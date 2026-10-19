@@ -11,7 +11,8 @@ namespace GenieSoft.Client.Services;
 public sealed record StageApiDto(
     Guid Id, Guid EleveId, Guid ClasseId, Guid AnneeScolaireId, string NomEntreprise, string? AdresseEntreprise,
     string ThemeStage, Guid EnseignantTuteurId, string NomMaitreStage, string? TelephoneMaitreStage, string? EmailMaitreStage,
-    DateTime DateDebut, DateTime DateFin, decimal? NoteFinale, decimal NoteSur, string? Appreciation);
+    DateTime DateDebut, DateTime DateFin, decimal? NoteFinale, decimal NoteSur, string? Appreciation,
+    bool EstSupprime = false);
 
 /// <summary>Corps de la requête POST /api/stages.</summary>
 public sealed record CreerStageApiRequest(
@@ -72,6 +73,15 @@ public sealed class ServiceStages : ServiceApiBase, IStageRepository
     public async Task ArchiverStageAsync(Guid stageId, CancellationToken ct)
     {
         using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Delete, $"api/stages/{stageId}");
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    public async Task ReactiverStageAsync(Guid stageId, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, $"api/stages/{stageId}/reactiver");
         using var reponse = await Http.SendAsync(httpRequete, ct);
 
         if (!reponse.IsSuccessStatusCode)

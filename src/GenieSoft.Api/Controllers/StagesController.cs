@@ -3,6 +3,7 @@ using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Stages.Commands.ArchiverStage;
 using GenieSoft.Application.Stages.Commands.CreerStage;
 using GenieSoft.Application.Stages.Commands.ModifierStage;
+using GenieSoft.Application.Stages.Commands.ReactiverStage;
 using GenieSoft.Application.Stages.Queries.ObtenirStages;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -66,6 +67,17 @@ public sealed class StagesController : ControllerBase
     public async Task<IActionResult> Archiver(Guid id, CancellationToken ct)
     {
         await _mediateur.Send(new ArchiverStageCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId), ct);
+        return NoContent();
+    }
+
+    /// <summary>Annule l'archivage d'un stage. Même permission que l'archivage
+    /// ("stage.archiver" — aucun rôle ne détient de permission "stage.reactiver" séparée,
+    /// même convention que Classe/Matière).</summary>
+    [HttpPost("{id:guid}/reactiver")]
+    [RequierPermission("stage.archiver")]
+    public async Task<IActionResult> Reactiver(Guid id, CancellationToken ct)
+    {
+        await _mediateur.Send(new ReactiverStageCommand(_utilisateurCourant.EtablissementId!.Value, id), ct);
         return NoContent();
     }
 }

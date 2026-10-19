@@ -20,7 +20,7 @@ public sealed class ObtenirStagesHandler : IRequestHandler<ObtenirStagesQuery, I
             .Select(s => new StageDto(
                 s.Id, s.EleveId, s.ClasseId, s.AnneeScolaireId, s.NomEntreprise, s.AdresseEntreprise, s.ThemeStage,
                 s.EnseignantTuteurId, s.NomMaitreStage, s.TelephoneMaitreStage, s.EmailMaitreStage,
-                s.DateDebut, s.DateFin, s.NoteFinale, s.NoteSur, s.Appreciation))
+                s.DateDebut, s.DateFin, s.NoteFinale, s.NoteSur, s.Appreciation, s.EstSupprime))
             .ToList();
     }
 }
