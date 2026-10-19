@@ -158,6 +158,13 @@ Application/Api/migration ; tolère désormais le séparateur (';'/','/
 tabulation), l'encodage (BOM UTF-8/UTF-16, repli Windows-1252), l'absence
 d'en-tête, plusieurs formats de date et d'abréviations de sexe.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-19, même autorisation) :** Point 9.1
+(réactivation d'un stage archivé — même mécanisme que Point 10.1/Matière).
+Touche `ViewModels/Stages/{StageLigne,StagesListeViewModel}.cs` et
+`Views/Stages/StagesListeView.axaml`. **Terminé le 2026-10-19**
+(commit `3792843`) — Stage n'a pas de fiche dédiée (contrairement à
+Matière), seul l'écran Liste était à modifier côté UI.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -573,6 +580,18 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`3792843`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
+  Point 9.1 ci-dessus) — Point 9.1 : même diagnostic et même correctif que Point 10.1
+  (Matière) — `EfStageRepository`/`LocalStageRepository` ne filtrent plus "!EstSupprime"
+  (un stage archivé était introuvable, y compris pour le réactiver), nouvelle commande
+  `ReactiverStage` + endpoint, filtre "Archivés" et bouton "Réactiver" sur l'écran Liste des
+  stages (pas de fiche dédiée pour Stage). Corrige au passage 2 régressions pré-existantes
+  trouvées en testant ce point : le compte de migrations EF locales resté à 17 après l'ajout
+  de la migration du Point 7.5 (désormais 18), et un test qui verrouillait l'ancien
+  comportement (archivé = introuvable). Suites `Application` (515/515), `Api` (88/88),
+  `Infrastructure` (55/55), `Client.Tests` (2128/2129, 1 ignoré sans rapport) et
+  `Client.Data.Tests` (209/209) vertes.
 
 - **2026-10-19** (`3257f86`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
   Point 5.2 ci-dessus) — Point 5.2 : import CSV tolérant au séparateur (';'/','/tabulation,

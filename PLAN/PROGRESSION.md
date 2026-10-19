@@ -231,9 +231,29 @@ L'import n'avait jamais été conçu pour un fichier produit par un logiciel aut
 
 **Écarts** : aucun par rapport à l'audit.
 
-## Autres points de l'audit (Points 2, 4, 5.1, 6, 7.1/7.2/7.4, 8-9, 12-14)
+## Point 9.1 — Stages : archiver/réactiver — ✅ Terminé (2026-10-19)
 
-⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, 7.3 correctif minimal traité ; reste 7.1 partiel, 7.2, 7.3 correctif de fond, 7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 (traité) → Point 5 (5.3 et 5.2 traités ; reste 5.1 bloqué sur Q5) → Point 9 (le filtre `!EstSupprime` d'`EfStageRepository` bloquera la réactivation, voir écart Point 10.1) → Point 6 → Point 12 (reste 12.1-12.3, hors l'historique déjà traité) → Point 13 → Point 2 → Point 14.
+Même diagnostic structurel que Point 10.1 (Matière) : `EfStageRepository`/`LocalStageRepository` filtraient `!EstSupprime` sur `ObtenirParIdAsync` ET `ObtenirTousAsync`, rendant toute réactivation structurellement impossible (le socle `EntiteBase.Restaurer` existait déjà mais n'était câblé à aucun niveau au-dessus — confirmé par l'écart documenté au Point 10.1).
+
+**Fait** :
+- `EfStageRepository`/`LocalStageRepository` : filtre `!EstSupprime` retiré des deux méthodes. Stage étant une entité feuille (référencée par aucune autre table), aucun garde `EstSupprime` supplémentaire n'était nécessaire chez un consommateur, contrairement à Matière.
+- Nouvelles `ReactiverStageCommand`/`Handler`/`Validator` (Application), endpoint `POST /api/stages/{id}/reactiver` (Api, même permission `stage.archiver`), `IStageRepository.ReactiverStageAsync` (Client), `ServiceStages`/`ServiceStagesLocal` l'implémentent.
+- `StageDto`/`StageApiDto` gagnent `EstSupprime` (trailing, défaut `false`, pour ne casser aucun site d'appel positionnel existant).
+- `StageLigne` gagne `EstSupprime`/`EstActive`/`EstArchive`. `StagesListeViewModel` : nouveau segment `FiltreStatutStage.Archives` (les segments temporels existants excluent désormais explicitement les stages archivés, qui étaient déjà exclus avant ce point — mais par le filtre du repository, retiré). Nouveau `ReactiverCommand`, même patron que `ArchiverCommand`/`ServiceModal.ConfirmerAsync`. `StagesListeView.axaml` : segment « Archivés », badge « Archivé », bouton « Réactiver » dans le volet de consultation (Stage n'a pas de fiche dédiée, contrairement à Matière/Classe).
+
+**Régressions pré-existantes découvertes et corrigées en testant ce point (ni l'une ni l'autre causée par ce point)** :
+- `GenieSoftLocalDbContextMigrationTests` : 4 assertions attendaient encore 17 migrations EF locales, alors que la migration `AjoutPermissionArchiverClasse` (Point 7.5, commit `581a20b`) avait fait passer le total réel à 18 sans que ce test soit mis à jour à l'époque — corrigé (17→18, commentaire mis à jour).
+- `LocalStageRepositoryTests.Un_stage_archive_n_est_retourne_ni_par_...` verrouillait explicitement l'ancien comportement (stage archivé = introuvable) — réécrit pour verrouiller le nouveau comportement attendu par ce point (stage archivé reste trouvable).
+
+**Tests** : 2 nouveaux tests (`ReactiverStageHandlerTests.cs`), 4 nouveaux tests client (filtre Tous/Archivés, Archiver, Réactiver dans `StagesListeViewModelTests.cs`), 1 nouveau test de permission (`ServiceStagesLocalDroitsTests`), 1 test réécrit (`LocalStageRepositoryTests`). `GenieSoft.Application.Tests` 515/515, `GenieSoft.Api.Tests` 88/88, `GenieSoft.Infrastructure.Tests` 55/55, `GenieSoft.Persistence.Commun.Tests` 6/6, `GenieSoft.Client.Tests` 2128/2129 (1 ignoré pré-existant, 1 échec isolé confirmé comme un flake de timing préexistant et sans rapport — `ConnexionViewModelTests`, repasse au vert seul), `GenieSoft.Client.Data.Tests` 209/209 — aucune régression imputable à ce point.
+
+**Commit** : `3792843`.
+
+**Écarts** : aucun par rapport à l'audit, au-delà des 2 corrections de régressions pré-existantes documentées ci-dessus.
+
+## Autres points de l'audit (Points 2, 4, 5.1, 6, 7.1/7.2/7.4, 8.1/8.3-8.5, 9.2, 12-14)
+
+⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, 7.3 correctif minimal traité ; reste 7.1 partiel, 7.2, 7.3 correctif de fond, 7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 (traité) → Point 5 (5.3 et 5.2 traités ; reste 5.1 bloqué sur Q5) → Point 9 (9.1 traité ; 9.2 confirmation d'un choix de conception déjà correct, aucun correctif requis) → Point 6 → Point 12 (reste 12.1-12.3, hors l'historique déjà traité) → Point 13 → Point 2 → Point 14.
 
 ## Blocages en attente de réponse utilisateur
 
