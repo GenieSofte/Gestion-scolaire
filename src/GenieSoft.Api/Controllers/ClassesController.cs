@@ -1,6 +1,8 @@
 using GenieSoft.Api.Authorization;
+using GenieSoft.Application.Classes.Commands.ArchiverClasse;
 using GenieSoft.Application.Classes.Commands.CreerClasse;
 using GenieSoft.Application.Classes.Commands.ModifierClasse;
+using GenieSoft.Application.Classes.Commands.ReactiverClasse;
 using GenieSoft.Application.Classes.Queries.ObtenirClasses;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Domain.Enums;
@@ -64,6 +66,32 @@ public sealed class ClassesController : ControllerBase
     {
         var commande = new ModifierClasseCommand(
             _utilisateurCourant.EtablissementId!.Value, id, requete.Nom, requete.Cycle, requete.Capacite, requete.Salle);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
+
+    /// <summary>Archive (supprime logiquement) une classe. Requiert la permission "classe.archiver".</summary>
+    /// <param name="id">Identifiant de la classe à archiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpDelete("{id:guid}")]
+    [RequierPermission("classe.archiver")]
+    public async Task<IActionResult> Archiver(Guid id, CancellationToken ct)
+    {
+        var commande = new ArchiverClasseCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId);
+        await _mediateur.Send(commande, ct);
+        return NoContent();
+    }
+
+    /// <summary>Annule l'archivage d'une classe. Même permission que l'archivage ("classe.archiver") :
+    /// aucun rôle ne détient de permission "classe.reactiver" séparée (même convention que
+    /// ReactiverEtablissement, qui réutilise "etablissement.modifier").</summary>
+    /// <param name="id">Identifiant de la classe à réactiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPost("{id:guid}/reactiver")]
+    [RequierPermission("classe.archiver")]
+    public async Task<IActionResult> Reactiver(Guid id, CancellationToken ct)
+    {
+        var commande = new ReactiverClasseCommand(_utilisateurCourant.EtablissementId!.Value, id);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
