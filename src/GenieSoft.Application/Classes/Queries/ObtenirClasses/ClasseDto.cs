@@ -11,4 +11,5 @@ public sealed record ClasseDto(
     int? Capacite,
     Cycle Cycle,
     TypeEnseignement TypeEnseignement,
-    string? Salle);
+    string? Salle,
+    bool EstSupprime);

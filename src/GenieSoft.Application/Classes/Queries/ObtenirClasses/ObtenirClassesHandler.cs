@@ -13,7 +13,7 @@ public sealed class ObtenirClassesHandler : IRequestHandler<ObtenirClassesQuery,
     {
         var classes = await _classes.ObtenirToutesAsync(request.EtablissementId, ct);
         return classes
-            .Select(c => new ClasseDto(c.Id, c.Nom, c.NiveauClasseId, c.FiliereId, c.AnneeScolaireId, c.Capacite, c.Cycle, c.TypeEnseignement, c.Salle))
+            .Select(c => new ClasseDto(c.Id, c.Nom, c.NiveauClasseId, c.FiliereId, c.AnneeScolaireId, c.Capacite, c.Cycle, c.TypeEnseignement, c.Salle, c.EstSupprime))
             .ToList();
     }
 }

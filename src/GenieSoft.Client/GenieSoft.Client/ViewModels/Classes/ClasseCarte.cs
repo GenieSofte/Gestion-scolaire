@@ -52,6 +52,14 @@ public sealed partial class ClasseCarte : ObservableObject
     public string? TitulaireMatiere { get; }
     public int EffectifActuel { get; }
 
+    /// <summary>Point 7.5 de l'audit (2026-10-19, mécanisme transverse Archiver/Réactiver) —
+    /// jusqu'ici Classe n'avait aucune notion d'archivage côté client.</summary>
+    public bool EstSupprime { get; }
+
+    public bool EstActive => !EstSupprime;
+    public bool EstArchivee => EstSupprime;
+    public string StatutLibelle => EstSupprime ? "Archivée" : "Active";
+
     /// <summary>Case à cocher de la carte (2026-10-04, barre de sélection
     /// groupée/Exporter) — même idiome qu'EleveLigne.EstSelectionne/
     /// EnseignantLigne.EstSelectionne.</summary>
@@ -61,7 +69,7 @@ public sealed partial class ClasseCarte : ObservableObject
     public ClasseCarte(
         Guid id, string nom, CycleApi cycle, TypeEnseignementApi typeEnseignement, int? capacite, string? salle,
         Guid niveauClasseId, Guid anneeScolaireId, Guid? titulaireEnseignantId, string? titulaireNom, Guid? titulaireMatiereId,
-        string? titulaireMatiere, int effectifActuel)
+        string? titulaireMatiere, int effectifActuel, bool estSupprime = false)
     {
         Id = id;
         Nom = nom;
@@ -76,6 +84,7 @@ public sealed partial class ClasseCarte : ObservableObject
         TitulaireMatiereId = titulaireMatiereId;
         TitulaireMatiere = titulaireMatiere;
         EffectifActuel = effectifActuel;
+        EstSupprime = estSupprime;
     }
 
     public string TypeEnseignementLibelle => TypeEnseignement switch

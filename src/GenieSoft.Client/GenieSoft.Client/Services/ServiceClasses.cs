@@ -33,7 +33,7 @@ public enum TypeEnseignementApi
 /// <summary>Une classe telle que renvoyée par GET /api/classes (voir backend/README.md, section Classes).</summary>
 public sealed record ClasseApiDto(
     Guid Id, string Nom, Guid NiveauClasseId, Guid? FiliereId, Guid AnneeScolaireId,
-    int? Capacite, CycleApi Cycle, TypeEnseignementApi TypeEnseignement, string? Salle);
+    int? Capacite, CycleApi Cycle, TypeEnseignementApi TypeEnseignement, string? Salle, bool EstSupprime = false);
 
 /// <summary>Corps de la requête POST /api/classes (voir backend/README.md, section Classes).</summary>
 public sealed record CreerClasseApiRequest(

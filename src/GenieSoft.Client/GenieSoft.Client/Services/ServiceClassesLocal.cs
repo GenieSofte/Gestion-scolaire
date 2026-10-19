@@ -22,7 +22,7 @@ public sealed class ServiceClassesLocal : IClasseRepository
 
         return classes.Select(c => new ClasseApiDto(
             c.Id, c.Nom, c.NiveauClasseId, c.FiliereId, c.AnneeScolaireId, c.Capacite,
-            (CycleApi)c.Cycle, (TypeEnseignementApi)c.TypeEnseignement, c.Salle)).ToList();
+            (CycleApi)c.Cycle, (TypeEnseignementApi)c.TypeEnseignement, c.Salle, c.EstSupprime)).ToList();
     }
 
     public async Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct)
