@@ -88,12 +88,15 @@ hors-ligne). Ça touche directement `src/GenieSoft.Client/GenieSoft.Client/Servi
 exact et la liste des lots restants. **Si tu dois retoucher un des fichiers listés
 ci-dessous, vérifie d'abord `PLAN/PROGRESSION.md`/`git log` pour savoir si ce service
 a déjà reçu son garde dans ce lot, et rebase plutôt que de repartir d'une copie plus
-ancienne.** Services déjà traités (lot 1 Finances + lot 2) : `ServiceEcheanciersLocal`,
+ancienne.** Services déjà traités (lots 1 à 3) : `ServiceEcheanciersLocal`,
 `ServiceDepensesLocal`, `ServiceCategoriesDepenseLocal`, `ServiceModesPaiementLocal`,
-`ServiceClassesLocal`, `ServiceMatieresLocal`, `ServiceStagesLocal`.
-Services encore à traiter (lots 3 à 5, pas encore commencés) : CreneauxEdt,
+`ServiceClassesLocal`, `ServiceMatieresLocal`, `ServiceStagesLocal`, `ServiceCreneauxEdtLocal`.
+Services encore à traiter (lots 4-5, pas encore commencés) :
 CoefficientsMatiere, AffectationsEnseignants, DocumentsGeneres, Inscriptions,
-Bulletins, SessionsExamen.
+Bulletins, SessionsExamen. **Si tu dois toucher les permissions système** (`PermissionConfiguration.cs`/
+`RolePermissionConfiguration.cs`, mes fichiers habituels mais partagés par construction) : n'insère jamais
+un `Guid` au milieu du tableau `permissionIds` d'un rôle, toujours à la fin (voir le commit `3811eda`
+et son commentaire — sinon tu régénères les Guids de toutes les lignes suivantes).
 
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
@@ -510,6 +513,16 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`3811eda`→`ac6240d`, branche `integration/fusion-2026-09-22`) — Point 3.2,
+  lot 3 (Emploi du temps). **Bug serveur trouvé et corrigé au passage** : la permission
+  `creneau_edt.archiver` était exigée par `CreneauxEdtController` depuis sa création mais
+  n'avait jamais été seedée — accordée à AUCUN rôle, même Administrateur. Ajoutée (id `...164`)
+  et accordée à l'admin, **en dernière position du tableau** de `RolePermissionConfiguration.cs`
+  (jamais au milieu — voir le commentaire ajouté au commit, ça régénérerait les Guids de toutes
+  les lignes suivantes). Migration générée pour Infrastructure ET Client.Data. Puis `GardeDroits`
+  posé sur `ServiceCreneauxEdtLocal` comme les lots précédents. Suite complète verte partout
+  (Client/Infrastructure/Persistence.Commun/Client.Data).
 
 - **2026-10-19** (`48a765e`→`5d2dc2e`, branche `integration/fusion-2026-09-22`) — Point 3.2,
   lot 2 (Classes, Matières, Stages) : même traitement que le lot 1 ci-dessous, sur les 8

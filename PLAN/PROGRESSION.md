@@ -51,9 +51,20 @@ Travail découpé en lots par domaine (patron mécanique mais volumineux — ~17
 
 **Écarts** : aucun.
 
+### Lot 3 — Emploi du temps (`ServiceCreneauxEdtLocal`) — ✅ Terminé (2026-10-19)
+
+**Bug serveur découvert et corrigé en préalable** : la permission `creneau_edt.archiver` était référencée par `[RequierPermission(...)]` sur `CreneauxEdtController` depuis sa création, mais n'avait **aucune entrée seedée** dans `PermissionConfiguration.cs`/`RolePermissionConfiguration.cs` — elle n'était accordée à AUCUN rôle, pas même Administrateur. Archiver un créneau était donc déjà impossible pour tout le monde côté Api, silencieusement. Corrigé : permission ajoutée (id `...164`) et accordée à Administrateur (**en dernière position** du tableau — jamais insérée au milieu, car l'index de chaque élément dérive le Guid de sa ligne `role_permission`, un insert au milieu aurait décalé tous les index suivants et régénéré leurs Guids). Migration générée deux fois (`dotnet ef migrations add AjoutPermissionArchiverCreneauEdt`, Infrastructure/Postgres + Client.Data/SQLite), patron déjà suivi par `AjoutPermissionArchiverModePaiement`.
+
+**Fait ensuite** : 3 constantes `CodesPermission` (`CreneauEdtCreer/Modifier/Archiver`), `GardeDroits.Exiger` sur les 3 méthodes mutantes de `ServiceCreneauxEdtLocal`, 3 nouveaux tests, 4 assertions de comptage de migrations EF locales remontées de 16 à 17.
+
+**Tests** : `GenieSoft.Client.Tests` 2074/2075 (1 ignoré), `GenieSoft.Infrastructure.Tests` 55/55, `GenieSoft.Persistence.Commun.Tests` 6/6, `GenieSoft.Client.Data.Tests` (classe migrations) 8/8 — tout vert.
+
+**Commits** : `3811eda` (permission + migrations), `e420b9c` (test de comptage), `ac6240d` (garde client).
+
+**Écarts** : aucun par rapport à l'intention initiale ; le bug serveur découvert n'était pas anticipé dans l'audit mais devait être corrigé pour que le lot ait un sens (sinon le garde client aurait empêché n'importe qui, y compris l'Administrateur, d'archiver un créneau — pire que l'absence actuelle de garde).
+
 ### Lots restants (Point 3.2) — ⏳ À faire, dans cet ordre
 
-- **Lot 3** — Emploi du temps (`ServiceCreneauxEdtLocal`) : nécessite d'abord de corriger un bug serveur séparé découvert pendant la recherche — la permission `creneau_edt.archiver` est référencée par `[RequierPermission(...)]` sur `CreneauxEdtController` mais n'a **aucune entrée seedée** dans `PermissionConfiguration.cs`/`RolePermissionConfiguration.cs` : elle n'est accordée à AUCUN rôle, pas même Administrateur. Il faut l'ajouter (migration EF Infrastructure + Client.Data, patron déjà suivi par `AjoutPermissionArchiverModePaiement`) **avant** de poser le garde client, sinon plus personne ne pourrait archiver un créneau.
 - **Lot 4** — Coefficients matière, Affectations enseignant, Documents générés, Inscriptions (constantes simples, 1-2 méthodes chacun).
 - **Lot 5** — Bulletins (`BulletinPublier`, manque encore), Sessions d'examen (`ServiceSessionsExamenLocal` : 4 constantes, 4 méthodes).
 - **Lot 6** — Revalidation serveur au push générique (`PousserChangementsHandler`) : injecter `ICurrentUserService`, construire la table de correspondance `(NomTable, TypeOperation) → code permission`, décider du mécanisme de refus (nouvelle exception → 403, ou `DomainException` existante → 400). C'est ce lot qui ferme réellement la faille pour un client qui contournerait le garde côté poste (modifié/recompilé) — les lots 1-5 protègent l'UI officielle mais pas un appel direct à `POST /api/sync/push`.
