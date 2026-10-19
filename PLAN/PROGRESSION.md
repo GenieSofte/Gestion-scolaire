@@ -190,9 +190,21 @@ L'audit proposait deux correctifs, dans l'ordre : (1) un correctif minimal du bu
 - **Données déjà en doublon** : si deux affectations `ProfesseurPrincipal=true` non archivées existaient déjà pour une même classe avant ce correctif, elles ne sont pas nettoyées automatiquement (l'audit ne demandait pas de migration de données pour cette revue).
 - **Point 7.1** (reste : cartes Présence/Emploi du temps/Alertes de la fiche classe, dépendent des Points 11/8), **Point 7.4** (bouton "Dupliquer" inerte).
 
-## Autres points de l'audit (Points 2, 4-6, 7.1/7.2/7.4, 8-9, 11-14)
+## Point 11 — Présences — ✅ Terminé (2026-10-19)
 
-⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, 7.3 correctif minimal traité ; reste 7.1 partiel, 7.2, 7.3 correctif de fond, 7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 → Point 5 → Point 9 (le filtre `!EstSupprime` d'`EfStageRepository` bloquera la réactivation, voir écart Point 10.1) → Point 6 → Point 12 (reste 12.1-12.3, hors l'historique déjà traité) → Point 13 → Point 2 → Point 14.
+**11.1 (Faire l'appel)** : déjà opérationnel de bout en bout, confirmé par l'audit — rien à corriger.
+
+**11.2 (Registre — bug « justification non enregistrée »)** : deux défauts distincts, pas un câblage manquant (le Handler serveur fonctionnait déjà). (a) Le menu "…" ne proposait "Marquer comme justifiée" que pour les lignes "En attente" (`IsVisible="{Binding EstEnAttente}"`) — une ligne "Non justifiée" n'avait aucun moyen d'être justifiée ; changé pour `!EstJustifiee`. (b) `MarquerJustifiee`/`MarquerSelectionJustifiees` ne mutaient que la propriété en mémoire sans jamais rappeler `AppliquerFiltreRegistre` (contrairement à `EnregistrerAppel`) — avec le chip "Justification : En attente" actif, une ligne juste justifiée restait affichée, donnant l'impression trompeuse que rien n'avait été enregistré. Les deux commandes rechargent désormais `_presences` puis `RafraichirLignesRegistre`, exactement comme `EnregistrerAppel`.
+
+**Tests** : 2 nouveaux tests reproduisant exactement le bug signalé. `GenieSoft.Client.Tests` 2108/2109 (1 ignoré, pré-existant) — aucune régression. Aucune migration, aucun changement Application/Api (conforme à l'analyse de l'audit).
+
+**Commit** : `dae8a57`.
+
+**Écarts** : aucun.
+
+## Autres points de l'audit (Points 2, 4-6, 7.1/7.2/7.4, 8-9, 12-14)
+
+⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, 7.3 correctif minimal traité ; reste 7.1 partiel, 7.2, 7.3 correctif de fond, 7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 (traité) → Point 5 → Point 9 (le filtre `!EstSupprime` d'`EfStageRepository` bloquera la réactivation, voir écart Point 10.1) → Point 6 → Point 12 (reste 12.1-12.3, hors l'historique déjà traité) → Point 13 → Point 2 → Point 14.
 
 ## Blocages en attente de réponse utilisateur
 

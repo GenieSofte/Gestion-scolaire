@@ -138,6 +138,12 @@ n'est pas pris en compte »). Touche `src/GenieSoft.Client/GenieSoft.Client/Serv
 (commits `953ebdc`, `5a1575a`) — le correctif de fond (sélection multiple de
 matières, Point 7.2) n'est PAS traité, reste un chantier séparé plus large.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-19, même autorisation) :** Point 11.2
+(bug « justification non enregistrée » du Registre des absences). Touche
+`ViewModels/Presences/PresencesViewModel.cs` et `Views/Presences/PresencesView.axaml`.
+**Terminé le 2026-10-19** (commit `dae8a57`) — Client uniquement, aucun
+changement Application/Api.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -553,6 +559,13 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`dae8a57`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
+  Point 11.2 ci-dessus) — Point 11.2 : le Registre des absences ne proposait "Marquer comme
+  justifiée" que pour les lignes "En attente" (changé pour couvrir aussi "Non justifiée"), et
+  les deux commandes de justification ne rappelaient jamais le filtre après succès — une
+  ligne juste justifiée restait affichée comme si de rien n'était. Client uniquement, aucun
+  changement Application/Api. Suite `Client.Tests` verte (2108/2109, 1 ignoré sans rapport).
 
 - **2026-10-19** (`5a1575a`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
   Point 7.3 ci-dessus) — Point 7.3, Client : `ModifierClasseViewModel.EnregistrerAsync`
