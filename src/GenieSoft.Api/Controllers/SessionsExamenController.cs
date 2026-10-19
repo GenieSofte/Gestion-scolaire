@@ -59,7 +59,7 @@ public sealed class SessionsExamenController : ControllerBase
     public async Task<ActionResult<Guid>> Creer(CreerSessionExamenRequeteApi requete, CancellationToken ct)
     {
         var commande = new CreerSessionExamenCommand(
-            _utilisateurCourant.EtablissementId!.Value, requete.Type, requete.AnneeScolaireId, requete.ClasseIds);
+            _utilisateurCourant.EtablissementId!.Value, requete.Type, requete.AnneeScolaireId, requete.ClasseIds, _utilisateurCourant.UtilisateurId);
         var id = await _mediateur.Send(commande, ct);
         return CreatedAtAction(nameof(ObtenirListe), new { id }, id);
     }
@@ -71,7 +71,7 @@ public sealed class SessionsExamenController : ControllerBase
     [RequierPermission("session_examen.transmettre")]
     public async Task<IActionResult> Exporter(Guid id, CancellationToken ct)
     {
-        await _mediateur.Send(new ExporterListeCandidatsCommand(_utilisateurCourant.EtablissementId!.Value, id), ct);
+        await _mediateur.Send(new ExporterListeCandidatsCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId), ct);
         return NoContent();
     }
 
@@ -82,7 +82,7 @@ public sealed class SessionsExamenController : ControllerBase
     [RequierPermission("session_examen.convoquer")]
     public async Task<IActionResult> Convoquer(Guid id, CancellationToken ct)
     {
-        await _mediateur.Send(new MarquerCandidatsConvoquesCommand(_utilisateurCourant.EtablissementId!.Value, id), ct);
+        await _mediateur.Send(new MarquerCandidatsConvoquesCommand(_utilisateurCourant.EtablissementId!.Value, id, _utilisateurCourant.UtilisateurId), ct);
         return NoContent();
     }
 
@@ -95,7 +95,7 @@ public sealed class SessionsExamenController : ControllerBase
     [RequierPermission("candidat_examen.enregistrer_resultat")]
     public async Task<IActionResult> EnregistrerResultat(Guid id, Guid candidatId, EnregistrerResultatCandidatRequeteApi requete, CancellationToken ct)
     {
-        var commande = new EnregistrerResultatCandidatCommand(_utilisateurCourant.EtablissementId!.Value, id, candidatId, requete.Resultat);
+        var commande = new EnregistrerResultatCandidatCommand(_utilisateurCourant.EtablissementId!.Value, id, candidatId, requete.Resultat, _utilisateurCourant.UtilisateurId);
         await _mediateur.Send(commande, ct);
         return NoContent();
     }

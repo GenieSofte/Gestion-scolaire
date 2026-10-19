@@ -1,4 +1,6 @@
+using System.Text.Json;
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Enums;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
@@ -16,14 +18,17 @@ public sealed class EnregistrerResultatCandidatHandler : IRequestHandler<Enregis
     private readonly ISessionExamenRepository _sessions;
     private readonly ICandidatExamenRepository _candidats;
     private readonly IDateTimeProvider _horloge;
+    private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
 
     public EnregistrerResultatCandidatHandler(
-        ISessionExamenRepository sessions, ICandidatExamenRepository candidats, IDateTimeProvider horloge, IUnitOfWork uow)
+        ISessionExamenRepository sessions, ICandidatExamenRepository candidats, IDateTimeProvider horloge,
+        IJournalAuditRepository journalAudit, IUnitOfWork uow)
     {
         _sessions = sessions;
         _candidats = candidats;
         _horloge = horloge;
+        _journalAudit = journalAudit;
         _uow = uow;
     }
 
@@ -40,6 +45,7 @@ public sealed class EnregistrerResultatCandidatHandler : IRequestHandler<Enregis
         if (candidat is null || candidat.SessionExamenId != session.Id)
             throw new RessourceReferenceeIntrouvableException("candidat");
 
+        var ancienResultat = candidat.Resultat;
         candidat.DefinirResultat(request.Resultat, _horloge.Maintenant);
 
         if (session.Etape == EtapeSessionExamen.Convoques)
@@ -47,6 +53,15 @@ public sealed class EnregistrerResultatCandidatHandler : IRequestHandler<Enregis
             var tousLesCandidats = await _candidats.ObtenirParSessionAsync(session.Id, request.EtablissementId, ct);
             if (tousLesCandidats.All(c => c.Resultat != ResultatExamen.EnAttente))
                 session.MarquerResultatsRecus(_horloge.Maintenant);
+        }
+
+        if (request.UtilisateurId is { } utilisateurId && utilisateurId != Guid.Empty)
+        {
+            _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
+                request.EtablissementId, utilisateurId, ActionsAudit.EnregistrementResultat, _horloge.Maintenant,
+                ModulesAudit.Examen, nameof(GenieSoft.Domain.Entities.CandidatExamen), candidat.Id,
+                JsonSerializer.Serialize(new { Resultat = ancienResultat.ToString() }),
+                JsonSerializer.Serialize(new { Resultat = candidat.Resultat.ToString() })));
         }
 
         await _uow.EnregistrerAsync(ct);

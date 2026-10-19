@@ -9,7 +9,7 @@ namespace GenieSoft.Application.Tests.SessionsExamen;
 
 public class CreerSessionExamenHandlerTests
 {
-    private static (CreerSessionExamenHandler Handler, Mock<ISessionExamenRepository> Sessions, Mock<ICandidatExamenRepository> Candidats)
+    private static (CreerSessionExamenHandler Handler, Mock<ISessionExamenRepository> Sessions, Mock<ICandidatExamenRepository> Candidats, Mock<IJournalAuditRepository> JournalAudit)
         CreerHandler(
             Guid etablissementId, Guid classeId, Guid anneeScolaireId,
             bool anneeScolaireTrouvee = true, bool classeTrouvee = true,
@@ -40,13 +40,14 @@ public class CreerSessionExamenHandlerTests
 
         var sessions = new Mock<ISessionExamenRepository>();
         var candidats = new Mock<ICandidatExamenRepository>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
         var uow = new Mock<IUnitOfWork>();
 
         var handler = new CreerSessionExamenHandler(
             anneesScolaires.Object, classes.Object, niveauxClasses.Object, inscriptionsRepo.Object, elevesRepo.Object,
-            sessions.Object, candidats.Object, uow.Object);
+            sessions.Object, candidats.Object, journalAudit.Object, uow.Object);
 
-        return (handler, sessions, candidats);
+        return (handler, sessions, candidats, journalAudit);
     }
 
     [Fact]
@@ -66,7 +67,7 @@ public class CreerSessionExamenHandlerTests
             new(etablissementId, eleveAutreClasse.Id, anneeScolaireId, autreClasseId, TypeInscription.Nouvelle),
         };
 
-        var (handler, sessions, candidats) = CreerHandler(
+        var (handler, sessions, candidats, _) = CreerHandler(
             etablissementId, classeId, anneeScolaireId,
             eleves: [eleveDeLaClasse, eleveAutreClasse], inscriptions: inscriptions);
 
@@ -81,13 +82,52 @@ public class CreerSessionExamenHandlerTests
         candidats.Verify(c => c.Ajouter(It.IsAny<CandidatExamen>()), Times.Once);
     }
 
+    /// <summary>Point 12.4 de l'audit : aucun des 4 handlers d'examen n'écrivait dans IJournalAuditRepository avant ce correctif.</summary>
+    [Fact]
+    public async Task Handle_persiste_une_entree_de_journal_audit_quand_un_utilisateur_est_fourni()
+    {
+        var etablissementId = Guid.NewGuid();
+        var classeId = Guid.NewGuid();
+        var anneeScolaireId = Guid.NewGuid();
+        var eleveDeLaClasse = new Eleve(etablissementId, "M001", "Aïcha", "Moussa", DateTime.UtcNow.AddYears(-15), Guid.NewGuid());
+        var inscriptions = new List<Inscription> { new(etablissementId, eleveDeLaClasse.Id, anneeScolaireId, classeId, TypeInscription.Nouvelle) };
+        var (handler, _, _, journalAudit) = CreerHandler(etablissementId, classeId, anneeScolaireId, eleves: [eleveDeLaClasse], inscriptions: inscriptions);
+        var utilisateurId = Guid.NewGuid();
+
+        var commande = new CreerSessionExamenCommand(etablissementId, TypeExamen.Bepc, anneeScolaireId, [classeId], utilisateurId);
+        var id = await handler.Handle(commande, CancellationToken.None);
+
+        journalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a =>
+            a.UtilisateurId == utilisateurId
+            && a.Module == GenieSoft.Domain.Common.ModulesAudit.Examen
+            && a.Action == GenieSoft.Domain.Common.ActionsAudit.Creation
+            && a.TypeEntite == nameof(Domain.Entities.SessionExamen)
+            && a.EntiteId == id)), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_necrit_aucune_entree_de_journal_audit_sans_utilisateur()
+    {
+        var etablissementId = Guid.NewGuid();
+        var classeId = Guid.NewGuid();
+        var anneeScolaireId = Guid.NewGuid();
+        var eleveDeLaClasse = new Eleve(etablissementId, "M001", "Aïcha", "Moussa", DateTime.UtcNow.AddYears(-15), Guid.NewGuid());
+        var inscriptions = new List<Inscription> { new(etablissementId, eleveDeLaClasse.Id, anneeScolaireId, classeId, TypeInscription.Nouvelle) };
+        var (handler, _, _, journalAudit) = CreerHandler(etablissementId, classeId, anneeScolaireId, eleves: [eleveDeLaClasse], inscriptions: inscriptions);
+
+        var commande = new CreerSessionExamenCommand(etablissementId, TypeExamen.Bepc, anneeScolaireId, [classeId]);
+        await handler.Handle(commande, CancellationToken.None);
+
+        journalAudit.Verify(j => j.Ajouter(It.IsAny<GenieSoft.Domain.Entities.JournalAudit>()), Times.Never);
+    }
+
     [Fact]
     public async Task Handle_refuse_si_annee_scolaire_introuvable()
     {
         var etablissementId = Guid.NewGuid();
         var classeId = Guid.NewGuid();
         var anneeScolaireId = Guid.NewGuid();
-        var (handler, _, _) = CreerHandler(etablissementId, classeId, anneeScolaireId, anneeScolaireTrouvee: false);
+        var (handler, _, _, _) = CreerHandler(etablissementId, classeId, anneeScolaireId, anneeScolaireTrouvee: false);
         var commande = new CreerSessionExamenCommand(etablissementId, TypeExamen.Bepc, anneeScolaireId, [classeId]);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
@@ -99,7 +139,7 @@ public class CreerSessionExamenHandlerTests
         var etablissementId = Guid.NewGuid();
         var classeId = Guid.NewGuid();
         var anneeScolaireId = Guid.NewGuid();
-        var (handler, _, _) = CreerHandler(etablissementId, classeId, anneeScolaireId, classeTrouvee: false);
+        var (handler, _, _, _) = CreerHandler(etablissementId, classeId, anneeScolaireId, classeTrouvee: false);
         var commande = new CreerSessionExamenCommand(etablissementId, TypeExamen.Bepc, anneeScolaireId, [classeId]);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));
@@ -111,7 +151,7 @@ public class CreerSessionExamenHandlerTests
         var etablissementId = Guid.NewGuid();
         var classeId = Guid.NewGuid();
         var anneeScolaireId = Guid.NewGuid();
-        var (handler, _, _) = CreerHandler(etablissementId, classeId, anneeScolaireId, eleves: [], inscriptions: []);
+        var (handler, _, _, _) = CreerHandler(etablissementId, classeId, anneeScolaireId, eleves: [], inscriptions: []);
         var commande = new CreerSessionExamenCommand(etablissementId, TypeExamen.Bepc, anneeScolaireId, [classeId]);
 
         await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(commande, CancellationToken.None));
@@ -128,7 +168,7 @@ public class CreerSessionExamenHandlerTests
         var etablissementId = Guid.NewGuid();
         var classeId = Guid.NewGuid();
         var anneeScolaireId = Guid.NewGuid();
-        var (handler, _, _) = CreerHandler(
+        var (handler, _, _, _) = CreerHandler(
             etablissementId, classeId, anneeScolaireId, typeExamenAssocieNiveau: TypeExamen.Baccalaureat);
         var commande = new CreerSessionExamenCommand(etablissementId, TypeExamen.Bepc, anneeScolaireId, [classeId]);
 
@@ -141,7 +181,7 @@ public class CreerSessionExamenHandlerTests
         var etablissementId = Guid.NewGuid();
         var classeId = Guid.NewGuid();
         var anneeScolaireId = Guid.NewGuid();
-        var (handler, _, _) = CreerHandler(
+        var (handler, _, _, _) = CreerHandler(
             etablissementId, classeId, anneeScolaireId, typeExamenAssocieNiveau: null);
         var commande = new CreerSessionExamenCommand(etablissementId, TypeExamen.Bepc, anneeScolaireId, [classeId]);
 

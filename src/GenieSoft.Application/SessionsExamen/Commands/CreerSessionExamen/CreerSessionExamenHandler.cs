@@ -1,4 +1,6 @@
+using System.Text.Json;
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Entities;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
@@ -26,12 +28,13 @@ public sealed class CreerSessionExamenHandler : IRequestHandler<CreerSessionExam
     private readonly IEleveRepository _eleves;
     private readonly ISessionExamenRepository _sessions;
     private readonly ICandidatExamenRepository _candidats;
+    private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
 
     public CreerSessionExamenHandler(
         IAnneeScolaireRepository anneesScolaires, IClasseRepository classes, INiveauClasseRepository niveauxClasses,
         IInscriptionRepository inscriptions, IEleveRepository eleves, ISessionExamenRepository sessions,
-        ICandidatExamenRepository candidats, IUnitOfWork uow)
+        ICandidatExamenRepository candidats, IJournalAuditRepository journalAudit, IUnitOfWork uow)
     {
         _anneesScolaires = anneesScolaires;
         _classes = classes;
@@ -40,6 +43,7 @@ public sealed class CreerSessionExamenHandler : IRequestHandler<CreerSessionExam
         _eleves = eleves;
         _sessions = sessions;
         _candidats = candidats;
+        _journalAudit = journalAudit;
         _uow = uow;
     }
 
@@ -84,6 +88,19 @@ public sealed class CreerSessionExamenHandler : IRequestHandler<CreerSessionExam
         foreach (var (eleveId, classeId) in candidatsParEleve)
         {
             _candidats.Ajouter(new CandidatExamen(request.EtablissementId, session.Id, eleveId, classeId));
+        }
+
+        if (request.UtilisateurId is { } utilisateurId && utilisateurId != Guid.Empty)
+        {
+            var nouvellesValeurs = JsonSerializer.Serialize(new
+            {
+                Type = session.Type.ToString(),
+                session.AnneeScolaireId,
+                NombreCandidats = candidatsParEleve.Count,
+            });
+            _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
+                request.EtablissementId, utilisateurId, ActionsAudit.Creation, DateTime.UtcNow,
+                ModulesAudit.Examen, nameof(SessionExamen), session.Id, null, nouvellesValeurs));
         }
 
         await _uow.EnregistrerAsync(ct);

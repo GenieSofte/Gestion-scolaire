@@ -1,4 +1,5 @@
 using GenieSoft.Application.Common.Exceptions;
+using GenieSoft.Domain.Common;
 using GenieSoft.Domain.Interfaces;
 using MediatR;
 
@@ -13,12 +14,14 @@ public sealed class ExporterListeCandidatsHandler : IRequestHandler<ExporterList
 {
     private readonly ISessionExamenRepository _sessions;
     private readonly IDateTimeProvider _horloge;
+    private readonly IJournalAuditRepository _journalAudit;
     private readonly IUnitOfWork _uow;
 
-    public ExporterListeCandidatsHandler(ISessionExamenRepository sessions, IDateTimeProvider horloge, IUnitOfWork uow)
+    public ExporterListeCandidatsHandler(ISessionExamenRepository sessions, IDateTimeProvider horloge, IJournalAuditRepository journalAudit, IUnitOfWork uow)
     {
         _sessions = sessions;
         _horloge = horloge;
+        _journalAudit = journalAudit;
         _uow = uow;
     }
 
@@ -29,6 +32,14 @@ public sealed class ExporterListeCandidatsHandler : IRequestHandler<ExporterList
             throw new RessourceReferenceeIntrouvableException("session d'examen");
 
         session.Exporter(_horloge.Maintenant);
+
+        if (request.UtilisateurId is { } utilisateurId && utilisateurId != Guid.Empty)
+        {
+            _journalAudit.Ajouter(new GenieSoft.Domain.Entities.JournalAudit(
+                request.EtablissementId, utilisateurId, ActionsAudit.Transmission, _horloge.Maintenant,
+                ModulesAudit.Examen, nameof(GenieSoft.Domain.Entities.SessionExamen), session.Id));
+        }
+
         await _uow.EnregistrerAsync(ct);
 
         return Unit.Value;

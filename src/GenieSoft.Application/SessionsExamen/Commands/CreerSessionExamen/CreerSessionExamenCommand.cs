@@ -7,4 +7,5 @@ public sealed record CreerSessionExamenCommand(
     Guid EtablissementId,
     TypeExamen Type,
     Guid AnneeScolaireId,
-    IReadOnlyList<Guid> ClasseIds) : IRequest<Guid>;
+    IReadOnlyList<Guid> ClasseIds,
+    Guid? UtilisateurId = null) : IRequest<Guid>;

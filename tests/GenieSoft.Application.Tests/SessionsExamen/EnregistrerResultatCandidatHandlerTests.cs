@@ -29,8 +29,9 @@ public class EnregistrerResultatCandidatHandlerTests
         var candidats = new Mock<ICandidatExamenRepository>();
         var horloge = new Mock<IDateTimeProvider>();
         var uow = new Mock<IUnitOfWork>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
 
-        var handler = new EnregistrerResultatCandidatHandler(sessions.Object, candidats.Object, horloge.Object, uow.Object);
+        var handler = new EnregistrerResultatCandidatHandler(sessions.Object, candidats.Object, horloge.Object, journalAudit.Object, uow.Object);
         var commande = new EnregistrerResultatCandidatCommand(etablissementId, session.Id, candidat.Id, ResultatExamen.Admis);
 
         await Assert.ThrowsAsync<ErreurValidationException>(() => handler.Handle(commande, CancellationToken.None));
@@ -52,14 +53,48 @@ public class EnregistrerResultatCandidatHandlerTests
             .ReturnsAsync([candidat1, candidat2]);
         var horloge = new Mock<IDateTimeProvider>();
         var uow = new Mock<IUnitOfWork>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
 
-        var handler = new EnregistrerResultatCandidatHandler(sessions.Object, candidats.Object, horloge.Object, uow.Object);
+        var handler = new EnregistrerResultatCandidatHandler(sessions.Object, candidats.Object, horloge.Object, journalAudit.Object, uow.Object);
         var commande = new EnregistrerResultatCandidatCommand(etablissementId, session.Id, candidat1.Id, ResultatExamen.Admis);
 
         await handler.Handle(commande, CancellationToken.None);
 
         Assert.Equal(ResultatExamen.Admis, candidat1.Resultat);
         Assert.Equal(EtapeSessionExamen.Convoques, session.Etape);
+    }
+
+    /// <summary>Point 12.4 de l'audit.</summary>
+    [Fact]
+    public async Task Handle_persiste_une_entree_de_journal_audit_quand_un_utilisateur_est_fourni()
+    {
+        var etablissementId = Guid.NewGuid();
+        var session = CreerSessionConvoquee(etablissementId);
+        var candidat1 = new CandidatExamen(etablissementId, session.Id, Guid.NewGuid(), Guid.NewGuid());
+
+        var sessions = new Mock<ISessionExamenRepository>();
+        sessions.Setup(s => s.ObtenirParIdAsync(session.Id, etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(session);
+        var candidats = new Mock<ICandidatExamenRepository>();
+        candidats.Setup(c => c.ObtenirParIdAsync(candidat1.Id, etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(candidat1);
+        candidats.Setup(c => c.ObtenirParSessionAsync(session.Id, etablissementId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([candidat1]);
+        var horloge = new Mock<IDateTimeProvider>();
+        var uow = new Mock<IUnitOfWork>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
+        var utilisateurId = Guid.NewGuid();
+
+        var handler = new EnregistrerResultatCandidatHandler(sessions.Object, candidats.Object, horloge.Object, journalAudit.Object, uow.Object);
+        var commande = new EnregistrerResultatCandidatCommand(etablissementId, session.Id, candidat1.Id, ResultatExamen.Admis, utilisateurId);
+
+        await handler.Handle(commande, CancellationToken.None);
+
+        journalAudit.Verify(j => j.Ajouter(It.Is<GenieSoft.Domain.Entities.JournalAudit>(a =>
+            a.UtilisateurId == utilisateurId
+            && a.Module == GenieSoft.Domain.Common.ModulesAudit.Examen
+            && a.Action == GenieSoft.Domain.Common.ActionsAudit.EnregistrementResultat
+            && a.TypeEntite == nameof(CandidatExamen)
+            && a.EntiteId == candidat1.Id
+            && a.NouvellesValeurs!.Contains("Admis"))), Times.Once);
     }
 
     [Fact]
@@ -79,8 +114,9 @@ public class EnregistrerResultatCandidatHandlerTests
             .ReturnsAsync([candidat1, candidat2]);
         var horloge = new Mock<IDateTimeProvider>();
         var uow = new Mock<IUnitOfWork>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
 
-        var handler = new EnregistrerResultatCandidatHandler(sessions.Object, candidats.Object, horloge.Object, uow.Object);
+        var handler = new EnregistrerResultatCandidatHandler(sessions.Object, candidats.Object, horloge.Object, journalAudit.Object, uow.Object);
         var commande = new EnregistrerResultatCandidatCommand(etablissementId, session.Id, candidat1.Id, ResultatExamen.Admis);
 
         await handler.Handle(commande, CancellationToken.None);
@@ -101,8 +137,9 @@ public class EnregistrerResultatCandidatHandlerTests
         candidats.Setup(c => c.ObtenirParIdAsync(candidatDuneAutreSession.Id, etablissementId, It.IsAny<CancellationToken>())).ReturnsAsync(candidatDuneAutreSession);
         var horloge = new Mock<IDateTimeProvider>();
         var uow = new Mock<IUnitOfWork>();
+        var journalAudit = new Mock<IJournalAuditRepository>();
 
-        var handler = new EnregistrerResultatCandidatHandler(sessions.Object, candidats.Object, horloge.Object, uow.Object);
+        var handler = new EnregistrerResultatCandidatHandler(sessions.Object, candidats.Object, horloge.Object, journalAudit.Object, uow.Object);
         var commande = new EnregistrerResultatCandidatCommand(etablissementId, session.Id, candidatDuneAutreSession.Id, ResultatExamen.Admis);
 
         await Assert.ThrowsAsync<RessourceReferenceeIntrouvableException>(() => handler.Handle(commande, CancellationToken.None));

@@ -7,4 +7,5 @@ public sealed record EnregistrerResultatCandidatCommand(
     Guid EtablissementId,
     Guid SessionExamenId,
     Guid CandidatExamenId,
-    ResultatExamen Resultat) : IRequest<Unit>;
+    ResultatExamen Resultat,
+    Guid? UtilisateurId = null) : IRequest<Unit>;
