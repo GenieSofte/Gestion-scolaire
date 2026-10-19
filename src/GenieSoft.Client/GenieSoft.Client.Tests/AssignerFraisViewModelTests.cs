@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
@@ -78,6 +79,7 @@ public class AssignerFraisViewModelTests
     private sealed class FakeEcheancierRepository : IEcheancierRepository
     {
         public CreerEcheancierApiRequest? DernierEcheancier { get; private set; }
+        public CreerEcheanciersApiRequest? DernierLot { get; private set; }
         public Exception? Echec { get; set; }
         public Task<IReadOnlyList<EcheancierApiDto>> ObtenirEcheanciersAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EcheancierApiDto>>([]);
 
@@ -86,6 +88,13 @@ public class AssignerFraisViewModelTests
             if (Echec is { } ex) return Task.FromException<Guid>(ex);
             DernierEcheancier = requete;
             return Task.FromResult(Guid.NewGuid());
+        }
+
+        public Task<IReadOnlyList<Guid>> CreerEcheanciersAsync(CreerEcheanciersApiRequest requete, CancellationToken ct)
+        {
+            if (Echec is { } ex) return Task.FromException<IReadOnlyList<Guid>>(ex);
+            DernierLot = requete;
+            return Task.FromResult<IReadOnlyList<Guid>>(requete.Periodes.Select(_ => Guid.NewGuid()).ToList());
         }
 
         public Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
@@ -236,7 +245,7 @@ public class AssignerFraisViewModelTests
         await vm.AssignerCommand.ExecuteAsync(null);
 
         Assert.Equal("Sélectionnez un élève.", vm.ErreurEleve);
-        Assert.Null(echeanciers.DernierEcheancier);
+        Assert.Null(echeanciers.DernierLot);
     }
 
     [Fact]
@@ -246,11 +255,31 @@ public class AssignerFraisViewModelTests
         var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
         var echeanciers = new FakeEcheancierRepository();
         var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, new FakeGrilleTarifaireRepository());
+        vm.PeriodesChoix[0].EstCochee = true;
 
         await vm.AssignerCommand.ExecuteAsync(null);
 
         Assert.NotNull(vm.ErreurMontant);
-        Assert.Null(echeanciers.DernierEcheancier);
+        Assert.Null(echeanciers.DernierLot);
+    }
+
+    /// <summary>Point 13.1 de l'audit (assignation multi-périodes) : sans aucune case
+    /// cochée, "Assigner" doit être refusé, jamais envoyer un lot vide.</summary>
+    [Fact]
+    public async Task AssignerAsync_refuse_sans_aucune_periode_cochee()
+    {
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var periode = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var echeanciers = new FakeEcheancierRepository();
+        var vm = new AssignerFraisViewModel(Eleve, [Eleve], [], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, new FakeGrilleTarifaireRepository())
+        {
+            Montant = 60000m,
+        };
+
+        await vm.AssignerCommand.ExecuteAsync(null);
+
+        Assert.Equal("Cochez au moins une période.", vm.ErreurPeriode);
+        Assert.Null(echeanciers.DernierLot);
     }
 
     [Fact]
@@ -263,14 +292,73 @@ public class AssignerFraisViewModelTests
         {
             Montant = 60000m,
         };
+        vm.PeriodesChoix[0].EstCochee = true;
 
         await vm.AssignerCommand.ExecuteAsync(null);
 
-        Assert.NotNull(echeanciers.DernierEcheancier);
-        Assert.Equal(IdEleve, echeanciers.DernierEcheancier!.EleveId);
-        Assert.Equal(type.Id, echeanciers.DernierEcheancier.TypeFraisId);
-        Assert.Equal(periode.Id, echeanciers.DernierEcheancier.PeriodeFraisId);
-        Assert.Equal(60000m, echeanciers.DernierEcheancier.MontantTotal);
+        Assert.NotNull(echeanciers.DernierLot);
+        Assert.Equal(IdEleve, echeanciers.DernierLot!.EleveId);
+        Assert.Equal(type.Id, echeanciers.DernierLot.TypeFraisId);
+        Assert.Equal(periode.Id, Assert.Single(echeanciers.DernierLot.Periodes).PeriodeFraisId);
+        Assert.Equal(60000m, echeanciers.DernierLot.MontantTotal);
+    }
+
+    /// <summary>Point 13.1 de l'audit — plusieurs périodes cochées en une seule action
+    /// doivent produire un seul appel transactionnel portant toutes les périodes, pas
+    /// un appel par période.</summary>
+    [Fact]
+    public async Task AssignerAsync_assigne_plusieurs_periodes_en_un_seul_appel()
+    {
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var periode1 = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var periode2 = new PeriodeFraisApiDto(Guid.NewGuid(), "T2", "Trimestre 2", true, null);
+        var periode3 = new PeriodeFraisApiDto(Guid.NewGuid(), "T3", "Trimestre 3", true, null);
+        var echeanciers = new FakeEcheancierRepository();
+        var vm = new AssignerFraisViewModel(
+            Eleve, [Eleve], [], [type], [periode1, periode2, periode3],
+            new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, new FakeGrilleTarifaireRepository())
+        {
+            Montant = 25000m,
+        };
+        vm.PeriodesChoix[0].EstCochee = true;
+        vm.PeriodesChoix[2].EstCochee = true;
+
+        await vm.AssignerCommand.ExecuteAsync(null);
+
+        Assert.NotNull(echeanciers.DernierLot);
+        Assert.Equal(2, echeanciers.DernierLot!.Periodes.Count);
+        Assert.Contains(echeanciers.DernierLot.Periodes, p => p.PeriodeFraisId == periode1.Id);
+        Assert.Contains(echeanciers.DernierLot.Periodes, p => p.PeriodeFraisId == periode3.Id);
+        Assert.DoesNotContain(echeanciers.DernierLot.Periodes, p => p.PeriodeFraisId == periode2.Id);
+    }
+
+    /// <summary>Cocher une période sans lui donner d'échéance propre doit laisser
+    /// cette échéance à null (jamais obligatoire, voir la maquette de l'audit) — seule
+    /// une valeur explicitement saisie par l'utilisateur est transmise.</summary>
+    [Fact]
+    public async Task AssignerAsync_transmet_lecheance_propre_a_chaque_periode()
+    {
+        var type = new TypeFraisApiDto(Guid.NewGuid(), "Scolarité", null, true, true, null, true, null);
+        var periode1 = new PeriodeFraisApiDto(Guid.NewGuid(), "T1", "Trimestre 1", true, null);
+        var periode2 = new PeriodeFraisApiDto(Guid.NewGuid(), "T2", "Trimestre 2", true, null);
+        var echeanciers = new FakeEcheancierRepository();
+        var vm = new AssignerFraisViewModel(
+            Eleve, [Eleve], [], [type], [periode1, periode2],
+            new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, new FakeGrilleTarifaireRepository())
+        {
+            Montant = 25000m,
+        };
+        vm.PeriodesChoix[0].EstCochee = true;
+        vm.PeriodesChoix[0].Echeance = new DateTimeOffset(2026, 10, 15, 0, 0, 0, TimeSpan.Zero);
+        vm.PeriodesChoix[1].EstCochee = true;
+        vm.PeriodesChoix[1].Echeance = new DateTimeOffset(2027, 1, 15, 0, 0, 0, TimeSpan.Zero);
+
+        await vm.AssignerCommand.ExecuteAsync(null);
+
+        var echeance1 = Assert.Single(echeanciers.DernierLot!.Periodes, p => p.PeriodeFraisId == periode1.Id).Echeance;
+        var echeance2 = Assert.Single(echeanciers.DernierLot.Periodes, p => p.PeriodeFraisId == periode2.Id).Echeance;
+        Assert.Equal(new DateTime(2026, 10, 15), echeance1!.Value);
+        Assert.Equal(new DateTime(2027, 1, 15), echeance2!.Value);
     }
 
     /// <summary>Second audit du même jour (retour utilisateur direct) : une réduction
@@ -289,12 +377,13 @@ public class AssignerFraisViewModelTests
             MontantReduction = 15000m,
             MotifReduction = "Bourse au mérite",
         };
+        vm.PeriodesChoix[0].EstCochee = true;
 
         await vm.AssignerCommand.ExecuteAsync(null);
 
-        Assert.NotNull(echeanciers.DernierEcheancier);
-        Assert.Equal(15000m, echeanciers.DernierEcheancier!.MontantReduction);
-        Assert.Equal("Bourse au mérite", echeanciers.DernierEcheancier.MotifReduction);
+        Assert.NotNull(echeanciers.DernierLot);
+        Assert.Equal(15000m, echeanciers.DernierLot!.MontantReduction);
+        Assert.Equal("Bourse au mérite", echeanciers.DernierLot.MotifReduction);
     }
 
     [Fact]
@@ -309,11 +398,12 @@ public class AssignerFraisViewModelTests
             AppliquerReduction = true,
             MontantReduction = 15000m,
         };
+        vm.PeriodesChoix[0].EstCochee = true;
 
         await vm.AssignerCommand.ExecuteAsync(null);
 
         Assert.NotNull(vm.ErreurReduction);
-        Assert.Null(echeanciers.DernierEcheancier);
+        Assert.Null(echeanciers.DernierLot);
     }
 
     [Fact]
@@ -329,11 +419,12 @@ public class AssignerFraisViewModelTests
             MontantReduction = 70000m,
             MotifReduction = "Bourse",
         };
+        vm.PeriodesChoix[0].EstCochee = true;
 
         await vm.AssignerCommand.ExecuteAsync(null);
 
         Assert.NotNull(vm.ErreurReduction);
-        Assert.Null(echeanciers.DernierEcheancier);
+        Assert.Null(echeanciers.DernierLot);
     }
 
     /// <summary>Décocher la case doit redonner un formulaire propre (pas de résidu
@@ -364,6 +455,7 @@ public class AssignerFraisViewModelTests
         {
             Montant = 60000m,
         };
+        vm.PeriodesChoix[0].EstCochee = true;
 
         await vm.AssignerCommand.ExecuteAsync(null);
 
@@ -380,11 +472,12 @@ public class AssignerFraisViewModelTests
         {
             Montant = 10_000_000_000m,
         };
+        vm.PeriodesChoix[0].EstCochee = true;
 
         await vm.AssignerCommand.ExecuteAsync(null);
 
         Assert.NotNull(vm.ErreurMontant);
-        Assert.Null(echeanciers.DernierEcheancier);
+        Assert.Null(echeanciers.DernierLot);
     }
 
     [Fact]
@@ -436,6 +529,7 @@ public class AssignerFraisViewModelTests
         var grilles = new FakeGrilleTarifaireRepository { MontantSuggere = 150000m };
         var vm = new AssignerFraisViewModel(
             Eleve, [Eleve], [inscription], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), grilles);
+        vm.PeriodesChoix[0].EstCochee = true;
 
         await AttendreAsync(() => vm.Montant is not null);
 
@@ -456,6 +550,7 @@ public class AssignerFraisViewModelTests
         var grilles = new FakeGrilleTarifaireRepository { MontantSuggere = 150000m };
         var vm = new AssignerFraisViewModel(
             Eleve, [Eleve], [inscription], [type1, type2], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), grilles);
+        vm.PeriodesChoix[0].EstCochee = true;
         await AttendreAsync(() => vm.Montant is not null);
 
         vm.Montant = 5000m;
@@ -477,12 +572,13 @@ public class AssignerFraisViewModelTests
         {
             Montant = 60000m,
         };
+        vm.PeriodesChoix[0].EstCochee = true;
 
         Assert.NotNull(vm.AvertissementEleveNonInscrit);
         await vm.AssignerCommand.ExecuteAsync(null);
 
-        Assert.NotNull(echeanciers.DernierEcheancier);
-        Assert.Equal(IdEleve, echeanciers.DernierEcheancier!.EleveId);
+        Assert.NotNull(echeanciers.DernierLot);
+        Assert.Equal(IdEleve, echeanciers.DernierLot!.EleveId);
     }
 
     /// <summary>Garde-fou non bloquant (2026-10-10, avis de l'utilisateur après avoir
@@ -498,6 +594,7 @@ public class AssignerFraisViewModelTests
         var grilles = new FakeGrilleTarifaireRepository { MontantSuggere = 150000m };
         var vm = new AssignerFraisViewModel(
             Eleve, [Eleve], [inscription], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), grilles);
+        vm.PeriodesChoix[0].EstCochee = true;
         await AttendreAsync(() => vm.Montant is not null);
 
         vm.Montant = 500000m;
@@ -514,6 +611,7 @@ public class AssignerFraisViewModelTests
         var grilles = new FakeGrilleTarifaireRepository { MontantSuggere = 150000m };
         var vm = new AssignerFraisViewModel(
             Eleve, [Eleve], [inscription], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), new FakeEcheancierRepository(), grilles);
+        vm.PeriodesChoix[0].EstCochee = true;
         await AttendreAsync(() => vm.Montant is not null);
 
         vm.Montant = 100000m; // une réduction, jamais avertie
@@ -548,6 +646,7 @@ public class AssignerFraisViewModelTests
         var echeanciers = new FakeEcheancierRepository();
         var vm = new AssignerFraisViewModel(
             Eleve, [Eleve], [inscription], [type], [periode], new FakeTypeFraisRepository(), new FakePeriodeFraisRepository(), echeanciers, grilles);
+        vm.PeriodesChoix[0].EstCochee = true;
         await AttendreAsync(() => vm.Montant is not null);
 
         vm.Montant = 500000m;
@@ -555,7 +654,7 @@ public class AssignerFraisViewModelTests
 
         await vm.AssignerCommand.ExecuteAsync(null);
 
-        Assert.NotNull(echeanciers.DernierEcheancier);
-        Assert.Equal(500000m, echeanciers.DernierEcheancier!.MontantTotal);
+        Assert.NotNull(echeanciers.DernierLot);
+        Assert.Equal(500000m, echeanciers.DernierLot!.MontantTotal);
     }
 }

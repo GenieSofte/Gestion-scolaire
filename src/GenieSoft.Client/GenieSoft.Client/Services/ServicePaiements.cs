@@ -17,6 +17,17 @@ public sealed record CreerPaiementApiRequest(
     Guid EleveId, Guid EcheancierId, decimal Montant, DateTime DatePaiement, Guid ModePaiementId,
     string? ReferenceTransaction, string NumeroRecu, string? MotifRecu);
 
+/// <summary>Une ligne de paiement groupé (Point 13.1 de l'audit) — un échéancier, son
+/// montant et son propre numéro de reçu (jamais un paiement à cheval sur plusieurs
+/// échéanciers, voir Paiement.cs).</summary>
+public sealed record PaiementLigneApiRequest(
+    Guid EcheancierId, decimal Montant, string NumeroRecu, string? ReferenceTransaction = null, string? MotifRecu = null);
+
+/// <summary>Corps de la requête POST /api/paiements/lot (Point 13.1 de l'audit) —
+/// enregistre plusieurs paiements pour un même élève en une fois.</summary>
+public sealed record CreerPaiementsApiRequest(
+    Guid EleveId, Guid ModePaiementId, DateTime DatePaiement, IReadOnlyList<PaiementLigneApiRequest> Lignes);
+
 /// <summary>Appelle les endpoints de gestion des paiements de l'Api GénieSoft.</summary>
 public sealed class ServicePaiements : ServiceApiBase, IPaiementRepository
 {
@@ -48,5 +59,22 @@ public sealed class ServicePaiements : ServiceApiBase, IPaiementRepository
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
 
         return await reponse.Content.ReadFromJsonAsync<Guid>(cancellationToken: ct);
+    }
+
+    /// <summary>Enregistre plusieurs paiements (un par échéancier sélectionné) pour un
+    /// même élève en une fois (Point 13.1 de l'audit).</summary>
+    /// <param name="requete">L'élève, le mode de paiement, la date, et les échéanciers payés.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<IReadOnlyList<Guid>> CreerPaiementsAsync(CreerPaiementsApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, "api/paiements/lot");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<Guid>>(cancellationToken: ct) ?? [];
     }
 }

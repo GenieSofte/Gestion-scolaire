@@ -42,4 +42,17 @@ public class ServiceEcheanciersLocalDroitsTests : IDisposable
 
         Assert.Equal("Vous n'avez pas le droit de modifier un échéancier. Demandez à un administrateur de le faire.", ex.Message);
     }
+
+    [Fact]
+    public async Task CreerEcheanciersAsync_sans_la_permission_est_refuse()
+    {
+        ConfigurationClientDeTest.DefinirEtablissement(Guid.NewGuid());
+        SessionUtilisateur.Ouvrir(null, Guid.NewGuid(), "Test", []);
+
+        var requete = new CreerEcheanciersApiRequest(Guid.NewGuid(), Guid.NewGuid(), 25000m, [new PeriodeEcheanceApiRequest(Guid.NewGuid(), null)]);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => Service.CreerEcheanciersAsync(requete, Ct));
+
+        Assert.Equal("Vous n'avez pas le droit d'assigner des frais sur plusieurs périodes. Demandez à un administrateur de le faire.", ex.Message);
+    }
 }

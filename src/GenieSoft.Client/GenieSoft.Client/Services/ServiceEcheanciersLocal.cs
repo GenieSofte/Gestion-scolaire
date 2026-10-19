@@ -75,4 +75,55 @@ public sealed class ServiceEcheanciersLocal : IEcheancierRepository
         echeancier.Modifier(requete.MontantTotal, requete.Echeance, requete.MontantReduction, requete.MotifReduction, DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);
     }
+
+    /// <summary>Point 13.1 de l'audit (assignation multi-périodes) — même permission que
+    /// la création simple ("echeancier.creer", même opération, juste groupée), transactionnelle
+    /// (tout ou rien) : toutes les périodes sont validées avant qu'aucun Echeancier ne soit créé,
+    /// mêmes gardes que CreerEcheancierAsync ci-dessus, une fois par période.</summary>
+    public async Task<IReadOnlyList<Guid>> CreerEcheanciersAsync(CreerEcheanciersApiRequest requete, CancellationToken ct)
+    {
+        GardeDroits.Exiger(CodesPermission.EcheancierCreer, GardeDroits.MessageRefus("assigner des frais sur plusieurs périodes"));
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+
+        var typeFrais = await new LocalTypeFraisRepository(contexte).ObtenirParIdAsync(requete.TypeFraisId, ct);
+        if (typeFrais is not null && typeFrais.EstSupprime)
+            throw new DomainException($"« {typeFrais.Nom} » a été archivé et ne peut plus être utilisé.");
+
+        var repository = new LocalEcheancierRepository(contexte);
+        var echeanciersExistants = await repository.ObtenirTousAsync(etablissementId, ct);
+        var periodesRepository = new LocalPeriodeFraisRepository(contexte);
+        var periodesDejaVues = new HashSet<Guid>();
+        var periodesValidees = new List<(Guid PeriodeFraisId, DateTime? Echeance)>();
+
+        foreach (var item in requete.Periodes)
+        {
+            if (!periodesDejaVues.Add(item.PeriodeFraisId))
+                throw new DomainException("Une même période ne peut pas être sélectionnée deux fois.");
+
+            var periodeFrais = await periodesRepository.ObtenirParIdAsync(item.PeriodeFraisId, ct);
+            if (periodeFrais is not null && periodeFrais.EstSupprime)
+                throw new DomainException($"« {periodeFrais.Libelle} » a été archivée et ne peut plus être utilisée.");
+
+            if (echeanciersExistants.Any(e => e.EleveId == requete.EleveId && e.TypeFraisId == requete.TypeFraisId && e.PeriodeFraisId == item.PeriodeFraisId))
+                throw new DomainException($"Un échéancier existe déjà pour « {periodeFrais?.Libelle} ». Modifiez-le plutôt que d'en créer un second.");
+
+            periodesValidees.Add((item.PeriodeFraisId, item.Echeance));
+        }
+
+        var idsCrees = new List<Guid>();
+        foreach (var (periodeFraisId, echeance) in periodesValidees)
+        {
+            var echeancier = new Echeancier(
+                etablissementId, requete.EleveId, requete.TypeFraisId, periodeFraisId, requete.MontantTotal, echeance,
+                requete.MontantReduction, requete.MotifReduction);
+            repository.Ajouter(echeancier);
+            idsCrees.Add(echeancier.Id);
+        }
+
+        await contexte.SaveChangesAsync(ct);
+
+        return idsCrees;
+    }
 }

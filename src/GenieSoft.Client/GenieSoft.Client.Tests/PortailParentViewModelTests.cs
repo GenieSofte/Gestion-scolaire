@@ -74,6 +74,7 @@ public class PortailParentViewModelTests
     {
         public Task<IReadOnlyList<EcheancierApiDto>> ObtenirEcheanciersAsync(CancellationToken ct) => Task.FromResult(valeurs);
         public Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
+        public Task<IReadOnlyList<Guid>> CreerEcheanciersAsync(CreerEcheanciersApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
         public Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
     }
 
@@ -81,6 +82,7 @@ public class PortailParentViewModelTests
     {
         public Task<IReadOnlyList<PaiementApiDto>> ObtenirPaiementsAsync(CancellationToken ct) => Task.FromResult(valeurs);
         public Task<Guid> CreerPaiementAsync(CreerPaiementApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
+        public Task<IReadOnlyList<Guid>> CreerPaiementsAsync(CreerPaiementsApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
     }
 
     private sealed class FauxTuteurs(IReadOnlyList<TuteurApiDto> valeurs) : ITuteurRepository

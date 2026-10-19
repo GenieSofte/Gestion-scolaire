@@ -13,4 +13,9 @@ public interface IPaiementRepository
 {
     Task<IReadOnlyList<PaiementApiDto>> ObtenirPaiementsAsync(CancellationToken ct);
     Task<Guid> CreerPaiementAsync(CreerPaiementApiRequest requete, CancellationToken ct);
+
+    /// <summary>Enregistre plusieurs paiements (un par échéancier sélectionné) pour un
+    /// même élève en une fois (Point 13.1 de l'audit) — renvoie les identifiants des
+    /// paiements créés.</summary>
+    Task<IReadOnlyList<Guid>> CreerPaiementsAsync(CreerPaiementsApiRequest requete, CancellationToken ct);
 }

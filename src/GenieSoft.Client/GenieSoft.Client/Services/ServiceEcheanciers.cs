@@ -38,6 +38,16 @@ public sealed record CreerEcheancierApiRequest(
 public sealed record ModifierEcheancierApiRequest(
     decimal MontantTotal, DateTime? Echeance, decimal MontantReduction = 0m, string? MotifReduction = null);
 
+/// <summary>Une période sélectionnée pour l'assignation en lot (Point 13.1 de l'audit),
+/// avec sa propre échéance éditable.</summary>
+public sealed record PeriodeEcheanceApiRequest(Guid PeriodeFraisId, DateTime? Echeance);
+
+/// <summary>Corps de la requête POST /api/echeanciers/lot (Point 13.1 de l'audit) —
+/// assigne un même type de frais sur plusieurs périodes en une fois.</summary>
+public sealed record CreerEcheanciersApiRequest(
+    Guid EleveId, Guid TypeFraisId, decimal MontantTotal, IReadOnlyList<PeriodeEcheanceApiRequest> Periodes,
+    decimal MontantReduction = 0m, string? MotifReduction = null);
+
 /// <summary>Appelle les endpoints de gestion des échéanciers de l'Api GénieSoft.</summary>
 public sealed class ServiceEcheanciers : ServiceApiBase, IEcheancierRepository
 {
@@ -84,5 +94,22 @@ public sealed class ServiceEcheanciers : ServiceApiBase, IEcheancierRepository
 
         if (!reponse.IsSuccessStatusCode)
             throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    /// <summary>Assigne un même type de frais sur plusieurs périodes en une fois
+    /// (Point 13.1 de l'audit).</summary>
+    /// <param name="requete">Le type de frais, le montant, et les périodes sélectionnées.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task<IReadOnlyList<Guid>> CreerEcheanciersAsync(CreerEcheanciersApiRequest requete, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, "api/echeanciers/lot");
+        httpRequete.Content = JsonContent.Create(requete);
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+
+        return await reponse.Content.ReadFromJsonAsync<IReadOnlyList<Guid>>(cancellationToken: ct) ?? [];
     }
 }

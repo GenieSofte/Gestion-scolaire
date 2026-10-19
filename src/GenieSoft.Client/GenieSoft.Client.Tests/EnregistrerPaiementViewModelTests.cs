@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -57,11 +58,20 @@ public class EnregistrerPaiementViewModelTests
     private sealed class FakePaiementRepository : IPaiementRepository
     {
         public CreerPaiementApiRequest? DernierPaiement { get; private set; }
+        public CreerPaiementsApiRequest? DernierLot { get; private set; }
+        public Exception? EchecLot { get; set; }
         public Task<IReadOnlyList<PaiementApiDto>> ObtenirPaiementsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<PaiementApiDto>>([]);
         public Task<Guid> CreerPaiementAsync(CreerPaiementApiRequest requete, CancellationToken ct)
         {
             DernierPaiement = requete;
             return Task.FromResult(Guid.NewGuid());
+        }
+
+        public Task<IReadOnlyList<Guid>> CreerPaiementsAsync(CreerPaiementsApiRequest requete, CancellationToken ct)
+        {
+            if (EchecLot is { } ex) return Task.FromException<IReadOnlyList<Guid>>(ex);
+            DernierLot = requete;
+            return Task.FromResult<IReadOnlyList<Guid>>(requete.Lignes.Select(_ => Guid.NewGuid()).ToList());
         }
     }
 
@@ -80,6 +90,7 @@ public class EnregistrerPaiementViewModelTests
         public Task<IReadOnlyList<EcheancierApiDto>> ObtenirEcheanciersAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EcheancierApiDto>>([.. _echeanciers]);
 
         public Task<Guid> CreerEcheancierAsync(CreerEcheancierApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task<IReadOnlyList<Guid>> CreerEcheanciersAsync(CreerEcheanciersApiRequest requete, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
 
         public Task ModifierEcheancierAsync(Guid id, ModifierEcheancierApiRequest requete, CancellationToken ct)
         {

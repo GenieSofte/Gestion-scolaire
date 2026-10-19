@@ -109,4 +109,88 @@ public sealed class ServicePaiementsLocal : IPaiementRepository
 
         return paiement.Id;
     }
+
+    /// <summary>Point 13.1 de l'audit (paiement groupé) — même raisonnement que
+    /// CreerPaiementAsync ci-dessus, répété une fois par échéancier, mais la synthèse
+    /// financière de l'élève n'est recalculée QU'UNE FOIS, après l'application de tous
+    /// les paiements, et une seule transaction locale (un seul SaveChangesAsync)
+    /// couvre l'ensemble — tout ou rien.</summary>
+    public async Task<IReadOnlyList<Guid>> CreerPaiementsAsync(CreerPaiementsApiRequest requete, CancellationToken ct)
+    {
+        var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
+        var enregistrePar = SessionUtilisateur.UtilisateurId
+            ?? throw new DomainException("Aucun utilisateur connecté — impossible d'enregistrer un paiement.");
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var echeanciers = new LocalEcheancierRepository(contexte);
+        var paiements = new LocalPaiementRepository(contexte);
+        var recus = new LocalRecuRepository(contexte);
+
+        var modePaiement = await new LocalModePaiementRepository(contexte).ObtenirParIdAsync(requete.ModePaiementId, ct)
+            ?? throw new DomainException("Mode de paiement introuvable.");
+        if (modePaiement.EstSupprime)
+            throw new DomainException($"« {modePaiement.Libelle} » a été archivé et ne peut plus être utilisé pour un nouveau paiement.");
+
+        var recusExistants = await recus.ObtenirTousAsync(etablissementId, ct);
+        var numerosDejaVus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var lignesValidees = new List<(Echeancier Echeancier, PaiementLigneApiRequest Item)>();
+
+        foreach (var item in requete.Lignes)
+        {
+            var numero = item.NumeroRecu.Trim();
+            if (!numerosDejaVus.Add(numero))
+                throw new DomainException($"Le numéro de reçu « {numero} » est utilisé deux fois dans ce lot.");
+            if (recusExistants.Any(r => string.Equals(r.NumeroRecu.Trim(), numero, StringComparison.OrdinalIgnoreCase)))
+                throw new DomainException($"Le numéro de reçu « {numero} » est déjà utilisé. Générez-en un nouveau.");
+
+            var echeancier = await echeanciers.ObtenirParIdAsync(item.EcheancierId, etablissementId, ct)
+                ?? throw new DomainException("Un des échéanciers sélectionnés est introuvable.");
+            if (echeancier.EleveId != requete.EleveId)
+                throw new DomainException("L'élève du paiement doit correspondre à l'élève de l'échéancier.");
+            if (item.Montant > echeancier.Solde)
+                throw new DomainException($"Le montant dépasse le solde de l'échéancier (reçu « {numero} »).");
+
+            lignesValidees.Add((echeancier, item));
+        }
+
+        var maintenant = DateTime.UtcNow;
+        var idsCrees = new List<Guid>();
+
+        foreach (var (echeancier, item) in lignesValidees)
+        {
+            echeancier.AppliquerPaiement(item.Montant, maintenant);
+
+            var paiement = new Paiement(
+                etablissementId, requete.EleveId, item.EcheancierId, item.Montant, requete.DatePaiement,
+                requete.ModePaiementId, item.ReferenceTransaction, enregistrePar);
+            paiements.Ajouter(paiement);
+
+            var recu = new Recu(etablissementId, item.NumeroRecu.Trim(), requete.EleveId, paiement.Id, item.Montant, item.MotifRecu, requete.DatePaiement, enregistrePar);
+            recus.Ajouter(recu);
+            paiement.LierRecu(recu.Id, maintenant);
+
+            idsCrees.Add(paiement.Id);
+        }
+
+        var tousEcheanciers = await echeanciers.ObtenirTousAsync(etablissementId, ct);
+        var echeanciersEleve = tousEcheanciers.Where(e => e.EleveId == requete.EleveId).ToList();
+        var totalDu = echeanciersEleve.Sum(e => e.MontantTotal - e.MontantReduction);
+        var totalPaye = echeanciersEleve.Sum(e => e.MontantPaye);
+        var soldeRestant = Math.Max(0m, totalDu - totalPaye);
+        var statut = totalDu == 0m || totalPaye == 0m
+            ? StatutPaiementEleve.AJour
+            : totalPaye >= totalDu ? StatutPaiementEleve.Solde : StatutPaiementEleve.Partiel;
+
+        var syntheses = new LocalSyntheseFinanciereEleveRepository(contexte);
+        var synthesesExistantes = await syntheses.ObtenirTousAsync(etablissementId, ct);
+        var syntheseExistante = synthesesExistantes.FirstOrDefault(s => s.EleveId == requete.EleveId);
+        if (syntheseExistante is null)
+            syntheses.Ajouter(new SyntheseFinanciereEleve(etablissementId, requete.EleveId, totalDu, totalPaye, soldeRestant, statut));
+        else
+            syntheseExistante.Recalculer(totalDu, totalPaye, soldeRestant, statut, maintenant);
+
+        await contexte.SaveChangesAsync(ct);
+
+        return idsCrees;
+    }
 }

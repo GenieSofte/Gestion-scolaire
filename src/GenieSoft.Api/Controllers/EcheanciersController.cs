@@ -1,6 +1,7 @@
 using GenieSoft.Api.Authorization;
 using GenieSoft.Application.Common.Interfaces;
 using GenieSoft.Application.Echeanciers.Commands.CreerEcheancier;
+using GenieSoft.Application.Echeanciers.Commands.CreerEcheanciers;
 using GenieSoft.Application.Echeanciers.Commands.ModifierEcheancier;
 using GenieSoft.Application.Echeanciers.Queries.ObtenirEcheanciers;
 using MediatR;
@@ -64,6 +65,24 @@ public sealed class EcheanciersController : ControllerBase
         await _mediateur.Send(commande, ct);
         return NoContent();
     }
+
+    /// <summary>Assigne un même type de frais sur plusieurs périodes en une seule opération
+    /// transactionnelle (Point 13.1 de l'audit) — remplace la répétition manuelle de
+    /// <see cref="Creer"/> une fois par période. Requiert la même permission que la création
+    /// simple ("echeancier.creer" — même opération, juste groupée).</summary>
+    /// <param name="requete">Le type de frais, le montant, et la liste des périodes (chacune avec sa propre échéance).</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    [HttpPost("lot")]
+    [RequierPermission("echeancier.creer")]
+    public async Task<ActionResult<IReadOnlyList<Guid>>> CreerEnLot(CreerEcheanciersRequeteApi requete, CancellationToken ct)
+    {
+        var commande = new CreerEcheanciersCommand(
+            _utilisateurCourant.EtablissementId!.Value, requete.EleveId, requete.TypeFraisId, requete.MontantTotal,
+            requete.Periodes.Select(p => new EcheancePeriodeItem(p.PeriodeFraisId, p.Echeance)).ToList(),
+            requete.MontantReduction, requete.MotifReduction);
+        var ids = await _mediateur.Send(commande, ct);
+        return Ok(ids);
+    }
 }
 
 /// <summary>Corps de la requête pour créer un échéancier.</summary>
@@ -85,3 +104,19 @@ public sealed record CreerEcheancierRequeteApi(
 /// <param name="MotifReduction">Motif de la réduction — obligatoire si MontantReduction est positif.</param>
 public sealed record ModifierEcheancierRequeteApi(
     decimal MontantTotal, DateTime? Echeance, decimal MontantReduction = 0m, string? MotifReduction = null);
+
+/// <summary>Une période sélectionnée pour l'assignation en lot, avec sa propre échéance.</summary>
+/// <param name="PeriodeFraisId">Identifiant de la période de frais.</param>
+/// <param name="Echeance">Date d'échéance propre à cette période (optionnelle).</param>
+public sealed record PeriodeEcheanceRequeteApi(Guid PeriodeFraisId, DateTime? Echeance);
+
+/// <summary>Corps de la requête pour assigner un type de frais sur plusieurs périodes en une fois.</summary>
+/// <param name="EleveId">Identifiant de l'élève concerné.</param>
+/// <param name="TypeFraisId">Identifiant du type de frais.</param>
+/// <param name="MontantTotal">Montant total, identique pour chaque période.</param>
+/// <param name="Periodes">Les périodes sélectionnées, chacune avec sa propre échéance.</param>
+/// <param name="MontantReduction">Montant de la réduction accordée, 0 par défaut.</param>
+/// <param name="MotifReduction">Motif de la réduction — obligatoire si MontantReduction est positif.</param>
+public sealed record CreerEcheanciersRequeteApi(
+    Guid EleveId, Guid TypeFraisId, decimal MontantTotal, IReadOnlyList<PeriodeEcheanceRequeteApi> Periodes,
+    decimal MontantReduction = 0m, string? MotifReduction = null);

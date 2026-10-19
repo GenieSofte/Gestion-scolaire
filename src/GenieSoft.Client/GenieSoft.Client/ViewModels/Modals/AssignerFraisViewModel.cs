@@ -13,6 +13,24 @@ using GenieSoft.Domain.Exceptions;
 
 namespace GenieSoft.Client.ViewModels.Modals;
 
+/// <summary>Une période proposée dans la case à cocher "Périodes à assigner" (Point 13.1
+/// de l'audit, assignation multi-périodes) — distincte de <see cref="AssignerFraisViewModel.PeriodeSelectionnee"/>,
+/// qui reste réservée à la gestion du catalogue (ajout/archivage), jamais à l'assignation
+/// elle-même. Chaque période cochée porte sa propre échéance, éditable indépendamment des
+/// autres (voir la maquette du Point 13.1).</summary>
+public sealed partial class PeriodeChoixLigne : ObservableObject
+{
+    public PeriodeFraisApiDto Periode { get; }
+
+    [ObservableProperty]
+    public partial bool EstCochee { get; set; }
+
+    [ObservableProperty]
+    public partial DateTimeOffset? Echeance { get; set; }
+
+    public PeriodeChoixLigne(PeriodeFraisApiDto periode) => Periode = periode;
+}
+
 /// <summary>
 /// Modale "Assigner des frais" (2026-09-20) — crée un échéancier réel
 /// (POST /api/echeanciers) pour un élève, avec création à la volée du type
@@ -40,6 +58,19 @@ namespace GenieSoft.Client.ViewModels.Modals;
 ///   {'>'} 9 999 999 999,99) en mode hors-ligne faisait planter l'application
 ///   plutôt que d'afficher un message (même défaut que celui déjà corrigé
 ///   sur Matières début octobre).
+///
+/// Point 13.1 de l'audit (2026-10-19, assignation multi-périodes) : jusqu'ici,
+/// assigner un même type de frais sur 3 périodes exigeait de répéter cette
+/// modale 3 fois. <see cref="PeriodesChoix"/> (cases à cocher, une par
+/// période du catalogue, chacune avec sa propre échéance éditable) remplace
+/// la sélection unique comme source de l'assignation — <see cref="PeriodeSelectionnee"/>/
+/// <see cref="PeriodesDisponibles"/> restent, mais réservées à la gestion du
+/// catalogue (ajout/archivage d'une période), jamais à l'assignation
+/// elle-même. Un seul montant, partagé par toutes les périodes cochées (voir
+/// la maquette de l'audit) — <see cref="AssignerAsync"/> appelle
+/// <see cref="IEcheancierRepository.CreerEcheanciersAsync"/> (transactionnel,
+/// tout ou rien) plutôt que de répéter <see cref="IEcheancierRepository.CreerEcheancierAsync"/>
+/// une fois par période.
 /// </summary>
 public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
 {
@@ -149,6 +180,38 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     [ObservableProperty]
     public partial bool DemandeConfirmationArchiverPeriode { get; set; }
 
+    /// <summary>Point 13.1 de l'audit — une ligne à cocher par période du catalogue
+    /// (<see cref="PeriodesDisponibles"/>), reconstruite après tout ajout/archivage pour
+    /// rester synchronisée avec le catalogue. Les cases déjà cochées sont préservées lors
+    /// d'une reconstruction (ajout d'une période pendant la saisie, par exemple) ; une
+    /// période archivée retire simplement sa ligne.</summary>
+    public ObservableCollection<PeriodeChoixLigne> PeriodesChoix { get; } = [];
+
+    private void RegenererPeriodesChoix()
+    {
+        var dejaCochees = PeriodesChoix.Where(p => p.EstCochee).Select(p => p.Periode.Id).ToHashSet();
+        PeriodesChoix.Clear();
+        foreach (var periode in PeriodesDisponibles)
+        {
+            var ligne = new PeriodeChoixLigne(periode) { EstCochee = dejaCochees.Contains(periode.Id) };
+            ligne.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(PeriodeChoixLigne.EstCochee)) return;
+                if (ligne.EstCochee && ligne.Echeance is null)
+                {
+                    // Pas raisonnable par défaut (+1 mois par rang de période cochée, voir la
+                    // maquette de l'audit) — toujours modifiable ensuite, jamais bloquant.
+                    var rang = PeriodesChoix.Count(p => p.EstCochee);
+                    ligne.Echeance = DateTimeOffset.Now.AddMonths(rang);
+                }
+                _ = SuggererMontantAsync();
+            };
+            PeriodesChoix.Add(ligne);
+        }
+    }
+
+    private PeriodeFraisApiDto? PremierePeriodeCochee => PeriodesChoix.FirstOrDefault(p => p.EstCochee)?.Periode;
+
     [ObservableProperty]
     public partial decimal? Montant { get; set; }
 
@@ -201,19 +264,19 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
 
     partial void OnTypeSelectionneChanged(TypeFraisApiDto? value) => _ = SuggererMontantAsync();
 
-    partial void OnPeriodeSelectionneeChanged(PeriodeFraisApiDto? value) => _ = SuggererMontantAsync();
-
-    /// <summary>Résout automatiquement le montant suggéré pour le type/la période
-    /// sélectionnés et la classe actuelle de l'élève (RAPPORT.md §74) — priorité à
-    /// la grille du niveau de cette classe, repli sur la grille générique du
-    /// secteur × type d'enseignement. N'écrase jamais une saisie manuelle
-    /// (<see cref="_montantModifieManuel"/>), et reste purement une commodité :
+    /// <summary>Résout automatiquement le montant suggéré pour le type sélectionné et la
+    /// PREMIÈRE période cochée (Point 13.1 de l'audit — un seul montant partagé par toutes
+    /// les périodes assignées, voir la maquette) et la classe actuelle de l'élève
+    /// (RAPPORT.md §74) — priorité à la grille du niveau de cette classe, repli sur la
+    /// grille générique du secteur × type d'enseignement. N'écrase jamais une saisie
+    /// manuelle (<see cref="_montantModifieManuel"/>), et reste purement une commodité :
     /// si la résolution échoue ou ne trouve rien, la saisie manuelle reste
     /// pleinement possible — jamais bloquant, même esprit que
     /// UtilisateursNouveauViewModel.ChargerRolesAsync.</summary>
     private async Task SuggererMontantAsync()
     {
-        if (EleveSelectionne is null || TypeSelectionne is null || PeriodeSelectionnee is null)
+        var periode = PremierePeriodeCochee;
+        if (EleveSelectionne is null || TypeSelectionne is null || periode is null)
         {
             _montantReferenceGrille = null;
             MettreAJourAvertissementDepassementGrille();
@@ -238,7 +301,7 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
             // de _montantReferenceGrille — AvertissementMontantSuperieurGrille doit rester
             // exact si l'élève/le type/la période changent après coup.
             var suggestion = await _serviceGrillesTarifaires.ResoudreMontantSuggereAsync(
-                TypeSelectionne.Id, PeriodeSelectionnee.Id, inscription.ClasseId, CancellationToken.None);
+                TypeSelectionne.Id, periode.Id, inscription.ClasseId, CancellationToken.None);
             _montantReferenceGrille = suggestion;
 
             if (suggestion is not null && !_montantModifieManuel)
@@ -286,9 +349,6 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     public partial string? ErreurReduction { get; set; }
 
     [ObservableProperty]
-    public partial DateTimeOffset? Echeance { get; set; }
-
-    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AssignerCommand))]
     public partial bool EstEnCours { get; set; }
 
@@ -314,6 +374,7 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
         PeriodesDisponibles = new ObservableCollection<PeriodeFraisApiDto>(periodesFrais.Where(p => !p.EstArchive));
         TypeSelectionne = TypesDisponibles.FirstOrDefault();
         PeriodeSelectionnee = PeriodesDisponibles.FirstOrDefault();
+        RegenererPeriodesChoix();
     }
 
     [RelayCommand]
@@ -435,6 +496,7 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
             var nouvelle = new PeriodeFraisApiDto(id, code, libelle, Systeme: false, EtablissementId: null);
             PeriodesDisponibles.Add(nouvelle);
             PeriodeSelectionnee = nouvelle;
+            RegenererPeriodesChoix();
             NouvellePeriodeLibelle = string.Empty;
             MessageConfirmationPeriode = $"Période « {libelle} » ajoutée.";
         }
@@ -476,6 +538,7 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
             await _servicePeriodesFrais.ArchiverPeriodeFraisAsync(periode.Id, CancellationToken.None);
             PeriodesDisponibles.Remove(periode);
             PeriodeSelectionnee = PeriodesDisponibles.FirstOrDefault();
+            RegenererPeriodesChoix();
             MessageConfirmationPeriode = $"Période « {periode.Libelle} » archivée.";
         }
         catch (AppelApiEchoueException ex)
@@ -501,9 +564,11 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
     [RelayCommand(CanExecute = nameof(PeutAssigner))]
     private async Task AssignerAsync()
     {
+        var periodesChoisies = PeriodesChoix.Where(p => p.EstCochee).ToList();
+
         ErreurEleve = EleveSelectionne is null ? "Sélectionnez un élève." : null;
         ErreurType = TypeSelectionne is null ? "Sélectionnez ou ajoutez un type de frais." : null;
-        ErreurPeriode = PeriodeSelectionnee is null ? "Sélectionnez ou ajoutez une période." : null;
+        ErreurPeriode = periodesChoisies.Count == 0 ? "Cochez au moins une période." : null;
         ErreurMontant = Montant is null or <= 0 ? "Le montant doit être strictement positif."
             : Montant > 9_999_999_999.99m ? "Le montant total ne peut pas dépasser 9 999 999 999,99."
             : null;
@@ -522,9 +587,12 @@ public sealed partial class AssignerFraisViewModel : ModalViewModelBase<bool>
         MessageErreur = null;
         try
         {
-            await _serviceEcheanciers.CreerEcheancierAsync(
-                new CreerEcheancierApiRequest(
-                    EleveSelectionne!.Id, TypeSelectionne!.Id, PeriodeSelectionnee!.Id, Montant!.Value, Echeance?.DateTime,
+            // Point 13.1 de l'audit — un seul appel transactionnel (tout ou rien) pour
+            // toutes les périodes cochées, plutôt qu'un par période.
+            await _serviceEcheanciers.CreerEcheanciersAsync(
+                new CreerEcheanciersApiRequest(
+                    EleveSelectionne!.Id, TypeSelectionne!.Id, Montant!.Value,
+                    periodesChoisies.Select(p => new PeriodeEcheanceApiRequest(p.Periode.Id, p.Echeance?.DateTime)).ToList(),
                     AppliquerReduction ? MontantReduction!.Value : 0m, AppliquerReduction ? MotifReduction.Trim() : null),
                 CancellationToken.None);
 

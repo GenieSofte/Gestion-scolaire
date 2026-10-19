@@ -84,7 +84,7 @@
            dans ModifierClasseView.axaml — Classes="form-grid" mesurait la
            largeur FIXE de cette modale, l'écrasant en permanence à 1
            colonne au lieu de 2. -->
-      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
+      <Grid ColumnDefinitions="1*,1*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space4}" RowSpacing="{DynamicResource Space4}">
         <Grid.Margin>
           <Binding RelativeSource="{RelativeSource Self}" Converter="{StaticResource RessourceEnMargeBasse}" ConverterParameter="Space4" />
         </Grid.Margin>
@@ -185,8 +185,29 @@
           <NumericUpDown Value="{Binding Montant}" Minimum="0" Maximum="9999999999.99" Increment="1000" FormatString="0" HorizontalAlignment="Stretch" />
         </controls:Field>
 
-        <controls:Field Grid.Column="1" Grid.Row="1" Label="Échéance (optionnelle)">
-          <DatePicker SelectedDate="{Binding Echeance}" HorizontalAlignment="Stretch" />
+        <!-- Point 13.1 de l'audit (assignation multi-périodes, 2026-10-19) : remplace
+             l'ancien sélecteur de période unique — une case à cocher par période du
+             catalogue, chacune avec sa propre échéance éditable, un seul montant partagé
+             (champ ci-dessus) pour toutes les périodes cochées, voir la maquette de
+             l'audit. PeriodeSelectionnee/PeriodesDisponibles (ci-dessus, colonne "Période")
+             restent réservés à la gestion du catalogue (ajout/archivage), jamais à
+             l'assignation elle-même. -->
+        <controls:Field Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="2" Label="Périodes à assigner" Error="{Binding ErreurPeriode}" IsRequired="True">
+          <ItemsControl ItemsSource="{Binding PeriodesChoix}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="{DynamicResource Space2}" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:PeriodeChoixLigne">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+                  <CheckBox Grid.Column="0" IsChecked="{Binding EstCochee}" Content="{Binding Periode.Libelle}" />
+                  <DatePicker Grid.Column="2" SelectedDate="{Binding Echeance}" IsVisible="{Binding EstCochee}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </controls:Field>
       </Grid>
 
