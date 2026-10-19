@@ -33,6 +33,9 @@ public static class LibellesAudit
             ["definition_numero_agrement"] = ("Numéro d'agrément défini", VarianteBadgeAudit.Info),
             ["soumission"] = ("Soumission", VarianteBadgeAudit.Info),
             ["validation"] = ("Validation", VarianteBadgeAudit.Success),
+            ["transmission"] = ("Transmission", VarianteBadgeAudit.Info),
+            ["convocation"] = ("Convocation", VarianteBadgeAudit.Info),
+            ["enregistrement_resultat"] = ("Résultat enregistré", VarianteBadgeAudit.Success),
         };
 
     private static readonly IReadOnlyDictionary<string, string> Modules =
@@ -48,6 +51,8 @@ public static class LibellesAudit
             ["eleve"] = "Élèves",
             ["enseignant"] = "Enseignants",
             ["notes"] = "Notes",
+            ["emploi_du_temps"] = "Emploi du temps",
+            ["examen"] = "Examens",
         };
 
     private static readonly IReadOnlyDictionary<string, string> Entites =
@@ -74,6 +79,9 @@ public static class LibellesAudit
             ["Eleve"] = "Élève",
             ["Enseignant"] = "Enseignant",
             ["Evaluation"] = "Évaluation",
+            ["CreneauEdt"] = "Créneau d'emploi du temps",
+            ["SessionExamen"] = "Session d'examen",
+            ["CandidatExamen"] = "Candidat à un examen",
         };
 
     private static readonly IReadOnlyDictionary<string, string> Cles =
