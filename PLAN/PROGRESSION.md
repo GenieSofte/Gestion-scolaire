@@ -263,9 +263,31 @@ L'hôte de modale (`MainView.axaml`) n'imposait aucune contrainte de hauteur —
 
 **Commit** : `3069720`.
 
-## Autres points de l'audit (Points 2, 4, 5.1, 7.1/7.2/7.4, 8.1/8.3-8.5, 9.2, 12-14)
+## Point 12.1/12.2/12.3 — Examens : retour en arrière, ajout de classe, détection des inscriptions — ✅ Terminé (2026-10-19)
 
-⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, 7.3 correctif minimal traité ; reste 7.1 partiel, 7.2, 7.3 correctif de fond, 7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 (traité) → Point 5 (5.3 et 5.2 traités ; reste 5.1 bloqué sur Q5) → Point 9 (9.1 traité ; 9.2 confirmation d'un choix de conception déjà correct, aucun correctif requis) → Point 6 (traité) → Point 12 (reste 12.1-12.3, hors l'historique déjà traité) → Point 13 → Point 2 → Point 14.
+12.4 (Historique) avait déjà été traité avec le mécanisme transverse (voir plus haut). Restaient 3 chantiers indépendants mais apparentés (tous trois ajoutent ou retirent des `CandidatExamen`/étapes de `SessionExamen`) :
+
+**12.1 (retour en arrière)** : le cycle de vie de `SessionExamen` était strictement à sens unique (`Exporter`/`MarquerConvoques`/`MarquerResultatsRecus`, chacune refusant d'être appelée hors ordre), sans aucune méthode inverse. Ajout de `SessionExamen.AnnulerTransmission`/`AnnulerConvocation` (symétriques strictes, ne touchent jamais `CandidatExamen` — les résultats déjà saisis, s'il y en a, restent intacts) et des commandes Application correspondantes.
+
+**12.2 (ajout de classe après création)** : `CreerSessionExamenCommand.ClasseIds` était l'unique point d'entrée pour fixer les classes concernées, figé à la création. Nouvelle commande `AjouterClasseSessionExamen`, utilisable seulement tant que la session est à l'étape `ListeConstituee`, qui réplique exactement le filtre « élève actif inscrit dans la classe » de `CreerSessionExamenHandler`.
+
+**12.3 (détection automatique des inscriptions)** : `CandidatExamen` est un instantané figé, jamais recalculé. Nouvelle requête `DetecterNouveauxCandidats` (élèves inscrits après coup dans une classe déjà représentée dans la session, pas encore candidats — toujours vide une fois transmise, règle appliquée côté serveur) et commande `AjouterCandidatsDetectes`, qui re-détecte au moment de l'application plutôt que de faire confiance à un instantané potentiellement périmé transmis par le client.
+
+**Décision transverse sur les permissions** : aucune nouvelle permission seedée. Chaque nouvelle commande réutilise la permission de l'action qu'elle prolonge ou annule (`AnnulerTransmission`→`session_examen.transmettre`, `AnnulerConvocation`→`session_examen.convoquer`, `AjouterClasse`/`AjouterCandidatsDetectes`→`session_examen.creer`) — évite entièrement la migration Infrastructure+Client.Data (seed+grant) et laisse `PousserChangementsHandler` déjà correct pour la revalidation serveur au push générique (ses commentaires ont été mis à jour pour rester exacts, les dictionnaires eux-mêmes n'ont pas changé).
+
+**Fait (Client)** : `ISessionExamenRepository`/`ServiceSessionsExamen`/`ServiceSessionsExamenLocal` gagnent les 5 nouvelles opérations (la détection est en lecture seule, aucune permission). `SessionExamenPanneauViewModel` gagne `PeutAnnulerTransmission`/`PeutAnnulerConvocation`/`PeutAjouterClasse`/`ClassesDisponiblesPourAjout`/`NombreCandidatsDetectes`/`PeutAjouterCandidatsDetectes` et les 4 commandes correspondantes ; `ChargerAsync` sonde désormais la détection à chaque rechargement. `ExamensView.axaml` gagne les boutons « Annuler la transmission »/« Annuler la convocation » (visibles uniquement à l'étape que leur action directe vient de produire), un sélecteur « Ajouter une classe » et une bannière de détection.
+
+**Tests** : Domaine (+6, dont les 2 refus hors-ordre), Application (+30 : 2 handlers de retour en arrière, le handler d'ajout de classe, la requête de détection, le handler d'application — chacun avec le test positif ET négatif de journal d'audit, convention établie au Point 12.4), Client (+6 comportementaux sur `ExamensViewModelTests`, +4 de permission sur `ServiceSessionsExamenLocalDroitsTests`). `GenieSoft.Domain.Tests` 925/925, `GenieSoft.Application.Tests` 545/545, `GenieSoft.Api.Tests` 88/88, `GenieSoft.Client.Tests` 2140/2141 (1 ignoré, pré-existant) — aucune régression.
+
+**Écart découvert en testant, sans rapport avec ce point** : `GenieSoft.Client.Tests.Services.ServicesFraisTests` a échoué de façon flottante lors d'une exécution complète (2 tests), puis massivement en exécution isolée (20 tests) — cause identifiée : ces tests (comme beaucoup d'autres `*Local*Tests.cs`) appellent `GenieSoftLocalDbContext.OuvrirBaseParDefaut()`, qui ouvre un fichier SQLite réel et partagé (`bin/Debug/net10.0/geniesoft-local.db`, artefact de build, jamais suivi par git) plutôt qu'une base isolée par test — les exécutions répétées de `dotnet test` au cours de cette session avaient fini par accumuler 30 `TypeFrais` (le plafond métier). Résolu en supprimant ce fichier (régénéré automatiquement, vide, par la migration au prochain accès) ; aucun changement de code, rien à faire côté Points 12.1-12.3.
+
+**Commit** : `d1a7c5f`.
+
+**Écarts par rapport à l'audit** : aucun.
+
+## Autres points de l'audit (Points 2, 4, 5.1, 7.1/7.2/7.4, 8.1/8.3-8.5, 9.2, 13-14)
+
+⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 (10.1 traité, 10.2 déjà conforme selon l'audit, 7.3 correctif minimal traité ; reste 7.1 partiel, 7.2, 7.3 correctif de fond, 7.4) → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 (traité) → Point 5 (5.3 et 5.2 traités ; reste 5.1 bloqué sur Q5) → Point 9 (9.1 traité ; 9.2 confirmation d'un choix de conception déjà correct, aucun correctif requis) → Point 6 (traité) → Point 12 (traité intégralement, 12.1-12.4) → Point 13 → Point 2 → Point 14.
 
 ## Blocages en attente de réponse utilisateur
 

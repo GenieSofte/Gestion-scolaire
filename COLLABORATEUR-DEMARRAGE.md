@@ -173,6 +173,15 @@ trafic — un seul changement ciblé : enveloppe le `ContentControl` de
 changé). **Terminé le 2026-10-19** (commit `3069720`) — aucune modale
 individuelle touchée, le correctif est entièrement à l'hôte.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-19, même autorisation) :** Points
+12.1/12.2/12.3 (Examens : retour en arrière, ajout de classe après création,
+détection automatique des inscriptions). Touche
+`ViewModels/Examens/SessionExamenPanneauViewModel.cs` et
+`Views/Examens/ExamensView.axaml`. **Terminé le 2026-10-19**
+(commit `d1a7c5f`) — aucune nouvelle permission seedée (chaque nouvelle
+commande réutilise la permission de l'action qu'elle prolonge/annule),
+donc aucune migration.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -588,6 +597,19 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`d1a7c5f`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
+  Points 12.1/12.2/12.3 ci-dessus) — Points 12.1/12.2/12.3 (Examens, le 12.4 — historique —
+  était déjà traité) : `SessionExamen.AnnulerTransmission`/`AnnulerConvocation` (retour en
+  arrière, ne touchent jamais les candidats), nouvelle commande `AjouterClasseSessionExamen`
+  (utilisable avant transmission), nouvelle requête/commande de détection automatique des
+  inscriptions. Aucune nouvelle permission ni migration : chaque nouvelle commande réutilise
+  la permission de l'action qu'elle prolonge/annule. Suites `Domain` (925/925), `Application`
+  (545/545), `Api` (88/88), `Client.Tests` (2140/2141, 1 ignoré sans rapport) vertes. Au
+  passage : `geniesoft-local.db` (fichier SQLite partagé par les tests `*Local*Tests.cs`,
+  artefact de build jamais suivi par git) avait accumulé 30 `TypeFrais` au fil des exécutions
+  répétées de la suite pendant cette session, faisant échouer `ServicesFraisTests` — supprimé
+  (se régénère vide au prochain accès), sans rapport avec ces 3 points.
 
 - **2026-10-19** (`3069720`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
   Point 6 ci-dessus) — Point 6 : correctif posé à l'hôte du ModalHost (`MainView.axaml`)
