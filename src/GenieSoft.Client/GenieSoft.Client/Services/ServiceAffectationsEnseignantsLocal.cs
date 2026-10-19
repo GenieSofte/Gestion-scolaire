@@ -25,6 +25,8 @@ public sealed class ServiceAffectationsEnseignantsLocal : IAffectationEnseignant
 
     public async Task<Guid> CreerAffectationEnseignantAsync(CreerAffectationEnseignantApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.AffectationEnseignantCreer, GardeDroits.MessageRefus("créer une affectation d'enseignant"));
+
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
         var repository = new LocalAffectationEnseignantRepository(contexte);
         var affectation = new AffectationEnseignant(
