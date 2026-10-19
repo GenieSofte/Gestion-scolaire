@@ -14,4 +14,11 @@ public interface IClasseRepository
     Task<IReadOnlyList<ClasseApiDto>> ObtenirClassesAsync(CancellationToken ct);
     Task<Guid> CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct);
     Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct);
+
+    /// <summary>Archive (supprime logiquement) une classe (Point 7.5 de l'audit, mécanisme
+    /// transverse Archiver/Réactiver).</summary>
+    Task ArchiverClasseAsync(Guid classeId, CancellationToken ct);
+
+    /// <summary>Annule l'archivage d'une classe.</summary>
+    Task ReactiverClasseAsync(Guid classeId, CancellationToken ct);
 }

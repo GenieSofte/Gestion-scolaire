@@ -54,4 +54,34 @@ public sealed class ServiceClassesLocal : IClasseRepository
         classe.Modifier(requete.Nom, (Cycle)requete.Cycle, requete.Capacite, requete.Salle, DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);
     }
+
+    /// <summary>Archive (supprime logiquement) une classe (Point 7.5 de l'audit, mécanisme
+    /// transverse Archiver/Réactiver — jusqu'ici Classe n'avait aucune commande Archiver/Réactiver).</summary>
+    public async Task ArchiverClasseAsync(Guid classeId, CancellationToken ct)
+    {
+        GardeDroits.Exiger(CodesPermission.ClasseArchiver, GardeDroits.MessageRefus("archiver une classe"));
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalClasseRepository(contexte);
+        var classe = await repository.ObtenirParIdAsync(classeId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Classe introuvable.");
+
+        classe.MarquerSupprime(SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Annule l'archivage d'une classe. Même permission que l'archivage (voir
+    /// CodesPermission.ClasseArchiver) : aucun rôle ne détient de permission séparée pour réactiver.</summary>
+    public async Task ReactiverClasseAsync(Guid classeId, CancellationToken ct)
+    {
+        GardeDroits.Exiger(CodesPermission.ClasseArchiver, GardeDroits.MessageRefus("réactiver une classe"));
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalClasseRepository(contexte);
+        var classe = await repository.ObtenirParIdAsync(classeId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Classe introuvable.");
+
+        classe.Restaurer(DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
+    }
 }

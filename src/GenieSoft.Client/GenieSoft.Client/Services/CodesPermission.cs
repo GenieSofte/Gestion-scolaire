@@ -107,11 +107,12 @@ public static class CodesPermission
     public const string ModePaiementCreer = "mode_paiement.creer";
     public const string ModePaiementArchiver = "mode_paiement.archiver";
 
-    // Classes : mêmes codes que les [RequierPermission] de ClassesController. Pas d'archiver :
-    // aucune commande Archiver/Réactiver n'existe pour Classe à ce jour (Point 7.5 de l'audit,
-    // hors périmètre de ce lot — nécessite d'abord une commande Application/Api dédiée).
+    // Classes : mêmes codes que les [RequierPermission] de ClassesController. ClasseArchiver
+    // (ajoutée le 2026-10-19, Point 7.5 de l'audit) sert aux DEUX actions Archiver ET Réactiver —
+    // aucune permission "classe.reactiver" séparée (même convention que ReactiverEtablissement).
     public const string ClasseCreer = "classe.creer";
     public const string ClasseModifier = "classe.modifier";
+    public const string ClasseArchiver = "classe.archiver";
 
     // Matières : mêmes codes que les [RequierPermission] de MatieresController.
     public const string MatiereCreer = "matiere.creer";
