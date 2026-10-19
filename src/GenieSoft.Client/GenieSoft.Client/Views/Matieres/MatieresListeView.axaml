@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:GenieSoft.Client.Controls"
+             xmlns:conv="using:GenieSoft.Client.Converters"
              xmlns:vm="using:GenieSoft.Client.ViewModels.Matieres"
              x:Class="GenieSoft.Client.Views.Matieres.MatieresListeView"
              x:DataType="vm:MatieresListeViewModel">
@@ -88,7 +89,7 @@
              Nom/Code, voir MatieresListeViewModel.AppliquerFiltreEtTri) —
              contrairement à Enseignants/Élèves, aucun endpoint n'est requis
              ici, le filtre porte sur des données déjà chargées. -->
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource Space3}">
           <Grid.Margin>
             <Binding RelativeSource="{RelativeSource Self}"
                      Converter="{StaticResource RessourceEnMargeBasse}"
@@ -114,7 +115,20 @@
             </controls:Icon>
           </Grid>
 
-          <TextBlock Grid.Column="2" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
+          <!-- Segmented control de statut (Point 10.1 de l'audit, 2026-10-19) :
+               Matière n'avait jusqu'ici aucune notion d'archivage visible côté
+               client (une matière archivée disparaissait purement et
+               simplement) — même patron qu'ElevesListeView/ClassesListeView. -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="1" VerticalAlignment="Center">
+            <RadioButton GroupName="FiltreStatutMatiere" Classes="segment" Content="Toutes"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutMatiere.Tous}}" />
+            <RadioButton GroupName="FiltreStatutMatiere" Classes="segment" Content="Actives"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutMatiere.Actives}}" />
+            <RadioButton GroupName="FiltreStatutMatiere" Classes="segment" Content="Archivées"
+                         IsChecked="{Binding FiltreStatut, Converter={x:Static conv:EnumEgalConverter.Instance}, ConverterParameter={x:Static vm:FiltreStatutMatiere.Archivees}}" />
+          </StackPanel>
+
+          <TextBlock Grid.Column="3" Classes="small" Text="{Binding TexteToolbar}" VerticalAlignment="Center" />
         </Grid>
 
         <!-- Confirmation après "Modifier"/"Archiver" (2026-10-05, §53) —
@@ -264,7 +278,12 @@
                             <TextBlock Text="{Binding Initiales}" />
                           </Border>
                           <StackPanel MinWidth="0" VerticalAlignment="Center" Spacing="0">
-                            <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
+                            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                              <TextBlock Classes="truncate" Text="{Binding Nom}" FontWeight="{DynamicResource WeightMedium}" />
+                              <!-- Badge Archivée (Point 10.1 de l'audit, 2026-10-19) : visible
+                                   seulement si archivée, même patron que ClasseCarte. -->
+                              <controls:Badge Classes="danger" Content="{Binding StatutLibelle}" IsVisible="{Binding EstArchivee}" />
+                            </StackPanel>
                             <TextBlock Classes="truncate xs" Text="{Binding CodeAffiche}" IsVisible="{Binding CodeAffiche, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                           </StackPanel>
                         </StackPanel>
@@ -324,10 +343,22 @@
                                 <Border Classes="dropdown-sep" />
                                 <Button Classes="dropdown-item danger"
                                         Command="{Binding ((vm:MatieresListeViewModel)DataContext).ArchiverCommand, ElementName=ListeMatieres}"
-                                        CommandParameter="{Binding}">
+                                        CommandParameter="{Binding}"
+                                        IsVisible="{Binding EstActive}">
                                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                                     <controls:Icon Data="{DynamicResource IconTrash}" />
                                     <TextBlock Text="Archiver" />
+                                  </StackPanel>
+                                </Button>
+                                <!-- Réactiver (Point 10.1 de l'audit, 2026-10-19) : visible
+                                     seulement sur une matière déjà archivée. -->
+                                <Button Classes="dropdown-item"
+                                        Command="{Binding ((vm:MatieresListeViewModel)DataContext).ReactiverCommand, ElementName=ListeMatieres}"
+                                        CommandParameter="{Binding}"
+                                        IsVisible="{Binding EstArchivee}">
+                                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                                    <controls:Icon Data="{DynamicResource IconCheck}" />
+                                    <TextBlock Text="Réactiver" />
                                   </StackPanel>
                                 </Button>
                               </StackPanel>

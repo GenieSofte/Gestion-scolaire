@@ -248,8 +248,11 @@ public sealed partial class CreneauEdtViewModel : ModalViewModelBase<bool>
             foreach (var classe in tacheClasses.Result.OrderBy(c => c.Nom))
                 ClassesDisponibles.Add(new SujetEdtOption(classe.Id, classe.Nom));
 
+            // !EstSupprime (Point 10.1 de l'audit, 2026-10-19) : une matière archivée ne doit
+            // plus être proposable pour un NOUVEAU créneau (même garde déjà posée côté serveur,
+            // CreerCreneauHandler/ModifierCreneauHandler).
             MatieresDisponibles.Clear();
-            foreach (var matiere in tacheMatieres.Result.OrderBy(m => m.Nom))
+            foreach (var matiere in tacheMatieres.Result.Where(m => !m.EstSupprime).OrderBy(m => m.Nom))
                 MatieresDisponibles.Add(new SujetEdtOption(matiere.Id, matiere.Nom));
 
             EnseignantsDisponibles.Clear();

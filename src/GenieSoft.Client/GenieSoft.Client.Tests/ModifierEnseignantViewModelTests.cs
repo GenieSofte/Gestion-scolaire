@@ -50,6 +50,7 @@ public class ModifierEnseignantViewModelTests
         public Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
+        public Task ReactiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private static readonly Guid IdStatut = Guid.NewGuid();
@@ -221,6 +222,7 @@ public class ModifierEnseignantViewModelTests
         public Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
         public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
+        public Task ReactiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     /// <summary>Défaut découvert à l'audit du §107 : si la liste des matières n'avait pas pu être lue (ou pas encore), l'enregistrement envoyait une liste VIDE et effaçait TOUTES les matières

@@ -60,6 +60,8 @@
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space3}" VerticalAlignment="Center">
               <TextBlock Classes="page-title" Text="{Binding NomAffiche}" VerticalAlignment="Center" />
               <controls:Badge Classes="info" Content="{Binding CoefficientBadgeAffiche}" VerticalAlignment="Center" />
+              <!-- Statut Actif/Archivée (Point 10.1 de l'audit, 2026-10-19). -->
+              <controls:Badge Classes="danger" Content="Archivée" IsVisible="{Binding EstArchivee}" VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock Classes="small" Text="{Binding SousTitreAffiche}" />
           </StackPanel>
@@ -71,10 +73,18 @@
                 <TextBlock Text="Modifier" />
               </StackPanel>
             </Button>
-            <Button Classes="ghost" Command="{Binding ArchiverCommand}" Foreground="{DynamicResource DangerBrush}">
+            <Button Classes="ghost" Command="{Binding ArchiverCommand}" Foreground="{DynamicResource DangerBrush}" IsVisible="{Binding EstActive}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
                 <controls:Icon Data="{DynamicResource IconTrash}" Size="{DynamicResource IconSm}" />
                 <TextBlock Text="Archiver" />
+              </StackPanel>
+            </Button>
+            <!-- Réactiver (Point 10.1 de l'audit, 2026-10-19) : visible seulement sur
+                 une matière déjà archivée. -->
+            <Button Classes="secondary" Command="{Binding ReactiverCommand}" IsVisible="{Binding EstArchivee}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space2}">
+                <controls:Icon Data="{DynamicResource IconCheck}" Size="{DynamicResource IconSm}" />
+                <TextBlock Text="Réactiver" />
               </StackPanel>
             </Button>
           </StackPanel>

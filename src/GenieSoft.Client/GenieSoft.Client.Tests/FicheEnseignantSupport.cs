@@ -119,6 +119,7 @@ internal sealed class FausseMatiereRepositoryFiche(params MatiereApiDto[] matier
     public Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     public Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct) => throw new NotSupportedException();
     public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
+    public Task ReactiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
 }
 
 internal sealed class FausseClasseRepositoryFiche(params ClasseApiDto[] classes) : IClasseRepository

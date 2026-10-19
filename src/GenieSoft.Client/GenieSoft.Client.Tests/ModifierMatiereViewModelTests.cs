@@ -39,6 +39,7 @@ public class ModifierMatiereViewModelTests
         }
 
         public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
+        public Task ReactiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private static MatiereLigne Matiere(string nom = "Mathématiques", string? code = "MATH") =>

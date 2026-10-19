@@ -19,7 +19,7 @@ public sealed class ServiceMatieresLocal : IMatiereRepository
         var repository = new LocalMatiereRepository(contexte);
         var matieres = await repository.ObtenirToutesAsync(ConfigurationClient.Actuelle.EtablissementId, ct);
 
-        return matieres.Select(m => new MatiereApiDto(m.Id, m.Nom, m.Code)).ToList();
+        return matieres.Select(m => new MatiereApiDto(m.Id, m.Nom, m.Code, m.EstSupprime)).ToList();
     }
 
     public async Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct)
@@ -59,6 +59,22 @@ public sealed class ServiceMatieresLocal : IMatiereRepository
             ?? throw new DomainException("Matière introuvable.");
 
         matiere.MarquerSupprime(SessionUtilisateur.UtilisateurId, DateTime.UtcNow);
+        await contexte.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Annule l'archivage d'une matière (Point 10.1 de l'audit, mécanisme transverse
+    /// Archiver/Réactiver) — même permission que l'archivage (CodesPermission.MatiereArchiver) :
+    /// aucun rôle ne détient de permission "reactiver" séparée.</summary>
+    public async Task ReactiverMatiereAsync(Guid matiereId, CancellationToken ct)
+    {
+        GardeDroits.Exiger(CodesPermission.MatiereArchiver, GardeDroits.MessageRefus("réactiver une matière"));
+
+        await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
+        var repository = new LocalMatiereRepository(contexte);
+        var matiere = await repository.ObtenirParIdAsync(matiereId, ConfigurationClient.Actuelle.EtablissementId, ct)
+            ?? throw new DomainException("Matière introuvable.");
+
+        matiere.Restaurer(DateTime.UtcNow);
         await contexte.SaveChangesAsync(ct);
     }
 }

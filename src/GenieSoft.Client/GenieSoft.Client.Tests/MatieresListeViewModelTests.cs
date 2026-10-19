@@ -47,6 +47,8 @@ public class MatieresListeViewModelTests
 
         public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct)
             => Task.CompletedTask;
+        public Task ReactiverMatiereAsync(Guid matiereId, CancellationToken ct)
+            => Task.CompletedTask;
     }
 
     private sealed class FakeCoefficientMatiereRepository : ICoefficientMatiereRepository

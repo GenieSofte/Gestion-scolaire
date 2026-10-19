@@ -56,6 +56,7 @@ public class PortailEleveViewModelTests
         public Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
         public Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
         public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotImplementedException();
+        public Task ReactiverMatiereAsync(Guid matiereId, CancellationToken ct) => throw new NotImplementedException();
     }
 
     private sealed class FaussesPresences(IReadOnlyList<PresenceApiDto> valeurs) : IPresenceRepository

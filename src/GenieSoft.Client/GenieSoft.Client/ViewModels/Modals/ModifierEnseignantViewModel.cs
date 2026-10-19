@@ -210,7 +210,11 @@ public sealed partial class ModifierEnseignantViewModel : ModalViewModelBase<boo
         {
             var matieres = await _serviceMatieres.ObtenirMatieresAsync(CancellationToken.None);
             MatieresDisponibles.Clear();
-            foreach (var matiere in matieres)
+            // !EstSupprime (Point 10.1 de l'audit, 2026-10-19) : même raisonnement
+            // qu'EnseignantsNouveauViewModel — une matière archivée disparaît de la case à
+            // cocher (même si cet enseignant l'enseignait déjà), cohérent avec le reste de
+            // l'application où un élément archivé disparaît des listes de sélection.
+            foreach (var matiere in matieres.Where(m => !m.EstSupprime))
                 MatieresDisponibles.Add(new MatiereOption(matiere.Id, matiere.Nom) { EstCoche = _enseignant.MatiereIds.Contains(matiere.Id) });
             _matieresChargees = true;
         }

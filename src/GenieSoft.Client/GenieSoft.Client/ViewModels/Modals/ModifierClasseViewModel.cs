@@ -152,7 +152,11 @@ public sealed partial class ModifierClasseViewModel : ModalViewModelBase<bool>
         _serviceAffectations = serviceAffectations;
 
         EnseignantsDisponibles = enseignantsDisponibles.Where(e => e.Actif).ToList();
-        MatieresDisponibles = matieresDisponibles;
+        // .Where(!EstSupprime) : depuis le Point 10.1 de l'audit (2026-10-19), une matière
+        // archivée reste dans la liste transmise par ClassesListeViewModel/ClassesFicheViewModel
+        // (nécessaire pour résoudre les noms des titulaires déjà affectés) — mais ne doit pas
+        // être proposable comme NOUVEAU choix de titulaire ici, même patron que EnseignantsDisponibles.
+        MatieresDisponibles = matieresDisponibles.Where(m => !m.EstSupprime).ToList();
 
         Nom = classe.Nom;
         CycleIndex = (int)classe.Cycle;

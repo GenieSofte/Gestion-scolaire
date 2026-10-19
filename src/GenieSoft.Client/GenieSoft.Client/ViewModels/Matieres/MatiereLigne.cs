@@ -68,12 +68,21 @@ public partial class MatiereLigne : ObservableObject
 
     public int NombreClasses { get; }
 
+    /// <summary>Point 10.1 de l'audit (2026-10-19, mécanisme transverse Archiver/Réactiver) —
+    /// jusqu'ici une matière archivée disparaissait purement et simplement (EfMatiereRepository
+    /// filtrait "!EstSupprime"), sans aucun moyen de la retrouver pour la réactiver.</summary>
+    public bool EstSupprime { get; }
+
+    public bool EstActive => !EstSupprime;
+    public bool EstArchivee => EstSupprime;
+    public string StatutLibelle => EstSupprime ? "Archivée" : "Active";
+
     [ObservableProperty]
     public partial bool EstSelectionne { get; set; }
 
     public MatiereLigne(
         Guid id, string nom, string? code, string cyclesAffiche, string coefficientAffiche,
-        int nombreEnseignants, int nombreClasses)
+        int nombreEnseignants, int nombreClasses, bool estSupprime = false)
     {
         Id = id;
         Nom = nom;
@@ -85,5 +94,6 @@ public partial class MatiereLigne : ObservableObject
         CoefficientAffiche = coefficientAffiche;
         NombreEnseignants = nombreEnseignants;
         NombreClasses = nombreClasses;
+        EstSupprime = estSupprime;
     }
 }

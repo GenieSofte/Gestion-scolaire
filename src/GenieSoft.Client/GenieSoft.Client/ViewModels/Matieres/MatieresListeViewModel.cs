@@ -15,6 +15,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace GenieSoft.Client.ViewModels.Matieres;
 
+/// <summary>Point 10.1 de l'audit (2026-10-19) — même patron que FiltreStatutClasse.</summary>
+public enum FiltreStatutMatiere { Tous, Actives, Archivees }
+
 /// <summary>
 /// Alimente MatieresListeView avec les matières réelles de l'établissement du
 /// poste (GET /api/matieres). Retravaillée le 2026-09-20 (recommandation
@@ -86,6 +89,16 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
         AppliquerFiltreEtTri();
     }
 
+    /// <summary>Point 10.1 de l'audit (2026-10-19) — même patron que ClassesListeViewModel.FiltreStatut.</summary>
+    [ObservableProperty]
+    public partial FiltreStatutMatiere FiltreStatut { get; set; } = FiltreStatutMatiere.Tous;
+
+    partial void OnFiltreStatutChanged(FiltreStatutMatiere value)
+    {
+        PageActuelle = 1;
+        AppliquerFiltreEtTri();
+    }
+
     /// <summary>Taille de page de <see cref="LignesAffichees"/> (2026-10-05,
     /// §53) : la liste complète est déjà chargée en mémoire (offline-first),
     /// paginer n'est qu'une découpe locale — même constante qu'
@@ -128,9 +141,16 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
 
     private void AppliquerFiltreEtTri()
     {
+        IEnumerable<MatiereLigne> parStatut = FiltreStatut switch
+        {
+            FiltreStatutMatiere.Actives => Lignes.Where(l => l.EstActive),
+            FiltreStatutMatiere.Archivees => Lignes.Where(l => l.EstArchivee),
+            _ => Lignes,
+        };
+
         IEnumerable<MatiereLigne> visibles = string.IsNullOrWhiteSpace(TermeRecherche)
-            ? Lignes
-            : Lignes.Where(l =>
+            ? parStatut
+            : parStatut.Where(l =>
                 l.Nom.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase) ||
                 (l.Code?.Contains(TermeRecherche, StringComparison.OrdinalIgnoreCase) ?? false));
 
@@ -306,7 +326,8 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
                     CalculsMatiere.CalculerCyclesAffiche(coefficientsMatiere, cycleParNiveau),
                     CalculsMatiere.CalculerCoefficientAffiche(coefficientsMatiere),
                     affectationsMatiere.Select(a => a.EnseignantId).Distinct().Count(),
-                    affectationsMatiere.Select(a => a.ClasseId).Distinct().Count());
+                    affectationsMatiere.Select(a => a.ClasseId).Distinct().Count(),
+                    matiere.EstSupprime);
 
                 ligne.PropertyChanged += (_, e) =>
                 {
@@ -405,6 +426,25 @@ public partial class MatieresListeViewModel : ViewModelBase, IDemandeNavigation
             var nom = ligne.Nom;
             await ChargerMatieresAsync();
             MessageConfirmation = $"La matière {nom} a été archivée.";
+        }
+    }
+
+    /// <summary>"Réactiver" (menu "…" de chaque ligne, visible seulement sur une matière
+    /// archivée) : même permission que l'archivage (Point 10.1 de l'audit).</summary>
+    [RelayCommand]
+    private async Task ReactiverAsync(MatiereLigne ligne)
+    {
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Réactiver cette matière ?",
+            $"{ligne.Nom} redeviendra visible dans la liste des matières actives.",
+            ct => _serviceMatieres.ReactiverMatiereAsync(ligne.Id, ct),
+            texteConfirmer: "Réactiver");
+
+        if (confirme)
+        {
+            var nom = ligne.Nom;
+            await ChargerMatieresAsync();
+            MessageConfirmation = $"La matière {nom} est de nouveau active.";
         }
     }
 }

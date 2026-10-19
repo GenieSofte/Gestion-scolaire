@@ -255,7 +255,9 @@ public partial class EnseignantsNouveauViewModel : ViewModelBase, IDemandeNaviga
         {
             var matieres = await _serviceMatieres.ObtenirMatieresAsync(CancellationToken.None);
             MatieresDisponibles.Clear();
-            foreach (var matiere in matieres) MatieresDisponibles.Add(new MatiereOption(matiere.Id, matiere.Nom));
+            // !EstSupprime (Point 10.1 de l'audit, 2026-10-19) : une matière archivée ne doit
+            // plus être proposable pour une NOUVELLE affectation enseignant.
+            foreach (var matiere in matieres.Where(m => !m.EstSupprime)) MatieresDisponibles.Add(new MatiereOption(matiere.Id, matiere.Nom));
         }
         catch (AppelApiEchoueException)
         {

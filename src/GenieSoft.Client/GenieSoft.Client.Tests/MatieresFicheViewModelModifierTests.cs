@@ -32,6 +32,8 @@ public class MatieresFicheViewModelModifierTests
             => Task.CompletedTask;
         public Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct)
             => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ReactiverMatiereAsync(Guid matiereId, CancellationToken ct)
+            => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
     private sealed class FakeCoefficientMatiereRepository : ICoefficientMatiereRepository

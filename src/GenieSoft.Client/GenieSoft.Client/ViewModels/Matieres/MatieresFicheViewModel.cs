@@ -148,6 +148,16 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
     [ObservableProperty]
     public partial string? MessageConfirmation { get; set; }
 
+    /// <summary>Point 10.1 de l'audit (2026-10-19, mécanisme transverse Archiver/Réactiver) —
+    /// jusqu'ici aucune réactivation n'existait pour Matière (voir ReactiverAsync ci-dessous).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EstActive))]
+    [NotifyPropertyChangedFor(nameof(EstArchivee))]
+    public partial bool EstSupprime { get; set; }
+
+    public bool EstActive => !EstSupprime;
+    public bool EstArchivee => EstSupprime;
+
     /// <summary>Copie brute des coefficients déjà configurés pour cette
     /// matière (toutes années/niveaux confondus), posée par
     /// <see cref="ChargerAsync"/> — utilisée pour détecter un doublon
@@ -239,6 +249,7 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
         CodeAffiche = _matiere?.CodeAffiche ?? "Code MATH";
         Initiales = _matiere?.Initiales ?? "MA";
         TeinteIndex = _matiere is not null ? GenieSoft.Client.Utilitaires.TeinteAvatar.IndexPourNom(_matiere.Nom) : 0;
+        EstSupprime = _matiere?.EstSupprime ?? false;
 
         FilAriane =
         [
@@ -468,11 +479,12 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
         }
     }
 
-    /// <summary>"Archiver la matière" : DELETE /api/matieres/{id}, avec
-    /// confirmation. Contrairement à Enseignant.Desactiver (réversible via
-    /// "Réactiver"), l'archivage est une suppression logique — la matière
-    /// disparaît des listes, donc on revient à la liste après confirmation
-    /// plutôt que de rester sur une fiche qui n'existe plus.</summary>
+    /// <summary>"Archiver la matière" : DELETE /api/matieres/{id}, avec confirmation.
+    /// Depuis le Point 10.1 de l'audit (2026-10-19), ce n'est plus une suppression
+    /// définitive — "Réactiver" existe désormais (voir ReactiverAsync) — mais on revient
+    /// quand même à la liste après confirmation : cette fiche ne recharge jamais ses
+    /// propres données depuis l'Api, rester ici afficherait une fiche figée sur un état
+    /// qui n'est plus celui d'une matière active.</summary>
     [RelayCommand]
     private async Task ArchiverAsync()
     {
@@ -480,7 +492,7 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
 
         var confirme = await ServiceModal.Instance.ConfirmerAsync(
             "Archiver cette matière ?",
-            $"{NomAffiche} sera archivée et ne sera plus visible dans la liste des matières.",
+            $"{NomAffiche} sera archivée et ne sera plus visible dans la liste des matières actives.",
             ct => _serviceMatieres.ArchiverMatiereAsync(_matiere.Id, ct),
             texteConfirmer: "Archiver",
             destructif: true);
@@ -488,6 +500,28 @@ public sealed partial class MatieresFicheViewModel : ViewModelBase, IDemandeNavi
         if (confirme)
         {
             NavigationDemandee?.Invoke(this, "matieres");
+        }
+    }
+
+    /// <summary>"Réactiver" (visible seulement sur une matière archivée) : même
+    /// permission que l'archivage. Contrairement à Archiver, reste sur la fiche et
+    /// bascule EstSupprime en place — rien d'autre n'a changé pour justifier un retour
+    /// à la liste.</summary>
+    [RelayCommand]
+    private async Task ReactiverAsync()
+    {
+        if (_matiere is null) return;
+
+        var confirme = await ServiceModal.Instance.ConfirmerAsync(
+            "Réactiver cette matière ?",
+            $"{NomAffiche} redeviendra visible dans la liste des matières actives.",
+            ct => _serviceMatieres.ReactiverMatiereAsync(_matiere.Id, ct),
+            texteConfirmer: "Réactiver");
+
+        if (confirme)
+        {
+            EstSupprime = false;
+            MessageConfirmation = $"{NomAffiche} est de nouveau active.";
         }
     }
 }

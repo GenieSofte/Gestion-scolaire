@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace GenieSoft.Client.Services;
 
 /// <summary>Une matière telle que renvoyée par GET /api/matieres (voir backend/README.md, section Matières).</summary>
-public sealed record MatiereApiDto(Guid Id, string Nom, string? Code);
+public sealed record MatiereApiDto(Guid Id, string Nom, string? Code, bool EstSupprime = false);
 
 /// <summary>Corps de la requête POST /api/matieres (voir backend/README.md, section Matières).</summary>
 public sealed record CreerMatiereApiRequest(string Nom, string? Code);
@@ -72,6 +72,19 @@ public sealed class ServiceMatieres : ServiceApiBase, IMatiereRepository
     public async Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct)
     {
         using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Delete, $"api/matieres/{matiereId}");
+        using var reponse = await Http.SendAsync(httpRequete, ct);
+
+        if (!reponse.IsSuccessStatusCode)
+            throw new AppelApiEchoueException(await LireMessageErreurAsync(reponse, ct));
+    }
+
+    /// <summary>Annule l'archivage d'une matière.</summary>
+    /// <param name="matiereId">Identifiant de la matière à réactiver.</param>
+    /// <param name="ct">Jeton d'annulation.</param>
+    /// <exception cref="AppelApiEchoueException">L'Api a refusé ou échoué la requête.</exception>
+    public async Task ReactiverMatiereAsync(Guid matiereId, CancellationToken ct)
+    {
+        using var httpRequete = CreerRequeteAuthentifiee(HttpMethod.Post, $"api/matieres/{matiereId}/reactiver");
         using var reponse = await Http.SendAsync(httpRequete, ct);
 
         if (!reponse.IsSuccessStatusCode)

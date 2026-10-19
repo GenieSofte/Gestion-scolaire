@@ -15,4 +15,5 @@ public interface IMatiereRepository
     Task<Guid> CreerMatiereAsync(CreerMatiereApiRequest requete, CancellationToken ct);
     Task ModifierMatiereAsync(Guid matiereId, ModifierMatiereApiRequest requete, CancellationToken ct);
     Task ArchiverMatiereAsync(Guid matiereId, CancellationToken ct);
+    Task ReactiverMatiereAsync(Guid matiereId, CancellationToken ct);
 }

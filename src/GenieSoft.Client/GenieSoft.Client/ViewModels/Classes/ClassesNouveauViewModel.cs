@@ -281,8 +281,10 @@ public partial class ClassesNouveauViewModel : ViewModelBase, IDemandeNavigation
             EnseignantsDisponibles.Clear();
             foreach (var enseignant in tacheEnseignants.Result.Where(e => e.Actif)) EnseignantsDisponibles.Add(enseignant);
 
+            // !EstSupprime (Point 10.1 de l'audit, 2026-10-19) : une matière archivée ne doit
+            // plus être proposable comme titulaire d'une NOUVELLE classe.
             MatieresDisponibles.Clear();
-            foreach (var matiere in tacheMatieres.Result) MatieresDisponibles.Add(matiere);
+            foreach (var matiere in tacheMatieres.Result.Where(m => !m.EstSupprime)) MatieresDisponibles.Add(matiere);
         }
         catch (AppelApiEchoueException ex)
         {
