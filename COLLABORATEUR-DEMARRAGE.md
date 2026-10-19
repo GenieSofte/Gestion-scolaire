@@ -150,6 +150,14 @@ l'utilisateur). Touche `ViewModels/Eleves/{EleveLigne,ElevesListeViewModel}.cs`
 et `Views/Eleves/ElevesListeView.axaml`. **Terminé le 2026-10-19**
 (commit `6dc7180`) — suppression de code uniquement, aucune migration.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-19, même autorisation) :** Point 5.2
+(import CSV « énormément d'erreurs partout »). Touche
+`ViewModels/Modals/ImporterElevesViewModel.cs` uniquement. **Terminé le
+2026-10-19** (commit `3257f86`) — Client uniquement, aucun changement
+Application/Api/migration ; tolère désormais le séparateur (';'/','/
+tabulation), l'encodage (BOM UTF-8/UTF-16, repli Windows-1252), l'absence
+d'en-tête, plusieurs formats de date et d'abréviations de sexe.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -565,6 +573,15 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`3257f86`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
+  Point 5.2 ci-dessus) — Point 5.2 : import CSV tolérant au séparateur (';'/','/tabulation,
+  auto-détecté), à l'encodage (BOM UTF-8/UTF-16, repli Windows-1252), à l'absence d'en-tête
+  (détectée plutôt que systématiquement sautée), à plusieurs formats de date (ISO, JJ/MM/AAAA,
+  JJ-MM-AAAA, repli MM/JJ/AAAA) et à des abréviations de sexe (M/F/H/Homme/Femme/Garçon/Fille).
+  Corrige le constat réel "énormément d'erreurs partout" sur des fichiers Excel non conformes
+  au modèle exact. Client uniquement. Suite `Client.Tests` verte (2124/2125, 1 ignoré sans
+  rapport).
 
 - **2026-10-19** (`6dc7180`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
   Point 5.3 ci-dessus) — Point 5.3 : retrait du bandeau "N élève(s) archivé(s) récemment"
