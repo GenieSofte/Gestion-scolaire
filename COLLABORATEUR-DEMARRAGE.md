@@ -515,6 +515,13 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-19** (`fadfa45`, branche `integration/fusion-2026-09-22`) — Point 3.1.A (zone
+  Services/*.cs — UtilisateursNouveauViewModel) : le panneau de succès après création d'un
+  compte affiche maintenant l'identifiant de connexion réel (`IdentifiantCree`, nouveau), pas
+  seulement le nom complet (`NomUtilisateurCree` renommé `NomCompletCree`). Cause racine
+  prouvée au Point 3.1 : un admin transmettait le nom complet comme identifiant, provoquant
+  "identifiants incorrects". Suite verte (2085/2086, 1 ignoré sans rapport).
+
 - **2026-10-19** (`d73eecb`, branche `integration/fusion-2026-09-22`) — Point 3.2, lot 6
   (zone Application, pas Services/*.cs) — **Point 3.2 de l'audit entièrement traité.**
   `PousserChangementsHandler` revalide désormais une permission métier précise pour les

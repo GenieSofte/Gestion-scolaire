@@ -103,6 +103,18 @@ Travail découpé en lots par domaine (patron mécanique mais volumineux — ~17
 
 ---
 
+## Point 3.1 — Bug de connexion après création d'utilisateur
+
+### 3.1 (A) — Afficher l'identifiant de connexion au panneau de succès — ✅ Terminé (2026-10-19)
+
+**Fait** : `UtilisateursNouveauViewModel.NomUtilisateurCree` renommé `NomCompletCree` (il n'a jamais porté l'identifiant, malgré son nom) ; nouvelle propriété `IdentifiantCree` + bouton "Copier" dédié dans le panneau de succès. Message du panneau explicite : "Communiquez CES DEUX informations".
+
+**Tests** : `GenieSoft.Client.Tests` 2085/2086 (1 ignoré) — 1 nouveau test (identifiant réellement saisi, pas recalculé depuis le nom), 2 tests existants adaptés au renommage.
+
+**Commit** : `fadfa45`.
+
+**Reste à faire (3.1.B)** : garantir la disponibilité hors-ligne immédiate d'un compte tout juste créé (ou documenter qu'une synchro est nécessaire avant la 1ʳᵉ connexion hors-ligne) — bloqué sur la réponse à la question factuelle Q3 (en ligne/hors-ligne au moment du bug signalé, identifiant exact saisi) pour confirmer que ce mécanisme est bien en cause.
+
 ## Autres points de l'audit (Points 1, 2, 4-14, mécanismes transverses)
 
 ⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (en cours) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 → mécanismes transverses Archiver/Réactiver et Historique → Point 1 → Points 10/7 → Point 8 → Point 11 → Point 5 → Point 9 → Point 6 → Point 12 → Point 13 → Point 2 → Point 14.
