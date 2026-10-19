@@ -109,6 +109,15 @@ traité par des commits antérieurs à cette UI. Cette dernière étape touche
 `80570ea`), rien à coordonner si tu n'as pas déjà une branche ouverte sur ces
 4 fichiers précis.
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-19, même autorisation, même chantier
+sécurité) :** mécanisme transverse Historique/traçabilité (Points 8.2 et 12.4
+de l'audit) — brancher `IJournalAuditRepository` sur les handlers Application
+de l'emploi du temps et des examens, et `JournalAuditDecisions` sur
+`src/GenieSoft.Client/GenieSoft.Client/Services/ServiceCreneauxEdtLocal.cs`
+(ta zone habituelle). **Terminé le 2026-10-19** (commits `3b53c5b`, `cf59b82`)
+— un seul fichier Services touché (`ServiceCreneauxEdtLocal.cs`), aucun autre
+service local.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -524,6 +533,26 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`2744fa3`, branche `integration/fusion-2026-09-22`) — correctif
+  immédiat : `PresentationSecuriteTests` avait détecté que `LibellesAudit` (vue Journal
+  d'audit) ne connaissait pas encore les 3 nouveaux codes d'action du commit précédent
+  — ajoutés, avec au passage les libellés des 2 nouveaux modules et 3 nouvelles entités.
+  Suite `Client.Tests` complète repassée au vert après ce correctif (2098/2099, 1 ignoré).
+
+- **2026-10-19** (`cf59b82`, branche `integration/fusion-2026-09-22`) — mécanisme
+  transverse Historique, Point 12.4 (zone Application uniquement) : les 4 handlers du
+  module Examens (`CreerSessionExamen`, `ExporterListeCandidats`, `MarquerCandidatsConvoques`,
+  `EnregistrerResultatCandidat`) écrivent désormais dans `IJournalAuditRepository`. Nouveaux
+  `ModulesAudit.Examen`, `ActionsAudit.{Transmission,Convocation,EnregistrementResultat}`.
+  Suite `Application` verte (498/498).
+
+- **2026-10-19** (`3b53c5b`, branche `integration/fusion-2026-09-22`, EXCEPTION PONCTUELLE
+  ci-dessus) — mécanisme transverse Historique, Point 8.2 : `CreerCreneauHandler`/
+  `ModifierCreneauHandler`/`ArchiverCreneauHandler` (Application) et `ServiceCreneauxEdtLocal`
+  (zone Services/*.cs) écrivent désormais dans le journal d'audit — `CreneauEdt.Modifier`
+  réaffectait les champs sans laisser de trace des anciennes valeurs. Nouveau
+  `ModulesAudit.EmploiDuTemps`. Suites `Application` (498/498) et `Api` (88/88) vertes.
 
 - **2026-10-19** (`80570ea`, branche `integration/fusion-2026-09-22`) — Point 7.5, UI
   (zone ViewModels/Classes + Views/Classes, EXCEPTION PONCTUELLE ci-dessus) : le menu "…"

@@ -134,9 +134,23 @@ Travail découpé en lots par domaine (patron mécanique mais volumineux — ~17
 
 **Écarts** : aucun.
 
-## Autres points de l'audit (Points 1, 2, 4-6, 8-14, mécanisme transverse Historique)
+## Mécanisme transverse Historique/traçabilité (Points 8.2, 12.4) — ✅ Terminé (2026-10-19)
 
-⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique → Point 1 → Points 10/7 → Point 8 → Point 11 → Point 5 → Point 9 → Point 6 → Point 12 → Point 13 → Point 2 → Point 14.
+`JournalAudit` existait et fonctionnait pour Finances/Utilisateurs/Dépenses, mais n'était branché ni sur l'emploi du temps ni sur les examens — deux modules explicitement demandés dans le cahier des charges comme devant conserver un historique.
+
+**Point 8.2 (Emploi du temps)** : ni `CreerCreneauHandler`, ni `ModifierCreneauHandler`, ni `ServiceCreneauxEdtLocal` n'écrivaient dans le journal — `CreneauEdt.Modifier` réaffecte directement les champs, les anciennes valeurs étaient donc perdues sans trace. `ArchiverCreneauCommand` avait déjà `UtilisateurId` ; `CreerCreneauCommand`/`ModifierCreneauCommand` en gagnent un (optionnel, transmis par `CreneauxEdtController` depuis `ICurrentUserService`). Nouveau `ModulesAudit.EmploiDuTemps`. Client : `JournalAuditDecisions.Ajouter` sur les 3 méthodes mutantes (même patron que `ServiceNiveauxClassesLocal`).
+
+**Point 12.4 (Examens)** : aucun des 4 handlers (`CreerSessionExamen`, `ExporterListeCandidats`, `MarquerCandidatsConvoques`, `EnregistrerResultatCandidat`) n'écrivait dans le journal — seuls les horodatages génériques existaient, écrasés à chaque transition. Les 4 commandes gagnent un `UtilisateurId` optionnel. Nouveaux `ModulesAudit.Examen`, `ActionsAudit.{Transmission,Convocation,EnregistrementResultat}`. Application uniquement (pas de service client local pour ce module, confirmé par l'audit).
+
+**Tests** : 2 nouveaux tests par handler (persistance avec utilisateur / silence sans utilisateur) + 3 tests d'intégration SQLite réelle pour `ServiceCreneauxEdtLocal` (`ServiceCreneauxEdtLocalAuditTests.cs`). `GenieSoft.Application.Tests` 498/498, `GenieSoft.Api.Tests` 88/88 — aucune régression. Suite complète `GenieSoft.Client.Tests` : première exécution 1 échec inattendu (`PresentationSecuriteTests.Toutes_les_actions_du_catalogue_du_domaine_ont_un_libelle`, catalogue `LibellesAudit` incomplet pour les 3 nouveaux codes action) — corrigé (commit `2744fa3`, ajoute aussi les libellés des 2 nouveaux modules et des 3 nouvelles entités par balayage du même fichier), puis vert.
+
+**Commits** : `3b53c5b` (Point 8.2), `cf59b82` (Point 12.4), `2744fa3` (correctif libellés).
+
+**Écarts** : aucun.
+
+## Autres points de l'audit (Points 1, 2, 4-6, 8-14)
+
+⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 → Points 10/7 → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 → Point 5 → Point 9 → Point 6 → Point 12 (reste 12.1-12.3, hors l'historique déjà traité) → Point 13 → Point 2 → Point 14.
 
 ## Blocages en attente de réponse utilisateur
 
