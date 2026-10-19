@@ -189,7 +189,14 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
             PermissionConfiguration.IdDepenseAnnuler,
             PermissionConfiguration.IdDocumentGenereSupprimer,
             PermissionConfiguration.IdRoleConsulter,
-            PermissionConfiguration.IdEcheancierModifier
+            PermissionConfiguration.IdEcheancierModifier,
+            // Ajoutée le 2026-10-19 (Point 3.2 de l'audit) : "creneau_edt.archiver" était posée par
+            // [RequierPermission] sur CreneauxEdtController depuis le début mais n'avait JAMAIS été
+            // seedée ni accordée à aucun rôle — personne, pas même l'Administrateur, ne pouvait
+            // archiver un créneau. Ajoutée EN DERNIER (jamais insérée au milieu : l'index de chaque
+            // élément de ce tableau dérive le Guid de sa ligne role_permission ci-dessous — un insert
+            // au milieu décalerait tous les index suivants et régénérerait leurs Guids).
+            PermissionConfiguration.IdCreneauEdtArchiver
         };
 
         builder.HasData(permissionIds.Select((permissionId, index) => new

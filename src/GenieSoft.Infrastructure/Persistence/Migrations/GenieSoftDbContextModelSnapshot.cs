@@ -4913,6 +4913,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = new Guid("00000000-0000-0000-0003-000000000164"),
+                            Action = "archiver",
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            Module = "creneau_edt"
+                        },
+                        new
+                        {
                             Id = new Guid("00000000-0000-0000-0003-000000000112"),
                             Action = "consulter",
                             DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -7205,6 +7214,15 @@ namespace GenieSoft.Infrastructure.Persistence.Migrations
                             EstSupprime = false,
                             HorodatagesChamps = "{}",
                             PermissionId = new Guid("00000000-0000-0000-0003-000000000163"),
+                            RoleId = new Guid("00000000-0000-0000-0002-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0004-000000000164"),
+                            DateCreation = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            EstSupprime = false,
+                            HorodatagesChamps = "{}",
+                            PermissionId = new Guid("00000000-0000-0000-0003-000000000164"),
                             RoleId = new Guid("00000000-0000-0000-0002-000000000001")
                         },
                         new

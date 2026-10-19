@@ -117,6 +117,7 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     public static readonly Guid IdCreneauEdtConsulter = Guid.Parse("00000000-0000-0000-0003-000000000109");
     public static readonly Guid IdCreneauEdtCreer = Guid.Parse("00000000-0000-0000-0003-000000000110");
     public static readonly Guid IdCreneauEdtModifier = Guid.Parse("00000000-0000-0000-0003-000000000111");
+    public static readonly Guid IdCreneauEdtArchiver = Guid.Parse("00000000-0000-0000-0003-000000000164");
     public static readonly Guid IdDocumentGenereConsulter = Guid.Parse("00000000-0000-0000-0003-000000000112");
     public static readonly Guid IdDocumentGenereCreer = Guid.Parse("00000000-0000-0000-0003-000000000113");
     public static readonly Guid IdSynchronisationPousser = Guid.Parse("00000000-0000-0000-0003-000000000114");
@@ -298,6 +299,7 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
             Seed(IdCreneauEdtConsulter, "creneau_edt", "consulter"),
             Seed(IdCreneauEdtCreer, "creneau_edt", "creer"),
             Seed(IdCreneauEdtModifier, "creneau_edt", "modifier"),
+            Seed(IdCreneauEdtArchiver, "creneau_edt", "archiver"),
             Seed(IdDocumentGenereConsulter, "document_genere", "consulter"),
             Seed(IdDocumentGenereCreer, "document_genere", "creer"),
             Seed(IdSynchronisationPousser, "synchronisation", "pousser"),
