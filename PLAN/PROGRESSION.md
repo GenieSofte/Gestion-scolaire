@@ -148,9 +148,21 @@ Travail découpé en lots par domaine (patron mécanique mais volumineux — ~17
 
 **Écarts** : aucun.
 
-## Autres points de l'audit (Points 1, 2, 4-6, 8-14)
+## Point 1 — Paramètres : les deux types de période — ✅ Terminé (2026-10-19)
 
-⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 → Points 10/7 → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 → Point 5 → Point 9 → Point 6 → Point 12 (reste 12.1-12.3, hors l'historique déjà traité) → Point 13 → Point 2 → Point 14.
+Collision de vocabulaire (pas un bug) : `PeriodeNotation` (Académique, intervalle daté, sert aux notes/bulletins) et `PeriodeFrais` (Frais, simple étiquette de catalogue sans date) sont deux concepts sans rapport qui ne partagent que le mot « période ». Verdict de l'audit : garder deux entités séparées (correct techniquement), lever l'ambiguïté par le vocabulaire affiché uniquement.
+
+**Fait** : `AnneesScolairesViewModel.TitrePeriodes` : "Périodes de notation" → "Périodes pédagogiques". `ParametresFraisView`/`PeriodesFraisView` : onglet et titre de carte "Périodes" → "Rythmes de paiement", sous-titre reformulé (rappelle que la date limite se fixe à l'assignation, pas ici). Aucun changement de modèle de données, aucune migration — uniquement des libellés `Client`. `CommandParameter="periodes"` (clé technique) inchangé.
+
+**Tests** : 3 tests existants mis à jour avec les nouveaux libellés (`AnneesScolairesViewModelTests`, `ParametresAcademiqueVuesTests`, `ParametresFraisVuesTests`). `GenieSoft.Client.Tests` 2098/2099 (1 ignoré, pré-existant) — aucune régression.
+
+**Commit** : `9411c18`.
+
+**Écarts** : aucun.
+
+## Autres points de l'audit (Points 2, 4-6, 8-14)
+
+⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique (traité) → Point 1 (traité) → Points 10/7 → Point 8 (reste 8.1/8.3-8.5, hors l'historique déjà traité) → Point 11 → Point 5 → Point 9 → Point 6 → Point 12 (reste 12.1-12.3, hors l'historique déjà traité) → Point 13 → Point 2 → Point 14.
 
 ## Blocages en attente de réponse utilisateur
 

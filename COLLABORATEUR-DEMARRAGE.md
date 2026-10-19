@@ -534,6 +534,12 @@ Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
 
+- **2026-10-19** (`9411c18`, branche `integration/fusion-2026-09-22`) — Point 1 (zone
+  ViewModels/Views Parametres) : renommage d'affichage pour lever la collision de
+  vocabulaire entre les deux "périodes" (Académique "Périodes pédagogiques", Frais
+  "Rythmes de paiement") — aucun changement de modèle de données. Suite `Client.Tests`
+  verte (2098/2099, 1 ignoré sans rapport).
+
 - **2026-10-19** (`2744fa3`, branche `integration/fusion-2026-09-22`) — correctif
   immédiat : `PresentationSecuriteTests` avait détecté que `LibellesAudit` (vue Journal
   d'audit) ne connaissait pas encore les 3 nouveaux codes d'action du commit précédent
