@@ -49,6 +49,8 @@ public sealed class ServiceSessionsExamenLocal : ISessionExamenRepository
 
     public async Task<Guid> CreerSessionExamenAsync(CreerSessionExamenApiRequest requete, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.SessionExamenCreer, GardeDroits.MessageRefus("créer une session d'examen"));
+
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
@@ -106,6 +108,8 @@ public sealed class ServiceSessionsExamenLocal : ISessionExamenRepository
 
     public async Task ExporterListeCandidatsAsync(Guid sessionId, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.SessionExamenTransmettre, GardeDroits.MessageRefus("transmettre une liste de candidats"));
+
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
@@ -120,6 +124,8 @@ public sealed class ServiceSessionsExamenLocal : ISessionExamenRepository
 
     public async Task MarquerCandidatsConvoquesAsync(Guid sessionId, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.SessionExamenConvoquer, GardeDroits.MessageRefus("convoquer des candidats"));
+
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
@@ -134,6 +140,8 @@ public sealed class ServiceSessionsExamenLocal : ISessionExamenRepository
 
     public async Task EnregistrerResultatCandidatAsync(Guid sessionId, Guid candidatId, ResultatExamenApi resultat, CancellationToken ct)
     {
+        GardeDroits.Exiger(CodesPermission.CandidatExamenEnregistrerResultat, GardeDroits.MessageRefus("enregistrer le résultat d'un candidat"));
+
         var etablissementId = ConfigurationClient.Actuelle.EtablissementId;
 
         await using var contexte = GenieSoftLocalDbContext.OuvrirBaseParDefaut();
