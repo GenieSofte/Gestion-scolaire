@@ -115,9 +115,28 @@ Travail découpé en lots par domaine (patron mécanique mais volumineux — ~17
 
 **Reste à faire (3.1.B)** : garantir la disponibilité hors-ligne immédiate d'un compte tout juste créé (ou documenter qu'une synchro est nécessaire avant la 1ʳᵉ connexion hors-ligne) — bloqué sur la réponse à la question factuelle Q3 (en ligne/hors-ligne au moment du bug signalé, identifiant exact saisi) pour confirmer que ce mécanisme est bien en cause.
 
-## Autres points de l'audit (Points 1, 2, 4-14, mécanismes transverses)
+## Point 7.5 — Mécanisme transverse Archiver/Réactiver pour Classe — ✅ Terminé (2026-10-19)
 
-⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (en cours) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 → mécanismes transverses Archiver/Réactiver et Historique → Point 1 → Points 10/7 → Point 8 → Point 11 → Point 5 → Point 9 → Point 6 → Point 12 → Point 13 → Point 2 → Point 14.
+`Classe` n'avait jusqu'ici aucune notion d'archivage, ni côté serveur ni côté client (contrairement à Matière/Stage/NiveauClasse) — le Lot 2 du Point 3.2 avait documenté ce manque comme hors périmètre, faute de commande Application/Api dédiée.
+
+**Fait (Application/Api, commits antérieurs à cette session)** : `ArchiverClasseCommand`/`ReactiverClasseHandler` (réutilisent `EntiteBase.MarquerSupprime`/`Restaurer`), endpoints `DELETE /api/classes/{id}` et `POST /api/classes/{id}/reactiver` (`[RequierPermission("classe.archiver")]`), permission `classe.archiver` seedée et accordée à l'Administrateur (migration dupliquée Infrastructure+Client.Data), revalidée au push générique (satisfait aussi une "Modification"), `ServiceClassesLocal`/`ServiceClasses` exposent `ArchiverClasseAsync`/`ReactiverClasseAsync` avec `GardeDroits.Exiger(CodesPermission.ClasseArchiver, …)` — même permission pour les deux actions (pas de permission "reactiver" séparée, convention du projet). 26 fichiers de test mécaniquement étendus pour satisfaire l'interface `IClasseRepository` élargie.
+
+**Fait (UI, cette session)** :
+- `ClasseDto`/`ObtenirClassesHandler` (Application), `ServiceClasses`/`ServiceClassesLocal` (lecture) : `EstSupprime` désormais threadé jusqu'au DTO — la liste ne savait pas quelle classe est archivée avant ce correctif.
+- `ClassesListeViewModel` : segmented control `FiltreStatutClasse` (Toutes/Actives/Archivées), `ArchiverClasseCommand`/`ReactiverClasseCommand` (même patron que `MatieresListeViewModel.ArchiverAsync` — `ServiceModal.Instance.ConfirmerAsync` puis rechargement complet).
+- `ClassesFicheViewModel` : le bouton "Archiver la classe" du menu "…" était inerte depuis sa transcription d'origine (classes-fiche.html) — câblé sur `ArchiverCommand`/`ReactiverCommand`, `EstSupprime` basculé en place après confirmation (cette fiche ne se recharge jamais depuis l'Api).
+- `ClassesListeView.axaml`/`ClassesFicheView.axaml` : badge de statut (Classes.success/danger), items de Flyout et boutons du volet/en-tête conditionnés sur `EstActive`/`EstArchivee`.
+- 2 nouveaux fichiers de test (`ClassesListeViewModelArchivageTests.cs`, `ClassesFicheViewModelArchivageTests.cs`) : filtre, Archiver/Réactiver sur les deux écrans.
+
+**Tests** : `GenieSoft.Client.Tests` 2095/2096 (1 ignoré, pré-existant) — aucune régression. `GenieSoft.Application.Tests` 43/43 (sous-ensemble Classe).
+
+**Commits** (cette session) : `3417292` (plomberie `EstSupprime`), `80570ea` (ViewModels/XAML/tests).
+
+**Écarts** : aucun.
+
+## Autres points de l'audit (Points 1, 2, 4-6, 8-14, mécanisme transverse Historique)
+
+⏳ Pas encore commencés — l'ordre d'implémentation validé est celui de `PLAN/RECOMMANDATIONS.md` (section « Ordre d'implémentation justifié ») : Point 3.2 (traité, lots 1-6) → Point 7.5 (traité) → Point 4 (bloqué sur la question factuelle Q4 : motifs de quarantaine) → Point 3.1 (A traité, B bloqué sur Q3) → mécanisme transverse Historique → Point 1 → Points 10/7 → Point 8 → Point 11 → Point 5 → Point 9 → Point 6 → Point 12 → Point 13 → Point 2 → Point 14.
 
 ## Blocages en attente de réponse utilisateur
 

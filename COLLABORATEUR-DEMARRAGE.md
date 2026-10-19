@@ -99,6 +99,16 @@ ancienne.** **Tous les services locaux listés par l'audit sont traités** (lots
 un `Guid` au milieu du tableau `permissionIds` d'un rôle, toujours à la fin (voir le commit `3811eda`
 et son commentaire — sinon tu régénères les Guids de toutes les lignes suivantes).
 
+**EXCEPTION PONCTUELLE EN COURS (2026-10-19, autorisée explicitement par Sidikou) :**
+Point 7.5 de l'audit (mécanisme transverse Archiver/Réactiver pour `Classe`,
+qui n'en avait aucun jusqu'ici). Backend (Application/Api/permission) déjà
+traité par des commits antérieurs à cette UI. Cette dernière étape touche
+`src/GenieSoft.Client/GenieSoft.Client/ViewModels/Classes/ClassesListeViewModel.cs`,
+`.../ClassesFicheViewModel.cs`, `Views/Classes/ClassesListeView.axaml` et
+`.../ClassesFicheView.axaml` — **terminé le 2026-10-19** (commits `3417292`,
+`80570ea`), rien à coordonner si tu n'as pas déjà une branche ouverte sur ces
+4 fichiers précis.
+
 **EXCEPTION PONCTUELLE (2026-09-30, autorisée explicitement par Sidikou) :
 j'ai aussi corrigé des bugs UI sur le domaine Élèves**, trouvés en testant
 l'appli à la main écran par écran, 9 points au total numérotés #1 à #9.
@@ -514,6 +524,20 @@ maquette de l'écran). À ne prendre que si les deux options précédentes sont
 Pour que tu puisses suivre l'avancement sans avoir à décortiquer `git log`.
 Une entrée par commit ou petit groupe de commits fortement liés, avec la
 date/heure réelle du commit. Le plus récent en premier.
+
+- **2026-10-19** (`80570ea`, branche `integration/fusion-2026-09-22`) — Point 7.5, UI
+  (zone ViewModels/Classes + Views/Classes, EXCEPTION PONCTUELLE ci-dessus) : le menu "…"
+  de `ClassesListeView` et `ClassesFicheView` gagne de vraies commandes Archiver/Réactiver
+  (`ArchiverClasseCommand`/`ReactiverClasseCommand`, `ArchiverCommand`/`ReactiverCommand`),
+  un segmented control `FiltreStatutClasse` (Toutes/Actives/Archivées), et un badge de
+  statut sur la carte/l'en-tête de fiche. Le bouton "Archiver la classe" de la fiche était
+  inerte depuis sa transcription d'origine. 2 nouveaux fichiers de test. Suite
+  `GenieSoft.Client.Tests` verte (2095/2096, 1 ignoré sans rapport).
+
+- **2026-10-19** (`3417292`, branche `integration/fusion-2026-09-22`) — Point 7.5, lecture
+  (zone Application + Services/*.cs) : `ClasseDto`/`ObtenirClassesHandler`/`ServiceClasses`/
+  `ServiceClassesLocal` renvoient désormais `EstSupprime` — préalable à l'UI ci-dessus, sans
+  quoi la liste n'avait aucun moyen de savoir quelle classe est archivée.
 
 - **2026-10-19** (`fadfa45`, branche `integration/fusion-2026-09-22`) — Point 3.1.A (zone
   Services/*.cs — UtilisateursNouveauViewModel) : le panneau de succès après création d'un
