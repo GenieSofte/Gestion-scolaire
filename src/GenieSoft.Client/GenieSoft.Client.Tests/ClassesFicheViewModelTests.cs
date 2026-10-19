@@ -80,6 +80,8 @@ public class ClassesFicheViewModelTests
             => throw new NotSupportedException("Non utilisé par ce test.");
         public Task ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct)
             => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ArchiverClasseAsync(Guid classeId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ReactiverClasseAsync(Guid classeId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
     private sealed class FakeNiveauClasseRepository(IReadOnlyList<NiveauClasseApiDto> valeurs) : INiveauClasseRepository

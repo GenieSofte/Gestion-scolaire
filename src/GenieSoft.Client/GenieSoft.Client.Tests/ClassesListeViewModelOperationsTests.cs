@@ -45,6 +45,9 @@ public class ClassesListeViewModelOperationsTests
             Modifications.Add((classeId, requete));
             return Task.CompletedTask;
         }
+
+        public Task ArchiverClasseAsync(Guid classeId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
+        public Task ReactiverClasseAsync(Guid classeId, CancellationToken ct) => throw new NotSupportedException("Non utilisé par ce test.");
     }
 
     private sealed class FakeAffectationRepository : IAffectationEnseignantRepository

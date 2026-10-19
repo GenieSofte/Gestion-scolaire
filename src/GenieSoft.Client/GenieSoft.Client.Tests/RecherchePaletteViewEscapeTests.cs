@@ -39,6 +39,8 @@ public class RecherchePaletteViewEscapeTests
             Task.FromResult<IReadOnlyList<ClasseApiDto>>([]);
         Task<Guid> IClasseRepository.CreerClasseAsync(CreerClasseApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
         Task IClasseRepository.ModifierClasseAsync(Guid classeId, ModifierClasseApiRequest requete, CancellationToken ct) => throw new NotImplementedException();
+        Task IClasseRepository.ArchiverClasseAsync(Guid classeId, CancellationToken ct) => throw new NotImplementedException();
+        Task IClasseRepository.ReactiverClasseAsync(Guid classeId, CancellationToken ct) => throw new NotImplementedException();
     }
 
     [AvaloniaFact]
